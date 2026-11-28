@@ -37,7 +37,7 @@ struct AnalyticsOptInStepView: View {
             GroupedCard {
                 OnboardingPoint(symbol: "square.grid.2x2", title: "What is counted",
                                 // swiftlint:disable:next line_length
-                                text: "Which screens and features are used, including food search, food logging and Sync now, with counts and timings as ranges; onboarding progress; errors shown with their status codes; and when the app is installed, opened or closed, with the app and iOS version and the device type.")
+                                text: "Which screens and features are used, including food search, food logging and syncs (a sync button, pull to refresh or opening the app), with counts and timings as ranges; onboarding progress; errors shown with their status codes; and when the app is installed, opened or closed, with the app and iOS version and the device type.")
                 OnboardingPoint(symbol: "heart.slash", title: "What is not",
                                 text: "No health data, scores, sleep or workout details, foods or what you search for, names or free text.")
                 OnboardingPoint(symbol: "number", title: "Your ID",

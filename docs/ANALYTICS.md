@@ -114,7 +114,10 @@ the policy.
 >   food, and whether it had a default or last-used portion; when you save a meal, how you added its foods (quick add,
 >   the food's page, a barcode, a suggestion or a private food), whether in portions (catalogue or last-used), grams or
 >   millilitres, and whether a portion count was fractional, but not how many foods; and that you reopened a saved meal;
-> - for Profile → Devices and sync → Sync now: that you tapped it, whether it worked, and a range for how long it took;
+> - for each sync, started with Today's sync button, a pull to refresh, Profile → Devices and sync → Sync now, or
+>   when you open the app: which of these started it, whether the app showed up to date, out of date or an error just
+>   before, whether it worked, a range for how long it took, and how many services you connected directly (none, one,
+>   or two or more; never which);
 > - when the app was installed, opened or closed, with the app version and build, iOS version, device type, the
 >   analytics library's version and a session ID.
 >
