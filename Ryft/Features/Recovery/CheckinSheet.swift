@@ -22,6 +22,8 @@ struct CheckinSheet: View {
             } else if let error = model.error {
                 InlineMessage(message: error.message, systemImage: "exclamationmark.circle", details: error.details,
                               identifier: "checkin.error")
+            } else if let notice = model.otherDayNotice {
+                InlineMessage(message: notice, systemImage: "globe", identifier: "checkin.otherDay")
             } else if let validation = model.validation {
                 InlineMessage(message: validation.message, systemImage: "clock", identifier: "checkin.validation", announces: false)
             }

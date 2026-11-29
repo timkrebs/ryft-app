@@ -15,6 +15,24 @@ One code-reviewer pass on the Codex draft (`3d172e2`), read-only. Verdicts by io
 | 9 | Demo Train never sets `workout_id`, so the summary's RPE row can't show in Demo | nit | Accepted: the row shows only with a real `workout_id`; covered by `SessionRPEModelTests`, device checklist item. |
 | 10 | CLAUDE.md on main vs the main checkout disagree on German | nit | `origin/main`'s CLAUDE.md requires English + German; followed. |
 
+## Round 2 — Codex adversarial review of `0b489ea` (2026-11-29)
+
+Read-only Codex review, findings verified by ios-lead (a failing test or a reason) before any fix; the fixes then went
+through a code-reviewer pass (one blocker, three should-fix, all taken). Tests: `RecoveryReviewRegressionTests`.
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| C1 | Recovery writes bypass the shared upload gate (Agree's `204` clears the refusal before `GET /v1/me` confirms; RPE asks no gate) | **Confirmed** (`checkinWaitsForTheSharedGateNotJustTheRefusal`, `sessionEffortAsksTheSharedGateBeforeItsPut`) | `UploadPath.recovery`; `AppEnvironment.recoveryGate` wired to `OnboardingCoordinator.uploadGate(for: .recovery)` (closed until wired), asked before every attempt (store and RPE); a stale policy is revalidated once first, as every outbox does; the outbox replays from `ScreenModels.gateChanged(.recovery)`, not on the 204. |
+| C2 | The outbox reports "saved" without a durable commit; online answers live only in memory until a retryable error | **Confirmed** (`aRefusedOfflineCommitKeepsTheDraftOpen`, `anOnlineSaveIsOnDiskBeforeThePutAndLeavesWithTheAnswer`) | `persistPending` returns the store's commit; a refused one throws `notStored` and the draft stays open. Online saves stage before the PUT; a rejection the draft shows restores the previous queued answer; a refused stage leaves memory as the disk has it. |
+| C3 | Quick log seeds the sheet from yesterday's cached status; a reopened sheet seeds from the server copy, not the queued edit | **Confirmed** (in ios-lead's A4 wiring; Today's card shared the queued-edit half) | `RecoveryCheckinStore.sheetStatus`: the wake day's status only (or a day-named one for a queued answer); Today and Quick log open from it, Quick log falls back to manual otherwise. `CheckinSheetModel` seeds from `pendingAnswer(for:)` first. |
+| C4 | Travel: account's day + phone's clock names the wrong night | **Confirmed** (was round 1's #6 follow-up) | A new answer while the phone's date isn't the account's is refused with the reason (`otherDayNotice`), the draft stays; edits keep their own instants and clock. Saving for the phone's day instead was tried and dropped: the store, card and outbox know one wake day (code-reviewer finding 2). |
+| C5 | DST: moving one handle recomposes the other endpoint (repeated hour), a skipped 02:30 saves as 03:00 | **Confirmed** | An endpoint the dial didn't move keeps its stored instant; a skipped time is refused (`.skippedTime`). A new pick in a repeated hour still takes the first occurrence (documented; choosing the second needs UI). |
+| C6 | Support diagnostics include the check-in's date | **Rejected** | `redactedPath` keeps day segments for every route by design (`APIStatus.swift`), and each request line already carries its ISO timestamp, so the day adds nothing; it is the answering day, not a sleep time. Times, answers and scores stay out (`noHealthValuesInTheDiagnostics`). |
+| C7 | A remote off arriving as a pending answer doesn't re-render what `newest` gates | **Confirmed** (`aPendingOffAnswerInvalidatesNewestReaders`) | `FlagStore.newestRevision` (observed), read by `newest`, bumped when a pending answer arrives; Today's and Quick log's sheets close via `offersSheet`/`sheetStatus`, the RPE row hides via `isVisible`. |
+
+Open (nits): right after Agree, until `GET /v1/me` confirms, the sheet and card say consent is needed (the gate's own
+word); a stale policy that can't be revalidated online shows the card's offline line.
+
 Invariants the reviewer confirmed: flag off sends nothing and shows nothing (store, env, APIClient re-check, Train summary,
 app hooks); wearable wins; queue never double-sends, is per account, expires at 14 days; `consent_required` reported once;
 analytics carries tokens only; every new string has German; no diagnostic words.

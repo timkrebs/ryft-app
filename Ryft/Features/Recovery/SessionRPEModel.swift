@@ -65,10 +65,16 @@ final class SessionRPEModel {
         let api = env.api
         saving = true
         defer { saving = false }
+        // A policy this phone doesn't know is asked for once first, as every outbox does (`ConsentState.revalidate`).
+        if !env.isDemo, env.recoveryGate(value == nil ? .erasure : .data) == .policyUnknown {
+            try? await env.consent.revalidate()
+        }
         do {
             let answer: Workout? = try await SettingsWrite.answer(in: env) {
                 guard self.isVisible else { throw CancellationError() }
                 guard self.online else { throw SettingsWrite.NoAnswer() }
+                // The shared upload gate before each attempt (ADR 0008): a rating is health data, a clear an erasure.
+                if !self.env.isDemo, let gate = self.env.recoveryGate(value == nil ? .erasure : .data) { throw Held(gate: gate) }
                 return try await APIClient.$recoveryRequestAllowed.withValue({ self.isVisible }) { () async throws -> Workout? in
                     if let value { return try await api.putWorkoutRPE(id: self.workoutID, WorkoutRPEPut(sessionRpe: value)) }
                     do {
@@ -96,7 +102,24 @@ final class SessionRPEModel {
         }
     }
 
+    /// The upload gate held the write: nothing was sent.
+    private struct Held: Error { let gate: UploadGate }
+
     private func message(for error: Error) -> RecoveryWriteError {
+        if let held = error as? Held {
+            switch held.gate {
+            case .gate(.inviteRequired):
+                return RecoveryWriteError(message: String(localized: "Action needed: enter your invite code"), details: nil)
+            case .gate:
+                return RecoveryWriteError(message: String(localized: "RYFT needs your consent first.",
+                                                          comment: "Morning check-in saved locally while consent is required."),
+                                          details: nil)
+            case .policyUnknown, .demo:
+                return RecoveryWriteError(message: String(localized: "RYFT couldn't load its privacy policy, so this wasn't saved. Try again.",
+                                                          comment: "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent."),
+                                          details: nil)
+            }
+        }
         if (error as? APIError)?.isFieldError == true {
             return .field(error, fallback: String(localized: "Choose a rating from 1 to 10 and try again.",
                                                   comment: "Workout effort: the server rejected a rating."))

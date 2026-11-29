@@ -535,7 +535,7 @@ struct TodayView: View {
             }
             if let state = recovery.card {
                 CheckinCard(state: state) {
-                    guard recovery.offersSheet, let status = recovery.status else { return }
+                    guard let status = recovery.sheetStatus else { return }
                     recovery.isPresentingSheet = true
                     checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: state == .due)
                 }

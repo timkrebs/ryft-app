@@ -12212,6 +12212,17 @@
         }
       }
     },
+    "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
+      "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte die Datenschutzhinweise nicht laden, daher wurde das nicht gespeichert. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "RYFT couldn't rescore your days, so past days keep their scores. Try again in a moment." : {
       "comment" : "Body setting editors and Profile: Rescore the last 90 days, refused or a server error (5xx, 429, 403 …).",
       "localizations" : {
@@ -18732,6 +18743,17 @@
         }
       }
     },
+    "The clocks skipped that time on this night. Choose another time." : {
+      "comment" : "Morning check-in validation: the chosen time does not exist because of a daylight saving change.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Uhrzeit gab es in dieser Nacht wegen der Zeitumstellung nicht. Wähle eine andere."
+          }
+        }
+      }
+    },
     "The date or time here couldn't be read" : {
       "comment" : "Import warning, after \"Line N\".",
       "localizations" : {
@@ -18985,6 +19007,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Code funktioniert nicht. Bitte die einladende Person um einen neuen Code."
+          }
+        }
+      }
+    },
+    "This couldn't be saved on your iPhone. Free up some storage and try again." : {
+      "comment" : "Morning check-in: the answer could not be stored on the device (for example, full storage).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das konnte nicht auf deinem iPhone gespeichert werden. Gib etwas Speicherplatz frei und versuch es noch einmal."
           }
         }
       }
@@ -21581,6 +21614,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Import ist auf diesem iPhone gespeichert."
+          }
+        }
+      }
+    },
+    "Your iPhone's date (%@) isn't your account's, so RYFT can't tell which night this is. Try again once they match." : {
+      "comment" : "Morning check-in while travelling: the phone's date differs from the account's, so a new check-in can't be saved. The date is the phone's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein iPhone zeigt ein anderes Datum (%@) als dein Konto, daher weiß RYFT nicht, welche Nacht das ist. Versuch es noch einmal, sobald beide übereinstimmen."
           }
         }
       }

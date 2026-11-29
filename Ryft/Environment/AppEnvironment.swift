@@ -71,6 +71,10 @@ final class AppEnvironment {
     var recoveryCheckinEnabled: Bool {
         flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
     }
+    /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
+    /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
+    /// once RYFT's word is stored, like every other upload. Closed until wired.
+    var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
     /// store, or `nil` with Demo data on, whose documents live in that feature's memory only. Demo data never reads the
     /// account's documents and never writes any (`docs/APP_STORE.md`: never mixed with an account's data); `Repository`
@@ -136,6 +140,7 @@ final class AppEnvironment {
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
+        env.recoveryGate = { _ in nil }
         return env
     }
 
@@ -144,17 +149,20 @@ final class AppEnvironment {
                      clock: TestClock = TestClock(), notifier: MockNotifier? = nil,
                      auth: AuthService? = nil, flags: [FeatureFlag: Bool] = [:],
                      online: Bool = true, content: MockContentSource = MockContentSource(),
-                     analyticsSink: AnalyticsSink = NoopAnalyticsSink()) -> AppEnvironment {
+                     analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
+                     persistence: Persistence? = nil) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there.
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         let env = AppEnvironment(
             settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
-            persistence: TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
+            persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
             defaults: defaults, demoOverride: false,
             content: content, analyticsSink: analyticsSink)
+        // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
+        env.recoveryGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second
         // window doesn't hold back reads issued at one instant. Suites about retry timing and the
         // budget set their own (`reads.random`, `reads.budget`).

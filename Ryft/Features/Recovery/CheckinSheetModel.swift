@@ -7,10 +7,21 @@ final class CheckinSheetModel: Identifiable {
     let id = UUID()
     let store: RecoveryCheckinStore
     let owner: RecoveryCheckinStore.Owner
+    /// The `{date}` the answer is saved for: the account's wake day (the status's), the one day the store, the card and
+    /// the outbox know.
     let wakeDay: String
+    /// A new answer while this iPhone's date isn't that day (travel): its times on this clock would name another night
+    /// (07:00 on the account's Nov 28, read in Tokyo, is 27 hours before a Nov 29 morning there). Saving is refused with
+    /// this sentence, never moved to another date; the draft stays open.
+    let otherDayNotice: String?
     let canSkip: Bool
     private let timeZone: TimeZone
-    private let original: RecoveryCheckin?
+    /// What the sheet edits: the queued answer for the day (newer than RYFT's copy), else the stored check-in.
+    private struct Stored {
+        let bedtime: Date
+        let wakeTime: Date
+    }
+    private let original: Stored?
     private let initialBed: Int
     private let initialWake: Int
 
@@ -26,29 +37,44 @@ final class CheckinSheetModel: Identifiable {
     init(store: RecoveryCheckinStore, status: RecoveryStatus, canSkip: Bool, timeZone: TimeZone = .current) {
         self.store = store
         owner = store.owner
-        wakeDay = status.date
         self.canSkip = canSkip
-        let checkin = status.checkin
-        original = checkin
-        // An edit is shown, composed and sent on the check-in's own clock (`SleepDialMath.clock`): editing in another
+        let now = store.now
+        let phoneDay = SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now))
+        // An answer still queued for the day is newer than RYFT's copy: the sheet edits that one, so changing one field
+        // never sends the server's older times or ratings with it.
+        wakeDay = status.date
+        let queued = store.pendingAnswer(for: status.date)
+        let checkin = queued == nil ? status.checkin : nil
+        let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
+            ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
+        original = stored
+        // An edit keeps its own instants and clock; only a new answer needs this clock to be on the day.
+        otherDayNotice = stored != nil || phoneDay == status.date ? nil : DayFormat.date(from: phoneDay).map {
+            String(localized: "Your iPhone's date (\(Fmt.date($0))) isn't your account's, so RYFT can't tell which night this is. Try again once they match.",
+                   comment: "Morning check-in while travelling: the phone's date differs from the account's, so a new check-in can't be saved. The date is the phone's.")
+        }
+        // An edit is shown, composed and sent on the answer's own clock (`SleepDialMath.clock`): editing in another
         // time zone never moves the times to this one's.
-        self.timeZone = checkin.map {
-            SleepDialMath.clock(ofCheckinOffset: $0.tzOffsetSec, wakeTime: $0.wakeTime, current: timeZone)
-        } ?? timeZone
-        if let checkin {
+        let offset = queued?.tzOffsetSec ?? checkin?.tzOffsetSec
+        if let offset, let stored {
+            self.timeZone = SleepDialMath.clock(ofCheckinOffset: offset, wakeTime: stored.wakeTime, current: timeZone)
+        } else {
+            self.timeZone = timeZone
+        }
+        if let stored {
             let clock = self.timeZone
-            initialBed = SleepDialMath.minutes(of: checkin.bedtime, timeZone: clock)
-            initialWake = SleepDialMath.minutes(of: checkin.wakeTime, timeZone: clock)
+            initialBed = SleepDialMath.minutes(of: stored.bedtime, timeZone: clock)
+            initialWake = SleepDialMath.minutes(of: stored.wakeTime, timeZone: clock)
         } else {
             initialBed = status.suggestedBedtime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultBed
             initialWake = Self.prefilledWake(status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake,
-                                             wakeDay: status.date, now: store.now, timeZone: timeZone)
+                                             wakeDay: wakeDay, now: now, timeZone: timeZone)
         }
         bed = initialBed
         wake = initialWake
-        quality = checkin?.perceivedSleepQuality
-        freshness = checkin?.perceivedFreshness
-        soreness = checkin?.soreness ?? false
+        quality = queued?.perceivedSleepQuality ?? checkin?.perceivedSleepQuality
+        freshness = queued?.perceivedFreshness ?? checkin?.perceivedFreshness
+        soreness = queued?.soreness ?? checkin?.soreness ?? false
     }
 
     /// A suggested wake time still ahead of the clock (opened at 06:20, suggested 07:00) would open the sheet refused as
@@ -62,11 +88,15 @@ final class CheckinSheetModel: Identifiable {
     }
 
     private var times: (bedtime: Date, wakeTime: Date)? {
-        // Editing the answers alone keeps both instants as stored.
+        // An endpoint the dial didn't move keeps its stored instant: a DST night's second 02:30 stays the second one
+        // when only the other handle moves (`compose` takes a repeated hour's first occurrence).
         if let original, bed == initialBed, wake == initialWake {
             return (original.bedtime, original.wakeTime)
         }
-        return SleepDialMath.compose(wakeDay: wakeDay, bed: bed, wake: wake, timeZone: timeZone)
+        guard let composed = SleepDialMath.compose(wakeDay: wakeDay, bed: bed, wake: wake, timeZone: timeZone) else { return nil }
+        guard let original else { return composed }
+        return (bed == initialBed ? original.bedtime : composed.bedtime,
+                wake == initialWake ? original.wakeTime : composed.wakeTime)
     }
 
     var duration: Int {
@@ -76,6 +106,11 @@ final class CheckinSheetModel: Identifiable {
 
     var validation: SleepDialMath.Validation? {
         guard let times else { return nil }
+        // A time the clocks skipped (02:30 on a spring-forward night) would be saved as 03:00: refused, never moved.
+        if SleepDialMath.minutes(of: times.bedtime, timeZone: timeZone) != bed
+            || SleepDialMath.minutes(of: times.wakeTime, timeZone: timeZone) != wake {
+            return .skippedTime
+        }
         return SleepDialMath.validate(bedtime: times.bedtime, wakeTime: times.wakeTime, now: store.now)
     }
 
@@ -88,7 +123,8 @@ final class CheckinSheetModel: Identifiable {
     }
 
     var canSave: Bool {
-        !saving && !store.isSending && consentNotice == nil && validation == nil && body != nil && store.owns(owner)
+        !saving && !store.isSending && consentNotice == nil && otherDayNotice == nil && validation == nil && body != nil
+            && store.owns(owner)
     }
 
     func opened() { store.opened(as: owner) }

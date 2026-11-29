@@ -7,10 +7,13 @@ enum SleepDialMath {
     static let defaultWake = 7 * 60
 
     enum Validation: Error, Equatable {
-        case tooShort, tooLong, futureWake
+        case tooShort, tooLong, futureWake, skippedTime
 
         var message: String {
             switch self {
+            case .skippedTime:
+                return String(localized: "The clocks skipped that time on this night. Choose another time.",
+                              comment: "Morning check-in validation: the chosen time does not exist because of a daylight saving change.")
             case .tooShort:
                 return String(localized: "Bedtime and wake time need to be at least 1 hour apart.",
                               comment: "Morning check-in validation for a short sleep interval.")

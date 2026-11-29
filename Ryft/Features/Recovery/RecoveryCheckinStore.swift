@@ -58,9 +58,27 @@ final class RecoveryCheckinStore {
     private var online: Bool { env.isDemo || env.connectivity.isOnline }
 
     var enabled: Bool { env.recoveryCheckinEnabled }
-    private var consentBlocked: Bool {
-        !env.isDemo && (apiStatus.gates.contains(.consentRequired) || env.consent.refusals.contains(.consentRequired)
-            || env.consent.withdrawnAt != nil || env.consent.withdrawalUnresolvedSince != nil)
+    /// What holds a write now: the shared upload gate first (ADR 0008: consent to the policy in force, confirmed by a
+    /// `GET /v1/me` after Agree's `204`, the invite gate, a fresh policy), then the refusals this store heard itself.
+    /// Asked before every attempt. Demo data's writes go to the in-memory platform.
+    private var heldBy: UploadGate? {
+        guard !env.isDemo else { return nil }
+        if let gate = env.recoveryGate(.data) { return gate }
+        if apiStatus.gates.contains(.consentRequired) || env.consent.refusals.contains(.consentRequired)
+            || env.consent.withdrawnAt != nil || env.consent.withdrawalUnresolvedSince != nil {
+            return .gate(.consentRequired)
+        }
+        return nil
+    }
+
+    private var consentBlocked: Bool { heldBy == .gate(.consentRequired) }
+
+    /// `heldBy`, with a policy this phone doesn't know asked for once first (`ConsentState.revalidate`), as every
+    /// other outbox does: online, only a read brings it.
+    private func currentHold() async -> UploadGate? {
+        guard heldBy == .policyUnknown, online else { return heldBy }
+        try? await env.consent.revalidate()
+        return heldBy
     }
 
     /// A fresh status names the account's wake day. Restored status is usable only on the device's current day.
@@ -69,6 +87,23 @@ final class RecoveryCheckinStore {
     var offersSheet: Bool {
         enabled && availability != .notLive && (status?.date != wakeDay
             || (status?.source != .wearable && status?.checkin?.superseded != true))
+    }
+
+    /// What a sheet may open on: the wake day's own status, or, with only a queued answer for that day (offline, no
+    /// read yet), a status naming the day. Never another day's: a cached status from yesterday would save over
+    /// yesterday's night. Nil: no eligible day (Quick log falls back to the manual Add sleep).
+    var sheetStatus: RecoveryStatus? {
+        guard offersSheet else { return nil }
+        let day = wakeDay
+        if let status, status.date == day { return status }
+        guard pending.contains(where: { $0.date == day }) else { return nil }
+        return RecoveryStatus(date: day, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                              checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+    }
+
+    /// The answer queued for `date`, newer than the platform's copy: a sheet edits it, not the stored one.
+    func pendingAnswer(for date: String) -> RecoveryCheckinPut? {
+        pending.first { $0.date == date }?.body
     }
 
     var card: CardState? {
@@ -190,16 +225,27 @@ final class RecoveryCheckinStore {
         guard owns(owner), enabled, availability != .notLive, !isSending else { throw CancellationError() }
         restore()
         let entry = Pending(date: date, body: body)
-        if consentBlocked {
-            _ = queued(entry)
-            return .consentRequired
+        let previous = pending.first { $0.date == date }
+        let hold = await currentHold()
+        guard owns(owner), enabled, !isSending else { throw CancellationError() }
+        if let held = hold {
+            try keep(entry, replacing: previous)
+            return held == .gate(.consentRequired) ? .consentRequired : .waiting
         }
-        guard online else { return queued(entry) }
+        guard online else {
+            try keep(entry, replacing: previous)
+            return .waiting
+        }
 
         let api = env.api
         isSending = true
         writes += 1
         defer { if owns(owner) { isSending = false; writes += 1 } }
+        // On disk before the first byte leaves: an app quit mid-request keeps the answer, sent again on the next load.
+        // It leaves the outbox only with RYFT's answer or a rejection the draft shows.
+        let staged = !env.isDemo && stage(entry)
+        // A refused commit leaves memory as the disk has it: nothing staged, so nothing to resend or roll back later.
+        if !env.isDemo, !staged { unstage(entry.date, restoring: previous) }
         do {
             let answer = try await send(entry, owner: owner, api: api)
             guard owns(owner) else { throw CancellationError() }
@@ -210,16 +256,23 @@ final class RecoveryCheckinStore {
             guard owns(owner), !error.isCancellation else { throw CancellationError() }
             if (error as? APIError)?.status == 404 {
                 // "Hide the feature", never "drop what the user entered": kept, sent once the status answers again.
-                if !env.isDemo { _ = queued(entry, tracks: false) }
+                if !env.isDemo, !staged { _ = stage(entry) }
                 availability = .notLive
                 return .unavailable
             }
             if error.gate == .consentRequired {
-                if !env.isDemo { _ = queued(entry) }
+                if !env.isDemo, !staged { try keep(entry, replacing: previous, tracks: false) }
                 reportGate(error, api: api)
+                if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
                 return .consentRequired
             }
-            if !env.isDemo, Self.shouldQueue(error) { return queued(entry) }
+            if !env.isDemo, Self.shouldQueue(error) {
+                if !staged { try keep(entry, replacing: previous, tracks: false) }
+                if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
+                return .waiting
+            }
+            // A rejection the draft shows: the draft keeps the answer, the outbox what it had before.
+            if staged { unstage(entry.date, restoring: previous) }
             if (error as? APIError)?.isFieldError == true {
                 let fallback = String(localized: "Check the times and try again.",
                                       comment: "Morning check-in: the server rejected the values without field details.")
@@ -231,11 +284,13 @@ final class RecoveryCheckinStore {
 
     /// Stop the pass on a refusal that also applies to the rest of the queue.
     private func retryPending(owner: Owner, api: PlatformAPI) async -> Bool {
-        guard !isSending, !pending.isEmpty, !consentBlocked else { return true }
+        guard !isSending, !pending.isEmpty else { return true }
+        guard await currentHold() == nil, owns(owner), enabled else { return true }
+        guard !isSending else { return true }
         isSending = true
         defer { if owns(owner) { isSending = false } }
         for entry in pending.sorted(by: { $0.date < $1.date }) {
-            guard owns(owner), enabled, online, !consentBlocked, !Task.isCancelled else { return false }
+            guard owns(owner), enabled, online, heldBy == nil, !Task.isCancelled else { return false }
             do {
                 let answer = try await send(entry, owner: owner, api: api)
                 guard owns(owner) else { return false }
@@ -262,7 +317,12 @@ final class RecoveryCheckinStore {
         try await SettingsWrite.answer(in: env) {
             guard self.owns(owner), self.enabled else { throw CancellationError() }
             guard self.online else { throw SettingsWrite.NoAnswer() }
-            guard !self.consentBlocked else { throw APIError.http(403, "", code: .consentRequired) }
+            // The gate again, right before each attempt: it may have closed since the save began.
+            switch self.heldBy {
+            case nil: break
+            case .gate(.consentRequired)?: throw APIError.http(403, "", code: .consentRequired)
+            case .some: throw SettingsWrite.NoAnswer()
+            }
             return try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) && self.enabled }) {
                 try await api.putRecoveryCheckin(date: entry.date, entry.body)
             }
@@ -280,12 +340,27 @@ final class RecoveryCheckinStore {
         return kind == .transient || kind == .signedOut || error is SettingsWrite.NoAnswer
     }
 
-    private func queued(_ entry: Pending, tracks: Bool = true) -> SaveResult {
+    /// Into the outbox, committed: a store that refuses the commit (a full disk) throws, so the draft stays open
+    /// instead of saying "saved on your iPhone" about an answer a quit would lose.
+    private func keep(_ entry: Pending, replacing previous: Pending?, tracks: Bool = true) throws {
+        guard stage(entry) else {
+            unstage(entry.date, restoring: previous)
+            throw RecoveryWriteError.notStored
+        }
+        if tracks, enabled { env.analytics.track(.recoveryCheckin(.saved)) }
+    }
+
+    /// `entry` replaces its day's answer in the outbox; true once that is on disk (demo data: in memory, by design).
+    private func stage(_ entry: Pending) -> Bool {
         pending.removeAll { $0.date == entry.date }
         pending.append(entry)
+        return persistPending()
+    }
+
+    private func unstage(_ date: String, restoring previous: Pending?) {
+        pending.removeAll { $0.date == date }
+        if let previous { pending.append(previous) }
         persistPending()
-        if tracks, enabled { env.analytics.track(.recoveryCheckin(.saved)) }
-        return .waiting
     }
 
     private func removePending(date: String) {
@@ -294,12 +369,17 @@ final class RecoveryCheckinStore {
         persistPending()
     }
 
-    private func persistPending() {
+    /// Whether the store committed the outbox.
+    @discardableResult private func persistPending() -> Bool {
+        guard let disk = env.accountDocuments else { return true }
         if pending.isEmpty {
-            env.accountDocuments?.removeDocument(key: Self.pendingKey)
+            disk.removeDocument(key: Self.pendingKey)
         } else {
-            env.accountDocuments?.saveDocument(pending, key: Self.pendingKey, at: now)
+            disk.saveDocument(pending, key: Self.pendingKey, at: now)
         }
+        // `saveDocument` keeps its commit's result to itself: a refused save leaves the context dirty, so this one
+        // fails too; after a good one there's nothing left to save.
+        return disk.save()
     }
 
     private func discardExpired() {
@@ -331,6 +411,13 @@ struct RecoveryWriteError: LocalizedError {
     let message: String
     let details: String?
     var errorDescription: String? { message }
+
+    /// The outbox couldn't be written (the store refused the commit): nothing was sent, the draft stays.
+    static var notStored: Self {
+        Self(message: String(localized: "This couldn't be saved on your iPhone. Free up some storage and try again.",
+                             comment: "Morning check-in: the answer could not be stored on the device (for example, full storage)."),
+             details: nil)
+    }
 
     static func field(_ error: Error, fallback: String) -> Self {
         if case .http(422, let message, _, _, _)? = error as? APIError,

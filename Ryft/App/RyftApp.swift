@@ -264,11 +264,8 @@ struct RyftApp: App {
                     if now == .signedOut { WorkoutLauncher.discardPending() }
                 }
                 // A gate the platform reported (a 403 with a code, or X-RYFT-Gate): what's missing now.
-                .onChange(of: APIStatus.shared.gates) { previous, current in
+                .onChange(of: APIStatus.shared.gates) { _, _ in
                     Task { await screens.onboarding.check(force: true) }
-                    if previous.contains(.consentRequired), !current.contains(.consentRequired) {
-                        Task { await screens.recoveryCheckin.load() }
-                    }
                 }
                 // A path's data gate opened (consent, invite, the policy in force known): its queue goes, and a held
                 // sync runs again (`ScreenModels.gateChanged`); never when one appears.
@@ -283,6 +280,9 @@ struct RyftApp: App {
                 }
                 .onChange(of: screens.onboarding.uploadGate(for: .trainImport)) { _, gate in
                     screens.gateChanged(.trainImport, to: gate)
+                }
+                .onChange(of: screens.onboarding.uploadGate(for: .recovery)) { _, gate in
+                    screens.gateChanged(.recovery, to: gate)
                 }
                 // A flag flip that arrived meanwhile takes effect as the next screen appears.
                 .onChange(of: state.selectedTab) { _, _ in (env.flags as? FlagStore)?.applyPending() }
@@ -755,9 +755,9 @@ struct RootTabs: View {
         .sheet(item: Bindable(state).quickLogDestination, onDismiss: { screens.recoveryCheckin.isPresentingSheet = false }) {
             quickLogSheet(for: $0).presentedRoot()
         }
-        // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off) closes.
-        .onChange(of: screens.recoveryCheckin.offersSheet) { _, offered in
-            if !offered, case .checkin? = state.quickLogDestination { state.quickLogDestination = nil }
+        // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off, a new day) closes.
+        .onChange(of: screens.recoveryCheckin.sheetStatus?.date) { _, _ in
+            if case .checkin? = state.quickLogDestination { state.quickLogDestination = nil }
         }
         .onChange(of: structureV2, initial: true) { _, enabled in
             state.normalizeTabSelection()
@@ -797,7 +797,7 @@ struct RootTabs: View {
         let recovery = screens.recoveryCheckin
         let offersAddSleep = myDay.isEnabled && myDay.addsManually && myDay.offersAddSleep(on: myDay.today, content: myDay.card)
         return QuickLogSleepRoute.resolve(structureV2: state.structureV2, checkinEnabled: recovery.enabled,
-                                          checkinOffered: recovery.offersSheet && recovery.status != nil,
+                                          checkinOffered: recovery.sheetStatus != nil,
                                           manualOffered: offersAddSleep)
     }
 
@@ -828,7 +828,7 @@ struct RootTabs: View {
             let recovery = screens.recoveryCheckin
             switch sleepRoute {
             case .checkin?:
-                guard let status = recovery.status else { return }
+                guard let status = recovery.sheetStatus else { return }
                 recovery.isPresentingSheet = true
                 state.quickLogDestination = .checkin(CheckinSheetModel(store: recovery, status: status,
                                                                        canSkip: recovery.card == .due))

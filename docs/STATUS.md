@@ -14,8 +14,12 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
 - **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
   the Demo UI test with the flag on. Nothing on a device yet.
 - **Open:** the Today ring's estimated fill from `RecoveryStatus.recovery_score`; `CoachingBriefing.recovery` /
-  `readiness_display`; history and delete UI; a device zone that differs from the account's (the sheet takes the
-  account's today as the wake day); a flag switched off mid-save ends that save.
+  `readiness_display`; history and delete UI; checking in while the phone's date differs from the account's (refused
+  with the reason since the review round, edits still work); choosing the second of a DST night's repeated hour; a flag
+  switched off mid-save ends that save.
+- **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
+  the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
+  endpoints keep their instants; a remote off closes what's open. Details: `review.md`.
 - **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
   (#252) and the tester is on the allow-list.
 - **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`
