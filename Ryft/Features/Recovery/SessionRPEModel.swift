@@ -75,7 +75,13 @@ final class SessionRPEModel {
                 guard self.online else { throw SettingsWrite.NoAnswer() }
                 // The shared upload gate before each attempt (ADR 0008): a rating is health data, a clear an erasure.
                 if !self.env.isDemo, let gate = self.env.recoveryGate(value == nil ? .erasure : .data) { throw Held(gate: gate) }
-                return try await APIClient.$recoveryRequestAllowed.withValue({ self.isVisible }) { () async throws -> Workout? in
+                // And at dispatch, every attempt (a 401 refresh or App Attest retry included): the gate may close
+                // while the token is fetched. Erasure keeps its own rule (a withdrawal still lets a clear go).
+                let write: UploadWrite = value == nil ? .erasure : .data
+                let allowed = { @MainActor @Sendable in
+                    self.isVisible && (self.env.isDemo || self.env.recoveryGate(write) == nil)
+                }
+                return try await APIClient.$recoveryRequestAllowed.withValue(allowed) { () async throws -> Workout? in
                     if let value { return try await api.putWorkoutRPE(id: self.workoutID, WorkoutRPEPut(sessionRpe: value)) }
                     do {
                         try await api.deleteWorkoutRPE(id: self.workoutID)
@@ -91,7 +97,14 @@ final class SessionRPEModel {
             repository?.storeWorkoutRating(id: workoutID, value: rating, load: answer?.sessionRpeLoad)
             if value != nil, isVisible { env.analytics.track(.featureUsed(.sessionRpeSaved)) }
         } catch {
-            guard ownsWorkout, !error.isCancellation else { return }
+            guard ownsWorkout else { return }
+            if error.isCancellation {
+                // Stopped at dispatch by a gate that closed meanwhile: nothing was sent, and the user hears why.
+                if isVisible, !env.isDemo, let gate = env.recoveryGate(value == nil ? .erasure : .data) {
+                    self.error = message(for: Held(gate: gate))
+                }
+                return
+            }
             if (error as? APIError)?.status == 404 {
                 unavailable = true
             } else if let gate = error.gate {

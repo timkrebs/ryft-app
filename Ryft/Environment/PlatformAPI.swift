@@ -198,6 +198,15 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var sessionWorkouts: [UUID: Workout] = [:]
     /// Tests can supply wearable or unavailable status; demo data uses its own answers.
     var recoveryStatusOverride: RecoveryStatus?
+    #if DEBUG
+    /// Runs as `GET /v1/recovery/status` arrives, before it answers (tests hold a load open with it).
+    var beforeRecoveryStatus: (@Sendable () async -> Void)?
+    /// Runs as each `PUT /v1/recovery/checkins/{day}` arrives, before APIClient's dispatch check (tests close a gate
+    /// in that window with it).
+    var beforePutRecoveryCheckin: (@Sendable () async -> Void)?
+    /// Sets an answer as another device would (tests).
+    func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
+    #endif
     private(set) var journalPuts: [String: JournalPut] = [:]
     /// The wake times `sleepPlan` was asked for, in order (read under the lock: a request may be on its way).
     var planWakes: [String] { lock.withLock { askedWakes } }
@@ -765,6 +774,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func recoveryStatus() async throws -> RecoveryStatus {
         try enter("recoveryStatus")
+        #if DEBUG
+        if let hold = beforeRecoveryStatus { await hold() }
+        #endif
         if let recoveryStatusOverride { return recoveryStatusOverride }
         let now = now()
         let date = SleepDialMath.pathDate(now, tzOffsetSec: TimeZone.current.secondsFromGMT(for: now))
@@ -787,6 +799,11 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func putRecoveryCheckin(date: String, _ body: RecoveryCheckinPut) async throws -> RecoveryCheckin {
         try enter("putRecoveryCheckin")
+        #if DEBUG
+        if let hold = beforePutRecoveryCheckin { await hold() }
+        #endif
+        // APIClient's last check before the request leaves (`recoveryRequestAllowed`), mirrored so tests see it.
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         let now = now()
         let firstDay = DayFormat.string(from: DayFormat.shift(now, days: -14))
         guard (firstDay...DayFormat.string(from: now)).contains(date),
@@ -828,6 +845,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout {
         try enter("putWorkoutRPE")
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         let rating = body.sessionRpe
         guard (1...10).contains(rating), (rating * 2).rounded() == rating * 2 else { throw APIError.http(422, "") }
         var workout = try await workoutForRating(id)
@@ -840,6 +858,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func deleteWorkoutRPE(id: UUID) async throws {
         try enter("deleteWorkoutRPE")
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         var workout = try await workoutForRating(id)
         workout.sessionRpe = nil
         workout.sessionRpeLoad = nil

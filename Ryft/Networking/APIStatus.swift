@@ -268,11 +268,18 @@ actor RequestBudget {
 
 /// A request path as Sync details and Copy diagnostics show it: no query or fragment
 /// (`?wake=06:30`, date ranges), and UUID segments (install, session, plan, exercise) as `{id}`.
-/// Day segments (`/v1/days/2026-10-21`) and names stay: they say which day failed, nothing more.
+/// Day segments (`/v1/days/2026-10-21`) and names stay: they say which day failed, nothing more. Except on the recovery
+/// routes: a dated check-in is a health record (the night it describes), so its day goes as `{day}` too
+/// (`/v1/recovery/checkins/{day}`; platform #265 dropped those dates from its access log for the same reason).
 func redactedPath(_ path: String) -> String {
     let bare = path.prefix { $0 != "?" && $0 != "#" }
+    let recovery = bare.hasPrefix("/v1/recovery/")
     return bare.split(separator: "/", omittingEmptySubsequences: false)
-        .map { UUID(uuidString: String($0)) == nil ? String($0) : "{id}" }
+        .map { segment in
+            if UUID(uuidString: String(segment)) != nil { return "{id}" }
+            if recovery, isDaySegment(segment) { return "{day}" }
+            return String(segment)
+        }
         .joined(separator: "/")
 }
 

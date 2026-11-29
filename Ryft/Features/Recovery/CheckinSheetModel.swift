@@ -141,7 +141,7 @@ final class CheckinSheetModel: Identifiable {
         error = nil
         defer { saving = false }
         do {
-            if try await store.save(date: wakeDay, body: body, as: owner) == .consentRequired {
+            if try await store.save(date: wakeDay, body: body, as: owner, interactive: true) == .consentRequired {
                 consentNotice = String(localized: "RYFT needs your consent first.",
                                        comment: "Morning check-in saved locally while consent is required.")
             }

@@ -18765,6 +18765,17 @@
         }
       }
     },
+    "The day changed while this was open. Close it and check in again." : {
+      "comment" : "Morning check-in: the wake day changed while the sheet was open; nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tag hat gewechselt, während das hier offen war. Schließe es und checke erneut ein."
+          }
+        }
+      }
+    },
     "The duration here couldn't be read" : {
       "comment" : "Import warning, after \"Line N\".",
       "localizations" : {

@@ -136,9 +136,11 @@ struct RecoveryReviewRegressionTests {
     // MARK: F2 — the outbox commits before it says "saved"
 
     @Test func aRefusedOfflineCommitKeepsTheDraftOpen() async throws {
-        let rig = ReviewRig(online: false)
+        let rig = ReviewRig()
+        await rig.store.load()
+        rig.env.connectivityMonitor.update(false)
         rig.disk.refuses = true
-        let model = CheckinSheetModel(store: rig.store, status: status(rig.store.today), canSkip: true)
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: true)
         model.quality = 6
         model.freshness = 6
         #expect(model.canSave)
@@ -168,14 +170,21 @@ struct RecoveryReviewRegressionTests {
         #expect(rig.store.pendingAnswer(for: rig.store.today)?.perceivedSleepQuality == 3)
     }
 
-    /// A refused stage online, then a 422: nothing stays queued to be resent, no banner on top of the inline error.
-    @Test func aRefusedStageThenARejectionLeavesNothingQueued() async throws {
+    /// Round 3 (second pass, F2): a refused commit online sends nothing (the old code sent anyway), keeps the earlier
+    /// queued answer, and the draft stays open with the storage error.
+    @Test func aRefusedOnlineCommitSendsNothingAndKeepsTheEarlierQueue() async throws {
         let rig = ReviewRig()
         await rig.store.load()
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 3)) == .waiting)
+        rig.env.connectivityMonitor.update(true)
         rig.disk.refuses = true
-        rig.api.failNext = APIError.http(422, "wake_time is in the future")
-        await #expect(throws: RecoveryWriteError.self) { try await rig.save(rig.answer()) }
-        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil && rig.store.card == .due)
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: true)
+        model.quality = 9
+        model.freshness = 9
+        #expect(await model.save() == false)
+        #expect(model.error?.message == RecoveryWriteError.notStored.message)
+        #expect(rig.puts == 0 && rig.store.pendingAnswer(for: rig.store.today)?.perceivedSleepQuality == 3)
         rig.disk.refuses = false
         await rig.store.load()
         #expect(rig.puts == 1 && rig.store.rejectedDate == nil)
@@ -241,14 +250,19 @@ struct RecoveryReviewRegressionTests {
 
     /// An edit keeps its own instants and clock, so travelling doesn't block it.
     @Test func travellingStillEditsAStoredAnswer() async throws {
-        let rig = ReviewRig(online: false)
+        let rig = ReviewRig()
         rig.clock.set(try utc("2026-11-29T01:00:00Z"))
         let queued = RecoveryCheckinPut(bedtime: try utc("2026-11-28T07:00:00Z"), wakeTime: try utc("2026-11-28T15:00:00Z"),
                                         tzOffsetSec: -8 * 3600, perceivedSleepQuality: 4, perceivedFreshness: 4, soreness: false)
         rig.env.persistence.saveDocument([RecoveryCheckinStore.Pending(date: "2026-11-28", body: queued)],
                                          key: RecoveryCheckinStore.pendingKey, at: rig.store.now)
+        // The account's day (Los Angeles' Nov 28) from a fresh status; consent held, so the edit queues.
+        rig.api.recoveryStatusOverride = status("2026-11-28")
+        rig.env.recoveryGate = { _ in .gate(.consentRequired) }
         await rig.store.load()
-        let model = CheckinSheetModel(store: rig.store, status: status("2026-11-28"), canSkip: false, timeZone: try zone("Asia/Tokyo"))
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: false,
+                                      timeZone: try zone("Asia/Tokyo"))
+        #expect(model.wakeDay == "2026-11-28")
         #expect(model.otherDayNotice == nil && model.quality == 4)
         model.freshness = 8
         #expect(await model.save())
@@ -276,8 +290,12 @@ struct RecoveryReviewRegressionTests {
                                      recoveryScore: sample.recoveryScore, components: sample.components, acuteDrop: false,
                                      confounders: [], confidence: .low, superseded: false, n2rBedtimeApplied: false,
                                      modelVersion: sample.modelVersion, createdAt: sample.createdAt, updatedAt: sample.updatedAt)
-        let model = CheckinSheetModel(store: rig.store, status: status("2026-10-25", checkin: stored), canSkip: false,
-                                      timeZone: try zone("Europe/Berlin"))
+        // Today's status with that answer, restored: the store's wake day, so the sheet may save it.
+        let today = status("2026-10-25", checkin: stored)
+        rig.env.persistence.saveDocument(today, key: RecoveryCheckinStore.statusKey, at: rig.store.now)
+        await rig.store.load()
+        try #require(rig.store.sheetStatus == today)
+        let model = CheckinSheetModel(store: rig.store, status: today, canSkip: false, timeZone: try zone("Europe/Berlin"))
         #expect(model.wake == 150 && model.bed == 22 * 60)
         model.bed = 22 * 60 + 30
         #expect(model.validation == nil)
@@ -314,5 +332,207 @@ struct RecoveryReviewRegressionTests {
         flags.apply(RemoteConfig(flags: ["recovery.checkin": false], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
         #expect(changed.value)
         #expect(!flags.newest(.recoveryCheckin) && flags.isOn(.recoveryCheckin))
+    }
+}
+
+// MARK: - Round 3: Codex's second pass at ac3ff66
+
+/// The shared upload gate as tests flip it (`AppEnvironment.recoveryGate`).
+@MainActor
+private final class GateBox {
+    var gate: UploadGate?
+}
+
+
+private func day(_ date: Date, plus days: Int) -> String { DayFormat.string(from: DayFormat.shift(date, days: days)) }
+
+@Suite("#153 review, round 3: dispatch gate, commit before PUT, replay, sheet day, coalesced loads, expiry")
+@MainActor
+struct RecoveryReviewRound3Tests {
+    // MARK: R1: the gate at dispatch
+
+    /// The gate closes after the pre-send check (a token refresh, an App Attest wait): the PUT never leaves, the
+    /// answer stays queued, and it goes once the gate opens.
+    @Test func aGateClosingAtDispatchKeepsTheCheckinQueued() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let box = GateBox()
+        rig.env.recoveryGate = { _ in box.gate }
+        rig.api.beforePutRecoveryCheckin = { await MainActor.run { box.gate = .gate(.consentRequired) } }
+        #expect(try await rig.save(rig.answer(rating: 4)) == .consentRequired)
+        #expect((try? await rig.api.recoveryCheckin(date: rig.store.today)) == nil)
+        #expect(rig.store.pendingAnswer(for: rig.store.today)?.perceivedSleepQuality == 4)
+
+        rig.api.beforePutRecoveryCheckin = nil
+        box.gate = nil
+        await rig.store.load()
+        #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 4)
+        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil)
+    }
+
+    @Test func sessionEffortChecksTheGateAtDispatch() async throws {
+        let api = MockPlatformAPI()
+        let env = AppEnvironment.test(api: api, flags: [.recoveryCheckin: true])
+        // Open for the policy check and the pre-send check, closed by the time the request would leave.
+        var asked = 0
+        env.recoveryGate = { _ in
+            asked += 1
+            return asked > 2 ? .gate(.consentRequired) : nil
+        }
+        let workout = try Fixture.decode(Workout.self, "workout_rpe_response")
+        let model = SessionRPEModel(env: env, workoutID: workout.id, workout: workout)
+        await model.save(workout.sessionRpe == 3 ? 4 : 3)
+        #expect(model.rating == workout.sessionRpe)
+        #expect(model.error?.message == "RYFT needs your consent first.")
+    }
+
+    // MARK: R3: a replay never undoes a newer answer
+
+    /// Queued offline, then another device answers the same night; after a relaunch the queue meets RYFT's newer
+    /// answer and gives way (with the notice) instead of overwriting it.
+    @Test func aReplayAfterRelaunchNeverOverwritesAnotherDevicesAnswer() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 3)) == .waiting)
+        _ = try await rig.api.putRecoveryCheckin(date: today, rig.answer(rating: 8))
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 8)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == today)
+        #expect(rig.puts == 1)
+    }
+
+    /// An edit of RYFT's answer, queued offline: RYFT still has that answer, so the edit goes.
+    @Test func aQueuedEditOfTheCurrentAnswerReplays() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        #expect(try await rig.save(rig.answer(rating: 5)) == .saved)
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 6)) == .waiting)
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 6)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == nil)
+    }
+
+    /// The same edit, but another device changed the answer after it began: the newer one stands.
+    @Test func aQueuedEditOfAnOlderAnswerGivesWay() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        #expect(try await rig.save(rig.answer(rating: 5)) == .saved)
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 6)) == .waiting)
+        rig.clock.advance(by: .seconds(120))
+        _ = try await rig.api.putRecoveryCheckin(date: today, rig.answer(rating: 9))
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 9)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == today)
+    }
+
+    /// The PUT landed, the app quit before the answer: the replay finds it and sends nothing.
+    @Test func aLandedPutIsNotSentAgain() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        let answer = rig.answer(rating: 4)
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(answer) == .waiting)
+        _ = try await rig.api.putRecoveryCheckin(date: today, answer)
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(rig.puts == 1)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == nil)
+    }
+
+    // MARK: R4: an open sheet saves only its own wake day
+
+    /// The account's wake day moves on while the sheet is open (a fresh status): the save refuses, nothing is sent.
+    @Test func anOpenSheetNeverSavesAPreviousWakeDay() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: true)
+        model.quality = 6
+        model.freshness = 6
+        #expect(model.canSave)
+        rig.api.recoveryStatusOverride = status(day(rig.store.now, plus: 1))
+        await rig.store.load()
+        #expect(rig.store.sheetStatus?.date != model.wakeDay)
+
+        #expect(await model.save() == false)
+        #expect(model.error?.message == RecoveryWriteError.dayChanged.message)
+        #expect(rig.puts == 0 && rig.store.pendingAnswer(for: model.wakeDay) == nil)
+    }
+
+    // MARK: R5: a trigger during a load isn't lost
+
+    /// A load is reading when the gate opens; the gate's load joins it. The joined load drains the queue once more
+    /// instead of returning with the answer still queued.
+    @Test func aGateOpeningDuringALoadStillDrainsTheQueue() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let box = GateBox()
+        box.gate = .gate(.consentRequired)
+        rig.env.recoveryGate = { _ in box.gate }
+        #expect(try await rig.save(rig.answer()) == .consentRequired)
+
+        let hold = RequestHold()
+        rig.api.beforeRecoveryStatus = { await hold.wait() }
+        let reads = rig.api.count("recoveryStatus")
+        let first = Task { await rig.store.load() }
+        for _ in 0..<1000 where rig.api.count("recoveryStatus") == reads { await Task.yield() }
+        try #require(rig.api.count("recoveryStatus") == reads + 1)
+
+        box.gate = nil
+        let joined = Task { await rig.store.load() }
+        for _ in 0..<50 { await Task.yield() }
+        hold.release()
+        await joined.value
+        await first.value
+        #expect(rig.puts == 1 && rig.store.pendingAnswer(for: rig.store.today) == nil)
+    }
+
+    // MARK: R6: expiry follows the account's day
+
+    /// Offline after a long flight, relaunched: the phone's date alone never discards an answer.
+    @Test func thePhonesDateAloneNeverDiscardsAQueuedAnswer() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let queued = rig.store.today
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer()) == .waiting)
+        rig.clock.advance(by: .seconds(15 * 24 * 3600))
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(relaunched.pendingAnswer(for: queued) != nil && relaunched.rejectedDate == nil)
+    }
+
+    /// Online, the account's day says it's past the window: it goes, with the notice (not silently).
+    @Test func anAnswerPastTheAccountsWindowGoesWithANotice() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let queued = rig.store.today
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer()) == .waiting)
+        rig.clock.advance(by: .seconds(20 * 24 * 3600))
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(relaunched.pendingAnswer(for: queued) == nil && relaunched.rejectedDate == queued)
+        #expect(rig.puts == 0)
     }
 }

@@ -179,6 +179,11 @@ struct TodayView: View {
                 }
                 .onChange(of: recovery.owner) { _, _ in checkinSheet = nil }
                 .onChange(of: recovery.offersSheet) { _, offered in if !offered { checkinSheet = nil } }
+                // A sheet edits one wake day: when the eligible day moves on (a fresh status, midnight), it closes,
+                // as Quick log's does (RootTabs). The save path checks it too (`save(interactive:)`).
+                .onChange(of: recovery.sheetStatus?.date) { _, day in
+                    if let sheet = checkinSheet, sheet.wakeDay != day { checkinSheet = nil }
+                }
                 .task(id: recoveryLoadKey) { await recovery.load() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }

@@ -2289,8 +2289,11 @@ struct ReportProblemTests {
         }
         #expect(d["requests"]?.contains("POST /v1/devices/{id}/push 204") == true)
         #expect(d["requests"]?.contains("GET /v1/workouts/{id} 200") == true)
-        // The check-in goes as its route, its day, its status and its resource's record; the flag as its key.
-        #expect(d["requests"]?.contains("PUT /v1/recovery/checkins/\(checkinDay) 503 - \(recoveryIDs[0]) ") == true)
+        // The check-in goes as its route template (never its day: a dated check-in is a health record), its status and
+        // its resource's record; the flag as its key.
+        #expect(d["requests"]?.contains("PUT /v1/recovery/checkins/{day} 503 - \(recoveryIDs[0]) ") == true)
+        #expect(d["requests"]?.contains("/v1/recovery/checkins/\(checkinDay)") == false)
+        #expect(!sent.contains("checkins/\(checkinDay)") && !copied.contains("checkins/\(checkinDay)"))
         #expect(d["requests"]?.contains("GET /v1/recovery/checkins 200 ") == true) // the range's query stays home
         #expect(d["requests"]?.contains("PUT /v1/workouts/{id}/rpe 200 ") == true)
         #expect(resourceLines.contains("recovery \(loaded.ISO8601Format()) - - -"))

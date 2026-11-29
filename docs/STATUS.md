@@ -20,6 +20,12 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
 - **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
   the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
   endpoints keep their instants; a remote off closes what's open. Details: `review.md`.
+- **Review round 3 (2026-11-29, Codex second pass, all six confirmed and fixed):** the gate is checked again at
+  dispatch, on every attempt (check-in and RPE); there is no PUT without a committed outbox; a replay first reads the
+  server's answer and never overwrites a newer one (`API_REQUESTS.md` RC1 asks for a conditional PUT to close the last
+  window); an open sheet closes, and refuses to save, when its wake day moves on; a gate-open during a load drains the
+  queue; queued answers expire only on the account's day, with a notice. Diagnostics now template recovery days
+  (`/v1/recovery/checkins/{day}`), reversing round 2's C6 after platform #265. Simulator only.
 - **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
   (#252) and the tester is on the allow-list.
 - **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`

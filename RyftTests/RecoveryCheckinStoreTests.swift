@@ -8,11 +8,13 @@ private struct RecoveryRig {
     let apiStatus = APIStatus()
     let env: AppEnvironment
     let store: RecoveryCheckinStore
+    let clock: TestClock
 
     init(flag: Bool = true, online: Bool = true) {
         let date = Date(timeIntervalSince1970: 1_795_737_600)
         let now = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date
-        env = .test(api: api, clock: TestClock(now: now), flags: [.recoveryCheckin: flag], online: online)
+        clock = TestClock(now: now)
+        env = .test(api: api, clock: clock, flags: [.recoveryCheckin: flag], online: online)
         store = RecoveryCheckinStore(env: env, apiStatus: apiStatus)
     }
 
@@ -109,7 +111,8 @@ struct RecoveryCheckinStoreTests {
 
         rig.env.connectivityMonitor.update(true)
         await rig.store.load()
-        #expect(rig.api.calls == ["recoveryStatus", "putRecoveryCheckin", "recoveryStatus"])
+        // The replay reads RYFT's answer for the day first (none here), so it never overwrites a newer one.
+        #expect(rig.api.calls == ["recoveryStatus", "recoveryCheckin", "putRecoveryCheckin", "recoveryStatus"])
         #expect(rig.store.pending.isEmpty && rig.diskPending == nil)
         let checkin = try #require(rig.store.status?.checkin)
         #expect(rig.store.card == .done(checkin))
@@ -147,6 +150,11 @@ struct RecoveryCheckinStoreTests {
         let status = try Fixture.decode(RecoveryStatus.self, "recovery_status_checkin")
         let stored = try #require(status.checkin)
         let newYork = try #require(TimeZone(identifier: "America/New_York"))
+        // The sheet opens on the store's wake day: the fixture's morning, its status restored from disk.
+        rig.clock.set(stored.wakeTime.addingTimeInterval(3 * 3600))
+        rig.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: rig.store.now)
+        await rig.store.load()
+        #expect(rig.store.sheetStatus == status)
 
         let answersOnly = CheckinSheetModel(store: rig.store, status: status, canSkip: false, timeZone: newYork)
         #expect(answersOnly.bed == 100 && answersOnly.wake == 400)
@@ -262,7 +270,9 @@ struct RecoveryCheckinStoreTests {
         #expect(api.count("putRecoveryCheckin") == 0 && store.card == .due)
     }
 
-    @Test func yesterdayIsNeverDueOfflineAndExpiredEntriesAreDropped() async {
+    /// Offline, an old entry stays (this phone's date may not be the account's); online, the account's day expires it,
+    /// with the notice.
+    @Test func yesterdayIsNeverDueOfflineAndExpiredEntriesWaitForTheAccountsDay() async {
         let rig = RecoveryRig(online: false)
         let yesterday = DayFormat.string(from: DayFormat.shift(rig.store.now, days: -1))
         let status = RecoveryStatus(date: yesterday, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
@@ -273,7 +283,10 @@ struct RecoveryCheckinStoreTests {
                                          key: RecoveryCheckinStore.pendingKey, at: rig.store.now)
         await rig.store.load()
         #expect(rig.store.status == status && rig.store.card == nil && rig.api.calls.isEmpty)
-        #expect(rig.diskPending == nil)
+        #expect(rig.diskPending?.map(\.date) == [expired])
+        rig.env.connectivityMonitor.update(true)
+        await rig.store.load()
+        #expect(rig.diskPending == nil && rig.store.rejectedDate == expired && rig.api.count("putRecoveryCheckin") == 0)
     }
 
     @Test func mockScoresFollowTheNoHistoryExamples() async throws {
