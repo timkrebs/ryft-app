@@ -7,9 +7,13 @@ struct FitnessSections: Equatable {
     var cardio: FitnessCardio?
     var muscles: FitnessMuscles?
 
-    init(detail: DayDetail?, locale: Locale = .autoupdatingCurrent) {
-        load = detail?.score.trainingLoad.map { FitnessLoad($0, locale: locale) }
-        cardio = detail.flatMap { FitnessCardio($0.score, locale: locale) }
+    /// `score` is the day's newest score (`AppState.newestScore`): a range refresh can be newer than the cached detail,
+    /// and the load is computed on read, so a backfill changes it without rescoring the day. Without one, the detail's.
+    /// The muscles are the detail's only (`DayDetail.muscles`).
+    init(detail: DayDetail?, score: DailyScore? = nil, locale: Locale = .autoupdatingCurrent) {
+        let score = score ?? detail?.score
+        load = score?.trainingLoad.flatMap { FitnessLoad($0, locale: locale) }
+        cardio = score.flatMap { FitnessCardio($0, locale: locale) }
         muscles = detail?.muscles.flatMap { FitnessMuscles($0, locale: locale) }
     }
 
@@ -22,11 +26,17 @@ struct FitnessLoad: Equatable {
         case building(daysWithData: Int, needed: Int)
         case unavailable
 
-        init(_ part: LoadPart, label: String, locale: Locale) {
-            if let state = part.state {
+        /// The 21-day minimum first (C1 withholds the band below it, so a `state` sent anyway is ignored); a count that
+        /// is missing or outside 0…`window_days` is unavailable, never baseline progress.
+        init(_ part: LoadPart?, label: String, locale: Locale) {
+            guard let part, let days = part.daysWithData, days >= 0, days <= part.windowDays else {
+                self = .unavailable
+                return
+            }
+            if days < FitnessSections.minimumDays {
+                self = .building(daysWithData: days, needed: FitnessSections.minimumDays)
+            } else if let state = part.state {
                 self = .band(Band(part, state: state, label: label, locale: locale))
-            } else if part.daysWithData < FitnessSections.minimumDays {
-                self = .building(daysWithData: part.daysWithData, needed: FitnessSections.minimumDays)
             } else {
                 self = .unavailable
             }
@@ -81,7 +91,9 @@ struct FitnessLoad: Equatable {
     let muscularLabel: String
     let explanation: String
 
-    init(_ load: TrainingLoad, locale: Locale) {
+    /// Nil when neither part decoded; a part that didn't shows as unavailable beside its valid sibling.
+    init?(_ load: TrainingLoad, locale: Locale) {
+        guard load.cardio != nil || load.muscular != nil else { return nil }
         cardioLabel = String(localized: "Cardio load", locale: locale, comment: "The cardio part of training load.")
         muscularLabel = String(localized: "Muscular load", locale: locale, comment: "The muscular part of training load.")
         cardio = Part(load.cardio, label: cardioLabel, locale: locale)

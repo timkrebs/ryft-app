@@ -56,7 +56,8 @@ struct StrainView: View {
                                  showsTrain: model.showsTrainSection, rows: model.rows(locale: locale),
                                  showsHealthHint: model.hasNoHealthData, numeralStyle: model.numeralStyle,
                                  isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine,
-                                 fitness: StrainViewModel.fitnessSections(detail: model.detail, structureV2: state.structureV2,
+                                 fitness: StrainViewModel.fitnessSections(detail: model.detail, score: model.fitnessScore,
+                                                                         structureV2: state.structureV2,
                                                                          look: board.look, locale: locale))
     }
 

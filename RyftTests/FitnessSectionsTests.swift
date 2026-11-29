@@ -112,6 +112,59 @@ struct FitnessSectionsTests {
         #expect(StrainViewModel.fitnessSections(detail: nil, structureV2: true, look: .loaded, locale: locale) == nil)
     }
 
+    // MARK: Codex review of #157
+
+    /// Finding 3: below 21 days C1 withholds the band, so a `state` sent anyway shows the baseline count, never a band.
+    @Test func coverageComesBeforeState() throws {
+        let part = LoadPart(acute7D: 612, chronic28DWeekly: 540, ratio: 1.13, optimalLow: 432, optimalHigh: 702,
+                            state: .optimal, daysWithData: 6, windowDays: 28)
+        let detail = DayDetail(score: DailyScore(day: "2026-11-26", trainingLoad: TrainingLoad(cardio: part, muscular: part)),
+                               sleep: nil, workouts: [])
+        let load = try #require(FitnessSections(detail: detail, locale: locale).load)
+        #expect(load.cardio == .building(daysWithData: 6, needed: 21))
+    }
+
+    /// Finding 3: a missing count, or one outside 0…window_days, is unavailable, never "0 of 21 days".
+    @Test(arguments: [nil, -1, 29])
+    func invalidCountIsUnavailable(days: Int?) throws {
+        let part = LoadPart(acute7D: 612, chronic28DWeekly: 540, ratio: 1.13, optimalLow: 432, optimalHigh: 702,
+                            state: .optimal, daysWithData: days, windowDays: 28)
+        let detail = DayDetail(score: DailyScore(day: "2026-11-26", trainingLoad: TrainingLoad(cardio: part, muscular: nil)),
+                               sleep: nil, workouts: [])
+        let load = try #require(FitnessSections(detail: detail, locale: locale).load)
+        #expect(load.cardio == .unavailable)
+        #expect(load.muscular == .unavailable)
+    }
+
+    /// Finding 4: a malformed cardio part leaves the valid muscular band; with neither part there's no section.
+    @Test func validSiblingStillShows() throws {
+        let original = try #require(try scoredDetail().score.trainingLoad)
+        let detail = DayDetail(score: DailyScore(day: "2026-11-26", trainingLoad: TrainingLoad(cardio: nil, muscular: original.muscular)),
+                               sleep: nil, workouts: [])
+        let load = try #require(FitnessSections(detail: detail, locale: locale).load)
+        #expect(load.cardio == .unavailable)
+        guard case .band(let band) = load.muscular else { Issue.record("Expected the muscular band"); return }
+        #expect(band.state == .below)
+        let none = DayDetail(score: DailyScore(day: "2026-11-26", trainingLoad: TrainingLoad(cardio: nil, muscular: nil)),
+                             sleep: nil, workouts: [])
+        #expect(FitnessSections(detail: none, locale: locale).load == nil)
+    }
+
+    /// Finding 2: a newer score (a range refresh) wins over the cached detail's for load and cardio; muscles stay the detail's.
+    @Test func newerScoreWinsOverTheDetails() throws {
+        let detail = try scoredDetail()
+        let newer = LoadPart(acute7D: 900, chronic28DWeekly: 540, ratio: 1.67, optimalLow: 432, optimalHigh: 702,
+                             state: .above, daysWithData: 28, windowDays: 28)
+        var score = detail.score
+        score.trainingLoad = TrainingLoad(cardio: newer, muscular: detail.score.trainingLoad?.muscular)
+        score.vo2max = 48.1
+        let sections = FitnessSections(detail: detail, score: score, locale: locale)
+        guard case .band(let band)? = sections.load?.cardio else { Issue.record("Expected the cardio band"); return }
+        #expect(band.state == .above && band.acute == 900)
+        #expect(sections.cardio?.vo2max?.value == "48.1")
+        #expect(sections.muscles == FitnessSections(detail: detail, locale: locale).muscles)
+    }
+
     private func scoredDetail() throws -> DayDetail {
         var detail = try Fixture.decode(DayDetail.self, "day_detail_fitness")
         detail.score = try Fixture.decode(DailyScore.self, "daily_score_fitness")

@@ -109,7 +109,55 @@ struct FitnessDecodingTests {
         #expect(part.daysWithData == 27 && part.windowDays == 28)
         let withoutCounts = #"{"acute_7d":0,"chronic_28d_weekly":0}"#
         let defaults = try APIClient.jsonDecoder.decode(LoadPart.self, from: Data(withoutCounts.utf8))
-        #expect(defaults.daysWithData == 0 && defaults.windowDays == 28)
+        // A missing count is unknown, not zero days of baseline (Codex #157 finding 3).
+        #expect(defaults.daysWithData == nil && defaults.windowDays == 28)
+    }
+
+    // MARK: Codex review of #157
+
+    /// Finding 1: `1e20` decodes as a Double, and `Int(1e20.rounded())` trapped, past every `try?`. Today and Sleep
+    /// decode these fields with the flag off. Each new count must cost only itself, in a single day and in a range.
+    @Test(arguments: ["active_min", "days_with_data", "window_days"])
+    func outOfRangeCountsNeverTrap(field: String) throws {
+        let counts = field == "days_with_data" ? #""days_with_data":1e20,"window_days":28"# : #""days_with_data":27,"window_days":1e20"#
+        let load = #"{"cardio":{"acute_7d":612,"chronic_28d_weekly":540,\#(counts)},"#
+            + #""muscular":{"acute_7d":118,"chronic_28d_weekly":150,"days_with_data":28}}"#
+        let json = field == "active_min"
+            ? #"{"day":"2026-11-26","readiness":84,"active_min":1e20}"#
+            : #"{"day":"2026-11-26","readiness":84,"training_load":\#(load)}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.readiness == 84 && score.activeMin == nil)
+        let detail = try APIClient.jsonDecoder.decode(DayDetail.self, from: Data(#"{"score":\#(json)}"#.utf8))
+        #expect(detail.score.readiness == 84)
+        let range = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data("[\(json),\(json)]".utf8))
+        #expect(range.count == 2)
+        if field != "active_min" {
+            let cardio = try #require(score.trainingLoad?.cardio)
+            #expect(field == "days_with_data" ? cardio.daysWithData == nil : cardio.windowDays == 28)
+            #expect(score.trainingLoad?.muscular?.daysWithData == 28)
+        }
+    }
+
+    /// The shared helper throws on an out-of-range number instead of trapping (an older field such as `steps`).
+    @Test func lenientIntThrowsOutsideIntsRange() {
+        #expect(throws: DecodingError.self) {
+            try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(#"{"day":"2026-11-26","steps":-1e20}"#.utf8))
+        }
+        let score = try? APIClient.jsonDecoder.decode(DailyScore.self, from: Data(#"{"day":"2026-11-26","steps":9412.0}"#.utf8))
+        #expect(score?.steps == 9412)
+    }
+
+    /// Finding 4: a wrong type in `cardio.optimal_low` costs cardio only; the valid muscular part stays.
+    @Test func malformedCardioKeepsValidMuscular() throws {
+        let original = try Fixture.decode(DailyScore.self, "daily_score_fitness")
+        let json = #"{"day":"2026-11-26","readiness":84,"training_load":{"#
+            + #""cardio":{"acute_7d":612,"chronic_28d_weekly":540,"optimal_low":"432","state":"optimal","days_with_data":27},"#
+            + #""muscular":{"acute_7d":118,"chronic_28d_weekly":150,"ratio":0.79,"optimal_low":120,"optimal_high":195,"#
+            + #""state":"below","days_with_data":28,"window_days":28}}}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        let load = try #require(score.trainingLoad)
+        #expect(load.cardio == nil)
+        #expect(load.muscular == original.trainingLoad?.muscular)
     }
 
     @Test func unknownMuscleAndStateDropOnlyTheirEntries() throws {

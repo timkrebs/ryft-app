@@ -176,6 +176,22 @@ struct RepositoryStorageTests {
         #expect(repo.score(key)?.strain == 12)
     }
 
+    /// Codex #157 finding 2: a range refresh newer than the cached detail is the day's newest score (Fitness reads it,
+    /// its load is computed on read); a later detail is newest again. `score(_:)` keeps preferring the detail.
+    @Test func aLaterRangeRefreshIsTheNewestScore() async {
+        let (repo, clock, _) = makeRepo()
+        let key = DayFormat.string(from: shift(clock.now(), -1))
+        var detail = MockData.todayDetail
+        detail.score = DailyScore(day: key, strain: 12, vo2max: 47.5)
+        await repo.store(detail: detail).committed()
+        #expect(repo.newestScore(key)?.vo2max == 47.5)
+        await repo.store(scores: [DailyScore(day: key, strain: 12, vo2max: 48.1)]).committed()
+        #expect(repo.newestScore(key)?.vo2max == 48.1)
+        #expect(repo.score(key)?.vo2max == 47.5)
+        await repo.store(detail: detail).committed()
+        #expect(repo.newestScore(key)?.vo2max == 47.5)
+    }
+
     @Test func readsAreObservableThroughTheRevision() async {
         let (repo, clock, _) = makeRepo()
         let before = repo.revision

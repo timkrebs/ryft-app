@@ -190,6 +190,17 @@ final class Repository {
         }
     }
 
+    /// The day's newest score: the row's `scoreData`, which a detail fetch writes too and a later range refresh
+    /// replaces, so it is never older than the detail's; the detail's when a list replaced the row's (`replaceScores`).
+    /// Fitness reads it, since its training load is computed on read and changes with a backfill of an earlier day.
+    func newestScore(_ key: String) -> DailyScore? {
+        memoized(.days, "newestScore.\(key)") {
+            let row = dayRow(key)
+            return WireCoding.decode(DailyScore.self, row?.scoreData)
+                ?? WireCoding.decode(DayDetail.self, row?.detailData)?.score
+        }
+    }
+
     /// Scored days in `[from, to]`, oldest first.
     func history(from: Date, to: Date) -> [DailyScore] {
         let lo = calendar.startOfDay(for: from), hi = calendar.startOfDay(for: to)

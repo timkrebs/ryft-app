@@ -10,4 +10,13 @@
 | 6 | VoiceOver reads the abbreviation "vs 7 d" | non-blocking | Fixed: the spoken value is "+0.4 versus 7 days ago" (en/de). |
 | 7 | Tests: the flag-off case is covered only through the gate function, and the UI test doesn't check the section order | non-blocking | Accepted as is. `StrainPage` renders the sections only when `structureV2` is set and `content.fitness` is present, and both conditions are tested through `fitnessSections`. There is no view-inspection tool in the repo. Order is a visual check: screenshot and device checklist. |
 
+## Codex adversarial review (static, at 312b325)
+
+| # | Finding | Severity | Outcome |
+| --- | --- | --- | --- |
+| C1 | `1e20` in `active_min` / `days_with_data` / `window_days` traps in `decodeLenientInt` (`Int(d.rounded())`) past `try?`, flag off | high | **Confirmed, fixed.** The shared helper now converts with `Int(exactly:)` and throws `dataCorrupted` outside Int's range, so no field (old ones such as `steps` too) can trap; the new fields drop only themselves. Tests `outOfRangeCountsNeverTrap` (day, detail and range, ×3 fields), `lenientIntThrowsOutsideIntsRange`. |
+| C2 | Fitness shows the cached detail's load after a newer range refresh | medium | **Confirmed, fixed.** `Repository.score(_:)` always prefers the detail's score, but `scoreData` is written by both the detail and the range fetch, so it is never older. New `Repository.newestScore(_:)` / `AppState.newestScore(for:)`. Fitness takes load and cardio from it and muscles from the detail. No new requests. `score(_:)` is unchanged for the rest of the app (same staleness for strain/readiness, but out of P4's scope). Tests `aLaterRangeRefreshIsTheNewestScore`, `newerScoreWinsOverTheDetails`. |
+| C3 | `state` before the 21-day check; a missing count decodes as 0 | medium | **Confirmed, fixed.** `LoadPart.daysWithData` is `Int?` (missing or invalid → nil). `FitnessLoad.Part` checks for a valid count in 0…`window_days` first (unavailable otherwise), then < 21 → building, then state. Tests `coverageComesBeforeState`, `invalidCountIsUnavailable` (nil, −1, 29). |
+| C4 | A malformed cardio part hides the valid muscular part | medium | **Confirmed, fixed.** `TrainingLoad` decodes each part with its own `try?`; a missing part shows as unavailable beside its sibling, and there is no section when neither decodes. Tests `malformedCardioKeepsValidMuscular`, `validSiblingStillShows`. |
+
 Codex's own verification was a standalone harness only. The real build was done by the lead: zero warnings, 74 unit tests passing (both Fitness suites, Decoding, MirrorDecoding, Repository), and the UI tests with the flag on.

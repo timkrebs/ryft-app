@@ -675,6 +675,11 @@ final class AppState {
         repository.score(DayFormat.string(from: date))
     }
 
+    /// The day's newest score, from a range refresh or the detail, whichever came last (`Repository.newestScore`).
+    func newestScore(for date: Date) -> DailyScore? {
+        repository.newestScore(DayFormat.string(from: date))
+    }
+
     // MARK: insights
 
     var visibleInsights: [Insight] {

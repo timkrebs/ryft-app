@@ -178,7 +178,9 @@ struct LoadPart: Codable, Hashable {
     let optimalLow: Double?
     let optimalHigh: Double?
     let state: LoadState?
-    let daysWithData: Int
+    /// Days with data in the 28-day window, 0…`windowDays`. `nil` when missing or not an integer: unknown, never 0
+    /// (the Fitness section shows the part as unavailable, not as baseline progress).
+    let daysWithData: Int?
     let windowDays: Int
 
     private enum CodingKeys: String, CodingKey {
@@ -195,14 +197,28 @@ extension LoadPart {
         optimalLow = try c.decodeIfPresent(Double.self, forKey: .optimalLow)
         optimalHigh = try c.decodeIfPresent(Double.self, forKey: .optimalHigh)
         state = try? c.decodeIfPresent(LoadState.self, forKey: .state)
-        daysWithData = try c.decodeLenientInt(.daysWithData) ?? 0
-        windowDays = try c.decodeLenientInt(.windowDays) ?? 28
+        daysWithData = (try? c.decodeLenientInt(.daysWithData)) ?? nil
+        windowDays = ((try? c.decodeLenientInt(.windowDays)) ?? nil) ?? 28
     }
 }
 
+/// Each part decodes on its own: a malformed cardio part costs only cardio, never a valid muscular part.
 struct TrainingLoad: Codable, Hashable {
-    let cardio: LoadPart
-    let muscular: LoadPart
+    let cardio: LoadPart?
+    let muscular: LoadPart?
+
+    private enum CodingKeys: String, CodingKey { case cardio, muscular }
+
+    init(cardio: LoadPart?, muscular: LoadPart?) {
+        self.cardio = cardio
+        self.muscular = muscular
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cardio = (try? c.decodeIfPresent(LoadPart.self, forKey: .cardio)) ?? nil
+        muscular = (try? c.decodeIfPresent(LoadPart.self, forKey: .muscular)) ?? nil
+    }
 }
 
 /// `DayDetail.muscles[].state`: fresh ≥ 80, recovering 50–79, fatigued < 50. Closed.
@@ -2816,11 +2832,15 @@ struct ManualSleepPut: Codable, Hashable, Sendable {
 // MARK: - Helpers
 
 extension KeyedDecodingContainer {
-    /// Decodes an optional Int that may be sent as a JSON float (e.g. 82.0).
+    /// Decodes an optional Int that may be sent as a JSON float (e.g. 82.0). A number outside Int's range (`1e20`)
+    /// throws like a wrong type does: `Int(_:)` would trap on it.
     func decodeLenientInt(_ key: Key) throws -> Int? {
         if let i = try? decodeIfPresent(Int.self, forKey: key) { return i }
-        if let d = try decodeIfPresent(Double.self, forKey: key) { return Int(d.rounded()) }
-        return nil
+        guard let d = try decodeIfPresent(Double.self, forKey: key) else { return nil }
+        guard let i = Int(exactly: d.rounded()) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(d) is outside Int's range")
+        }
+        return i
     }
 }
 
