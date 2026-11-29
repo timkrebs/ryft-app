@@ -534,4 +534,86 @@ struct RecoveryReviewRound3Tests {
         #expect(relaunched.pendingAnswer(for: queued) == nil && relaunched.rejectedDate == queued)
         #expect(rig.puts == 0)
     }
+
+    // MARK: R7 (bc11b36 review): the basis is what the sheet opened on, and a lost response is still this phone's
+
+    /// The sheet opens on RYFT's answer; another device edits it and a refresh brings that in while the sheet is open.
+    /// Saving online keeps the draft open with the notice and sends nothing over the newer answer.
+    @Test func anOpenSheetNeverSavesOverAnEditFromAnotherDevice() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        #expect(try await rig.save(rig.answer(rating: 5)) == .saved)
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: false)
+        model.quality = 6
+        rig.clock.advance(by: .seconds(120))
+        _ = try await rig.api.putRecoveryCheckin(date: today, rig.answer(rating: 9))
+        await rig.store.load()
+        #expect(rig.store.status?.checkin?.perceivedSleepQuality == 9)
+
+        #expect(await model.save() == false)
+        #expect(model.error?.message == RecoveryWriteError.newerElsewhere.message)
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 9)
+        #expect(rig.puts == 2 && rig.store.pendingAnswer(for: today) == nil)
+    }
+
+    /// The same, saved offline: the outbox carries the sheet's basis, so the replay gives way instead of overwriting.
+    @Test func aQueuedSaveCarriesTheBasisTheSheetOpenedOn() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        #expect(try await rig.save(rig.answer(rating: 5)) == .saved)
+        let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: false)
+        model.quality = 6
+        rig.clock.advance(by: .seconds(120))
+        _ = try await rig.api.putRecoveryCheckin(date: today, rig.answer(rating: 9))
+        await rig.store.load()
+        rig.env.connectivityMonitor.update(false)
+        #expect(await model.save())
+        rig.env.connectivityMonitor.update(true)
+
+        await rig.store.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 9)
+        #expect(rig.store.pendingAnswer(for: today) == nil && rig.store.rejectedDate == today)
+    }
+
+    /// RYFT stored the answer but the response was lost; a correction made offline later replays: RYFT holding the
+    /// answer this phone sent is not "newer elsewhere".
+    @Test func aCorrectionAfterALostResponseReplays() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        rig.api.losesNextRecoveryCheckinAnswer = APIError.transport(URLError(.timedOut))
+        #expect(try await rig.save(rig.answer(rating: 5)) == .waiting)
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 5)
+
+        rig.clock.advance(by: .seconds(120))
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 6)) == .waiting)
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 6)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == nil)
+    }
+
+    /// A GET that matches neither the basis nor the body this phone sent is another device's: it stands.
+    @Test func aLostResponseThenAnotherDevicesAnswerStillGivesWay() async throws {
+        let rig = ReviewRig()
+        await rig.store.load()
+        let today = rig.store.today
+        rig.api.losesNextRecoveryCheckinAnswer = APIError.transport(URLError(.timedOut))
+        #expect(try await rig.save(rig.answer(rating: 5)) == .waiting)
+        rig.clock.advance(by: .seconds(120))
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 6)) == .waiting)
+        _ = try await rig.api.putRecoveryCheckin(date: today, rig.answer(rating: 9))
+        rig.env.connectivityMonitor.update(true)
+
+        let relaunched = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus)
+        await relaunched.load()
+        #expect(try await rig.api.recoveryCheckin(date: today).perceivedSleepQuality == 9)
+        #expect(relaunched.pendingAnswer(for: today) == nil && relaunched.rejectedDate == today)
+    }
 }

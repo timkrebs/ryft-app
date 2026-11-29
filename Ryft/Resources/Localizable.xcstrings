@@ -19033,6 +19033,17 @@
         }
       }
     },
+    "This check-in was changed on another device while this was open. Close it to see the latest." : {
+      "comment" : "Morning check-in: another device changed the answer after the sheet opened; nothing was saved, the draft stays.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Check-in wurde auf einem anderen Gerät geändert, während das hier offen war. Schließe es, um den neuesten Stand zu sehen."
+          }
+        }
+      }
+    },
     "This file is already in RYFT. Nothing new to import." : {
       "comment" : "Training import V4.",
       "localizations" : {

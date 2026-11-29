@@ -514,6 +514,13 @@ struct RecoveryWriteError: LocalizedError {
              details: nil)
     }
 
+    /// RYFT's answer changed after the sheet opened (another device): nothing was sent over it, the draft stays.
+    static var newerElsewhere: Self {
+        Self(message: String(localized: "This check-in was changed on another device while this was open. Close it to see the latest.",
+                             comment: "Morning check-in: another device changed the answer after the sheet opened; nothing was saved, the draft stays."),
+             details: nil)
+    }
+
     static func field(_ error: Error, fallback: String) -> Self {
         if case .http(422, let message, _, _, _)? = error as? APIError,
            !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

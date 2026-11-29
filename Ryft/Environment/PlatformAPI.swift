@@ -204,6 +204,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// Runs as each `PUT /v1/recovery/checkins/{day}` arrives, before APIClient's dispatch check (tests close a gate
     /// in that window with it).
     var beforePutRecoveryCheckin: (@Sendable () async -> Void)?
+    /// The next `PUT /v1/recovery/checkins/{day}` is stored, then answered with this error: a response lost on the way.
+    var losesNextRecoveryCheckinAnswer: Error? {
+        get { lock.withLock { lostCheckinAnswer } }
+        set { lock.withLock { lostCheckinAnswer = newValue } }
+    }
+    private var lostCheckinAnswer: Error?
     /// Sets an answer as another device would (tests).
     func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
     #endif
@@ -826,7 +832,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         let score = Int(((0.5 * Double(wellness) + 0.3 * duration) / 0.8).rounded())
         let components = RecoveryComponents(wellness: wellness, wellnessAbsolute: wellness, wellnessPersonal: nil,
                                             duration: Int(duration.rounded()), regularity: nil, n2r: nil)
-        return lock.withLock {
+        let stored = lock.withLock {
             let result = RecoveryCheckin(date: date, bedtime: body.bedtime, wakeTime: body.wakeTime, tzOffsetSec: body.tzOffsetSec,
                                          perceivedSleepQuality: body.perceivedSleepQuality, perceivedFreshness: body.perceivedFreshness,
                                          soreness: body.soreness, sleepDurationMin: minutes, recoveryScore: min(100, max(0, score)),
@@ -836,6 +842,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
             checkins[date] = result
             return result
         }
+        #if DEBUG
+        if let lost = lock.withLock({ () -> Error? in defer { lostCheckinAnswer = nil }; return lostCheckinAnswer }) { throw lost }
+        #endif
+        return stored
     }
 
     func deleteRecoveryCheckin(date: String) async throws {
