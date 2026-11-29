@@ -408,6 +408,28 @@
         }
       }
     },
+    "%@ versus 7 days ago" : {
+      "comment" : "VoiceOver: the signed VO₂ max change from seven days earlier (\"+0.4 versus 7 days ago\").",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gegenüber vor 7 Tagen"
+          }
+        }
+      }
+    },
+    "%@ vs 7 d" : {
+      "comment" : "Signed VO₂ max change from seven days earlier.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ggü. vor 7 Tagen"
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "comment" : "Profile's status row under the name: the data's source, then the sync's state. e.g. \"Apple Health · up to date\".",
       "localizations" : {
@@ -667,6 +689,17 @@
         }
       }
     },
+    "%@, freshness %@ of 100, %@ in 7 days" : {
+      "comment" : "VoiceOver: muscle state, freshness score and recent set count.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, Frische %2$@ von 100, %3$@ in 7 Tagen"
+          }
+        }
+      }
+    },
     "%@, history" : {
       "comment" : "VoiceOver: the exercise's title on its page in a workout, which opens its history.",
       "localizations" : {
@@ -898,6 +931,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ✓"
+          }
+        }
+      }
+    },
+    "%@× weekly average" : {
+      "comment" : "Training load as a multiple of the previous 28 days’ weekly average.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@× Wochendurchschnitt"
           }
         }
       }
@@ -2214,6 +2258,47 @@
         }
       }
     },
+    "%lld sets" : {
+      "comment" : "Fitness → Muscles, VoiceOver: completed sets that loaded a muscle in the last 7 days (\"14 sets\").",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Satz"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sätze"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld sets" : {
       "comment" : "Training import: a count of sets.",
       "localizations" : {
@@ -3333,6 +3418,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zu %1$@ · %2$@ · Anfrage %3$@"
+          }
+        }
+      }
+    },
+    "Above optimal" : {
+      "comment" : "Training load above the optimal band.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dem optimalen Bereich"
           }
         }
       }
@@ -4840,6 +4936,17 @@
         }
       }
     },
+    "Back muscles" : {
+      "comment" : "Heading for the back muscle freshness rows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskeln der Rückseite"
+          }
+        }
+      }
+    },
     "Backlog" : {
       "localizations" : {
         "de" : {
@@ -4948,6 +5055,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erinnerung ans Schlafengehen"
+          }
+        }
+      }
+    },
+    "Below optimal" : {
+      "comment" : "Training load below the optimal band.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem optimalen Bereich"
           }
         }
       }
@@ -5094,6 +5212,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atemfrequenz"
+          }
+        }
+      }
+    },
+    "Building your baseline" : {
+      "comment" : "Training load is gathering enough days of data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Basiswert entsteht"
           }
         }
       }
@@ -5283,6 +5412,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kohlenhydrate beim Training (g)"
+          }
+        }
+      }
+    },
+    "Cardio fitness" : {
+      "comment" : "Fitness section heading for VO₂ max and heart-rate recovery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauerfitness"
+          }
+        }
+      }
+    },
+    "Cardio load" : {
+      "comment" : "The cardio part of training load.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauerbelastung"
           }
         }
       }
@@ -7460,6 +7611,17 @@
         }
       }
     },
+    "Estimated from your logged sets; 100 is fully fresh." : {
+      "comment" : "Explains where muscle freshness comes from and what 100 means.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinen protokollierten Sätzen geschätzt. 100 bedeutet vollständig erholt."
+          }
+        }
+      }
+    },
     "Estimated net exercise energy" : {
       "localizations" : {
         "de" : {
@@ -7695,6 +7857,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Müdigkeit (0–10)"
+          }
+        }
+      }
+    },
+    "Fatigued" : {
+      "comment" : "Lowest muscle freshness state.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ermüdet"
           }
         }
       }
@@ -7948,6 +8121,17 @@
         }
       }
     },
+    "Fresh" : {
+      "comment" : "Highest muscle freshness state.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholt"
+          }
+        }
+      }
+    },
     "From %@" : {
       "comment" : "VoiceOver, after the readiness gauge in row D: the day the readiness is from, e.g. Tuesday, 20 October.",
       "localizations" : {
@@ -8060,6 +8244,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Von deinem iPhone"
+          }
+        }
+      }
+    },
+    "Front muscles" : {
+      "comment" : "Heading for the front muscle freshness rows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskeln der Vorderseite"
           }
         }
       }
@@ -8478,6 +8673,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings."
+          }
+        }
+      }
+    },
+    "Heart-rate drop in the minute after a workout, averaged over the day." : {
+      "comment" : "Explains how the heart-rate recovery value is averaged.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abfall der Herzfrequenz in der Minute nach einem Training, über den Tag gemittelt."
+          }
+        }
+      }
+    },
+    "Heart-rate recovery" : {
+      "comment" : "Cardio fitness tile for heart-rate recovery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzerholung"
           }
         }
       }
@@ -10217,6 +10434,17 @@
         }
       }
     },
+    "ml/kg/min" : {
+      "comment" : "VO₂ max unit, millilitres per kilogram per minute.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ml/kg/min"
+          }
+        }
+      }
+    },
     "moderate 10–14" : {
       "comment" : "Strain's ruler: the label of the marked band, strain 10 to 14. A band's name, not a target.",
       "localizations" : {
@@ -10359,6 +10587,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neuester Eintrag: %@"
+          }
+        }
+      }
+    },
+    "Newest Apple Health estimate in the last 30 days." : {
+      "comment" : "Explains where the VO₂ max value comes from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neueste Schätzung von Apple Health aus den letzten 30 Tagen."
           }
         }
       }
@@ -11718,6 +11957,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aufgezeichnet von %@"
+          }
+        }
+      }
+    },
+    "Recovering" : {
+      "comment" : "Middle muscle freshness state.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Erholung"
           }
         }
       }
@@ -14588,6 +14838,17 @@
         }
       }
     },
+    "Muscles" : {
+      "comment" : "Fitness section heading for muscle freshness.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskeln"
+          }
+        }
+      }
+    },
     "My Day" : {
       "comment" : "The card and screen with the day's sleep, workouts and activities.",
       "localizations" : {
@@ -15631,6 +15892,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnet den nächsten erforderlichen Schritt"
+          }
+        }
+      }
+    },
+    "Optimal" : {
+      "comment" : "Training load within the optimal band.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimal"
+          }
+        }
+      }
+    },
+    "Optimal band from %@ to %@" : {
+      "comment" : "Lower and upper bounds of the optimal training-load band.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optimaler Bereich von %1$@ bis %2$@"
           }
         }
       }
@@ -21336,6 +21619,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Import ist auf diesem iPhone gespeichert."
+          }
+        }
+      }
+    },
+    "Your last 7 days against your weekly average of the last 28. The optimal band is a training guide." : {
+      "comment" : "Explains the training-load comparison and what the band represents.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzten 7 Tage im Vergleich zum Wochendurchschnitt der letzten 28 Tage. Der optimale Bereich dient als Trainingsorientierung."
           }
         }
       }
