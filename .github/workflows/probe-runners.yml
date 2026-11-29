@@ -1,0 +1,44 @@
+# Temporary: which free GitHub-hosted macOS image has the Xcode in .xcode-version? Removed before the PR.
+name: Probe runners
+
+on:
+  push:
+    branches: [ci/hosted-macos-runner]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-latest, macos-15, macos-26, macos-27]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu; sysctl -n hw.memsize
+          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
+      - name: Xcodes
+        run: |
+          for app in /Applications/Xcode*.app; do
+            echo "$app: $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/version.plist" 2>/dev/null) ($(/usr/libexec/PlistBuddy -c 'Print ProductBuildVersion' "$app/Contents/version.plist" 2>/dev/null))"
+          done
+          xcode-select -p
+      - name: select-xcode.sh
+        run: sh scripts/select-xcode.sh
+      - name: Simulator runtimes and iPhones
+        run: |
+          dir="$(sh scripts/select-xcode.sh || xcode-select -p)"
+          DEVELOPER_DIR="$dir" xcrun simctl list runtimes
+          DEVELOPER_DIR="$dir" xcrun simctl list devicetypes | grep -i iphone
+          DEVELOPER_DIR="$dir" xcrun simctl list devices available | grep -iE "^--|iphone"
+      - name: ci-simulator.sh
+        run: |
+          DEVELOPER_DIR="$(sh scripts/select-xcode.sh)" sh scripts/ci-simulator.sh
