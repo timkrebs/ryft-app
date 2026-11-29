@@ -21,6 +21,43 @@
   opt out, and check that nothing more arrives. App Store Connect → App Privacy: add Performance Data next to Product
   Interaction and Other Usage Data (`docs/APP_STORE.md`). The privacy policy names PostHog EU.
 
+## 2026-11-29 · Fitness sections (P4)
+
+- **Done (behind `app.structure_v2`, default off):**
+  - Fitness shows Training load (cardio and muscular), Cardio fitness (VO₂ max and its 7-day change, HR recovery) and
+    Muscles (freshness per muscle, front/back) between the strain tiles and Train.
+  - All three come from the C1 contract (D304): optional decoding with fixtures from API.md. A section shows only
+    with its data, and with fewer than 21 days the load part says "Building your baseline". Day counts decode exactly:
+    a fractional or negative `days_with_data`/`window_days` makes the part unavailable, never rounded into a band.
+  - Codex drafted it and the lead reviewed it. Plan and review: `docs/work/2026-11-29-structure-p4/`.
+- **Verified (simulator only):** zero warnings; 74 unit tests (both Fitness suites, Decoding, MirrorDecoding,
+  Repository); `StructureV2UITests`, including the new Fitness test, with the flag on.
+- **Not verified:** decoding against a real server, because the server serves none of the fields yet (platform
+  #268, #269, #271). Also not checked on a device: the sections at AX5 and with VoiceOver.
+- **Not shown yet:** `active_min` (decoded, no tile in the brief) and the 28-day load chart.
+
+## 2026-11-29 · Nutrition tab layout (P3)
+
+- **Done (behind `app.structure_v2`, default off):** the Nutrition tab's own day: day header (previous, next, Today),
+  intake summary vs targets (energy, protein, carbohydrates, fat; tap → all nutrients), score, meals by type with an
+  add button that opens the editor for that meal and day, Log meal and Scan barcode, a 7-day energy strip from the
+  existing summary call. Only existing routes (`daily`, `meals`, `goals`, `summary`). Flag off: Today's pushed diary
+  unchanged. Plan and review: `docs/work/2026-11-29-structure-p3/`.
+- **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
+- **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
+
+## 2026-11-28 · App navigation (P2)
+
+- **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
+  and the avatar (Profile sheet, #151's sync state as a badge, long-press sync menu) on every tab's header; one Quick
+  log sheet with six actions; the analytics tokens. Plan, decisions and review: `docs/work/2026-11-28-structure-p2/`.
+- **Verified (simulator only):** #155's CI is green: Unit plan and UI smoke, i.e. the flag-off smoke unchanged plus
+  `StructureV2UITests` with the flag on. Zero warnings, `make lint` (en + de complete). Code review: flag off == main.
+- **Open:** the device checklist in #155, never run on a device. #153's morning check-in plugs into Add sleep once
+  merged (`TODO(recovery.checkin)`).
+- **Needs the platform:** `app.structure_v2` in the config's flag list (off), and the privacy-text line for
+  `quick_log_action` in the next privacy version.
+
 ## 2026-11-27 · Profile groups (P1)
 
 - **Done:**

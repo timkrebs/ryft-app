@@ -22,6 +22,7 @@ struct NutritionMealEditor: View {
     let api: APIClient
     let onBack: () -> Void
     let finished: () -> Void
+    private let startsWithBarcode: Bool
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
@@ -43,15 +44,18 @@ struct NutritionMealEditor: View {
     @State private var request: NutritionMealWrite?
 
     init(model: NutritionDiaryModel, api: APIClient, meal: NutritionMeal?, suggested: NutritionFoodMatch? = nil,
+         startsWithBarcode: Bool = false, mealType: NutritionMealType? = nil,
          onBack: @escaping () -> Void, finished: @escaping () -> Void) {
         self.model = model
         self.api = api
         self.onBack = onBack
+        self.startsWithBarcode = startsWithBarcode
         _suggestion = State(initialValue: suggested)
         self.finished = finished
         _saved = State(initialValue: meal)
         _consumedAt = State(initialValue: meal?.consumedAt ?? model.date)
-        _type = State(initialValue: meal.flatMap { NutritionMealType(rawValue: $0.mealType) } ?? .other)
+        _type = State(initialValue: meal.flatMap { NutritionMealType(rawValue: $0.mealType) }
+                      ?? (meal == nil ? mealType : nil) ?? .other)
         _name = State(initialValue: meal?.name ?? "")
         _notes = State(initialValue: meal?.notes ?? "")
         _items = State(initialValue: meal?.items.map(NutritionDraftItem.init) ?? [])
@@ -63,6 +67,7 @@ struct NutritionMealEditor: View {
         Group {
             if isAdding {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
+                                    startsWithBarcode: startsWithBarcode && !hasReviewed,
                                     onBack: hasReviewed ? { isAdding = false } : onBack) {
                     hasReviewed = true
                     isAdding = false
