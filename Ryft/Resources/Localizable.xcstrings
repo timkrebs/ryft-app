@@ -13,6 +13,17 @@
         }
       }
     },
+    "%@ / %@ %@" : {
+      "comment" : "Known nutrient intake, target and abbreviated unit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ / %2$@ %3$@"
+          }
+        }
+      }
+    },
     "%@ accepted" : {
       "localizations" : {
         "de" : {
@@ -98,6 +109,17 @@
         }
       }
     },
+    "%@ grams, no target" : {
+      "comment" : "VoiceOver: known macronutrient intake without a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Gramm, kein Ziel"
+          }
+        }
+      }
+    },
     "%@ in 90 days" : {
       "comment" : "The exercise page, under its estimated 1RM: the change over the chart's 90 days (\"▲ 11.6 kg\", \"Steady\").",
       "localizations" : {
@@ -142,6 +164,17 @@
         }
       }
     },
+    "%@ kilocalories, no target" : {
+      "comment" : "VoiceOver: known energy intake without a target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien, kein Ziel"
+          }
+        }
+      }
+    },
     "%@ left" : {
       "comment" : "VoiceOver, the rest pill: the time left, e.g. 1 minute 54 seconds left.",
       "localizations" : {
@@ -171,6 +204,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ benötigt %2$@. %3$@ gibt diese Daten nicht weiter."
+          }
+        }
+      }
+    },
+    "%@ of %@ grams" : {
+      "comment" : "VoiceOver: known macronutrient intake and daily target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Gramm"
+          }
+        }
+      }
+    },
+    "%@ of %@ kilocalories" : {
+      "comment" : "VoiceOver: known energy intake and daily target.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ Kilokalorien"
           }
         }
       }
@@ -3056,6 +3111,17 @@
         }
       }
     },
+    "7-day intake" : {
+      "comment" : "Title of the week strip showing daily energy intake.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme der letzten 7 Tage"
+          }
+        }
+      }
+    },
     "7-day load" : {
       "localizations" : {
         "de" : {
@@ -3619,12 +3685,67 @@
         }
       }
     },
+    "Add to Breakfast" : {
+      "comment" : "Adds a meal to the Breakfast section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Frühstück hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Dinner" : {
+      "comment" : "Adds a meal to the Dinner section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Abendessen hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Lunch" : {
+      "comment" : "Adds a meal to the Lunch section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Mittagessen hinzufügen"
+          }
+        }
+      }
+    },
     "Add to meal" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zur Mahlzeit hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Other" : {
+      "comment" : "Adds a meal to the Other section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter „Sonstiges“ hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Snacks" : {
+      "comment" : "Adds a meal to the Snacks section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu Snacks hinzufügen"
           }
         }
       }
@@ -9509,6 +9630,17 @@
         }
       }
     },
+    "Intake summary" : {
+      "comment" : "Title of the day's nutrition totals card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahme im Überblick"
+          }
+        }
+      }
+    },
     "Invite code" : {
       "localizations" : {
         "de" : {
@@ -10858,6 +10990,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vor deiner Zustimmung werden keine Daten synchronisiert. Die Datenschutzerklärung wird geladen …"
+          }
+        }
+      }
+    },
+    "Nothing logged" : {
+      "comment" : "Empty meal section in the Nutrition tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nichts erfasst"
           }
         }
       }
@@ -12780,6 +12923,17 @@
         }
       }
     },
+    "Set targets" : {
+      "comment" : "Opens the daily nutrient targets editor.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziele festlegen"
+          }
+        }
+      }
+    },
     "Set training goal" : {
       "localizations" : {
         "de" : {
@@ -13133,6 +13287,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snack"
+          }
+        }
+      }
+    },
+    "Snacks" : {
+      "comment" : "Nutrition diary section for snacks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snacks"
           }
         }
       }

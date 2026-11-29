@@ -1,5 +1,15 @@
 # Status — 2026-11-24
 
+## 2026-11-29 · Nutrition tab layout (P3)
+
+- **Done (behind `app.structure_v2`, default off):** the Nutrition tab's own day: day header (previous, next, Today),
+  intake summary vs targets (energy, protein, carbohydrates, fat; tap → all nutrients), score, meals by type with an
+  add button that opens the editor for that meal and day, Log meal and Scan barcode, a 7-day energy strip from the
+  existing summary call. Only existing routes (`daily`, `meals`, `goals`, `summary`). Flag off: Today's pushed diary
+  unchanged. Plan and review: `docs/work/2026-11-29-structure-p3/`.
+- **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
+- **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
+
 ## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
 
 Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
@@ -32,6 +42,10 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
   is on and the night has no tracker sleep (`offersSheet`, a status read), else the manual Add sleep where My Day
   offers it. `QuickLogSleepRouteTests` cover the four flag combinations; both flags off is main's behaviour.
   Simulator only.
+- **Review round 4 (2026-11-29, Codex's last pass, both highs fixed):** the sheet captures RYFT's revision when it opens
+  and carries it through Save and the outbox; an online save from the sheet reads RYFT's answer first and, if it changed
+  elsewhere, keeps the draft open with a notice and sends nothing. The last dispatched body is on disk next to the draft
+  until its outcome is known, so a lost response followed by a correction replays. Simulator only.
 
 ## 2026-11-28 · App navigation (P2)
 

@@ -2,6 +2,29 @@ import XCTest
 
 final class NutritionUITests: XCTestCase {
     @MainActor
+    func testNutritionTabLayoutAddsBreakfast() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionTab",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+
+        let summary = app.descendants(matching: .any)["nutrition.summary"].firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 12))
+
+        let add = app.buttons["nutrition.add.breakfast"]
+        app.reveal(add)
+        XCTAssertTrue(add.isHittable)
+        add.tap()
+        searchAndSaveMeal(in: app)
+
+        let breakfast = app.descendants(matching: .any)["nutrition.section.breakfast"].firstMatch
+        let meal = breakfast.buttons["nutrition.meal.ea0ac98d-9c71-410d-ac6a-61ce6f97f092"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 8))
+        XCTAssertTrue(meal.label.contains("Apple"))
+    }
+
+    @MainActor
     func testReviewScoreSearchAndSaveMeal() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
