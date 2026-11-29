@@ -343,7 +343,6 @@ private final class GateBox {
     var gate: UploadGate?
 }
 
-
 private func day(_ date: Date, plus days: Int) -> String { DayFormat.string(from: DayFormat.shift(date, days: days)) }
 
 @Suite("#153 review, round 3: dispatch gate, commit before PUT, replay, sheet day, coalesced loads, expiry")
