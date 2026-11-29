@@ -1,6 +1,10 @@
 import Foundation
 import Observation
 
+/// The Nutrition tab's reads beside the diary: the targets (`GET /v1/nutrition/goals`) and the week strip
+/// (`GET /v1/nutrition/summary`, one read per 7-day block). Every read carries the generation it started in; a write
+/// (`dataChanged()`) starts a new generation, so a read from before it is neither shown nor cached and never blocks
+/// the read that replaces it.
 @MainActor
 @Observable
 final class NutritionOverviewModel {
@@ -9,16 +13,22 @@ final class NutritionOverviewModel {
         let days: [NutritionDaily]?
     }
 
+    private struct WeekKey: Hashable {
+        let end: String
+        let generation: Int
+    }
+
     private let model: NutritionDiaryModel
     private let api: APIClient?
     private let accountChanges: Int?
+    /// The last targets read successfully; kept while a refresh fails.
     private(set) var targets: [String: Double]?
-    private(set) var loadingTargets = false
     private var loadedTargets = false
+    private var targetsInFlight: Int?
     private var visibleWeek: WeekRead?
-    private var loadingWeeks: Set<String> = []
+    private var weeksInFlight: Set<WeekKey> = []
     @ObservationIgnored private var weeks = NutritionReadCache<String, WeekRead>(lifetime: 120, capacity: 7)
-    @ObservationIgnored private var weekGeneration = 0
+    @ObservationIgnored private var generation = 0
 
     init(model: NutritionDiaryModel, api: APIClient) {
         self.model = model
@@ -45,7 +55,8 @@ final class NutritionOverviewModel {
         return visibleWeek.days
     }
 
-    var loadingWeek: Bool { loadingWeeks.contains(window.end) }
+    var loadingTargets: Bool { targetsInFlight != nil }
+    var loadingWeek: Bool { weeksInFlight.contains { $0.end == window.end } }
 
     var hasIntakeTargets: Bool {
         NutritionDayLayout.intakeNutrients.contains { target(for: $0) != nil }
@@ -64,15 +75,24 @@ final class NutritionOverviewModel {
         await summary?.value
     }
 
-    /// Goals only, e.g. when the tab reappears after the targets editor or Settings saved new ones.
+    /// Goals only, e.g. when the tab reappears.
     func refreshTargets() async {
         guard let api, isCurrentAccount else { return }
         await fetchTargets(api, force: true)?.value
     }
 
-    func invalidateWeek() {
+    /// Nutrition data changed on the server (a meal, the targets, a setting: every `NutritionDiaryModel.reload()`).
+    /// The next `load()` reads both again, even while an older read is still in flight.
+    func dataChanged() {
+        generation += 1
         weeks.clear()
-        weekGeneration += 1
+        loadedTargets = false
+    }
+
+    /// The week only (kept for the editor path and tests); `dataChanged()` covers it.
+    func invalidateWeek() {
+        generation += 1
+        weeks.clear()
     }
 
     private var isCurrentAccount: Bool {
@@ -85,15 +105,21 @@ final class NutritionOverviewModel {
     }
 
     private func fetchTargets(_ api: APIClient, force: Bool) -> Task<Void, Never>? {
-        guard !loadingTargets, force || !loadedTargets else { return nil }
-        loadingTargets = true
+        let started = generation
+        guard targetsInFlight != started, force || !loadedTargets else { return nil }
+        targetsInFlight = started
         // These reads belong to the overview. Changing the selected day can cancel the view's task while the same
         // goals and week are still needed by the next task.
         return Task {
-            defer { loadingTargets = false }
-            guard isCurrentAccount else { return }
-            // A failed read isn't "loaded": the next load (back online, back in the app) tries again.
-            guard let goals = try? await api.nutritionGoals(), isCurrentAccount else { return }
+            defer { if targetsInFlight == started { targetsInFlight = nil } }
+            let goals = try? await api.nutritionGoals()
+            guard isCurrentAccount, started == generation else { return }
+            // A failed read keeps the last good targets but isn't "loaded": the next load (back online, back in the
+            // app, another day) tries again.
+            guard let goals else {
+                loadedTargets = false
+                return
+            }
             loadedTargets = true
             targets = goals.targets
         }
@@ -101,19 +127,18 @@ final class NutritionOverviewModel {
 
     private func fetchWeek(_ window: NutritionDayLayout.WeekWindow, api: APIClient, force: Bool) -> Task<Void, Never>? {
         let end = window.end
-        guard !loadingWeeks.contains(end) else { return nil }
+        let key = WeekKey(end: end, generation: generation)
+        guard !weeksInFlight.contains(key) else { return nil }
         if !force, let cached = weeks.value(for: end, at: model.currentDate) {
             visibleWeek = cached
             return nil
         }
-        loadingWeeks.insert(end)
-        let generation = weekGeneration
+        weeksInFlight.insert(key)
         return Task {
-            defer { loadingWeeks.remove(end) }
-            guard isCurrentAccount else { return }
+            defer { weeksInFlight.remove(key) }
             let summary = try? await api.nutritionSummary(from: window.start, to: end)
-            // A read that started before a meal write is stale: neither cached nor shown.
-            guard isCurrentAccount, generation == weekGeneration else { return }
+            // A read that started before a write is stale: neither cached nor shown (its replacement is in flight).
+            guard isCurrentAccount, key.generation == generation else { return }
             let read = WeekRead(end: end, days: summary)
             // A failed read hides the strip but isn't cached, so the next load tries again.
             if summary != nil { weeks.insert(read, for: end, at: model.currentDate) }

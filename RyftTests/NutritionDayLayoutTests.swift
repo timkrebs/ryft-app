@@ -31,12 +31,63 @@ struct NutritionDayLayoutTests {
         let second = meal("breakfast", items: [item(kcal: 50)])
         let unknown = meal("breakfast", items: [item(kcal: nil)])
         let zero = meal("snack", items: [item(kcal: 0)])
-        #expect(NutritionDayLayout.kcal(first) == 103)
-        #expect(NutritionDayLayout.kcal(unknown) == nil)
-        #expect(NutritionDayLayout.kcal(zero) == 0)
+        // Codex #156: an item without energy makes the subtotal partial, never an unqualified total.
+        #expect(NutritionDayLayout.energy(first) == .init(kcal: 103, complete: false))
+        #expect(NutritionDayLayout.energy(second) == .init(kcal: 50, complete: true))
+        #expect(NutritionDayLayout.energy(unknown) == nil)
+        #expect(NutritionDayLayout.energy(zero) == .init(kcal: 0, complete: true))
         let sections = NutritionDayLayout.sections(meals: [first, second, unknown, zero])
-        #expect(sections.map(\.kcal) == [153, nil, nil, 0])
-        #expect(NutritionDayLayout.sections(meals: [unknown]).first?.kcal == nil)
+        #expect(sections.map(\.energy) == [.init(kcal: 153, complete: false), nil, nil, .init(kcal: 0, complete: true)])
+        #expect(NutritionDayLayout.sections(meals: [unknown]).first?.energy == nil)
+        #expect(NutritionDayLayout.sections(meals: [second]).first?.energy == .init(kcal: 50, complete: true))
+    }
+
+    /// Codex #156: with more meal pages, a section's total is partial and an empty section isn't "Nothing logged".
+    @Test func moreMealPagesMakeSectionsPartialAndNotEmpty() {
+        let breakfast = meal("breakfast", items: [item(kcal: 300)])
+        let paged = NutritionDayLayout.sections(meals: [breakfast], allLoaded: false)
+        #expect(paged.first?.energy == .init(kcal: 300, complete: false))
+        #expect(paged.allSatisfy { !$0.isEmpty })
+        let all = NutritionDayLayout.sections(meals: [breakfast])
+        #expect(all.first?.energy == .init(kcal: 300, complete: true))
+        #expect(all.dropFirst().allSatisfy { $0.isEmpty })
+    }
+
+    /// Codex #156: totals from before a write (reload pending or failed) don't override a fresh summary.
+    @Test func staleDiaryTotalsDontOverrideTheSummary() throws {
+        let summary = try decodeDay(NutritionDiaryFixtures.daily)
+        let stale = try decodeDay(NutritionDiaryFixtures.daily.replacingOccurrences(of: "known_subtotal\":78", with: "known_subtotal\":540"))
+        let day = summary.localDate
+        let cell = NutritionDayLayout.weekDay(day, selectedDay: day, daily: stale, dailyIsStale: true, summary: [summary])
+        #expect(NutritionDayLayout.total(.energy, in: cell)?.knownSubtotal == 78)
+    }
+
+    /// Codex #156: every write path ends in `reload()`, which marks the shown totals stale until its read lands.
+    @Test func reloadSignalsAWriteAndMarksFailedTotalsStale() async throws {
+        let (_, model, _) = try makeOverview()
+        await model.load()
+        #expect(model.daily != nil && !model.dailyIsStale && model.writes == 0)
+        NutritionOverviewURLProtocol.failDiary(true)
+        await model.reload()
+        #expect(model.writes == 1)
+        #expect(model.daily != nil && model.dailyIsStale, "the failed reload left the pre-write totals")
+        NutritionOverviewURLProtocol.failDiary(false)
+        await model.load(force: true)
+        #expect(!model.dailyIsStale)
+    }
+
+    /// Codex #156: a read in flight across local midnight isn't shown for the new block; the next load reads it.
+    @Test func aReadAcrossMidnightGivesWayToTheNewBlock() async throws {
+        let (clock, _, overview) = try makeOverview(hold: true)
+        let first = Task { await overview.load() }
+        #expect(await eventually(timeout: .seconds(5)) { Self.summaryReads == 1 })
+        clock.advance(by: .seconds(10 * 3_600))  // 14:40 UTC → 00:40 the next day
+        NutritionOverviewURLProtocol.release()
+        await first.value
+        #expect(overview.week == nil, "yesterday's block isn't today's")
+        await overview.load()
+        #expect(NutritionOverviewURLProtocol.requests.last?.query == "from=2026-11-19&to=2026-11-25&chrononutrition=true")
+        #expect(overview.week != nil)
     }
 
     @Test func weekWindowEndsTodayOrOnTheOlderSelectedDay() throws {
@@ -55,6 +106,38 @@ struct NutritionDayLayoutTests {
         let nextBlock = try #require(calendar.date(byAdding: .day, value: -14, to: Self.today))
         #expect(NutritionDayLayout.weekWindow(selected: blockEnd, today: Self.today, timezone: timezone).end == "2026-11-17")
         #expect(NutritionDayLayout.weekWindow(selected: nextBlock, today: Self.today, timezone: timezone).end == "2026-11-10")
+    }
+
+    /// Codex #156 [high]: a write while a week read is in flight must start a fresh read, not wait on the old one.
+    @Test func aWriteDuringAWeekReadStartsAFreshRead() async throws {
+        let (_, _, overview) = try makeOverview(hold: true)
+        let first = Task { await overview.load() }
+        #expect(await eventually(timeout: .seconds(5)) { NutritionOverviewURLProtocol.requests.count == 2 })
+        overview.invalidateWeek()
+        let second = Task { await overview.load() }
+        let restarted = await eventually(timeout: .seconds(2)) { Self.summaryReads == 2 }
+        NutritionOverviewURLProtocol.release()
+        await first.value
+        await second.value
+        #expect(restarted)
+        #expect(overview.week != nil, "the read started after the write is shown")
+        #expect(!overview.loadingWeek)
+    }
+
+    /// Codex #156: a failed targets refresh keeps the old targets but stays eligible for the next load.
+    @Test func aFailedTargetsRefreshIsRetriedOnTheNextLoad() async throws {
+        let (_, _, overview) = try makeOverview()
+        await overview.load()
+        NutritionOverviewURLProtocol.setGoals("not json")
+        await overview.refreshTargets()
+        #expect(overview.target(for: .energy) == 2_200, "the last good targets stay")
+        NutritionOverviewURLProtocol.setGoals(#"{"revision":2,"targets":{"energy_kcal":1800}}"#)
+        await overview.load()
+        #expect(overview.target(for: .energy) == 1_800)
+    }
+
+    private static var summaryReads: Int {
+        NutritionOverviewURLProtocol.requests.filter { $0.path.hasSuffix("/summary") }.count
     }
 
     @Test func failedGoalsReadIsRetriedOnTheNextLoad() async throws {
@@ -212,6 +295,7 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
     nonisolated(unsafe) private static var goals = defaultGoals
     nonisolated(unsafe) private static var seen: [URL] = []
     nonisolated(unsafe) private static var holding = false
+    nonisolated(unsafe) private static var diaryFails = false
     nonisolated(unsafe) private static var pending: [NutritionOverviewURLProtocol] = []
 
     static var requests: [URL] { lock.withLock { seen } }
@@ -221,10 +305,12 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
             goals = defaultGoals
             seen = []
             holding = hold
+            diaryFails = false
         }
     }
 
     static func setGoals(_ body: String) { lock.withLock { goals = body } }
+    static func failDiary(_ fails: Bool) { lock.withLock { diaryFails = fails } }
 
     static func release() {
         let requests = lock.withLock {
@@ -260,6 +346,12 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
             (body, status) = (Self.lock.withLock { Self.goals }, 200)
         case "/v1/nutrition/summary":
             (body, status) = ("[" + NutritionDiaryFixtures.daily + "]", 200)
+        case "/v1/nutrition/daily", "/v1/nutrition/meals":
+            if Self.lock.withLock({ Self.diaryFails }) {
+                (body, status) = (#"{"error":"bad request"}"#, 400)
+            } else {
+                (body, status) = (url.path.hasSuffix("daily") ? NutritionDiaryFixtures.daily : #"{"meals":[],"next_offset":null}"#, 200)
+            }
         default:
             (body, status) = ("{}", 404)
         }

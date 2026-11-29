@@ -116,12 +116,7 @@ struct NutritionView: View {
                                     mealType: entry.mealType,
                                     onBack: { NutritionRoutes.close(&editor, startedBy: entry) }) {
                     NutritionRoutes.close(&editor, startedBy: entry)
-                    overview?.invalidateWeek()
-                    Task {
-                        await model.reload()
-                        // A meal moved to another day ("Eaten at") changes that day's cell too.
-                        await overview?.load()
-                    }
+                    Task { await model.reload() }
                 }
             }
         }
@@ -159,9 +154,19 @@ struct NutritionView: View {
                     if let api = model.api { details(api) }
                 }
             }
-            // Back from the targets editor or Settings: their saves reach the summary without a pull to refresh.
-            // (Nil on the first appearance; `loadDay` loads the goals then.)
-            .onAppear { Task { await overview?.refreshTargets() } }
+            // Every Nutrition write ends in `model.reload()`: the editor, a pending retry, Coaching's suggested meal,
+            // targets and settings. The week (a meal moved to another day changes that cell too) and the targets
+            // follow, even while an older read is in flight.
+            .onChange(of: model.writes) {
+                overview?.dataChanged()
+                Task { await overview?.load() }
+            }
+            // Local midnight with the tab open: today, and with it the week block, moved on.
+            .task {
+                for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                    await loadDay()
+                }
+            }
             .onChange(of: tabMealEditor.wrappedValue, initial: true) { _, opening in
                 guard let opening else { return }
                 tabMealEditor.wrappedValue = nil

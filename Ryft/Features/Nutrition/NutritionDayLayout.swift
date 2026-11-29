@@ -3,12 +3,31 @@ import SwiftUI
 enum NutritionDayLayout {
     static let intakeNutrients: [NutritionNutrient] = [.energy, .protein, .carbs, .fat]
 
+    /// Known energy and whether it covers everything it adds up: every item of a meal, every meal of a section (all
+    /// pages loaded). An incomplete subtotal is shown and spoken as "Partial", as the day's totals are.
+    struct Energy: Equatable {
+        let kcal: Double
+        let complete: Bool
+    }
+
     struct Section: Identifiable {
         let type: NutritionMealType
         let meals: [NutritionMeal]
+        /// False while the diary has more meal pages (`nextOffset`): this section may have meals not loaded yet.
+        var allLoaded = true
 
         var id: NutritionMealType { type }
-        var kcal: Double? { NutritionDayLayout.sum(meals.compactMap(NutritionDayLayout.kcal)) }
+
+        var energy: Energy? {
+            let values = meals.map(NutritionDayLayout.energy)
+            let known = values.compactMap { $0 }
+            guard !known.isEmpty else { return nil }
+            return Energy(kcal: known.reduce(0) { $0 + $1.kcal },
+                          complete: allLoaded && known.count == values.count && known.allSatisfy(\.complete))
+        }
+
+        /// "Nothing logged" only when no page can still hold a meal of this type.
+        var isEmpty: Bool { meals.isEmpty && allLoaded }
     }
 
     struct WeekWindow {
@@ -17,20 +36,23 @@ enum NutritionDayLayout {
         let end: String
     }
 
-    static func sections(meals: [NutritionMeal]) -> [Section] {
+    static func sections(meals: [NutritionMeal], allLoaded: Bool = true) -> [Section] {
         let grouped = Dictionary(grouping: meals) { NutritionMealType(rawValue: $0.mealType) ?? .other }
         return NutritionMealType.allCases.compactMap { type in
             let meals = grouped[type, default: []]
-            return type == .other && meals.isEmpty ? nil : Section(type: type, meals: meals)
+            return type == .other && meals.isEmpty ? nil : Section(type: type, meals: meals, allLoaded: allLoaded)
         }
     }
 
-    static func kcal(_ meal: NutritionMeal) -> Double? {
-        sum(meal.items.compactMap { $0.nutrients[NutritionNutrient.energy.rawValue]?.amount })
+    static func energy(_ meal: NutritionMeal) -> Energy? {
+        let known = meal.items.compactMap { $0.nutrients[NutritionNutrient.energy.rawValue]?.amount }
+        guard !known.isEmpty else { return nil }
+        return Energy(kcal: known.reduce(0, +), complete: known.count == meal.items.count)
     }
 
-    private static func sum(_ amounts: [Double]) -> Double? {
-        amounts.isEmpty ? nil : amounts.reduce(0, +)
+    static func energyText(_ energy: Energy) -> Text {
+        let amount = NutritionDisplay.amount(energy.kcal, unit: NutritionNutrient.energy.unit)
+        return energy.complete ? amount : Text("\(amount) · Partial")
     }
 
     static func weekWindow(selected: Date, today: Date, timezone: String) -> WeekWindow {
@@ -46,8 +68,11 @@ enum NutritionDayLayout {
                           end: NutritionDay.key(end, timezone: timezone))
     }
 
-    static func weekDay(_ date: String, selectedDay: String, daily: NutritionDaily?, summary: [NutritionDaily]) -> NutritionDaily? {
-        if date == selectedDay, let daily, daily.localDate == date { return daily }
+    /// The selected day's cell uses the diary's totals (an edit shows before the next summary read), unless they
+    /// predate the last write (`dailyIsStale`: its reload is pending or failed); then the summary wins.
+    static func weekDay(_ date: String, selectedDay: String, daily: NutritionDaily?, dailyIsStale: Bool = false,
+                        summary: [NutritionDaily]) -> NutritionDaily? {
+        if date == selectedDay, !dailyIsStale, let daily, daily.localDate == date { return daily }
         return summary.first { $0.localDate == date }
     }
 
@@ -146,7 +171,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                 if model.hasFullAccess { score(daily) }
             }
             if model.pending != nil { pending() }
-            ForEach(NutritionDayLayout.sections(meals: model.meals), content: mealSection)
+            ForEach(NutritionDayLayout.sections(meals: model.meals, allLoaded: model.nextOffset == nil), content: mealSection)
             if model.nextOffset != nil {
                 GroupedCard {
                     GroupedRow.action(Text("Load more meals"), systemImage: "chevron.down", busy: model.loading) {
@@ -303,17 +328,17 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
     private func mealSection(_ section: NutritionDayLayout.Section) -> some View {
         let title = section.type == .snack ? Text("Snacks", comment: "Nutrition diary section for snacks.")
             : Text(verbatim: section.type.title)
-        let header = section.kcal.map { energy in
-            Text("\(title) · \(NutritionDisplay.amount(energy, unit: NutritionNutrient.energy.unit))")
+        let header = section.energy.map { energy in
+            Text("\(title) · \(NutritionDayLayout.energyText(energy))")
         } ?? title
         return GroupedCard(header) {
-            if section.meals.isEmpty {
+            if section.isEmpty {
                 GroupedRowLabel(Text("Nothing logged", comment: "Empty meal section in the Nutrition tab."))
             }
             ForEach(section.meals) { meal in
                 let foods = meal.items.map(\.foodName).joined(separator: ", ")
                 let time = NutritionDisplay.mealTime(meal)
-                let kcal = NutritionDayLayout.kcal(meal).map { NutritionDisplay.amount($0, unit: NutritionNutrient.energy.unit) }
+                let kcal = NutritionDayLayout.energy(meal).map(NutritionDayLayout.energyText)
                 GroupedRow.push(NutritionDisplay.mealTitle(meal), value: kcal,
                                 detail: foods.isEmpty ? time : Text("\(foods) · \(time)"), icon: "fork.knife",
                                 identifier: "nutrition.meal.\(meal.id.uuidString.lowercased())") {
@@ -366,7 +391,8 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
         let key = NutritionDay.key(date, timezone: model.timezone)
         let isSelected = key == model.day
         let isToday = key == NutritionDay.key(model.currentDate, timezone: model.timezone)
-        let day = NutritionDayLayout.weekDay(key, selectedDay: model.day, daily: model.daily, summary: days)
+        let day = NutritionDayLayout.weekDay(key, selectedDay: model.day, daily: model.daily,
+                                             dailyIsStale: model.dailyIsStale, summary: days)
         let total = NutritionDayLayout.total(.energy, in: day)
         let target = overview?.target(for: .energy)
         let spokenDate = Text(date, format: dayFormat.weekday(.wide).month(.wide).day())

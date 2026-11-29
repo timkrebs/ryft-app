@@ -246,6 +246,11 @@ final class NutritionDiaryModel {
     private(set) var loading = false
     private(set) var saving = false
     private(set) var error: String?
+    /// Bumped by every `reload()`, the one path every Nutrition write takes afterwards (a meal saved, deleted or
+    /// retried, Coaching's suggested meal, targets and settings). Reads derived from the same data watch it.
+    private(set) var writes = 0
+    /// `daily` predates the last write: its reload hasn't landed (or failed). Fresher totals win over it.
+    private(set) var dailyIsStale = false
     @ObservationIgnored private var readID = UUID()
     @ObservationIgnored private var days = NutritionReadCache<String, DayRead>(lifetime: 120, capacity: 7)
     @ObservationIgnored private var searches = NutritionReadCache<NutritionFoodSearch, NutritionFoodSearchPage>(lifetime: 120, capacity: 24)
@@ -310,6 +315,7 @@ final class NutritionDiaryModel {
         readID = UUID()
         date = next
         daily = nil
+        dailyIsStale = false
         meals = []
         nextOffset = nil
         error = nil
@@ -317,6 +323,8 @@ final class NutritionDiaryModel {
     }
 
     func reload() async {
+        writes += 1
+        if daily != nil { dailyIsStale = true }
         days.clear()
         readID = UUID()
         loading = false
@@ -364,6 +372,7 @@ final class NutritionDiaryModel {
 
     private func show(_ read: DayRead) {
         daily = read.daily
+        dailyIsStale = false
         meals = read.firstPage.meals
         nextOffset = read.firstPage.nextOffset
     }
