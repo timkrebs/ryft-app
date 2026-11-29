@@ -285,6 +285,15 @@ final class NutritionDiaryModel {
 
     var online: Bool { env?.connectivity.isOnline ?? true }
     private var now: Date { env?.clock.now() ?? .now }
+    var currentDate: Date { now }
+    var accountChanges: Int? { env?.auth.accountChanges }
+
+    func daysTo(_ destination: Date) -> Int {
+        let calendar = NutritionDay.calendar(timezone)
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                       to: calendar.startOfDay(for: destination)).day ?? 0
+    }
+
     var hasSignedInAccount: Bool {
         guard let env, let account else { return false }
         return env.auth.accountID == account && !env.isDemo

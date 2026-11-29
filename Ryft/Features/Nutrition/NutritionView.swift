@@ -91,6 +91,7 @@ struct NutritionQuickLogView: View {
 
 struct NutritionView: View {
     @State var model: NutritionDiaryModel
+    @State private var overview: NutritionOverviewModel?
     @State private var editor: NutritionMealEditorRoute?
     @State private var confirmingDiscard = false
     @Environment(\.scenePhase) private var scenePhase
@@ -98,8 +99,8 @@ struct NutritionView: View {
 
     var body: some View {
         page
-        .task(id: model.day) { await model.load() }
-        .refreshable { await model.load(force: true) }
+        .task(id: model.day) { await loadDay() }
+        .refreshable { await loadDay(force: true) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.load() } }
         }
@@ -111,8 +112,10 @@ struct NutritionView: View {
                 // A write that finishes after Back closes only its own editor, never one opened since; the diary
                 // reloads either way.
                 NutritionMealEditor(model: model, api: api, meal: entry.meal, startsWithBarcode: entry.startsWithBarcode,
+                                    mealType: entry.mealType,
                                     onBack: { NutritionRoutes.close(&editor, startedBy: entry) }) {
                     NutritionRoutes.close(&editor, startedBy: entry)
+                    overview?.invalidateWeek()
                     Task { await model.reload() }
                 }
             }
@@ -125,11 +128,31 @@ struct NutritionView: View {
         }
     }
 
+    @MainActor
+    static func makeOverview(model: NutritionDiaryModel, tabMealEditor: Binding<NutritionMealEditorRoute?>?) -> NutritionOverviewModel? {
+        guard tabMealEditor != nil, let api = model.api else { return nil }
+        return NutritionOverviewModel(model: model, api: api)
+    }
+
+    @MainActor
+    private func loadDay(force: Bool = false) async {
+        await model.load(force: force)
+        guard tabMealEditor != nil, !Task.isCancelled else { return }
+        if overview == nil { overview = Self.makeOverview(model: model, tabMealEditor: tabMealEditor) }
+        await overview?.load(force: force)
+    }
+
     @ViewBuilder private var page: some View {
         if let tabMealEditor {
-            ScreenScaffold(showsHeader: false, refresh: { await model.load(force: true) }) {
+            ScreenScaffold(showsHeader: false, refresh: { await loadDay(force: true) }) {
                 NutritionTab.header
-                diary
+                NutritionDayLayoutView(model: model, overview: overview, retry: { await loadDay(force: true) }) {
+                    editor = $0
+                } pending: {
+                    pendingCard
+                } details: {
+                    if let api = model.api { details(api) }
+                }
             }
             .onChange(of: tabMealEditor.wrappedValue, initial: true) { _, opening in
                 guard let opening else { return }
@@ -278,6 +301,7 @@ struct NutritionMealEditorRoute: Identifiable, Hashable {
     let id = UUID()
     var meal: NutritionMeal?
     var startsWithBarcode = false
+    var mealType: NutritionMealType? = nil
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -339,7 +363,7 @@ enum NutritionDisplay {
     }
 }
 
-private struct NutritionNutrientDetailView: View {
+struct NutritionNutrientDetailView: View {
     let day: NutritionDaily
 
     var body: some View {

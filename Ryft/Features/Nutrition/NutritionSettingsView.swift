@@ -116,7 +116,7 @@ private struct NutritionSettingsStatus: View {
     }
 }
 
-private struct NutritionTargetsEditor: View {
+struct NutritionTargetsEditor: View {
     let model: NutritionDiaryModel
     let api: APIClient
     @State private var values: [String: String] = [:]
