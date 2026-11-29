@@ -82,15 +82,26 @@ struct FitnessCardioSection: View {
         .accessibilityIdentifier("fitness.cardio")
     }
 
+    /// The tile holds only the number and its unit: in a half-width tile, a note on the value's line squeezed "47.5"
+    /// to a clipped "4" (simulator, 2026-11-29). The 7-day change goes under the tile, above the explainer; VoiceOver
+    /// hears it (spelled out) in the tile's value.
     private func metric(_ tile: FitnessCardio.Tile, identifier: String) -> some View {
         VStack(alignment: .leading, spacing: StrainLayout.listTitleGap) {
             NeutralTile(Text(verbatim: tile.accessibilityLabel), value: Text(verbatim: tile.value),
-                        unit: Text(verbatim: tile.unit), note: tile.delta.map { Text(verbatim: $0) },
-                        accessibilityValue: Text(verbatim: tile.accessibilityValue))
+                        unit: Text(verbatim: tile.unit), accessibilityValue: Text(verbatim: tile.accessibilityValue))
                 .accessibilityIdentifier(identifier)
+            if let delta = tile.delta {
+                Text(verbatim: delta)
+                    .font(.ryft(.caption))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
             explanation(tile.explanation)
                 .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -126,22 +137,34 @@ struct FitnessMusclesSection: View {
         }
     }
 
+    /// One line; from AX1 the name above its state and figure (kept on one line, so three equal lines don't blur
+    /// which figure belongs to which muscle).
     private func row(_ row: FitnessMuscles.Row) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: StrainLayout.listTitleGap))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: StrainLayout.tileSpacing))
-        return layout {
-            Text(verbatim: row.accessibilityLabel)
-                .font(.ryft(.callout))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let name = Text(verbatim: row.accessibilityLabel)
+            .font(.ryft(.callout))
+            .foregroundStyle(Theme.textPrimary)
+        let reading = HStack(alignment: .firstTextBaseline, spacing: StrainLayout.tileSpacing) {
             Text(verbatim: row.state)
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textSecondary)
+            if typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             Text(verbatim: row.freshness)
                 .font(.ryft(.callout))
                 .monospacedDigit()
                 .foregroundStyle(Theme.textPrimary)
+        }
+        return Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    name
+                    reading
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: StrainLayout.tileSpacing) {
+                    name.frame(maxWidth: .infinity, alignment: .leading)
+                    reading
+                }
+            }
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)

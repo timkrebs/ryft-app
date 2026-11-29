@@ -1,5 +1,19 @@
 # Status — 2026-11-24
 
+## 2026-11-29 · Fitness sections (P4)
+
+- **Done (behind `app.structure_v2`, default off):**
+  - Fitness shows Training load (cardio and muscular), Cardio fitness (VO₂ max and its 7-day change, HR recovery) and
+    Muscles (freshness per muscle, front/back) between the strain tiles and Train.
+  - All three come from the C1 contract (D304): optional decoding with fixtures from API.md. A section shows only
+    with its data, and with fewer than 21 days the load part says "Building your baseline".
+  - Codex drafted it and the lead reviewed it. Plan and review: `docs/work/2026-11-29-structure-p4/`.
+- **Verified (simulator only):** zero warnings; 74 unit tests (both Fitness suites, Decoding, MirrorDecoding,
+  Repository); `StructureV2UITests`, including the new Fitness test, with the flag on.
+- **Not verified:** decoding against a real server, because the server serves none of the fields yet (platform
+  #268, #269, #271). Also not checked on a device: the sections at AX5 and with VoiceOver.
+- **Not shown yet:** `active_min` (decoded, no tile in the brief) and the 28-day load chart.
+
 ## 2026-11-28 · App navigation (P2)
 
 - **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
