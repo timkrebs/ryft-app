@@ -44,7 +44,8 @@ struct NutritionMealEditor: View {
     @State private var request: NutritionMealWrite?
 
     init(model: NutritionDiaryModel, api: APIClient, meal: NutritionMeal?, suggested: NutritionFoodMatch? = nil,
-         startsWithBarcode: Bool = false, onBack: @escaping () -> Void, finished: @escaping () -> Void) {
+         startsWithBarcode: Bool = false, mealType: NutritionMealType? = nil,
+         onBack: @escaping () -> Void, finished: @escaping () -> Void) {
         self.model = model
         self.api = api
         self.onBack = onBack
@@ -53,7 +54,8 @@ struct NutritionMealEditor: View {
         self.finished = finished
         _saved = State(initialValue: meal)
         _consumedAt = State(initialValue: meal?.consumedAt ?? model.date)
-        _type = State(initialValue: meal.flatMap { NutritionMealType(rawValue: $0.mealType) } ?? .other)
+        _type = State(initialValue: meal.flatMap { NutritionMealType(rawValue: $0.mealType) }
+                      ?? (meal == nil ? mealType : nil) ?? .other)
         _name = State(initialValue: meal?.name ?? "")
         _notes = State(initialValue: meal?.notes ?? "")
         _items = State(initialValue: meal?.items.map(NutritionDraftItem.init) ?? [])

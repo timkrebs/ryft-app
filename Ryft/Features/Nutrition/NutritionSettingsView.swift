@@ -116,7 +116,7 @@ private struct NutritionSettingsStatus: View {
     }
 }
 
-private struct NutritionTargetsEditor: View {
+struct NutritionTargetsEditor: View {
     let model: NutritionDiaryModel
     let api: APIClient
     @State private var values: [String: String] = [:]
@@ -181,7 +181,7 @@ private struct NutritionTargetsEditor: View {
             self.revision = result.revision
             failure = nil
             saved = true
-            await model.reload()
+            await model.reload(savedGoals: result)
         } catch {
             conflict = (error as? APIError)?.status == 409
             if !error.isCancellation {
