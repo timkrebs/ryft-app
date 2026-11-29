@@ -37,7 +37,7 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 - **Awake for the nightly.** The 00:30 UTC run waits until the Mac is awake.
 - **Its simulator.** `scripts/ci-simulator.sh` creates a device for every CI job, "RYFT CI <run
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
-  next ones (2026-10-30). `scripts/ci-simulator-cleanup.sh` (an `if: always()` step) deletes it
+  next ones (2026-10-30). `scripts/ci-simulator-cleanup.sh` (an `always()` step whenever the job builds) deletes it
   and its parallel-testing clones (they live in `~/Library/Developer/XCTestDevices`, 277 had
   piled up), and any device named like ours ("RYFT CI", "RYFT CI local", "RYFT CI <run>-<attempt>")
   older than a day. The step has a 3-minute limit and can't fail the job. A local run (no
@@ -56,7 +56,9 @@ its queue short:
 2. **Docs-only PRs skip the Mac.** The `Changes` job sets `code=false` when only `docs/**`, `*.md`, `LICENSE`,
    `.github/ISSUE_TEMPLATE/**`, the PR template or `CODEOWNERS` changed. Lint and Build, unit tests, UI smoke then run
    on `ubuntu-latest` with one echo step and pass in seconds. Contract does the same whenever `contract=false`. The
-   required check names always report green, never pending and never missing. Nothing calls xcodebuild.
+   required check names always report green, never pending and never missing. Nothing calls xcodebuild. The
+   default is to build: only an explicit `false` takes the Linux path. If `Changes` itself fails, the jobs still run,
+   in full. A PR's diff is taken against its merge commit's first parent, the current base.
 3. **CodeQL resolves packages before tracing.** Under CodeQL's tracer, SwiftPM's manifest sandbox (`sandbox-exec`)
    failed with "Bad CPU type in executable" on `xcode-27`. So `security.yml` resolves the packages first, untraced,
    and the traced build reuses them with `-disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES`.

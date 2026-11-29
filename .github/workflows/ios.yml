@@ -33,7 +33,10 @@ jobs:
   # models? Scheduled and manual runs do everything. The jobs below always run, so
   # their required check names always report: when there is nothing for them to do
   # (a docs-only PR; Contract on a PR outside Networking), they run one echo on
-  # ubuntu-latest and pass in seconds, without the Mac or xcodebuild.
+  # ubuntu-latest and pass in seconds, without the Mac or xcodebuild. Fail-safe: only
+  # an explicit 'false' takes the Linux path. If this job fails (no outputs), the
+  # jobs below still run (`!cancelled()`) and do everything, so a broken Changes job
+  # can't turn a code PR's required checks into a skipped pass.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -54,6 +57,9 @@ jobs:
              || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
             { echo "code=true"; echo "contract=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # A PR's HEAD is its merge commit with the current base; HEAD^1 is that base. The event's
+          # base.sha can be older, and would then count code that landed on main in the meantime.
+          if [ "$EVENT" = "pull_request" ]; then BASE="$(git rev-parse HEAD^1)"; fi
           files="$(git diff --name-only "$BASE" HEAD)"
           echo "$files"
           # Everything except docs and Markdown can affect the build.
@@ -71,10 +77,11 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    runs-on: ${{ needs.changes.outputs.code != 'true' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 15
     env:
-      RUN: ${{ needs.changes.outputs.code }}
+      RUN: ${{ needs.changes.outputs.code != 'false' }}
     steps:
       - name: Nothing to lint
         if: env.RUN != 'true'
@@ -96,10 +103,11 @@ jobs:
   test:
     name: Build, unit tests, UI smoke
     needs: changes
-    runs-on: ${{ needs.changes.outputs.code != 'true' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 75
     env:
-      RUN: ${{ needs.changes.outputs.code }}
+      RUN: ${{ needs.changes.outputs.code != 'false' }}
       # Pull requests and main run Unit + UISmoke; the nightly runs Full.
       FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
@@ -203,10 +211,11 @@ jobs:
   contract:
     name: Contract
     needs: changes
-    runs-on: ${{ needs.changes.outputs.contract != 'true' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ needs.changes.outputs.contract == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
     timeout-minutes: 15
     env:
-      RUN: ${{ needs.changes.outputs.contract }}
+      RUN: ${{ needs.changes.outputs.contract != 'false' }}
     steps:
       - name: Nothing to check
         if: env.RUN != 'true'
