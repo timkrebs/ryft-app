@@ -10,16 +10,28 @@ import Observation
 import os
 
 enum AppTab: String, CaseIterable, Hashable {
-    case today, sleep, strain, insights, profile
+    case today, sleep, strain, insights, profile, nutrition
+
+    static func tabs(structureV2: Bool) -> [AppTab] {
+        structureV2 ? [.today, .sleep, .strain, .nutrition, .insights] : [.today, .sleep, .strain, .insights, .profile]
+    }
+
+    static func visible(_ tab: AppTab, structureV2: Bool) -> AppTab {
+        tabs(structureV2: structureV2).contains(tab) ? tab : .today
+    }
 
     /// The tab's name in the tab bar and for VoiceOver (`RyftTabBar`).
-    var title: LocalizedStringResource {
+    var title: LocalizedStringResource { title(structureV2: false) }
+
+    func title(structureV2: Bool) -> LocalizedStringResource {
         switch self {
         case .today: return LocalizedStringResource("Today", comment: "Tab bar: the Today tab.")
         case .sleep: return LocalizedStringResource("Sleep", comment: "Tab bar: the Sleep tab.")
+        case .strain where structureV2: return LocalizedStringResource("Fitness", comment: "Title of the Fitness tab and screen.")
         case .strain: return LocalizedStringResource("Strain", comment: "Tab bar: the Strain tab.")
         case .insights: return LocalizedStringResource("Insights", comment: "Tab bar: the Insights tab.")
         case .profile: return LocalizedStringResource("Profile", comment: "Tab bar: the Profile tab.")
+        case .nutrition: return LocalizedStringResource("Nutrition", comment: "Title of the Nutrition diary and its tab.")
         }
     }
 
@@ -31,7 +43,18 @@ enum AppTab: String, CaseIterable, Hashable {
 @Observable
 final class AppState {
     /// The tab on screen; the single source for the tab bar, deep links and `-RyftTab`.
-    var selectedTab: AppTab
+    var selectedTab: AppTab {
+        get { AppTab.visible(tabSelection, structureV2: structureV2) }
+        set { tabSelection = AppTab.visible(newValue, structureV2: structureV2) }
+    }
+    private var tabSelection: AppTab
+    var structureV2: Bool { env.flags.isOn(.structureV2) }
+    var showsProfile = false
+    var showsQuickLog = false
+    var quickLogDestination: QuickLogDestination?
+    #if DEBUG
+    private var openedDebugProfileSheet = false
+    #endif
     /// Each tab's stack identity (`RootTabs` puts it on the tab's root as `.id`). `reselect` bumps one: that tab's stack
     /// is rebuilt at its root with its scroll at the top, which is what tapping the selected tab did in the system bar.
     private(set) var tabStackIDs: [AppTab: Int] = [:]
@@ -41,8 +64,21 @@ final class AppState {
         didSet {
             repository.todayStatus = syncStatus?.today
             syncStatusAskedAt = nil
+            if syncStatus?.effectiveFreshness(now: now) != .current
+                || oldValue?.effectiveFreshness(now: now) != .current
+                || oldValue?.lastSyncAt != syncStatus?.lastSyncAt
+                || oldValue?.today != syncStatus?.today
+                || oldValue?.gate != syncStatus?.gate {
+                syncStatusRevision += 1
+                syncTodayReloadedAt = nil
+            }
         }
     }
+    private var syncStatusRevision = 0
+    private(set) var syncTodayReloadedAt: Date?
+    private(set) var demoSyncAt: Date?
+    private(set) var demoSyncInFlight = false
+    @ObservationIgnored var activeNutritionBriefing: (id: UUID, reload: @MainActor () async -> Bool)?
     /// When `syncStatus`'s flight was asked for, when the one who stored it said (`setSyncStatus(_:askedAt:)`): the
     /// scoring wait reads its gate by then (R2, `LiveSyncSteps.scoringGate`; code review round 2, 9). Nil otherwise.
     private(set) var syncStatusAskedAt: Date?
@@ -51,6 +87,45 @@ final class AppState {
     func setSyncStatus(_ status: SyncStatus, askedAt: Date?) {
         syncStatus = status
         syncStatusAskedAt = askedAt
+    }
+
+    func simulateDemoSync() async throws {
+        let binding = AccountBinding(env)
+        demoSyncInFlight = true
+        defer { if binding.isCurrent(in: env) { demoSyncInFlight = false } }
+        try await env.clock.sleep(for: .seconds(1))
+        guard binding.isCurrent(in: env) else { throw CancellationError() }
+        demoSyncAt = now
+    }
+
+    /// Today was reloaded after a `current` status, today, and not before `upload` (the last page the platform accepted,
+    /// `SyncService.lastUploadReceipt`; demo data's simulated sync): the sync button may be green, and a sync's refresh
+    /// needn't read today again. A pass that sent nothing moves "Last sync" but changes nothing to reload.
+    func todayReloaded(sinceUpload upload: Date?) -> Bool {
+        guard let reloaded = syncTodayReloadedAt, Calendar.current.isDate(reloaded, inSameDayAs: now) else { return false }
+        let lastUpload = isDemo ? demoSyncAt : upload
+        return lastUpload.map { reloaded >= $0 } ?? true
+    }
+
+    /// Called when a status read confirms scoring is current. A cached day cannot satisfy this reload.
+    func reloadTodayAfterCurrent(uploadedAt: Date?, lastUpload: Date? = nil) async {
+        let date = now
+        guard syncStatus?.effectiveFreshness(now: date) == .current else { return }
+        if let uploadedAt {
+            guard let asked = syncStatusAskedAt,
+                  asked.timeIntervalSince(uploadedAt) >= SyncIndicatorState.minimumPollInterval else { return }
+        }
+        if todayReloaded(sinceUpload: lastUpload) { return }
+        let revision = syncStatusRevision
+        let binding = AccountBinding(env)
+        guard (try? await repository.refreshDay(date, mode: .changed(since: date), requireNetworkResult: true)) != nil,
+              binding.isCurrent(in: env), !Task.isCancelled else { return }
+        if let briefing = activeNutritionBriefing {
+            let loaded = await briefing.reload()
+            guard loaded || activeNutritionBriefing?.id != briefing.id else { return }
+        }
+        guard binding.isCurrent(in: env), !Task.isCancelled, revision == syncStatusRevision else { return }
+        syncTodayReloadedAt = date
     }
     /// Today in one in-between state on mock data (previews; `-RyftScenario` in demo mode).
     var todayScenario: TodayScenario?
@@ -84,7 +159,8 @@ final class AppState {
         self.env = env
         self.repository = repository ?? Repository(env: env)
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
-        selectedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
+        let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
+        tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))
         #if DEBUG
         // `-RyftScenario import` (or pending, calibrating, watch): screenshots and UI tests, demo mode only.
         if env.isDemo { todayScenario = UserDefaults.standard.string(forKey: "RyftScenario").flatMap(TodayScenario.init) }
@@ -97,6 +173,24 @@ final class AppState {
     }
 
     // MARK: tabs
+
+    func normalizeTabSelection() {
+        let visibleTab = selectedTab
+        if tabSelection != visibleTab { tabSelection = visibleTab }
+    }
+
+    func openProfile() {
+        if structureV2 { showsProfile = true } else { selectedTab = .profile }
+    }
+
+    #if DEBUG
+    /// `-RyftProfileSheet YES` opens Profile once when the new tabs are shown.
+    func openDebugProfileSheet() {
+        guard structureV2, !openedDebugProfileSheet, UserDefaults.standard.bool(forKey: "RyftProfileSheet") else { return }
+        openedDebugProfileSheet = true
+        openProfile()
+    }
+    #endif
 
     /// `tab`'s stack identity: 0 until its first `reselect`.
     func stackID(for tab: AppTab) -> Int { tabStackIDs[tab, default: 0] }
@@ -170,6 +264,11 @@ final class AppState {
 
     var isDemo: Bool { env.isDemo }
 
+    var appleHealthLastSync: Date? {
+        if isDemo { return demoSyncAt }
+        return [settings.lastSync, syncStatus?.lastSyncAt].compactMap { $0 }.max()
+    }
+
     // MARK: loading
 
     /// The reads behind Today's numbers; one of them in flight is "Updating…".
@@ -232,7 +331,8 @@ final class AppState {
     /// sync ended (Profile's Sync now reports it as `sync_completed`). nil when nothing started (offline, no data
     /// source). Returns at the same moment as `pullToRefresh`; the run goes on.
     @discardableResult
-    func pullToRefreshRun(coordinator: SyncCoordinator) async -> Task<SyncCoordinator.Outcome, Never>? {
+    func pullToRefreshRun(coordinator: SyncCoordinator, homeTrigger: SyncCoordinator.Trigger? = nil) async
+        -> Task<SyncCoordinator.Outcome, Never>? {
         pullUploaded = nil
         guard hasDataSource, isDemo || env.connectivity.isOnline else { return nil }
         let signposts = Signposts.reads
@@ -241,11 +341,13 @@ final class AppState {
         let (uploaded, upload) = AsyncStream<Void>.makeStream()
         let (uploadEnded, endUpload) = AsyncStream<Void>.makeStream()
         let run = Task { () -> SyncCoordinator.Outcome in
-            await coordinator.run(.userInitiated, afterUpload: {
+            let finished: @Sendable () -> Void = {
                 upload.yield()
                 upload.finish()
                 endUpload.finish()
-            })
+            }
+            if let homeTrigger { return await coordinator.runHomeSync(homeTrigger, afterUpload: finished) }
+            return await coordinator.run(.userInitiated, afterUpload: finished)
         }
         pullUploaded = Task {
             await Self.firstOf({ for await _ in uploadEnded {} }, { try? await clock.sleep(for: Self.uploadWaitCap) })
@@ -257,7 +359,8 @@ final class AppState {
         let phase2 = Task { [self] in
             let interval = signposts.beginInterval("pull-now", id: signposts.makeSignpostID())
             async let today: Void = refreshToday(now)
-            async let status: Void = coordinator.refreshStatus()
+            // Home's status is owned by the coordinator: its first post-upload read waits for scoring.
+            async let status: Void = homeTrigger == nil ? coordinator.refreshStatus() : ()
             _ = await (today, status)
             signposts.endInterval("pull-now", interval)
             settle.finish()
@@ -335,14 +438,14 @@ final class AppState {
     /// After a sync (or a silent push): today, the touched days and the 90-day scores, newer than
     /// now, each on its own. A failed read is recorded per resource and never thrown; only a
     /// cancellation is (the coordinator then reports idle).
-    func refreshDays(_ touched: [String]) async throws {
+    func refreshDays(_ touched: [String], includeToday: Bool = true) async throws {
         guard hasDataSource else { return }
         let now = now
         let since = ReadMode.changed(since: now)
         let todayKey = DayFormat.string(from: now)
         let from = DayFormat.shift(now, days: -(Self.historyDays - 1))
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { _ = try? await self.repository.refreshDay(now, mode: since) }
+            if includeToday { group.addTask { _ = try? await self.repository.refreshDay(now, mode: since) } }
             for key in Set(touched) where key != todayKey {
                 guard let date = DayFormat.date(from: key) else { continue }
                 group.addTask { _ = try? await self.repository.refreshDay(date, mode: since) }
@@ -404,6 +507,11 @@ final class AppState {
         env.reads.reset()
         repository.reset()
         lastNight = nil
+        syncTodayReloadedAt = nil
+        syncStatusRevision += 1
+        demoSyncAt = nil
+        demoSyncInFlight = false
+        activeNutritionBriefing = nil
         // The body-setting editors' words and the value on its way are the account's, or demo data's: on the other side of
         // the switch they go, and nothing waits for an answer meant for this side (C3 review 2, item 1).
         for forget in accountStateForgetters { forget() }

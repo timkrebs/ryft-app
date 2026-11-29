@@ -1,6 +1,6 @@
 # Status — 2026-11-24
 
-## 2026-11-27 · Recovery without a watch
+## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
 
 Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
 `docs/work/2026-11-27-recovery-checkin-ui/`.
@@ -18,6 +18,48 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
   account's today as the wake day); a flag switched off mid-save ends that save.
 - **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
   (#252) and the tester is on the allow-list.
+- **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`
+  is on and the night has no tracker sleep (`offersSheet`, a status read), else the manual Add sleep where My Day
+  offers it. `QuickLogSleepRouteTests` cover the four flag combinations; both flags off is main's behaviour.
+  Simulator only.
+
+## 2026-11-28 · App navigation (P2)
+
+- **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
+  and the avatar (Profile sheet, #151's sync state as a badge, long-press sync menu) on every tab's header; one Quick
+  log sheet with six actions; the analytics tokens. Plan, decisions and review: `docs/work/2026-11-28-structure-p2/`.
+- **Verified (simulator only):** #155's CI is green: Unit plan and UI smoke, i.e. the flag-off smoke unchanged plus
+  `StructureV2UITests` with the flag on. Zero warnings, `make lint` (en + de complete). Code review: flag off == main.
+- **Open:** the device checklist in #155, never run on a device. #153 wires the morning check-in into Add sleep (A4,
+  above).
+- **Needs the platform:** `app.structure_v2` in the config's flag list (off), and the privacy-text line for
+  `quick_log_action` in the next privacy version.
+
+## 2026-11-27 · Profile groups (P1)
+
+- **Done:**
+  - Profile has five groups (You · General · Data · Resources · Legal), one level of sub-pages and Log out at the bottom.
+  - Account deletion takes two taps, in two places (Account; Privacy and data → Your data).
+  - Devices and sync is one page whether or not `devices.setup` is on: status tile, trackers, Apple Health, the
+    strength-to-Health toggle, Sync now on #151's coordinator, and Advanced (rescore, Demo data; catalogue and flags in
+    Debug builds).
+  - Licences credits BLS 4.0. Nutrition settings has three groups: Targets · Scoring · Data.
+  - Codex drafted and ios-lead reviewed: `docs/work/2026-11-27-profile-groups/`.
+- **Verified in the simulator** (iPhone 17 Pro, iOS 27.2):
+  - Build with zero warnings, `make lint` (English and German).
+  - The Profile, consent and body-settings unit suites pass.
+  - UI smoke: see the PR.
+  - `FocusedPolishHostedTests` (Train, not touched here) fails on this Mac's simulator under load.
+- **Open:**
+  - Device check of the new paths (PR checklist). Rate RYFT's prompt only shows on a device, and iOS limits how often.
+  - "How RYFT scores": the app has no "how it works" links yet.
+  - Sex, weight and goal under You wait for C1. The RYFT Plus slot waits for StoreKit.
+
+## 2026-11-27 · Today’s sync indicator
+
+- Today's header has a sync button (syncing, up to date, stale, error; a long press lists each source's last sync). Today's button, pull to refresh, Profile → Sync now and the quiet foreground sync (> 5 min since the last) go through one `HomeSyncModel`. Green only after `freshness` is `current` and today was reloaded (API.md → The sync button, D297).
+- Drafted by Codex, reviewed and fixed by ios-lead (the PR lists what changed and why). Unit tests and the new UI test (`HomeSyncIndicatorUITests`, UISmoke) pass on an iOS 27.2 simulator; 16 AX3/320-pt layout tests in other screens fail there and are left to CI's simulator.
+- **Simulator only:** haptics, the long-press menu with a real Garmin source, HealthKit permission errors, and the server's `sources`/`freshness` (not served yet; absent fields read as an older server). Device check open.
 
 ## 2026-11-27 · Analytics: a typed allow-list and the nutrition and sync events
 

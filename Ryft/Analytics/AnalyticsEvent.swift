@@ -14,6 +14,7 @@ enum AnalyticsEvent: Hashable, Sendable {
     case healthAccessRequested
     case firstSyncCompleted
     case screenViewed(AnalyticsScreen)
+    case quickLogAction(AnalyticsQuickLogAction)
     case featureUsed(AnalyticsFeature)
     case recoveryCheckin(AnalyticsRecoveryCheckinAction)
     case errorShown(AnalyticsErrorStatus, AnalyticsErrorCode)
@@ -28,8 +29,9 @@ enum AnalyticsEvent: Hashable, Sendable {
     case nutritionFoodLogged(entryPoint: AnalyticsNutritionEntryPoint, unitMode: AnalyticsUnitMode, isFractional: Bool)
     /// A saved meal was opened again for editing.
     case nutritionDiaryReopened(hasPreservedPortionLabel: Bool)
-    case syncTriggered(AnalyticsSyncTrigger)
-    case syncCompleted(AnalyticsSyncTrigger, status: AnalyticsSyncStatus, duration: AnalyticsSyncDuration)
+    case syncTriggered(AnalyticsSyncTrigger, previousState: AnalyticsSyncPreviousState)
+    case syncCompleted(AnalyticsSyncTrigger, status: AnalyticsSyncStatus, duration: AnalyticsSyncDuration,
+                       connectedProviders: AnalyticsConnectedProviders)
 
     var name: String {
         switch self {
@@ -37,6 +39,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .healthAccessRequested: return "health_access_requested"
         case .firstSyncCompleted: return "first_sync_completed"
         case .screenViewed: return "screen_viewed"
+        case .quickLogAction: return "quick_log_action"
         case .featureUsed: return "feature_used"
         case .recoveryCheckin: return "recovery_checkin"
         case .errorShown: return "error_shown"
@@ -54,6 +57,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .onboardingStep(let step): return ["step": step.rawValue]
         case .healthAccessRequested, .firstSyncCompleted: return [:]
         case .screenViewed(let screen): return ["screen": screen.rawValue]
+        case .quickLogAction(let action): return ["action": action.rawValue]
         case .featureUsed(let feature): return ["feature": feature.rawValue]
         case .recoveryCheckin(let action): return ["action": action.rawValue]
         case .errorShown(let status, let code): return ["status": status.rawValue, "code": code.rawValue]
@@ -70,9 +74,11 @@ enum AnalyticsEvent: Hashable, Sendable {
                     "is_fractional": Self.word(isFractional)]
         case .nutritionDiaryReopened(let hasPreservedPortionLabel):
             return ["has_preserved_portion_label": Self.word(hasPreservedPortionLabel)]
-        case .syncTriggered(let source): return ["trigger_source": source.rawValue]
-        case .syncCompleted(let source, let status, let duration):
-            return ["trigger_source": source.rawValue, "status": status.rawValue, "duration_ms": duration.rawValue]
+        case .syncTriggered(let source, let previousState):
+            return ["trigger_source": source.rawValue, "previous_state": previousState.rawValue]
+        case .syncCompleted(let source, let status, let duration, let connectedProviders):
+            return ["trigger_source": source.rawValue, "status": status.rawValue, "duration_ms": duration.rawValue,
+                    "connected_providers_count": connectedProviders.rawValue]
         }
     }
 
@@ -122,16 +128,21 @@ enum AnalyticsEvent: Hashable, Sendable {
         }
         let reopened = bools.map(AnalyticsEvent.nutritionDiaryReopened)
         let checkins = AnalyticsRecoveryCheckinAction.allCases.map(AnalyticsEvent.recoveryCheckin)
-        let triggered = AnalyticsSyncTrigger.allCases.map(AnalyticsEvent.syncTriggered)
+        let triggered = AnalyticsSyncTrigger.allCases.flatMap { source in
+            AnalyticsSyncPreviousState.allCases.map { AnalyticsEvent.syncTriggered(source, previousState: $0) }
+        }
         var completed: [AnalyticsEvent] = []
         for source in AnalyticsSyncTrigger.allCases {
             for status in AnalyticsSyncStatus.allCases {
                 for duration in AnalyticsSyncDuration.allCases {
-                    completed.append(.syncCompleted(source, status: status, duration: duration))
+                    for count in AnalyticsConnectedProviders.allCases {
+                        completed.append(.syncCompleted(source, status: status, duration: duration, connectedProviders: count))
+                    }
                 }
             }
         }
-        return existing + searches + opened + logged + reopened + checkins + triggered + completed
+        let quickLog = AnalyticsQuickLogAction.allCases.map(AnalyticsEvent.quickLogAction)
+        return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog
     }
 
     /// An error card's failure (`RefreshIssueCard`): its status bucket and code, nothing else of it.
@@ -172,6 +183,9 @@ enum OnboardingStepName: String, AnalyticsToken {
 /// `screen_viewed` → `screen`.
 enum AnalyticsScreen: String, AnalyticsToken {
     case today, sleep, strain, insights, profile
+    case nutrition
+    case quickLog = "quick_log"
+    case profileSheet = "profile_sheet"
     case myDay = "my_day"
     case sleepSchedule = "sleep_schedule"
     case workoutDetail = "workout_detail"
@@ -194,8 +208,19 @@ enum AnalyticsScreen: String, AnalyticsToken {
         case .strain: self = .strain
         case .insights: self = .insights
         case .profile: self = .profile
+        case .nutrition: self = .nutrition
         }
     }
+}
+
+/// `quick_log_action` → `action`.
+enum AnalyticsQuickLogAction: String, AnalyticsToken {
+    case logMeal = "log_meal"
+    case scanBarcode = "scan_barcode"
+    case startWorkout = "start_workout"
+    case addActivity = "add_activity"
+    case journal
+    case addSleep = "add_sleep"
 }
 
 /// `feature_used` → `feature`.
@@ -408,16 +433,38 @@ enum AnalyticsUnitMode: String, AnalyticsToken {
     case ml
 }
 
-/// `sync_triggered` / `sync_completed` → `trigger_source`: only Profile's Sync now row tracks (plan, decision 10).
+/// `sync_triggered` / `sync_completed` → `trigger_source`: manual and automatic foreground sync.
 enum AnalyticsSyncTrigger: String, AnalyticsToken {
     case profileButton = "profile_button"
+    case homescreenTopRight = "homescreen_top_right"
+    case homescreenPullToRefresh = "homescreen_pull_to_refresh"
+    case autoForeground = "auto_foreground"
+}
+
+/// `sync_triggered` → `previous_state`: the sync button's state at the trigger (`SyncIndicatorState`). A trigger while
+/// syncing joins the running sync and sends nothing; a server-side scoring wait with no run of ours reads as `stale`.
+enum AnalyticsSyncPreviousState: String, AnalyticsToken {
+    case upToDate = "up_to_date"
+    case stale, error
+}
+
+/// `sync_completed` → `connected_providers_count`: the direct connections in `GET /v1/me/sync` → `sources` (every entry
+/// but `healthkit`), as a bucket; never which ones.
+enum AnalyticsConnectedProviders: String, AnalyticsToken {
+    case none = "0"
+    case one = "1"
+    case multiple = "2+"
+
+    init(count: Int) {
+        self = count == 0 ? .none : count == 1 ? .one : .multiple
+    }
 }
 
 /// `sync_completed` → `status`, from the run's `SyncCoordinator.Outcome`. `failed`: an error or a cancellation;
 /// `skipped`: nothing started (offline, or no data source); `deferred`: HealthKit was locked
-/// (`Outcome.waitingForUnlock`), the rest follows the unlock.
+/// (`Outcome.waitingForUnlock`), the rest follows the unlock. `partial`: scores were still pending at the cutoff.
 enum AnalyticsSyncStatus: String, AnalyticsToken {
-    case success, failed, skipped, deferred
+    case success, failed, skipped, deferred, partial
 }
 
 /// `sync_completed` → `duration_ms`: from the tap to the end of the spinner phase (`pullToRefreshRun` returning),

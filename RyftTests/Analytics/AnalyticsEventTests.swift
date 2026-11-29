@@ -58,6 +58,7 @@ struct AnalyticsNameRow: Sendable, CustomTestStringConvertible {
         AnalyticsNameRow(event: .healthAccessRequested, name: "health_access_requested"),
         AnalyticsNameRow(event: .firstSyncCompleted, name: "first_sync_completed"),
         AnalyticsNameRow(event: .screenViewed(.today), name: "screen_viewed"),
+        AnalyticsNameRow(event: .quickLogAction(.logMeal), name: "quick_log_action"),
         AnalyticsNameRow(event: .featureUsed(.dataExported), name: "feature_used"),
         AnalyticsNameRow(event: .recoveryCheckin(.opened), name: "recovery_checkin"),
         AnalyticsNameRow(event: .errorShown(.s500, .none), name: "error_shown"),
@@ -88,7 +89,7 @@ struct AnalyticsEventTests {
         #expect(Set(AnalyticsEvent.everyCase.map(\.name)) == [
             "onboarding_step", "health_access_requested", "first_sync_completed", "screen_viewed", "feature_used", "error_shown",
             "nutrition_search_completed", "nutrition_food_opened", "nutrition_food_logged", "nutrition_diary_reopened",
-            "sync_triggered", "sync_completed", "recovery_checkin",
+            "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action",
         ])
     }
 
@@ -97,7 +98,7 @@ struct AnalyticsEventTests {
         #expect(raw(AnalyticsScreen.self) == [
             "today", "sleep", "strain", "insights", "profile", "my_day", "sleep_schedule", "workout_detail", "activity_detail",
             "train_session", "train_history", "train_plans", "plan_builder", "train_import", "journal", "notification_settings",
-            "devices_and_sync", "sync_details", "report_problem",
+            "devices_and_sync", "sync_details", "report_problem", "nutrition", "quick_log", "profile_sheet",
         ])
         #expect(raw(AnalyticsFeature.self) == [
             "train_session_started", "activity_added", "sleep_added", "journal_saved", "sleep_schedule_saved",
@@ -121,8 +122,12 @@ struct AnalyticsEventTests {
             "quick_add_button", "detail_sheet", "barcode", "suggestion", "private_food",
         ])
         #expect(raw(AnalyticsUnitMode.self) == ["curated_portion", "last_used_portion", "grams", "ml"])
-        #expect(raw(AnalyticsSyncTrigger.self) == ["profile_button"])
-        #expect(raw(AnalyticsSyncStatus.self) == ["success", "failed", "skipped", "deferred"])
+        #expect(raw(AnalyticsSyncTrigger.self) == [
+            "profile_button", "homescreen_top_right", "homescreen_pull_to_refresh", "auto_foreground",
+        ])
+        #expect(raw(AnalyticsSyncPreviousState.self) == ["up_to_date", "stale", "error"])
+        #expect(raw(AnalyticsSyncStatus.self) == ["success", "failed", "skipped", "deferred", "partial"])
+        #expect(raw(AnalyticsConnectedProviders.self) == ["0", "1", "2+"])
         #expect(raw(AnalyticsSyncDuration.self) == ["lt_1000", "1000_4999", "5000_14999", "15000_59999", "60000+"])
     }
 
@@ -138,6 +143,7 @@ struct AnalyticsEventTests {
             .union(raw(AnalyticsNutritionEntryPoint.self)).union(raw(AnalyticsUnitMode.self))
             .union(raw(AnalyticsSyncTrigger.self)).union(raw(AnalyticsSyncStatus.self))
             .union(raw(AnalyticsSyncDuration.self))
+            .union(raw(AnalyticsQuickLogAction.self))
         for value in all {
             #expect(value.range(of: "^[a-z0-9_+]{1,40}$", options: .regularExpression) != nil, "\(value)")
             #expect(!AnalyticsCatalog.isUnsafeValue(value), "\(value)")
@@ -151,11 +157,12 @@ struct AnalyticsEventTests {
             * AnalyticsResultCount.allCases.count * AnalyticsLatency.allCases.count
         let opens = AnalyticsRank.allCases.count * bools * bools * bools
         let logs = AnalyticsNutritionEntryPoint.allCases.count * AnalyticsUnitMode.allCases.count * bools
-        let syncs = AnalyticsSyncTrigger.allCases.count
-            + AnalyticsSyncTrigger.allCases.count * AnalyticsSyncStatus.allCases.count * AnalyticsSyncDuration.allCases.count
+        let syncs = AnalyticsSyncTrigger.allCases.count * (AnalyticsSyncPreviousState.allCases.count
+            + AnalyticsSyncStatus.allCases.count * AnalyticsSyncDuration.allCases.count * AnalyticsConnectedProviders.allCases.count)
         let expected = OnboardingStepName.allCases.count + 2 + AnalyticsScreen.allCases.count + AnalyticsFeature.allCases.count
             + AnalyticsErrorStatus.allCases.count * AnalyticsErrorCode.allCases.count
             + searches + opens + logs + bools + syncs + AnalyticsRecoveryCheckinAction.allCases.count
+            + AnalyticsQuickLogAction.allCases.count
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -170,6 +177,7 @@ struct AnalyticsEventTests {
         case .onboardingStep: return ["step": raw(OnboardingStepName.self)]
         case .healthAccessRequested, .firstSyncCompleted: return [:]
         case .screenViewed: return ["screen": raw(AnalyticsScreen.self)]
+        case .quickLogAction: return ["action": raw(AnalyticsQuickLogAction.self)]
         case .featureUsed: return ["feature": raw(AnalyticsFeature.self)]
         case .recoveryCheckin: return ["action": raw(AnalyticsRecoveryCheckinAction.self)]
         case .errorShown: return ["status": raw(AnalyticsErrorStatus.self), "code": raw(AnalyticsErrorCode.self)]
@@ -190,11 +198,12 @@ struct AnalyticsEventTests {
                 "is_fractional": Self.bools,
             ]
         case .nutritionDiaryReopened: return ["has_preserved_portion_label": Self.bools]
-        case .syncTriggered: return ["trigger_source": raw(AnalyticsSyncTrigger.self)]
+        case .syncTriggered:
+            return ["trigger_source": raw(AnalyticsSyncTrigger.self), "previous_state": raw(AnalyticsSyncPreviousState.self)]
         case .syncCompleted:
             return [
                 "trigger_source": raw(AnalyticsSyncTrigger.self), "status": raw(AnalyticsSyncStatus.self),
-                "duration_ms": raw(AnalyticsSyncDuration.self),
+                "duration_ms": raw(AnalyticsSyncDuration.self), "connected_providers_count": raw(AnalyticsConnectedProviders.self),
             ]
         }
     }
@@ -278,6 +287,20 @@ struct AnalyticsEventTests {
         for tab in AppTab.allCases {
             #expect(AnalyticsScreen(tab).rawValue == tab.rawValue, "\(tab)")
         }
+    }
+
+    @Test func quickLogSendsOnlyTheChosenAction() {
+        let tokens = ["log_meal", "scan_barcode", "start_workout", "add_activity", "journal", "add_sleep"]
+        let events = QuickLogAction.allCases.map { AnalyticsEvent.quickLogAction($0.analytics) }
+        #expect(events.allSatisfy { $0.name == "quick_log_action" })
+        #expect(events.map(\.properties) == tokens.map { ["action": $0] })
+        #expect(AnalyticsCatalog.events["quick_log_action"] == ["action": Set(tokens)])
+    }
+
+    @Test func structureScreensHaveTheirOwnTokens() {
+        #expect(AnalyticsEvent.screenViewed(AnalyticsScreen(.nutrition)).properties == ["screen": "nutrition"])
+        #expect(AnalyticsEvent.screenViewed(.quickLog).properties == ["screen": "quick_log"])
+        #expect(AnalyticsEvent.screenViewed(.profileSheet).properties == ["screen": "profile_sheet"])
     }
 
     @Test func stepCoversEveryOnboardingStep() {

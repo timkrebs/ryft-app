@@ -15,6 +15,7 @@ enum AnalyticsCatalog {
         "health_access_requested": [:],
         "first_sync_completed": [:],
         "screen_viewed": ["screen": values(AnalyticsScreen.self)],
+        "quick_log_action": ["action": values(AnalyticsQuickLogAction.self)],
         "feature_used": ["feature": values(AnalyticsFeature.self)],
         "recovery_checkin": ["action": values(AnalyticsRecoveryCheckinAction.self)],
         "error_shown": ["status": values(AnalyticsErrorStatus.self), "code": values(AnalyticsErrorCode.self)],
@@ -37,11 +38,15 @@ enum AnalyticsCatalog {
             "is_fractional": bools,
         ],
         "nutrition_diary_reopened": ["has_preserved_portion_label": bools],
-        "sync_triggered": ["trigger_source": values(AnalyticsSyncTrigger.self)],
+        "sync_triggered": [
+            "trigger_source": values(AnalyticsSyncTrigger.self),
+            "previous_state": values(AnalyticsSyncPreviousState.self),
+        ],
         "sync_completed": [
             "trigger_source": values(AnalyticsSyncTrigger.self),
             "status": values(AnalyticsSyncStatus.self),
             "duration_ms": values(AnalyticsSyncDuration.self),
+            "connected_providers_count": values(AnalyticsConnectedProviders.self),
         ],
     ]
 
