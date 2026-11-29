@@ -45,7 +45,9 @@ struct AnalyticsDestination: Hashable, Sendable, CustomStringConvertible, Custom
 /// running destination and the owed reset. Events are sent only while three facts hold, read from the newest config
 /// (`FeatureFlagProvider.newest`): `analytics.enabled` is on, the config has a valid `analytics`, and the user opted
 /// in; never in demo mode. When any stops holding, the sink stops and drops its queue at once. An event while the
-/// gate is closed is dropped, never kept for later: that would be collecting before consent.
+/// gate is closed is dropped, never kept for later: that would be collecting before consent. The events a newer privacy
+/// version added (`AnalyticsCatalog.policyNamedEvents`) also need the consent and the policy in force to name them
+/// (`policyCovers`); otherwise they are dropped and the sink keeps running for the rest.
 ///
 /// The answer is per install, in `defaults` (`analytics.optIn`: absent, "in" or "out"; `analytics.resetOwed`), never
 /// next to an account id. A sign-out (`accountLeft()`) forgets it, so whoever signs in next is asked.
@@ -55,6 +57,18 @@ final class Analytics {
     enum OptIn: String, Sendable {
         case optedIn = "in"
         case optedOut = "out"
+    }
+
+    /// What the privacy-version gate reads (platform D322), besides the flag, the config and the opt-in.
+    struct PolicyStanding: Equatable, Sendable {
+        /// The version the account's current consent is to: the stored `GET /v1/me` → `consent.policy_version`; nil with
+        /// none, signed out, or after a withdrawal on this phone (`ConsentState.withdrawnAt`).
+        var consented: String?
+        /// The version in force as last heard: `GET /v1/config` → `privacy_policy_version` (`ConsentState
+        /// .latestPolicyVersion`), so a server rollback to an older text stops the events at the next config fetch.
+        var inForce: String?
+
+        static let unknown = PolicyStanding(consented: nil, inForce: nil)
     }
 
     nonisolated static let optInKey = "analytics.optIn"
@@ -81,15 +95,19 @@ final class Analytics {
     /// An event `AnalyticsCatalog` refused (a call-site bug, never the user's): Debug stops at it, Release drops the
     /// event and goes on. Tests count the calls.
     private let onRefused: @MainActor (AnalyticsCatalog.Refusal) -> Void
+    /// Asked for every `AnalyticsCatalog.policyNamedEvents` event; `.unknown` (the default) drops them all.
+    private let policy: @MainActor () -> PolicyStanding
 
     init(sink: AnalyticsSink, flags: FeatureFlagProvider, defaults: UserDefaults,
          isDemo: @escaping @MainActor () -> Bool, isSignedIn: @escaping @MainActor () -> Bool = { true },
+         policy: @escaping @MainActor () -> PolicyStanding = { .unknown },
          onRefused: @escaping @MainActor (AnalyticsCatalog.Refusal) -> Void = { assertionFailure("analytics: \($0)") }) {
         self.sink = sink
         self.flags = flags
         self.defaults = defaults
         self.isDemo = isDemo
         self.isSignedIn = isSignedIn
+        self.policy = policy
         self.onRefused = onRefused
         optIn = defaults.string(forKey: Self.optInKey).flatMap(OptIn.init(rawValue:))
         resetOwed = defaults.bool(forKey: Self.resetOwedKey)
@@ -102,6 +120,18 @@ final class Analytics {
                                         demo: Bool) -> AnalyticsDestination? {
         guard flag, optIn == .optedIn, !demo else { return nil }
         return AnalyticsDestination(config)
+    }
+
+    /// The privacy-version gate (platform D322, the same exact match as the server's): an event in
+    /// `AnalyticsCatalog.policyNamedEvents` goes only while both the account's current consent and the policy in force
+    /// are versions that name it (`namingPolicyVersions`). An older consent, an older text in force, or either unknown
+    /// drops it. Every other event passes.
+    nonisolated static func policyCovers(_ name: String, _ standing: PolicyStanding) -> Bool {
+        guard AnalyticsCatalog.policyNamedEvents.contains(name) else { return true }
+        let named = AnalyticsCatalog.namingPolicyVersions
+        guard let consented = standing.consented, named.contains(consented),
+              let inForce = standing.inForce, named.contains(inForce) else { return false }
+        return true
     }
 
     private var gate: AnalyticsDestination? {
@@ -127,7 +157,7 @@ final class Analytics {
             return
         }
         reevaluate()
-        guard running != nil else { return }
+        guard running != nil, Self.policyCovers(name, policy()) else { return }
         sink.capture(name, properties: properties)
     }
 

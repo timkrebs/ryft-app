@@ -457,8 +457,9 @@ enum AnalyticsSyncStatus: String, AnalyticsToken {
     case success, failed, skipped, deferred, partial
 }
 
-/// `sync_completed` → `duration_ms`: from the tap to the end of the spinner phase (`pullToRefreshRun` returning),
-/// what the person waits for; not the coordinator's wait for scores. As a bucket.
+/// `sync_completed` → `duration_ms`: privacy 2026-11-28 §7's "how long the app showed the sync as running", from the
+/// trigger to the end of the run (`HomeSyncModel.runInFlight`, the scoring wait included, as the button spins for it).
+/// As a bucket.
 enum AnalyticsSyncDuration: String, AnalyticsToken {
     case under1000 = "lt_1000"
     case from1000To4999 = "1000_4999"
