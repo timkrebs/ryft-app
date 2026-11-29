@@ -76,6 +76,57 @@ struct NutritionDayLayoutTests {
         #expect(!model.dailyIsStale)
     }
 
+    /// Codex #156 (last pass): after a failed post-write reload the old totals are marked stale; a week read that
+    /// started after the write replaces them.
+    @Test func staleTotalsAreMarkedUntilAFreshSummaryOrReloadLands() async throws {
+        let (_, model, overview) = try makeOverview()
+        await model.load()
+        await overview.load()
+        #expect(overview.freshDay(model.day) != nil)
+        #expect(NutritionDayLayout.shownDay(daily: model.daily, dailyIsStale: model.dailyIsStale,
+                                            fresh: overview.freshDay(model.day)).stale == false)
+        NutritionOverviewURLProtocol.failDiary(true)
+        await model.reload()
+        #expect(overview.freshDay(model.day) == nil, "the week was read before the write")
+        let stale = NutritionDayLayout.shownDay(daily: model.daily, dailyIsStale: model.dailyIsStale,
+                                                fresh: overview.freshDay(model.day))
+        #expect(stale.stale && stale.daily != nil)
+        overview.dataChanged()
+        await overview.load()
+        let fresh = try #require(overview.freshDay(model.day))
+        let shown = NutritionDayLayout.shownDay(daily: model.daily, dailyIsStale: model.dailyIsStale, fresh: fresh)
+        #expect(!shown.stale && shown.daily?.localDate == model.day)
+    }
+
+    /// Codex #156 (last pass): the targets a goals write returned stay current when the read after it fails, and a
+    /// read that started after the write wins over them.
+    @Test func savedGoalsSurviveAFailedReadAfterTheWrite() async throws {
+        let (_, model, overview) = try makeOverview()
+        await overview.load()
+        #expect(overview.target(for: .energy) == 2_200)
+        NutritionOverviewURLProtocol.setGoals("not json")
+        await model.reload(savedGoals: NutritionGoals(revision: 2, targets: ["energy_kcal": 1_800]))
+        overview.dataChanged()
+        await overview.load()
+        #expect(overview.target(for: .energy) == 1_800, "not the 2,200 the save replaced")
+        #expect(overview.target(for: .protein) == nil)
+        NutritionOverviewURLProtocol.setGoals(#"{"revision":3,"targets":{"energy_kcal":2000}}"#)
+        await overview.load()
+        #expect(overview.target(for: .energy) == 2_000, "a later read is newer than the save")
+    }
+
+    /// Codex #156 (last pass): a partial week cell shows its labelled subtotal, not a bar alone.
+    @Test func partialWeekCellsShowTheirLabelledSubtotal() {
+        let partial = NutritionTotal(knownSubtotal: 600, unit: "kcal", knownItems: 1, completeForLoggedItems: false)
+        let complete = NutritionTotal(knownSubtotal: 600, unit: "kcal", knownItems: 2, completeForLoggedItems: true)
+        #expect(!NutritionDayLayout.weekCellShowsBar(partial, target: 2_200, accessibilitySize: false))
+        #expect(NutritionDayLayout.weekCellShowsAmount(partial, target: 2_200, accessibilitySize: false))
+        #expect(NutritionDayLayout.weekCellShowsBar(complete, target: 2_200, accessibilitySize: false))
+        #expect(!NutritionDayLayout.weekCellShowsAmount(complete, target: 2_200, accessibilitySize: false))
+        #expect(NutritionDayLayout.weekCellShowsAmount(partial, target: nil, accessibilitySize: false))
+        #expect(NutritionDayLayout.weekCellShowsAmount(complete, target: 2_200, accessibilitySize: true))
+    }
+
     /// Codex #156: a read in flight across local midnight isn't shown for the new block; the next load reads it.
     @Test func aReadAcrossMidnightGivesWayToTheNewBlock() async throws {
         let (clock, _, overview) = try makeOverview(hold: true)

@@ -11,6 +11,8 @@ final class NutritionOverviewModel {
     private struct WeekRead {
         let end: String
         let days: [NutritionDaily]?
+        /// The diary's `writes` when the read started: equal to the current count, it's newer than every write.
+        var writes = 0
     }
 
     private struct WeekKey: Hashable {
@@ -22,7 +24,9 @@ final class NutritionOverviewModel {
     private let api: APIClient?
     private let accountChanges: Int?
     /// The last targets read successfully; kept while a refresh fails.
-    private(set) var targets: [String: Double]?
+    private var readTargets: [String: Double]?
+    /// The diary's `writes` when that read started.
+    private var readTargetsWrites = Int.min
     private var loadedTargets = false
     private var targetsInFlight: Int?
     private var visibleWeek: WeekRead?
@@ -41,7 +45,7 @@ final class NutritionOverviewModel {
         self.model = model
         api = nil
         accountChanges = nil
-        self.targets = targets
+        readTargets = targets
         visibleWeek = WeekRead(end: window.end, days: week)
     }
     #endif
@@ -53,6 +57,20 @@ final class NutritionOverviewModel {
     var week: [NutritionDaily]? {
         guard let visibleWeek, visibleWeek.end == window.end else { return nil }
         return visibleWeek.days
+    }
+
+    /// The selected day's summary from a week read that started after the diary's last write: fresher than a
+    /// `dailyIsStale` diary. Nil while that read is pending or failed.
+    func freshDay(_ day: String) -> NutritionDaily? {
+        guard let visibleWeek, visibleWeek.end == window.end, visibleWeek.writes == model.writes else { return nil }
+        return visibleWeek.days?.first { $0.localDate == day }
+    }
+
+    /// The current targets: the last read, unless a goals write since returned newer ones (`savedGoals`). A failed
+    /// read after a save therefore never brings back the targets the save replaced.
+    var targets: [String: Double]? {
+        if let saved = model.savedGoals, saved.writes > readTargetsWrites { return saved.targets }
+        return readTargets
     }
 
     var loadingTargets: Bool { targetsInFlight != nil }
@@ -108,6 +126,7 @@ final class NutritionOverviewModel {
         let started = generation
         guard targetsInFlight != started, force || !loadedTargets else { return nil }
         targetsInFlight = started
+        let writes = model.writes
         // These reads belong to the overview. Changing the selected day can cancel the view's task while the same
         // goals and week are still needed by the next task.
         return Task {
@@ -121,7 +140,8 @@ final class NutritionOverviewModel {
                 return
             }
             loadedTargets = true
-            targets = goals.targets
+            readTargets = goals.targets
+            readTargetsWrites = writes
         }
     }
 
@@ -134,12 +154,13 @@ final class NutritionOverviewModel {
             return nil
         }
         weeksInFlight.insert(key)
+        let writes = model.writes
         return Task {
             defer { weeksInFlight.remove(key) }
             let summary = try? await api.nutritionSummary(from: window.start, to: end)
             // A read that started before a write is stale: neither cached nor shown (its replacement is in flight).
             guard isCurrentAccount, key.generation == generation else { return }
-            let read = WeekRead(end: end, days: summary)
+            let read = WeekRead(end: end, days: summary, writes: writes)
             // A failed read hides the strip but isn't cached, so the next load tries again.
             if summary != nil { weeks.insert(read, for: end, at: model.currentDate) }
             if self.window.end == end { visibleWeek = read }

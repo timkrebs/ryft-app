@@ -181,7 +181,7 @@ struct NutritionTargetsEditor: View {
             self.revision = result.revision
             failure = nil
             saved = true
-            await model.reload()
+            await model.reload(savedGoals: result)
         } catch {
             conflict = (error as? APIError)?.status == 409
             if !error.isCancellation {

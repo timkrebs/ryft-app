@@ -251,6 +251,14 @@ final class NutritionDiaryModel {
     private(set) var writes = 0
     /// `daily` predates the last write: its reload hasn't landed (or failed). Fresher totals win over it.
     private(set) var dailyIsStale = false
+    struct SavedGoals {
+        /// `writes` after the save's `reload(savedGoals:)`: goals reads that started before it are older.
+        let writes: Int
+        let targets: [String: Double]
+    }
+
+    /// The targets the last goals write returned (`PUT /v1/nutrition/goals`).
+    private(set) var savedGoals: SavedGoals?
     @ObservationIgnored private var readID = UUID()
     @ObservationIgnored private var days = NutritionReadCache<String, DayRead>(lifetime: 120, capacity: 7)
     @ObservationIgnored private var searches = NutritionReadCache<NutritionFoodSearch, NutritionFoodSearchPage>(lifetime: 120, capacity: 24)
@@ -322,8 +330,11 @@ final class NutritionDiaryModel {
         loading = false
     }
 
-    func reload() async {
+    /// After every Nutrition write; a goals write passes what the server returned, so the targets shown are the new
+    /// ones even if the next goals read fails.
+    func reload(savedGoals goals: NutritionGoals? = nil) async {
         writes += 1
+        if let goals { savedGoals = SavedGoals(writes: writes, targets: goals.targets) }
         if daily != nil { dailyIsStale = true }
         days.clear()
         readID = UUID()

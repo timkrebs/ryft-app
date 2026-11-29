@@ -76,6 +76,26 @@ enum NutritionDayLayout {
         return summary.first { $0.localDate == date }
     }
 
+    /// What the intake, score and nutrient details show: the diary's totals, or while they predate the last write
+    /// (`dailyIsStale`) the same day's summary read since (`fresh`); without one, the old totals, marked `stale`.
+    static func shownDay(daily: NutritionDaily?, dailyIsStale: Bool,
+                         fresh: NutritionDaily?) -> (daily: NutritionDaily?, stale: Bool) {
+        guard dailyIsStale, let daily else { return (daily, false) }
+        if let fresh, fresh.localDate == daily.localDate { return (fresh, false) }
+        return (daily, true)
+    }
+
+    /// A week cell draws a bar against the target only for a complete total: a partial one shows its labelled
+    /// subtotal ("600 kcal · Partial") instead, as at accessibility sizes or without a target.
+    static func weekCellShowsBar(_ total: NutritionTotal?, target: Double?, accessibilitySize: Bool) -> Bool {
+        guard let total, target != nil else { return false }
+        return total.completeForLoggedItems || accessibilitySize
+    }
+
+    static func weekCellShowsAmount(_ total: NutritionTotal?, target: Double?, accessibilitySize: Bool) -> Bool {
+        accessibilitySize || target == nil || total == nil || total?.completeForLoggedItems == false
+    }
+
     static func total(_ nutrient: NutritionNutrient, in day: NutritionDaily?) -> NutritionTotal? {
         if let total = day.flatMap({ nutrient.total(in: $0.nutrients) }) { return total }
         guard day == nil || day?.itemCount == 0 else { return nil }
@@ -166,9 +186,9 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
             if model.loading && model.daily == nil {
                 ProgressView().accessibilityLabel(Text("Loading nutrition"))
             }
-            if let daily = model.daily {
-                intakeSummary(daily)
-                if model.hasFullAccess { score(daily) }
+            if let daily = shown.daily {
+                intakeSummary(daily, stale: shown.stale)
+                if model.hasFullAccess { score(daily, stale: shown.stale) }
             }
             if model.pending != nil { pending() }
             ForEach(NutritionDayLayout.sections(meals: model.meals, allLoaded: model.nextOffset == nil), content: mealSection)
@@ -184,8 +204,18 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
             details()
         }
         .navigationDestination(isPresented: $showsNutrients) {
-            if let daily = model.daily { NutritionNutrientDetailView(day: daily) }
+            if let daily = shown.daily, !shown.stale { NutritionNutrientDetailView(day: daily) }
         }
+    }
+
+    private var shown: (daily: NutritionDaily?, stale: Bool) {
+        NutritionDayLayout.shownDay(daily: model.daily, dailyIsStale: model.dailyIsStale,
+                                    fresh: overview?.freshDay(model.day))
+    }
+
+    /// Shown in place of totals that predate the last write while its reload is pending or after it failed.
+    private var staleLabel: Text {
+        model.loading ? Text("Updating…") : Text("Not updated yet")
     }
 
     private var dayHeader: some View {
@@ -225,13 +255,15 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
         if offset != 0 { model.move(offset) }
     }
 
-    private func intakeSummary(_ daily: NutritionDaily) -> some View {
+    private func intakeSummary(_ daily: NutritionDaily, stale: Bool) -> some View {
         GroupedCard {
+            // Totals from before the last write are labelled, and their details page stays closed until they're current.
             NavigationLink {
                 NutritionNutrientDetailView(day: daily)
             } label: {
                 VStack(alignment: .leading, spacing: 0) {
-                    GroupedRowLabel(Text("Intake summary", comment: "Title of the day's nutrition totals card."), accessory: .chevron)
+                    GroupedRowLabel(Text("Intake summary", comment: "Title of the day's nutrition totals card."),
+                                    value: stale ? staleLabel : nil, accessory: stale ? .none : .chevron)
                     ForEach(NutritionDayLayout.intakeNutrients) { nutrient in
                         intakeRow(nutrient, daily: daily)
                     }
@@ -239,13 +271,15 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .allowsHitTesting(!stale)
             // The card is a single touch target. VoiceOver can focus each nutrient and open the same details page.
             .accessibilityRepresentation {
                 VStack {
                     Text("Intake summary", comment: "Title of the day's nutrition totals card.")
                         .accessibilityAddTraits(.isHeader)
+                    if stale { staleLabel }
                     ForEach(NutritionDayLayout.intakeNutrients) { nutrient in
-                        Button { showsNutrients = true } label: { Text(verbatim: nutrient.title) }
+                        Button { if !stale { showsNutrients = true } } label: { Text(verbatim: nutrient.title) }
                             .accessibilityValue(spokenIntake(NutritionDayLayout.total(nutrient, in: daily),
                                                              target: overview?.target(for: nutrient), nutrient: nutrient))
                     }
@@ -313,14 +347,16 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
         return total.completeForLoggedItems ? value : Text("\(value) · Partial")
     }
 
-    private func score(_ daily: NutritionDaily) -> some View {
+    private func score(_ daily: NutritionDaily, stale: Bool) -> some View {
         GroupedCard {
             NavigationLink {
                 NutritionScoreView(daily: daily, meals: model.meals)
             } label: {
-                GroupedRowLabel(Text("Nutrition score"), value: NutritionDisplay.score(daily.nutritionScore), accessory: .chevron)
+                GroupedRowLabel(Text("Nutrition score"), value: stale ? staleLabel : NutritionDisplay.score(daily.nutritionScore),
+                                accessory: stale ? .none : .chevron)
             }
             .buttonStyle(.plain)
+            .disabled(stale)
             .accessibilityIdentifier("nutrition.score")
         }
     }
@@ -328,7 +364,9 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
     private func mealSection(_ section: NutritionDayLayout.Section) -> some View {
         let title = section.type == .snack ? Text("Snacks", comment: "Nutrition diary section for snacks.")
             : Text(verbatim: section.type.title)
-        let header = section.energy.map { energy in
+        // Meal and section energy from before the last write is hidden until the diary reload lands.
+        let current = !model.dailyIsStale
+        let header = (current ? section.energy : nil).map { energy in
             Text("\(title) · \(NutritionDayLayout.energyText(energy))")
         } ?? title
         return GroupedCard(header) {
@@ -338,7 +376,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
             ForEach(section.meals) { meal in
                 let foods = meal.items.map(\.foodName).joined(separator: ", ")
                 let time = NutritionDisplay.mealTime(meal)
-                let kcal = NutritionDayLayout.energy(meal).map(NutritionDayLayout.energyText)
+                let kcal = current ? NutritionDayLayout.energy(meal).map(NutritionDayLayout.energyText) : nil
                 GroupedRow.push(NutritionDisplay.mealTitle(meal), value: kcal,
                                 detail: foods.isEmpty ? time : Text("\(foods) · \(time)"), icon: "fork.knife",
                                 identifier: "nutrition.meal.\(meal.id.uuidString.lowercased())") {
@@ -403,10 +441,12 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                 } else {
                     Text(date, format: dayFormat.weekday(.narrow).day())
                 }
-                if let total, let target {
+                // A partial total isn't drawn as a bar alone: its subtotal shows, labelled "Partial".
+                if let total, let target,
+                   NutritionDayLayout.weekCellShowsBar(total, target: target, accessibilitySize: typeSize.isAccessibilitySize) {
                     weekBar(min(total.knownSubtotal / target, 1))
                 }
-                if typeSize.isAccessibilitySize || target == nil || total == nil {
+                if NutritionDayLayout.weekCellShowsAmount(total, target: target, accessibilitySize: typeSize.isAccessibilitySize) {
                     NutritionDisplay.total(total)
                         .foregroundStyle(Theme.textSecondary)
                 }
