@@ -102,8 +102,8 @@ struct FitnessDecodingTests {
         #expect(list.count == 1)
     }
 
-    @Test func decimalLoadAndLenientCounts() throws {
-        let json = #"{"acute_7d":612.25,"chronic_28d_weekly":540.75,"days_with_data":26.8}"#
+    @Test func decimalLoadAndExactCounts() throws {
+        let json = #"{"acute_7d":612.25,"chronic_28d_weekly":540.75,"days_with_data":27.0,"window_days":28.0}"#
         let part = try APIClient.jsonDecoder.decode(LoadPart.self, from: Data(json.utf8))
         #expect(part.acute7D == 612.25 && part.chronic28DWeekly == 540.75)
         #expect(part.daysWithData == 27 && part.windowDays == 28)
@@ -133,9 +133,29 @@ struct FitnessDecodingTests {
         #expect(range.count == 2)
         if field != "active_min" {
             let cardio = try #require(score.trainingLoad?.cardio)
-            #expect(field == "days_with_data" ? cardio.daysWithData == nil : cardio.windowDays == 28)
+            #expect(field == "days_with_data" ? cardio.daysWithData == nil : cardio.windowDays == nil)
             #expect(score.trainingLoad?.muscular?.daysWithData == 28)
         }
+    }
+
+    /// Codex pass on 08d7af5: day counts are exact. `20.5` with `state: optimal` must not round to 21 and unlock the
+    /// band, and `-0.4` must not round to 0 and show "0 of 21 days": both are unavailable.
+    @Test(arguments: [
+        #""days_with_data":20.5"#, #""days_with_data":-0.4"#,
+        #""days_with_data":27,"window_days":27.5"#, #""days_with_data":27,"window_days":-0.4"#,
+    ])
+    func fractionalOrNegativeCountIsUnavailable(counts: String) throws {
+        let cardio = #"{"acute_7d":612,"chronic_28d_weekly":540,"ratio":1.13,"optimal_low":432,"optimal_high":702,"#
+            + #""state":"optimal",\#(counts)}"#
+        let muscular = #"{"acute_7d":118,"chronic_28d_weekly":150,"state":"below","days_with_data":28}"#
+        let json = #"{"day":"2026-11-26","readiness":84,"training_load":{"cardio":\#(cardio),"muscular":\#(muscular)}}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        let part = try #require(score.trainingLoad?.cardio)
+        #expect(part.daysWithData == nil || part.windowDays == nil)
+        let detail = DayDetail(score: score, sleep: nil, workouts: [])
+        let load = try #require(FitnessSections(detail: detail, locale: Locale(identifier: "en_US")).load)
+        #expect(load.cardio == .unavailable)
+        guard case .band = load.muscular else { Issue.record("Expected the muscular band"); return }
     }
 
     /// The shared helper throws on an out-of-range number instead of trapping (an older field such as `steps`).

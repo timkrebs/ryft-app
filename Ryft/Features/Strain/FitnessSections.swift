@@ -29,7 +29,7 @@ struct FitnessLoad: Equatable {
         /// The 21-day minimum first (C1 withholds the band below it, so a `state` sent anyway is ignored); a count that
         /// is missing or outside 0…`window_days` is unavailable, never baseline progress.
         init(_ part: LoadPart?, label: String, locale: Locale) {
-            guard let part, let days = part.daysWithData, days >= 0, days <= part.windowDays else {
+            guard let part, let days = part.daysWithData, let window = part.windowDays, days >= 0, days <= window else {
                 self = .unavailable
                 return
             }

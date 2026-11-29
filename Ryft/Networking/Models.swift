@@ -178,10 +178,12 @@ struct LoadPart: Codable, Hashable {
     let optimalLow: Double?
     let optimalHigh: Double?
     let state: LoadState?
-    /// Days with data in the 28-day window, 0…`windowDays`. `nil` when missing or not an integer: unknown, never 0
-    /// (the Fitness section shows the part as unavailable, not as baseline progress).
+    /// Days with data in the 28-day window, 0…`windowDays`. `nil` when missing or not an exact whole non-negative
+    /// number (`20.5`, `-0.4`): unknown, never rounded and never 0 (the Fitness section shows the part as unavailable,
+    /// not as baseline progress or a band).
     let daysWithData: Int?
-    let windowDays: Int
+    /// 28 when missing; `nil` when sent but not an exact whole non-negative number (the part is then unavailable).
+    let windowDays: Int?
 
     private enum CodingKeys: String, CodingKey {
         case acute7D, chronic28DWeekly, ratio, optimalLow, optimalHigh, state, daysWithData, windowDays
@@ -197,8 +199,9 @@ extension LoadPart {
         optimalLow = try c.decodeIfPresent(Double.self, forKey: .optimalLow)
         optimalHigh = try c.decodeIfPresent(Double.self, forKey: .optimalHigh)
         state = try? c.decodeIfPresent(LoadState.self, forKey: .state)
-        daysWithData = (try? c.decodeLenientInt(.daysWithData)) ?? nil
-        windowDays = ((try? c.decodeLenientInt(.windowDays)) ?? nil) ?? 28
+        daysWithData = c.decodeExactCount(.daysWithData)
+        let windowMissing = !c.contains(.windowDays) || ((try? c.decodeNil(forKey: .windowDays)) ?? false)
+        windowDays = windowMissing ? 28 : c.decodeExactCount(.windowDays)
     }
 }
 
@@ -2839,6 +2842,17 @@ extension KeyedDecodingContainer {
         guard let d = try decodeIfPresent(Double.self, forKey: key) else { return nil }
         guard let i = Int(exactly: d.rounded()) else {
             throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(d) is outside Int's range")
+        }
+        return i
+    }
+
+    /// A day count that gates a band: an exact whole non-negative number or `nil`. Unlike `decodeLenientInt` it never
+    /// rounds (`20.5` must not become 21 and unlock a band), and a negative, fractional, out-of-range or wrongly typed
+    /// value is `nil` without throwing, so it costs only itself.
+    func decodeExactCount(_ key: Key) -> Int? {
+        if let i = try? decodeIfPresent(Int.self, forKey: key) { return i >= 0 ? i : nil }
+        guard let d = (try? decodeIfPresent(Double.self, forKey: key)) ?? nil, d >= 0, let i = Int(exactly: d) else {
+            return nil
         }
         return i
     }
