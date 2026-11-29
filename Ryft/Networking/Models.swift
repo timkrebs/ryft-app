@@ -2851,7 +2851,7 @@ extension KeyedDecodingContainer {
     /// value is `nil` without throwing, so it costs only itself.
     func decodeExactCount(_ key: Key) -> Int? {
         if let i = try? decodeIfPresent(Int.self, forKey: key) { return i >= 0 ? i : nil }
-        guard let d = (try? decodeIfPresent(Double.self, forKey: key)) ?? nil, d >= 0, let i = Int(exactly: d) else {
+        guard let d = try? decodeIfPresent(Double.self, forKey: key), d >= 0, let i = Int(exactly: d) else {
             return nil
         }
         return i
