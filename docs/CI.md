@@ -46,6 +46,29 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 - **Load.** Builds on the Mac compete with whatever else it is doing. The test time limits
   (60 s per unit test, 3 minutes per UI test) were set for GitHub's runners.
 
+### Fewer runs on the Mac
+No free GitHub image had Xcode 27.2 on 2026-11-29, so CI stays on the Mac
+(`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Three measures keep
+its queue short:
+1. **Superseded PR runs are cancelled.** `ios.yml`'s `concurrency` group is the PR's ref, with `cancel-in-progress`
+   on `pull_request` only. Pushes to `main`, the nightly and manual runs each have a group of their own (the run id),
+   so nothing cancels or drops them.
+2. **Docs-only PRs skip the Mac.** The `Changes` job sets `code=false` when only `docs/**`, `*.md`, `LICENSE`,
+   `.github/ISSUE_TEMPLATE/**`, the PR template or `CODEOWNERS` changed. Lint and Build, unit tests, UI smoke then run
+   on `ubuntu-latest` with one echo step and pass in seconds. Contract does the same whenever `contract=false`. The
+   required check names always report green, never pending and never missing. Nothing calls xcodebuild.
+3. **CodeQL resolves packages before tracing.** Under CodeQL's tracer, SwiftPM's manifest sandbox (`sandbox-exec`)
+   failed with "Bad CPU type in executable" on `xcode-27`. So `security.yml` resolves the packages first, untraced,
+   and the traced build reuses them with `-disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES`.
+   This applies only to that job.
+
+**Move back to a hosted runner** once a free image ships the Xcode in `.xcode-version`. To check, open the image's
+readme and look for `Xcode_<version>.app` under Xcode. The readme is the `Included Software` link at the top of any
+hosted job log (the weekly CodeQL job's, for one), or `github.com/actions/runner-images` → `images/macos/`. For a
+live answer, restore the temporary probe workflow from the draft PR's history (commit `5d72449`,
+`.github/workflows/probe-runners.yml`) on a branch. It lists every image's Xcodes. Then switch `runs-on` in
+`ios.yml` back to that image and keep the three measures: they save hosted minutes too.
+
 ## PR checks (`ios.yml`)
 
 - **Strings:** `scripts/lint-strings.py` requires English source strings and complete German translations in the
