@@ -50,6 +50,22 @@ struct NutritionDayLayoutTests {
         #expect(olderWindow.start == "2026-11-11" && olderWindow.end == "2026-11-17")
         #expect(recentWindow.dates.map { NutritionDay.key($0, timezone: timezone) } == (18...24).map { "2026-11-\($0)" })
         #expect(olderWindow.dates.count == 7)
+        // Fixed blocks: every day of the previous week shares one window; the one before starts at −14.
+        let blockEnd = try #require(calendar.date(byAdding: .day, value: -13, to: Self.today))
+        let nextBlock = try #require(calendar.date(byAdding: .day, value: -14, to: Self.today))
+        #expect(NutritionDayLayout.weekWindow(selected: blockEnd, today: Self.today, timezone: timezone).end == "2026-11-17")
+        #expect(NutritionDayLayout.weekWindow(selected: nextBlock, today: Self.today, timezone: timezone).end == "2026-11-10")
+    }
+
+    @Test func failedGoalsReadIsRetriedOnTheNextLoad() async throws {
+        let (_, _, overview) = try makeOverview()
+        NutritionOverviewURLProtocol.setGoals("not json")
+        await overview.load()
+        #expect(overview.targets == nil)
+        NutritionOverviewURLProtocol.setGoals(#"{"revision":1,"targets":{"energy_kcal":2000}}"#)
+        await overview.load()
+        #expect(overview.target(for: .energy) == 2_000)
+        #expect(NutritionOverviewURLProtocol.requests.filter { $0.path.hasSuffix("/goals") }.count == 2)
     }
 
     @Test func weekUsesLiveTotalsForTheSelectedDayWithAMatchingDate() throws {

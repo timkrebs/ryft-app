@@ -101,11 +101,12 @@ struct NutritionView: View {
         page
         .task(id: model.day) { await loadDay() }
         .refreshable { await loadDay(force: true) }
+        // `loadDay` is `model.load()` for the pushed diary (flag off); the tab also catches up its overview.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.load() } }
+            if phase == .active { Task { await loadDay() } }
         }
         .onChange(of: model.online) { _, online in
-            if online { Task { await model.load() } }
+            if online { Task { await loadDay() } }
         }
         .navigationDestination(item: $editor) { entry in
             if let api = model.api {
@@ -116,7 +117,11 @@ struct NutritionView: View {
                                     onBack: { NutritionRoutes.close(&editor, startedBy: entry) }) {
                     NutritionRoutes.close(&editor, startedBy: entry)
                     overview?.invalidateWeek()
-                    Task { await model.reload() }
+                    Task {
+                        await model.reload()
+                        // A meal moved to another day ("Eaten at") changes that day's cell too.
+                        await overview?.load()
+                    }
                 }
             }
         }
@@ -154,6 +159,9 @@ struct NutritionView: View {
                     if let api = model.api { details(api) }
                 }
             }
+            // Back from the targets editor or Settings: their saves reach the summary without a pull to refresh.
+            // (Nil on the first appearance; `loadDay` loads the goals then.)
+            .onAppear { Task { await overview?.refreshTargets() } }
             .onChange(of: tabMealEditor.wrappedValue, initial: true) { _, opening in
                 guard let opening else { return }
                 tabMealEditor.wrappedValue = nil

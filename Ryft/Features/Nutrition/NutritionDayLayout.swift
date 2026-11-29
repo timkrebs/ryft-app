@@ -37,8 +37,10 @@ enum NutritionDayLayout {
         let calendar = NutritionDay.calendar(timezone)
         let today = calendar.startOfDay(for: today)
         let selected = calendar.startOfDay(for: selected)
-        let recentStart = calendar.date(byAdding: .day, value: -6, to: today) ?? today
-        let end = selected < recentStart ? selected : today
+        // Fixed blocks of seven days ending today, today − 7, today − 14, …: stepping back a day costs a summary
+        // read only when it crosses into the previous block, and the selected cell stays where it was tapped.
+        let back = max(0, calendar.dateComponents([.day], from: selected, to: today).day ?? 0)
+        let end = calendar.date(byAdding: .day, value: -7 * (back / 7), to: today) ?? today
         let dates = (-6...0).compactMap { calendar.date(byAdding: .day, value: $0, to: end) }
         return WeekWindow(dates: dates, start: NutritionDay.key(dates.first ?? end, timezone: timezone),
                           end: NutritionDay.key(end, timezone: timezone))

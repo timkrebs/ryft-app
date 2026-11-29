@@ -64,6 +64,12 @@ final class NutritionOverviewModel {
         await summary?.value
     }
 
+    /// Goals only, e.g. when the tab reappears after the targets editor or Settings saved new ones.
+    func refreshTargets() async {
+        guard let api, isCurrentAccount else { return }
+        await fetchTargets(api, force: true)?.value
+    }
+
     func invalidateWeek() {
         weeks.clear()
         weekGeneration += 1
@@ -86,10 +92,10 @@ final class NutritionOverviewModel {
         return Task {
             defer { loadingTargets = false }
             guard isCurrentAccount else { return }
-            let goals = try? await api.nutritionGoals()
-            guard isCurrentAccount else { return }
+            // A failed read isn't "loaded": the next load (back online, back in the app) tries again.
+            guard let goals = try? await api.nutritionGoals(), isCurrentAccount else { return }
             loadedTargets = true
-            if let goals { targets = goals.targets }
+            targets = goals.targets
         }
     }
 
@@ -106,9 +112,11 @@ final class NutritionOverviewModel {
             defer { loadingWeeks.remove(end) }
             guard isCurrentAccount else { return }
             let summary = try? await api.nutritionSummary(from: window.start, to: end)
-            guard isCurrentAccount else { return }
+            // A read that started before a meal write is stale: neither cached nor shown.
+            guard isCurrentAccount, generation == weekGeneration else { return }
             let read = WeekRead(end: end, days: summary)
-            if generation == weekGeneration { weeks.insert(read, for: end, at: model.currentDate) }
+            // A failed read hides the strip but isn't cached, so the next load tries again.
+            if summary != nil { weeks.insert(read, for: end, at: model.currentDate) }
             if self.window.end == end { visibleWeek = read }
         }
     }
