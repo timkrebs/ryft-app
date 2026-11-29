@@ -51,3 +51,14 @@ dispatch check (`recoveryRequestAllowed`) and has hooks to hold the status read 
 | R4 | An open sheet can save the previous wake day | **Confirmed** (`anOpenSheetNeverSavesAPreviousWakeDay`) | Today's sheet closes when `sheetStatus?.date` stops matching its `wakeDay` (Quick log's already did). The interactive save (`save(interactive: true)`) checks it after the gate's revalidation and throws `dayChanged` (new en + de string). |
 | R5 | A gate-open or reconnect during a load is lost | **Confirmed** (`aGateOpeningDuringALoadStillDrainsTheQueue`; was round 1's #7 nit) | A `load()` that joins a running one marks `loadAgain`; the owner runs one more pass when the queue isn't empty. |
 | R6 | Travel deletes queued answers on the phone's date | **Confirmed** (`thePhonesDateAloneNeverDiscardsAQueuedAnswer`, `anAnswerPastTheAccountsWindowGoesWithANotice`) | Expiry runs only after a fresh status, on the account's day (status date − 14), each with the notice; offline nothing expires; a `422` on replay stays the definitive rejection. |
+
+## Round 4: Codex's pass at `bc11b36` (2026-11-29), the last one
+
+Both highs in round 3's replay basis, each with a test that fails on `bc11b36` (`RecoveryReviewRegressionTests`, R7).
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| R7a | The basis was read at save time, so a refresh while the sheet was open made another device's newer answer the basis, and the save (or its replay) overwrote it | **Confirmed** (`anOpenSheetNeverSavesOverAnEditFromAnotherDevice`, `aQueuedSaveCarriesTheBasisTheSheetOpenedOn`) | `CheckinSheetModel` captures `store.origin(for:)` when it opens (RYFT's revision then, plus this phone's queued bodies) and passes it to `save(from:)`; the outbox carries it. With an origin, an online save first reads `GET /v1/recovery/checkins/{date}` and sends only while RYFT still has the basis, one of this phone's bodies, or none; otherwise nothing is sent, the outbox keeps what it had and the draft stays open with `newerElsewhere` (new en + de string). A replay makes the same check (newer: dropped with the notice, as before). |
+| R7b | A PUT whose response was lost landed on RYFT; a later offline correction then met "newer elsewhere" and was dropped | **Confirmed** (`aCorrectionAfterALostResponseReplays`; `aLostResponseThenAnotherDevicesAnswerStillGivesWay` guards the other side) | `Pending.dispatched`: the bodies this phone sent (or queued) whose outcome isn't known, on disk next to the draft before each PUT (old queues decode as nil, at most 3). A GET that matches one of them makes its revision the correction's basis, so the correction replays; only an answer matching neither the basis nor these is newer elsewhere. Each confirmed read resets the basis to RYFT's revision and leaves only the body being sent open. |
+
+Still open by design: the request-long window between the read and the PUT, closed by `API_REQUESTS.md` RC1 (conditional PUT, platform).

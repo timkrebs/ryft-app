@@ -22,6 +22,10 @@ final class CheckinSheetModel: Identifiable {
         let wakeTime: Date
     }
     private let original: Stored?
+    /// RYFT's answer as this sheet opened on it (and this phone's own queued ones): the save's basis, carried through
+    /// the outbox. A refresh while the sheet is open never moves it, so a newer answer from another device is never
+    /// taken as the one this edit replaces.
+    private let origin: RecoveryCheckinStore.Origin
     private let initialBed: Int
     private let initialWake: Int
 
@@ -45,6 +49,10 @@ final class CheckinSheetModel: Identifiable {
         wakeDay = status.date
         let queued = store.pendingAnswer(for: status.date)
         let checkin = queued == nil ? status.checkin : nil
+        var origin = store.origin(for: status.date)
+        // The status the sheet shows is the one it edits, even if the store's copy differs.
+        if queued == nil { origin.revision = status.checkin?.updatedAt }
+        self.origin = origin
         let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
             ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
         original = stored
@@ -141,7 +149,7 @@ final class CheckinSheetModel: Identifiable {
         error = nil
         defer { saving = false }
         do {
-            if try await store.save(date: wakeDay, body: body, as: owner, interactive: true) == .consentRequired {
+            if try await store.save(date: wakeDay, body: body, as: owner, from: origin, interactive: true) == .consentRequired {
                 consentNotice = String(localized: "RYFT needs your consent first.",
                                        comment: "Morning check-in saved locally while consent is required.")
             }

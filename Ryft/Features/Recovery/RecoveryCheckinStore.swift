@@ -16,17 +16,35 @@ final class RecoveryCheckinStore {
         /// The `updated_at` of RYFT's answer this one was edited from; nil when none was known. A replay goes only
         /// while RYFT still has that answer (or none): never over a newer one from another device (`reconcile`).
         var basis: Date? = nil
+        /// Bodies this phone sent (or queued) for the day whose outcome RYFT hasn't confirmed, newest last: a PUT whose
+        /// response was lost may have landed. RYFT holding one of them is this phone's own answer, not a newer one.
+        var dispatched: [RecoveryCheckinPut]? = nil
+
+        var origin: Origin { Origin(revision: basis, ours: [body] + (dispatched ?? [])) }
+    }
+
+    /// What an edit began from, captured when the sheet opens: RYFT's revision then, and the answers of this phone's
+    /// own that RYFT may hold. A save or replay goes only while RYFT's answer is one of those (`reconcile`).
+    struct Origin: Equatable, Sendable {
+        var revision: Date?
+        var ours: [RecoveryCheckinPut] = []
     }
 
     /// What a queued answer meets on RYFT before its replay (`reconcile`).
     private enum Replay {
-        /// RYFT has the answer this one replaces (or none): send it.
-        case send
+        /// RYFT has the answer this one replaces (or none): send it, on RYFT's current revision (nil: none).
+        case send(Date?)
         /// RYFT already has exactly this answer (the PUT landed before the app closed).
         case landed(RecoveryCheckin)
         /// RYFT has a newer answer than the one this was edited from: it wins, this one goes.
         case superseded
     }
+
+    /// RYFT's answer changed after the edit began: nothing goes over it.
+    private struct Superseded: Error {}
+
+    /// At most this many unconfirmed bodies are kept per day (each replay confirms or clears them).
+    private static let dispatchedLimit = 3
 
     struct Owner: Equatable {
         fileprivate let binding: AccountBinding
@@ -119,6 +137,20 @@ final class RecoveryCheckinStore {
     /// The answer queued for `date`, newer than the platform's copy: a sheet edits it, not the stored one.
     func pendingAnswer(for date: String) -> RecoveryCheckinPut? {
         pending.first { $0.date == date }?.body
+    }
+
+    /// What an edit of `date` begins from now: the queued answer's origin, else RYFT's stored answer's revision. The
+    /// sheet captures this when it opens, so a refresh while it's open never moves the basis to a newer answer.
+    func origin(for date: String) -> Origin {
+        if let queued = pending.first(where: { $0.date == date }) { return queued.origin }
+        return Origin(revision: status?.date == date ? status?.checkin?.updatedAt : nil)
+    }
+
+    /// `bodies` without repeats, the newest `dispatchedLimit`; nil when empty.
+    private static func unconfirmed(_ bodies: [RecoveryCheckinPut]) -> [RecoveryCheckinPut]? {
+        var kept: [RecoveryCheckinPut] = []
+        for body in bodies.reversed() where !kept.contains(body) && kept.count < dispatchedLimit { kept.insert(body, at: 0) }
+        return kept.isEmpty ? nil : kept
     }
 
     var card: CardState? {
@@ -250,13 +282,20 @@ final class RecoveryCheckinStore {
 
     /// `interactive`: from an open sheet, which may only save its own wake day (`sheetStatus`), checked after the gate's
     /// revalidation: the day can turn while the policy is asked for.
-    func save(date: String, body: RecoveryCheckinPut, as owner: Owner, interactive: Bool = false) async throws -> SaveResult {
+    /// `origin`: what the sheet opened on (`origin(for:)` then). Given, an online save first reads RYFT's answer and
+    /// sends only while it is still that one (or this phone's own); otherwise the draft stays with `newerElsewhere`.
+    /// Queued, the outbox carries it, and the replay makes the same check.
+    func save(date: String, body: RecoveryCheckinPut, as owner: Owner, from origin: Origin? = nil,
+              interactive: Bool = false) async throws -> SaveResult {
         guard owns(owner), enabled, availability != .notLive, !isSending else { throw CancellationError() }
         restore()
         let previous = pending.first { $0.date == date }
-        // The answer this edit replaces on RYFT: a replay later goes only while RYFT still has it (`reconcile`).
-        let basis = previous.map(\.basis) ?? (status?.date == date ? status?.checkin?.updatedAt : nil)
-        let entry = Pending(date: date, body: body, basis: basis)
+        let checks = origin != nil
+        let origin = origin ?? self.origin(for: date)
+        // The answer this edit replaces on RYFT, and the ones of this phone's own it may hold since: a replay later
+        // goes only while RYFT has one of them (`reconcile`).
+        let entry = Pending(date: date, body: body, basis: origin.revision,
+                            dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])))
         let hold = await currentHold()
         guard owns(owner), enabled, !isSending else { throw CancellationError() }
         if interactive, sheetStatus?.date != date { throw RecoveryWriteError.dayChanged }
@@ -282,13 +321,38 @@ final class RecoveryCheckinStore {
             throw RecoveryWriteError.notStored
         }
         do {
-            let answer = try await send(entry, owner: owner, api: api)
+            var sending = entry
+            if checks {
+                switch try await reconcile(entry, owner: owner, api: api) {
+                case .landed(let answer):
+                    guard owns(owner) else { throw CancellationError() }
+                    accept(answer, for: date)
+                    if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
+                    return .saved
+                case .superseded:
+                    throw Superseded()
+                case .send(let revision):
+                    sending = Self.confirmed(entry, revision: revision)
+                }
+                guard owns(owner), enabled else { throw CancellationError() }
+            } else {
+                sending.dispatched = Self.unconfirmed((entry.dispatched ?? []) + [body])
+            }
+            // The body about to leave is on disk next to the draft until RYFT's answer says how it went: a lost
+            // response then reads as this phone's own answer on the next replay, not another device's.
+            if !env.isDemo, !stage(sending) { throw RecoveryWriteError.notStored }
+            let answer = try await send(sending, owner: owner, api: api)
             guard owns(owner) else { throw CancellationError() }
             accept(answer, for: date)
             if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
             return .saved
         } catch {
             guard owns(owner) else { throw CancellationError() }
+            if error is Superseded || error is RecoveryWriteError {
+                // Nothing went over RYFT's answer: the outbox has what it had, the draft stays open with the notice.
+                if !env.isDemo { unstage(entry.date, restoring: previous) }
+                throw error is Superseded ? RecoveryWriteError.newerElsewhere : error
+            }
             if error.isCancellation {
                 // Stopped at dispatch by a gate that closed meanwhile: nothing left, and the staged answer waits.
                 guard enabled, !env.isDemo, let held = heldBy else { throw CancellationError() }
@@ -339,13 +403,18 @@ final class RecoveryCheckinStore {
                     removePending(date: entry.date)
                     rejectedDates.append(entry.date)
                     continue
-                case .send:
-                    break
+                case .send(let revision):
+                    // RYFT's answer now is the basis, and this body the one whose outcome is open until the answer.
+                    let sending = Self.confirmed(entry, revision: revision)
+                    guard owns(owner), enabled, online, heldBy == nil else { return false }
+                    guard stage(sending) else {
+                        unstage(entry.date, restoring: entry)
+                        return false
+                    }
+                    let answer = try await send(sending, owner: owner, api: api)
+                    guard owns(owner) else { return false }
+                    accept(answer, for: entry.date)
                 }
-                guard owns(owner), enabled, online, heldBy == nil else { return false }
-                let answer = try await send(entry, owner: owner, api: api)
-                guard owns(owner) else { return false }
-                accept(answer, for: entry.date)
             } catch {
                 guard owns(owner), !error.isCancellation else { return false }
                 switch (error as? APIError)?.status {
@@ -384,9 +453,10 @@ final class RecoveryCheckinStore {
         }
     }
 
-    /// RYFT's answer for the queued day, read before a replay: the queue may be older than what another device (or this
-    /// one, before a quit) wrote since. The PUT has no precondition yet (API_REQUESTS.md), so a write between this
-    /// read and the replay can still be overwritten; that window is the request's length, not a relaunch's.
+    /// RYFT's answer for the day, read before a replay or a sheet's save: the edit may be older than what another device
+    /// wrote since. Sent only while RYFT has the answer the edit began from (`basis`), one of this phone's own
+    /// unconfirmed bodies (a lost response), or none. The PUT has no precondition yet (API_REQUESTS.md, RC1), so a write
+    /// between this read and the PUT can still be overwritten; that window is the request's length.
     private func reconcile(_ entry: Pending, owner: Owner, api: PlatformAPI) async throws -> Replay {
         let server: RecoveryCheckin
         do {
@@ -397,12 +467,20 @@ final class RecoveryCheckinStore {
             // No answer for that day (the routes are live: `retryPending` runs after a status read, or with
             // `availability == .live`): nothing newer to lose. Unless this edit began from one that's gone since
             // (deleted elsewhere): that deletion is newer, and stands.
-            return entry.basis == nil ? .send : .superseded
+            return entry.basis == nil ? .send(nil) : .superseded
         }
         if Self.matches(server, entry.body) { return .landed(server) }
+        // A body this phone sent whose response never came: RYFT's copy of it is the basis now.
+        if entry.dispatched?.contains(where: { Self.matches(server, $0) }) == true { return .send(server.updatedAt) }
         // `basis` went through the outbox's encoder: a second's rounding is the same answer, not a newer one.
-        if let basis = entry.basis, server.updatedAt.timeIntervalSince(basis) <= 1 { return .send }
+        if let basis = entry.basis, server.updatedAt.timeIntervalSince(basis) <= 1 { return .send(server.updatedAt) }
         return .superseded
+    }
+
+    /// `entry` once a read confirmed RYFT holds its basis (or one of this phone's bodies) at `revision`: that is the
+    /// basis now, and only this body's outcome is open.
+    private static func confirmed(_ entry: Pending, revision: Date?) -> Pending {
+        Pending(date: entry.date, body: entry.body, basis: revision, dispatched: [entry.body])
     }
 
     private static func matches(_ server: RecoveryCheckin, _ body: RecoveryCheckinPut) -> Bool {
