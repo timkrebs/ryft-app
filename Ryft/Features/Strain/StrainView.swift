@@ -51,10 +51,13 @@ struct StrainView: View {
     private var content: StrainPageContent {
         // A finished session is in the list at once (the store changes, not the day's detail).
         _ = coordinator.sync.sessionsMark
-        return StrainPageContent(board: model.board, day: model.date, week: model.week, status: model.status,
+        let board = model.board
+        return StrainPageContent(board: board, day: model.date, week: model.week, status: model.status,
                                  showsTrain: model.showsTrainSection, rows: model.rows(locale: locale),
                                  showsHealthHint: model.hasNoHealthData, numeralStyle: model.numeralStyle,
-                                 isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine)
+                                 isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine,
+                                 fitness: StrainViewModel.fitnessSections(detail: model.detail, structureV2: state.structureV2,
+                                                                         look: board.look, locale: locale))
     }
 
     private var actions: StrainActions {
@@ -86,6 +89,7 @@ struct StrainPageContent {
     var dayTitle: String?
     /// Under the header on another day: "Mon 16 Nov"; nil today.
     var dateLine: String?
+    var fitness: FitnessSections? = nil
 
     /// The date line for `day`: nil today, else its short date ("Mon 16 Nov").
     static func dateLine(_ day: Date, today: Date, calendar: Calendar = .current) -> String? {
@@ -147,6 +151,20 @@ struct StrainPage: View {
                 zones
                 StrainTiles(board: content.board)
                     .padding(.top, StrainLayout.tilesGap)
+                if structureV2, let fitness = content.fitness {
+                    if let load = fitness.load {
+                        FitnessLoadSection(load: load)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                    if let cardio = fitness.cardio {
+                        FitnessCardioSection(cardio: cardio)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                    if let muscles = fitness.muscles {
+                        FitnessMusclesSection(muscles: muscles)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                }
                 if content.showsTrain {
                     TrainSection()
                         .padding(.top, StrainLayout.sectionGap)
@@ -271,8 +289,8 @@ enum StrainPreview {
     /// The day from `MockData`, or the state asked for.
     static func content(day: Date = today, loading: Bool = false, failure: SleepLoadFailure? = nil,
                         zones: Bool = true, workouts: Bool = true, showsTrain: Bool = true,
-                        status: StrainStatus? = nil, pending: Bool = false) -> StrainPageContent {
-        var detail: DayDetail? = loading || failure != nil ? nil : MockData.detail(for: day)
+                        status: StrainStatus? = nil, pending: Bool = false, mockDetail: DayDetail? = nil) -> StrainPageContent {
+        var detail: DayDetail? = loading || failure != nil ? nil : (mockDetail ?? MockData.detail(for: day))
         if pending {
             // API.md's placeholder while the platform scores the day: no strain, no zones yet.
             detail?.strain = nil
@@ -294,6 +312,13 @@ enum StrainPreview {
                                  showsTrain: showsTrain && isToday, rows: rows, showsHealthHint: false,
                                  dayTitle: Fmt.dayTitle(day, today: today),
                                  dateLine: StrainPageContent.dateLine(day, today: today))
+    }
+
+    @MainActor static func fitnessContent(detail: DayDetail = MockData.todayDetail) -> StrainPageContent {
+        var content = content(day: detail.score.date, mockDetail: detail)
+        content.fitness = StrainViewModel.fitnessSections(detail: detail, structureV2: true, look: content.board.look,
+                                                         locale: .autoupdatingCurrent)
+        return content
     }
 }
 
@@ -353,4 +378,14 @@ enum StrainPreview {
 #Preview("Strain · AX3") {
     StrainView().previewEnvironment()
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Fitness · sections (app.structure_v2)") {
+    NavigationStack { StrainPage(content: StrainPreview.fitnessContent(), structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true]))
+}
+
+#Preview("Fitness · new account") {
+    NavigationStack { StrainPage(content: StrainPreview.fitnessContent(detail: MockData.fitnessNewAccount), structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true]))
 }

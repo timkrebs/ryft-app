@@ -46,6 +46,42 @@ enum MockData {
 
     static func detail(for date: Date) -> DayDetail { Window(nights: nights).detail(for: date) }
 
+    private static let fitnessLoad = TrainingLoad(
+        cardio: LoadPart(acute7D: 612, chronic28DWeekly: 540, ratio: 1.13, optimalLow: 432, optimalHigh: 702,
+                         state: .optimal, daysWithData: 27, windowDays: 28),
+        muscular: LoadPart(acute7D: 118, chronic28DWeekly: 150, ratio: 0.79, optimalLow: 120, optimalHigh: 195,
+                           state: .below, daysWithData: 28, windowDays: 28)
+    )
+
+    static var fitnessNewAccount: DayDetail {
+        let load = TrainingLoad(
+            cardio: LoadPart(acute7D: 180, chronic28DWeekly: 45, ratio: nil, optimalLow: nil, optimalHigh: nil,
+                             state: nil, daysWithData: 6, windowDays: 28),
+            muscular: LoadPart(acute7D: 0, chronic28DWeekly: 0, ratio: nil, optimalLow: nil, optimalHigh: nil,
+                               state: nil, daysWithData: 0, windowDays: 28)
+        )
+        return DayDetail(score: DailyScore(day: todayScore.day, trainingLoad: load), sleep: nil, workouts: [])
+    }
+
+    private static func fitnessMuscles(on date: Date) -> [MuscleFreshness] {
+        let start = Calendar.current.startOfDay(for: date)
+        let recent = start.addingTimeInterval(-6 * 3_600)
+        let earlier = start.addingTimeInterval(-30 * 3_600)
+        let older = DayFormat.shift(start, days: -8)
+        let samples: [(Muscle, Int, Date?, Int)] = [
+            (.chest, 38, recent, 14), (.lats, 64, earlier, 9), (.upperBack, 71, earlier, 9), (.traps, 100, nil, 0),
+            (.frontDelts, 56, recent, 10), (.sideDelts, 83, earlier, 5), (.rearDelts, 72, earlier, 7),
+            (.biceps, 63, earlier, 8), (.triceps, 45, recent, 12), (.forearms, 86, earlier, 4), (.abs, 92, earlier, 4),
+            (.obliques, 91, earlier, 3), (.lowerBack, 84, earlier, 5), (.glutes, 68, earlier, 9),
+            (.quads, 77, earlier, 8), (.hamstrings, 79, earlier, 6), (.adductors, 95, earlier, 3), (.calves, 100, older, 0),
+        ]
+        return samples.map { muscle, freshness, trainedAt, sets in
+            let state: FreshnessState = if freshness < 50 { .fatigued } else if freshness < 80 { .recovering } else { .fresh }
+            return MuscleFreshness(muscle: muscle.rawValue, freshness: freshness, state: state,
+                                   lastTrainedAt: trainedAt, sets7D: sets)
+        }
+    }
+
     /// The nights as a value, so a test can build one at an instant far from the real date and read it.
     struct Window {
         let nights: [Night]
@@ -75,7 +111,16 @@ enum MockData {
                 linked.muscularLoad = sessions.first { $0.id == w.sessionId }?.muscularTrimp
                 return linked
             }
-            return DayDetail(score: night.score, sleep: night.sleep, strain: strain, workouts: workouts)
+            var detail = DayDetail(score: night.score, sleep: night.sleep, strain: strain, workouts: workouts)
+            if day == nights.last?.score.day || day == DayFormat.string(from: DayFormat.shift(lastDay, days: -1)) {
+                detail.score.trainingLoad = MockData.fitnessLoad
+                detail.score.vo2max = 47.5
+                detail.score.vo2maxDelta7D = 0.4
+                detail.score.hrrBpm = 33.5
+                detail.score.activeMin = 74
+                detail.muscles = MockData.fitnessMuscles(on: date)
+            }
+            return detail
         }
     }
 

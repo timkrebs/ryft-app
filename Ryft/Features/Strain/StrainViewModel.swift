@@ -116,6 +116,13 @@ final class StrainViewModel {
                     failure: failure, scoring: StrainBoard.DayScoring(scoringState, isToday: isToday))
     }
 
+    static func fitnessSections(detail: @autoclosure () -> DayDetail?, structureV2: Bool,
+                                look: StrainBoard.Look, locale: Locale) -> FitnessSections? {
+        guard structureV2, look == .loaded else { return nil }
+        let sections = FitnessSections(detail: detail(), locale: locale)
+        return sections.isEmpty ? nil : sections
+    }
+
     /// The refresh card or the one-line status under the strip (§P5-3.7).
     var status: StrainStatus? {
         StrainStatus.decide(issue: state.refreshIssue, isOnline: state.env.connectivity.isOnline, isDemo: state.isDemo,
