@@ -1,5 +1,15 @@
 # Status — 2026-11-24
 
+## 2026-11-29 · Nutrition tab layout (P3)
+
+- **Done (behind `app.structure_v2`, default off):** the Nutrition tab's own day: day header (previous, next, Today),
+  intake summary vs targets (energy, protein, carbohydrates, fat; tap → all nutrients), score, meals by type with an
+  add button that opens the editor for that meal and day, Log meal and Scan barcode, a 7-day energy strip from the
+  existing summary call. Only existing routes (`daily`, `meals`, `goals`, `summary`). Flag off: Today's pushed diary
+  unchanged. Plan and review: `docs/work/2026-11-29-structure-p3/`.
+- **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
+- **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
+
 ## 2026-11-28 · App navigation (P2)
 
 - **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)

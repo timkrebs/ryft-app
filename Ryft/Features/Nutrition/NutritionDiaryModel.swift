@@ -246,6 +246,19 @@ final class NutritionDiaryModel {
     private(set) var loading = false
     private(set) var saving = false
     private(set) var error: String?
+    /// Bumped by every `reload()`, the one path every Nutrition write takes afterwards (a meal saved, deleted or
+    /// retried, Coaching's suggested meal, targets and settings). Reads derived from the same data watch it.
+    private(set) var writes = 0
+    /// `daily` predates the last write: its reload hasn't landed (or failed). Fresher totals win over it.
+    private(set) var dailyIsStale = false
+    struct SavedGoals {
+        /// `writes` after the save's `reload(savedGoals:)`: goals reads that started before it are older.
+        let writes: Int
+        let targets: [String: Double]
+    }
+
+    /// The targets the last goals write returned (`PUT /v1/nutrition/goals`).
+    private(set) var savedGoals: SavedGoals?
     @ObservationIgnored private var readID = UUID()
     @ObservationIgnored private var days = NutritionReadCache<String, DayRead>(lifetime: 120, capacity: 7)
     @ObservationIgnored private var searches = NutritionReadCache<NutritionFoodSearch, NutritionFoodSearchPage>(lifetime: 120, capacity: 24)
@@ -285,6 +298,15 @@ final class NutritionDiaryModel {
 
     var online: Bool { env?.connectivity.isOnline ?? true }
     private var now: Date { env?.clock.now() ?? .now }
+    var currentDate: Date { now }
+    var accountChanges: Int? { env?.auth.accountChanges }
+
+    func daysTo(_ destination: Date) -> Int {
+        let calendar = NutritionDay.calendar(timezone)
+        return calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
+                                       to: calendar.startOfDay(for: destination)).day ?? 0
+    }
+
     var hasSignedInAccount: Bool {
         guard let env, let account else { return false }
         return env.auth.accountID == account && !env.isDemo
@@ -301,13 +323,19 @@ final class NutritionDiaryModel {
         readID = UUID()
         date = next
         daily = nil
+        dailyIsStale = false
         meals = []
         nextOffset = nil
         error = nil
         loading = false
     }
 
-    func reload() async {
+    /// After every Nutrition write; a goals write passes what the server returned, so the targets shown are the new
+    /// ones even if the next goals read fails.
+    func reload(savedGoals goals: NutritionGoals? = nil) async {
+        writes += 1
+        if let goals { savedGoals = SavedGoals(writes: writes, targets: goals.targets) }
+        if daily != nil { dailyIsStale = true }
         days.clear()
         readID = UUID()
         loading = false
@@ -355,6 +383,7 @@ final class NutritionDiaryModel {
 
     private func show(_ read: DayRead) {
         daily = read.daily
+        dailyIsStale = false
         meals = read.firstPage.meals
         nextOffset = read.firstPage.nextOffset
     }
