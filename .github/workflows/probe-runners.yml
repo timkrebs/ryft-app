@@ -19,15 +19,19 @@ jobs:
           persist-credentials: false
       - name: Pin 26.6 for this probe only
         run: echo "26.6" > .xcode-version
+      - name: Patch for Swift 6.2 (probe only)
+        # Swift 6.2 makes the memberwise init private when any stored property is private, default or not.
+        run: |
+          python3 - <<'EOF'
+          p = "Ryft/Features/Nutrition/NutritionDiaryModel.swift"
+          s = open(p).read()
+          s = s.replace("    let capacity: Int\n", "    let capacity: Int\n    init(lifetime: TimeInterval, capacity: Int) { self.lifetime = lifetime; self.capacity = capacity }\n", 1)
+          open(p, "w").write(s)
+          EOF
+          git diff --stat
       - uses: ./.github/actions/setup
       - name: Simulator runtimes
         run: xcrun simctl list runtimes
-      - name: Lint
-        continue-on-error: true
-        run: |
-          sh scripts/install-tools.sh
-          make lint
-          make style
       - name: Simulator
         run: |
           dest="$(sh scripts/ci-simulator.sh)"
