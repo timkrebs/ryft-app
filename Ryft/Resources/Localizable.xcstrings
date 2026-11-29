@@ -353,6 +353,17 @@
         }
       }
     },
+    "%@ versus 7 days ago" : {
+      "comment" : "VoiceOver: the signed VO₂ max change from seven days earlier (\"+0.4 versus 7 days ago\").",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ gegenüber vor 7 Tagen"
+          }
+        }
+      }
+    },
     "%@ vs 7 d" : {
       "comment" : "Signed VO₂ max change from seven days earlier.",
       "localizations" : {
@@ -2185,6 +2196,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "Einheiten: %lld"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld sets" : {
+      "comment" : "Fitness → Muscles, VoiceOver: completed sets that loaded a muscle in the last 7 days (\"14 sets\").",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld set"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld sets"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Satz"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Sätze"
                 }
               }
             }

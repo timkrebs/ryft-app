@@ -95,13 +95,23 @@ struct FitnessCardio: Equatable {
     struct Tile: Equatable {
         let value: String
         let unit: String
+        /// "+0.4 vs 7 d" on screen.
         let delta: String?
+        /// "+0.4 versus 7 days ago": VoiceOver reads the reference spelled out.
+        var spokenDelta: String? = nil
         let explanation: String
         let accessibilityLabel: String
 
         var accessibilityValue: String {
-            ["\(value) \(unit)", delta, explanation].compactMap { $0 }.joined(separator: ", ")
+            ["\(value) \(unit)", spokenDelta ?? delta, explanation].compactMap { $0 }.joined(separator: ", ")
         }
+    }
+
+    /// The change rounded to the shown decimal first, so a change under 0.05 reads "0.0", never "+0.0" or "-0.0".
+    static func signedChange(_ delta: Double, locale: Locale) -> String {
+        let rounded = (delta * 10).rounded() / 10
+        let style = FloatingPointFormatStyle<Double>.number.locale(locale).precision(.fractionLength(1))
+        return rounded == 0 ? (0.0).formatted(style) : rounded.formatted(style.sign(strategy: .always()))
     }
 
     let vo2max: Tile?
@@ -112,13 +122,17 @@ struct FitnessCardio: Equatable {
         let number = FloatingPointFormatStyle<Double>.number.locale(locale)
         let decimal = number.precision(.fractionLength(1))
         vo2max = score.vo2max.map { value in
-            let delta = score.vo2maxDelta7D.map {
-                let change = $0.formatted(decimal.sign(strategy: .always()))
-                return String(localized: "\(change) vs 7 d", locale: locale, comment: "Signed VO₂ max change from seven days earlier.")
+            let change = score.vo2maxDelta7D.map { Self.signedChange($0, locale: locale) }
+            let delta = change.map {
+                String(localized: "\($0) vs 7 d", locale: locale, comment: "Signed VO₂ max change from seven days earlier.")
+            }
+            let spoken = change.map {
+                String(localized: "\($0) versus 7 days ago", locale: locale,
+                       comment: "VoiceOver: the signed VO₂ max change from seven days earlier (\"+0.4 versus 7 days ago\").")
             }
             return Tile(value: value.formatted(decimal),
                         unit: String(localized: "ml/kg/min", locale: locale, comment: "VO₂ max unit, millilitres per kilogram per minute."),
-                        delta: delta,
+                        delta: delta, spokenDelta: spoken,
                         explanation: String(localized: "Newest Apple Health estimate in the last 30 days.",
                                             locale: locale, comment: "Explains where the VO₂ max value comes from."),
                         accessibilityLabel: String(localized: "VO₂ max", locale: locale, comment: "Cardio fitness tile for maximal oxygen uptake."))

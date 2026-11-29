@@ -162,10 +162,15 @@ enum CalibratingReason: String, Codable, CaseIterable, Sendable {
     case noRhr = "no_rhr"
 }
 
-// MARK: - Fitness (D304)
+// MARK: - Fitness (D304; not served yet)
+// The Fitness tab's fields (API.md → `GET /v1/days` → Fitness fields, `DayDetail.muscles`). Absent from today's
+// server, so all optional. `TrainingLoad` is not `NutritionTrainingLoad` (`CoachingBriefing.training_load`).
 
+/// `LoadPart.state`. Closed; `nil` while `daysWithData` < 21 (and for a value this build doesn't know).
 enum LoadState: String, Codable, Hashable { case below, optimal, above }
 
+/// `TrainingLoad.cardio` / `.muscular`: the last 7 days against the 28-day weekly average, with the optimal band
+/// (`chronic28DWeekly` × 0.8 … × 1.3, a training guide, never an injury-risk claim).
 struct LoadPart: Codable, Hashable {
     let acute7D: Double
     let chronic28DWeekly: Double
@@ -200,6 +205,7 @@ struct TrainingLoad: Codable, Hashable {
     let muscular: LoadPart
 }
 
+/// `DayDetail.muscles[].state`: fresh ≥ 80, recovering 50–79, fatigued < 50. Closed.
 enum FreshnessState: String, Codable, Hashable { case fresh, recovering, fatigued }
 
 struct MuscleFreshness: Codable, Hashable {
@@ -211,8 +217,6 @@ struct MuscleFreshness: Codable, Hashable {
 
     var known: Muscle? { Muscle(rawValue: muscle) }
 }
-
-// MARK: - Daily score
 
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
@@ -378,11 +382,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
         baselineHrvDays = try c.decodeLenientInt(.baselineHrvDays)
         baselineRhrDays = try c.decodeLenientInt(.baselineRhrDays)
         calibratingReason = try? c.decodeIfPresent(CalibratingReason.self, forKey: .calibratingReason)
+        // D304, not served yet: a field the server gets wrong costs only that field, never the day (or the
+        // whole `GET /v1/days` list, which Today and Sleep read with the flag off too).
         trainingLoad = try? c.decodeIfPresent(TrainingLoad.self, forKey: .trainingLoad)
-        vo2max = try c.decodeIfPresent(Double.self, forKey: .vo2max)
-        vo2maxDelta7D = try c.decodeIfPresent(Double.self, forKey: .vo2maxDelta7D)
-        hrrBpm = try c.decodeIfPresent(Double.self, forKey: .hrrBpm)
-        activeMin = try c.decodeLenientInt(.activeMin)
+        vo2max = (try? c.decodeIfPresent(Double.self, forKey: .vo2max)) ?? nil
+        vo2maxDelta7D = (try? c.decodeIfPresent(Double.self, forKey: .vo2maxDelta7D)) ?? nil
+        hrrBpm = (try? c.decodeIfPresent(Double.self, forKey: .hrrBpm)) ?? nil
+        activeMin = (try? c.decodeLenientInt(.activeMin)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the

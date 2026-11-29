@@ -66,6 +66,20 @@ struct FitnessSectionsTests {
         #expect(cardio.vo2max == nil)
     }
 
+    /// A change that rounds to zero is "0.0", never "+0.0"/"-0.0"; VoiceOver hears the reference spelled out.
+    @Test func vo2maxChangeRoundsBeforeTheSign() throws {
+        let en = Locale(identifier: "en_US")
+        #expect(FitnessCardio.signedChange(0.4, locale: en) == "+0.4")
+        #expect(FitnessCardio.signedChange(-1.26, locale: en) == "-1.3")
+        #expect(FitnessCardio.signedChange(0.04, locale: en) == "0.0")
+        #expect(FitnessCardio.signedChange(-0.04, locale: en) == "0.0")
+        let score = DailyScore(day: "2026-11-26", vo2max: 47.5, vo2maxDelta7D: 0.4)
+        let tile = try #require(FitnessSections(detail: DayDetail(score: score, sleep: nil, workouts: []), locale: en).cardio?.vo2max)
+        #expect(tile.delta == "+0.4 vs 7 d")
+        #expect(tile.accessibilityValue.contains("+0.4 versus 7 days ago"))
+        #expect(!tile.accessibilityValue.contains("vs 7 d"))
+    }
+
     @Test func absentDataCreatesNoSections() {
         let score = DailyScore(day: "2026-11-26", vo2maxDelta7D: 0.4, activeMin: 74)
         var detail = DayDetail(score: score, sleep: nil, workouts: [])

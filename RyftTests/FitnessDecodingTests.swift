@@ -92,6 +92,16 @@ struct FitnessDecodingTests {
         #expect(score.readiness == 84 && score.vo2max == 47.5)
     }
 
+    /// A wrongly typed new number costs only that number: the day (and so `GET /v1/days`, flag off too) still decodes.
+    @Test func wronglyTypedFitnessNumbersKeepTheDay() throws {
+        let json = #"{"day":"2026-11-26","readiness":84,"vo2max":"47.5","vo2max_delta_7d":true,"hrr_bpm":{},"active_min":"74"}"#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.readiness == 84)
+        #expect(score.vo2max == nil && score.vo2maxDelta7D == nil && score.hrrBpm == nil)
+        let list = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data("[\(json)]".utf8))
+        #expect(list.count == 1)
+    }
+
     @Test func decimalLoadAndLenientCounts() throws {
         let json = #"{"acute_7d":612.25,"chronic_28d_weekly":540.75,"days_with_data":26.8}"#
         let part = try APIClient.jsonDecoder.decode(LoadPart.self, from: Data(json.utf8))

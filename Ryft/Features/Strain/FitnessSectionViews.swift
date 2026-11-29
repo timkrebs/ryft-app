@@ -53,7 +53,7 @@ struct FitnessLoadSection: View {
                 .accessibilityIdentifier(identifier)
         case .unavailable:
             NeutralTile(Text(verbatim: label), value: Text("–", comment: "A training load value is unavailable."),
-                        accessibilityValue: Text("No data", comment: "VoiceOver value for an unavailable training load."))
+                        accessibilityValue: Text("Not available", comment: "VoiceOver value for an unavailable training load."))
                 .accessibilityIdentifier(identifier)
         }
     }
