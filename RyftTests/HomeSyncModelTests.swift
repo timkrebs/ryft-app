@@ -193,12 +193,17 @@ struct HomeSyncModelTests {
         steps.scored = []
         steps.expectedScoringSeconds = 180
         let (model, _, analytics) = graph(clock: clock, steps: steps)
+        let scoringEnds = clock.now().addingTimeInterval(SyncIndicatorState.scoringLimit)
         var spinnerEnded = false
         let pull = Task {
             await model.sync(trigger: .homescreenPullToRefresh)
             spinnerEnded = true
         }
-        try #require(await eventually { steps.phases.contains(.awaitingScores) && clock.pendingSleeps > 0 })
+        // The scoring wait's own sleep, not one of the pull's caps (2 s, 3 s, 60 s): the coordinator counts its 180 s
+        // before the sleep registers, so a sleep that registered after the 3 s below ended at 183 s and the test hung.
+        try #require(await eventually {
+            steps.phases.contains(.awaitingScores) && clock.pendingDeadlines.contains(scoringEnds)
+        })
         clock.advance(by: .seconds(3))
         try #require(await eventually { spinnerEnded })
         await pull.value

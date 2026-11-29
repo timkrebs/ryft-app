@@ -47,6 +47,10 @@ final class TestClock: AppClock, @unchecked Sendable {
     /// Waits that haven't ended yet.
     var pendingSleeps: Int { lock.withLock { sleepers.count } }
 
+    /// When the waits that haven't ended yet end: a test that advances past one wait must know that wait registered,
+    /// not just some wait (another one's sleep would count its time from after the advance).
+    var pendingDeadlines: [Date] { lock.withLock { sleepers.values.map(\.deadline) } }
+
     func sleep(for duration: Duration) async throws {
         try await wait { $0.addingTimeInterval(duration.timeInterval) }
     }
