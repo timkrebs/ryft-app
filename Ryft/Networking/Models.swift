@@ -166,6 +166,81 @@ enum CalibratingReason: String, Codable, CaseIterable, Sendable {
     case noRhr = "no_rhr"
 }
 
+// MARK: - Fitness (D304; not served yet)
+// The Fitness tab's fields (API.md → `GET /v1/days` → Fitness fields, `DayDetail.muscles`). Absent from today's
+// server, so all optional. `TrainingLoad` is not `NutritionTrainingLoad` (`CoachingBriefing.training_load`).
+
+/// `LoadPart.state`. Closed; `nil` while `daysWithData` < 21 (and for a value this build doesn't know).
+enum LoadState: String, Codable, Hashable { case below, optimal, above }
+
+/// `TrainingLoad.cardio` / `.muscular`: the last 7 days against the 28-day weekly average, with the optimal band
+/// (`chronic28DWeekly` × 0.8 … × 1.3, a training guide, never an injury-risk claim).
+struct LoadPart: Codable, Hashable {
+    let acute7D: Double
+    let chronic28DWeekly: Double
+    let ratio: Double?
+    let optimalLow: Double?
+    let optimalHigh: Double?
+    let state: LoadState?
+    /// Days with data in the 28-day window, 0…`windowDays`. `nil` when missing or not an exact whole non-negative
+    /// number (`20.5`, `-0.4`): unknown, never rounded and never 0 (the Fitness section shows the part as unavailable,
+    /// not as baseline progress or a band).
+    let daysWithData: Int?
+    /// 28 when missing; `nil` when sent but not an exact whole non-negative number (the part is then unavailable).
+    let windowDays: Int?
+
+    private enum CodingKeys: String, CodingKey {
+        case acute7D, chronic28DWeekly, ratio, optimalLow, optimalHigh, state, daysWithData, windowDays
+    }
+}
+
+extension LoadPart {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        acute7D = try c.decode(Double.self, forKey: .acute7D)
+        chronic28DWeekly = try c.decode(Double.self, forKey: .chronic28DWeekly)
+        ratio = try c.decodeIfPresent(Double.self, forKey: .ratio)
+        optimalLow = try c.decodeIfPresent(Double.self, forKey: .optimalLow)
+        optimalHigh = try c.decodeIfPresent(Double.self, forKey: .optimalHigh)
+        state = try? c.decodeIfPresent(LoadState.self, forKey: .state)
+        daysWithData = c.decodeExactCount(.daysWithData)
+        let windowMissing = !c.contains(.windowDays) || ((try? c.decodeNil(forKey: .windowDays)) ?? false)
+        windowDays = windowMissing ? 28 : c.decodeExactCount(.windowDays)
+    }
+}
+
+/// Each part decodes on its own: a malformed cardio part costs only cardio, never a valid muscular part.
+struct TrainingLoad: Codable, Hashable {
+    let cardio: LoadPart?
+    let muscular: LoadPart?
+
+    private enum CodingKeys: String, CodingKey { case cardio, muscular }
+
+    init(cardio: LoadPart?, muscular: LoadPart?) {
+        self.cardio = cardio
+        self.muscular = muscular
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        cardio = (try? c.decodeIfPresent(LoadPart.self, forKey: .cardio)) ?? nil
+        muscular = (try? c.decodeIfPresent(LoadPart.self, forKey: .muscular)) ?? nil
+    }
+}
+
+/// `DayDetail.muscles[].state`: fresh ≥ 80, recovering 50–79, fatigued < 50. Closed.
+enum FreshnessState: String, Codable, Hashable { case fresh, recovering, fatigued }
+
+struct MuscleFreshness: Codable, Hashable {
+    let muscle: String
+    let freshness: Int
+    let state: FreshnessState
+    let lastTrainedAt: Date?
+    let sets7D: Int
+
+    var known: Muscle? { Muscle(rawValue: muscle) }
+}
+
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
     var readiness: Int?
@@ -217,6 +292,12 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var modelVersion: String?
     /// Always sent; `nil` only in a cached copy from before the field existed.
     var scoringState: ScoringState?
+    /// The day-based load, computed on read.
+    var trainingLoad: TrainingLoad? = nil
+    var vo2max: Double? = nil
+    var vo2maxDelta7D: Double? = nil
+    var hrrBpm: Double? = nil
+    var activeMin: Int? = nil
 
     var id: String { day }
     var date: Date { DayFormat.date(from: day) ?? .now }
@@ -236,7 +317,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
          sleepNeedBaseMin: Int? = nil, sleepNeedStrainMin: Int? = nil, sleepNeedDebtMin: Int? = nil,
          sleepNeedNapMin: Int? = nil, napMin: Int? = nil, sleepQuality: Int? = nil, sleepConsistency: Int? = nil,
          modelVersion: String? = nil, scoringState: ScoringState? = nil,
-         baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil) {
+         baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil,
+         trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
+         hrrBpm: Double? = nil, activeMin: Int? = nil) {
         self.day = day
         self.baselineHrvDays = baselineHrvDays
         self.baselineRhrDays = baselineRhrDays
@@ -271,6 +354,11 @@ struct DailyScore: Codable, Identifiable, Hashable {
         self.napMin = napMin
         self.sleepQuality = sleepQuality
         self.sleepConsistency = sleepConsistency
+        self.trainingLoad = trainingLoad
+        self.vo2max = vo2max
+        self.vo2maxDelta7D = vo2maxDelta7D
+        self.hrrBpm = hrrBpm
+        self.activeMin = activeMin
     }
 
     enum CodingKeys: String, CodingKey {
@@ -278,7 +366,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepConsistency, modelVersion, scoringState,
-             baselineHrvDays, baselineRhrDays, calibratingReason
+             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
     }
 
     init(from decoder: Decoder) throws {
@@ -317,6 +405,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
         baselineHrvDays = try c.decodeLenientInt(.baselineHrvDays)
         baselineRhrDays = try c.decodeLenientInt(.baselineRhrDays)
         calibratingReason = try? c.decodeIfPresent(CalibratingReason.self, forKey: .calibratingReason)
+        // D304, not served yet: a field the server gets wrong costs only that field, never the day (or the
+        // whole `GET /v1/days` list, which Today and Sleep read with the flag off too).
+        trainingLoad = try? c.decodeIfPresent(TrainingLoad.self, forKey: .trainingLoad)
+        vo2max = (try? c.decodeIfPresent(Double.self, forKey: .vo2max)) ?? nil
+        vo2maxDelta7D = (try? c.decodeIfPresent(Double.self, forKey: .vo2maxDelta7D)) ?? nil
+        hrrBpm = (try? c.decodeIfPresent(Double.self, forKey: .hrrBpm)) ?? nil
+        activeMin = (try? c.decodeLenientInt(.activeMin)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
@@ -696,15 +791,17 @@ struct DayDetail: Codable, Hashable {
     var sleep: SleepDetail?
     var strain: DayStrain?
     var workouts: [Workout]
+    var muscles: [MuscleFreshness]? = nil
 
-    init(score: DailyScore, sleep: SleepDetail?, strain: DayStrain? = nil, workouts: [Workout]) {
+    init(score: DailyScore, sleep: SleepDetail?, strain: DayStrain? = nil, workouts: [Workout], muscles: [MuscleFreshness]? = nil) {
         self.score = score
         self.sleep = sleep
         self.strain = strain
         self.workouts = workouts
+        self.muscles = muscles
     }
 
-    enum CodingKeys: String, CodingKey { case score, sleep, strain, workouts }
+    enum CodingKeys: String, CodingKey { case score, sleep, strain, workouts, muscles }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -712,6 +809,7 @@ struct DayDetail: Codable, Hashable {
         sleep = try c.decodeIfPresent(SleepDetail.self, forKey: .sleep)
         strain = try c.decodeIfPresent(DayStrain.self, forKey: .strain)
         workouts = try c.decodeIfPresent([Workout].self, forKey: .workouts) ?? []
+        muscles = c.decodeLossyArray(MuscleFreshness.self, .muscles)?.filter { $0.known != nil }
     }
 }
 
@@ -1661,6 +1759,18 @@ extension KeyedDecodingContainer {
     func decodeLenientList<T: RawRepresentable & Decodable>(_ type: T.Type, _ key: Key) throws -> [T]
     where T.RawValue == String {
         (try decodeIfPresent([String].self, forKey: key) ?? []).compactMap(T.init(rawValue:))
+    }
+
+    /// A missing or malformed array is nil. In a valid array, skip only the entries that fail to decode.
+    func decodeLossyArray<T: Decodable>(_ type: T.Type, _ key: Key) -> [T]? {
+        guard var array = try? nestedUnkeyedContainer(forKey: key) else { return nil }
+        var elements: [T] = []
+        while !array.isAtEnd {
+            // Take the element's decoder first so a failed T.init(from:) can't leave the cursor on that element.
+            guard let decoder = try? array.superDecoder() else { break }
+            if let element = try? T(from: decoder) { elements.append(element) }
+        }
+        return elements
     }
 }
 
@@ -2794,11 +2904,26 @@ struct ManualSleepPut: Codable, Hashable, Sendable {
 // MARK: - Helpers
 
 extension KeyedDecodingContainer {
-    /// Decodes an optional Int that may be sent as a JSON float (e.g. 82.0).
+    /// Decodes an optional Int that may be sent as a JSON float (e.g. 82.0). A number outside Int's range (`1e20`)
+    /// throws like a wrong type does: `Int(_:)` would trap on it.
     func decodeLenientInt(_ key: Key) throws -> Int? {
         if let i = try? decodeIfPresent(Int.self, forKey: key) { return i }
-        if let d = try decodeIfPresent(Double.self, forKey: key) { return Int(d.rounded()) }
-        return nil
+        guard let d = try decodeIfPresent(Double.self, forKey: key) else { return nil }
+        guard let i = Int(exactly: d.rounded()) else {
+            throw DecodingError.dataCorruptedError(forKey: key, in: self, debugDescription: "\(d) is outside Int's range")
+        }
+        return i
+    }
+
+    /// A day count that gates a band: an exact whole non-negative number or `nil`. Unlike `decodeLenientInt` it never
+    /// rounds (`20.5` must not become 21 and unlock a band), and a negative, fractional, out-of-range or wrongly typed
+    /// value is `nil` without throwing, so it costs only itself.
+    func decodeExactCount(_ key: Key) -> Int? {
+        if let i = try? decodeIfPresent(Int.self, forKey: key) { return i >= 0 ? i : nil }
+        guard let d = try? decodeIfPresent(Double.self, forKey: key), d >= 0, let i = Int(exactly: d) else {
+            return nil
+        }
+        return i
     }
 }
 
