@@ -6,13 +6,24 @@
   - Fitness shows Training load (cardio and muscular), Cardio fitness (VO₂ max and its 7-day change, HR recovery) and
     Muscles (freshness per muscle, front/back) between the strain tiles and Train.
   - All three come from the C1 contract (D304): optional decoding with fixtures from API.md. A section shows only
-    with its data, and with fewer than 21 days the load part says "Building your baseline".
+    with its data, and with fewer than 21 days the load part says "Building your baseline". Day counts decode exactly:
+    a fractional or negative `days_with_data`/`window_days` makes the part unavailable, never rounded into a band.
   - Codex drafted it and the lead reviewed it. Plan and review: `docs/work/2026-11-29-structure-p4/`.
 - **Verified (simulator only):** zero warnings; 74 unit tests (both Fitness suites, Decoding, MirrorDecoding,
   Repository); `StructureV2UITests`, including the new Fitness test, with the flag on.
 - **Not verified:** decoding against a real server, because the server serves none of the fields yet (platform
   #268, #269, #271). Also not checked on a device: the sections at AX5 and with VoiceOver.
 - **Not shown yet:** `active_min` (decoded, no tile in the brief) and the 28-day load chart.
+
+## 2026-11-29 · Nutrition tab layout (P3)
+
+- **Done (behind `app.structure_v2`, default off):** the Nutrition tab's own day: day header (previous, next, Today),
+  intake summary vs targets (energy, protein, carbohydrates, fat; tap → all nutrients), score, meals by type with an
+  add button that opens the editor for that meal and day, Log meal and Scan barcode, a 7-day energy strip from the
+  existing summary call. Only existing routes (`daily`, `meals`, `goals`, `summary`). Flag off: Today's pushed diary
+  unchanged. Plan and review: `docs/work/2026-11-29-structure-p3/`.
+- **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
+- **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
 
 ## 2026-11-28 · App navigation (P2)
 

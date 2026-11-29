@@ -91,6 +91,7 @@ struct NutritionQuickLogView: View {
 
 struct NutritionView: View {
     @State var model: NutritionDiaryModel
+    @State private var overview: NutritionOverviewModel?
     @State private var editor: NutritionMealEditorRoute?
     @State private var confirmingDiscard = false
     @Environment(\.scenePhase) private var scenePhase
@@ -98,19 +99,21 @@ struct NutritionView: View {
 
     var body: some View {
         page
-        .task(id: model.day) { await model.load() }
-        .refreshable { await model.load(force: true) }
+        .task(id: model.day) { await loadDay() }
+        .refreshable { await loadDay(force: true) }
+        // `loadDay` is `model.load()` for the pushed diary (flag off); the tab also catches up its overview.
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await model.load() } }
+            if phase == .active { Task { await loadDay() } }
         }
         .onChange(of: model.online) { _, online in
-            if online { Task { await model.load() } }
+            if online { Task { await loadDay() } }
         }
         .navigationDestination(item: $editor) { entry in
             if let api = model.api {
                 // A write that finishes after Back closes only its own editor, never one opened since; the diary
                 // reloads either way.
                 NutritionMealEditor(model: model, api: api, meal: entry.meal, startsWithBarcode: entry.startsWithBarcode,
+                                    mealType: entry.mealType,
                                     onBack: { NutritionRoutes.close(&editor, startedBy: entry) }) {
                     NutritionRoutes.close(&editor, startedBy: entry)
                     Task { await model.reload() }
@@ -125,11 +128,44 @@ struct NutritionView: View {
         }
     }
 
+    @MainActor
+    static func makeOverview(model: NutritionDiaryModel, tabMealEditor: Binding<NutritionMealEditorRoute?>?) -> NutritionOverviewModel? {
+        guard tabMealEditor != nil, let api = model.api else { return nil }
+        return NutritionOverviewModel(model: model, api: api)
+    }
+
+    @MainActor
+    private func loadDay(force: Bool = false) async {
+        await model.load(force: force)
+        guard tabMealEditor != nil, !Task.isCancelled else { return }
+        if overview == nil { overview = Self.makeOverview(model: model, tabMealEditor: tabMealEditor) }
+        await overview?.load(force: force)
+    }
+
     @ViewBuilder private var page: some View {
         if let tabMealEditor {
-            ScreenScaffold(showsHeader: false, refresh: { await model.load(force: true) }) {
+            ScreenScaffold(showsHeader: false, refresh: { await loadDay(force: true) }) {
                 NutritionTab.header
-                diary
+                NutritionDayLayoutView(model: model, overview: overview, retry: { await loadDay(force: true) }) {
+                    editor = $0
+                } pending: {
+                    pendingCard
+                } details: {
+                    if let api = model.api { details(api) }
+                }
+            }
+            // Every Nutrition write ends in `model.reload()`: the editor, a pending retry, Coaching's suggested meal,
+            // targets and settings. The week (a meal moved to another day changes that cell too) and the targets
+            // follow, even while an older read is in flight.
+            .onChange(of: model.writes) {
+                overview?.dataChanged()
+                Task { await overview?.load() }
+            }
+            // Local midnight with the tab open: today, and with it the week block, moved on.
+            .task {
+                for await _ in NotificationCenter.default.notifications(named: .NSCalendarDayChanged) {
+                    await loadDay()
+                }
             }
             .onChange(of: tabMealEditor.wrappedValue, initial: true) { _, opening in
                 guard let opening else { return }
@@ -278,6 +314,7 @@ struct NutritionMealEditorRoute: Identifiable, Hashable {
     let id = UUID()
     var meal: NutritionMeal?
     var startsWithBarcode = false
+    var mealType: NutritionMealType? = nil
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -339,7 +376,7 @@ enum NutritionDisplay {
     }
 }
 
-private struct NutritionNutrientDetailView: View {
+struct NutritionNutrientDetailView: View {
     let day: NutritionDaily
 
     var body: some View {

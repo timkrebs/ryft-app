@@ -3,16 +3,25 @@ import SwiftUI
 
 /// A simulator-only path through the real Nutrition views and API client.
 struct NutritionSimulatorView: View {
-    @State private var state = AppState(env: Self.makeEnvironment())
+    @State private var state = Self.makeState()
+
+    private static var showsNutritionTab: Bool { ProcessInfo.processInfo.arguments.contains("-RyftNutritionTab") }
 
     var body: some View {
-        if ProcessInfo.processInfo.arguments.contains("-RyftNutritionQuickLog") {
+        if Self.showsNutritionTab || ProcessInfo.processInfo.arguments.contains("-RyftNutritionQuickLog") {
             RootTabs().previewEnvironment(state)
         } else {
             NavigationStack { NutritionEntryView() }
                 .environment(state)
                 .environment(\.appEnvironment, state.env)
         }
+    }
+
+    @MainActor
+    private static func makeState() -> AppState {
+        let state = AppState(env: makeEnvironment())
+        if showsNutritionTab { state.selectedTab = .nutrition }
+        return state
     }
 
     @MainActor
@@ -27,10 +36,12 @@ struct NutritionSimulatorView: View {
         let auth = AuthService.preview()
         let account = auth.accountID ?? "nutrition-fixture"
         let diaryOnly = ProcessInfo.processInfo.arguments.contains("-RyftNutritionDiaryOnly")
+        var flags: [FeatureFlag: Bool] = diaryOnly ? [.nutritionDiaryEnabled: true] : [.nutritionEnabled: true]
+        if showsNutritionTab { flags[.structureV2] = true }
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: MockPlatformAPI(), auth: auth,
                                  persistence: TrainStore(inMemory: true),
-                                 clock: TestClock(now: Date(timeIntervalSince1970: 1_795_533_600.125)),
-                                 notifier: MockNotifier(), flags: StaticFlags(diaryOnly ? [.nutritionDiaryEnabled: true] : [.nutritionEnabled: true]),
+                                 clock: TestClock(now: NutritionSimulatorProtocol.now),
+                                 notifier: MockNotifier(), flags: StaticFlags(flags),
                                  connectivity: .preview(online: true), defaults: defaults, demoOverride: false)
         if ProcessInfo.processInfo.arguments.contains("-RyftNutritionPendingMeal"),
            let foodID = UUID(uuidString: NutritionSimulatorProtocol.foodID) {
@@ -53,6 +64,7 @@ private final class NutritionSimulatorProtocol: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var loggedMeal: String?
 
+    static let now = Date(timeIntervalSince1970: 1_795_533_600.125)
     static let foodID = "a7e40c6e-bfb4-47eb-ad64-aea61136db01"
     private static let juiceID = "a7e40c6e-bfb4-47eb-ad64-aea61136db02"
     private static let unmeasuredID = "a7e40c6e-bfb4-47eb-ad64-aea61136db03"
@@ -80,11 +92,16 @@ private final class NutritionSimulatorProtocol: URLProtocol {
      "score_version":"1.0.0","nutrition_score":null,"quality_score":null,"glucose_score":null,
      "breakdown":{"fiber_g":3.3,"whole_fruit_g":7.5,"sodium_mg":null},"meal_glucose_scores":[],"chrononutrition_penalty":0}
     """
-    private static let mealHeader = """
-    {"id":"ea0ac98d-9c71-410d-ac6a-61ce6f97f092","client_request_id":"9d94e3ec-e873-43d5-8887-86913a60fca8",
-     "consumed_at":"2026-11-24T10:00:00Z","timezone":"UTC","local_date":"2026-11-24","meal_type":"snack",
-     "input_method":"manual_search","name":"Apple snack","notes":"","revision":1,
-    """
+    private static let jsonSummary: String = {
+        let calendar = NutritionDay.calendar("UTC")
+        let earlierDays = (-6 ..< 0).compactMap { calendar.date(byAdding: .day, value: $0, to: now) }.map { date in
+            """
+            {"local_date":"\(NutritionDay.key(date, timezone: "UTC"))","meal_count":0,"item_count":0,"nutrients":{},
+             "score_version":"1.0.0","breakdown":{},"meal_glucose_scores":[],"chrononutrition_penalty":0}
+            """
+        }
+        return "[" + (earlierDays + [jsonDay]).joined(separator: ",") + "]"
+    }()
 
     override static func canInit(with request: URLRequest) -> Bool { request.url?.host == "nutrition.fixture.invalid" }
 
@@ -170,15 +187,24 @@ private final class NutritionSimulatorProtocol: URLProtocol {
             }
             return item
         }
-        guard items.count == write.items.count,
-              let json = try? JSONSerialization.data(withJSONObject: items) else { return nil }
-        return mealHeader + "\"items\":" + String(decoding: json, as: UTF8.self) + "}"
+        guard items.count == write.items.count else { return nil }
+        let meal: [String: Any] = ["id": "ea0ac98d-9c71-410d-ac6a-61ce6f97f092",
+                                   "client_request_id": "9d94e3ec-e873-43d5-8887-86913a60fca8",
+                                   "consumed_at": "2026-11-24T10:00:00Z", "timezone": "UTC", "local_date": "2026-11-24",
+                                   "meal_type": write.mealType, "input_method": "manual_search", "name": "Apple snack",
+                                   "notes": "", "revision": 1, "items": items]
+        guard let json = try? JSONSerialization.data(withJSONObject: meal) else { return nil }
+        return String(decoding: json, as: UTF8.self)
     }
 
     private static func response(path: String, method: String?, german: Bool, requestBody: Data?) -> (Int, String) {
         switch (method, path) {
         case ("GET", "/v1/nutrition/daily"):
             return (200, jsonDay)
+        case ("GET", "/v1/nutrition/goals"):
+            return (200, #"{"revision":1,"targets":{"energy_kcal":2200,"protein":120,"carbohydrates":250,"fat":70}}"#)
+        case ("GET", "/v1/nutrition/summary"):
+            return (200, jsonSummary)
         case ("GET", "/v1/nutrition/meals"):
             return (200, "{\"meals\":[\(lock.withLock { loggedMeal } ?? "")],\"next_offset\":null}")
         case ("POST", "/v1/nutrition/meals"):
