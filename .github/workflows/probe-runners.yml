@@ -1,4 +1,4 @@
-# Temporary: which free GitHub-hosted macOS image has the Xcode in .xcode-version? Removed before the PR.
+# Temporary probe, never merged: on the free macos-26 image (newest Xcode 26.6), what breaks and how long it takes.
 name: Probe runners
 
 on:
@@ -10,35 +10,54 @@ permissions:
 
 jobs:
   probe:
-    name: Probe ${{ matrix.image }}
-    strategy:
-      fail-fast: false
-      matrix:
-        image: [macos-latest, macos-15, macos-26, macos-27]
-    runs-on: ${{ matrix.image }}
-    timeout-minutes: 10
+    name: Probe macos-26 with Xcode 26.6
+    runs-on: macos-26
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Machine
+      - name: Pin 26.6 for this probe only
+        run: echo "26.6" > .xcode-version
+      - uses: ./.github/actions/setup
+      - name: Simulator runtimes
+        run: xcrun simctl list runtimes
+      - name: Lint
+        continue-on-error: true
         run: |
-          sw_vers; uname -m; sysctl -n hw.ncpu; sysctl -n hw.memsize
-          echo "ImageOS=$ImageOS ImageVersion=$ImageVersion"
-      - name: Xcodes
+          sh scripts/install-tools.sh
+          make lint
+          make style
+      - name: Simulator
         run: |
-          for app in /Applications/Xcode*.app; do
-            echo "$app: $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/version.plist" 2>/dev/null) ($(/usr/libexec/PlistBuddy -c 'Print ProductBuildVersion' "$app/Contents/version.plist" 2>/dev/null))"
-          done
-          xcode-select -p
-      - name: select-xcode.sh
-        run: sh scripts/select-xcode.sh
-      - name: Simulator runtimes and iPhones
+          dest="$(sh scripts/ci-simulator.sh)"
+          echo "DESTINATION=$dest" >> "$GITHUB_ENV"
+          udid="${dest##*id=}"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+      - name: Build for testing (not strict; warnings counted)
         run: |
-          dir="$(sh scripts/select-xcode.sh || xcode-select -p)"
-          DEVELOPER_DIR="$dir" xcrun simctl list runtimes
-          DEVELOPER_DIR="$dir" xcrun simctl list devicetypes | grep -i iphone
-          DEVELOPER_DIR="$dir" xcrun simctl list devices available | grep -iE "^--|iphone"
-      - name: ci-simulator.sh
+          set -o pipefail
+          mkdir -p build
+          xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            | tee build/build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          echo "warnings in our code: $(grep -cE "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log || true)"
+          grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log | sort -u | head -40 || true
+          grep -q "BUILD SUCCEEDED\|TEST BUILD SUCCEEDED" build/build.log
+      - name: Unit tests
+        continue-on-error: true
+        timeout-minutes: 60
         run: |
-          DEVELOPER_DIR="$(sh scripts/select-xcode.sh)" sh scripts/ci-simulator.sh
+          set -o pipefail
+          xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -resultBundlePath build/Unit.xcresult 2>&1 | grep -E "✘|failed|error:|Executed|passed after|Test run with|\*\* TEST" || true
+      - name: UI smoke
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          xcodebuild test-without-building -scheme Ryft -testPlan UISmoke -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -resultBundlePath build/UISmoke.xcresult 2>&1 | grep -E "failed|error:|Executed|\*\* TEST" || true
