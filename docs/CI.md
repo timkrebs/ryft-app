@@ -20,7 +20,8 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 | `_testflight.yml` | called by nightly and release | the shared archive → upload → distribute job |
 
 ## Runners
-Decided 2026-11-30: the self-hosted MacBook is the only macOS runner, for every workflow. Avrea was dropped (its
+Decided 2026-11-30: the self-hosted MacBook is the only macOS runner, for every workflow (TestFlight and CodeQL
+follow with #166). Avrea was dropped (its
 compilation cache failed with `CAS error: Load: context deadline exceeded`, run 46451566296; #165 closed), and
 GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only path) stay on `ubuntu-latest`.
 
@@ -29,9 +30,11 @@ GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only
   serve it. Until one is online, the macOS jobs wait in the queue, and so do the required checks.
 - **Forks never run on the Mac.** The repository is public, and a fork's code must never run on a machine that
   holds the account's files.
-  - In `ios.yml`, a fork pull request's Lint, Build/unit/UI smoke and Contract jobs run on `ubuntu-latest` and
-    **fail on purpose** ("Fork pull request" step). They aren't skipped: GitHub counts a skipped required check as
-    passed, so a skip would let an untested fork PR merge. A docs-only fork PR passes as usual (nothing builds).
+  - In `ios.yml`, a fork pull request's job that would need the Mac (Lint and Build/unit/UI smoke on a code change,
+    Contract when `Ryft/Networking/` or `scripts/contract/` changed) runs on `ubuntu-latest` and **fails on purpose**
+    ("Fork pull request" step). It isn't skipped: GitHub counts a skipped required check as passed, so a skip would
+    let an untested fork PR merge. A job with nothing to do passes as usual (the echo). A PR counts as a fork's
+    when its head repository isn't this one (`head.repo.full_name != github.repository`, so a deleted fork counts too).
   - **Testing a fork's change:** a maintainer reads the diff (`.github/` first), then pushes it to a branch here and
     opens a PR from that branch: `gh pr checkout <n>`, `git switch -c fix/<topic>`, `git push -u origin HEAD`,
     `gh pr create --fill`, and credits the author in the PR body. That PR runs on the Mac; close the fork's PR

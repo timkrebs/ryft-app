@@ -5,8 +5,8 @@
 # (docs/RELEASING.md → Branch rules); rename them only together with the ruleset.
 #
 # The macOS jobs run on the self-hosted MacBook (self-hosted, macOS, ARM64, ryft-mac), the only
-# macOS runner. A pull request from a fork never reaches it: its Lint, Build and Contract jobs run
-# on ubuntu-latest and fail on purpose, so the required checks block the merge instead of passing
+# macOS runner. A pull request from a fork never reaches it: a job that would need the Mac runs
+# on ubuntu-latest and fails on purpose, so the required checks block the merge instead of passing
 # as skipped. A maintainer re-runs the change from a branch in this repository. That alone doesn't
 # protect the Mac (a fork can edit this file); the approval setting for fork pull requests does
 # (docs/CI.md → Runners).
@@ -80,11 +80,11 @@ jobs:
     name: Lint
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
-      FORK: ${{ needs.changes.outputs.code != 'false' && github.event.pull_request.head.repo.fork == true }}
-      RUN: ${{ needs.changes.outputs.code != 'false' && github.event.pull_request.head.repo.fork != true }}
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: Nothing to lint
         if: env.RUN != 'true' && env.FORK != 'true'
@@ -112,11 +112,11 @@ jobs:
     name: Build, unit tests, UI smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 75
     env:
-      FORK: ${{ needs.changes.outputs.code != 'false' && github.event.pull_request.head.repo.fork == true }}
-      RUN: ${{ needs.changes.outputs.code != 'false' && github.event.pull_request.head.repo.fork != true }}
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # Pull requests and main run Unit + UISmoke; the nightly runs Full.
       FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
@@ -185,8 +185,15 @@ jobs:
           [ -d build/Unit.xcresult ] || exit 0
           xcrun xcresulttool get test-results summary --path build/Unit.xcresult --compact | python3 -c '
           import json, sys
-          for f in json.load(sys.stdin).get("testFailures", []):
-              print("::error title=%s::%s" % (f.get("testName", "?"), f.get("failureText", "").replace("\n", " ")))'
+          def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
+              s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+          try:
+              failures = json.load(sys.stdin).get("testFailures", [])
+          except ValueError:
+              failures = []  # an incomplete bundle (a timed-out step): the job is red already
+          for f in failures:
+              print("::error title=%s::%s" % (esc(f.get("testName", "?"), True), esc(f.get("failureText", ""))))'
       - name: Coverage
         if: env.RUN == 'true' && env.FULL != 'true'
         run: |
@@ -235,11 +242,11 @@ jobs:
     name: Contract
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.contract == 'false' || github.event.pull_request.head.repo.fork) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
-      FORK: ${{ needs.changes.outputs.contract != 'false' && github.event.pull_request.head.repo.fork == true }}
-      RUN: ${{ needs.changes.outputs.contract != 'false' && github.event.pull_request.head.repo.fork != true }}
+      FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.contract != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
       - name: Nothing to check
         if: env.RUN != 'true' && env.FORK != 'true'
