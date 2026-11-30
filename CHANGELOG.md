@@ -14,6 +14,7 @@ Store "What's New".
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 
 ### Added
+- Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
 - Fitness (behind `app.structure_v2`): training load, cardio fitness and muscle freshness sections, shown once the platform serves them.
 - With the new navigation enabled, Fitness and Nutrition have tabs. The tab headers open Quick log and Profile, and the Profile avatar shows sync status.
 - With the new navigation enabled, the Nutrition tab shows your day: intake against your targets, meals by breakfast, lunch, dinner and snacks with an add button each, Log meal and Scan barcode, and the last seven days' energy.

@@ -230,6 +230,17 @@
         }
       }
     },
+    "%@ of 10, %@" : {
+      "comment" : "VoiceOver: a fractional effort rating, e.g. '7.5 of 10, Hard'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von 10, %2$@"
+          }
+        }
+      }
+    },
     "%@ of an unknown type" : {
       "localizations" : {
         "de" : {
@@ -1209,6 +1220,39 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%lld h" : {
+      "comment" : "Sleep dial duration in whole hours.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h"
+          }
+        }
+      }
+    },
+    "%lld h %lld min" : {
+      "comment" : "Sleep dial duration, e.g. 7 h 30 min.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "comment" : "Sleep dial duration in minutes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
           }
         }
       }
@@ -4987,6 +5031,28 @@
         }
       }
     },
+    "Based on your check-in" : {
+      "comment" : "Low confidence in estimated recovery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basierend auf deinem Check-in"
+          }
+        }
+      }
+    },
+    "Based on your check-in and daytime heart rate" : {
+      "comment" : "Medium confidence in estimated recovery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basierend auf deinem Check-in und deiner Herzfrequenz tagsüber"
+          }
+        }
+      }
+    },
     "Baseline sleep need" : {
       "localizations" : {
         "de" : {
@@ -5045,6 +5111,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafen und Aufwachen"
+          }
+        }
+      }
+    },
+    "Bedtime and wake time need to be at least 1 hour apart." : {
+      "comment" : "Morning check-in validation for a short sleep interval.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwischen Schlafenszeit und Aufwachzeit muss mindestens eine Stunde liegen."
           }
         }
       }
@@ -5533,6 +5610,17 @@
         }
       }
     },
+    "Check in" : {
+      "comment" : "Action to open the morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in starten"
+          }
+        }
+      }
+    },
     "Check the target: % 1RM 30–110, RPE 1–10, kg 0–500." : {
       "comment" : "Plan builder: why a target is out of range. The allowed ranges for % 1RM, RPE and kg.",
       "localizations" : {
@@ -5540,6 +5628,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prüfe den Zielwert. Erlaubt sind 30–110 % 1RM, RPE 1–10 oder 0–500 kg."
+          }
+        }
+      }
+    },
+    "Check the times and try again." : {
+      "comment" : "Morning check-in: the server rejected the values without field details.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Uhrzeiten und versuche es erneut."
           }
         }
       }
@@ -5584,6 +5683,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geprüft am %@. Die Anleitung kann sich geändert haben."
+          }
+        }
+      }
+    },
+    "Checked in" : {
+      "comment" : "Today's completed morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in erledigt"
           }
         }
       }
@@ -5676,6 +5786,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird geprüft …"
+          }
+        }
+      }
+    },
+    "Choose a rating from 1 to 10 and try again." : {
+      "comment" : "Workout effort: the server rejected a rating.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle einen Wert von 1 bis 10 und versuche es erneut."
           }
         }
       }
@@ -7643,6 +7764,17 @@
         }
       }
     },
+    "Estimated recovery %lld" : {
+      "comment" : "Today's estimated recovery score from the check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzte Erholung %lld"
+          }
+        }
+      }
+    },
     "estimated ten-rep max %@ kilograms" : {
       "comment" : "VoiceOver: a set's estimate in a workout, e.g. estimated ten-rep max 75 kilograms.",
       "localizations" : {
@@ -7702,6 +7834,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Übungen"
+          }
+        }
+      }
+    },
+    "Exhausted" : {
+      "comment" : "Morning check-in freshness 1–2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erschöpft"
           }
         }
       }
@@ -7780,12 +7923,13 @@
         }
       }
     },
-    "Export or delete everything at any time in Profile. You can withdraw this consent in Profile → Privacy." : {
+    "Export your data or delete your account at any time in Profile. You can withdraw this consent in Profile → Privacy." : {
+      "comment" : "Health data consent: the controls in Profile.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst deine Daten jederzeit im Profil exportieren oder löschen. Unter Profil → Datenschutz kannst du diese Zustimmung widerrufen."
+            "value" : "Du kannst deine Daten jederzeit im Profil exportieren oder dein Konto löschen. Unter Profil → Datenschutz kannst du diese Zustimmung widerrufen."
           }
         }
       }
@@ -8122,7 +8266,7 @@
       }
     },
     "Fresh" : {
-      "comment" : "Highest muscle freshness state.",
+      "comment" : "Morning check-in freshness 7–8. Also the highest muscle freshness state on Fitness.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -8285,6 +8429,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vollständig neu abgleichen"
+          }
+        }
+      }
+    },
+    "Fully fresh" : {
+      "comment" : "Morning check-in freshness 9–10.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voll erholt"
           }
         }
       }
@@ -8898,6 +9053,28 @@
         }
       }
     },
+    "How did you sleep?" : {
+      "comment" : "Today's morning check-in prompt.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie hast du geschlafen?"
+          }
+        }
+      }
+    },
+    "How hard was it?" : {
+      "comment" : "Question for the perceived effort of a whole workout.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie anstrengend war es?"
+          }
+        }
+      }
+    },
     "How it adds up" : {
       "comment" : "Sleep need sheet: the head of the tile that lists the need's terms.",
       "localizations" : {
@@ -8909,6 +9086,17 @@
         }
       }
     },
+    "How recovered do you feel?" : {
+      "comment" : "Morning check-in freshness question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie erholt fühlst du dich?"
+          }
+        }
+      }
+    },
     "How to set up %@" : {
       "comment" : "Link under Today's gauge: opens the tracker's setup card. The argument is its app, e.g. Garmin Connect.",
       "localizations" : {
@@ -8916,6 +9104,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ einrichten"
+          }
+        }
+      }
+    },
+    "How well did you sleep?" : {
+      "comment" : "Morning check-in sleep quality question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie gut hast du geschlafen?"
           }
         }
       }
@@ -9002,12 +9201,13 @@
         }
       }
     },
-    "I agree that RYFT processes my health data to calculate my scores." : {
+    "I agree that RYFT processes my health data, from Apple Health and what I enter, to calculate my scores." : {
+      "comment" : "Health data consent checkbox.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ich stimme zu, dass RYFT meine Gesundheitsdaten verarbeitet, um meine Werte zu berechnen."
+            "value" : "Ich stimme zu, dass RYFT meine Gesundheitsdaten aus Apple Health und meine Eingaben verarbeitet, um meine Werte zu berechnen."
           }
         }
       }
@@ -10498,6 +10698,17 @@
         }
       }
     },
+    "Morning check-in" : {
+      "comment" : "Title of the morning check-in sheet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morgen-Check-in"
+          }
+        }
+      }
+    },
     "Morning recovery" : {
       "localizations" : {
         "de" : {
@@ -11302,6 +11513,17 @@
         }
       }
     },
+    "Okay" : {
+      "comment" : "Morning check-in sleep quality or freshness 5–6.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Okay"
+          }
+        }
+      }
+    },
     "Omega-3 EPA and DHA" : {
       "localizations" : {
         "de" : {
@@ -11644,6 +11866,17 @@
         }
       }
     },
+    "Poorly" : {
+      "comment" : "Morning check-in sleep quality 3–4.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlecht"
+          }
+        }
+      }
+    },
     "Post-workout fluids" : {
       "localizations" : {
         "de" : {
@@ -11803,6 +12036,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wettkampftag"
+          }
+        }
+      }
+    },
+    "Rate it so RYFT can count this workout's load." : {
+      "comment" : "Workout effort prompt on a workout without heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib an, wie anstrengend es war, damit RYFT die Belastung dieses Trainings berücksichtigen kann."
           }
         }
       }
@@ -12350,6 +12594,17 @@
         }
       }
     },
+    "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
+      "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte die Datenschutzhinweise nicht laden, daher wurde das nicht gespeichert. Versuch es noch einmal."
+          }
+        }
+      }
+    },
     "RYFT couldn't rescore your days, so past days keep their scores. Try again in a moment." : {
       "comment" : "Body setting editors and Profile: Rescore the last 90 days, refused or a server error (5xx, 429, 403 …).",
       "localizations" : {
@@ -12409,6 +12664,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT konnte das nicht speichern. Alles bleibt wie bisher."
+          }
+        }
+      }
+    },
+    "RYFT didn't answer in time. Try again." : {
+      "comment" : "The workout effort write did not receive an answer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat nicht rechtzeitig geantwortet. Versuche es erneut."
           }
         }
       }
@@ -12523,6 +12789,17 @@
         }
       }
     },
+    "RYFT needs your consent first." : {
+      "comment" : "Morning check-in saved locally while consent is required.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT braucht zuerst deine Zustimmung."
+          }
+        }
+      }
+    },
     "RYFT will remove the glucose readings stored for this account." : {
       "localizations" : {
         "de" : {
@@ -12620,6 +12897,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gespeichert am %@"
+          }
+        }
+      }
+    },
+    "Saved on this iPhone. It will be sent once you've agreed to the privacy policy." : {
+      "comment" : "Today's morning check-in is waiting for the health data consent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert. Dein Check-in wird gesendet, sobald du der Datenschutzerklärung zugestimmt hast."
+          }
+        }
+      }
+    },
+    "Saved on this iPhone. It will be sent when you're online." : {
+      "comment" : "Today's morning check-in is waiting to send.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert. Dein Check-in wird gesendet, sobald du online bist."
           }
         }
       }
@@ -13252,6 +13551,17 @@
         }
       }
     },
+    "Sore muscles?" : {
+      "comment" : "Morning check-in soreness question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelkater?"
+          }
+        }
+      }
+    },
     "Start date" : {
       "comment" : "VoiceOver: Add activity's chip for the start's day.",
       "localizations" : {
@@ -13778,6 +14088,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Gewohnheit konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "That's more than 16 hours." : {
+      "comment" : "Morning check-in validation for a long sleep interval.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind mehr als 16 Stunden."
           }
         }
       }
@@ -18859,6 +19180,17 @@
         }
       }
     },
+    "The clocks skipped that time on this night. Choose another time." : {
+      "comment" : "Morning check-in validation: the chosen time does not exist because of a daylight saving change.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Uhrzeit gab es in dieser Nacht wegen der Zeitumstellung nicht. Wähle eine andere."
+          }
+        }
+      }
+    },
     "The date or time here couldn't be read" : {
       "comment" : "Import warning, after \"Line N\".",
       "localizations" : {
@@ -18866,6 +19198,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Datum oder Uhrzeit konnten hier nicht gelesen werden."
+          }
+        }
+      }
+    },
+    "The day changed while this was open. Close it and check in again." : {
+      "comment" : "Morning check-in: the wake day changed while the sheet was open; nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Tag hat gewechselt, während das hier offen war. Schließe es und checke erneut ein."
           }
         }
       }
@@ -19112,6 +19455,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Code funktioniert nicht. Bitte die einladende Person um einen neuen Code."
+          }
+        }
+      }
+    },
+    "This couldn't be saved on your iPhone. Free up some storage and try again." : {
+      "comment" : "Morning check-in: the answer could not be stored on the device (for example, full storage).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das konnte nicht auf deinem iPhone gespeichert werden. Gib etwas Speicherplatz frei und versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "This check-in was changed on another device while this was open. Close it to see the latest." : {
+      "comment" : "Morning check-in: another device changed the answer after the sheet opened; nothing was saved, the draft stays.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Check-in wurde auf einem anderen Gerät geändert, während das hier offen war. Schließe es, um den neuesten Stand zu sehen."
           }
         }
       }
@@ -19521,12 +19886,24 @@
         }
       }
     },
-    "To calculate your scores, RYFT processes health data from Apple Health. Here is what that means." : {
+    "Tired" : {
+      "comment" : "Morning check-in freshness 3–4.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT verarbeitet Gesundheitsdaten aus Apple Health, um deine Werte zu berechnen. Hier erfährst du, was das bedeutet."
+            "value" : "Müde"
+          }
+        }
+      }
+    },
+    "To calculate your scores, RYFT processes health data from Apple Health and what you enter in the app. Here is what that means." : {
+      "comment" : "Lead of the health data consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um deine Werte zu berechnen, verarbeitet RYFT Gesundheitsdaten aus Apple Health und deine Eingaben in der App. Hier erfährst du, was das bedeutet."
           }
         }
       }
@@ -20394,6 +20771,28 @@
         }
       }
     },
+    "Very poorly" : {
+      "comment" : "Morning check-in sleep quality 1–2.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr schlecht"
+          }
+        }
+      }
+    },
+    "Very well" : {
+      "comment" : "Morning check-in sleep quality 9–10.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr gut"
+          }
+        }
+      }
+    },
     "View progress" : {
       "comment" : "Training import: open step 6 of the running import (E9).",
       "localizations" : {
@@ -20553,6 +20952,17 @@
         }
       }
     },
+    "Wake time can't be in the future." : {
+      "comment" : "Morning check-in validation for a future wake time.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufwachzeit darf nicht in der Zukunft liegen."
+          }
+        }
+      }
+    },
     "Wake-up alarm" : {
       "localizations" : {
         "de" : {
@@ -20621,6 +21031,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier erfährst du, sobald Mitteilungen für dein Konto verfügbar sind."
+          }
+        }
+      }
+    },
+    "Well" : {
+      "comment" : "Morning check-in sleep quality 7–8.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gut"
           }
         }
       }
@@ -20732,6 +21153,17 @@
         }
       }
     },
+    "What you enter" : {
+      "comment" : "Heading of the health data consent point about manual entries.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du eingibst"
+          }
+        }
+      }
+    },
     "What you wear, as RYFT's tracker ids (no device names)" : {
       "comment" : "Report a problem → What's included.",
       "localizations" : {
@@ -20779,6 +21211,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wo die Daten gespeichert werden"
+          }
+        }
+      }
+    },
+    "Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt." : {
+      "comment" : "Health data consent: what you can enter in the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
           }
         }
       }
@@ -21474,6 +21917,17 @@
         }
       }
     },
+    "Your check-in for %@ couldn't be saved." : {
+      "comment" : "A queued morning check-in was rejected. The date identifies the check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Check-in für %@ konnte nicht gespeichert werden."
+          }
+        }
+      }
+    },
     "Your choice" : {
       "comment" : "Training import, step 4: a row's status.",
       "localizations" : {
@@ -21619,6 +22073,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Import ist auf diesem iPhone gespeichert."
+          }
+        }
+      }
+    },
+    "Your iPhone's date (%@) isn't your account's, so RYFT can't tell which night this is. Try again once they match." : {
+      "comment" : "Morning check-in while travelling: the phone's date differs from the account's, so a new check-in can't be saved. The date is the phone's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein iPhone zeigt ein anderes Datum (%@) als dein Konto, daher weiß RYFT nicht, welche Nacht das ist. Versuch es noch einmal, sobald beide übereinstimmen."
           }
         }
       }
