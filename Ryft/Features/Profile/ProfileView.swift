@@ -212,6 +212,7 @@ struct ProfileView: View {
     @ViewBuilder private func destination(_ route: ProfileRoute) -> some View {
         switch route {
         case .body: ProfilePageView(page: .body)
+        case .weight: ProfileWeightPage(editor: model.bodySettings)
         case .account: ProfilePageView(page: .account)
         case .display: ProfilePageView(page: .display)
         case .training: ProfilePageView(page: .training)
@@ -258,7 +259,7 @@ extension ProfileRowFacts {
                   consentIsCurrent: model.consentIsCurrent, consentAwaitsConfirmation: model.consentAwaitsConfirmation,
                   showsAnalytics: showsAnalytics, isDemo: model.demoMode, canChangePassword: model.canChangePassword,
                   hasTimezone: model.timezone != nil, showsEmail: model.showsEmailRow, canExport: model.canExport,
-                  nutritionAvailable: model.nutritionAvailable)
+                  nutritionAvailable: model.nutritionAvailable, servesBodyFields: model.bodySettings.servesBodyFields)
     }
 }
 
@@ -287,7 +288,7 @@ private struct ProfileIdentitySection: View {
 @MainActor
 enum ProfilePreview {
     enum Case {
-        case signedIn, noName, noStrain, signedOutDemo, signedInDemo, offline, consentOutdated
+        case signedIn, noName, noStrain, signedOutDemo, signedInDemo, offline, consentOutdated, bodyDetailsSet, bodyDetailsUnset
         /// A consent withdrawal on its way that never answers: Demo data, Log out and the overrides held (D6).
         case withdrawing
         /// Agreed on this iPhone, RYFT's word on it never coming: Given, the footer on what this iPhone waits for; Check with
@@ -363,7 +364,7 @@ enum ProfilePreview {
     }
 
     private static func user(_ kind: Case) -> User {
-        let u = MockData.user
+        var u = MockData.user
         switch kind {
         case .noName:
             return User(id: u.id, name: "", email: u.email, provider: u.provider, tz: u.tz, maxHr: u.maxHr,
@@ -371,6 +372,15 @@ enum ProfilePreview {
         case .consentOutdated, .consentUnconfirmed, .consentUnconfirmedOffline, .consentChecking, .consentCheckFailed:
             return User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: u.tz, maxHr: u.maxHr,
                         sleepBaseMin: u.sleepBaseMin, birthYear: u.birthYear)
+        case .bodyDetailsSet:
+            u.sex = .female
+            u.weightSource = .manual
+            return u
+        case .bodyDetailsUnset:
+            u.weightKg = nil
+            u.weightSource = nil
+            u.weightMeasuredAt = nil
+            return u
         default:
             return u
         }

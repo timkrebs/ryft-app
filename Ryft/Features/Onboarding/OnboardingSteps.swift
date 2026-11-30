@@ -456,11 +456,23 @@ struct CheckboxToggleStyle: ToggleStyle {
 struct AboutYouView: View {
     let model: OnboardingCoordinator
     @State private var year: Int?
+    @State private var sex: Sex?
+    @State private var weight = ""
     @State private var editing: BodySetting?
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.locale) private var locale
+
+    init(model: OnboardingCoordinator, sex: Sex? = nil) {
+        self.model = model
+        _sex = State(initialValue: sex)
+    }
+
     private var years: [Int] { OnboardingCoordinator.birthYears(now: env.clock.now()) }
+    private var weightKg: Double? { BodyWeight.parse(weight, locale: locale) }
+    private var offersBodyDetails: Bool { model.user?.servesBodyFields == true }
+    private var canContinue: Bool { year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)) }
     private var isSaved: Bool { model.aboutYouSaved && model.user != nil }
 
     var body: some View {
@@ -489,6 +501,9 @@ struct AboutYouView: View {
                         GroupFooter(Text("RYFT adjusts this from your nights unless you set it."))
                     }
                 }
+                if let message = model.aboutYouBodyDetailsMessage {
+                    BodyDetailsNotice(message: message).padding(.top, OnboardingSpec.actionGap)
+                }
             } else {
                 if typeSize.isAccessibilitySize {
                     // The row's title names the card: no group title above it.
@@ -506,6 +521,11 @@ struct AboutYouView: View {
                             .accessibilityIdentifier("aboutYou.year")
                     }
                 }
+                if offersBodyDetails {
+                    BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight)
+                        .disabled(model.isWorking)
+                        .padding(.top, OnboardingSpec.actionGap)
+                }
                 OnboardingError(model: model)
             }
         }
@@ -515,10 +535,9 @@ struct AboutYouView: View {
                     .accessibilityIdentifier("aboutYou.continue")
             } else {
                 PillButton(Text("Continue"), busy: model.isWorking) {
-                    guard let year else { return }
-                    await model.saveAboutYou(birthYear: year)
+                    await model.saveAboutYou(birthYear: year, sex: sex, weightKg: weightKg)
                 }
-                .disabled(year == nil)
+                .disabled(!canContinue)
                 .accessibilityIdentifier("aboutYou.save")
                 LaterButton(title: "Skip") { model.finishAboutYou() }
                     .disabled(model.isWorking)
@@ -557,7 +576,21 @@ struct OnboardingStepPreview: View {
     /// About you after the birth year was saved: the values, editable.
     var saved = false
     /// Demo data: consent's version comes from the mock config, read by the step itself (`loadPolicyIfMissing()`).
-    @State private var model = OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {}
+    @State private var model: OnboardingCoordinator
+
+    init(step: OnboardingCoordinator.Step, saved: Bool = false) {
+        self.step = step
+        self.saved = saved
+        let state = AppState.preview()
+        if step == .aboutYou, !saved {
+            var user = MockData.user
+            user.weightKg = nil
+            user.weightSource = nil
+            user.weightMeasuredAt = nil
+            state.user = user
+        }
+        _model = State(initialValue: OnboardingCoordinator(state: state, apiStatus: APIStatus()) {})
+    }
 
     var body: some View {
         OnboardingStepView(step: step, model: model)
@@ -587,6 +620,22 @@ struct OnboardingStepPreview: View {
 #Preview("About you") {
     OnboardingStepPreview(step: .aboutYou).previewEnvironment()
 }
+
+@MainActor
+private func aboutYouHealthPreview() -> some View {
+    let health = MockHealthStore()
+    health.bodyMassKg = 64.5
+    let state = AppState(env: .test(health: health))
+    var user = MockData.user
+    user.weightKg = nil
+    user.weightSource = nil
+    user.weightMeasuredAt = nil
+    state.user = user
+    let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+    return AboutYouView(model: model, sex: .female).previewEnvironment(state)
+}
+
+#Preview("About you · Apple Health weight") { aboutYouHealthPreview() }
 
 #Preview("About you · AX3") {
     OnboardingStepPreview(step: .aboutYou).previewEnvironment()

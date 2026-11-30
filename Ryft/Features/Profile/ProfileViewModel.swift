@@ -33,7 +33,7 @@ final class ProfileViewModel {
         self.onboarding = onboarding
         self.train = train
         self.apiStatus = apiStatus ?? .shared
-        bodySettings = BodySettingsEditor(state: state)
+        bodySettings = onboarding?.bodySettings ?? BodySettingsEditor(state: state)
         let devices = DevicesViewModel(state: state, selection: selection ?? TrackerSelectionStore(env: state.env))
         self.devices = devices
         let details = SyncDetailsModel(state: state, sync: sync, coordinator: coordinator, apiStatus: apiStatus,
@@ -1040,11 +1040,19 @@ final class BodySettingsEditor {
         /// Back to RYFT's value (`sleep_base_manual` / `max_hr_manual: false`).
         case estimate(BodySetting)
         case birthYear(Int)
+        case sex, weight, sexAndWeight
+
+        var isBodyDetails: Bool {
+            switch self {
+            case .sex, .weight, .sexAndWeight: return true
+            default: return false
+            }
+        }
 
         var setting: BodySetting? {
             switch self {
             case .value(let setting, _), .estimate(let setting): return setting
-            case .birthYear: return nil
+            case .birthYear, .sex, .weight, .sexAndWeight: return nil
             }
         }
     }
@@ -1088,6 +1096,19 @@ final class BodySettingsEditor {
     @ObservationIgnored private var userWatch: ObservationWatch?
     /// Bumped when the account's state is forgotten: a write begun before leaves the words alone.
     private var generation = 0
+
+    private struct PendingBodyDetails {
+        let owner: Owner
+        let previousConsent: String?
+        var patch: UserPatch
+    }
+
+    private var pendingBodyDetails: PendingBodyDetails?
+    private var localBodyDetails = UserPatch()
+    private var bodyDetailsFailure: String?
+    @ObservationIgnored private var bodyConsentWatch: ObservationWatch?
+    @ObservationIgnored var offerBodyDetailsConsent: (() -> Void)?
+    @ObservationIgnored var didSetSex: (() -> Void)?
 
     /// A `PATCH` is out.
     var saving: Bool { writing != nil }
@@ -1153,6 +1174,9 @@ final class BodySettingsEditor {
         clearWords()
         birthYearError = nil
         birthYearErrorDetails = nil
+        pendingBodyDetails = nil
+        localBodyDetails = UserPatch()
+        bodyDetailsFailure = nil
     }
 
     private func clearWords() {
@@ -1341,6 +1365,136 @@ final class BodySettingsEditor {
         await save(UserPatch(birthYear: year), as: .birthYear(year), refused: Self.notTaken) { $0.birthYear == year }
     }
 
+    // MARK: sex and weight
+
+    var servesBodyFields: Bool { user?.servesBodyFields == true }
+    var sex: Sex? { (localBodyDetails.sex ?? nil) ?? user?.sex }
+    var weightKg: Double? { (localBodyDetails.weightKg ?? nil) ?? user?.weightKg }
+    var weightSource: WeightSource? { (localBodyDetails.weightKg ?? nil) == nil ? user?.weightSource : .manual }
+    var isSavingWeight: Bool { writing == .weight || writing == .sexAndWeight }
+    var isSavingSex: Bool { writing == .sex || writing == .sexAndWeight }
+    var savedWeight: Bool { savedWrite == .weight }
+
+    var needsBodyDetailsConsent: Bool {
+        guard let pendingBodyDetails, owns(pendingBodyDetails.owner), servesBodyFields else { return false }
+        let version = env.consent.latestPolicyVersion
+        guard let version else { return env.consent.unsettledAgreement == nil }
+        return user?.consent?.policyVersion != version && env.consent.unsettledAgreement != version
+    }
+
+    private static var bodyDetailsKept: String {
+        String(localized: "Your changes are kept on this device for now.")
+    }
+
+    var bodyDetailsMessage: String? {
+        if let bodyDetailsFailure { return bodyDetailsFailure }
+        if pendingBodyDetails != nil {
+            return String(localized: "Your changes will be sent after you agree to the privacy policy.")
+        }
+        return localBodyDetails.carriesBodyDetails ? Self.bodyDetailsKept : nil
+    }
+
+    func beginBodyDetails() { if !isBusy { bodyDetailsFailure = nil } }
+
+    @discardableResult
+    func setSex(_ sex: Sex?) async -> Bool { await saveBodyDetails(UserPatch(sex: .some(sex))) }
+
+    @discardableResult
+    func setWeight(_ weightKg: Double?) async -> Bool { await saveBodyDetails(UserPatch(weightKg: .some(weightKg))) }
+
+    /// The form can finish once the change is saved, held for consent, or kept in memory.
+    func saveBodyDetails(_ patch: UserPatch) async -> Bool {
+        await saveBodyDetails(patch, replaying: false)
+    }
+
+    private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
+        guard servesBodyFields, patch.carriesBodyDetails else { return false }
+        if let weight = patch.weightKg ?? nil, !BodyWeight.isValid(weight) {
+            bodyDetailsFailure = BodyWeight.rangeMessage
+            return false
+        }
+        let write: Write = patch.sex == nil ? .weight : (patch.weightKg == nil ? .sex : .sexAndWeight)
+        let refused = write == .sex ? Self.notTaken : BodyWeight.rangeMessage
+        return await save(patch, as: write, refused: refused, replayingBodyDetails: replaying) { user in
+            if let sex = patch.sex, user.sex != sex { return false }
+            if let weight = patch.weightKg {
+                if let weight { return user.weightKg == weight && user.weightSource == .manual }
+                return user.weightSource != .manual
+            }
+            return true
+        }
+    }
+
+    private func holdBodyDetails(_ patch: UserPatch, owner: Owner, replaying: Bool) {
+        let previousConsent = user?.consent?.policyVersion
+        if replaying || env.isDemo || (previousConsent != nil && previousConsent == env.consent.latestPolicyVersion) {
+            forgetBodyDetails(in: patch)
+            keepBodyDetails(patch)
+            return
+        }
+
+        var heldPatch = pendingBodyDetails?.patch ?? UserPatch()
+        if let sex = patch.sex { heldPatch.sex = .some(sex) }
+        if let weight = patch.weightKg { heldPatch.weightKg = .some(weight) }
+        pendingBodyDetails = PendingBodyDetails(owner: owner, previousConsent: previousConsent, patch: heldPatch)
+        offerBodyDetailsConsent?()
+        if bodyConsentWatch == nil {
+            bodyConsentWatch = ObservationWatch(read: { [weak self] in
+                guard let self else { return }
+                _ = self.state.user
+                _ = self.env.consent.latestPolicyVersion
+                _ = self.env.auth.accountChanges
+                _ = self.env.consent.withdrawnAt
+                _ = self.env.consent.withdrawalUnresolvedSince
+                _ = self.isOnline
+                _ = self.isBusy
+            }, changed: { [weak self] in
+                Task { await self?.replayBodyDetailsAfterConsent() }
+            })
+        }
+    }
+
+    private func keepBodyDetails(_ patch: UserPatch) {
+        if let sex = patch.sex ?? nil {
+            localBodyDetails.sex = .some(sex)
+            didSetSex?()
+        }
+        if let weight = patch.weightKg ?? nil { localBodyDetails.weightKg = .some(weight) }
+    }
+
+    /// A saved change supersedes any pending or locally held value for the same field.
+    private func forgetBodyDetails(in patch: UserPatch) {
+        if patch.sex != nil {
+            pendingBodyDetails?.patch.sex = nil
+            localBodyDetails.sex = nil
+        }
+        if patch.weightKg != nil {
+            pendingBodyDetails?.patch.weightKg = nil
+            localBodyDetails.weightKg = nil
+        }
+        if pendingBodyDetails?.patch.carriesBodyDetails == false { pendingBodyDetails = nil }
+    }
+
+    private func replayBodyDetailsAfterConsent() async {
+        guard let pending = pendingBodyDetails else { return }
+        guard owns(pending.owner) else {
+            pendingBodyDetails = nil
+            return
+        }
+        guard let version = env.consent.latestPolicyVersion, user?.consent?.policyVersion == version,
+              servesBodyFields, !isBusy else { return }
+        if version == pending.previousConsent {
+            // The policy was unknown at refusal. The stored consent already covered the version we just learned.
+            pendingBodyDetails = nil
+            keepBodyDetails(pending.patch)
+            return
+        }
+        guard isOnline, env.consent.withdrawnAt == nil, env.consent.withdrawalUnresolvedSince == nil else { return }
+        // Consume before sending. A second refusal keeps the changes here for this session.
+        pendingBodyDetails = nil
+        _ = await saveBodyDetails(pending.patch, replaying: true)
+    }
+
     // MARK: rescoring
 
     /// Rescores the last 90 days with the settings as they are (`POST /v1/recompute`), waits for scoring and reloads.
@@ -1415,7 +1569,7 @@ final class BodySettingsEditor {
 
     private func owns(_ owner: Owner) -> Bool { owner.generation == generation && owner.binding.isCurrent(in: env) }
 
-    /// One `PATCH /v1/me`: `true` once the account holds the change.
+    /// One `PATCH /v1/me`: `true` once the account holds the change or the body editor holds it in memory.
     /// - Offline nothing is sent, and it says so at once.
     /// - A refusal (`422`) says `refused`; anything else says in words what happened (`SettingsWriteFailure`).
     /// - No answer within `answerDeadline`, or the network going while it's out, is no answer: the request is cancelled.
@@ -1424,7 +1578,7 @@ final class BodySettingsEditor {
     ///   (`settle()`). Offline, or when the question fails, the cached user is marked so the next refresh asks.
     /// - An answer for an account that's gone (a sign-out, another account, a wipe, the Demo data switch) changes nothing
     ///   here, and the write ends all the same.
-    private func save(_ patch: UserPatch, as write: Write, refused: String,
+    private func save(_ patch: UserPatch, as write: Write, refused: String, replayingBodyDetails: Bool = false,
                       holds: @escaping (User) -> Bool) async -> Bool {
         guard !isBusy else { return false }
         clearSaveWords(for: write)
@@ -1447,12 +1601,18 @@ final class BodySettingsEditor {
                 // No answer in time, or the store dropped it (a change of the user begun meanwhile came first): never
                 // "Saved." on its word; it may have saved, and RYFT is asked what it holds.
                 fail(write, message: SettingsWriteFailure.noAnswer.saveMessage, details: nil)
-                return await reread(write, owner: owner, mine: mine, holds: holds)
+                return await reread(write, patch: patch, owner: owner, mine: mine, holds: holds)
             }
+            if write.isBodyDetails { forgetBodyDetails(in: patch) }
             saved(write)
             return true
         } catch where error.isCancellation {
             return false
+        } catch let error as APIError where write.isBodyDetails && patch.setsBodyDetails && error.gate == .consentRequired {
+            guard owns(owner) else { return false }
+            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
+            writing = nil
+            return true
         } catch let e as APIError where e.isFieldError {
             guard owns(owner) else { return false }
             writing = nil
@@ -1464,7 +1624,7 @@ final class BodySettingsEditor {
             let failure = BodySettingsFailure(save: error)
             fail(write, message: failure.message, details: failure.details)
             guard failure.kind.rereads else { return false }
-            return await reread(write, owner: owner, mine: mine, holds: holds)
+            return await reread(write, patch: patch, owner: owner, mine: mine, holds: holds)
         }
     }
 
@@ -1484,8 +1644,8 @@ final class BodySettingsEditor {
     /// `GET /v1/me`, asked now: the page shows what RYFT holds. Holding the change, the words become "Saved.". Offline the
     /// question would wait for the network, and when it fails it has no answer: the cached user is marked instead, so the next
     /// refresh asks (`Repository.userMayDiffer`). Either way a later read of the user that holds it settles it.
-    private func reread(_ write: Write, owner: Owner, mine: Int, holds: @escaping (User) -> Bool) async -> Bool {
-        unsettled = Unsettled(write: write, owner: owner, mine: mine, holds: holds)
+    private func reread(_ write: Write, patch: UserPatch, owner: Owner, mine: Int, holds: @escaping (User) -> Bool) async -> Bool {
+        unsettled = Unsettled(write: write, patch: patch, owner: owner, mine: mine, holds: holds)
         if userWatch == nil {
             userWatch = ObservationWatch(read: { [weak self] in _ = self?.state.user }, changed: { [weak self] in self?.settle() })
         }
@@ -1507,6 +1667,7 @@ final class BodySettingsEditor {
     /// A change that may have saved, and what says it did: the account holding it.
     private struct Unsettled {
         let write: Write
+        let patch: UserPatch
         let owner: Owner
         let mine: Int
         let holds: (User) -> Bool
@@ -1524,13 +1685,16 @@ final class BodySettingsEditor {
         guard let user, change.holds(user) else { return false }
         unsettled = nil
         clearSaveWords(for: change.write)
+        if change.write.isBodyDetails { forgetBodyDetails(in: change.patch) }
         saved(change.write)
         return true
     }
 
     private func clearSaveWords(for write: Write) {
         savedWrite = nil
-        if case .birthYear = write {
+        if write.isBodyDetails {
+            bodyDetailsFailure = nil
+        } else if case .birthYear = write {
             birthYearError = nil
             birthYearErrorDetails = nil
         } else {
@@ -1542,6 +1706,7 @@ final class BodySettingsEditor {
     }
 
     private func saved(_ write: Write) {
+        if (write == .sex || write == .sexAndWeight), user?.sex != nil { didSetSex?() }
         savedWrite = write
         rescoreStatus = nil
         rescoreDetails = nil
@@ -1550,7 +1715,9 @@ final class BodySettingsEditor {
     }
 
     private func fail(_ write: Write, message: String, details: String?) {
-        if case .birthYear = write {
+        if write.isBodyDetails {
+            bodyDetailsFailure = message
+        } else if case .birthYear = write {
             birthYearError = message
             birthYearErrorDetails = details
         } else {

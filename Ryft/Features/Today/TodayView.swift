@@ -30,6 +30,7 @@ struct TodayView: View {
     /// The error card's scroll target (the status line's "Couldn't load today · Details").
     static let issueCardID = "today.refreshIssue"
     @State private var showsJournal = false
+    @State private var showsBodyDetails = false
     @State private var checkinSheet: CheckinSheetModel?
     @State private var recoveryClockChanges = 0
     @State private var nutritionOpening: NutritionOpening?
@@ -171,6 +172,10 @@ struct TodayView: View {
                     if was, !now { landed += 1 }
                 }
                 .sensoryFeedback(.success, trigger: landed)
+                .sheet(isPresented: $showsBodyDetails, onDismiss: { screens.onboarding.isPresentingBodyDetails = false }) {
+                    BodyDetailsSheet(model: screens.onboarding).presentedRoot()
+                }
+                .onChange(of: AccountBinding(env)) { _, _ in showsBodyDetails = false }
                 .sheet(isPresented: $showsJournal) {
                     JournalSheet(model: JournalSheetModel(store: screens.journal, day: journalDay)).presentedRoot()
                 }
@@ -525,6 +530,17 @@ struct TodayView: View {
                 }
                 .transition(.opacity)
             }
+            if screens.onboarding.showsBodyDetailsPrompt {
+                BodyDetailsPromptCard {
+                    screens.onboarding.isPresentingBodyDetails = true
+                    showsBodyDetails = true
+                } dismiss: {
+                    withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) {
+                        screens.onboarding.dismissBodyDetailsPrompt()
+                    }
+                }
+            }
+            if let message = screens.onboarding.todayBodyDetailsMessage { BodyDetailsNotice(message: message) }
             if screens.myDay.isEnabled { MyDayCard(model: screens.myDay) }
             if showsNutritionEntry { nutritionCard }
             if day.showsTiles {

@@ -630,7 +630,7 @@ struct RootView: View {
 
     /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
     private var onboardingSheetStep: OnboardingCoordinator.Step? {
-        guard !screens.recoveryCheckin.isPresentingSheet,
+        guard !onboarding.isPresentingBodyDetails, !screens.recoveryCheckin.isPresentingSheet,
               !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
         return onboarding.sheetStep
     }

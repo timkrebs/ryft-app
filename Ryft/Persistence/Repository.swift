@@ -790,7 +790,7 @@ final class Repository {
 
     /// The change for `change` is current: the same account, Demo data switch position and store contents. Demo data
     /// switched on and off again while the request was out passes (the same account's store, its epoch unchanged).
-    private func isCurrent(_ change: UserChange) -> Bool {
+    func isCurrent(_ change: UserChange) -> Bool {
         let s = store
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
@@ -810,6 +810,9 @@ final class Repository {
             Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
             return .dropped
         }
+        // An answer with the key `goal` proves the server has the body fields; one without keeps what the last GET said.
+        var user = user
+        user.servesBodyFields = user.servesBodyFields || self.user()?.servesBodyFields == true
         noteUserChange()
         userOutdated.remove(change.store)
         writtenThroughUser = (change.store, user)

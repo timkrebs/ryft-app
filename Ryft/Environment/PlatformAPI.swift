@@ -647,7 +647,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         let base = lock.withLock { patchedUser }
         let user: User
         if let mock = screens as? MockDataSource {
-            user = try await mock.patchMe(p, on: base ?? MockData.user)
+            user = try await mock.patchMe(p, on: base ?? MockData.user, now: now())
         } else {
             user = try await screens.patchMe(p)
         }

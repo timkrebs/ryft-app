@@ -1,4 +1,10 @@
-# Status — 2026-11-27
+# Status — 2026-11-30
+
+## 2026-11-30 · Sex and weight
+
+- Implemented in About you, Profile and the once-per-account Today card. Availability follows the account response.
+- Added Swift Testing coverage and dark previews. Local checks covered Swift syntax and the string catalogs.
+- Open for the lead: build, run tests, review previews and verify the Apple Health prefill on a device.
 
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 

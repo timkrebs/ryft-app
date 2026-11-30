@@ -168,6 +168,8 @@ final class OnboardingCoordinator {
     private var aboutYouDone = false
     /// The birth year is saved; "about you" shows the estimate until Continue.
     private(set) var aboutYouSaved = false
+    /// The birth year may already be stored while the second patch is still out.
+    private var savingAboutYou = false
     private var hintSeen = false
     /// "What do you wear?" answered or skipped, and the setup screen after Apple Health left (per account).
     private(set) var wearAsked = false
@@ -176,6 +178,10 @@ final class OnboardingCoordinator {
     /// This account reached the tabs on this phone once (`reachedTabs()`); per account, so
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
+    private var bodyDetailsPromptDone = false
+    private var showsBodyDetailsNotice = false
+    @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
+    var isPresentingBodyDetails = false
 
     init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil,
          startSync: @escaping @MainActor () async -> Void) {
@@ -184,6 +190,16 @@ final class OnboardingCoordinator {
         self.startSync = startSync
         bodySettings = BodySettingsEditor(state: state)
         self.devices = devices ?? TrackerSelectionStore(env: state.env)
+        bodySettings.offerBodyDetailsConsent = { [weak self] in self?.show(.consent) }
+        bodySettings.didSetSex = { [weak self] in self?.dismissBodyDetailsPrompt() }
+        bodyDetailsWatch = ObservationWatch(read: { [weak self] in
+            _ = self?.user?.sex
+            _ = self?.account
+        }, changed: { [weak self] in self?.recordBodyDetailsAnswer() })
+        state.forgetsAccountState { [weak self] in
+            self?.showsBodyDetailsNotice = false
+            self?.isPresentingBodyDetails = false
+        }
         // The platform's consent gate, wherever it's reported (a 403, X-RYFT-Gate, GET /v1/me/sync), is kept for the
         // account; its end too (ADR 0008).
         state.env.consent.listen(to: apiStatus)
@@ -215,7 +231,7 @@ final class OnboardingCoordinator {
                      agreedVersion: consent.unsettledAgreement, policyVersion: consent.latestPolicyVersion,
                      serverGate: serverGate,
                      reported: reported, birthYear: u?.birthYear, aboutYouDone: aboutYouDone,
-                     aboutYouSaved: aboutYouSaved, wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
+                     aboutYouSaved: aboutYouSaved || savingAboutYou, wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
                      demo: env.isDemo, inviteBlocked: apiStatus.inviteBlocked || refusals.contains(.inviteRequired),
                      policyFresh: consent.isPolicyFresh(at: env.clock.now()), recordReadable: consent.isRecordReadable,
                      withdrawing: withdrawalHolds)
@@ -241,7 +257,11 @@ final class OnboardingCoordinator {
 
     var missing: [Step] {
         guard !env.isDemo, env.auth.isSignedIn else { return [] }
-        return Self.missing(facts)
+        var steps = Self.missing(facts)
+        if bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
+            steps.insert(.consent, at: steps.first == .invite ? 1 : 0)
+        }
+        return steps
     }
 
     /// The account's first run on this phone: it hasn't reached the tabs yet.
@@ -255,11 +275,58 @@ final class OnboardingCoordinator {
         env.analytics.track(.onboardingStep(.done))
     }
 
+    var showsBodyDetailsPrompt: Bool {
+        guard let account = env.auth.accountID, account == self.account else { return false }
+        return !env.isDemo && !isFirstRun && user?.servesBodyFields == true && user?.sex == nil && !bodyDetailsPromptDone
+    }
+
+    var aboutYouBodyDetailsMessage: String? {
+        aboutYouSaved && showsBodyDetailsNotice ? bodySettings.bodyDetailsMessage : nil
+    }
+
+    var todayBodyDetailsMessage: String? {
+        !aboutYouSaved && showsBodyDetailsNotice ? bodySettings.bodyDetailsMessage : nil
+    }
+
+    func bodyDetailsPrefillWeight() async -> Double? {
+        guard user?.servesBodyFields == true else { return nil }
+        if let weight = bodySettings.weightKg { return weight }
+        guard !env.isDemo else { return nil }
+        let sent = flight
+        let weight = await env.health.latestBodyMassKg()
+        guard sent == flight else { return nil }
+        return bodySettings.weightKg ?? weight
+    }
+
+    func dismissBodyDetailsPrompt() {
+        guard !env.isDemo, let account = env.auth.accountID, account == self.account else { return }
+        bodyDetailsPromptDone = true
+        defaults.set(true, forKey: Self.key("bodyDetailsPromptDone", account))
+    }
+
+    private func recordBodyDetailsAnswer() {
+        if user?.sex != nil { dismissBodyDetailsPrompt() }
+    }
+
+    func saveBodyDetailsPrompt(sex: Sex?, weightKg: Double?) async -> Bool {
+        let sent = flight
+        guard showsBodyDetailsPrompt else { return false }
+        let saved = await bodySettings.saveBodyDetails(UserPatch(sex: sex.map { .some($0) },
+                                                                 weightKg: weightKg.map { .some($0) }))
+        guard sent == flight, saved else { return false }
+        dismissBodyDetailsPrompt()
+        showsBodyDetailsNotice = true
+        return true
+    }
+
     /// The first run waits for the platform's answer before showing anything (no flash of tabs).
     var holdsFirstRun: Bool { isFirstRun && phase != .ready && !env.isDemo && env.auth.isSignedIn }
 
-    /// The gate still waiting, deferred or not: Today's "Action needed" line.
-    var pendingGate: Step? { missing.first { $0.isGate } }
+    /// The sync gate still waiting, deferred or not: Today's "Action needed" line.
+    var pendingGate: Step? {
+        guard !env.isDemo, env.auth.isSignedIn else { return nil }
+        return Self.missing(facts).first { $0.isGate }
+    }
 
     /// Full screen, before the tabs (first run only).
     var flowStep: Step? {
@@ -364,6 +431,7 @@ final class OnboardingCoordinator {
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou() {
         clearError()
+        if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
         aboutYouDone = true
         defaults.set(true, forKey: key("aboutYouDone"))
@@ -561,6 +629,7 @@ final class OnboardingCoordinator {
         // round 3, S-2). Never from no account: the launch's first check keeps the launch account's.
         if let old = self.account, old != account { consent.endUnresolvedWithdrawal(of: old) }
         if self.account != nil {
+            if self.account != account { bodySettings.forgetAccount() }
             apiStatus.resetGates()
             turn += 1
             isWorking = false
@@ -577,9 +646,13 @@ final class OnboardingCoordinator {
         clearError()
         phase = .idle
         aboutYouSaved = false
+        savingAboutYou = false
         readPolicyVersion = nil
         policyRead = .idle
         firstRunDone = account.map { defaults.bool(forKey: Self.key("firstRunDone", $0)) } ?? false
+        bodyDetailsPromptDone = account.map { defaults.bool(forKey: Self.key("bodyDetailsPromptDone", $0)) } ?? false
+        showsBodyDetailsNotice = false
+        isPresentingBodyDetails = false
         aboutYouDone = account.map { defaults.bool(forKey: Self.key("aboutYouDone", $0)) } ?? false
         hintSeen = account.map { defaults.bool(forKey: Self.key("hintSeen", $0)) } ?? false
         wearAsked = account.map { defaults.bool(forKey: Self.key("wearAsked", $0)) } ?? false
@@ -790,18 +863,33 @@ final class OnboardingCoordinator {
         if timer.isSaved { timer.save(in: env) }
     }
 
-    /// `PATCH /v1/me {birth_year}`: the platform answers with its max-HR estimate, which
-    /// the step shows before `finishAboutYou()`.
+    /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
     @discardableResult
-    func saveAboutYou(birthYear: Int) async -> Bool {
-        await perform { sent in
-            // Stored only for the account it was asked for (a sign-out while it's out drops it).
-            let change = self.state.repository.userChange()
-            let patched = try await self.api.patchMe(UserPatch(birthYear: birthYear))
-            try self.answered(sent)
-            await self.state.repository.store(user: patched, asOf: change).committed()
-            try self.answered(sent)
-            self.aboutYouSaved = true
+    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil) async -> Bool {
+        let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
+        let patch = UserPatch(sex: sex.map { .some($0) }, weightKg: validWeight.map { .some($0) })
+        let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
+        guard birthYear != nil || hasBodyDetails else { return false }
+        return await perform { sent in
+            self.savingAboutYou = true
+            defer { if sent == self.flight { self.savingAboutYou = false } }
+            if let birthYear {
+                let change = self.state.repository.userChange()
+                let patched = try await self.api.patchMe(UserPatch(birthYear: birthYear))
+                try self.answered(sent)
+                await self.state.repository.store(user: patched, asOf: change).committed()
+                try self.answered(sent)
+            }
+            if hasBodyDetails {
+                _ = await self.bodySettings.saveBodyDetails(patch)
+                try self.answered(sent)
+                self.showsBodyDetailsNotice = true
+            }
+            if birthYear != nil {
+                self.aboutYouSaved = true
+            } else {
+                self.finishAboutYou()
+            }
         } message: { error in
             (error as? APIError)?.isFieldError == true
                 ? String(localized: "Choose a year between 1920 and \(Self.latestBirthYear(now: self.env.clock.now())).")

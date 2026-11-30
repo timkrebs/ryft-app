@@ -78,6 +78,9 @@ struct ProfilePageCard: View {
                     InlineMessage(message: error, systemImage: "exclamationmark.circle", details: editor.errorDetails)
                         .accessibilityIdentifier("profile.bodySettingsError")
                 }
+                if editor.servesBodyFields, let message = editor.bodyDetailsMessage {
+                    BodyDetailsNotice(message: message)
+                }
                 // A rescore started from an editor page reports here too, as About you's footer did before P1.
                 RescoreStatus(editor: editor)
                 GroupFooter(Text("Changing a setting doesn't rescore past days on its own."))
@@ -166,8 +169,11 @@ struct ProfilePageCard: View {
 // MARK: - previews (dark; default and AX3)
 
 #if DEBUG
+#Preview("Body and baselines · set") { ProfilePreview.page(.bodyDetailsSet, route: .body) }
+#Preview("Body and baselines · not set") { ProfilePreview.page(.bodyDetailsUnset, route: .body) }
+#Preview("Weight editor") { ProfilePreview.page(.bodyDetailsSet, route: .weight) }
 #Preview("Body and baselines") { ProfilePreview.page(.signedIn, route: .body) }
-#Preview("Body and baselines · AX3") { ProfilePreview.page(.signedIn, route: .body, ax3: true) }
+#Preview("Body and baselines · AX3") { ProfilePreview.page(.bodyDetailsSet, route: .body, ax3: true) }
 #Preview("Account") { ProfilePreview.page(.signedIn, route: .account) }
 #Preview("Account · AX3") { ProfilePreview.page(.signedIn, route: .account, ax3: true) }
 #Preview("Account · signed out") { ProfilePreview.page(.signedOutDemo, route: .account) }

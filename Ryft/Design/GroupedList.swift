@@ -417,8 +417,19 @@ struct GroupedRow: View {
                         titleColor: kind == .destructive ? Theme.alert : Theme.textPrimary)
     }
 
+    /// What VoiceOver reads for the value when the screen shows an abbreviated unit ("78.2 kilograms" for "78.2 kg");
+    /// `nil` keeps the shown value.
+    func spokenValue(_ value: Text?) -> GroupedRow {
+        var row = self
+        row.spokenValueOverride = value
+        return row
+    }
+
+    private var spokenValueOverride: Text?
+
     /// The value and the detail, in that order, as VoiceOver reads them after the title.
     private var spokenValue: Text {
+        if let spokenValueOverride { return spokenValueOverride }
         switch (valueText, detail) {
         case let (value?, detail?): return value + Text(verbatim: ", ") + detail
         case let (value?, nil): return value

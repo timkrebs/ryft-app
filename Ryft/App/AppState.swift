@@ -624,7 +624,20 @@ final class AppState {
     /// sends it from a task of its own (`BodySettingsEditor`) sends it for that moment's account and platform, not the
     /// task's first turn's (the Demo data switch can come in between).
     func patchUser(_ patch: UserPatch, begun change: Repository.UserChange, via source: PlatformAPI) async throws -> Bool {
-        let patched = try await source.patchMe(patch)
+        guard repository.isCurrent(change) else { throw CancellationError() }
+        var patch = patch
+        if user?.servesBodyFields != true, patch.goal != nil || patch.carriesBodyDetails {
+            patch.goal = nil
+            patch.sex = nil
+            patch.weightKg = nil
+            guard !patch.isEmpty else { return false }
+        }
+        let patched: User
+        if patch.carriesBodyDetails, !isDemo {
+            patched = try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
+        } else {
+            patched = try await source.patchMe(patch)
+        }
         return !(await repository.store(user: patched, asOf: change).committed()).dropped
     }
 

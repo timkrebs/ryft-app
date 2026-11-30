@@ -31,7 +31,9 @@ enum MockData {
                                                 kinds: [.energy, .hr, .hrv, .resp, .sleep, .spo2, .workout],
                                                 lastSeen: .now.addingTimeInterval(-1_800)),
                                      UserSource(name: "Alex's iPhone", bundleId: "com.apple.health.3F0A",
-                                                kinds: [.steps], lastSeen: .now.addingTimeInterval(-600))])
+                                                kinds: [.steps], lastSeen: .now.addingTimeInterval(-600))],
+                           weightKg: 78.2, weightSource: .healthkit,
+                           weightMeasuredAt: .now.addingTimeInterval(-3_600), servesBodyFields: true)
 
     /// Oldest first; the last element is today: the day the process first read the mock.
     static let history: [DailyScore] = nights.map(\.score)
@@ -540,7 +542,7 @@ struct MockDataSource: RyftDataSource {
     }
 
     /// `p` applied on top of `u` (the mock platform keeps the user between patches).
-    func patchMe(_ p: UserPatch, on u: User) async throws -> User {
+    func patchMe(_ p: UserPatch, on u: User, now: Date = .now) async throws -> User {
         if p.sleepBaseMin != nil, p.sleepBaseManual == false { throw APIError.http(422, "conflicting baseline") }
         if p.maxHr != nil, p.maxHrManual == false { throw APIError.http(422, "conflicting max HR") }
         if let y = p.birthYear, !OnboardingCoordinator.birthYears(now: .now).contains(y) {
@@ -568,11 +570,28 @@ struct MockDataSource: RyftDataSource {
             maxHr = 190
             hrSource = .default
         }
+        var weight = u.weightKg
+        var weightSource = u.weightSource
+        var weighedAt = u.weightMeasuredAt
+        if let edit = p.weightKg {
+            if let edit {
+                guard (25...350).contains(edit) else { throw APIError.http(422, "weight_kg out of range") }
+                weight = (edit * 10).rounded() / 10
+                weightSource = .manual
+                weighedAt = now
+            } else if weightSource == .manual {
+                weight = MockData.user.weightKg
+                weightSource = MockData.user.weightSource
+                weighedAt = MockData.user.weightMeasuredAt
+            }
+        }
         return User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: p.tz ?? u.tz,
                     maxHr: maxHr, sleepBaseMin: base, sleepBaseSource: source,
                     sleepBaseLearnedMin: u.sleepBaseLearnedMin, sleepBaseLearnedAt: u.sleepBaseLearnedAt,
-                    notifications: u.notifications, consent: u.consent, birthYear: birthYear,
-                    maxHrSource: hrSource, sources: u.sources)
+                    notifications: u.notifications, betaAccess: u.betaAccess, consent: u.consent, birthYear: birthYear,
+                    maxHrSource: hrSource, sources: u.sources, accountHint: u.accountHint,
+                    goal: p.goal ?? u.goal, sex: p.sex ?? u.sex, weightKg: weight, weightSource: weightSource,
+                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields)
     }
 
     func days(from: Date, to: Date) async throws -> [DailyScore] {
