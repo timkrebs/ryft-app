@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RFT-142 · RYFT Age, locked</title>
+<!-- Draft for docs/work/rft-142/ui.md. Nocturne tokens; the system font stands in for Satoshi. Hierarchy and copy, not pixels. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050606;color:#F2F1EC;font:15px/1.35 -apple-system,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif;padding:28px;-webkit-font-smoothing:antialiased}
+.board{display:flex;gap:28px;align-items:flex-start}
+.col{width:390px;flex:none}
+.lab{font:600 11px ui-monospace,Menlo,monospace;color:#8a8f8c;margin:0 0 10px 4px;line-height:1.45;min-height:32px}
+.phone{width:390px;background:#0A0C0B;border-radius:28px;padding:0 20px 28px;border:1px solid #1d211f;overflow:hidden}
+.num{font-variant-numeric:tabular-nums}
+.hdr{display:flex;align-items:center;justify-content:space-between;height:64px}
+.hdr .t{font-weight:500;font-size:17px}
+.cb{width:40px;height:40px;border-radius:50%;background:#121514;display:flex;align-items:center;justify-content:center;color:#F2F1EC;font-size:17px}
+.gl{font-size:13px;color:rgba(242,241,236,0.62)}
+.sec{font-size:13px;color:rgba(242,241,236,0.62);margin:28px 0 10px}
+.card{background:#121514;border-radius:22px}
+.cap{font-size:12px;color:rgba(242,241,236,0.62)}
+.ter{color:rgba(242,241,236,0.48)}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid rgba(242,241,236,0.12);border-radius:11px;font-size:11px;color:rgba(242,241,236,0.48);white-space:nowrap}
+.irow{display:flex;gap:12px;padding:14px 16px}
+.irow + .irow{border-top:1px solid rgba(242,241,236,0.08)}
+.irow .c{flex:1;min-width:0}
+.irow .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+.irow .val{font-size:12px;color:rgba(242,241,236,0.62);margin-top:1px}
+.cl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:rgba(242,241,236,0.62);align-items:center}
+.cl span.i{display:inline-flex;align-items:baseline;gap:6px;line-height:1.4}
+.cl span.i > span:first-child{position:relative;top:-1px;align-self:center}
+.cl span.i.long{align-items:flex-start}
+.cl span.i.long > span:first-child{top:6px;align-self:flex-start}
+.link{color:#F2F1EC;text-decoration:underline;text-decoration-color:rgba(242,241,236,0.4);text-underline-offset:3px}
+.pill{height:52px;border-radius:26px;background:#F2F1EC;color:#0A0C0B;font-weight:500;font-size:16px;display:flex;align-items:center;justify-content:center}
+.pill.o{background:none;color:#F2F1EC;border:1.5px solid rgba(242,241,236,0.3)}
+.lrow{display:flex;justify-content:space-between;align-items:center;min-height:46px;padding:10px 16px;font-size:15px}
+.lrow + .lrow{border-top:1px solid rgba(242,241,236,0.08)}
+.ax .gl,.ax .sec,.ax .cap,.ax .cl,.ax .irow .val{font-size:21px;line-height:1.3}
+.ax .irow .top{display:block;font-size:26px;line-height:1.25}
+.ax .badge{font-size:19px;height:auto;padding:4px 12px;border-radius:18px}
+.ax .cl{flex-direction:column;align-items:flex-start;gap:8px}
+.ax .hdr .t{font-size:26px}
+</style></head>
+<body><div class="board">
+<div class="col"><div class="lab">06a · locked: short history<br>progress, never a placeholder number</div><div class="phone "><div class="hdr"><div class="cb">&#8249;</div><div class="t">RYFT Age</div><div class="cb" style="font:500 15px Georgia,serif">i</div></div><div class="gl" style="margin-top:8px">RYFT Age</div><div style="font-weight:300;font-size:26px;line-height:1.2;margin-top:10px">Starts after two weeks</div><div style="font-size:15px;color:rgba(242,241,236,0.62);margin-top:10px;line-height:1.45">RYFT Age needs two weeks with at least two complete days each. A complete day has steps and a night of sleep.</div><div class="card" style="margin-top:20px"><div class="lrow"><span>Weeks</span><span style="display:inline-flex;gap:12px;align-items:center" class="num"><span style="display:inline-flex;gap:5px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#F2F1EC"></span><span style="width:8px;height:8px;border-radius:50%;border:1px solid rgba(242,241,236,0.5)"></span></span><span style="color:rgba(242,241,236,0.62)">1 of 2</span></span></div><div class="lrow"><span>This week</span><span style="display:inline-flex;gap:12px;align-items:center" class="num"><span style="display:inline-flex;gap:5px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#F2F1EC"></span><span style="width:8px;height:8px;border-radius:50%;border:1px solid rgba(242,241,236,0.5)"></span></span><span style="color:rgba(242,241,236,0.62)">1 of 2 complete days</span></span></div></div><div class="sec">What you will see</div><div style="font-size:15px;line-height:1.45">Your calendar age, plus or minus the years your steps, sleep, resting heart rate and zone minutes are worth. Each year traces to one input you can see and change.</div><div class="card" style="margin-top:28px"><div class="lrow"><span>How this is calculated</span><span style="color:rgba(242,241,236,0.48)">&#8250;</span></div></div><div class="cap" style="margin:12px 4px 0;line-height:1.5">A comparison of your habits and fitness with what is typical for your age, from a published formula. Not a medical assessment.</div><div class="cap ter num" style="margin:6px 4px 0">Model v1, published parameters</div></div></div>
+<div class="col"><div class="lab">06b · locked: no birth year<br>one action</div><div class="phone "><div class="hdr"><div class="cb">&#8249;</div><div class="t">RYFT Age</div><div class="cb" style="font:500 15px Georgia,serif">i</div></div><div class="gl" style="margin-top:8px">RYFT Age</div><div style="font-weight:300;font-size:26px;line-height:1.2;margin-top:10px">Add your birth year</div><div style="font-size:15px;color:rgba(242,241,236,0.62);margin-top:10px;line-height:1.45">RYFT Age starts from your calendar age, so it needs the year you were born.</div><div class="pill" style="margin-top:20px">Add birth year</div><div class="cap ter" style="margin:10px 4px 0;text-align:center">Opens Profile → You</div><div class="sec">What you will see</div><div style="font-size:15px;line-height:1.45">Your calendar age, plus or minus the years your steps, sleep, resting heart rate and zone minutes are worth. Each year traces to one input you can see and change.</div><div class="card" style="margin-top:28px"><div class="lrow"><span>How this is calculated</span><span style="color:rgba(242,241,236,0.48)">&#8250;</span></div></div><div class="cap" style="margin:12px 4px 0;line-height:1.5">A comparison of your habits and fitness with what is typical for your age, from a published formula. Not a medical assessment.</div><div class="cap ter num" style="margin:6px 4px 0">Model v1, published parameters</div></div></div>
+</div></body></html>

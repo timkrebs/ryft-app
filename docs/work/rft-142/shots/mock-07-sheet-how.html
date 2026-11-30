@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>RFT-142 · How this is calculated</title>
+<!-- Draft for docs/work/rft-142/ui.md. Nocturne tokens; the system font stands in for Satoshi. Hierarchy and copy, not pixels. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050606;color:#F2F1EC;font:15px/1.35 -apple-system,'SF Pro Text','Helvetica Neue',Helvetica,Arial,sans-serif;padding:28px;-webkit-font-smoothing:antialiased}
+.board{display:flex;gap:28px;align-items:flex-start}
+.col{width:390px;flex:none}
+.lab{font:600 11px ui-monospace,Menlo,monospace;color:#8a8f8c;margin:0 0 10px 4px;line-height:1.45;min-height:32px}
+.phone{width:390px;background:#0A0C0B;border-radius:28px;padding:0 20px 28px;border:1px solid #1d211f;overflow:hidden}
+.num{font-variant-numeric:tabular-nums}
+.hdr{display:flex;align-items:center;justify-content:space-between;height:64px}
+.hdr .t{font-weight:500;font-size:17px}
+.cb{width:40px;height:40px;border-radius:50%;background:#121514;display:flex;align-items:center;justify-content:center;color:#F2F1EC;font-size:17px}
+.gl{font-size:13px;color:rgba(242,241,236,0.62)}
+.sec{font-size:13px;color:rgba(242,241,236,0.62);margin:28px 0 10px}
+.card{background:#121514;border-radius:22px}
+.cap{font-size:12px;color:rgba(242,241,236,0.62)}
+.ter{color:rgba(242,241,236,0.48)}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border:1px solid rgba(242,241,236,0.12);border-radius:11px;font-size:11px;color:rgba(242,241,236,0.48);white-space:nowrap}
+.irow{display:flex;gap:12px;padding:14px 16px}
+.irow + .irow{border-top:1px solid rgba(242,241,236,0.08)}
+.irow .c{flex:1;min-width:0}
+.irow .top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:15px}
+.irow .val{font-size:12px;color:rgba(242,241,236,0.62);margin-top:1px}
+.cl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:rgba(242,241,236,0.62);align-items:center}
+.cl span.i{display:inline-flex;align-items:baseline;gap:6px;line-height:1.4}
+.cl span.i > span:first-child{position:relative;top:-1px;align-self:center}
+.cl span.i.long{align-items:flex-start}
+.cl span.i.long > span:first-child{top:6px;align-self:flex-start}
+.link{color:#F2F1EC;text-decoration:underline;text-decoration-color:rgba(242,241,236,0.4);text-underline-offset:3px}
+.pill{height:52px;border-radius:26px;background:#F2F1EC;color:#0A0C0B;font-weight:500;font-size:16px;display:flex;align-items:center;justify-content:center}
+.pill.o{background:none;color:#F2F1EC;border:1.5px solid rgba(242,241,236,0.3)}
+.lrow{display:flex;justify-content:space-between;align-items:center;min-height:46px;padding:10px 16px;font-size:15px}
+.lrow + .lrow{border-top:1px solid rgba(242,241,236,0.08)}
+.ax .gl,.ax .sec,.ax .cap,.ax .cl,.ax .irow .val{font-size:21px;line-height:1.3}
+.ax .irow .top{display:block;font-size:26px;line-height:1.25}
+.ax .badge{font-size:19px;height:auto;padding:4px 12px;border-radius:18px}
+.ax .cl{flex-direction:column;align-items:flex-start;gap:8px}
+.ax .hdr .t{font-size:26px}
+</style></head>
+<body><div class="board">
+<div class="col"><div class="lab">07 · sheet “How this is calculated” (large detent)<br>formula in words, sources, what it is not, model</div><div class="phone "><div style="display:flex;justify-content:center;padding-top:8px"><span style="width:36px;height:5px;border-radius:3px;background:rgba(242,241,236,0.22)"></span></div><div class="hdr" style="height:60px"><div style="width:40px"></div><div class="t">How this is calculated</div><div class="cb" style="font-size:15px">&#10005;</div></div><div style="font-size:13px;color:rgba(242,241,236,0.62);margin:24px 0 8px">The formula in words</div><div style="font-size:15px;line-height:1.5">RYFT Age starts at your calendar age. Each input adds or takes away years, depending on how your last 90 days compare with what is typical. The years add up to the difference you see.</div><div style="font-size:13px;color:rgba(242,241,236,0.62);margin:24px 0 8px">Where each number comes from</div><div class="card" style="background:#1a1d1c"><div style="padding:12px 16px;"><div style="font-size:15px">Resting heart rate</div><div class="cap num" style="margin-top:2px;line-height:1.4">No years up to 60 bpm, older above</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Zhang, Shen, Qi · CMAJ 2016</div></div><div style="padding:12px 16px;border-top:1px solid rgba(242,241,236,0.08)"><div style="font-size:15px">Steps</div><div class="cap num" style="margin-top:2px;line-height:1.4">No years at 8,000 a day; counts up to 9,000</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Master et al. · Nature Medicine 2022</div></div><div style="padding:12px 16px;border-top:1px solid rgba(242,241,236,0.08)"><div style="font-size:15px">Sleep</div><div class="cap num" style="margin-top:2px;line-height:1.4">No years between 6 and 9 h a night</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Daghlas et al. · J Am Coll Cardiol 2019</div></div><div style="padding:12px 16px;border-top:1px solid rgba(242,241,236,0.08)"><div style="font-size:15px">Zone minutes</div><div class="cap num" style="margin-top:2px;line-height:1.4">Counts from 115 a week up to 500</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Kany et al. · Circulation 2024; Wei et al. · Eur Heart J 2026</div></div><div style="padding:12px 16px;border-top:1px solid rgba(242,241,236,0.08)"><div style="font-size:15px">Cardio fitness</div><div class="cap num" style="margin-top:2px;line-height:1.4">VO₂max against what is expected for your age, sex and weight</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Mandsager et al. · JAMA Netw Open 2018</div></div><div style="padding:12px 16px;border-top:1px solid rgba(242,241,236,0.08)"><div style="font-size:15px">Sleep regularity</div><div class="cap num" style="margin-top:2px;line-height:1.4">No years while your sleep midpoint varies by 30 min or less</div><div class="cap ter" style="margin-top:2px;line-height:1.4">Huang, Mariani, Redline · J Am Coll Cardiol 2020</div></div></div><div style="font-size:13px;color:rgba(242,241,236,0.62);margin:24px 0 8px">How sure it is</div><div style="font-size:15px;line-height:1.5">The range shows how much your days vary: if your 90 days are drawn again at random, nine in ten results fall inside it. Confidence says how much of the data was measured, how much was estimated and what is missing.</div><div style="font-size:13px;color:rgba(242,241,236,0.62);margin:24px 0 8px">What it is not</div><div style="font-size:15px;line-height:1.5">Not a medical assessment, not a measurement of your body and not a forecast. The studies describe large groups of people. They do not show what one habit does for one person.</div><div style="font-size:13px;color:rgba(242,241,236,0.62);margin:24px 0 8px">The model</div><div style="font-size:15px;line-height:1.5">Model v1, published parameters. The formula is from “Personalized health coaching via coachable health age and counterfactual wearable trajectories” (Lee, Esmaeilpour et al., 2026), a preprint that is not yet peer reviewed. RYFT did not fit or test these numbers on its own users.</div><div style="margin-top:14px"><span class="link" style="font-size:15px">Read the paper</span></div></div></div>
+</div></body></html>

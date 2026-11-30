@@ -3,6 +3,43 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## RYFT Age: what the screen needs from `GET /v1/age` (open, 2026-11-30)
+
+From RFT-142 (`docs/work/rft-142/ui.md`), written before the route's contract is merged, so these are needs of the
+screen, not field names. The platform-lead decides names and shapes; whatever the contract already gives is closed by
+its `API.md` entry. The app computes nothing here (it shows the years and the age it is sent) and receives no display
+text: codes and numbers, the strings are the app's.
+
+1. **RA1: each input as its own object, in one list (P1).** For every input the formula knows: which input it is, the
+   value the formula used (the window's mean, the latest VO₂max, the midpoint's SD) with enough to print it ("10,400 a
+   day", "7.4 h a night"), its signed years, its `quality` and `state`, and where it came from: a device's display name
+   as the app shows it elsewhere, `iphone`, or `checkin`. Cardio fitness also needs the expected VO₂max ("VO₂max 42 ·
+   expected 36.8"). An optional input that is not counted is either absent or present with a reason (RA3); the app
+   needs to tell "no reading" from "no sex or weight".
+2. **RA2: years that sum as shown, and the floor (P1).** The row "Together" must equal the difference at the top with
+   every number at one decimal. Either the server sends the years already rounded so that they sum to the rounded
+   difference, or it says which rule to apply. And when `max(18, …)` cut the age, a flag: then the rows do not sum to
+   the difference and the screen says why.
+3. **RA3: why an input is not counted or limited, as a code (P1).** The sentence under a row depends on the cause ("Wear
+   your watch by day to add your resting heart rate.", "Add your sex and weight to count your VO₂max."). The app must
+   not guess it from which fields are null. Open enum; an unknown code falls back to "Not counted."
+4. **RA4: what lowered the confidence, as codes (P2).** `confidence` alone gives "Confidence medium". The screen says
+   "Confidence medium: sleep is estimated from your check-ins", so it needs the inputs (and `preliminary`) that lowered
+   it, in the order the rule found them. Otherwise the app would rebuild the scoring rule to explain it.
+5. **RA5: the history for "Last 12 weeks" (P2).** The age per point with its date, for 84 days back. One point a day
+   fits the app's `TrendChart` as it is (it breaks its line at missing days); one point a week needs a chart change.
+   Each point's state (preliminary or full) if both can occur in the window. No range per point is drawn.
+6. **RA6: the trend and the options (P1).** The trend: the age over the last 28 days, absent while preliminary (and
+   absent, not zero, whenever it is not computed). The options: at most three, each with a code for what moves, the
+   value it moves to, and the resulting age; a combined option names its parts. Only options that make the age
+   younger. Whether options are sent at low confidence is the scoring-scientist's call; the screen shows what it gets.
+7. **RA7: the states before there is an age (P1).** Locked for short history: valid weeks so far and needed (2 for
+   preliminary, 5 for full), and complete days in the current week against the 2 a valid week needs. Locked for no
+   birth year: its own code. Preliminary: the same week counts. Under 18 or flag off: `404` without a `code`, as the
+   other flagged routes answer, so the app shows nothing and asks nothing more.
+8. **RA8: what the footer prints (P3).** The model version as a string ("v1") and the window's last day ("90 days to
+   30 Nov"); the range's two ends in every state that has an age, low confidence and preliminary included.
+
 ## Recovery check-in: a conditional PUT (open, 2026-11-29)
 
 From #153 (morning check-in), Codex's second review. The app queues a check-in offline and replays it later, after a
