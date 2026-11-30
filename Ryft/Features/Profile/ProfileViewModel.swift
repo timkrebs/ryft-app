@@ -825,6 +825,12 @@ final class SyncDetailsModel {
             comment: "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.")
     }
 
+    /// "Send to my account"'s confirmation: how many go, all of them.
+    var claimConfirmTitle: String {
+        String(localized: "Send \(unownedWorkouts) workouts to your account?",
+               comment: "Sync details → Send to my account → confirmation title. 1: how many workouts, all of them.")
+    }
+
     /// "Send to my account" is offered: an account is signed in and Demo data is off (never to demo's platform).
     var canClaimUnownedWorkouts: Bool { unownedWorkouts > 0 && trainOutbox?.canClaimUnownedSessions == true }
 

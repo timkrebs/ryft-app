@@ -65,7 +65,8 @@ extension UploadAttempt {
 extension UploadAttempt {
     /// Train's own, not the platform's: an older build's workout that nothing on this phone says is the account's or the
     /// demo's (`TrainSyncService.isQuarantined`, RFT-124), so it was sent nowhere. No status and no request ID: no request
-    /// was made. A refusal (`isRefusal`), so it shows as failed, and Retry claims it for the signed-in account. Derived
+    /// was made. A refusal (`isRefusal`), so it shows as failed; Retry leaves it, and only Sync details' confirmed "Send to my
+    /// account" claims it (`TrainSyncService.claimUnownedSessions`). A screen showing it says that, not "Retry". Derived
     /// each time `TrainSyncService.state(of:)` is asked, never stored. `at`: the session's last change.
     static func ownerUnknown(at date: Date) -> UploadAttempt {
         UploadAttempt(at: date, request: .put, status: nil, code: ownerUnknownCode, requestID: nil, kind: .other)

@@ -161,7 +161,11 @@ struct TrainOpOwnerTests {
         }
         #expect(attempt.isOwnerUnknown && attempt.isRefusal && attempt.requestID == nil)
 
+        // Retry doesn't say where it would go, so it claims nothing; only Sync details' confirmed claim does.
         await outbox.retry(sessionID: session.id)
+        #expect(alex.calls == 0 && session.owner == nil && outbox.quarantinedCount == 1)
+
+        await outbox.claimUnownedSessions()
         #expect(alex.order == [.put, .complete] && demo.calls == 0)
         #expect(session.owner == SideSwitch.alex && outbox.quarantinedCount == 0)
         #expect(rig.store.pendingOps().isEmpty && !session.pendingCompletion)

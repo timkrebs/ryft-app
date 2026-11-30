@@ -50,6 +50,9 @@ final class TrainSyncService {
     private var putEdits: [UUID: Int] = [:]
     /// When a refusal happened (`UploadAttempt.at`).
     private let clock: AppClock
+    /// This launch: the account's session list counts as evidence of ownership only when read since
+    /// (`adoptLegacySessions`). Wall time, as the list's `fetchedAt` is.
+    private let launchedAt = Date.now
     /// The latest completion the server answered, for the summary sheet.
     private(set) var lastCompletion: TrainSession?
     /// The last replay's `PUT`s and completions waited at this gate (consent, invite, the policy not known); they
@@ -348,7 +351,10 @@ final class TrainSyncService {
         guard !legacy.isEmpty else { return false }
         var listed = Set<UUID>()
         let account = claimant
-        if accountCache, account != nil {
+        // Read since this launch only: builds before #131 kept the list across the Demo data switch, so an older copy
+        // can be demo's. One read since then, with an account bound, is that account's (the switch clears it).
+        if accountCache, account != nil,
+           let fetched = store.documentFetchedAt(key: TrainLibrary.sessionsKey), fetched >= launchedAt {
             listed = Set((store.document([SessionSummary].self, key: TrainLibrary.sessionsKey) ?? []).map(\.id))
         }
         var adopted = false
@@ -384,7 +390,8 @@ final class TrainSyncService {
     /// queued for any binding (not one in flight) go; then a `PUT` of the session as it is now, and, when a completion was
     /// queued or one is still owed, a completion with the body weight the last one had (else the one on the session).
     /// Never a completion without that `PUT` ahead of it: the old queue may not have carried the final revision. A custom
-    /// exercise it uses whose `POST` is queued only for another binding is queued for `owner` too, ahead.
+    /// exercise it uses with no `POST` queued for `owner` is queued for it, ahead: one queued for another binding, one
+    /// held while the session had no owner (`queueExercise`), or one already there (a resend updates it, API.md).
     private func adopt(_ s: LocalSession, as owner: String) {
         let queue = store.pendingOps()
         let old = queue.filter {
@@ -395,9 +402,8 @@ final class TrainSyncService {
         let bodyweight = lastComplete?.bodyweightKg ?? s.bodyweightKg
         // Read before the deletes: a deleted row's attributes aren't read again.
         let used = Set(s.exercises.map(\.exerciseId))
-        let posts = queue.filter { $0.kind == .exercise && used.contains($0.sessionId) }
-        let missing = Set(posts.map(\.sessionId)).filter { id in
-            !posts.contains { $0.sessionId == id && Self.belongs($0, to: owner) }
+        let missing = used.filter { id in
+            !queue.contains { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         }
         s.owner = owner
         for op in old { store.context.delete(op) }
@@ -519,13 +525,19 @@ final class TrainSyncService {
     ///
     /// `sessionID`: the workout it's made for (the session's add and replace sheets). Its op is that session's owner's,
     /// not the binding's: an account's workout with Demo data switched on mid-workout needs the exercise on the account's
-    /// platform, ahead of its `PUT`. Without one (the plan builder, the import), or for a session with no known owner,
-    /// it's the binding's.
+    /// platform, ahead of its `PUT`. Without one (the plan builder, the import) it's the binding's. For a quarantined
+    /// session (no known owner) it's only cached: its name goes nowhere until the session is adopted or claimed, which
+    /// queues it for the owner (`adopt`).
     @discardableResult
     func queueExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) -> Task<Void, Never>? {
-        let owner = sessionID.flatMap { store.session(id: $0) }.flatMap { self.owner(of: $0) } ?? self.owner()
+        let session = sessionID.flatMap { store.session(id: $0) }
         let id = exercise.id
         store.cache(exercises: [exercise])
+        if let session, self.owner(of: session) == nil {
+            refreshCount()
+            return nil
+        }
+        let owner = session.flatMap { self.owner(of: $0) } ?? self.owner()
         let queued = store.pendingOps().first { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         if let queued {
             queued.lastAttemptData = nil
@@ -592,14 +604,10 @@ final class TrainSyncService {
     /// it's still to be completed, its `complete` with the body weight given at Finish go to the end of the queue,
     /// behind the exercises: what a `404` on `complete` or a refused `PUT` left (and a session an earlier build dropped).
     ///
-    /// A session with no known owner (quarantined) is claimed for the account bound now, as `claimUnownedSessions` does;
-    /// with demo's binding or nobody signed in nothing changes, and it stays quarantined.
+    /// A session with no known owner (quarantined) isn't claimed here: Retry doesn't say where it would go. Only Sync
+    /// details' "Send to my account" claims, after the user confirms (`claimUnownedSessions`).
     func retry(sessionID: UUID) async {
-        guard let s = store.session(id: sessionID) else { return }
-        if owner(of: s) == nil {
-            guard let account = claimant else { return }
-            adopt(s, as: account)
-        }
+        guard let s = store.session(id: sessionID), owner(of: s) != nil else { return }
         let owner = owner(of: s)
         s.lastAttemptData = nil
         let used = Set(s.exercises.map(\.exerciseId))
@@ -1026,13 +1034,16 @@ final class TrainSyncService {
         return belongs(op, to: owner)
     }
 
-    /// A set of `local` that `answer` lacks, or has with an `updated_at` at least a second earlier: the platform's copy is
-    /// older there. A second, because the wire carries whole seconds (`APIClient.jsonEncoder`, `.iso8601`): the answer's
-    /// echo of the set this phone sent is up to a second behind its own copy, and isn't older.
+    /// Within an exercise the answer carries, a set of `local` that the answer lacks, or has with an `updated_at` at least
+    /// a second earlier: the platform's copy is older there. Only those exercises: an answer may leave its exercises out
+    /// (API.md's completion example has none), and that says nothing about them. A second, because the wire carries whole
+    /// seconds (`APIClient.jsonEncoder`, `.iso8601`): the answer's echo of the set this phone sent is up to a second
+    /// behind its own copy, and isn't older.
     static func hasNewerSets(_ local: TrainSession, than answer: TrainSession) -> Bool {
+        let carried = Set(answer.exercises.map(\.id))
         let theirs = Dictionary(answer.exercises.flatMap(\.sets).map { ($0.id, $0.updatedAt) },
                                 uniquingKeysWith: { max($0, $1) })
-        return local.exercises.flatMap(\.sets).contains { set in
+        return local.exercises.filter { carried.contains($0.id) }.flatMap(\.sets).contains { set in
             theirs[set.id].map { set.updatedAt.timeIntervalSince($0) >= 1 } ?? true
         }
     }

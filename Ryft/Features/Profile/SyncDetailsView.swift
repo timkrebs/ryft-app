@@ -12,6 +12,7 @@ struct SyncDetailsView: View {
     @State private var resending = false
     @State private var resyncing = false
     @State private var claiming = false
+    @State private var showClaimConfirm = false
 
     var body: some View {
         SubpageScaffold(Text("Sync details"), navigation: placement.navigation, isSheet: placement.isSheet) {
@@ -121,11 +122,21 @@ struct SyncDetailsView: View {
                 let title = Text("Send to my account",
                                  comment: "Sync details → Workouts: sends the workouts an earlier version kept without an owner to the signed-in account.")
                 GroupedRow.action(title, systemImage: "arrow.up.circle", busy: claiming, identifier: "syncDetails.claimWorkouts") {
-                    claiming = true
-                    Task {
-                        await model.claimUnownedWorkouts()
-                        claiming = false
+                    showClaimConfirm = true
+                }
+                // Every one goes, and some may be Demo data: the user confirms before any is sent.
+                .confirmationDialog(Text(verbatim: model.claimConfirmTitle), isPresented: $showClaimConfirm,
+                                    titleVisibility: .visible) {
+                    Button("Send to my account", role: .destructive) {
+                        claiming = true
+                        Task {
+                            await model.claimUnownedWorkouts()
+                            claiming = false
+                        }
                     }
+                } message: {
+                    Text("Only send them if you logged them yourself. Workouts from Demo data would appear in your history.",
+                         comment: "Sync details → Send to my account → confirmation: why to check before sending.")
                 }
             }
         }
