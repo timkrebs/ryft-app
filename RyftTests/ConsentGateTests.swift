@@ -1310,15 +1310,20 @@ struct ConsentTrainTests {
         let store = TrainStore(inMemory: true)
         let sync = TrainSyncService(store: store, remote: { demo.on ? mock : live },
                                     owner: { demo.on ? TrainSyncService.demoOwner : "A" },
-                                    debounce: .seconds(3_600), monitorsNetwork: false)
+                                    debounce: .seconds(3_600), monitorsNetwork: false, defaults: .isolated())
         sync.gate = { _ in nil }
         return (sync, store)
+    }
+
+    private func startSession(in sync: TrainSyncService) -> LocalSession {
+        let id = UUID()
+        return SessionFactory.empty(id: id, owner: sync.sessionStarting(id), in: sync.store)
     }
 
     @Test func aDemoOpNeverGoesLive() async {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = false
         await sync.flush()
         // Kept (unless demo's switch-off drops it: `demoModeChanged`), never shown as the account's.
@@ -1331,7 +1336,7 @@ struct ConsentTrainTests {
     @Test func anAccountOpNeverGoesToTheMock() async {
         let demo = Switch(false), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = true
         await sync.flush()
         #expect(mock.calls.isEmpty && live.calls.isEmpty && store.pendingOps().count == 1 && sync.pendingCount == 0)
@@ -1355,11 +1360,11 @@ struct ConsentTrainTests {
     @Test func theCountIsTheBindingsAndDemosOpsGoWhenItsOff() async {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store)) // demo's
+        sync.sessionChanged(startSession(in: sync)) // demo's
         demo.on = false
         sync.demoModeChanged(false)
         #expect(sync.pendingCount == 0 && store.pendingOps().isEmpty) // gone: only the mock could take it
-        sync.sessionChanged(SessionFactory.empty(in: store)) // the account's
+        sync.sessionChanged(startSession(in: sync)) // the account's
         demo.on = true
         sync.demoModeChanged(true)
         #expect(sync.pendingCount == 0 && store.pendingOps().count == 1) // waiting, but not demo's to show
@@ -1368,15 +1373,15 @@ struct ConsentTrainTests {
         #expect(sync.pendingCount == 1)
     }
 
-    @Test func aPutIsCoalescedOnlyIntoItsOwnBindings() {
+    @Test func aPutStaysCoalescedWhenTheBindingChanges() {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        let session = SessionFactory.empty(in: store)
+        let session = startSession(in: sync)
         sync.sessionChanged(session)
-        sync.sessionChanged(session) // coalesced: the same binding's
+        sync.sessionChanged(session)
         demo.on = false
         sync.sessionChanged(session)
-        #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner, "A"])
+        #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner])
     }
 
     @Test func aDeleteGoesWhereTheUploadsWent() async {
@@ -1398,9 +1403,9 @@ struct ConsentTrainTests {
     @Test func eachOpRecordsItsOwner() {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = false
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner, "A"])
     }
 }

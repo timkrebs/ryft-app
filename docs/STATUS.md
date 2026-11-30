@@ -1,5 +1,18 @@
 # Status — 2026-11-27
 
+## 2026-11-30 · Train ops carry their session's owner (RFT-124)
+
+- **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),
+  and each of its ops is queued for that owner and sent only through that owner's binding. An account's workout that
+  goes on while Demo data is on keeps its sets and completion queued for the account; they go once Demo data is off,
+  also after a relaunch. A demo workout's ops never go to the account. Sessions from earlier builds resolve through the
+  demo's list, then `uploadedTo`, else the signed-in account. Switching Demo data now also starts Train's replay.
+- **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a
+  relaunch from the file store, legacy owners, the owner set at start) and the Train outbox, consent, demo-exit, wipe,
+  schema-upgrade and side-switch suites.
+- **Open:** a custom exercise created while the other side is in use is queued for that side; a workout of the other
+  owner that uses it is refused until Retry queues it for the workout's owner.
+
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
 - #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
@@ -2024,10 +2037,6 @@ contract points are in `docs/API_REQUESTS.md`.
 
 ## Open
 
-- **Before the External beta: bind Train ops to the session's owner** (P1b review F1; was a P2 review follow-up). An
-  account's workout that goes on while Demo data is on has its later sets and its completion queued for "demo": they go
-  to the demo's platform, the account never gets them, the workout's scores come from the demo, and the completion is
-  lost when the demo ends.
 - **The demo's journal and Train library leak into the account's cache** (P1b Q3, a follow-up;
   `docs/work/2026-11-18-ios17-demo-exit/design.md` §3.3 and §12). `JournalStore` and `TrainLibrary` write the demo
   platform's `journal.*` and `train.*` documents, exercises and plans into the account's store. After the demo the
