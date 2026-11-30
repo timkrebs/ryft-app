@@ -161,13 +161,27 @@ enum QuietWindow {
     }
 
     /// `firstAllowed` for a wall-clock day (year, month, day) and minute: the floating components of the allowed minute.
+    /// A minute the day skips (spring forward, e.g. 02:30 in Europe/Berlin) is the time iOS resolves it to (after the
+    /// gap); that resolved time is checked against quiet hours again and is what the trigger matches, since a calendar
+    /// trigger on a skipped minute never fires (Codex #167 (4)).
     static func firstAllowed(day: DateComponents, minute: Int, quiet: QuietHours?, daytime: ClosedRange<Int>?,
                              calendar: Calendar) -> DateComponents? {
-        guard let (days, m) = firstAllowed(minute: minute, quiet: quiet, daytime: daytime),
-              let start = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)),
-              let moved = calendar.date(byAdding: .day, value: days, to: start) else { return nil }
-        let d = calendar.dateComponents([.year, .month, .day], from: moved)
-        return DateComponents(year: d.year, month: d.month, day: d.day, hour: m / 60, minute: m % 60)
+        var day = day, minute = minute
+        for _ in 0..<3 {
+            guard let (days, m) = firstAllowed(minute: minute, quiet: quiet, daytime: daytime),
+                  let start = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)),
+                  let moved = calendar.date(byAdding: .day, value: days, to: start) else { return nil }
+            let d = calendar.dateComponents([.year, .month, .day], from: moved)
+            let wanted = DateComponents(year: d.year, month: d.month, day: d.day, hour: m / 60, minute: m % 60)
+            guard let at = calendar.date(from: wanted) else { return nil }
+            let resolved = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            guard let hour = resolved.hour, let resolvedMinute = resolved.minute else { return nil }
+            if resolved.day == wanted.day, hour == wanted.hour, resolvedMinute == wanted.minute { return wanted }
+            // Skipped: the time after the gap, through quiet hours and the daytime window once more.
+            day = resolved
+            minute = hour * 60 + resolvedMinute
+        }
+        return nil
     }
 
     /// The first allowed minute at or after `date` in `calendar`'s time zone, as floating components.

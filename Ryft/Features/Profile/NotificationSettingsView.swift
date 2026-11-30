@@ -52,10 +52,7 @@ private struct NotificationSettingsScreen: View {
             .animation(Theme.Motion.respecting(reduceMotion), value: journal.availability)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { pinned }
-        .task {
-            // Whether the journal is live decides the reminder's row: asked here when nothing read it yet this launch.
-            if model.remindersEnabled, journal.availability == .unknown { await journal.load() }
-        }
+        .task(id: model.journalLoadKey(journal)) { await model.loadJournalIfNeeded(journal) }
         .task { await model.load() }
         .onChange(of: model.pagePermission) { previous, current in
             if previous == .denied && current != .denied { model.announcesDenial = false }

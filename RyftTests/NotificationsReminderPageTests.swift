@@ -112,6 +112,110 @@ struct NotificationsReminderPageTests {
         #expect(notifier.authorizationPrompts == 1)
         #expect(state.reminders.journalSettings.current?.on == true)
     }
+
+    // MARK: Codex #167 round 1
+
+    /// (1) The toggle's first pass reads "not asked" while the system alert is up; the grant then schedules the reminder
+    /// without an app active, with `push.enabled` off. (2) It asks for local permission only: no APNs registration.
+    @Test func grantAfterTheTogglesFirstPassSchedulesTheReminder() async throws {
+        let rig = ReminderPageRig(status: .notDetermined, pushEnabled: false)
+        rig.store.set(JournalReminderSettings(on: false, minute: 9 * 60))
+        await rig.model.load()
+        var passedWhileAsking = false
+        rig.notifier.beforeAnswer = {
+            rig.notifier.beforeAnswer = nil
+            await rig.state.reminders.rescheduleNow()
+            passedWhileAsking = true
+        }
+
+        rig.model.setJournalReminder(on: true)
+        try #require(await eventually { passedWhileAsking })
+        #expect(rig.journalRequests.isEmpty)
+        // No app active: only the page's own trigger after the answer. The clock moves until its debounced pass ran.
+        try #require(await eventually {
+            rig.clock.advance(by: ReminderScheduler.debounce)
+            return rig.journalRequests.count == 3
+        })
+        #expect(rig.notifier.authorizationPrompts == 1)
+        #expect(!rig.notifier.registeredForRemote)
+    }
+
+    /// (2) Demo data never prompts, never offers the prompt, and leaves the installation's permission as it is.
+    @Test func demoDataNeverAsksForPermission() async {
+        let notifier = MockNotifier()
+        let state = AppState.preview(flags: [.notificationsReminders: true, .pushEnabled: true], notifier: notifier)
+        #expect(state.isDemo)
+        let model = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: state.env))
+        await model.load()
+        #expect(model.pagePermission == nil)
+
+        model.setJournalReminder(on: false)
+        model.setJournalReminder(on: true)
+        await model.allow()
+        await Task.yield()
+        #expect(notifier.authorizationPrompts == 0)
+        #expect(notifier.status == .notDetermined && !notifier.registeredForRemote)
+    }
+
+    /// (3) The journal load follows the effective flag: a rollout that arrives while the page is open loads it.
+    @Test func lateRolloutLoadsTheJournal() async {
+        let env = AppEnvironment.test(flags: [.notificationsReminders: false])
+        let state = AppState(env: env)
+        let journal = JournalStore(state: state)
+        let model = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: env))
+        let before = model.journalLoadKey(journal)
+        await model.loadJournalIfNeeded(journal)
+        #expect(journal.availability == .unknown)
+
+        (env.flags as? StaticFlags)?.overrides[.notificationsReminders] = true
+        #expect(model.journalLoadKey(journal) != before)
+        await model.loadJournalIfNeeded(journal)
+        #expect(journal.availability != .unknown)
+    }
+}
+
+/// (4) Spring-forward in Europe/Berlin (2027-03-28, 02:00 → 03:00): a skipped minute fires at the time after the gap, and
+/// that time is checked against quiet hours once more.
+@MainActor
+struct ReminderDSTGapTests {
+    let berlin: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt
+        return calendar
+    }()
+    let gapDay = DateComponents(year: 2027, month: 3, day: 28)
+
+    @Test func reminderTimeInTheGapFiresAfterIt() throws {
+        let fire = try #require(QuietWindow.firstAllowed(day: gapDay, minute: 2 * 60 + 30, quiet: nil, daytime: nil,
+                                                         calendar: berlin))
+        #expect(fire == DateComponents(year: 2027, month: 3, day: 28, hour: 3, minute: 30))
+    }
+
+    @Test func gapTimeResolvedIntoQuietHoursMovesToTheirEnd() throws {
+        let quiet = QuietHours(from: "03:00", to: "07:00")
+        let fire = try #require(QuietWindow.firstAllowed(day: gapDay, minute: 2 * 60 + 30, quiet: quiet, daytime: nil,
+                                                         calendar: berlin))
+        #expect(fire == DateComponents(year: 2027, month: 3, day: 28, hour: 7, minute: 0))
+    }
+
+    @Test func quietHoursEndingInTheGapFireAfterIt() throws {
+        let quiet = QuietHours(from: "22:00", to: "02:30")
+        let fire = try #require(QuietWindow.firstAllowed(day: gapDay, minute: 1 * 60, quiet: quiet, daytime: nil,
+                                                         calendar: berlin))
+        #expect(fire == DateComponents(year: 2027, month: 3, day: 28, hour: 3, minute: 30))
+    }
+
+    @Test func journalPlanTriggersMatchARealMinute() throws {
+        let now = try #require(berlin.date(from: DateComponents(year: 2027, month: 3, day: 27, hour: 12)))
+        let wish = JournalReminderPlan.wish(JournalReminderSettings(on: true, minute: 2 * 60 + 15), habits: true,
+                                            answered: { _ in nil }, allowed: true, quiet: nil, account: "a", now: now,
+                                            calendar: berlin)
+        guard case .these(let reminders) = wish else { Issue.record("unknown wish"); return }
+        let gap = try #require(reminders.first { $0.fire.day == 28 })
+        #expect(gap.fire.hour == 3 && gap.fire.minute == 15)
+        let trigger = try #require(gap.request.trigger as? UNCalendarNotificationTrigger)
+        #expect(trigger.dateComponents.hour == 3 && trigger.dateComponents.minute == 15)
+    }
 }
 
 @MainActor
@@ -122,12 +226,13 @@ private final class ReminderPageRig {
     let journal: JournalStore
     let model: NotificationSettingsViewModel
 
-    init() {
+    init(status: UNAuthorizationStatus = .authorized, pushEnabled: Bool = false) {
         let now = Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 22, hour: 8)) ?? .now
         let clock = TestClock(now: now)
         let notifier = MockNotifier()
-        notifier.status = .authorized
-        let env = AppEnvironment.test(clock: clock, notifier: notifier, flags: [.notificationsReminders: true])
+        notifier.status = status
+        let env = AppEnvironment.test(clock: clock, notifier: notifier,
+                                      flags: [.notificationsReminders: true, .pushEnabled: pushEnabled])
         env.persistence.saveDocument(MockJournal.behaviors, key: JournalStore.behaviorsKey, at: now)
         let state = AppState(env: env)
         let journal = JournalStore(state: state)

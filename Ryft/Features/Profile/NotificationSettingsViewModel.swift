@@ -105,6 +105,8 @@ final class NotificationSettingsViewModel {
 
     /// Before the reminders rollout, the server rollout also determines whether permission is shown.
     var pagePermission: Permission? {
+        // Demo data never asks, nor sends to Settings: this installation's permission isn't Demo data's to change.
+        if state.isDemo { return nil }
         if remindersEnabled { return permission }
         switch mode {
         case .rollingOut: return nil
@@ -125,9 +127,14 @@ final class NotificationSettingsViewModel {
         }
     }
 
+    /// "Allow notifications". With `push.enabled` on, the push path (`accept`: APNs behind its own checks); otherwise only
+    /// the local permission the journal reminder needs (Codex #167 (2)). Either way the scheduler reads iOS's answer again
+    /// and plans, without waiting for an app active (Codex #167 (1)). Demo data never asks.
     func allow() async {
+        guard !state.isDemo else { return }
         if remindersEnabled && permission == .notAsked { announcesDenial = true }
-        await push.accept()
+        if isRolledOut { await push.accept() } else { await push.requestPermission() }
+        state.reminders.reschedule(.permission)
         if permission != .denied { announcesDenial = false }
     }
 
@@ -140,7 +147,7 @@ final class NotificationSettingsViewModel {
     func setJournalReminder(on: Bool) {
         guard var settings = journalSettings.current, settings.on != on else { return }
         settings.on = on
-        if journalSettings.set(settings), on, permission == .notAsked {
+        if journalSettings.set(settings), on, !state.isDemo, permission == .notAsked {
             Task { await allow() }
         }
     }
@@ -149,6 +156,23 @@ final class NotificationSettingsViewModel {
         guard var settings = journalSettings.current else { return }
         settings.minute = Self.minutes(date)
         journalSettings.set(settings)
+    }
+
+    /// What the page's journal load follows (`.task(id:)`): the effective reminder flag and whose the journal is.
+    struct JournalLoadKey: Equatable {
+        let reminders: Bool
+        let owner: JournalStore.Owner
+    }
+
+    func journalLoadKey(_ journal: JournalStore) -> JournalLoadKey {
+        JournalLoadKey(reminders: remindersEnabled, owner: journal.owner)
+    }
+
+    /// Whether the journal is live decides the reminder's row: asked when nothing read it yet, also when the flag turns on
+    /// or the journal's owner changes while the page is open (Codex #167 (3)).
+    func loadJournalIfNeeded(_ journal: JournalStore) async {
+        guard remindersEnabled, journal.availability == .unknown else { return }
+        await journal.load()
     }
 
     var journalQuietHoursEnd: Date? {

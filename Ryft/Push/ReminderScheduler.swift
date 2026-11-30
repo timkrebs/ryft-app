@@ -7,7 +7,7 @@ import UserNotifications
 /// what it reads (the authorization again, and Notification Center).
 enum ReminderReason: String, Sendable {
     case appActive, backgroundRefresh, synced, journal, journalSettings, preferences, push, bedtime, account, demo, timeChange
-    case flags, consent
+    case flags, consent, permission
 }
 
 /// What the plans read, from their owners, never a stored copy (design.md §3.1). The settings, flags, push record and
@@ -64,6 +64,8 @@ final class ReminderScheduler {
     private var ledger: [String: LocalReminder]?
     /// iOS's answer, read once per process and on every app active (nil: not read yet).
     private var authorization: UNAuthorizationStatus?
+    /// Bumped whenever `authorization` is forgotten: a read that was out meanwhile may be the old answer, and isn't kept.
+    private var authorizationEpoch = 0
     /// Bedtime's last offer, and whose it was: only that owner's is used.
     private var bedtime: (wish: ReminderWish, owner: AccountBinding)?
     /// Bumped by `forget()`: a pass that began before it adds nothing after it.
@@ -114,9 +116,11 @@ final class ReminderScheduler {
     func reschedule(_ reason: ReminderReason) {
         if reason == .appActive {
             // Allowed or turned off in Settings meanwhile; and Notification Center is looked at once.
-            authorization = nil
+            forgetAuthorization()
             readsDelivered = true
         }
+        // RYFT's own prompt answered (Profile → Notifications), with or without a scene transition (Codex #167 (1)).
+        if reason == .permission { forgetAuthorization() }
         guard debounced == nil else { return }
         // An absolute due time: a task that starts late fires at once rather than a whole step late.
         let due = now.addingTimeInterval(Self.debounce.timeInterval)
@@ -150,8 +154,22 @@ final class ReminderScheduler {
         guard owner.account.isCurrent(in: env), owner.epoch == env.persistence.epoch.current else { return }
         bedtime = (wish, owner.account)
         // Not allowed when last read: turning the reminder on may just have asked, so iOS's answer is read again.
-        if allowed != true { authorization = nil }
+        if allowed != true { forgetAuthorization() }
         await passNow()
+    }
+
+    /// iOS's answer is read again by the next pass; one still out is dropped.
+    private func forgetAuthorization() {
+        authorization = nil
+        authorizationEpoch += 1
+    }
+
+    /// Reads iOS's answer unless known, keeping it only if nothing forgot it while the read was out.
+    private func readAuthorization() async {
+        guard authorization == nil else { return }
+        let epoch = authorizationEpoch
+        let status = await env.notifier.authorizationStatus()
+        if epoch == authorizationEpoch { authorization = status }
     }
 
     /// Yesterday's journal was answered (the sheet's save, or a read that found it answered, also from another device):
@@ -251,7 +269,7 @@ final class ReminderScheduler {
         guard newKinds == true, consentAllows == true, let journal = inputs.journal(), let account = env.auth.accountID,
               !env.isDemo, journal.isLive else { return }
         // Not allowed, there's no reminder to take away: iOS's answer first, once per process as a pass reads it.
-        if authorization == nil { authorization = await env.notifier.authorizationStatus() }
+        await readAuthorization()
         let yesterday = yesterday
         guard journal.cachedDay(yesterday)?.answered != true,
               case .these(let ahead) = JournalReminderPlan.wish(journalSettings.settings(for: account), habits: true,
@@ -359,9 +377,8 @@ final class ReminderScheduler {
         // Demo data: the account's stay exactly as they are.
         guard !binding.demo else { return }
         if authorization == nil {
-            let status = await env.notifier.authorizationStatus()
+            await readAuthorization()
             guard current() else { return }
-            authorization = status
         }
         // iOS's answer as this pass read it, for its wishes and its adds alike: an app active while the pass waits below
         // forgets the property (`reschedule`), and the wishes and the add filter must not each see another (review code 2).
