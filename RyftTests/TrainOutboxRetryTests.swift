@@ -12,7 +12,7 @@ final class SaveCounter: @unchecked Sendable {
     init(_ context: ModelContext) {
         token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] _ in
             guard let self else { return }
-            lock.withLock { saves += 1 }
+            self.lock.withLock { self.saves += 1 }
         }
     }
 
