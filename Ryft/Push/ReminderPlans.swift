@@ -188,7 +188,7 @@ func reminderDay(_ date: Date, calendar: Calendar) -> String {
 // MARK: - journal
 
 /// The journal reminder's switch and time, on this iPhone per account (design.md §4.4): one time for every day, in
-/// minutes after midnight (15-minute steps on the page). On by default at 09:00 for an account that chose habits (lead
+/// minutes after midnight. On by default at 09:00 for an account that chose habits (lead
 /// decision Q1): it fires only for a journal set up and not answered.
 struct JournalReminderSettings: Codable, Equatable, Sendable {
     var on: Bool

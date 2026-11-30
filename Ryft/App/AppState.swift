@@ -830,9 +830,10 @@ extension AppState {
     static func preview(empty: Bool = false, calibrating: Bool = false, online: Bool = true,
                         auth: AuthService? = nil, coachMarks: Bool = false,
                         flags: [FeatureFlag: Bool] = [:], scenario: TodayScenario? = nil,
-                        notifier: MockNotifier? = nil) -> AppState {
+                        notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
+                        defaults: UserDefaults? = nil) -> AppState {
         let s = AppState(env: .preview(online: online, auth: auth, flags: flags, coachMarks: coachMarks,
-                                       notifier: notifier))
+                                       notifier: notifier, background: background, defaults: defaults))
         s.todayScenario = scenario
         guard !empty else {
             s.previewUnconfigured = true

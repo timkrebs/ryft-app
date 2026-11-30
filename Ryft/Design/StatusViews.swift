@@ -108,6 +108,9 @@ struct InlineMessage: View {
     /// A plain action, not a retry ("Garmin Connect in the App Store"): a text button in the buttons' row, after "Try
     /// again". Its title is already localized (`String(localized:)`) and shown verbatim.
     var action: (title: String, perform: () -> Void)?
+    var actionIdentifier: String?
+    /// When the action is a link, the hint says where it opens.
+    var actionLinkHint: Text?
     /// The glyph's ink; the sentence carries the words.
     var severity: Severity = .neutral
     /// Announce the sentence when the banner appears and when it changes.
@@ -230,7 +233,10 @@ struct InlineMessage: View {
                     .modifier(InlineMessageLink())
             }
             .modifier(TextButtonFrame(stacked: stacked))
-            .accessibilityIdentifier("\(identifier).action")
+            .accessibilityHint(actionLinkHint ?? Text(verbatim: ""))
+            .accessibilityRemoveTraits(actionLinkHint == nil ? [] : .isButton)
+            .accessibilityAddTraits(actionLinkHint == nil ? [] : .isLink)
+            .accessibilityIdentifier(actionIdentifier ?? "\(identifier).action")
         }
         if let onDetails {
             Button(action: onDetails) {
