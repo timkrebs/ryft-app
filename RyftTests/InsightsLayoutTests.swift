@@ -100,7 +100,14 @@ struct InsightsLayoutTests {
             let readiness = try #require(w.nodes().first { $0.identifier == "insights.trend.readiness" })
             #expect(abs(readiness.frame.width - 318) < 0.5, "\(readiness.frame)")
             #expect(readiness.frame.minX == 36)
-            #expect(readiness.frame.height + L.trendCardPadding.top + L.trendCardPadding.bottom >= L.trendCardMinHeight - 0.5)
+            // The card, not its summary: the summary is as tall as its text (Satoshi or the SF Pro Rounded fallback, and
+            // either one's metrics on the OS at hand: 98 with the fallback on iOS 27.2), and the card's `minHeight` pads it
+            // to 132. So the card is measured as the step to the next card less the gap, and the summary has to fit in it.
+            let hrv = try #require(w.nodes().first { $0.identifier == "insights.trend.hrv" })
+            let card = hrv.frame.minY - readiness.frame.minY - L.trendCardGap
+            #expect(card >= L.trendCardMinHeight - 0.5, "card \(card): \(readiness.frame) → \(hrv.frame)")
+            #expect(readiness.frame.height + L.trendCardPadding.top + L.trendCardPadding.bottom <= card + 0.5,
+                    "card \(card): \(readiness.frame)")
             let dismiss = try #require(w.nodes().first { $0.identifier == "insights.tile.dismiss" })
             #expect(abs(dismiss.frame.width - 44) < 0.01 && abs(dismiss.frame.height - 44) < 0.01, "\(dismiss.frame)")
             // The glyph's trailing edge on the tile's padding: 390 − 20 − 18, the target 15 past it.

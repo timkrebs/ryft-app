@@ -96,10 +96,11 @@ enum Fmt {
     }
 
     /// "23:17" in German, "11:17 PM" in US English: the locale's short time. The default is the
-    /// user's own locale, with their 12/24-hour setting; a view passes its environment's.
-    static func time(_ d: Date?, locale: Locale = .autoupdatingCurrent) -> String {
+    /// user's own locale, with their 12/24-hour setting; a view passes its environment's. The time zone is the
+    /// device's unless a caller (a test) pins one.
+    static func time(_ d: Date?, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent) -> String {
         guard let d else { return placeholder }
-        return d.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+        return d.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: timeZone))
     }
 
     /// "20 Oct 2026" (the locale's medium date).

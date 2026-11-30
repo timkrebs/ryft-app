@@ -870,16 +870,21 @@ enum SyncLine: Equatable {
     }
 
     /// When the data on screen was loaded, never relative: "14:05", "Yesterday 14:05", "Tue 14:05",
-    /// then the date.
-    static func dataTime(_ date: Date, now: Date, calendar: Calendar = .current) -> String {
-        if calendar.isDate(date, inSameDayAs: now) { return Fmt.time(date) }
+    /// then the date. In the user's locale and time zone; a test passes its own (`calendar.timeZone` is the one shown).
+    static func dataTime(_ date: Date, now: Date, calendar: Calendar = .current,
+                         locale: Locale = .autoupdatingCurrent) -> String {
+        let time = Fmt.time(date, locale: locale, timeZone: calendar.timeZone)
+        if calendar.isDate(date, inSameDayAs: now) { return time }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: yesterday) {
-            return String(localized: "Yesterday \(Fmt.time(date))")
+            return String(localized: "Yesterday \(time)")
         }
-        if now.timeIntervalSince(date) < 6 * 86_400 {
-            return date.formatted(.dateTime.weekday(.abbreviated).hour().minute())
-        }
-        return date.formatted(.dateTime.day().month(.abbreviated).hour().minute())
+        var style = now.timeIntervalSince(date) < 6 * 86_400
+            ? Date.FormatStyle.dateTime.weekday(.abbreviated).hour().minute()
+            : Date.FormatStyle.dateTime.day().month(.abbreviated).hour().minute()
+        style.locale = locale
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 }
 
