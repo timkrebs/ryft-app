@@ -62,6 +62,22 @@ jobs:
         with:
           languages: swift
           build-mode: manual
+      # Diagnosis for the macro failure on xcode-27 (run 46434004108: "swift-plugin-server could not be loaded: Bad CPU
+      # type"). The Swift bundle is codeql-bundle-swift-osx64; if its tracer runs the build as x86_64 under Rosetta,
+      # every arm64-only helper fails (sandbox-exec before #159, now the plugin server behind #Preview, @Observable,
+      # @Entry, @Model, #Predicate). This step runs under the tracer and prints what the build will see.
+      - name: Traced host (diagnosis)
+        continue-on-error: true
+        run: |
+          echo "uname -m (traced): $(uname -m); translated: $(sysctl -n sysctl.proc_translated 2>/dev/null || echo n/a)"
+          [ -e /Library/Apple/usr/share/rosetta/rosetta ] && echo "Rosetta: installed" || echo "Rosetta: missing"
+          for b in "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server" \
+                   "$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend" \
+                   "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib" \
+                   "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib" \
+                   "$(command -v xcodebuild)"; do
+            echo "$(basename "$b"): $(lipo -archs "$b" 2>&1)"
+          done
       - name: Build
         run: |
           xcodebuild build -scheme Ryft -destination 'generic/platform=iOS Simulator' \
