@@ -49,12 +49,22 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-      - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      # Packages are resolved before CodeQL's tracer is in place. Under the tracer, SwiftPM's manifest sandbox
+      # (`/usr/bin/sandbox-exec`) failed to start on `xcode-27` ("Bad CPU type in executable", every Sunday from
+      # 2026-11-15), so the traced build below reuses these checkouts and runs manifests without that sandbox.
+      # Only this job does that; the PR and release builds keep SwiftPM's sandbox.
+      - name: Resolve packages (untraced)
+        run: |
+          xcodebuild -resolvePackageDependencies -scheme Ryft \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: swift
           build-mode: manual
       - name: Build
         run: |
           xcodebuild build -scheme Ryft -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO
-      - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES \
+            CODE_SIGNING_ALLOWED=NO
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

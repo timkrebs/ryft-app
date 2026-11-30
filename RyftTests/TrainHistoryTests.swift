@@ -132,12 +132,24 @@ struct TrainHistoryTests {
         #expect(plain(vm.subtitle) == "1 workout · last 90 days")
     }
 
-    @Test func theOfflineLineSaysWhenTheCopyWasFetched() {
-        let fetched = noon("2026-11-13").addingTimeInterval(2 * 3600 + 5 * 60) // 14:05
-        #expect(plain(TrainOfflineNote.text(fetchedAt: fetched, now: friday)) == "Offline · as of 2:05 PM")
-        #expect(plain(TrainOfflineNote.text(fetchedAt: fetched.addingTimeInterval(-86_400), now: friday))
-                == "Offline · as of Yesterday 2:05 PM")
-        #expect(TrainOfflineNote.text(fetchedAt: nil, now: friday) == "Offline", "only this phone's sessions: no time to give")
+    /// Pinned: the host's locale, time zone and language don't reach the line (CI images differ from this Mac). The time is
+    /// en_US's in New York, a zone neither host is in; the words are the app's language, read from the catalog.
+    @Test func theOfflineLineSaysWhenTheCopyWasFetched() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 17, minute: 30)))
+        let fetched = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 13, hour: 14, minute: 5)))
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: fetched))
+        func line(_ at: Date?) -> String? {
+            plain(TrainOfflineNote.text(fetchedAt: at, now: now, calendar: calendar, locale: english))
+        }
+        let time = "2:05 PM"
+        #expect(line(fetched) == String(localized: "Offline · as of \(time)"))
+        #expect(line(yesterday) == String(localized: "Offline · as of \(String(localized: "Yesterday \(time)"))"))
+        #expect(line(nil) == String(localized: "Offline"), "only this phone's sessions: no time to give")
+        if Bundle.main.preferredLocalizations.first == "en" {
+            #expect(line(fetched) == "Offline · as of 2:05 PM" && line(yesterday) == "Offline · as of Yesterday 2:05 PM")
+        }
     }
 
     // MARK: session detail
