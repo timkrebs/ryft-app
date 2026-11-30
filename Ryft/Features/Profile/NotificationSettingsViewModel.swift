@@ -93,6 +93,13 @@ final class NotificationSettingsViewModel {
     /// The category switches and quiet hours: only once notifications can reach the account.
     var showsSwitches: Bool { mode != .rollingOut }
 
+    /// While `push.enabled` rolls out, the categories this iPhone can already send, as switches: "No new data" whenever the
+    /// on-device fallback can run, which is behind the same flag (`ReminderScheduler`'s gate), so it's never sent without
+    /// a switch to turn it off (Codex #167 r2 (1)).
+    var rolloutSwitches: [NotificationCategory] { remindersEnabled ? [.syncStale] : [] }
+    /// While `push.enabled` rolls out, the rest: rows to read.
+    var rolloutRows: [NotificationCategory] { NotificationCategory.allCases.filter { !rolloutSwitches.contains($0) } }
+
     enum Permission: Equatable {
         case notAsked, denied, allowed
     }

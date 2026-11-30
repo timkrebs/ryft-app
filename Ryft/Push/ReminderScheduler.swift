@@ -104,6 +104,7 @@ final class ReminderScheduler {
         self.calendar = calendar
         journalSettings = JournalReminderStore(env: env)
         journalSettings.onChange = { [weak self] in self?.reschedule(.journalSettings) }
+        journalSettings.onTurnedOff = { [weak self] in self?.journalTurnedOff() }
     }
 
     private var now: Date { env.clock.now() }
@@ -183,6 +184,19 @@ final class ReminderScheduler {
         env.notifier.removePending(ids: [id])
         env.notifier.removeDelivered(ids: [id])
         ledger?[id] = nil
+    }
+
+    /// The journal reminder was switched off (Profile → Notifications): its pending requests go in this turn, not after the
+    /// debounce, so an app killed right after keeps none (Codex #167 r2 (2)). By id, without an enumeration: the ledger's,
+    /// and every day a plan of today could have asked about (the ledger isn't read yet early in a process). An add still on
+    /// its way goes again as it lands (`pass`).
+    func journalTurnedOff() {
+        let today = calendar.startOfDay(for: now)
+        let days = (-2...(JournalReminderPlan.mornings + 1)).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        var ids = Set(days.map { ReminderKind.journal.prefix + reminderDay($0, calendar: calendar) })
+        for (id, reminder) in ledger ?? [:] where reminder.kind == .journal { ids.insert(id) }
+        env.notifier.removePending(ids: ids.sorted())
+        ledger = ledger?.filter { $0.value.kind != .journal }
     }
 
     /// Another account (or none): this side's requests go from the ledger at once, then a pass for whoever is current
@@ -432,8 +446,11 @@ final class ReminderScheduler {
         // an allowed pass adds what's missing.
         if allowed == false { add = [] }
         var landed: [LocalReminder] = []
+        // The journal reminder as the user has it now: switched off while an add was out, the rest of its adds aren't made.
+        func journalOn() -> Bool { journalSettings.settings(for: account).on }
         for reminder in add.sorted(by: soonest) {
             guard current() else { break }
+            if reminder.kind == .journal && !journalOn() { continue }
             do {
                 try await env.notifier.add(reminder.request)
                 landed.append(reminder)
@@ -453,8 +470,9 @@ final class ReminderScheduler {
             removed += landed.count
             return
         }
-        // A day answered while its reminder was on its way to iOS: it goes again at once.
-        let late = landed.filter { $0.kind == .journal && answeredDays.contains($0.day) }.map(\.id)
+        // A day answered, or the reminder switched off, while its request was on its way to iOS: it goes again at once.
+        let journalStillOn = journalOn()
+        let late = landed.filter { $0.kind == .journal && (!journalStillOn || answeredDays.contains($0.day)) }.map(\.id)
         if !late.isEmpty {
             env.notifier.removePending(ids: late)
             removed += late.count

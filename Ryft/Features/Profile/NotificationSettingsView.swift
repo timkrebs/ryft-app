@@ -15,7 +15,8 @@ struct NotificationSettingsView: View {
 
 /// Profile → Notifications in Nocturne (PR 6 C §4.7): what RYFT may tell the user, and when not to.
 ///
-/// - Rolling out (`push.enabled` off for the account): a notice and the four server categories as rows to read.
+/// - Rolling out (`push.enabled` off for the account): a notice and the four server categories as rows to read; with
+///   `notifications.reminders` on, "No new data" is a switch instead (the on-device fallback sends it already).
 /// - Otherwise "Notify me about" (a switch per category, its sentence under the title) and "Quiet hours" (a switch, then
 ///   From and Until as time chips while it's on; from AX1 the chips go under their titles). The values are the account's as
 ///   last loaded (`AppState.user`), so the page reads the same offline. A server save disables those switches and chips
@@ -115,8 +116,15 @@ private struct NotificationSettingsScreen: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("notifications.rollingOut")
             if model.remindersEnabled { reminders }
+            // What this iPhone can already send ("No new data", the on-device fallback): a switch, as when rolled out.
+            if !model.rolloutSwitches.isEmpty {
+                GroupedCard(Text("Notify me about")) {
+                    ForEach(model.rolloutSwitches) { categoryToggle($0) }
+                }
+                if let failure = model.failure { notice(failure) }
+            }
             GroupedCard(Text("You'll get")) {
-                ForEach(NotificationCategory.allCases) { category in
+                ForEach(model.rolloutRows) { category in
                     RolloutRow(title: Text(NotificationSettingsViewModel.title(category)),
                                detail: Text(NotificationSettingsViewModel.detail(category)))
                 }
@@ -198,15 +206,17 @@ private struct NotificationSettingsScreen: View {
 
     private var categories: some View {
         GroupedCard(Text("Notify me about")) {
-            ForEach(NotificationCategory.allCases) { category in
-                GroupedRow.toggle(Text(NotificationSettingsViewModel.title(category)),
-                                  detail: Text(NotificationSettingsViewModel.detail(category)),
-                                  identifier: "notifications.\(category.rawValue)",
-                                  isOn: change(category.rawValue, get: { model.isOn(category) },
-                                               set: { await model.set(category, on: $0) }))
-                    .disabled(inFlight)
-            }
+            ForEach(NotificationCategory.allCases) { categoryToggle($0) }
         }
+    }
+
+    private func categoryToggle(_ category: NotificationCategory) -> some View {
+        GroupedRow.toggle(Text(NotificationSettingsViewModel.title(category)),
+                          detail: Text(NotificationSettingsViewModel.detail(category)),
+                          identifier: "notifications.\(category.rawValue)",
+                          isOn: change(category.rawValue, get: { model.isOn(category) },
+                                       set: { await model.set(category, on: $0) }))
+            .disabled(inFlight)
     }
 
     private var quietHours: some View {

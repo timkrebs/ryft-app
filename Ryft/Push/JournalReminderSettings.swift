@@ -15,6 +15,8 @@ final class JournalReminderStore {
     @ObservationIgnored private let env: AppEnvironment
     /// A write changed the setting (the scheduler asks for a pass).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// The account's reminder went from on to off: its requests go at once, before the pass (Codex #167 r2 (2)).
+    @ObservationIgnored var onTurnedOff: (@MainActor () -> Void)?
     /// Bumped by a write and by the wipe's turn: a view showing the setting (N4's page) reads it again.
     private var revision = 0
     /// The last account's setting as decoded: every pass reads it (review S4). A write replaces it, the wipe's turn drops it.
@@ -63,11 +65,13 @@ final class JournalReminderStore {
             return true
         }
         guard let account = env.auth.accountID else { return false }
-        guard settings != self.settings(for: account) else { return true }
+        let before = self.settings(for: account)
+        guard settings != before else { return true }
         guard let data = try? JSONEncoder().encode(settings) else { return false }
         env.defaults.set(data, forKey: Self.key(account))
         decoded = (account, settings)
         revision += 1
+        if before.on, !settings.on { onTurnedOff?() }
         onChange?()
         return true
     }
