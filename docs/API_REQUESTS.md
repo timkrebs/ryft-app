@@ -3,6 +3,24 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Recovery check-in: a conditional PUT (open, 2026-11-29)
+
+From #153 (morning check-in), Codex's second review. The app queues a check-in offline and replays it later, after a
+relaunch too. If another device (or the web) answered the same night meanwhile, a plain
+`PUT /v1/recovery/checkins/{date}` overwrites the newer answer.
+
+1. **RC1: a precondition on `PUT /v1/recovery/checkins/{date}` (P2).**
+   - **What the app does now (client-only, shipped in #153).** Each queued answer keeps the `updated_at` of the server
+     answer it was edited from (none for a new one). Before a replay, the app reads `GET /v1/recovery/checkins/{date}`.
+     It sends only while the server still has that answer (or none). If the server has a newer one, the app keeps the
+     server's answer, drops the queued one and shows "couldn't be saved". If the server already has exactly the queued
+     answer (the PUT landed before the app quit), the app sends nothing. **What stays open:** a write that lands between
+     that read and the PUT (one request's length) can still be overwritten.
+   - **Proposal.** Accept an optional `If-Unmodified-Since: <updated_at>` header (or a `base_updated_at` body field;
+     absent means "no answer yet") and answer `412 precondition_failed` with the current `RecoveryCheckin` when the
+     stored `updated_at` differs, or when an answer exists and the precondition says none. With that, the app drops
+     its GET-before-replay and keeps the conservative rule: it never replays over a newer server answer.
+
 ## Sync: an invalid record is ignored, not the whole request (open, 2026-11-22)
 
 From the hotfix `fix/sync-invalid-workout`. In production, one account's `POST /v1/sync` was answered `422` 20 times

@@ -241,6 +241,9 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// Fitness and Nutrition tabs, with Profile and Quick log in the tab headers.
     case structureV2 = "app.structure_v2"
 
+    /// Morning check-in and session effort for recovery without a watch. Off until opened for the account.
+    case recoveryCheckin = "recovery.checkin"
+
     var id: String { rawValue }
 
     /// Compiled in, used until (and whenever) the platform's answer is missing.
@@ -249,7 +252,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .trainEnabled, .sleepPlanner: return true
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
-        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2: return false
+        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2,
+             .recoveryCheckin: return false
         }
     }
 }

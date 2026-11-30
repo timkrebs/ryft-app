@@ -193,19 +193,29 @@ struct HomeSyncModelTests {
         steps.scored = []
         steps.expectedScoringSeconds = 180
         let (model, _, analytics) = graph(clock: clock, steps: steps)
+        let scoringEnds = clock.now().addingTimeInterval(SyncIndicatorState.scoringLimit)
         var spinnerEnded = false
         let pull = Task {
             await model.sync(trigger: .homescreenPullToRefresh)
             spinnerEnded = true
         }
-        try #require(await eventually { steps.phases.contains(.awaitingScores) && clock.pendingSleeps > 0 })
+        // The scoring wait's own sleep, not one of the pull's caps (2 s, 3 s, 60 s): the coordinator counts its 180 s
+        // before the sleep registers, so a sleep that registered after the 3 s below ended at 183 s and the test hung.
+        try #require(await eventually {
+            steps.phases.contains(.awaitingScores) && clock.pendingDeadlines.contains(scoringEnds)
+        })
         clock.advance(by: .seconds(3))
         try #require(await eventually { spinnerEnded })
         await pull.value
         #expect(analytics.sink.captures.map(\.name) == ["sync_triggered"])
+        // The pull spinner is gone, but the button still shows the sync as running through the scoring wait.
+        #expect(model.state == .syncing)
         clock.advance(by: .seconds(177))
         try #require(await eventually { analytics.sink.captures.count == 2 })
         #expect(analytics.sink.captures.last?.properties["status"] == "partial")
+        // Privacy 2026-11-28 §7: "how long the app showed the sync as running", so the 180 s wait counts, not the 3 s
+        // pull.
+        #expect(analytics.sink.captures.last?.properties["duration_ms"] == "60000+")
         #expect(analytics.sink.captures.last?.properties["trigger_source"] == "homescreen_pull_to_refresh")
         #expect(steps.statusRequestTimes.isEmpty)
     }

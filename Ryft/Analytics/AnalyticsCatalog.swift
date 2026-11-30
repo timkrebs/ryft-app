@@ -17,6 +17,7 @@ enum AnalyticsCatalog {
         "screen_viewed": ["screen": values(AnalyticsScreen.self)],
         "quick_log_action": ["action": values(AnalyticsQuickLogAction.self)],
         "feature_used": ["feature": values(AnalyticsFeature.self)],
+        "recovery_checkin": ["action": values(AnalyticsRecoveryCheckinAction.self)],
         "error_shown": ["status": values(AnalyticsErrorStatus.self), "code": values(AnalyticsErrorCode.self)],
         "nutrition_search_completed": [
             "lookup": values(AnalyticsSearchLookup.self),
@@ -48,6 +49,16 @@ enum AnalyticsCatalog {
             "connected_providers_count": values(AnalyticsConnectedProviders.self),
         ],
     ]
+
+    /// Events only a privacy version that names them covers (privacy 2026-11-28 §7; platform D315, D322): the sync events
+    /// (#137), the Quick log action (#155) and the morning check-in (#153). Every other event is named by every version
+    /// in force.
+    static let policyNamedEvents: Set<String> = ["sync_triggered", "sync_completed", "quick_log_action", "recovery_checkin"]
+
+    /// The privacy versions that name `policyNamedEvents`: an exact list, like the platform's `profileBodyPolicyVersions`
+    /// (a minimum version would also cover a later text that drops them). A later policy that still names them appends
+    /// itself here in its app PR; until then they stop, which is the safe side.
+    static let namingPolicyVersions: Set<String> = ["2026-11-28"]
 
     /// Every event name of ours.
     static var eventNames: Set<String> { Set(events.keys) }

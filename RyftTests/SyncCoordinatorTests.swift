@@ -36,10 +36,14 @@ final class FakeSteps: SyncSteps {
         events.append("upload")
         backgroundUploads.append(APIClient.runsInBackground)
         if let onUpload { await onUpload() }
+        // The upload's end is fixed in the same main-actor turn that says it's uploading. `clock.sleep(for:)` reads the
+        // time a hop later, off the main actor; a test that saw `isUploading` and advanced the clock at once could move
+        // it first, and the upload waited for a time that never came (#151's tap test hung to its 60 s limit).
+        let end = clock.now().addingTimeInterval(uploadDuration.timeInterval)
         isUploading = true
         stopRequested = false
         defer { isUploading = false }
-        if uploadDuration > .zero { try await clock.sleep(for: uploadDuration) }
+        if uploadDuration > .zero { try await clock.sleep(until: end) }
         if !uploadFailures.isEmpty { throw uploadFailures.removeFirst() }
         isWaitingForUnlock = locked
         // Stopped after the page in flight: what's left is a backlog.

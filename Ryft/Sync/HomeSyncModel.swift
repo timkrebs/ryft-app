@@ -200,8 +200,11 @@ final class HomeSyncModel {
         }
         let completion = Task {
             let (run, track) = await spinner.value
-            let duration = AnalyticsSyncDuration(clock.uptime() - started)
             let outcome = await run?.value
+            // Privacy 2026-11-28 §7: "how long the app showed the sync as running". The button spins for the whole run
+            // (`runInFlight`, its scoring wait included), so the duration ends here, not when the pull spinner does.
+            // A tap's `minimumSyncingTime` (0.8 s) stays inside `lt_1000`, so it never changes the bucket.
+            let duration = AnalyticsSyncDuration(clock.uptime() - started)
             // The run is over for this model whatever follows; a reset (another account) already cleared it.
             if generation == self.generation {
                 active = nil

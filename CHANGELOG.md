@@ -14,6 +14,8 @@ Store "What's New".
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 
 ### Added
+- Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
+- Fitness (behind `app.structure_v2`): training load, cardio fitness and muscle freshness sections, shown once the platform serves them.
 - With the new navigation enabled, Fitness and Nutrition have tabs. The tab headers open Quick log and Profile, and the Profile avatar shows sync status.
 - With the new navigation enabled, the Nutrition tab shows your day: intake against your targets, meals by breakfast, lunch, dinner and snacks with an add button each, Log meal and Scan barcode, and the last seven days' energy.
 - Today shows your sync status in the header. Tap to sync Apple Health or long press to see when each source last synced.
@@ -82,7 +84,11 @@ Store "What's New".
   plan too), and edit its sets, reps, weight, rest and notes for this workout; swipe a set row to delete it.
 - RYFT proves to its servers that requests come from the genuine app on your iPhone (Apple's App Attest). Nothing
   changes until the servers start checking; a workout or sync they refuse for it stays queued and goes again.
-- Optional usage analytics, off unless you opt in, never with health data (not active yet).
+- Optional usage analytics, off unless you opt in, never with health data. The onboarding asks once, right before
+  Apple Health ("Share usage analytics" or "Not now"); Profile → Privacy changes it. Sent to PostHog in the EU, with a
+  random ID for the install, never your account (not switched on yet). What it covers: screens and features, food
+  search and logging, syncs (how each started and ended), onboarding progress and errors, as fixed categories and
+  ranges, never what you searched or ate.
 
 ### Changed
 - Profile groups body settings, app preferences, data, resources and legal links. Account and Privacy and data both offer

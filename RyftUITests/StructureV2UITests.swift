@@ -38,6 +38,23 @@ final class StructureV2UITests: XCTestCase {
     }
 
     @MainActor
+    func testFitnessSectionsInDemo() {
+        continueAfterFailure = false
+        let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2", "-RyftResetTrain", "YES"])
+        XCTAssertTrue(app.tabBar.waitForExistence(timeout: 12))
+        app.tab("strain").tap()
+        XCTAssertTrue(app.tab("strain").isSelected)
+
+        let sections = app.descendants(matching: .any)
+        _ = sections.matching(identifier: "fitness.load").firstMatch.waitForExistence(timeout: 6)
+        for identifier in ["fitness.load", "fitness.cardio", "fitness.muscles"] {
+            let section = sections.matching(identifier: identifier).firstMatch
+            for _ in 0..<6 where !section.exists { app.swipeUp() }
+            XCTAssertTrue(section.exists, identifier)
+        }
+    }
+
+    @MainActor
     func testNutritionAndProfileSheetLaunchArguments() {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftFlags", "app.structure_v2", "-RyftTab", "nutrition", "-RyftProfileSheet", "YES"])

@@ -158,6 +158,8 @@ final class AppState {
     init(env: AppEnvironment, repository: Repository? = nil) {
         self.env = env
         self.repository = repository ?? Repository(env: env)
+        // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
+        env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
         let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
         tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))
@@ -524,6 +526,7 @@ final class AppState {
         // exit discarded doesn't come back with Demo data on again.
         (env.demoAPI as? MockPlatformAPI)?.trainImportSource.reset()
         (env.demoAPI as? MockPlatformAPI)?.trainSource?.reset()
+        (env.demoAPI as? MockPlatformAPI)?.resetRecovery()
         readsChanged(.record)
     }
 
@@ -673,6 +676,11 @@ final class AppState {
 
     func score(for date: Date) -> DailyScore? {
         repository.score(DayFormat.string(from: date))
+    }
+
+    /// The day's newest score, from a range refresh or the detail, whichever came last (`Repository.newestScore`).
+    func newestScore(for date: Date) -> DailyScore? {
+        repository.newestScore(DayFormat.string(from: date))
     }
 
     // MARK: insights
