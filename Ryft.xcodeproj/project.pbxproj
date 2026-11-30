@@ -867,7 +867,7 @@
 			repositoryURL = "https://github.com/supabase/supabase-swift";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 2.55.6;
+				minimumVersion = 2.55.8;
 			};
 			traits = (
 			);
