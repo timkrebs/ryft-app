@@ -45,6 +45,23 @@ struct TestClockTests {
         #expect(clock.now() == start.addingTimeInterval(3))
     }
 
+    /// A deadline fixed before the wait registers still ends it when the clock passed it in between (the race of
+    /// #151's tap test: the fake's upload counted its 2 s from after the test had advanced them).
+    @Test func aWaitUntilAFixedDeadlineEndsAlsoWhenTheClockPassedItFirst() async throws {
+        let clock = TestClock()
+        let passed = clock.now().addingTimeInterval(2)
+        clock.advance(by: .seconds(2))
+        try await clock.sleep(until: passed)
+
+        let ahead = clock.now().addingTimeInterval(1)
+        let waiter = Task { try await clock.sleep(until: ahead) }
+        #expect(await eventually { clock.pendingSleeps != 0 })
+        clock.advance(by: .milliseconds(999))
+        #expect(clock.pendingSleeps == 1)
+        clock.advance(by: .milliseconds(1))
+        try await waiter.value
+    }
+
     @Test func cancellingASleepThrows() async {
         let clock = TestClock()
         let waiter = Task { try await clock.sleep(for: .seconds(60)) }
