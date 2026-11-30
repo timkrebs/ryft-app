@@ -889,6 +889,10 @@ enum DebugScreen: String {
     /// The usage analytics onboarding step (`AnalyticsOptInStepView`, an answer goes nowhere), and Profile → Privacy's
     /// switch.
     case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    /// Sex and weight (RFT-142): Today's once-per-account card and its sheet, Profile's Body and baselines with both set
+    /// and not set, and the weight's page.
+    case bodyDetailsCard = "body-details-card", bodyDetailsSheet = "body-details-sheet"
+    case profileBodySet = "profile-body-set", profileBodyUnset = "profile-body-unset", profileWeight = "profile-weight"
     #if targetEnvironment(simulator)
     case nutrition
     #endif
@@ -930,6 +934,12 @@ enum DebugScreen: String {
             DebugWelcomeParked()
         case .analyticsPrompt: AnalyticsStepPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
+        case .bodyDetailsCard: DarkPreview { BodyDetailsPromptCard(add: {}, dismiss: {}) }
+        case .bodyDetailsSheet:
+            BodyDetailsSheet(model: OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {})
+        case .profileBodySet: ProfilePreview.page(.bodyDetailsSet, route: .body)
+        case .profileBodyUnset: ProfilePreview.page(.bodyDetailsUnset, route: .body)
+        case .profileWeight: ProfilePreview.page(.bodyDetailsSet, route: .weight)
         #if targetEnvironment(simulator)
         case .nutrition: NutritionSimulatorView()
         #endif

@@ -137,7 +137,8 @@ struct BodyWeightField: View {
             ? Text(verbatim: BodyWeight.rangeMessage) : nil
         GroupedCard(footer: error) {
             FormField(Text("Weight"), isFocused: focused) {
-                TextField(text: $text) { Text("Weight") }
+                // The field's title says "Weight" already: the placeholder says it may stay empty.
+                TextField(text: $text) { Text("Optional") }
                     .keyboardType(.decimalPad)
                     .focused($focused)
                     .accessibilityValue(BodyWeight.parse(text, locale: locale).map {

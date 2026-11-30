@@ -1,10 +1,14 @@
 # Status — 2026-11-30
 
-## 2026-11-30 · Sex and weight
+## 2026-11-30 · Sex and weight (RFT-142 PR 1)
 
-- Implemented in About you, Profile and the once-per-account Today card. Availability follows the account response.
-- Added Swift Testing coverage and dark previews. Local checks covered Swift syntax and the string catalogs.
-- Open for the lead: build, run tests, review previews and verify the Apple Health prefill on a device.
+- Done: sex and weight in About you, Profile → You → Body and baselines, and a once-per-account card on Today; shown
+  only when `GET /v1/me` has the key `goal` (D306). A refused write never closes the sync gate; a stale consent shows
+  the consent step and sends once after it (plan: `docs/work/rft-142/plan.md`).
+- Simulator only: the screens (`-RyftScreen body-details-card`, `body-details-sheet`, `profile-body-set`,
+  `profile-body-unset`, `profile-weight`, `aboutYou`). Device open: the weight prefill from Apple Health, which needs the
+  account's weigh-in sharing (today Nutrition's Apple Health weight).
+- Blocked: RYFT Age (PR 2) waits for the platform's `GET /v1/age` contract.
 
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
