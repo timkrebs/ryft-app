@@ -1,5 +1,31 @@
 # Status — 2026-11-27
 
+## 2026-11-30 · Train ops carry their session's owner (RFT-124)
+
+- **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),
+  and each of its ops is queued for that owner and sent only through that owner's binding. An account's workout that
+  goes on while Demo data is on keeps its sets and completion queued for the account; they go once Demo data is off,
+  also after a relaunch. A demo workout's ops never go to the account. Switching Demo data now also starts Train's replay.
+- **Done (Codex round 1, `docs/work/2026-11-30-rft124-codex-r1/plan.md`):** a session's owner comes only from positive
+  evidence: `owner`, else the demo list (`uploadedTo` is only the DELETE target now). An earlier build's session with
+  neither and something to send is adopted when the demo list or the bound account's `train.sessions` cache names it
+  (owner written; its PUT/COMPLETE ops from any binding replaced by a PUT, then a COMPLETE, for that owner; a custom
+  exercise queued only for another binding queued for it, ahead), at launch, at the start of every replay pass, and
+  in `demoModeChanged` / `discardDemoSessions` on the demo list alone. Otherwise it's **quarantined**: sent through no
+  binding (signed out included), its ops kept (Demo data off no longer batch-drops demo-tagged ops of such a session),
+  `state(of:)` is `.failed(.ownerUnknown)`, `quarantinedCount` drives a warning and "Send to my account"
+  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry claims one the same way. A
+  completion's answer is merged with the local sets (`SessionMerge`); a newer local set queues a PUT. A custom exercise
+  made in a workout's add or replace sheet is queued for the workout's owner (`queueExercise(_:forSession:)`).
+- **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a
+  relaunch from the file store, an older build's ownerless store quarantined then claimed, claims without an account,
+  `uploadedTo == demo` adopted only when listed, PUT before an adopted COMPLETE, a stale completion answer, a custom
+  exercise mid-workout during Demo, Sync details' count) and the Train outbox, consent, demo-exit, wipe,
+  schema-upgrade and side-switch suites.
+- **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
+  left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
+  updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.
+
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
 - #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
@@ -2024,10 +2050,6 @@ contract points are in `docs/API_REQUESTS.md`.
 
 ## Open
 
-- **Before the External beta: bind Train ops to the session's owner** (P1b review F1; was a P2 review follow-up). An
-  account's workout that goes on while Demo data is on has its later sets and its completion queued for "demo": they go
-  to the demo's platform, the account never gets them, the workout's scores come from the demo, and the completion is
-  lost when the demo ends.
 - **The demo's journal and Train library leak into the account's cache** (P1b Q3, a follow-up;
   `docs/work/2026-11-18-ios17-demo-exit/design.md` §3.3 and §12). `JournalStore` and `TrainLibrary` write the demo
   platform's `journal.*` and `train.*` documents, exercises and plans into the account's store. After the demo the

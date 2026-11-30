@@ -1863,7 +1863,8 @@ struct ProfileViewModelTests {
 struct TrainQuickStartTests {
     private func coordinator(_ api: MockPlatformAPI = MockPlatformAPI()) -> (TrainCoordinator, TrainLibrary, TrainStore) {
         let store = TrainStore(inMemory: true)
-        let sync = TrainSyncService(store: store, remote: { api }, debounce: .milliseconds(30), monitorsNetwork: false)
+        let sync = TrainSyncService(store: store, remote: { api }, owner: { "acct-a" }, debounce: .milliseconds(30),
+                                    monitorsNetwork: false)
         sync.gate = { _ in nil } // open: these tests are about what happens past it
         let library = TrainLibrary(store: store, remote: { api }, outbox: { sync }, restore: false)
         return (TrainCoordinator(sync: sync, library: library, liveActivities: false), library, store)

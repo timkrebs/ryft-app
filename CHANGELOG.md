@@ -12,6 +12,7 @@ Store "What's New".
 
 ### Security
 - An account deletion stops if the signed-in account changes while the request is being prepared.
+- Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there.
 
 ### Added
 - Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
@@ -192,6 +193,7 @@ Store "What's New".
 ### Fixed
 - Train sends workouts that an older version left unsent.
 - Train waits longer after each failed upload before trying again.
+- Sets and the completion of a workout that continues while Demo data is switched on or off now reach the account they belong to.
 - Back exits a new or reopened Nutrition meal, including while food search has the keyboard open.
 - A workout without a duration in Apple Health (from another app, or entered by hand) no longer stops syncing. RYFT
   now leaves such a record out, like a sleep stage or reading that ends before it starts, and syncs everything else.

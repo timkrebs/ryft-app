@@ -23,8 +23,8 @@ final class TrainWriterRig {
         let api: APIClient = rig.api
         // A long debounce: the tests flush by hand, so a sleeping debounce never adds a request of its own.
         // The rig's clock: a held op backs off on it (O3), and the tests move it past the first step.
-        service = TrainSyncService(store: store, remote: { api }, debounce: .seconds(3_600), monitorsNetwork: false,
-                                   clock: rig.clock)
+        service = TrainSyncService(store: store, remote: { api }, owner: { "acct-a" }, debounce: .seconds(3_600),
+                                   monitorsNetwork: false, clock: rig.clock)
         service.gate = { _ in nil }
         service.random = { $0.lowerBound }
     }
@@ -45,7 +45,7 @@ final class TrainWriterRig {
     }
 
     func session(_ title: String) -> LocalSession {
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: "acct-a", in: store)
         s.title = title
         SessionFactory.add(MockTrain.bench, to: s, sets: 2, in: store)
         s.orderedExercises[0].orderedSets[0].reps = 5

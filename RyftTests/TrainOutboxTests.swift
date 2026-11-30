@@ -21,10 +21,10 @@ extension TrainSyncTests {
     }
 
     /// The suite's service, with no 2 s wait that could fire mid-test and take a scripted reply: each test flushes.
-    /// `owner`: the binding (by default the app's, as the rest of the suite).
+    /// `owner`: the binding (by default the suite's account, `TrainSyncTests.account`, who owns `session(_:)`'s sessions).
     private func makeOutbox(owner: (@MainActor () -> String?)? = nil, clock: AppClock = SystemClock()) -> TrainSyncService {
-        let outbox = TrainSyncService(store: store, remote: { [api] in api }, owner: owner, debounce: .seconds(3_600),
-                                      monitorsNetwork: false, clock: clock)
+        let outbox = TrainSyncService(store: store, remote: { [api] in api }, owner: owner ?? { TrainSyncTests.account },
+                                      debounce: .seconds(3_600), monitorsNetwork: false, clock: clock)
         outbox.gate = { _ in nil }
         outbox.random = { $0.lowerBound }
         return outbox
@@ -361,8 +361,8 @@ extension TrainSyncTests {
         let outbox = makeOutbox()
         let (a, _) = try await refusedFinish(outbox)
         let attempt = try #require(a.lastAttempt)
-        let relaunched = TrainSyncService(store: store, remote: { [api] in api }, debounce: .milliseconds(30),
-                                          monitorsNetwork: false)
+        let relaunched = TrainSyncService(store: store, remote: { [api] in api }, owner: { TrainSyncTests.account },
+                                          debounce: .milliseconds(30), monitorsNetwork: false)
         relaunched.gate = { _ in nil }
         #expect(relaunched.state(of: a.id) == .failed(attempt))
         TrainStubURLProtocol.reset()
@@ -540,7 +540,7 @@ extension TrainSyncTests {
     /// `PUT` stays for Retry or an edit, and Retry sends the sets as logged.
     @Test func aRefusedPutOfAnUploadedSessionDoesNotHoldItsComplete() async throws {
         let outbox = makeOutbox()
-        let a = SessionFactory.empty(in: store)
+        let a = SessionFactory.empty(owner: TrainSyncTests.account, in: store)
         a.title = "Bench day"
         let bench = SessionFactory.add(MockTrain.bench, to: a, sets: 50, in: store)
         for set in bench.orderedSets { check(set, reps: 5, kg: 60) }

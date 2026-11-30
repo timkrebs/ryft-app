@@ -495,10 +495,12 @@ struct MyDayReviewFixTests {
 
     @Test func finishingASessionMovesTheMarkMyDayObservesAndTheDayListsIt() async {
         let g = Graph()
-        let sync = TrainSyncService(store: g.store, remote: { MockPlatformAPI() }, monitorsNetwork: false)
+        // An account's binding: a session with no owner on record would be held (RFT-124).
+        let sync = TrainSyncService(store: g.store, remote: { MockPlatformAPI() }, owner: { "account-a" },
+                                    monitorsNetwork: false)
         sync.gate = { _ in nil } // open: these tests are about what happens past it
         let before = sync.sessionsMark
-        let session = SessionFactory.empty(in: g.store)
+        let session = SessionFactory.empty(owner: "account-a", in: g.store)
         session.title = "Upper A"
 
         _ = await sync.finish(session)

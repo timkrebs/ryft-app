@@ -6,8 +6,9 @@ import Foundation
 @MainActor
 enum SessionFactory {
     static func fromPlan(day: PlanDay, today: PlanToday?, library: [Exercise], id: UUID = UUID(),
-                         in store: TrainStore) -> LocalSession {
+                         owner: String? = nil, in store: TrainStore) -> LocalSession {
         let s = LocalSession(id: id, title: day.name, planDayId: day.id)
+        s.owner = owner
         store.context.insert(s)
         for pe in day.exercises.sorted(by: { $0.position < $1.position }) {
             let e = add(pe.exercise, to: s, sets: 0, rest: pe.restSec, in: store)
@@ -31,8 +32,9 @@ enum SessionFactory {
 
     /// Same exercises and number of sets; last time's numbers appear ghosted.
     static func repeating(_ last: TrainSession, library: [Exercise], id: UUID = UUID(),
-                          in store: TrainStore) -> LocalSession {
+                          owner: String? = nil, in store: TrainStore) -> LocalSession {
         let s = LocalSession(id: id, title: last.title.isEmpty ? String(localized: "Workout") : last.title)
+        s.owner = owner
         store.context.insert(s)
         for old in last.exercises.sorted(by: { $0.position < $1.position }) {
             guard let ex = library.first(where: { $0.id == old.exerciseId }) else { continue }
@@ -44,8 +46,9 @@ enum SessionFactory {
         return s
     }
 
-    static func empty(id: UUID = UUID(), in store: TrainStore) -> LocalSession {
+    static func empty(id: UUID = UUID(), owner: String? = nil, in store: TrainStore) -> LocalSession {
         let s = LocalSession(id: id, title: String(localized: "Workout"))
+        s.owner = owner
         store.insert(s)
         return s
     }

@@ -17696,6 +17696,69 @@
         }
       }
     },
+    "Send to my account" : {
+      "comment" : "Sync details → Workouts: sends the workouts an earlier version kept without an owner to the signed-in account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An mein Konto senden"
+          }
+        }
+      }
+    },
+    "Send %lld workouts to your account?" : {
+      "comment" : "Sync details → Send to my account → confirmation title. 1: how many workouts, all of them.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld workout to your account?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld workouts to your account?"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training an dein Konto senden?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings an dein Konto senden?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Only send them if you logged them yourself. Workouts from Demo data would appear in your history." : {
+      "comment" : "Sync details → Send to my account → confirmation: why to check before sending.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sende sie nur, wenn du sie selbst erfasst hast. Trainings aus Demodaten würden in deinem Verlauf erscheinen."
+          }
+        }
+      }
+    },
     "Send to RYFT" : {
       "localizations" : {
         "de" : {
@@ -23142,6 +23205,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Wochen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data." : {
+      "comment" : "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout from an earlier version wasn't sent: RYFT can't tell whether it was logged with Demo data."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training aus einer früheren Version wurde nicht gesendet: RYFT kann nicht erkennen, ob es mit Demodaten erfasst wurde."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings aus einer früheren Version wurden nicht gesendet: RYFT kann nicht erkennen, ob sie mit Demodaten erfasst wurden."
                 }
               }
             }

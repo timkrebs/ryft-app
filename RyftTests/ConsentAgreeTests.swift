@@ -971,7 +971,7 @@ struct ConsentAgreeTests {
         _ = try await sync.upload()
         try #require(sync.pausedFor == .gate(.consentRequired))
         let train = h.trainOutbox()
-        _ = await train.finish(SessionFactory.empty(in: h.persistence))
+        _ = await train.finish(SessionFactory.empty(owner: train.binding.owner, in: h.persistence))
         try #require(train.pendingCount > 0 && train.heldAt == .gate(.consentRequired))
 
         let details = h.details(sync, onboarding: h.onboarding)
@@ -1316,7 +1316,7 @@ struct ConsentAgreeTests {
         let withdrawing = Task { await h.onboarding.withdrawConsent() }
         #expect(await eventually { delete.waiting == 1 })
         let train = h.trainOutbox()
-        _ = await train.finish(SessionFactory.empty(in: h.persistence))
+        _ = await train.finish(SessionFactory.empty(owner: train.binding.owner, in: h.persistence))
         try #require(train.pendingCount > 0 && train.heldAt == .gate(.consentRequired), "held while the DELETE is out")
         let details = h.details(h.sync(), onboarding: h.onboarding)
         details.trainOutbox = train
@@ -1363,7 +1363,7 @@ struct ConsentAgreeTests {
             #expect(h.onboarding.uploadGate(for: path) != nil, "\(path) waits")
         }
         #expect(h.onboarding.uploadGate(for: .activities, write: .erasure) == nil, "erasure goes")
-        _ = await train.finish(SessionFactory.empty(in: h.persistence))
+        _ = await train.finish(SessionFactory.empty(owner: train.binding.owner, in: h.persistence))
         await train.flush()
         #expect(train.pendingCount > 0 && h.api.count("putSession") == 0, "nothing went: \(h.api.calls)")
         // The next process on this iPhone (a relaunch, a background launch) holds too.
@@ -1469,7 +1469,7 @@ struct ConsentAgreeTests {
         let h = H()
         try await h.agreedUnsettled()
         let train = h.trainOutbox()
-        _ = await train.finish(SessionFactory.empty(in: h.persistence))
+        _ = await train.finish(SessionFactory.empty(owner: train.binding.owner, in: h.persistence))
         try #require(train.pendingCount > 0 && train.heldAt == .gate(.consentRequired))
         let details = h.details(h.sync(), onboarding: h.onboarding)
         details.trainOutbox = train
@@ -1882,7 +1882,7 @@ struct ConsentAgreeTests {
     @Test("UI: Sync details' preview of workouts waiting for RYFT's confirmation names it", .timeLimit(.minutes(1)))
     func theWorkoutsPreviewNamesTheConfirmation() async {
         let g = MockDevicesStates.graph(demo: false, workoutsAwaitConfirmation: true, clock: TestClock())
-        _ = await g.train.finish(SessionFactory.empty(in: g.store))
+        _ = await g.train.finish(SessionFactory.empty(owner: g.train.binding.owner, in: g.store))
         #expect(g.train.pendingCount > 0 && g.train.heldAt == .gate(.consentRequired))
         #expect(g.details.workoutsHeldText == String(localized: "Waiting for RYFT to confirm your consent"))
     }
