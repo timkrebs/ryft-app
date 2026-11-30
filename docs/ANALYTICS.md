@@ -27,8 +27,8 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `AnalyticsCatalog` | The allow-list: every event name, its keys and each key's allowed values, in one table. It also lists the SDK's lifecycle events and `$` keys that the sink's `beforeSend` keeps. | `AnalyticsAllowListTests`: catalogue == `everyCase`, in both directions |
 | `Analytics.deliver` | Before the gate, `AnalyticsCatalog.check` refuses an unknown event, an unknown, missing or deny-listed key, a value not on its key's list, and any unsafe value (email-like, longer than 40, not `^[a-z0-9_+]{1,40}$`). A refusal never reaches the sink. In Debug it asserts; the message names the event and key, never the value. | `AnalyticsAllowListTests` (the deny-list) |
 | the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the user opted in, someone is signed in and demo mode is off. | `AnalyticsGateTests` |
-| `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` must produce exactly this. | `AnalyticsSDKSettingsTests` (and #137's `PostHogSinkTests` once both are in) |
-| `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. At integration it must run `AnalyticsCatalog.check` for our events (key, value and event together, not a flat key list), and keep only `sdkPropertyKeys` on `sdkEventNames`. | #137's `PostHogSinkTests` |
+| `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` asserts it produces exactly this, and `start` starts nothing if it doesn't (Release fails closed). | `AnalyticsSDKSettingsTests`, `PostHogConfigurationTests` |
+| `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. It runs `AnalyticsCatalog.check` again on our events' own keys (key, value and event together), keeps `sdkPropertyKeys` besides them, keeps only `sdkPropertyKeys` on `sdkEventNames`, and drops the whole event on any `isDeniedKey` key. | `PostHogConfigurationTests` |
 | `PostHogFence` (#137) | The SDK's network gets only `POST https://eu.i.posthog.com/batch`, and only while started. | #137's `PostHogSinkTests` |
 
 ### SDK settings (posthog-ios 3.98.2, #137)
@@ -44,7 +44,7 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `capturePushNotificationSubscriptions`, `capturePushNotificationOpened` | off | would send the APNs token |
 | `errorTrackingConfig.autoCapture` | off | crash reports aren't in the policy |
 | `enableSwizzling`, `debug` | off | |
-| `personProfiles` | `.never` (and we never identify) | no person profile is ever created, even after a stray `identify`. #137 still has `.identifiedOnly` and must follow |
+| `personProfiles` | `.never` (and we never identify) | no person profile is ever created, even after a stray `identify`. `PostHogSink.configuration(for:)` sets it and asserts `AnalyticsSDKSettings(config) == .required` |
 | `disableGeoIp` | on | no location from the IP |
 | `captureApplicationLifecycleEvents` | on | `Application Installed / Opened / Backgrounded`: the only SDK events kept |
 
@@ -66,8 +66,16 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 | `nutrition_food_logged` | `entry_point`: quick_add_button, detail_sheet, barcode, suggestion, private_food · `unit_mode`: curated_portion, last_used_portion, grams, ml · `is_fractional` (e.g. ½ or 1½ portions) | the meal is saved: one event per **distinct** combination among the foods added in that editor, so three quick-added gram foods send one event. The number of foods in a meal is never sent (a per-food event with timestamps would add up to a meal log) |
 | `nutrition_diary_reopened` | `has_preserved_portion_label` | a saved meal is opened again |
 | `sync_triggered` | `trigger_source`: homescreen_top_right, homescreen_pull_to_refresh, profile_button, auto_foreground (the quiet sync at a foreground more than 5 minutes after the last, and the sync a released gate resumes). `homescreen_pull_to_refresh` is a pull on any tab, and Today's Try again · `previous_state`: up_to_date, stale, error (the sync button's state at the trigger) | a sync starts through `HomeSyncModel`: Today's sync button, pull to refresh, Profile → Sync now, a foreground. A trigger that joins a running sync sends nothing |
-| `sync_completed` | `trigger_source`: as above · `status`: success, failed, skipped (nothing started: offline or no data source), deferred (Apple Health locked), partial (uploaded, but the scores were still pending when the 3-minute wait ended) · `duration_ms`: lt_1000, 1000_4999, 5000_14999, 15000_59999, 60000+ · `connected_providers_count`: 0, 1, 2+ (direct connections listed by `GET /v1/me/sync` → `sources`, never which) | the sync run, its wait for scores included, ends. `duration_ms` runs from the trigger to the end of the spinner phase the person waits for, not the platform's scoring afterwards |
+| `sync_completed` | `trigger_source`: as above · `status`: success, failed, skipped (nothing started: offline or no data source), deferred (Apple Health locked), partial (uploaded, but the scores were still pending when the 3-minute wait ended) · `duration_ms`: lt_1000, 1000_4999, 5000_14999, 15000_59999, 60000+ · `connected_providers_count`: 0, 1, 2+ (direct connections listed by `GET /v1/me/sync` → `sources`, never which) | the sync run, its wait for scores included, ends. `duration_ms` is privacy 2026-11-28 §7's "how long the app showed the sync as running": from the trigger to the end of the run, while the sync button spins (its scoring wait included, since #151). This replaces the 2026-11-27 review's C3 reading (the pull spinner's phase only) |
 | `Application Installed`, `Application Opened`, `Application Backgrounded` | the SDK's app version and build, OS name and version, device type, library version, session id | the SDK, only while started |
+
+**The privacy-version gate (platform D322).** `quick_log_action`, `sync_triggered` and `sync_completed` are new in
+privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)
+and the policy in force (`GET /v1/config` → `privacy_policy_version`) are both in
+`AnalyticsCatalog.namingPolicyVersions`, an exact list like the server's. This is in addition to the flag, the config
+and the opt-in. An older consent, a withdrawal on this phone, an older text in force (a server rollback) or either
+version unknown drops them before the sink, and the rest keeps flowing. A later policy that still names them adds its
+version to the list in its app PR. A new event that a policy has not named yet goes into `policyNamedEvents`.
 
 Checked against rule 3 on 2026-11-27: no existing event carries a health value, a name or free text. `sleep_added` and
 `health_access_requested` record that something was done, not what. No existing event was changed.
@@ -116,7 +124,10 @@ the policy.
 >   food, and whether it had a default or last-used portion; when you save a meal, how you added its foods (quick add,
 >   the food's page, a barcode, a suggestion or a private food), whether in portions (catalogue or last-used), grams or
 >   millilitres, and whether a portion count was fractional, but not how many foods; and that you reopened a saved meal;
-> - for Profile → Devices and sync → Sync now: that you tapped it, whether it worked, and a range for how long it took;
+> - for each sync, started with Today's sync button, a pull to refresh, Profile → Devices and sync → Sync now, or
+>   when you open the app: which of these started it, whether the app showed up to date, out of date or an error just
+>   before, whether it worked, a range for how long it took, and how many services you connected directly (none, one,
+>   or two or more; never which);
 > - when the app was installed, opened or closed, with the app version and build, iOS version, device type, the
 >   analytics library's version and a session ID.
 >

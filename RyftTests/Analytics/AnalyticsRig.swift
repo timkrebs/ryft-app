@@ -13,6 +13,14 @@ final class SignedInSwitch {
     var on = true
 }
 
+/// The privacy-version gate's input, as a switch the test flips. Open by default (a consent to, and a policy in force
+/// of, a version that names every event), so suites about other gates never meet it.
+@MainActor
+final class PolicySwitch {
+    nonisolated static let naming = "2026-11-28"
+    var standing = Analytics.PolicyStanding(consented: naming, inForce: naming)
+}
+
 /// Synthetic keys: they pass `AnalyticsDestination`'s check and are nobody's. Not main-actor, so parameterized
 /// arguments can use them.
 enum AnalyticsFixture {
@@ -37,6 +45,8 @@ final class AnalyticsRig {
     let demo = DemoSwitch()
     /// Whether anybody is signed in (`on`, the default). Off, the gate is closed.
     let signedIn = SignedInSwitch()
+    /// The consent and the policy in force (`PolicySwitch.naming` for both, the default).
+    let policy = PolicySwitch()
     let analytics: Analytics
     private let refusalLog = RefusalLog()
 
@@ -52,9 +62,11 @@ final class AnalyticsRig {
         self.defaults = defaults
         let demo = demo
         let signedIn = signedIn
+        let policy = policy
         let refusalLog = refusalLog
         analytics = Analytics(sink: sink, flags: flags, defaults: defaults, isDemo: { demo.on },
-                              isSignedIn: { signedIn.on }, onRefused: { refusalLog.record($0) })
+                              isSignedIn: { signedIn.on }, policy: { policy.standing },
+                              onRefused: { refusalLog.record($0) })
         if wired { flags.onNewest = { [weak analytics] in analytics?.reevaluate() } }
     }
 
