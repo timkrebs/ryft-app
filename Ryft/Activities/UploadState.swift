@@ -62,6 +62,22 @@ extension UploadAttempt {
     }
 }
 
+extension UploadAttempt {
+    /// Train's own, not the platform's: an older build's workout that nothing on this phone says is the account's or the
+    /// demo's (`TrainSyncService.isQuarantined`, RFT-124), so it was sent nowhere. No status and no request ID: no request
+    /// was made. A refusal (`isRefusal`), so it shows as failed, and Retry claims it for the signed-in account. Derived
+    /// each time `TrainSyncService.state(of:)` is asked, never stored. `at`: the session's last change.
+    static func ownerUnknown(at date: Date) -> UploadAttempt {
+        UploadAttempt(at: date, request: .put, status: nil, code: ownerUnknownCode, requestID: nil, kind: .other)
+    }
+
+    /// `ownerUnknown`'s mark in `code`: no platform error code has a dot.
+    static let ownerUnknownCode = "local.owner_unknown"
+
+    /// Made by `ownerUnknown`: nothing was sent, so Details has no request ID to show.
+    var isOwnerUnknown: Bool { code == Self.ownerUnknownCode && status == nil && requestID == nil }
+}
+
 extension APIError {
     /// A `2xx` whose body this build couldn't read (`APIClient.decode`): the platform took the request, so it was
     /// delivered (ADR 0022 §1).

@@ -813,6 +813,26 @@ final class SyncDetailsModel {
     var unsentWorkouts: Int { trainOutbox?.pendingCount ?? 0 }
     var unsentReports: Int { reportsWaiting() }
 
+    /// Workouts an earlier version left without an owner, which RYFT sends nowhere (`TrainSyncService.quarantinedCount`).
+    var unownedWorkouts: Int { trainOutbox?.quarantinedCount ?? 0 }
+
+    /// Why those workouts weren't sent, under Workouts; nil when there are none.
+    var unownedWorkoutsText: String? {
+        let count = unownedWorkouts
+        guard count > 0 else { return nil }
+        return String(
+            localized: "\(count) workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data.",
+            comment: "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.")
+    }
+
+    /// "Send to my account" is offered: an account is signed in and Demo data is off (never to demo's platform).
+    var canClaimUnownedWorkouts: Bool { unownedWorkouts > 0 && trainOutbox?.canClaimUnownedSessions == true }
+
+    /// "Send to my account": the user says they're the signed-in account's; they're queued for it and go.
+    func claimUnownedWorkouts() async {
+        await trainOutbox?.claimUnownedSessions()
+    }
+
     /// Why the queued workouts wait, when a gate holds them: Today's words for a gate the user can pass, asked of
     /// onboarding first as the State row does (`SyncIdleState.held`). A hold no step answers says what it waits for by
     /// its cause (code review S2; round 2, 6): RYFT's confirmation only while this phone's agreement is unsettled and no

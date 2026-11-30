@@ -130,9 +130,9 @@ struct StateMachineIntegrationTests {
 
     @Test func finishingCompletesOnce() async throws {
         let store = TrainStore(inMemory: true)
-        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, monitorsNetwork: false)
+        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, owner: { "acct-a" }, monitorsNetwork: false)
         trainSync.gate = { _ in nil } // open: these tests are about what happens past it
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: "acct-a", in: store)
         SessionFactory.add(MockTrain.bench, to: s, sets: 1, in: store)
         let c = SessionController(session: s, sync: trainSync, liveActivity: nil)
         let ex = try #require(c.exercises.first)

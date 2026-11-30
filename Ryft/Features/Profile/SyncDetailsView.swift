@@ -11,6 +11,7 @@ struct SyncDetailsView: View {
     @State private var showResyncConfirm = false
     @State private var resending = false
     @State private var resyncing = false
+    @State private var claiming = false
 
     var body: some View {
         SubpageScaffold(Text("Sync details"), navigation: placement.navigation, isSheet: placement.isSheet) {
@@ -94,11 +95,40 @@ struct SyncDetailsView: View {
             GroupedRow.value(Text("Workouts"), value: Text(verbatim: SyncDetailsModel.waitingText(model.unsentWorkouts)),
                              detail: model.workoutsHeldText.map { Text(verbatim: $0).foregroundStyle(Theme.warning) },
                              identifier: "syncDetails.unsentWorkouts")
+            unownedWorkouts
             GroupedRow.value(Text("Reports", comment: "Sync details → Waiting to send: problem reports kept for later."),
                              value: Text(verbatim: SyncDetailsModel.waitingText(model.unsentReports)),
                              identifier: "syncDetails.unsentReports")
         }
         .accessibilityIdentifier("syncDetails.waiting")
+    }
+
+    /// Workouts an earlier version kept without saying whose they are (RFT-124): why they weren't sent, and, with an account
+    /// signed in and Demo data off, "Send to my account". Nothing when there are none.
+    @ViewBuilder
+    private var unownedWorkouts: some View {
+        if let text = model.unownedWorkoutsText {
+            Text(verbatim: text)
+                .font(.ryft(.caption))
+                .foregroundStyle(Theme.warning)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, GroupedListSpec.rowInset)
+                .padding(.vertical, SyncDetailsSpec.blockPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .groupedRowHairline()
+                .accessibilityIdentifier("syncDetails.unownedWorkouts")
+            if model.canClaimUnownedWorkouts {
+                let title = Text("Send to my account",
+                                 comment: "Sync details → Workouts: sends the workouts an earlier version kept without an owner to the signed-in account.")
+                GroupedRow.action(title, systemImage: "arrow.up.circle", busy: claiming, identifier: "syncDetails.claimWorkouts") {
+                    claiming = true
+                    Task {
+                        await model.claimUnownedWorkouts()
+                        claiming = false
+                    }
+                }
+            }
+        }
     }
 
     /// What the app reads (uploads are Streams): when each loaded, and how its last fetches went.
@@ -280,8 +310,18 @@ private struct LoadedDataRow: View {
     let g = MockDevicesStates.graph(demo: false, workoutsAwaitConfirmation: true)
     NavigationStack { SyncDetailsView(model: g.details) }
         .previewEnvironment(g.state)
-        // A finished workout, held at the consent gate.
-        .task { _ = await g.train.finish(SessionFactory.empty(in: g.store)) }
+        // A finished workout of the account's, held at the consent gate.
+        .task { _ = await g.train.finish(SessionFactory.empty(owner: g.train.binding.owner, in: g.store)) }
+}
+
+#Preview("Sync details · workouts from an earlier version") {
+    let g = MockDevicesStates.graph(demo: false)
+    NavigationStack { SyncDetailsView(model: g.details) }
+        .previewEnvironment(g.state)
+        // Two workouts an earlier version finished with no owner on record: kept, sent nowhere, "Send to my account".
+        .task {
+            for _ in 0..<2 { _ = await g.train.finish(SessionFactory.empty(in: g.store)) }
+        }
 }
 
 #Preview("Sync details · sheet") {

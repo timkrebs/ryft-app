@@ -31,6 +31,9 @@ struct AddExerciseSheet: View {
     /// Replace mode; a pick goes to `onReplace` with the plan toggle's value.
     var replacing: ReplaceContext?
     var onReplace: ((Exercise, _ alsoChangePlan: Bool) -> Void)?
+    /// The workout it adds to or replaces in: a custom exercise made here goes to that workout's owner's platform, not the
+    /// binding's (RFT-124). Nil outside a workout (the plan builder, the import).
+    var sessionID: UUID?
     let onPick: (Exercise) -> Void
 
     @Environment(TrainLibrary.self) private var library
@@ -119,7 +122,7 @@ struct AddExerciseSheet: View {
                 }
                 .presentedRoot()
             } else {
-                CustomExerciseForm(name: query) { e in
+                CustomExerciseForm(name: query, sessionID: sessionID) { e in
                     pick(e)
                 }
                 .presentedRoot()
@@ -321,6 +324,8 @@ struct CustomExerciseForm: View {
     let onSave: (Exercise) -> Void
     /// The import's mode: the draft goes back and nothing is saved now (it's created when Import is tapped, ui.md 7.3).
     private var onDraft: ((CustomExerciseDraft) -> Void)?
+    /// The workout it's made for (`TrainLibrary.createExercise(_:forSession:)`); nil outside one.
+    private var sessionID: UUID?
 
     @Environment(TrainLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
@@ -340,8 +345,9 @@ struct CustomExerciseForm: View {
              comment: "Under a custom exercise's name while it is too long; Add stays off. 1: the limit, 80.")
     }
 
-    init(name: String, onSave: @escaping (Exercise) -> Void) {
+    init(name: String, sessionID: UUID? = nil, onSave: @escaping (Exercise) -> Void) {
         _draft = State(initialValue: CustomExerciseDraft(name: name))
+        self.sessionID = sessionID
         self.onSave = onSave
     }
 
@@ -415,7 +421,7 @@ struct CustomExerciseForm: View {
         let e = draft.exercise
         // Saved on this phone and its `POST` queued (#126): nothing waits for the network, so nothing can close the form
         // meanwhile. Nil only for a name the platform would refuse, which `canSave` already keeps out: stay open, add nothing.
-        guard let saved = await library.createExercise(e) else {
+        guard let saved = await library.createExercise(e, forSession: sessionID) else {
             saving = false
             return
         }
@@ -431,9 +437,10 @@ struct CustomExerciseForm: View {
 }
 
 extension AddExerciseSheet {
-    /// Replace mode: "Replace <name>", Similar first, the split note and the plan toggle.
-    init(replacing context: ReplaceContext, onReplace: @escaping (Exercise, _ alsoChangePlan: Bool) -> Void) {
-        self.init(replacing: context, onReplace: onReplace, onPick: { _ in })
+    /// Replace mode: "Replace <name>", Similar first, the split note and the plan toggle. `sessionID`: the workout.
+    init(replacing context: ReplaceContext, sessionID: UUID? = nil,
+         onReplace: @escaping (Exercise, _ alsoChangePlan: Bool) -> Void) {
+        self.init(replacing: context, onReplace: onReplace, sessionID: sessionID, onPick: { _ in })
     }
 }
 

@@ -7,8 +7,9 @@ import Foundation
 /// one in `onArrival` (`plans`, `today`) what it reported when the call arrived: an answer already on its way while an action
 /// changes the enrolment.
 final class SideTrainSource: TrainDataSource, @unchecked Sendable {
+    /// `create` (a custom exercise's `POST`) passes no gate and isn't counted: it's only in `order`.
     enum Call: Hashable, CaseIterable {
-        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete, put, complete
+        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete, put, complete, create
     }
 
     private let base: MockTrainSource
@@ -19,6 +20,7 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     private var counts: [Call: Int] = [:]
     private var thrown: [Call: Error] = [:]
     private var puts: [TrainSession] = []
+    private var arrivals: [Call] = []
 
     init(_ start: MockTrainSource.Start = .demo, holding: Set<Call> = [], onArrival: Set<Call> = []) {
         base = MockTrainSource(start: start)
@@ -31,6 +33,8 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     func count(_ call: Call) -> Int { lock.withLock { counts[call, default: 0] } }
     var calls: Int { lock.withLock { counts.values.reduce(0, +) } }
     var putDocuments: [TrainSession] { lock.withLock { puts } }
+    /// Every call that reached this side, in the order it arrived (a `PUT` before its `complete`; `create` too).
+    var order: [Call] { lock.withLock { arrivals } }
 
     /// Holds `call` again from now on (calls already past the gate go on).
     func hold(_ call: Call) { lock.withLock { _ = held.insert(call) } }
@@ -68,6 +72,7 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let open = lock.withLock { () -> Bool in
                 counts[call, default: 0] += 1
+                arrivals.append(call)
                 let waits = held.contains(call)
                 if waits { waiting.append(continuation) }
                 return !waits
@@ -81,7 +86,10 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         try await pass(.exercises)
         return try await base.exercises()
     }
-    func createExercise(_ e: Exercise) async throws -> Exercise { try await base.createExercise(e) }
+    func createExercise(_ e: Exercise) async throws -> Exercise {
+        lock.withLock { arrivals.append(.create) }
+        return try await base.createExercise(e)
+    }
     func exerciseHistory(id: UUID) async throws -> ExerciseHistory {
         try await pass(.history)
         return try await base.exerciseHistory(id: id)

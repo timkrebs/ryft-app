@@ -469,8 +469,9 @@ final class TrainLibrary {
     /// it, and the answer replaces the cached row (O1); a refusal is kept there, never shown here. Returns the cached
     /// copy at once (the sheet adds it to the workout). Nil, with `error`, for a name the platform would refuse (empty,
     /// or over 80 characters): nothing is cached or queued. A NUL in the names is dropped first (API.md → Text: the
-    /// platform answers `422` to it).
-    func createExercise(_ exercise: Exercise) async -> Exercise? {
+    /// platform answers `422` to it). `sessionID`: the workout it's made for, whose owner its `POST` goes to
+    /// (`TrainSyncService.queueExercise(_:forSession:)`); nil outside a workout.
+    func createExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) async -> Exercise? {
         var e = exercise
         e.name = Self.withoutNUL(e.name)
         e.nameEn = Self.withoutNUL(e.nameEn)
@@ -485,7 +486,7 @@ final class TrainLibrary {
         store.cache(exercises: [e])
         exercises = store.exercises()
         // The outbox caches it too: the row its `POST` sends.
-        let replay = outbox.queueExercise(e)
+        let replay = outbox.queueExercise(e, forSession: sessionID)
         if let replay {
             // The platform's copy once the replay ends, however it ended.
             Task { [weak self] in
@@ -693,7 +694,9 @@ final class TrainLibrary {
         }
     }
 
-    private static let sessionsKey = "train.sessions"
+    /// The session list as Train last read it for the binding in use (cleared at the Demo data switch). Train's outbox
+    /// reads it too: a session the account's platform lists is the account's (`TrainSyncService.adoptLegacySessions`).
+    nonisolated static let sessionsKey = "train.sessions"
     private static let historyPrefix = "train.history."
     private static func historyKey(_ id: UUID) -> String { historyPrefix + id.uuidString }
     private static let pausedKey = "train.pausedPlanID"

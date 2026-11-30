@@ -2462,11 +2462,11 @@ struct WorkoutHealthExportTests {
 
     @Test func finishingWritesTheSessionOnceWhenComplete() async throws {
         let store = TrainStore(inMemory: true)
-        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, monitorsNetwork: false)
+        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, owner: { "acct-a" }, monitorsNetwork: false)
         trainSync.gate = { _ in nil } // open: these tests are about what happens past it
         let coordinator = TrainCoordinator(sync: trainSync, library: TrainLibrary.preview(store: store, outbox: trainSync),
                                            liveActivities: false)
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: "acct-a", in: store)
         s.startedAt = Date.now.addingTimeInterval(-1_800)
         SessionFactory.add(MockTrain.bench, to: s, sets: 1, in: store)
         let c = SessionController(session: s, sync: trainSync, liveActivity: nil)

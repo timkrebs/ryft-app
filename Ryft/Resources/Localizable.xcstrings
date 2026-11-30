@@ -17696,6 +17696,17 @@
         }
       }
     },
+    "Send to my account" : {
+      "comment" : "Sync details → Workouts: sends the workouts an earlier version kept without an owner to the signed-in account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An mein Konto senden"
+          }
+        }
+      }
+    },
     "Send to RYFT" : {
       "localizations" : {
         "de" : {
@@ -23142,6 +23153,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Wochen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data." : {
+      "comment" : "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout from an earlier version wasn't sent: RYFT can't tell whether it was logged with Demo data."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training aus einer früheren Version wurde nicht gesendet: RYFT kann nicht erkennen, ob es mit Demodaten erfasst wurde."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings aus einer früheren Version wurden nicht gesendet: RYFT kann nicht erkennen, ob sie mit Demodaten erfasst wurden."
                 }
               }
             }
