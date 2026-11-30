@@ -300,6 +300,7 @@ final class TrainCoordinator {
     func demoAtLaunch(demoMode: Bool, signedIn: Bool, protectedDataAvailable: Bool) {
         sync.seedDemoSessions(signedIn: signedIn, protectedDataAvailable: protectedDataAvailable)
         if !demoMode { discardDemoWorkouts() }
+        sync.requeueOrphans()
     }
 
     // MARK: ending

@@ -2057,12 +2057,9 @@ contract points are in `docs/API_REQUESTS.md`.
 
 - **A refused workout still reads "Will sync"** (ADR 0022): it's kept, with its request ID in Console, but Train
   shows "Couldn't sync" with Retry and Details only with O2's UI (wave 4 of `docs/work/2026-11-19-offline-first/`).
-- **Workouts an earlier build dropped aren't sent again yet.** Their ops are gone and the session still reads "Will
-  sync"; the same goes for one an older build installed over this one drops. O1b queues them again at launch.
+  A workout whose upload has failed after three holds also reads "Will sync" until O2's UI.
 - **A custom exercise name over 80 characters** turns the add-exercise sheet's Save grey, with no hint why (nothing
   is saved or queued). The hint comes with O2's UI.
-- **Train's outbox has no backoff for a hold** (a `403`, a `404` on `PUT` or `POST`, `426`, `5xx`): the queue goes
-  again at the next trigger (reconnect, app active, an edit). O3 adds per-op backoff.
 - iOS 17 only: after "try the demo, then sign in", the account's first new rows aren't saved until a relaunch (only
   the newest SwiftData container of a schema takes inserts on iOS 17.0; T0.6). Measured fine on 18.0, 26.0 and 27.2;
   17.1–17.6 unmeasured. A consent withdrawal still holds (kept outside SwiftData). On 17.0 an account's workout

@@ -190,6 +190,8 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Train sends workouts that an older version left unsent.
+- Train waits longer after each failed upload before trying again.
 - Back exits a new or reopened Nutrition meal, including while food search has the keyboard open.
 - A workout without a duration in Apple Health (from another app, or entered by hand) no longer stops syncing. RYFT
   now leaves such a record out, like a sleep stage or reading that ends before it starts, and syncs everything else.

@@ -40,13 +40,10 @@ import os
 @MainActor
 @Observable
 final class ActivityUploader {
-    /// After 1, 2, 3, then any more transient failures in a row: 30 s, 2 min, 10 min, 1 h (the cap).
-    static let backoff: [Duration] = [.seconds(30), .seconds(120), .seconds(600), .seconds(3_600)]
-    /// Up to this share of the step is added at random, so phones don't retry in step.
-    static let jitter = 0.2
-    /// Transient failures in a row before the item shows "failed" (with Retry) and stops holding up the queue.
-    /// Attempts go on at the backoff's pace.
-    static let failedAfter = 3
+    /// The shared schedule (`RetrySchedule`): 30 s, 2 min, 10 min, 1 h; jitter; failed after three holds in a row.
+    static let backoff = RetrySchedule.backoff
+    static let jitter = RetrySchedule.jitter
+    static let failedAfter = RetrySchedule.failedAfter
     /// "Send first" before a sign-out waits at most this long (design.md §8.4).
     static let sendFirstLimit: Duration = .seconds(10)
     /// `BGAppRefreshTask` waits at most this long for the queue (iOS allows about 30 s in all).
@@ -545,7 +542,9 @@ final class ActivityUploader {
             // Held with a backoff, never refused (ADR 0022 §1): also a 403 without a gate code, a 426, a 501.
             record(item, attempt)
             let failures = (backoffs[item]?.failures ?? 0) + 1
-            backoffs[item] = Backoff(failures: failures, due: due(after: failures, retryAfter: api?.retryAfter))
+            let due = RetrySchedule.due(after: failures, retryAfter: api?.retryAfter, now: env?.clock.now() ?? Date(),
+                                        random: random)
+            backoffs[item] = Backoff(failures: failures, due: due)
             lostConnection = kind == .transient && api?.status == nil
             scheduleRetry()
             // Probably the platform or the network as a whole: stop. One item failing again and again is passed over.
@@ -563,14 +562,6 @@ final class ActivityUploader {
         case .activity(let id): store.recordFailure(id, attempt)
         case .sleep(let day): store.recordSleepFailure(day: day, attempt)
         }
-    }
-
-    /// When an item that failed `failures` times in a row may be tried again, on the environment's clock.
-    private func due(after failures: Int, retryAfter: Int?) -> Date {
-        let step = Self.backoff[min(failures, Self.backoff.count) - 1].timeInterval
-        var wait = step + random(0...(step * Self.jitter))
-        if let retryAfter { wait = max(wait, TimeInterval(retryAfter)) }
-        return (env?.clock.now() ?? Date()).addingTimeInterval(wait)
     }
 
     /// Backoffs end now (Retry, Send first, a reconnect after a lost connection); the failure counts stay.
