@@ -1,5 +1,5 @@
 # Secret scanning on every PR (cheap, Linux) and CodeQL for Swift weekly on main.
-# The repo is public, so macOS minutes for CodeQL are free (docs/RELEASING.md → Cost).
+# CodeQL runs on the self-hosted MacBook (docs/CI.md → Runners); its `if` keeps pull requests (and so forks) off it.
 name: Security
 
 on:
@@ -38,8 +38,9 @@ jobs:
 
   codeql:
     name: CodeQL (Swift)
+    # Schedule and manual runs only: no pull_request (fork) event ever reaches the self-hosted Mac.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: xcode-27
+    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -56,7 +57,7 @@ jobs:
       - name: Resolve packages (untraced)
         run: |
           xcodebuild -resolvePackageDependencies -scheme Ryft \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+            -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages
       - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           languages: swift
@@ -64,7 +65,12 @@ jobs:
       - name: Build
         run: |
           xcodebuild build -scheme Ryft -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages \
             -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES \
             CODE_SIGNING_ALLOWED=NO
       - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
+      - name: Clean up
+        # The Mac keeps its workspace between jobs (ios.yml shares it): drop this job's traced build, several GB.
+        # The CodeQL database lives under $RUNNER_TEMP, which the runner empties after the job.
+        if: always()
+        run: rm -rf build/codeql
