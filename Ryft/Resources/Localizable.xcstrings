@@ -7669,6 +7669,17 @@
         }
       }
     },
+    "estimated" : {
+      "comment" : "Confidence line: this value is an estimate (e.g. from the morning check-in). Lower case.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geschätzt"
+          }
+        }
+      }
+    },
     "Estimated 10RM" : {
       "comment" : "VoiceOver: what the set table's column shows in a workout.",
       "localizations" : {
@@ -10593,6 +10604,17 @@
         }
       }
     },
+    "measured" : {
+      "comment" : "Confidence line: a device measured this value. Lower case, after a subject or a count.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gemessen"
+          }
+        }
+      }
+    },
     "Measured cycle water offset (kg)" : {
       "localizations" : {
         "de" : {
@@ -10630,6 +10652,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Min."
+          }
+        }
+      }
+    },
+    "missing" : {
+      "comment" : "Confidence line: there is no value for this. Lower case, after a subject or a count.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fehlt"
           }
         }
       }

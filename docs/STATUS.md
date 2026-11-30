@@ -1,5 +1,18 @@
 # Status — 2026-11-27
 
+## 2026-11-30 · RYFT Age: spec, drafts and two primitives (RFT-142)
+
+- **Done.** `docs/work/rft-142/ui.md` (hierarchy, every state with trigger and copy, VoiceOver sentences, Dynamic Type to
+  AX3, the five design decisions) and nine drafts in `docs/work/rft-142/shots/`. Two primitives in `Design/`:
+  `ConfidenceLine` (dot measured, ring estimated, dash missing; three catalog words, English and German) and
+  `SignedYearsBar` (younger left, older right; solid, outline or dashed track by quality), with previews per state and
+  at AX3, tests for their pure parts, and the brief's sample people in `Preview/MockRyftAge.swift`. No feature view.
+- **Open.** The Swift was written without Xcode: not compiled, not previewed, not compared with the brand board by its
+  author. CI builds and tests it; the previews need a look on a Mac before PR 2 builds on them. `make style` was not
+  run locally either. The screen's strings come with PR 2; the localization-editor checks them (`ui.md` §8.4).
+- **Waiting on the contract.** `docs/API_REQUESTS.md` RA1 to RA8 (what the screen needs from `GET /v1/age`). Six
+  questions for the owner in `ui.md` §10.
+
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
 - #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
