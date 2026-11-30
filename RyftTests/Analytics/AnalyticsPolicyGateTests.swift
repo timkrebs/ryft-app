@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// The privacy-version gate (platform D322): the sync events and the Quick log action go only while the account's current
+/// The privacy-version gate (platform D322): the sync events, the Quick log action and the check-in go only while the account's current
 /// consent and the policy in force are a version that names them (privacy 2026-11-28 §7), on top of the flag, the config
 /// and the opt-in. Anything older or unknown drops them before the sink; every other event is untouched.
 @Suite("Analytics: the privacy-version gate")
@@ -16,12 +16,13 @@ struct AnalyticsPolicyGateTests {
         .syncTriggered(.homescreenTopRight, previousState: .stale),
         .syncCompleted(.profileButton, status: .success, duration: .under1000, connectedProviders: .none),
         .quickLogAction(.logMeal),
+        .recoveryCheckin(.opened),
     ]
 
     /// An event every version in force names.
     private let ungated = AnalyticsEvent.screenViewed(.today)
 
-    @Test func thePolicyNamedEventsAreTheSyncAndQuickLogEvents() {
+    @Test func thePolicyNamedEventsAreTheSyncQuickLogAndCheckinEvents() {
         #expect(AnalyticsCatalog.policyNamedEvents == Set(gated.map(\.name)))
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
         #expect(AnalyticsCatalog.namingPolicyVersions == [Self.named])

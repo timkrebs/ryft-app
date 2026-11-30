@@ -46,6 +46,43 @@
 - **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
 - **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
 
+## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
+
+Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
+`docs/work/2026-11-27-recovery-checkin-ui/`.
+
+- **Done:** the Today check-in card and sheet (24-h sleep dial in 5-min steps with haptics and two VoiceOver-adjustable
+  handles, sleep quality, how recovered, soreness, Save/Skip), an account-bound outbox (offline, transient, `401`,
+  `404` and `consent_required` keep the answer; `422` shows inline), wearable wins (no check-in on a wearable or
+  superseded night), session RPE on the workout's detail (a prompt without heart rate) and after a Train session with a
+  `workout_id`, the consent copy naming what the user enters, `recovery_checkin` and `feature_used.session_rpe_saved`
+  (tokens only), English and German.
+- **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
+  the Demo UI test with the flag on. Nothing on a device yet.
+- **Open:** the Today ring's estimated fill from `RecoveryStatus.recovery_score`; `CoachingBriefing.recovery` /
+  `readiness_display`; history and delete UI; checking in while the phone's date differs from the account's (refused
+  with the reason since the review round, edits still work); choosing the second of a DST night's repeated hour; a flag
+  switched off mid-save ends that save.
+- **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
+  the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
+  endpoints keep their instants; a remote off closes what's open. Details: `review.md`.
+- **Review round 3 (2026-11-29, Codex second pass, all six confirmed and fixed):** the gate is checked again at
+  dispatch, on every attempt (check-in and RPE); there is no PUT without a committed outbox; a replay first reads the
+  server's answer and never overwrites a newer one (`API_REQUESTS.md` RC1 asks for a conditional PUT to close the last
+  window); an open sheet closes, and refuses to save, when its wake day moves on; a gate-open during a load drains the
+  queue; queued answers expire only on the account's day, with a notice. Diagnostics now template recovery days
+  (`/v1/recovery/checkins/{day}`), reversing round 2's C6 after platform #265. Simulator only.
+- **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
+  (#252) and the tester is on the allow-list.
+- **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`
+  is on and the night has no tracker sleep (`offersSheet`, a status read), else the manual Add sleep where My Day
+  offers it. `QuickLogSleepRouteTests` cover the four flag combinations; both flags off is main's behaviour.
+  Simulator only.
+- **Review round 4 (2026-11-29, Codex's last pass, both highs fixed):** the sheet captures RYFT's revision when it opens
+  and carries it through Save and the outbox; an online save from the sheet reads RYFT's answer first and, if it changed
+  elsewhere, keeps the draft open with a notice and sends nothing. The last dispatched body is on disk next to the draft
+  until its outcome is known, so a lost response followed by a correction replays. Simulator only.
+
 ## 2026-11-28 · App navigation (P2)
 
 - **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
@@ -53,8 +90,8 @@
   log sheet with six actions; the analytics tokens. Plan, decisions and review: `docs/work/2026-11-28-structure-p2/`.
 - **Verified (simulator only):** #155's CI is green: Unit plan and UI smoke, i.e. the flag-off smoke unchanged plus
   `StructureV2UITests` with the flag on. Zero warnings, `make lint` (en + de complete). Code review: flag off == main.
-- **Open:** the device checklist in #155, never run on a device. #153's morning check-in plugs into Add sleep once
-  merged (`TODO(recovery.checkin)`).
+- **Open:** the device checklist in #155, never run on a device. #153 wires the morning check-in into Add sleep (A4,
+  above).
 - **Needs the platform:** `app.structure_v2` in the config's flag list (off), and the privacy-text line for
   `quick_log_action` in the next privacy version.
 

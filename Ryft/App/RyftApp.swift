@@ -281,6 +281,9 @@ struct RyftApp: App {
                 .onChange(of: screens.onboarding.uploadGate(for: .trainImport)) { _, gate in
                     screens.gateChanged(.trainImport, to: gate)
                 }
+                .onChange(of: screens.onboarding.uploadGate(for: .recovery)) { _, gate in
+                    screens.gateChanged(.recovery, to: gate)
+                }
                 // A flag flip that arrived meanwhile takes effect as the next screen appears.
                 .onChange(of: state.selectedTab) { _, _ in (env.flags as? FlagStore)?.applyPending() }
                 .onChange(of: state.selectedTab) { _, tab in
@@ -322,6 +325,7 @@ struct RyftApp: App {
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }
                     Task { await coordinator.run(.reconnect) }
+                    Task { await screens.recoveryCheckin.load() }
                     // An agreement RYFT hasn't confirmed yet (its re-read failed offline): asked about again.
                     Task { await screens.onboarding.reconnected() }
                     Task { await refreshTrain() }
@@ -529,7 +533,7 @@ struct RootView: View {
     /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
     private var presentsSomething: Bool {
         onboarding.accountHint != nil || train.live != nil || auth.needsNewPassword || onboarding.sheetStep != nil
-            || screens.importer.flow != nil || screens.importer.showsUnavailable
+            || screens.importer.flow != nil || screens.importer.showsUnavailable || screens.recoveryCheckin.isPresentingSheet
             || state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil
     }
 
@@ -538,7 +542,7 @@ struct RootView: View {
     /// open gate (after "Not now" it's dropped there).
     private var analyticsStep: OnboardingStepName? {
         guard !settings.demoMode, auth.state == .signedIn, !onboarding.holdsFirstRun else { return nil }
-        if let step = onboarding.flowStep ?? onboarding.sheetStep { return OnboardingStepName(step) }
+        if let step = onboarding.flowStep ?? onboardingSheetStep { return OnboardingStepName(step) }
         if onboarding.showsAnalyticsStep { return nil }
         if needsHealthIntro { return .health }
         return onboarding.showsTrackerSetup ? .trackerSetup : nil
@@ -593,7 +597,7 @@ struct RootView: View {
         .animation(rootFade, value: onboarding.showsTrackerSetup)
         .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
-        .onChange(of: onboarding.flowStep ?? onboarding.sheetStep) { _, step in onboarding.stepShown(step) }
+        .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
             AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
@@ -624,6 +628,13 @@ struct RootView: View {
 
     private var onboarding: OnboardingCoordinator { screens.onboarding }
 
+    /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
+    private var onboardingSheetStep: OnboardingCoordinator.Step? {
+        guard !screens.recoveryCheckin.isPresentingSheet,
+              !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
+        return onboarding.sheetStep
+    }
+
     /// The tabs: a workout asked for from the home screen, Siri or the control starts here.
     private var tabs: some View {
         tabBar
@@ -652,7 +663,8 @@ struct RootView: View {
             .onAppear { onboarding.reachedTabs() }
             // A gate after the first run (policy updated, consent withdrawn): over the
             // current screen, never a reset to Welcome.
-            .onboardingGateSheet(onboarding, active: !state.showsProfile)
+            // It also waits while a check-in or a finishing workout closes (`onboardingSheetStep`).
+            .onboardingGateSheet(onboarding, active: !state.showsProfile && onboardingSheetStep != nil)
     }
 }
 
@@ -735,8 +747,12 @@ struct RootTabs: View {
                     if screens.journal.availability == .unknown { await screens.journal.load() }
                 }
         }
-        .sheet(item: Bindable(state).quickLogDestination) { destination in
-            quickLogSheet(for: destination).presentedRoot()
+        .sheet(item: Bindable(state).quickLogDestination, onDismiss: { screens.recoveryCheckin.isPresentingSheet = false }) {
+            quickLogSheet(for: $0).presentedRoot()
+        }
+        // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off, a new day) closes.
+        .onChange(of: screens.recoveryCheckin.sheetStatus?.date) { _, _ in
+            if case .checkin? = state.quickLogDestination { state.quickLogDestination = nil }
         }
         .onChange(of: structureV2, initial: true) { _, enabled in
             state.normalizeTabSelection()
@@ -765,11 +781,19 @@ struct RootTabs: View {
 
     private var quickLogActions: [QuickLogAction] {
         let myDay = screens.myDay
-        // TODO(recovery.checkin): route Add sleep to the morning check-in when it lands.
-        let offersAddSleep = myDay.isEnabled && myDay.addsManually && myDay.offersAddSleep(on: myDay.today, content: myDay.card)
         return QuickLogAction.available(nutrition: env.showsNutritionEntry, train: screens.today.showsTrain,
                                         myDay: myDay.isEnabled, canAddActivity: myDay.canAdd(on: activityDay),
-                                        journal: screens.journal.isLive, offersAddSleep: offersAddSleep)
+                                        journal: screens.journal.isLive, sleep: sleepRoute)
+    }
+
+    /// A4: the morning check-in when it's offered for the night (no tracker sleep), else the manual Add sleep.
+    private var sleepRoute: QuickLogSleepRoute? {
+        let myDay = screens.myDay
+        let recovery = screens.recoveryCheckin
+        let offersAddSleep = myDay.isEnabled && myDay.addsManually && myDay.offersAddSleep(on: myDay.today, content: myDay.card)
+        return QuickLogSleepRoute.resolve(structureV2: state.structureV2, checkinEnabled: recovery.enabled,
+                                          checkinOffered: recovery.sheetStatus != nil,
+                                          manualOffered: offersAddSleep)
     }
 
     private func selectQuickLogAction(_ action: QuickLogAction) {
@@ -796,7 +820,18 @@ struct RootTabs: View {
         case .journal:
             state.quickLogDestination = .journal(JournalSheetModel(store: screens.journal))
         case .sleep:
-            state.quickLogDestination = .sleep(screens.myDay.addSleepModel(on: screens.myDay.today))
+            let recovery = screens.recoveryCheckin
+            switch sleepRoute {
+            case .checkin?:
+                guard let status = recovery.sheetStatus else { return }
+                recovery.isPresentingSheet = true
+                state.quickLogDestination = .checkin(CheckinSheetModel(store: recovery, status: status,
+                                                                       canSkip: recovery.card == .due))
+            case .manual?:
+                state.quickLogDestination = .sleep(screens.myDay.addSleepModel(on: screens.myDay.today))
+            case nil:
+                return
+            }
         }
     }
 
@@ -812,6 +847,7 @@ struct RootTabs: View {
         case .activity(let model): AddActivitySheet(model: model)
         case .journal(let model): JournalSheet(model: model)
         case .sleep(let model): AddSleepSheet(model: model)
+        case .checkin(let model): CheckinSheet(model: model)
         }
     }
 }
