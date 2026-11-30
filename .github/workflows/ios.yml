@@ -4,10 +4,12 @@
 # (docs/CI.md). The job names are the required checks on `main`
 # (docs/RELEASING.md → Branch rules); rename them only together with the ruleset.
 #
-# The macOS jobs run on the self-hosted Mac (labels self-hosted, macOS, ARM64), which saves
-# Actions minutes. A pull request from a fork runs them on GitHub's `xcode-27` runner instead.
-# That alone doesn't protect the Mac (a fork can edit this file); the approval setting for
-# fork pull requests does (docs/CI.md → The self-hosted Mac).
+# The macOS jobs run on Avrea (`avrea-macos-27-8-vcpu`: Apple Silicon, macOS 27, Xcode 27),
+# fork pull requests too: every job gets a fresh, ephemeral VM, so a fork's code never
+# reaches a machine that keeps state. Avrea's Xcode Compilation Cache arrives through
+# XCODE_XCCONFIG_FILE; never set that variable or pass -xcconfig here, or it is overridden.
+# The MacBook (self-hosted, macOS, ARM64, ryft-mac) is a manual fallback only:
+# `gh workflow run ios.yml -f runner=self-hosted` (docs/CI.md → Runners).
 name: iOS
 
 on:
@@ -17,6 +19,11 @@ on:
   schedule:
     - cron: "30 0 * * *"   # 00:30 UTC, before the nightly TestFlight build
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner label; MacBook fallback: self-hosted"
+        type: string
+        default: avrea-macos-27-8-vcpu
 
 permissions:
   contents: read
@@ -78,7 +85,7 @@ jobs:
     name: Lint
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || inputs.runner || 'avrea-macos-27-8-vcpu' }}
     timeout-minutes: 15
     env:
       RUN: ${{ needs.changes.outputs.code != 'false' }}
@@ -104,7 +111,7 @@ jobs:
     name: Build, unit tests, UI smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || inputs.runner || 'avrea-macos-27-8-vcpu' }}
     timeout-minutes: 75
     env:
       RUN: ${{ needs.changes.outputs.code != 'false' }}
@@ -150,7 +157,7 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log
           ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
-      # Each test step first removes its own result bundle. The self-hosted runner keeps its workspace, and a
+      # Each test step first removes its own result bundle. The self-hosted fallback keeps its workspace, and a
       # bundle from a timed-out step (main, 2026-10-29) was there when the next run reached it, so xcodebuild refused
       # to start ("Existing file at -resultBundlePath").
       - name: Unit tests
@@ -198,7 +205,7 @@ jobs:
           retention-days: 7
       - name: Delete the simulator
         # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → The self-hosted Mac).
+        # crashed job left over for a day on the self-hosted fallback (docs/CI.md → Runners).
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
         if: always() && env.RUN == 'true'
         timeout-minutes: 3
@@ -212,7 +219,7 @@ jobs:
     name: Contract
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ needs.changes.outputs.contract == 'false' && 'ubuntu-latest' || github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    runs-on: ${{ needs.changes.outputs.contract == 'false' && 'ubuntu-latest' || inputs.runner || 'avrea-macos-27-8-vcpu' }}
     timeout-minutes: 15
     env:
       RUN: ${{ needs.changes.outputs.contract != 'false' }}
