@@ -1264,6 +1264,7 @@ struct OwedWipeLaunchTests {
 
         service.accountChanged()
         #expect(reads == 1)
-        #expect(await eventually { reads == 2 })
+        // In the next step: the count, and the re-queue of dropped workouts (O1b) asks for the binding too.
+        #expect(await eventually { reads >= 2 })
     }
 }
