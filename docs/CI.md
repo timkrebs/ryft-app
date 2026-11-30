@@ -1,9 +1,9 @@
 # CI/CD
 
 GitHub Actions. `ios.yml`'s macOS jobs (Lint, Build/unit/UI smoke, Contract) run on the
-self-hosted Mac (`[self-hosted, macOS, ARM64]`, see below), and its `Changes` job runs on
+self-hosted MacBook (`[self-hosted, macOS, ARM64, ryft-mac]`, see [Runners](#runners)), and its `Changes` job runs on
 `ubuntu-latest`, which is free for a public repository. The TestFlight and CodeQL workflows
-still use GitHub's `xcode-27` runner.
+still use GitHub's `xcode-27` runner until #166 moves them to the MacBook.
 
 The Xcode version is pinned in `.xcode-version` (27.2, build 27B52, also on GitHub's `xcode-27` image as `Xcode_27.2.app`). `scripts/select-xcode.sh` finds an
 `/Applications/Xcode*.app` with that version: `Xcode_<version>.app` on GitHub's images,
@@ -19,18 +19,34 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 | `release.yml` | a push to `main` that changes `VERSION` (a merged `make release` PR) | tag `vX.Y.Z` on that commit, archive the triggering commit, upload, group **Internal**; see [Versions](#versions-and-build-numbers) |
 | `_testflight.yml` | called by nightly and release | the shared archive → upload → distribute job |
 
-## The self-hosted Mac
+## Runners
+Decided 2026-11-30: the self-hosted MacBook is the only macOS runner, for every workflow. Avrea was dropped (its
+compilation cache failed with `CAS error: Load: context deadline exceeded`, run 46451566296; #165 closed), and
+GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only path) stay on `ubuntu-latest`.
+
 - **Registration.** The runner must be registered to *this* repository (Settings → Actions →
-  Runners). A runner registered to `ryft-platform` doesn't serve it. Until one is online,
-  the macOS jobs wait in the queue, and so do the required checks.
-- **Forks.** The repository is public, and a fork's code must never run on a machine that
-  holds the account's files. Two settings keep it off:
+  Runners) with the labels `self-hosted, macOS, ARM64, ryft-mac`. A runner registered to `ryft-platform` doesn't
+  serve it. Until one is online, the macOS jobs wait in the queue, and so do the required checks.
+- **Forks never run on the Mac.** The repository is public, and a fork's code must never run on a machine that
+  holds the account's files.
+  - In `ios.yml`, a fork pull request's Lint, Build/unit/UI smoke and Contract jobs run on `ubuntu-latest` and
+    **fail on purpose** ("Fork pull request" step). They aren't skipped: GitHub counts a skipped required check as
+    passed, so a skip would let an untested fork PR merge. A docs-only fork PR passes as usual (nothing builds).
+  - **Testing a fork's change:** a maintainer reads the diff (`.github/` first), then pushes it to a branch here and
+    opens a PR from that branch: `gh pr checkout <n>`, `git switch -c fix/<topic>`, `git push -u origin HEAD`,
+    `gh pr create --fill`, and credits the author in the PR body. That PR runs on the Mac; close the fork's PR
+    with a link to it.
   - The real protection is Settings → Actions → General → "Fork pull request workflows from
     outside collaborators" → **Require approval for all outside collaborators**. A fork's
     pull request runs the workflow file from its own branch, so it could edit `runs-on`
     back to the Mac. Approve a fork's run only after reading its changes to `.github/`.
-  - The `runs-on` expression in `ios.yml` sends an unmodified fork's jobs to `xcode-27`, so
-    approving a harmless fork PR never puts it on the Mac.
+- **Not ephemeral: every job cleans up.** The workspace, the simulators and `~/Library` persist between jobs. Each
+  test step deletes its own result bundle first; the simulator cleanup below runs `always()`; checkouts use
+  `persist-credentials: false`, so no token stays in `.git/config`; `ios.yml` holds no secrets. Build output stays
+  under the workspace's `build/`.
+- **Priority.** The runner service runs at normal priority so builds aren't throttled as background work. The user
+  sets it in the runner's launchd plist (`~/Library/LaunchAgents/actions.runner.*.plist`: `Nice` 0,
+  `ProcessType` Interactive); agents don't edit it.
 - **One job at a time.** Lint, the tests and the contract check run one after another, and
   so do runs for different PRs. A second runner on the same Mac (its own directory and
   service) would run two jobs at once.
@@ -64,12 +80,9 @@ its queue short:
    and the traced build reuses them with `-disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES`.
    This applies only to that job.
 
-**Move back to a hosted runner** once a free image ships the Xcode in `.xcode-version`. To check, open the image's
-readme and look for `Xcode_<version>.app` under Xcode. The readme is the `Included Software` link at the top of any
-hosted job log (the weekly CodeQL job's, for one), or `github.com/actions/runner-images` → `images/macos/`. For a
-live answer, restore the temporary probe workflow from the draft PR's history (commit `5d72449`,
-`.github/workflows/probe-runners.yml`) on a branch. It lists every image's Xcodes. Then switch `runs-on` in
-`ios.yml` back to that image and keep the three measures: they save hosted minutes too.
+The Mac stays the only macOS runner ([Runners](#runners)). Should a hosted image be reconsidered, the temporary
+probe workflow in the draft PR's history (commit `5d72449`, `.github/workflows/probe-runners.yml`) lists every
+image's Xcodes; the three measures save hosted minutes too.
 
 ## PR checks (`ios.yml`)
 
