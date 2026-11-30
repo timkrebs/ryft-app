@@ -53,10 +53,12 @@ jobs:
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      # Python's tempfile (scripts/testflight.py writes the .p8 there for openssl) and other tools: under
-      # $RUNNER_TEMP, which the runner empties after the job, not the user's /var/folders.
-      TMPDIR: ${{ runner.temp }}
     steps:
+      - name: Temp directory
+        # Python's tempfile (scripts/testflight.py writes the .p8 there for openssl) and other tools: under
+        # $RUNNER_TEMP, which the runner empties after the job, not the user's /var/folders. (A step, because the
+        # `runner` context isn't available in job-level `env`.)
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
