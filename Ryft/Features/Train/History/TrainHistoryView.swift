@@ -84,10 +84,11 @@ struct TrainOfflineNote: View {
     var identifier = "train.offline"
     var now: Date = .now
 
-    static func text(fetchedAt: Date?, offline: Bool = true, now: Date) -> String {
+    static func text(fetchedAt: Date?, offline: Bool = true, now: Date, calendar: Calendar = .current,
+                     locale: Locale = .autoupdatingCurrent) -> String {
         if !offline, let fetchedAt { return SyncLine.stale(since: fetchedAt).text(now: now) }
         guard let fetchedAt else { return String(localized: "Offline") }
-        return String(localized: "Offline · as of \(SyncLine.dataTime(fetchedAt, now: now))",
+        return String(localized: "Offline · as of \(SyncLine.dataTime(fetchedAt, now: now, calendar: calendar, locale: locale))",
                       comment: "Train's History and exercise page: offline, showing the copy fetched at this time (\"14:05\", \"Yesterday 14:05\").")
     }
 
