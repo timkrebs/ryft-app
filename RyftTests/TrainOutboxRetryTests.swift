@@ -3,10 +3,32 @@ import SwiftData
 import Testing
 @testable import Ryft
 
+/// Counts a context's saves (`ModelContext.didSave`, posted in the save).
+final class SaveCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var saves = 0
+    private var token: NSObjectProtocol?
+
+    init(_ context: ModelContext) {
+        token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: context, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            lock.withLock { saves += 1 }
+        }
+    }
+
+    deinit {
+        if let token { NotificationCenter.default.removeObserver(token) }
+    }
+
+    var count: Int { lock.withLock { saves } }
+}
+
 // O1b and O3 share the serialized Train sync suite's scripted network.
 extension TrainSyncTests {
+    // Isolated defaults: a `Retry-After` hold is kept there (`TrainSyncService.serverHoldsKey`), and must not reach
+    // another test's outbox.
     private func retryOutbox(clock: TestClock = TestClock(), debounce: Duration = .seconds(3_600),
-                             defaults: UserDefaults = .standard,
+                             defaults: UserDefaults = .isolated(),
                              owner: @escaping @MainActor () -> String? = { "acct-alex" }) -> TrainSyncService {
         let outbox = TrainSyncService(store: store, remote: { [api] in api }, owner: owner, debounce: debounce,
                                       monitorsNetwork: false, defaults: defaults, clock: clock)
@@ -214,6 +236,8 @@ extension TrainSyncTests {
         #expect(requestsSent.suffix(2) == ["PUT \(path(a.id))", "POST \(path(a.id, "/complete"))"])
     }
 
+    /// A transport failure holds no op back: the next flush sends at once. With the path up (no monitor here), a timer
+    /// tries again in 30 s; the answer cancels it.
     @Test func aTransportFailureStaysReadyForTheNextFlush() async throws {
         let clock = TestClock()
         let outbox = retryOutbox(clock: clock)
@@ -221,11 +245,146 @@ extension TrainSyncTests {
         outbox.sessionChanged(a)
         TrainStubURLProtocol.script([.offline, .echo])
         await outbox.flush()
-        #expect(outbox.retryAt == nil && clock.pendingSleeps == 0)
+        let due = clock.now().addingTimeInterval(30)
+        #expect(outbox.retryAt == due)
+        #expect(await eventually { clock.pendingDeadlines == [due] })
         #expect(outbox.state(of: a.id) == .pending(.offline))
         await outbox.flush()
         #expect(requestsSent == Array(repeating: "PUT \(path(a.id))", count: 2))
         #expect(outbox.retryAt == nil && outbox.state(of: a.id) == .confirmed)
+        #expect(await eventually { clock.pendingSleeps == 0 })
+    }
+
+    /// Codex round 1 on #164, finding 5: a timed retry after a `500` times out with the path up. No path change will come,
+    /// so the outbox arms its own retry on the clock, and the third try goes with no flush from outside.
+    @Test func aTimeoutAfterATimedRetryArmsTheNextOne() async throws {
+        let clock = TestClock()
+        let outbox = retryOutbox(clock: clock)
+        let a = session("A")
+        outbox.sessionChanged(a)
+        TrainStubURLProtocol.script([holdReply(), .timedOut, .echo])
+        await outbox.flush()
+        #expect(requestsSent.count == 1)
+
+        try await advanceToRetry(clock, in: 30)
+        try #require(await eventually { requestsSent.count == 2 && !outbox.isFlushing })
+        #expect(!a.uploaded && !outbox.isOnline)
+        #expect(outbox.retryAt == clock.now().addingTimeInterval(30))
+
+        try await advanceToRetry(clock, in: 30)
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
+        #expect(requestsSent == Array(repeating: "PUT \(path(a.id))", count: 3))
+        #expect(outbox.isOnline && outbox.retryAt == nil && outbox.state(of: a.id) == .confirmed)
+    }
+
+    /// Transport failures in a row back off on `RetrySchedule` (30 s, then 2 min), never a tight loop.
+    @Test func transportRetriesBackOff() async throws {
+        let clock = TestClock()
+        let outbox = retryOutbox(clock: clock)
+        let a = session("A")
+        outbox.sessionChanged(a)
+        TrainStubURLProtocol.script([.timedOut, .timedOut, .echo])
+        await outbox.flush()
+        try await advanceToRetry(clock, in: 30)
+        try #require(await eventually { requestsSent.count == 2 && !outbox.isFlushing })
+        try await advanceToRetry(clock, in: 120)
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
+        #expect(requestsSent.count == 3)
+    }
+
+    // MARK: Retry-After past edits, Retry and relaunch (Codex round 1 on #164, finding 4)
+
+    /// `429` with `Retry-After: 120`, more than the client's own retries take.
+    private var limitedReplies: [TrainStubURLProtocol.Reply] {
+        Array(repeating: .headed(429, Data(), ["Retry-After": "120"]), count: APIClient.maxUnavailableRetries + 3)
+    }
+
+    /// After a `429` with `Retry-After: 120`: the session's PUT, whatever comes in between, waits for the platform's time.
+    /// `act` is the edit, or Retry.
+    private func holdsAfterA429(_ act: (TrainSyncService, LocalSession) async -> Void) async throws {
+        let clock = TestClock()
+        let outbox = retryOutbox(clock: clock)
+        let a = session("A")
+        outbox.sessionChanged(a)
+        TrainStubURLProtocol.script(limitedReplies)
+        await outbox.flush()
+        let limitedCount = requestsSent.count
+        try #require(limitedCount >= 1 && !a.uploaded)
+        let due = clock.now().addingTimeInterval(120)
+
+        check(a.orderedExercises[0].orderedSets[0], reps: 5, kg: 60)
+        await act(outbox, a)
+        await outbox.flush()
+        #expect(requestsSent.count == limitedCount)
+        #expect(outbox.retryAt == due && outbox.state(of: a.id) == .pending(.retrying(at: due)))
+        try #require(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(119))
+        await outbox.flush(upTo: .seconds(1))
+        #expect(requestsSent.count == limitedCount)
+
+        TrainStubURLProtocol.script([.echo, .echo])
+        clock.advance(by: .seconds(1))
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
+        let put = try APIClient.jsonDecoder.decode(TrainSession.self, from: try #require(TrainStubURLProtocol.requests.last).body)
+        #expect(put.exercises[0].sets.compactMap(\.reps) == [5])
+    }
+
+    @Test func anEditAfterA429WaitsOutItsRetryAfter() async throws {
+        try await holdsAfterA429 { outbox, a in outbox.sessionChanged(a) }
+    }
+
+    @Test func retryAfterA429WaitsOutItsRetryAfter() async throws {
+        try await holdsAfterA429 { outbox, a in await outbox.retry(sessionID: a.id) }
+    }
+
+    /// The hold is in `defaults`: the next launch's outbox (a new instance on the same store and defaults) waits out what's
+    /// left of it, then sends.
+    @Test func aRelaunchHonoursTheRemainingRetryAfter() async throws {
+        let defaults = UserDefaults.isolated()
+        let before = TestClock()
+        let first = retryOutbox(clock: before, defaults: defaults)
+        let a = session("A")
+        first.sessionChanged(a)
+        TrainStubURLProtocol.script(limitedReplies)
+        await first.flush()
+        let limitedCount = requestsSent.count
+        try #require(limitedCount >= 1 && !a.uploaded)
+        let due = before.now().addingTimeInterval(120)
+
+        // 40 s later, relaunched: a clock of its own, so the first instance's timer never fires.
+        let clock = TestClock(now: before.now().addingTimeInterval(40))
+        let outbox = retryOutbox(clock: clock, defaults: defaults)
+        TrainStubURLProtocol.script([.echo])
+        await outbox.flush()
+        #expect(requestsSent.count == limitedCount)
+        #expect(outbox.retryAt == due)
+        try #require(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(79))
+        await outbox.flush(upTo: .seconds(1))
+        #expect(requestsSent.count == limitedCount)
+        clock.advance(by: .seconds(1))
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
+        #expect(requestsSent.count == limitedCount + 1)
+        withExtendedLifetime(first) {}
+    }
+
+    /// A hold is its binding's: another account signed in doesn't wait for it, and the previous one's goes.
+    @Test func anAccountChangeDropsTheEndedBindingsHold() async throws {
+        let defaults = UserDefaults.isolated()
+        let clock = TestClock()
+        let side = SideSwitch([:], start: TrainSyncTests.account)
+        let outbox = retryOutbox(clock: clock, defaults: defaults, owner: { side.owner })
+        let a = session("A")
+        outbox.sessionChanged(a)
+        TrainStubURLProtocol.script(limitedReplies)
+        await outbox.flush()
+        try #require(outbox.retryAt != nil)
+        try #require(defaults.dictionary(forKey: TrainSyncService.serverHoldsKey)?.keys.sorted() == [TrainSyncTests.account])
+
+        side.owner = "acct-sam"
+        outbox.accountChanged()
+        #expect(await eventually { defaults.dictionary(forKey: TrainSyncService.serverHoldsKey) == nil })
+        #expect(outbox.retryAt == nil)
     }
 
     @Test func a429PausesTheWholePassUntilItsDueDate() async throws {
@@ -300,7 +459,9 @@ extension TrainSyncTests {
 
     // MARK: orphan recovery
 
-    @Test func anOrphanReplaysTheExercisePutAndComplete() async throws {
+    /// Codex round 1 on #164, finding 3: the account's exercise list, read this launch, has the orphan's custom exercise,
+    /// so recovery sends no `POST` (it would un-archive or overwrite it, T12): `PUT` and `complete` go.
+    @Test func anOrphanWithAListedCustomExerciseReplaysPutAndCompleteOnly() async throws {
         let outbox = retryOutbox()
         let s = orphan("Push")
         let e = newCustomExercise()
@@ -308,22 +469,139 @@ extension TrainSyncTests {
         SessionFactory.add(e, to: s, sets: 1, in: store)
         store.save()
         #expect(store.pendingOps().isEmpty)
+        outbox.exercisesListed([MockTrain.bench, e], by: outbox.binding)
+        var completed = s.wire
+        completed.status = .completed
+        TrainStubURLProtocol.script([.echo, .status(200, try APIClient.jsonEncoder.encode(completed))])
+
+        outbox.requeueOrphans()
+        #expect(await eventually { !s.pendingCompletion && !outbox.isFlushing })
+        #expect(requestsSent == ["PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
+        let requests = TrainStubURLProtocol.requests
+        try #require(requests.count == 2)
+        let put = try APIClient.jsonDecoder.decode(TrainSession.self, from: requests[0].body)
+        let complete = try APIClient.jsonDecoder.decode(SessionComplete.self, from: requests[1].body)
+        #expect(put.exercises.map(\.exerciseId).contains(e.id))
+        #expect(put.bodyweightKg == 82.5 && complete.bodyweightKg == 82.5)
+        #expect(store.pendingOps().isEmpty && s.lastAttempt == nil)
+    }
+
+    enum ExerciseEvidence: CaseIterable {
+        /// No exercise list read this launch.
+        case none
+        /// Read, without it.
+        case missing
+        /// Read, archived.
+        case archived
+    }
+
+    /// Codex round 1 on #164, finding 3: without the account's list showing the custom exercise unarchived, recovery
+    /// queues the workout but sends nothing, not the `POST` (it could re-create or un-archive what the user archived
+    /// elsewhere) and not the workout. `state(of:)` says why; Sync details counts it. Once a list read has it, it goes,
+    /// still without a `POST`.
+    @Test(arguments: ExerciseEvidence.allCases)
+    func anOrphanWithAnUnconfirmedCustomExerciseWaitsAndSaysWhy(_ evidence: ExerciseEvidence) async throws {
+        let clock = TestClock()
+        let outbox = retryOutbox(clock: clock)
+        let s = orphan("Push")
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        var archived = e
+        archived.archived = true
+        switch evidence {
+        case .none: break
+        case .missing: outbox.exercisesListed([MockTrain.bench], by: outbox.binding)
+        case .archived: outbox.exercisesListed([MockTrain.bench, archived], by: outbox.binding)
+        }
+
+        outbox.requeueOrphans()
+        await outbox.flush()
+        #expect(requestsSent.isEmpty)
+        #expect(store.pendingOps().map(\.kind) == [.put, .complete])
+        #expect(store.pendingOps().compactMap(\.account) == [TrainSyncTests.account, TrainSyncTests.account])
+        let held = UploadAttempt.exerciseUnconfirmed(at: clock.now())
+        #expect(outbox.state(of: s.id) == .failed(held))
+        #expect(held.isRefusal && held.isExerciseUnconfirmed && !held.isOwnerUnknown && held.requestID == nil)
+        #expect(outbox.exerciseHeldCount == 1)
+        // An edit doesn't send it either: the exercise is still unconfirmed.
+        outbox.sessionChanged(s)
+        await outbox.flush()
+        #expect(requestsSent.isEmpty && s.lastAttempt == held)
+
+        // The edit queued a PUT behind the completion: it goes last.
+        var completed = s.wire
+        completed.status = .completed
+        TrainStubURLProtocol.script([.echo, .status(200, try APIClient.jsonEncoder.encode(completed)), .echo])
+        outbox.exercisesListed([MockTrain.bench, e], by: outbox.binding)
+        #expect(await eventually { !s.pendingCompletion && store.pendingOps().isEmpty && !outbox.isFlushing })
+        #expect(requestsSent == ["PUT \(path(s.id))", "POST \(path(s.id, "/complete"))", "PUT \(path(s.id))"])
+        #expect(outbox.exerciseHeldCount == 0 && s.lastAttempt == nil)
+    }
+
+    /// A list read for another binding, or one that ended, is no evidence for this one.
+    @Test func anotherBindingsListReleasesNothing() async throws {
+        let outbox = retryOutbox()
+        let s = orphan("Push")
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        outbox.requeueOrphans()
+        let other = TrainSyncService.Binding(generation: outbox.generation, owner: "acct-sam")
+        outbox.exercisesListed([e], by: other)
+        await outbox.flush()
+        #expect(requestsSent.isEmpty && outbox.exerciseHeldCount == 1)
+    }
+
+    /// The user's Retry may re-create it (they asked): the `POST`, then the workout.
+    @Test func retrySendsTheHeldWorkoutsExercise() async throws {
+        let outbox = retryOutbox()
+        let s = orphan("Push")
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        outbox.requeueOrphans()
         var completed = s.wire
         completed.status = .completed
         TrainStubURLProtocol.script([.status(201, try APIClient.jsonEncoder.encode(e)), .echo,
                                      .status(200, try APIClient.jsonEncoder.encode(completed))])
-
-        outbox.requeueOrphans()
-        #expect(await eventually { !s.pendingCompletion && !outbox.isFlushing })
+        await outbox.retry(sessionID: s.id)
         #expect(requestsSent == ["POST /v1/exercises", "PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
-        let requests = TrainStubURLProtocol.requests
-        try #require(requests.count == 3)
-        let exercise = try APIClient.jsonDecoder.decode(ExerciseInput.self, from: requests[0].body)
-        let put = try APIClient.jsonDecoder.decode(TrainSession.self, from: requests[1].body)
-        let complete = try APIClient.jsonDecoder.decode(SessionComplete.self, from: requests[2].body)
-        #expect(exercise.id == e.id && put.exercises.map(\.exerciseId).contains(e.id))
-        #expect(put.bodyweightKg == 82.5 && complete.bodyweightKg == 82.5)
-        #expect(store.pendingOps().isEmpty)
+        #expect(!s.pendingCompletion && s.lastAttempt == nil && outbox.exerciseHeldCount == 0)
+    }
+
+    /// The demo's platform is in memory and starts over with every launch, so what it lacks is created there, ahead.
+    @Test func aDemoOrphanStillCreatesItsCustomExercise() async {
+        let s = orphan("Demo")
+        s.owner = TrainSyncService.demoOwner
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        let outbox = retryOutbox(owner: { TrainSyncService.demoOwner })
+        outbox.gate = { _ in .gate(.consentRequired) }
+        outbox.requeueOrphans()
+        #expect(store.pendingOps().map(\.kind) == [.exercise, .put, .complete])
+        #expect(store.pendingOps().compactMap(\.account) == Array(repeating: TrainSyncService.demoOwner, count: 3))
+        #expect(s.lastAttempt == nil)
+        // No gate holds an exercise: its replay started; offline here, so it ends with the POST.
+        await outbox.flush()
+        #expect(requestsSent == ["POST /v1/exercises"])
+    }
+
+    /// Codex round 1 on #164, finding 2: recovery deletes the old ops and queues the new ones in one save, so a kill
+    /// can't leave the session with neither.
+    @Test func orphanRecoveryCommitsInOneSave() throws {
+        let outbox = retryOutbox()
+        outbox.gate = { _ in .gate(.consentRequired) }
+        let s = orphan("Push")
+        let saves = SaveCounter(store.context)
+        outbox.requeueOrphans()
+        #expect(saves.count == 1)
+        #expect(store.pendingOps().map(\.kind) == [.put, .complete] && store.pendingOps().allSatisfy { $0.sessionId == s.id })
     }
 
     @Test func orphanRecoveryQueuesEachWorkoutOnce() {
@@ -346,6 +624,7 @@ extension TrainSyncTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let demo = orphan("Demo")
+        demo.owner = TrainSyncService.demoOwner
         defaults.set([demo.id.uuidString], forKey: TrainSyncService.demoSessionsKey)
         let outbox = retryOutbox(defaults: defaults)
         let other = orphan("Other")
@@ -370,7 +649,9 @@ extension TrainSyncTests {
     }
 
     /// With Demo data on, an account's orphan isn't the demo's: sent through the mock platform it would read done and
-    /// never reach the account. Signed in, a workout whose copy went to the demo stays the demo's.
+    /// never reach the account. Signed in, an older build's workout (no owner) whose copy went to the demo isn't
+    /// requeued for the account either: where a copy went says nothing about its owner (RFT-124), so it's #163's legacy
+    /// path, quarantined here (no session list read).
     @Test func orphanRecoveryKeepsEachWorkoutWithItsBinding() throws {
         let suiteName = "train-recovery-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -382,6 +663,7 @@ extension TrainSyncTests {
         #expect(store.pendingOps().isEmpty)
 
         let sentToDemo = orphan("Sent to the demo")
+        sentToDemo.owner = nil
         sentToDemo.uploaded = true
         sentToDemo.uploadedTo = TrainSyncService.demoOwner
         store.save()
@@ -391,6 +673,7 @@ extension TrainSyncTests {
         #expect(store.pendingOps().map(\.sessionId) == [account.id, account.id])
         #expect(store.pendingOps().compactMap(\.account) == ["acct-alex", "acct-alex"])
         #expect(requestsSent.isEmpty)
+        #expect(sentToDemo.owner == nil && outbox.state(of: sentToDemo.id) == .failed(.ownerUnknown(at: sentToDemo.updatedAt)))
     }
 
     @Test func orphanRecoveryDoesNotDuplicateAnOlderUnboundOp() {

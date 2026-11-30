@@ -8,6 +8,8 @@ final class TrainStubURLProtocol: URLProtocol {
     enum Reply {
         /// No network.
         case offline
+        /// No answer in time, the path up (`URLError.timedOut`).
+        case timedOut
         case status(Int, Data)
         /// 200 with the request body (the platform answering a PUT with the document).
         case echo
@@ -57,6 +59,8 @@ final class TrainStubURLProtocol: URLProtocol {
         case .offline:
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
+        case .timedOut:
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
         case .status(let code, let data):
             respond(code, data)
         case .echo:

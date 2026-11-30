@@ -825,6 +825,16 @@ final class SyncDetailsModel {
             comment: "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.")
     }
 
+    /// Workouts RYFT queued again that wait for a custom exercise it can't confirm is in the account's exercise library
+    /// (`TrainSyncService.exerciseHeldCount`): it never re-creates one by itself. Nil when there are none.
+    var exerciseHeldWorkoutsText: String? {
+        let count = trainOutbox?.exerciseHeldCount ?? 0
+        guard count > 0 else { return nil }
+        return String(
+            localized: "\(count) workouts weren't sent: they use a custom exercise your exercise library doesn't list. They stay on this iPhone.",
+            comment: "Sync details → Workouts: RYFT queued these again, but one of their custom exercises isn't in the library it last read, and it never re-creates one. 1: how many.")
+    }
+
     /// "Send to my account"'s confirmation: how many go, all of them.
     var claimConfirmTitle: String {
         String(localized: "Send \(unownedWorkouts) workouts to your account?",

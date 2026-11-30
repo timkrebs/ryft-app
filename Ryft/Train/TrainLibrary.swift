@@ -106,6 +106,8 @@ final class TrainLibrary {
         note(await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }) { list in
             store.cache(exercises: list)
             exercises = store.exercises()
+            // The outbox's evidence of which custom exercises this binding's platform has (its recovery never re-creates).
+            client.outbox.exercisesListed(list, by: client.binding)
         }
         let writes = catalogWrites
         let plans = await fetch("plans", from: client, userInitiated: userInitiated) { try await $0.plans() }

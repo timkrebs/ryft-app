@@ -1,5 +1,33 @@
 # Status — 2026-11-27
 
+## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex round 1
+
+- **Done:** #163 (RFT-124) merged in; the merged `drain`, `enqueuePut`, `retry`, `refreshCount` keep both rule sets.
+  1. O1b (`requeueOrphans`) only requeues a session whose owner is known (`owner(of:)`: on record, or the demo list) and
+     is the binding in use, for that owner. An ownerless one is #163's legacy path (adopted on evidence, else
+     quarantined); `uploadedTo` no longer filters anything.
+  2. Every recovery (O1b, adoption, claim) and Retry goes through `requeue`: every PUT/complete of the session of any
+     binding (not one in flight) is deleted, then a PUT of the current document and its completion are queued, in ONE
+     save (`TrainStore.rewriteQueue`). A surviving older-build completion never goes without the current PUT ahead.
+  3. Recovery never re-creates a custom exercise for an account (`POST /v1/exercises` upserts and un-archives, T12; no
+     create-if-absent call). Evidence it's there: that binding's `GET /v1/exercises` answer this launch
+     (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner), the exercise listed and not archived. Without
+     it the workout is queued but held with a stored local refusal `UploadAttempt.exerciseUnconfirmed`
+     (`local.exercise_unconfirmed`, `state(of:)` → `.failed`), counted in Sync details → Workouts
+     (`exerciseHeldCount`, new en/de string). A later list that has it releases it; Retry clears it and may queue the
+     POST (the user asked); an edit keeps it. Demo's in-memory platform starts over each launch, so demo recovery still
+     queues the POST.
+  4. Server-directed waits: a 429 (its backoff) or any `Retry-After` holds the whole binding (`serverHolds`, persisted in
+     `defaults` under `train.serverHolds` as binding id → date, capped at 24 h). Edits and Retry don't clear it; a new
+     instance on the same defaults honours what's left. An account change drops the bindings that ended; Demo data off
+     and the demo discard drop demo's.
+  5. A transport failure with the path up (or no monitor) arms a replay on the app clock at `RetrySchedule`'s pace
+     (30 s, 2 min, 10 min, 1 h cap); any answer clears it.
+- **Open:** Train's Retry isn't wired in the UI yet, so a workout held for an exercise the library never lists (archived,
+  or made on this phone for a quarantined workout and never sent) waits until a Retry the Train UI doesn't offer yet;
+  Sync details names it. The platform has no create-if-absent for exercises: a request for one would let recovery re-create
+  exactly when missing (API_REQUESTS, not filed here). Device check: none beyond #163's (no HealthKit here).
+
 ## 2026-11-30 · Train ops carry their session's owner (RFT-124)
 
 - **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),

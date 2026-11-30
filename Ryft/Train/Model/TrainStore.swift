@@ -234,6 +234,37 @@ final class TrainStore {
         save()
     }
 
+    /// One op for `rewriteQueue`.
+    struct QueuedOp: Equatable {
+        let kind: PendingTrainOp.Kind
+        /// `PendingTrainOp.sessionId`: the session's id, or the custom exercise's.
+        let subject: UUID
+        var bodyweightKg: Double?
+        let account: String?
+    }
+
+    /// One change to the outbox, saved once (Codex round 1 on #164, finding 2): `old` go, `ahead` are queued ahead of every
+    /// op (in their order), `behind` at the end. New seqs follow the queue as it was, so none reuses a deleted op's. A kill
+    /// before the save leaves the file as it was, old ops included; a save the store refuses leaves the whole change
+    /// pending in the context, as every refused save does. False then.
+    @discardableResult
+    func rewriteQueue(dropping old: [PendingTrainOp], ahead: [QueuedOp] = [], behind: [QueuedOp] = []) -> Bool {
+        let queue = pendingOps()
+        var first = queue.first?.seq ?? 1, last = queue.last?.seq ?? 0
+        for op in old { context.delete(op) }
+        for op in ahead.reversed() {
+            first -= 1
+            context.insert(PendingTrainOp(seq: first, kind: op.kind, sessionId: op.subject, bodyweightKg: op.bodyweightKg,
+                                          account: op.account))
+        }
+        for op in behind {
+            last += 1
+            context.insert(PendingTrainOp(seq: last, kind: op.kind, sessionId: op.subject, bodyweightKg: op.bodyweightKg,
+                                          account: op.account))
+        }
+        return save()
+    }
+
     func dequeue(_ op: PendingTrainOp) {
         context.delete(op)
         save()
