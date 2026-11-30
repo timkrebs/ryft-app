@@ -53,7 +53,18 @@ final class AppEnvironment {
     /// Opt-in usage analytics: the answer, the gate and the only door to the sink (analytics design.md).
     lazy var analytics = Analytics(sink: analyticsSink, flags: flags, defaults: defaults,
                                    isDemo: { [weak self] in self?.isDemo ?? false },
-                                   isSignedIn: { [weak self] in self?.auth.isSignedIn ?? false })
+                                   isSignedIn: { [weak self] in self?.auth.isSignedIn ?? false },
+                                   policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then, which drops the policy-named events.
+    var consentedPolicyVersion: @MainActor () -> String? = { nil }
+
+    /// Analytics' privacy-version gate (platform D322): the account's current consent, void after a withdrawal on this
+    /// phone, and the policy in force as last heard.
+    private var analyticsPolicy: Analytics.PolicyStanding {
+        .init(consented: consent.withdrawnAt == nil ? consentedPolicyVersion() : nil,
+              inForce: consent.latestPolicyVersion)
+    }
     /// Fixed for previews (on) and tests (off); live follows the Demo data switch.
     private let demoOverride: Bool?
 
@@ -67,6 +78,14 @@ final class AppEnvironment {
     /// `.live` itself, not a graph built like it (tests of the demo switch): previews' and tests' shortcuts check it.
     private(set) var isLive = false
     var api: PlatformAPI { isDemo ? demoAPI : liveAPI }
+    /// Recovery follows the shown flags and honors a newer remote off value immediately.
+    var recoveryCheckinEnabled: Bool {
+        flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
+    }
+    /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
+    /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
+    /// once RYFT's word is stored, like every other upload. Closed until wired.
+    var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
     /// store, or `nil` with Demo data on, whose documents live in that feature's memory only. Demo data never reads the
     /// account's documents and never writes any (`docs/APP_STORE.md`: never mixed with an account's data); `Repository`
@@ -132,6 +151,7 @@ final class AppEnvironment {
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
+        env.recoveryGate = { _ in nil }
         return env
     }
 
@@ -140,17 +160,20 @@ final class AppEnvironment {
                      clock: TestClock = TestClock(), notifier: MockNotifier? = nil,
                      auth: AuthService? = nil, flags: [FeatureFlag: Bool] = [:],
                      online: Bool = true, content: MockContentSource = MockContentSource(),
-                     analyticsSink: AnalyticsSink = NoopAnalyticsSink()) -> AppEnvironment {
+                     analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
+                     persistence: Persistence? = nil) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there.
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         let env = AppEnvironment(
             settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
-            persistence: TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
+            persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
             defaults: defaults, demoOverride: false,
             content: content, analyticsSink: analyticsSink)
+        // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
+        env.recoveryGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second
         // window doesn't hold back reads issued at one instant. Suites about retry timing and the
         // budget set their own (`reads.random`, `reads.budget`).

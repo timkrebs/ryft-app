@@ -1,4 +1,40 @@
-# Status — 2026-11-24
+# Status — 2026-11-27
+
+## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
+
+- #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
+  `main` (a merge, no force-push), and the "Open (integration with #137)" list below is done:
+  - `beforeSend` (`PostHogSink.sanitized`) has no list of its own: a key `AnalyticsCatalog.isDeniedKey` names drops the
+    whole event; the lifecycle events keep only `sdkPropertyKeys`; our events keep `sdkPropertyKeys` and their own keys,
+    and their own part has to pass `AnalyticsCatalog.check` again; every other event and key is dropped.
+  - `personProfiles = .never`; `configuration(for:)` asserts `AnalyticsSDKSettings(config) == .required`
+    (`AnalyticsSDKSettings.init(_: PostHogConfig)`), and a test pins it.
+  - The opt-in copy (onboarding step, Profile → Privacy) names food search, logging and Sync now, English and German.
+  - `PrivacyInfo.xcprivacy` declares Performance Data (not linked, no tracking, Analytics) for `latency_ms` and
+    `duration_ms`; `docs/APP_STORE.md` lists it for App Store Connect.
+- User decisions (2026-11-27): opt-in, also in the beta; anonymous per-install ID, never `identify`; interactions only;
+  PostHog EU; "Discard client IP data" on; retention 12 months; DPA accepted.
+- Verified: the simulator build has zero warnings in our code. Unit tests: see the PR (CI runs the Unit plan). Nothing
+  has reached PostHog yet: the simulator gets the no-op sink, and `analytics.enabled` is off by default.
+- **Open (user):** a Debug device build launched with `-RyftAnalytics`, the flag on and `analytics` in the config: opt
+  in, watch PostHog's live events (only catalogue events and the three lifecycle events, no `$device_id`/`$locale`),
+  opt out, and check that nothing more arrives. App Store Connect → App Privacy: add Performance Data next to Product
+  Interaction and Other Usage Data (`docs/APP_STORE.md`). The privacy policy names PostHog EU.
+
+## 2026-11-29 · Fitness sections (P4)
+
+- **Done (behind `app.structure_v2`, default off):**
+  - Fitness shows Training load (cardio and muscular), Cardio fitness (VO₂ max and its 7-day change, HR recovery) and
+    Muscles (freshness per muscle, front/back) between the strain tiles and Train.
+  - All three come from the C1 contract (D304): optional decoding with fixtures from API.md. A section shows only
+    with its data, and with fewer than 21 days the load part says "Building your baseline". Day counts decode exactly:
+    a fractional or negative `days_with_data`/`window_days` makes the part unavailable, never rounded into a band.
+  - Codex drafted it and the lead reviewed it. Plan and review: `docs/work/2026-11-29-structure-p4/`.
+- **Verified (simulator only):** zero warnings; 74 unit tests (both Fitness suites, Decoding, MirrorDecoding,
+  Repository); `StructureV2UITests`, including the new Fitness test, with the flag on.
+- **Not verified:** decoding against a real server, because the server serves none of the fields yet (platform
+  #268, #269, #271). Also not checked on a device: the sections at AX5 and with VoiceOver.
+- **Not shown yet:** `active_min` (decoded, no tile in the brief) and the 28-day load chart.
 
 ## 2026-11-29 · Nutrition tab layout (P3)
 
@@ -10,6 +46,43 @@
 - **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
 - **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
 
+## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
+
+Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
+`docs/work/2026-11-27-recovery-checkin-ui/`.
+
+- **Done:** the Today check-in card and sheet (24-h sleep dial in 5-min steps with haptics and two VoiceOver-adjustable
+  handles, sleep quality, how recovered, soreness, Save/Skip), an account-bound outbox (offline, transient, `401`,
+  `404` and `consent_required` keep the answer; `422` shows inline), wearable wins (no check-in on a wearable or
+  superseded night), session RPE on the workout's detail (a prompt without heart rate) and after a Train session with a
+  `workout_id`, the consent copy naming what the user enters, `recovery_checkin` and `feature_used.session_rpe_saved`
+  (tokens only), English and German.
+- **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
+  the Demo UI test with the flag on. Nothing on a device yet.
+- **Open:** the Today ring's estimated fill from `RecoveryStatus.recovery_score`; `CoachingBriefing.recovery` /
+  `readiness_display`; history and delete UI; checking in while the phone's date differs from the account's (refused
+  with the reason since the review round, edits still work); choosing the second of a DST night's repeated hour; a flag
+  switched off mid-save ends that save.
+- **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
+  the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
+  endpoints keep their instants; a remote off closes what's open. Details: `review.md`.
+- **Review round 3 (2026-11-29, Codex second pass, all six confirmed and fixed):** the gate is checked again at
+  dispatch, on every attempt (check-in and RPE); there is no PUT without a committed outbox; a replay first reads the
+  server's answer and never overwrites a newer one (`API_REQUESTS.md` RC1 asks for a conditional PUT to close the last
+  window); an open sheet closes, and refuses to save, when its wake day moves on; a gate-open during a load drains the
+  queue; queued answers expire only on the account's day, with a notice. Diagnostics now template recovery days
+  (`/v1/recovery/checkins/{day}`), reversing round 2's C6 after platform #265. Simulator only.
+- **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
+  (#252) and the tester is on the allow-list.
+- **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`
+  is on and the night has no tracker sleep (`offersSheet`, a status read), else the manual Add sleep where My Day
+  offers it. `QuickLogSleepRouteTests` cover the four flag combinations; both flags off is main's behaviour.
+  Simulator only.
+- **Review round 4 (2026-11-29, Codex's last pass, both highs fixed):** the sheet captures RYFT's revision when it opens
+  and carries it through Save and the outbox; an online save from the sheet reads RYFT's answer first and, if it changed
+  elsewhere, keeps the draft open with a notice and sends nothing. The last dispatched body is on disk next to the draft
+  until its outcome is known, so a lost response followed by a correction replays. Simulator only.
+
 ## 2026-11-28 · App navigation (P2)
 
 - **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
@@ -17,8 +90,8 @@
   log sheet with six actions; the analytics tokens. Plan, decisions and review: `docs/work/2026-11-28-structure-p2/`.
 - **Verified (simulator only):** #155's CI is green: Unit plan and UI smoke, i.e. the flag-off smoke unchanged plus
   `StructureV2UITests` with the flag on. Zero warnings, `make lint` (en + de complete). Code review: flag off == main.
-- **Open:** the device checklist in #155, never run on a device. #153's morning check-in plugs into Add sleep once
-  merged (`TODO(recovery.checkin)`).
+- **Open:** the device checklist in #155, never run on a device. #153 wires the morning check-in into Add sleep (A4,
+  above).
 - **Needs the platform:** `app.structure_v2` in the config's flag list (off), and the privacy-text line for
   `quick_log_action` in the next privacy version.
 
@@ -63,12 +136,12 @@
   were checked against the "interactions only" rule, and none changed. See `docs/ANALYTICS.md`.
 - Verified in the simulator only: the build has zero warnings, and 231 tests in 12 suites pass. Nothing has been sent,
   because the SDK isn't on `main` (#137).
-- **Open (integration with #137, whichever lands second):**
+- **Done in #137 (see above); was open (integration with #137, whichever lands second):**
   - `beforeSend` runs `AnalyticsCatalog.check` for our events and keeps only `sdkPropertyKeys` on `sdkEventNames`;
   - `personProfiles = .never`, and `configuration(for:)` asserts `AnalyticsSDKSettings(config) == .required`;
   - the opt-in copy (the onboarding step and the Profile toggle) names food search and logging and Sync now;
   - the manifest declares Performance Data (not linked, Analytics) for `latency_ms` and `duration_ms`.
-- **Open (user, PostHog and legal #252):** the retention period, the signed DPA, and "Discard client IP data" in the
+- **Decided (user, 2026-11-27; legal #252):** retention 12 months, DPA accepted, "Discard client IP data" on in the
   PostHog project.
 
 ## 2026-11-26 · Nutrition meal navigation
@@ -253,7 +326,6 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
   - What's in it: phase 1 without the SDK, i.e. the gate, the seam, the opt-in sheet and the Profile → Privacy toggle (a Nocturne row after #127), the events, and 99 tests.
   - Decision B: in phase 2 the opt-in becomes an onboarding step before `health`; the post-onboarding sheet can go then.
   - Nobody sees it until phase 2: the no-op sink can't send.
-  - Phase 2 (a follow-up session) needs the package added in Xcode first. Then it writes `PostHogSink`, `PrivacyInfo.xcprivacy`, the ADR for the second dependency, `CLAUDE.md` → Rules, `docs/APP_STORE.md`, and a `LicensesView` entry.
   - Right after phase 2 merges, the platform refreshes `web/config/app-packages.json` (`npm run licenses -- --sync`) with `posthog-ios` 3.98.2. The privacy text has to name PostHog EU as a processor.
 
 ## Domain: ryftlab.de (2026-11-14, `chore/domain-ryftlab`, held until `api.ryftlab.de` and `ingest.ryftlab.de` answer)

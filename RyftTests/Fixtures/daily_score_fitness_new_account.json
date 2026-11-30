@@ -1,0 +1,11 @@
+{
+  "day": "2026-11-12",
+  "baseline_days": 6,
+  "calibrating": true,
+  "training_load": {
+    "cardio":   { "acute_7d": 180, "chronic_28d_weekly": 45, "ratio": null, "optimal_low": null, "optimal_high": null,
+                  "state": null, "days_with_data": 6, "window_days": 28 },
+    "muscular": { "acute_7d": 0, "chronic_28d_weekly": 0, "ratio": null, "optimal_low": null, "optimal_high": null,
+                  "state": null, "days_with_data": 0, "window_days": 28 }
+  }
+}

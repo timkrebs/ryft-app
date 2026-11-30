@@ -186,6 +186,8 @@ final class WipeHarness {
                              demoOverride: demo ? nil : false)
         env.reads.random = { $0.lowerBound }
         env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)
+        // The recovery writes' gate open, as `.test`'s (ScreenModels wires the real one).
+        env.recoveryGate = { _ in nil }
         state = AppState(env: env)
         // Without an override the Repository would publish to the app group's widget file.
         state.repository.widgetFile = nil

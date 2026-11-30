@@ -41,6 +41,9 @@ enum UploadPath: Sendable {
     /// The training import (`TrainImportUploader`: `POST /v1/exercises`, `POST /v1/train/import`, the enrolment):
     /// every request bound to its account or demo, every `403` held.
     case trainImport
+    /// The morning check-in's outbox and a workout's session effort (`RecoveryCheckinStore`, `SessionRPEModel`,
+    /// through `AppEnvironment.recoveryGate`): every request bound to its account or demo.
+    case recovery
 }
 
 /// What an upload's request does with health data.

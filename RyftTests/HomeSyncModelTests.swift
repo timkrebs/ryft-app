@@ -208,9 +208,14 @@ struct HomeSyncModelTests {
         try #require(await eventually { spinnerEnded })
         await pull.value
         #expect(analytics.sink.captures.map(\.name) == ["sync_triggered"])
+        // The pull spinner is gone, but the button still shows the sync as running through the scoring wait.
+        #expect(model.state == .syncing)
         clock.advance(by: .seconds(177))
         try #require(await eventually { analytics.sink.captures.count == 2 })
         #expect(analytics.sink.captures.last?.properties["status"] == "partial")
+        // Privacy 2026-11-28 §7: "how long the app showed the sync as running", so the 180 s wait counts, not the 3 s
+        // pull.
+        #expect(analytics.sink.captures.last?.properties["duration_ms"] == "60000+")
         #expect(analytics.sink.captures.last?.properties["trigger_source"] == "homescreen_pull_to_refresh")
         #expect(steps.statusRequestTimes.isEmpty)
     }

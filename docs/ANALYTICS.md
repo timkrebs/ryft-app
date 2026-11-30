@@ -27,8 +27,8 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `AnalyticsCatalog` | The allow-list: every event name, its keys and each key's allowed values, in one table. It also lists the SDK's lifecycle events and `$` keys that the sink's `beforeSend` keeps. | `AnalyticsAllowListTests`: catalogue == `everyCase`, in both directions |
 | `Analytics.deliver` | Before the gate, `AnalyticsCatalog.check` refuses an unknown event, an unknown, missing or deny-listed key, a value not on its key's list, and any unsafe value (email-like, longer than 40, not `^[a-z0-9_+]{1,40}$`). A refusal never reaches the sink. In Debug it asserts; the message names the event and key, never the value. | `AnalyticsAllowListTests` (the deny-list) |
 | the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the user opted in, someone is signed in and demo mode is off. | `AnalyticsGateTests` |
-| `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` must produce exactly this. | `AnalyticsSDKSettingsTests` (and #137's `PostHogSinkTests` once both are in) |
-| `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. At integration it must run `AnalyticsCatalog.check` for our events (key, value and event together, not a flat key list), and keep only `sdkPropertyKeys` on `sdkEventNames`. | #137's `PostHogSinkTests` |
+| `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` asserts it produces exactly this, and `start` starts nothing if it doesn't (Release fails closed). | `AnalyticsSDKSettingsTests`, `PostHogConfigurationTests` |
+| `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. It runs `AnalyticsCatalog.check` again on our events' own keys (key, value and event together), keeps `sdkPropertyKeys` besides them, keeps only `sdkPropertyKeys` on `sdkEventNames`, and drops the whole event on any `isDeniedKey` key. | `PostHogConfigurationTests` |
 | `PostHogFence` (#137) | The SDK's network gets only `POST https://eu.i.posthog.com/batch`, and only while started. | #137's `PostHogSinkTests` |
 
 ### SDK settings (posthog-ios 3.98.2, #137)
@@ -44,7 +44,7 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `capturePushNotificationSubscriptions`, `capturePushNotificationOpened` | off | would send the APNs token |
 | `errorTrackingConfig.autoCapture` | off | crash reports aren't in the policy |
 | `enableSwizzling`, `debug` | off | |
-| `personProfiles` | `.never` (and we never identify) | no person profile is ever created, even after a stray `identify`. #137 still has `.identifiedOnly` and must follow |
+| `personProfiles` | `.never` (and we never identify) | no person profile is ever created, even after a stray `identify`. `PostHogSink.configuration(for:)` sets it and asserts `AnalyticsSDKSettings(config) == .required` |
 | `disableGeoIp` | on | no location from the IP |
 | `captureApplicationLifecycleEvents` | on | `Application Installed / Opened / Backgrounded`: the only SDK events kept |
 
@@ -58,19 +58,30 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 | `health_access_requested` | none | the Apple Health permission sheet is asked for (not what was granted) |
 | `first_sync_completed` | none | the first sync of the install finishes (no counts) |
 | `screen_viewed` | `screen`: the tabs (including `nutrition`), `quick_log`, `profile_sheet`, and 14 other screens (`AnalyticsScreen`) | a screen or sheet appears |
-| `quick_log_action` | `action`: log_meal, scan_barcode, start_workout, add_activity, journal, add_sleep | a row is chosen in the header's Quick log sheet |
-| `feature_used` | `feature`: train_session_started, activity_added, sleep_added, journal_saved, sleep_schedule_saved, train_import_finished, data_exported, problem_reported, notifications_allowed, full_resync | the action succeeded (only a session's start: start plus finish would give a workout's duration) |
+| `quick_log_action` | `action`: log_meal, scan_barcode, start_workout, add_activity, journal, add_sleep | a row is chosen in the header's Quick log sheet (`add_sleep` also when it opens the morning check-in) |
+| `feature_used` | `feature`: train_session_started, activity_added, sleep_added, journal_saved, session_rpe_saved, sleep_schedule_saved, train_import_finished, data_exported, problem_reported, notifications_allowed, full_resync | the action succeeded (only a session's start: start plus finish would give a workout's duration) |
+| `recovery_checkin` | `action`: opened, saved, skipped | the morning check-in opens, a save succeeds or is queued, or you tap Skip |
 | `error_shown` | `status`: a status bucket · `code`: the platform's error code token | an error card or inline failure shows (never its message or request id) |
 | `nutrition_search_completed` | `lookup`: name, barcode · `query_length`: 1_2, 3_5, 6_10, 11_20, 21+ · `results_count`: 0, 1, 2_5, 6_10, 11_20, 21+ · `has_results` · `latency_ms`: lt_250, 250_499, 500_999, 1000_1999, 2000_4999, 5000+ | a food search or barcode lookup returns its first page: once per search, not again when the page reappears, not for a failure or "Load more". Pages and barcode results hold at most 20, so `11_20` includes a full page |
 | `nutrition_food_opened` | `rank_position`: 1 … 10, 10+ · `is_canonical_staple` (the catalogue's generic food, not branded or private) · `has_default_portion` · `has_last_used_portion` | a search result opens the food's detail |
 | `nutrition_food_logged` | `entry_point`: quick_add_button, detail_sheet, barcode, suggestion, private_food · `unit_mode`: curated_portion, last_used_portion, grams, ml · `is_fractional` (e.g. ½ or 1½ portions) | the meal is saved: one event per **distinct** combination among the foods added in that editor, so three quick-added gram foods send one event. The number of foods in a meal is never sent (a per-food event with timestamps would add up to a meal log) |
 | `nutrition_diary_reopened` | `has_preserved_portion_label` | a saved meal is opened again |
 | `sync_triggered` | `trigger_source`: homescreen_top_right, homescreen_pull_to_refresh, profile_button, auto_foreground (the quiet sync at a foreground more than 5 minutes after the last, and the sync a released gate resumes). `homescreen_pull_to_refresh` is a pull on any tab, and Today's Try again · `previous_state`: up_to_date, stale, error (the sync button's state at the trigger) | a sync starts through `HomeSyncModel`: Today's sync button, pull to refresh, Profile → Sync now, a foreground. A trigger that joins a running sync sends nothing |
-| `sync_completed` | `trigger_source`: as above · `status`: success, failed, skipped (nothing started: offline or no data source), deferred (Apple Health locked), partial (uploaded, but the scores were still pending when the 3-minute wait ended) · `duration_ms`: lt_1000, 1000_4999, 5000_14999, 15000_59999, 60000+ · `connected_providers_count`: 0, 1, 2+ (direct connections listed by `GET /v1/me/sync` → `sources`, never which) | the sync run, its wait for scores included, ends. `duration_ms` runs from the trigger to the end of the spinner phase the person waits for, not the platform's scoring afterwards |
+| `sync_completed` | `trigger_source`: as above · `status`: success, failed, skipped (nothing started: offline or no data source), deferred (Apple Health locked), partial (uploaded, but the scores were still pending when the 3-minute wait ended) · `duration_ms`: lt_1000, 1000_4999, 5000_14999, 15000_59999, 60000+ · `connected_providers_count`: 0, 1, 2+ (direct connections listed by `GET /v1/me/sync` → `sources`, never which) | the sync run, its wait for scores included, ends. `duration_ms` is privacy 2026-11-28 §7's "how long the app showed the sync as running": from the trigger to the end of the run, while the sync button spins (its scoring wait included, since #151). This replaces the 2026-11-27 review's C3 reading (the pull spinner's phase only) |
 | `Application Installed`, `Application Opened`, `Application Backgrounded` | the SDK's app version and build, OS name and version, device type, library version, session id | the SDK, only while started |
 
+**The privacy-version gate (platform D322).** `quick_log_action`, `sync_triggered` and `sync_completed` are new in
+privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)
+and the policy in force (`GET /v1/config` → `privacy_policy_version`) are both in
+`AnalyticsCatalog.namingPolicyVersions`, an exact list like the server's. This is in addition to the flag, the config
+and the opt-in. An older consent, a withdrawal on this phone, an older text in force (a server rollback) or either
+version unknown drops them before the sink, and the rest keeps flowing. A later policy that still names them adds its
+version to the list in its app PR. A new event that a policy has not named yet goes into `policyNamedEvents`.
+`recovery_checkin` (#153) is gated the same way. Whether privacy 2026-11-28 §7 names the morning check-in is still open
+for legal (#252). If it doesn't, the version that does replaces 2026-11-28 for it.
+
 Checked against rule 3 on 2026-11-27: no existing event carries a health value, a name or free text. `sleep_added` and
-`health_access_requested` record that something was done, not what. No existing event was changed.
+`health_access_requested` record that something was done, not what. Recovery events record interactions without answers, sleep times, scores or ratings.
 
 ## Adding an event
 
@@ -110,13 +121,17 @@ the policy.
 > - that the first sync finished;
 > - which features you used, for example that you saved a journal entry or started a training session;
 > - which action you chose in Quick log, such as opening the meal editor or the manual sleep form;
-> - that an error was shown, by its type (for example "offline" or "500");
+> - for the morning check-in: that you opened, saved or skipped it, never your answers; and that you rated how hard a workout was, never the rating;
+> - that an error was shown, by its type and error code (for example "offline", "500" or "consent_required");
 > - for food logging: whether a search found anything, a range for how many characters it had, how many results it had
 >   and how long the results took; how high up the list the food you opened was, whether it's a generic or a branded
 >   food, and whether it had a default or last-used portion; when you save a meal, how you added its foods (quick add,
 >   the food's page, a barcode, a suggestion or a private food), whether in portions (catalogue or last-used), grams or
 >   millilitres, and whether a portion count was fractional, but not how many foods; and that you reopened a saved meal;
-> - for Profile → Devices and sync → Sync now: that you tapped it, whether it worked, and a range for how long it took;
+> - for each sync, started with Today's sync button, a pull to refresh, Profile → Devices and sync → Sync now, or
+>   when you open the app: which of these started it, whether the app showed up to date, out of date or an error just
+>   before, whether it worked, a range for how long it took, and how many services you connected directly (none, one,
+>   or two or more; never which);
 > - when the app was installed, opened or closed, with the app version and build, iOS version, device type, the
 >   analytics library's version and a session ID.
 >
@@ -134,9 +149,7 @@ the policy.
 > period, from the PostHog project settings**] and then deletes them.
 >
 > **Your rights.** You have the rights to access, erasure, restriction and objection, as set out in [section "Your
-> rights"]. Because the ID is random and not linked to your account, we can only find your events if you give us the
-> ID while it still exists. Once it's deleted (on opt-out or sign-out), we can no longer tell which events were yours
-> (Art. 11 GDPR).
+> rights"]. Because the ID is random, isn't linked to your account and isn't shown in the app, we cannot tell which events are yours (Art. 11 GDPR).
 
 Facts the policy states that the code doesn't settle (for the user, with #252):
 - The retention period set in the PostHog project.
@@ -146,5 +159,3 @@ Facts the policy states that the code doesn't settle (for the user, with #252):
   stores the IP address.
 - Whether legal wants the consent to cite Art. 9(2)(a) GDPR as well: the food events say how and when a meal was
   logged, never what was in it.
-- The ID can't be shown in the app today, so "if you give us the ID" is only theoretical. Either add a "Copy analytics
-  ID" row later, or simplify that sentence to the Art. 11 statement.

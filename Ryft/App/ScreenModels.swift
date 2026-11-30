@@ -22,6 +22,7 @@ final class ScreenModels {
     let push: PushRegistrar
     /// The journal (M5), shared by Today, Profile and Insights.
     let journal: JournalStore
+    let recoveryCheckin: RecoveryCheckinStore
     let router: DeepLinkRouter
     /// Remote flags (`GET /v1/config`); nil when the environment's flags are static (tests, previews).
     let featureFlags: FeatureFlags?
@@ -82,6 +83,7 @@ final class ScreenModels {
         }
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
+        state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
         onboarding.statusReceived = { [sync] in sync.receive($0, requestedAt: $1) }
@@ -100,6 +102,7 @@ final class ScreenModels {
         state.forgetsAccountState { [weak push] in push?.forgetAccount() }
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
+        recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)
         today = TodayViewModel(state: state, sync: sync, coordinator: coordinator, push: push,
@@ -187,6 +190,10 @@ final class ScreenModels {
         case .trainImport:
             let uploader = trainImport
             Task { await uploader.resume() }
+        case .recovery:
+            // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
+            let recoveryCheckin = recoveryCheckin
+            Task { await recoveryCheckin.load() }
         }
     }
 
