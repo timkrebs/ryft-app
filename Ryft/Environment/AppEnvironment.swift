@@ -53,7 +53,18 @@ final class AppEnvironment {
     /// Opt-in usage analytics: the answer, the gate and the only door to the sink (analytics design.md).
     lazy var analytics = Analytics(sink: analyticsSink, flags: flags, defaults: defaults,
                                    isDemo: { [weak self] in self?.isDemo ?? false },
-                                   isSignedIn: { [weak self] in self?.auth.isSignedIn ?? false })
+                                   isSignedIn: { [weak self] in self?.auth.isSignedIn ?? false },
+                                   policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then, which drops the policy-named events.
+    var consentedPolicyVersion: @MainActor () -> String? = { nil }
+
+    /// Analytics' privacy-version gate (platform D322): the account's current consent, void after a withdrawal on this
+    /// phone, and the policy in force as last heard.
+    private var analyticsPolicy: Analytics.PolicyStanding {
+        .init(consented: consent.withdrawnAt == nil ? consentedPolicyVersion() : nil,
+              inForce: consent.latestPolicyVersion)
+    }
     /// Fixed for previews (on) and tests (off); live follows the Demo data switch.
     private let demoOverride: Bool?
 
