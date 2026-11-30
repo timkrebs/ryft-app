@@ -472,7 +472,11 @@ struct AboutYouView: View {
     private var years: [Int] { OnboardingCoordinator.birthYears(now: env.clock.now()) }
     private var weightKg: Double? { BodyWeight.parse(weight, locale: locale) }
     private var offersBodyDetails: Bool { model.user?.servesBodyFields == true }
-    private var canContinue: Bool { year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)) }
+    /// A weight typed but not valid holds Continue (its footer says why): never saved without it, silently.
+    private var weightIsInvalid: Bool { offersBodyDetails && !weight.isEmpty && weightKg == nil }
+    private var canContinue: Bool {
+        !weightIsInvalid && (year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)))
+    }
     private var isSaved: Bool { model.aboutYouSaved && model.user != nil }
 
     var body: some View {

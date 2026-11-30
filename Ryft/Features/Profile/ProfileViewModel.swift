@@ -1413,6 +1413,13 @@ final class BodySettingsEditor {
             bodyDetailsFailure = BodyWeight.rangeMessage
             return false
         }
+        // A value (never a clear, D316) waits for a consent this phone already knows is missing: it isn't sent to be
+        // refused. The 403 below stays the backstop for what the phone can't know.
+        if patch.setsBodyDetails, !state.isDemo, let latest = env.consent.latestPolicyVersion,
+           user?.consent?.policyVersion != latest || env.consent.withdrawnAt != nil {
+            holdBodyDetails(patch, owner: Owner(env, generation: generation), replaying: replaying)
+            return true
+        }
         let write: Write = patch.sex == nil ? .weight : (patch.weightKg == nil ? .sex : .sexAndWeight)
         let refused = write == .sex ? Self.notTaken : BodyWeight.rangeMessage
         return await save(patch, as: write, refused: refused, replayingBodyDetails: replaying) { user in
@@ -1427,7 +1434,11 @@ final class BodySettingsEditor {
 
     private func holdBodyDetails(_ patch: UserPatch, owner: Owner, replaying: Bool) {
         let previousConsent = user?.consent?.policyVersion
-        if replaying || env.isDemo || (previousConsent != nil && previousConsent == env.consent.latestPolicyVersion) {
+        // Kept here only when the consent is the current policy's by a policy answer that is fresh: a stale one may
+        // predate a version that names sex and weight, which a consent would then cover (held for it below instead).
+        let consentIsCurrent = previousConsent != nil && previousConsent == env.consent.latestPolicyVersion
+            && env.consent.isPolicyFresh(at: env.clock.now())
+        if replaying || env.isDemo || consentIsCurrent {
             forgetBodyDetails(in: patch)
             keepBodyDetails(patch)
             return
@@ -1454,11 +1465,9 @@ final class BodySettingsEditor {
         }
     }
 
+    /// In memory, for this session: not an answer the account holds, so Today's card stays for the next launch.
     private func keepBodyDetails(_ patch: UserPatch) {
-        if let sex = patch.sex ?? nil {
-            localBodyDetails.sex = .some(sex)
-            didSetSex?()
-        }
+        if let sex = patch.sex ?? nil { localBodyDetails.sex = .some(sex) }
         if let weight = patch.weightKg ?? nil { localBodyDetails.weightKg = .some(weight) }
     }
 
@@ -1490,9 +1499,12 @@ final class BodySettingsEditor {
             return
         }
         guard isOnline, env.consent.withdrawnAt == nil, env.consent.withdrawalUnresolvedSince == nil else { return }
-        // Consume before sending. A second refusal keeps the changes here for this session.
+        // Consume before sending. A second refusal keeps the changes here for this session, and so does any other
+        // failure: the values were promised to be sent, never dropped (a later read that holds them clears them).
         pendingBodyDetails = nil
-        _ = await saveBodyDetails(pending.patch, replaying: true)
+        if !(await saveBodyDetails(pending.patch, replaying: true)), owns(pending.owner) {
+            keepBodyDetails(pending.patch)
+        }
     }
 
     // MARK: rescoring

@@ -177,7 +177,7 @@ protocol HealthStore: AnyObject {
     var hasAnchors: Bool { get }
     func requestAuthorization() async throws
     func accessStatus() async -> HealthAccess
-    /// The newest shared weigh-in, in kilograms. Reading never requests authorization.
+    /// The newest weigh-in in kilograms, when the account shares weigh-ins. Reading never requests authorization.
     func latestBodyMassKg() async -> Double?
     /// `.immediate` delivery for the observed types; idempotent, called on every launch.
     func enableBackgroundDelivery() async
@@ -238,8 +238,10 @@ enum StrengthOverlap {
 extension HealthKitManager: HealthStore {
     var isAvailable: Bool { Self.isAvailable }
 
+    /// Only for an account that shares its weigh-ins with RYFT (`sharesBodyMass`): iOS's read permission is the phone's,
+    /// this switch is the account's, and one turned off (or never on) is not read, whatever iOS allows.
     func latestBodyMassKg() async -> Double? {
-        guard isAvailable else { return nil }
+        guard isAvailable, sharesBodyMass else { return nil }
         return await withCheckedContinuation { continuation in
             let newestFirst = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
             store.execute(HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,

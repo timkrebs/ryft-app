@@ -45,7 +45,7 @@ struct BodyDetailsSheet: View {
             PillButton(Text("Save"), systemImage: PillButton.Icon.confirm, busy: editor.isSavingSex || editor.isSavingWeight) {
                 if await model.saveBodyDetailsPrompt(sex: sex, weightKg: weightKg) { dismiss() }
             }
-            .disabled((sex == nil && weightKg == nil) || (editor.isBusy && !editor.isSavingSex && !editor.isSavingWeight))
+            .disabled((sex == nil && weightKg == nil) || (!weight.isEmpty && weightKg == nil) || (editor.isBusy && !editor.isSavingSex && !editor.isSavingWeight))
             .accessibilityIdentifier("today.bodyDetails.save")
         }
         .interactiveDismissDisabled(editor.isBusy)
