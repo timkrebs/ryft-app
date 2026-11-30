@@ -99,7 +99,7 @@ struct InsightsLayoutTests {
             try await w.settle()
             let readiness = try #require(w.nodes().first { $0.identifier == "insights.trend.readiness" })
             #expect(abs(readiness.frame.width - 318) < 0.5, "\(readiness.frame)")
-            #expect(readiness.frame.minX == 36)
+            #expect(abs(readiness.frame.minX - 36) < 0.01, "\(readiness.frame)")
             // The card, not its summary: the summary is as tall as its text (Satoshi or the SF Pro Rounded fallback, and
             // either one's metrics on the OS at hand: 98 with the fallback on iOS 27.2), and the card's `minHeight` pads it
             // to 132. So the card is measured as the step to the next card less the gap, and the summary has to fit in it.

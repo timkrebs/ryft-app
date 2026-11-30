@@ -171,6 +171,15 @@ jobs:
           xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/Unit.xcresult
+      - name: Unit test failures
+        if: failure() && env.RUN == 'true' && env.FULL != 'true'
+        # A parallel run's log names a failed Swift Testing test but not its issue: print the issues from the bundle.
+        run: |
+          [ -d build/Unit.xcresult ] || exit 0
+          xcrun xcresulttool get test-results summary --path build/Unit.xcresult --compact | python3 -c '
+          import json, sys
+          for f in json.load(sys.stdin).get("testFailures", []):
+              print("::error title=%s::%s" % (f.get("testName", "?"), f.get("failureText", "").replace("\n", " ")))'
       - name: Coverage
         if: env.RUN == 'true' && env.FULL != 'true'
         run: |
