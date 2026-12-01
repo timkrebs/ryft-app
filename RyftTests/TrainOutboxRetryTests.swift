@@ -596,19 +596,10 @@ extension TrainSyncTests {
         #expect(store.pendingOps().isEmpty && s.lastAttempt == nil)
     }
 
-    enum ExerciseEvidence {
-        /// No exercise list read this launch.
-        case noList
-        /// Read, archived.
-        case archived
-    }
-
-    /// Codex rounds 1 (finding 3) and 2 (B1) on #164: with no list read this launch, or the list showing the custom
-    /// exercise archived, recovery queues the workout but sends nothing, not the `POST` (it would un-archive what the
-    /// user archived elsewhere, T12) and not the workout. `state(of:)` says why; Sync details counts it. Once a list read
-    /// has it unarchived, it goes, still without a `POST`.
-    @Test(arguments: [ExerciseEvidence.noList, .archived])
-    func anOrphanWithAnUnconfirmedCustomExerciseWaitsAndSaysWhy(_ evidence: ExerciseEvidence) async throws {
+    /// Codex rounds 1 (finding 3) and 2 (B1) on #164: with no list read this launch, recovery queues the workout but sends
+    /// nothing, not the `POST` (it could un-archive what the user archived elsewhere, T12) and not the workout.
+    /// `state(of:)` says why; Sync details counts it. Once a list read has it, it goes, still without a `POST`.
+    @Test func anOrphanWithAnUnconfirmedCustomExerciseWaitsAndSaysWhy() async throws {
         let clock = TestClock()
         let outbox = retryOutbox(clock: clock)
         let s = orphan("Push")
@@ -616,12 +607,6 @@ extension TrainSyncTests {
         store.cache(exercises: [e])
         SessionFactory.add(e, to: s, sets: 1, in: store)
         store.save()
-        var archived = e
-        archived.archived = true
-        switch evidence {
-        case .noList: break
-        case .archived: outbox.exercisesListed([MockTrain.bench, archived], by: outbox.binding)
-        }
 
         outbox.requeueOrphans()
         await outbox.flush()
@@ -695,36 +680,65 @@ extension TrainSyncTests {
         #expect(requestsSent == ["POST /v1/exercises", "PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
     }
 
-    /// Copilot on #164: held with no list read; a list then shows one custom exercise archived and lacks the other, so it
-    /// stays held; an edit takes the archived one out. That ends the hold, and the missing one's `POST` goes ahead of
-    /// the `PUT`, in the same save: without it the platform would refuse the `PUT` (it names an exercise it lacks).
-    @Test func anEditThatEndsTheHoldQueuesTheMissingExerciseFirst() async throws {
+    /// API.md: `GET /v1/exercises` lists archived exercises only with `include_archived=true`, and a `POST` of an existing
+    /// id un-archives it and replaces its fields. The library's read asks for them, and one the list has archived is there:
+    /// recovery sends the workout naming it (archived ids are valid in sessions) and never re-posts it, nor does Retry.
+    @Test func anArchivedCustomExerciseIsThereAndNeverPostedAgain() async throws {
+        let outbox = retryOutbox()
+        let s = orphan("Push")
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        var archived = e
+        archived.archived = true
+        outbox.exercisesListed([MockTrain.bench, archived], by: outbox.binding)
+
+        outbox.requeueOrphans()
+        #expect(store.pendingOps().map(\.kind) == [.put, .complete], "no POST of the archived one")
+        #expect(s.lastAttempt == nil && outbox.exerciseHeldCount == 0, "not held: it's there")
+        var completed = s.wire
+        completed.status = .completed
+        TrainStubURLProtocol.script([.echo, .status(200, try APIClient.jsonEncoder.encode(completed)), .echo])
+        #expect(await eventually { !s.pendingCompletion && store.pendingOps().isEmpty && !outbox.isFlushing })
+        #expect(requestsSent == ["PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
+        #expect(s.wire.exercises.map(\.exerciseId).contains(e.id), "the workout still names it")
+
+        // The user's Retry doesn't re-post it either.
+        await outbox.retry(sessionID: s.id)
+        #expect(await eventually { store.pendingOps().isEmpty && !outbox.isFlushing })
+        #expect(!requestsSent.contains("POST /v1/exercises"))
+    }
+
+    /// Held with no list read; the list then shows one custom exercise archived and lacks the other. That settles both:
+    /// the missing one's `POST` goes ahead of the workout, in the save that releases it; the archived one's never does.
+    @Test func aListWithOneArchivedAndOneMissingPostsOnlyTheMissingOne() async throws {
         let outbox = retryOutbox()
         let s = orphan("Push")
         let archivedOne = newCustomExercise(), missing = newCustomExercise()
         try #require(archivedOne.id != missing.id)
         store.cache(exercises: [archivedOne, missing])
-        let row = SessionFactory.add(archivedOne, to: s, sets: 1, in: store)
+        SessionFactory.add(archivedOne, to: s, sets: 1, in: store)
         SessionFactory.add(missing, to: s, sets: 1, in: store)
         store.save()
         outbox.requeueOrphans()
         await outbox.flush()
         try #require(requestsSent.isEmpty && outbox.exerciseHeldCount == 1)
+
         var archived = archivedOne
         archived.archived = true
+        var completed = s.wire
+        completed.status = .completed
+        TrainStubURLProtocol.script([.status(201, try APIClient.jsonEncoder.encode(missing)), .echo,
+                                     .status(200, try APIClient.jsonEncoder.encode(completed))])
         outbox.exercisesListed([MockTrain.bench, archived], by: outbox.binding)
-        try #require(outbox.exerciseHeldCount == 1, "the archived one is still in it")
-        try #require(!store.pendingOps().contains { $0.kind == .exercise })
-
-        // As `SessionController.remove`.
-        s.exercises.removeAll { $0.id == row.id }
-        store.context.delete(row)
-        outbox.sessionChanged(s)
 
         #expect(s.lastAttempt == nil && outbox.exerciseHeldCount == 0)
-        #expect(store.pendingOps().map(\.kind) == [.exercise, .put, .complete, .put])
+        #expect(store.pendingOps().map(\.kind) == [.exercise, .put, .complete])
         #expect(store.pendingOps().first?.sessionId == missing.id)
         #expect(store.pendingOps().first?.account == "acct-alex")
+        #expect(await eventually { !s.pendingCompletion && store.pendingOps().isEmpty && !outbox.isFlushing })
+        #expect(requestsSent == ["POST /v1/exercises", "PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
     }
 
     /// A list read for another binding, or one that ended, is no evidence for this one.

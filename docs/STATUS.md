@@ -18,15 +18,21 @@
   refused wipe saw the former account's count. The count is kept with the owner and scope it was made for and reads 0
   as soon as either changes, so no frame before the refresh shows the old one (Codex's narrow round). Test:
   `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
+- **Done (Codex against main, high 2, confirmed against API.md):** `GET /v1/exercises` lists archived exercises only
+  with `include_archived=true`, and a `POST` of an existing id un-archives it and replaces its fields. The app now
+  asks with `include_archived=true` (`APIClient.exercises`); the library caches only the unarchived ones, as before, so
+  its list doesn't change. In the outbox's evidence (`exerciseNeeds`, the one choke point for recovery, a claim and
+  Retry) an exercise the list has, archived or not, is there: never re-posted, and the workout goes naming it. So an
+  archived exercise no longer holds a workout, and nothing waits for O2's Retry any more. Tests:
+  `TrainSyncTests.anArchivedCustomExerciseIsThereAndNeverPostedAgain` (fails with archived read as absent),
+  `aListWithOneArchivedAndOneMissingPostsOnlyTheMissingOne`, `APIClientStatusTests.theExerciseListAsksForArchivedOnes`.
 - **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
-  same early deletion; not Train, left for the owner. The archived-exercise hold still waits for O2's Retry.
+  same early deletion; not Train, left for the owner.
 - **Open, Codex highs left for the owner (data loss, not fixed here):** (1) a refused explicit sign-out, the same
   account back, then an expiry: the ledger keeps the sign-out's reason, so a kill before parking lets `StoreReset`
-  erase the newer unsent workouts. (2) Codex says the live `GET /v1/exercises` omits archived exercises unless asked
-  (`include_archived`), so "absent from the list = missing" could re-create (un-archive, overwrite) one the user
-  archived. Not verified here (no read access to `../plattform`); if true, #164's evidence rule needs the archived
-  list. (3) A completion the server committed but never acknowledged: recovery's `PUT` reopens it, which the server
-  refuses (422), so later local edits stay unsynced.
+  erase the newer unsent workouts. (3) A completion the server committed but never acknowledged: recovery's `PUT`
+  reopens it, which the server refuses (422), so later local edits stay unsynced. And the medium: the HTTP client
+  retries 429/503 itself, so a long `Retry-After` can be cut short.
 
 ## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
 

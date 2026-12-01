@@ -122,8 +122,9 @@ final class TrainSyncService {
     /// op back (Codex round 1 on #164, finding 5).
     @ObservationIgnored private var transportRetry: (failures: Int, due: Date)?
     /// Each binding's exercise list as the platform answered it this launch (`exercisesListed`): id → archived. The only
-    /// evidence of whether a custom exercise is on that binding's platform (`exerciseNeeds`): the list includes archived
-    /// ones, so an id it lacks is missing there. In memory: this launch's.
+    /// evidence of whether a custom exercise is on that binding's platform (`exerciseNeeds`): read with
+    /// `include_archived=true` (`APIClient.exercises`), so an id it lacks is missing there and one it lists archived is
+    /// there. In memory: this launch's.
     @ObservationIgnored private var listedExercises: [String: [UUID: Bool]] = [:]
 
     /// When the outbox tries again by itself: the earliest op backing off, the binding's server hold, or the next try
@@ -525,9 +526,10 @@ final class TrainSyncService {
     /// Recovery (O1b, an adoption, a claim): each session queued afresh for its owner (`requeue`), in one save. On its own
     /// (O1b, the demo list) its custom exercises are re-created for an account only when known missing there
     /// (`exerciseNeeds`): `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), and there's no
-    /// create-if-absent call, so a `POST` could bring back one the user archived or edited elsewhere. One that isn't known
-    /// either way, or is archived there, holds the session (`UploadAttempt.exerciseUnconfirmed`) until a list read settles
-    /// it, or Retry. `userAsked` (a claim, "Send to my account"): the user asked, as with Retry, so those go ahead too and
+    /// create-if-absent call, so a `POST` could bring back one the user archived or edited elsewhere. One the list has,
+    /// archived included, is there: never posted. One not known either way (no list read) holds the session
+    /// (`UploadAttempt.exerciseUnconfirmed`) until a list read settles it, or Retry. `userAsked` (a claim, "Send to my
+    /// account"): the user asked, as with Retry, so those go ahead too and
     /// nothing is held. The demo's platform is in memory and starts over with every launch and every demo, so what it may
     /// lack is queued for it, ahead, as before (Codex rounds 1 and 2 on #164, findings 3 and B1).
     @discardableResult
@@ -550,9 +552,10 @@ final class TrainSyncService {
 
     /// What `owner`'s platform needs for the custom exercises `s` uses that none of `owner`'s `exercise` ops is queued for
     /// (a row not cached isn't known to be custom; the catalog's are listed). `post`: missing from `owner`'s exercise list
-    /// read this launch (`exercisesListed`), which lists archived ones too, so it isn't there. `hold`: every one while no
-    /// list was read this launch, and those it lists archived (a `POST` would un-archive them). One it lists unarchived
-    /// needs nothing.
+    /// read this launch (`exercisesListed`, read with `include_archived=true`, so it lists archived ones too): it isn't
+    /// there. `hold`: every one while no list was read this launch. One the list has, archived or not, is there and needs
+    /// nothing: a session may name an archived exercise, and a `POST` of its id would un-archive it and overwrite the
+    /// user's edits (API.md, `POST /v1/exercises`), so it's never re-posted.
     private func exerciseNeeds(of s: LocalSession, for owner: String,
                                in queue: [PendingTrainOp]) -> (post: [UUID], hold: [UUID]) {
         let listed = listedExercises[owner]
@@ -561,11 +564,11 @@ final class TrainSyncService {
             guard store.exercise(id: id)?.isCustom == true,
                   !queue.contains(where: { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) })
             else { continue }
-            // No list read, or archived there: hold. Read without it: missing there. There, unarchived: nothing.
-            switch listed.map({ $0[id] }) {
-            case .none, .some(.some(true)): hold.append(id)
-            case .some(.none): post.append(id)
-            case .some(.some(false)): break
+            // No list read: hold. Read without it: missing there. Listed, archived or not: there, nothing.
+            switch listed.map({ $0[id] != nil }) {
+            case .none: hold.append(id)
+            case .some(false): post.append(id)
+            case .some(true): break
             }
         }
         return (post, hold)
@@ -599,7 +602,8 @@ final class TrainSyncService {
 
     /// The binding's exercise list as the platform answered it (`TrainLibrary.refresh`), for recovery's evidence: an answer
     /// for a binding that's over is dropped. A workout recovery held for a custom exercise (`exerciseUnconfirmed`) goes once
-    /// this list settles every one: there unarchived, or missing (then its `POST` is queued ahead, in the same save).
+    /// this list settles every one: there (archived or not), or missing (then its `POST` is queued ahead, in the same
+    /// save).
     func exercisesListed(_ list: [Exercise], by binding: Binding) {
         guard binding == self.binding, let owner = binding.owner else { return }
         listedExercises[owner] = Dictionary(list.map { ($0.id, $0.archived) }, uniquingKeysWith: { $0 && $1 })
@@ -919,7 +923,8 @@ final class TrainSyncService {
 
     /// Retry, from "Couldn't sync". The session's refusal goes, and so does that of every custom exercise it uses (a
     /// `PUT` is refused while the platform lacks one). A custom exercise it uses that has no op for this binding (one
-    /// demo's binding left, or a build before O1 tried once) is queued again, ahead. Then the session's `PUT` and, when
+    /// demo's binding left, or a build before O1 tried once) is queued again, ahead, unless the binding's exercise list
+    /// read this launch has it, archived or not (`exerciseNeeds`). Then the session's `PUT` and, when
     /// it's still to be completed, its `complete` with the body weight given at Finish go to the end of the queue,
     /// behind the exercises: what a `404` on `complete` or a refused `PUT` left (and a session an earlier build dropped).
     ///
@@ -932,19 +937,19 @@ final class TrainSyncService {
         guard let s = store.storedSession(id: sessionID), let owner = owner(of: s) else { return }
         s.lastAttemptData = nil
         let used = Set(s.exercises.map(\.exerciseId))
-        var queued = Set<UUID>()
         let queue = store.pendingOps()
         for op in queue {
             if op.kind == .exercise, used.contains(op.sessionId) {
                 backoffs[op.seq] = nil
                 op.lastAttemptData = nil
-                if Self.belongs(op, to: owner) { queued.insert(op.sessionId) }
             } else if op.sessionId == sessionID {
                 backoffs[op.seq] = nil
             }
         }
-        let ahead = used.subtracting(queued).sorted { $0.uuidString < $1.uuidString }
-            .filter { store.exercise(id: $0)?.isCustom == true }
+        // As a claim: what the account's list lacks, or every one while no list was read. Never one the list has, archived
+        // included: its `POST` would un-archive it (`exerciseNeeds`).
+        let needs = exerciseNeeds(of: s, for: owner, in: queue)
+        let ahead = (needs.post + needs.hold).sorted { $0.uuidString < $1.uuidString }
             .map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
         requeue([(s, owner)], ahead: ahead, in: queue)
         refreshCount()
