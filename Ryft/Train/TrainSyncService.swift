@@ -528,16 +528,26 @@ final class TrainSyncService {
     /// platform, ahead of its `PUT`. Without one (the plan builder, the import) it's the binding's. For a quarantined
     /// session (no known owner) it's only cached: its name goes nowhere until the session is adopted or claimed, which
     /// queues it for the owner (`adopt`).
+    ///
+    /// The one rule for a call that names a session (RFT-124, Codex round 5): it's bound to *that session's* account,
+    /// never the binding's. When the session is gone or parked (`store.session(id:)` finds no parked row) — the form's
+    /// async save landed after the account's expiry parked or removed the workout — the save is dropped before anything
+    /// is cached or queued: A's draft must not reach B's library, nor an unbound op B's replay would accept. Only a call
+    /// with no session falls back to the binding. The library caches nothing of its own (`TrainLibrary.createExercise`).
     @discardableResult
-    func queueExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) -> Task<Void, Never>? {
+    func queueExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) -> ExerciseSave {
         let session = sessionID.flatMap { store.session(id: $0) }
+        if sessionID != nil, session == nil {
+            TrainStore.log.notice("Train: a custom exercise for a workout that's gone or parked was dropped")
+            return .dropped
+        }
         let id = exercise.id
         store.cache(exercises: [exercise])
         if let session, self.owner(of: session) == nil {
             refreshCount()
-            return nil
+            return .kept(replay: nil)
         }
-        let owner = session.flatMap { self.owner(of: $0) } ?? self.owner()
+        let owner = session.map { self.owner(of: $0) } ?? self.owner()
         let queued = store.pendingOps().first { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         if let queued {
             queued.lastAttemptData = nil
@@ -546,7 +556,14 @@ final class TrainSyncService {
             store.enqueueAhead(.exercise, subject: id, account: owner)
         }
         refreshCount()
-        return startReplay()
+        return .kept(replay: startReplay())
+    }
+
+    /// `queueExercise`'s answer: dropped (nothing cached, nothing queued), or kept with the replay to wait for (nil
+    /// offline, or for a quarantined session's exercise, which is only cached).
+    enum ExerciseSave {
+        case dropped
+        case kept(replay: Task<Void, Never>?)
     }
 
     /// For a plan save (ADR 0022 §7): waits until none of `ids` has an `exercise` op of this binding's that can still

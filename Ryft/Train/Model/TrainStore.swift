@@ -285,8 +285,9 @@ final class TrainStore {
     ///
     /// True when the store took every step: each delete and fetch here succeeded, the final save was accepted, and the
     /// store is on the file it was asked for. False: the file may still hold the account's data, and `AuthService` keeps
-    /// the ledger's entry, so no account is published over it. A step that fails doesn't stop the ones after it, with one
-    /// exception: when parking can't read the activities, every chunk stays, because a kept chunk is the only copy of a
+    /// the ledger's entry, so no account is published over it. A step that fails doesn't stop the ones after it, with two
+    /// exceptions: a failed read of Train's sessions, outbox or custom exercises stops the wipe before it changes
+    /// anything (Codex round 5); and when parking can't read the activities, every chunk stays, because a kept chunk is the only copy of a
     /// track. Those rows carry no `parkedAt`, so the 30-day limit doesn't reach them until an account signs in.
     ///
     /// True doesn't prove the rows are gone: nothing counts them afterwards, and a row only inserted into a table that
@@ -312,11 +313,12 @@ final class TrainStore {
     func wipe(parkingActivitiesOf account: String?, workoutsOf trainAccount: String?, at now: Date,
               demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
         epoch.advance()
-        let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions)
+        // Codex round 5: sessions, outbox and custom exercises are read before anything changes. A read that fails
+        // changes nothing and the wipe stays owed: without them nothing says what's parked, and a guess deletes it.
+        guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions) else { return false }
         guard markParked(kept) else { return false }
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
-            kept.read,
             // One by one, the way `PendingImport` goes below. A batch delete of `LocalSet` or `LocalSessionExercise`
             // throws on saved rows (their inverse), and none sees a session that was only inserted, which the `save()`
             // below would then write. Children first, orphans included: the save is measurably faster than when the
@@ -400,12 +402,10 @@ final class TrainStore {
         return chunks && nights != nil
     }
 
-    /// What a session expiry keeps of Train (`wipe`): the parked workouts' ids and the custom exercises they use. `read`:
-    /// false when the store couldn't be read to decide, so the wipe reports a failure and the ledger tries again.
+    /// What a wipe keeps of Train (`wipe`): the parked workouts' ids and the custom exercises they use.
     struct ParkedTrain {
         var sessions: Set<UUID> = []
         var exercises: Set<UUID> = []
-        var read = true
 
         func has(_ id: UUID?) -> Bool { id.map(sessions.contains) ?? false }
     }
@@ -419,20 +419,22 @@ final class TrainStore {
     /// not on the demo list; a `PUT` or completion queued or a completion owed), for `account`; and always, whatever the
     /// wipe, those already parked, for whoever they were parked for (Codex round 4). The one rule, whether the workout
     /// was claimed or is quarantined: a claimed one whose first upload an expiry interrupted is no less the only copy
-    /// (Codex round 3). A queued completion's body weight goes onto the session, and the completion stays owed. Ops that
-    /// can't be read keep every such session: a kept workout can be deleted later, a deleted one can't come back.
-    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>) -> ParkedTrain {
-        guard let sessions = fetched(LocalSession.self) else { return ParkedTrain(read: false) }
-        let ops = fetched(PendingTrainOp.self)
-        var parked = ParkedTrain(read: ops != nil)
+    /// (Codex round 3). A queued completion's body weight goes onto the session, and the completion stays owed.
+    ///
+    /// Nil, with nothing marked, when the sessions, the outbox or the custom exercises can't be read (Codex round 5): all
+    /// three are read before the first mark, so the wipe can stop with the file as it was.
+    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>) -> ParkedTrain? {
+        guard let sessions = fetched(LocalSession.self), let ops = fetched(PendingTrainOp.self),
+              let cachedExercises = fetched(CachedExercise.self) else { return nil }
+        var parked = ParkedTrain()
         // Exercise → the account its workout is parked for.
         var used: [UUID: String] = [:]
         for s in sessions {
-            let writes = ops?.filter { $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) }
+            let writes = ops.filter { $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) }
             let leavers = account.map { (s.owner == nil || s.owner == $0) && !demoSessions.contains(s.id) } ?? false
-            let unsent = s.parkedFor == nil && leavers && (s.pendingCompletion || writes.map { !$0.isEmpty } ?? true)
+            let unsent = s.parkedFor == nil && leavers && (s.pendingCompletion || !writes.isEmpty)
             guard let holder = s.parkedFor ?? (unsent ? account : nil) else { continue }
-            if let complete = writes?.filter({ $0.kind == .complete }).max(by: { $0.seq < $1.seq }) {
+            if let complete = writes.filter({ $0.kind == .complete }).max(by: { $0.seq < $1.seq }) {
                 s.pendingCompletion = true
                 if let kg = complete.bodyweightKg { s.bodyweightKg = kg }
             }
@@ -440,7 +442,7 @@ final class TrainStore {
             parked.sessions.insert(s.id)
             for id in s.exercises.map(\.exerciseId) { used[id] = used[id] ?? holder }
         }
-        for exercise in fetched(CachedExercise.self) ?? [] where exercise.isCustom {
+        for exercise in cachedExercises where exercise.isCustom {
             guard let holder = used[exercise.id] else { continue }
             exercise.parkedFor = exercise.parkedFor ?? holder
             parked.exercises.insert(exercise.id)
@@ -455,6 +457,12 @@ final class TrainStore {
     /// completion) queued again for its owner on record. A claimed one goes for the account; a quarantined one (no owner)
     /// is counted in Sync details and goes nowhere until the user claims it (`TrainSyncService`). Its custom exercises
     /// are in the library again. Returns how many workouts came back.
+    ///
+    /// One save (Codex round 5): the cleared marks, a claimed workout's custom exercise `POST`s (the wipe took their ops
+    /// with the outbox, and the platform refuses a `PUT` that names an exercise it lacks; a resend updates the same id,
+    /// API.md), each ahead of every op, then its `PUT` and owed `COMPLETE`. A quarantined workout's exercises wait for the
+    /// claim, which queues them (`TrainSyncService.adopt`). When the save fails, every change here is taken back and the
+    /// workouts stay parked; the marker that keeps `StoreReset` off them goes only after the save, once none is left.
     @discardableResult
     func unpark(account: String) -> Int {
         let owner: String? = account
@@ -462,15 +470,46 @@ final class TrainStore {
         let exercises = (try? context.fetch(FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.parkedFor == owner })))
             ?? []
         guard !sessions.isEmpty || !exercises.isEmpty else { return 0 }
+        let custom = Set(((try? context.fetch(FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.isCustom }))) ?? [])
+            .map(\.id))
+        let queue = pendingOps()
+        var ahead = (queue.first?.seq ?? 1) - 1, behind = queue.last?.seq ?? 0
+        var inserted: [PendingTrainOp] = []
+        func insert(_ kind: PendingTrainOp.Kind, _ subject: UUID, seq: Int, kg: Double? = nil, account: String?) {
+            let op = PendingTrainOp(seq: seq, kind: kind, sessionId: subject, bodyweightKg: kg, account: account)
+            context.insert(op)
+            inserted.append(op)
+        }
         for exercise in exercises { exercise.parkedFor = nil }
         for s in sessions.sorted(by: { $0.startedAt < $1.startedAt }) {
             s.parkedFor = nil
-            enqueue(.put, sessionID: s.id, account: s.owner)
-            if s.pendingCompletion { enqueue(.complete, sessionID: s.id, bodyweightKg: s.bodyweightKg, account: s.owner) }
+            if let sessionOwner = s.owner {
+                let needed = Set(s.exercises.map(\.exerciseId)).intersection(custom)
+                for id in needed.sorted(by: { $0.uuidString < $1.uuidString })
+                where !queue.contains(where: { $0.kind == .exercise && $0.sessionId == id && $0.account == sessionOwner })
+                    && !inserted.contains(where: { $0.kind == .exercise && $0.sessionId == id && $0.account == sessionOwner }) {
+                    insert(.exercise, id, seq: ahead, account: sessionOwner)
+                    ahead -= 1
+                }
+            }
+            behind += 1
+            insert(.put, s.id, seq: behind, account: s.owner)
+            if s.pendingCompletion {
+                behind += 1
+                insert(.complete, s.id, seq: behind, kg: s.bodyweightKg, account: s.owner)
+            }
+        }
+        guard save() else {
+            // Parked as before: the file still says so, and so does this context now.
+            for op in inserted { context.delete(op) }
+            for exercise in exercises { exercise.parkedFor = account }
+            for s in sessions { s.parkedFor = account }
+            Self.log.error("Train: an unpark wasn't saved; the workouts stay parked")
+            return 0
         }
         let parked = #Predicate<LocalSession> { $0.parkedFor != nil }
         let parkedExercises = #Predicate<CachedExercise> { $0.parkedFor != nil }
-        if save(), (try? context.fetchCount(FetchDescriptor(predicate: parked))) == 0,
+        if (try? context.fetchCount(FetchDescriptor(predicate: parked))) == 0,
            (try? context.fetchCount(FetchDescriptor(predicate: parkedExercises))) == 0 {
             clearParkedMarker()
         }

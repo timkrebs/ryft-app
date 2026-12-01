@@ -470,7 +470,8 @@ final class TrainLibrary {
     /// copy at once (the sheet adds it to the workout). Nil, with `error`, for a name the platform would refuse (empty,
     /// or over 80 characters): nothing is cached or queued. A NUL in the names is dropped first (API.md → Text: the
     /// platform answers `422` to it). `sessionID`: the workout it's made for, whose owner its `POST` goes to
-    /// (`TrainSyncService.queueExercise(_:forSession:)`); nil outside a workout.
+    /// (`TrainSyncService.queueExercise(_:forSession:)`); nil outside a workout. Nil too, with nothing cached or queued,
+    /// when that workout is gone or parked (an expiry ran while the form was open; RFT-124, Codex round 5).
     func createExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) async -> Exercise? {
         var e = exercise
         e.name = Self.withoutNUL(e.name)
@@ -483,10 +484,9 @@ final class TrainLibrary {
         }
         let outbox = outbox()
         assert(outbox.store === store, "the library and its outbox share one store")
-        store.cache(exercises: [e])
+        // The outbox decides and caches (the row its `POST` sends): the library caches nothing before it said yes.
+        guard case .kept(let replay) = outbox.queueExercise(e, forSession: sessionID) else { return nil }
         exercises = store.exercises()
-        // The outbox caches it too: the row its `POST` sends.
-        let replay = outbox.queueExercise(e, forSession: sessionID)
         if let replay {
             // The platform's copy once the replay ends, however it ended.
             Task { [weak self] in

@@ -630,6 +630,134 @@ struct TrainOpOwnerTests {
         #expect(rig.store.pendingOps().isEmpty)
     }
 
+    // MARK: Codex round 5
+
+    private static let landmine = Exercise(slug: "landmine-press", name: "Landmine press", kind: .barbell,
+                                           primaryMuscles: [.frontDelts], equipment: ["barbell", "landmine"],
+                                           loadType: .weight, isUnilateral: true, isCustom: true)
+
+    /// Codex round 5, finding 1: Alex opens the custom exercise form in a workout; Alex's session expires and the wipe
+    /// parks the workout; the form's save lands while signed out; Sam signs in. Nothing of Alex's draft is in the library
+    /// or the outbox, and no platform is asked.
+    @Test func aCustomExerciseSavedAfterTheExpiryReachesNobody() async throws {
+        let alex = SideTrainSource(.empty), sam = SideTrainSource(.empty)
+        let binding = MaybeSignedIn([SideSwitch.alex: alex, SideSwitch.sam: sam], start: SideSwitch.alex)
+        let store = TrainStore(inMemory: true), defaults = UserDefaults.isolated()
+        let outbox = TrainSyncService(store: store, remote: { binding.source }, owner: { binding.owner },
+                                      debounce: Self.debounce, monitorsNetwork: false, defaults: defaults)
+        outbox.gate = { _ in nil }
+        let library = TrainLibrary(store: store, remote: { binding.source }, outbox: { outbox }, restore: false,
+                                   defaults: defaults)
+        // The form is open for this workout.
+        let session = start(in: outbox)
+        SessionFactory.add(MockTrain.bench, to: session, sets: 1, in: store)
+        store.enqueue(.put, sessionID: session.id, account: SideSwitch.alex)
+        let id = session.id
+
+        // Alex's session expires: signed out, the wipe parks the workout.
+        binding.owner = nil
+        outbox.accountChanged()
+        #expect(store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+
+        // The form's save lands now.
+        #expect(await library.createExercise(Self.landmine, forSession: id) == nil)
+
+        // Sam signs in.
+        binding.owner = SideSwitch.sam
+        #expect(store.unpark(account: SideSwitch.sam) == 0)
+        outbox.accountChanged()
+        await outbox.flush()
+
+        let custom = Self.landmine.id
+        #expect(!library.exercises.contains { $0.id == custom } && !store.exercises().contains { $0.id == custom })
+        #expect(try ModelContext(store.container).fetch(FetchDescriptor<CachedExercise>()).allSatisfy { $0.id != custom })
+        #expect(!store.pendingOps().contains { $0.sessionId == custom })
+        #expect(sam.calls == 0 && alex.calls == 0)
+    }
+
+    /// Alex's finished workout with a custom exercise whose POST hadn't gone, parked by Alex's expiry. On disk.
+    private func parkedWorkoutWithACustomExercise(on disk: StoreOnDisk) throws -> UUID {
+        disk.store.cache(exercises: [Self.landmine])
+        let s = SessionFactory.empty(in: disk.store)
+        s.owner = SideSwitch.alex
+        let sets = SessionFactory.add(MockTrain.bench, to: s, sets: 1, in: disk.store).orderedSets
+            + SessionFactory.add(Self.landmine, to: s, sets: 1, in: disk.store).orderedSets
+        for (set, reps) in zip(sets, [5, 10]) {
+            set.reps = reps
+            set.weightKg = 60
+            set.completedAt = .now
+        }
+        s.status = .completed
+        s.endedAt = .now
+        s.pendingCompletion = true
+        disk.store.enqueueAhead(.exercise, subject: Self.landmine.id, account: SideSwitch.alex)
+        disk.store.enqueue(.put, sessionID: s.id, account: SideSwitch.alex)
+        disk.store.enqueue(.complete, sessionID: s.id, bodyweightKg: 80, account: SideSwitch.alex)
+        disk.store.save()
+        try #require(disk.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+        return s.id
+    }
+
+    /// Codex round 5, finding 2: a read the wipe needs fails (here Sam's sign-out). It changes nothing and reports
+    /// false, so the wipe stays owed: Alex's parked workout, its sets and its custom exercise are intact, and the next
+    /// attempt keeps them too.
+    @Test(arguments: [WipedTable.localSession, .pendingTrainOp, .cachedExercise])
+    func aFailedReadLeavesTheParkedWorkoutIntact(_ table: WipedTable) throws {
+        let disk = try StoreOnDisk()
+        let id = try parkedWorkoutWithACustomExercise(on: disk)
+        try disk.hide(table)
+
+        #expect(!disk.store.wipe(AuthService.Wipe(reason: .user, account: SideSwitch.sam)), "owed")
+        try disk.bringBack(table)
+        disk.relaunch()
+        try expectParked(id, on: disk)
+
+        #expect(disk.store.wipe(AuthService.Wipe(reason: .user, account: SideSwitch.sam)))
+        disk.relaunch()
+        try expectParked(id, on: disk)
+    }
+
+    private func expectParked(_ id: UUID, on disk: StoreOnDisk, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let context = ModelContext(disk.store.container)
+        let session = try #require(try context.fetch(FetchDescriptor<LocalSession>()).first { $0.id == id },
+                                   sourceLocation: sourceLocation)
+        #expect(session.parkedFor == SideSwitch.alex && session.pendingCompletion, sourceLocation: sourceLocation)
+        #expect(session.exercises.flatMap(\.sets).compactMap(\.reps).sorted() == [5, 10], sourceLocation: sourceLocation)
+        let exercises = try context.fetch(FetchDescriptor<CachedExercise>()).filter { $0.id == Self.landmine.id }
+        #expect(exercises.map(\.parkedFor) == [SideSwitch.alex], sourceLocation: sourceLocation)
+        #expect(disk.store.session(id: id) == nil, "still hidden", sourceLocation: sourceLocation)
+    }
+
+    /// Codex round 5, finding 3: Alex signs in again. The unpark's one save fails (a full disk): the workout stays parked,
+    /// in the file and in the app, with the marker that keeps a reset off it. Once it saves, the workout is back with its
+    /// custom exercise's POST ahead of its PUT and COMPLETE, all Alex's.
+    @Test func anUnparkRestoresTheExercisePostPutAndCompleteInOneSave() throws {
+        let disk = try StoreOnDisk()
+        let id = try parkedWorkoutWithACustomExercise(on: disk)
+        #expect(disk.store.pendingOps().isEmpty)
+        try disk.refuse("INSERT", on: .pendingTrainOp)
+
+        #expect(disk.store.unpark(account: SideSwitch.alex) == 0)
+        #expect(disk.store.session(id: id) == nil && disk.store.pendingOps().isEmpty)
+        #expect(StoreReset.holdsParkedWork(store: disk.url))
+        disk.relaunch()
+        try expectParked(id, on: disk)
+
+        try disk.allow("INSERT")
+        disk.relaunch()
+        #expect(disk.store.unpark(account: SideSwitch.alex) == 1)
+        #expect(!StoreReset.holdsParkedWork(store: disk.url))
+        disk.relaunch()
+        let ops = try ModelContext(disk.store.container).fetch(FetchDescriptor<PendingTrainOp>(sortBy: [SortDescriptor(\.seq)]))
+        #expect(ops.map(\.kind) == [.exercise, .put, .complete])
+        #expect(ops.map(\.sessionId) == [Self.landmine.id, id, id])
+        #expect(ops.map(\.account) == Array(repeating: SideSwitch.alex, count: 3))
+        #expect(ops.last?.bodyweightKg == 80)
+        let back = try #require(disk.store.session(id: id))
+        #expect(back.parkedFor == nil && back.pendingCompletion)
+        #expect(disk.store.exercises().contains { $0.id == Self.landmine.id })
+    }
+
     /// Sync details: the quarantined workouts and "Send to my account", offered for an account only.
     @Test(arguments: [false, true])
     func syncDetailsNamesTheUnownedWorkouts(_ demo: Bool) async {
@@ -655,4 +783,23 @@ struct TrainOpOwnerTests {
         #expect(session.owner == owner)
         #expect(rig.outbox.demoSessionIDs.contains(session.id) == (owner == SideSwitch.demo))
     }
+}
+
+/// `SideSwitch` with a signed-out state: no binding, and no platform to answer.
+private final class MaybeSignedIn: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: String?
+    private let sources: [String: SideTrainSource]
+
+    init(_ sources: [String: SideTrainSource], start: String?) {
+        self.sources = sources
+        current = start
+    }
+
+    var owner: String? {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+
+    var source: TrainDataSource { lock.withLock { current.flatMap { sources[$0] } } ?? MockTrainSource(start: .empty) }
 }

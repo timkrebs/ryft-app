@@ -105,6 +105,9 @@ final class StoreOnDisk {
         try sql("CREATE TRIGGER \(event.lowercased())_refused BEFORE \(event) ON \(table.inFile) BEGIN SELECT abs(-9223372036854775808); END")
     }
 
+    /// Takes `refuse(event, on:)` back.
+    func allow(_ event: String) throws { try sql("DROP TRIGGER \(event.lowercased())_refused") }
+
     /// A fetch of `table` fails while it's away, and its rows come back with it.
     func hide(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile) RENAME TO \(table.inFile)_HIDDEN") }
     func bringBack(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile)_HIDDEN RENAME TO \(table.inFile)") }

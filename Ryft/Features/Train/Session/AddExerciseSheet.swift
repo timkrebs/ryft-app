@@ -420,7 +420,8 @@ struct CustomExerciseForm: View {
         saving = true
         let e = draft.exercise
         // Saved on this phone and its `POST` queued (#126): nothing waits for the network, so nothing can close the form
-        // meanwhile. Nil only for a name the platform would refuse, which `canSave` already keeps out: stay open, add nothing.
+        // meanwhile. Nil for a name the platform would refuse, which `canSave` already keeps out, or for a workout an
+        // expiry parked or removed meanwhile (nothing was saved): stay open, add nothing.
         guard let saved = await library.createExercise(e, forSession: sessionID) else {
             saving = false
             return
