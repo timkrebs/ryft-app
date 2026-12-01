@@ -4,15 +4,19 @@ import Observation
 /// The journal reminder's switch and time, per account and on this iPhone only (`notifications.journal.<account>`,
 /// design.md §4.1): the platform has no field for it (NT6). An account that never chose has the default, on at 09:00. A
 /// sign-out's wipe removes every account's; a session expiry's keeps the leaving account's, so its "off" survives the next
-/// sign-in (review S-4). Demo data reads and writes none.
+/// sign-in (review S-4). Demo data keeps its own choice under `notifications.journalDemo`, outside account wipes and
+/// without notifying the scheduler.
 @MainActor
 @Observable
 final class JournalReminderStore {
     static let prefix = "notifications.journal."
+    private static let demoKey = "notifications.journalDemo"
 
     @ObservationIgnored private let env: AppEnvironment
     /// A write changed the setting (the scheduler asks for a pass).
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// The account's reminder went from on to off: its requests go at once, before the pass (Codex #167 r2 (2)).
+    @ObservationIgnored var onTurnedOff: (@MainActor () -> Void)?
     /// Bumped by a write and by the wipe's turn: a view showing the setting (N4's page) reads it again.
     private var revision = 0
     /// The last account's setting as decoded: every pass reads it (review S4). A write replaces it, the wipe's turn drops it.
@@ -28,33 +32,46 @@ final class JournalReminderStore {
     func settings(for account: String) -> JournalReminderSettings {
         _ = revision
         if let decoded, decoded.account == account { return decoded.settings }
-        let settings = Self.read(account, from: env.defaults)
+        let settings = read(Self.key(account))
         decoded = (account, settings)
         return settings
     }
 
-    private static func read(_ account: String, from defaults: UserDefaults) -> JournalReminderSettings {
-        guard let data = defaults.data(forKey: key(account)),
+    private func read(_ key: String) -> JournalReminderSettings {
+        guard let data = env.defaults.data(forKey: key),
               let stored = try? JSONDecoder().decode(JournalReminderSettings.self, from: data),
               (0..<24 * 60).contains(stored.minute) else { return .default }
         return stored
     }
 
-    /// The signed-in account's choice, nil signed out or with Demo data on (whose reminder is never scheduled).
+    /// Demo data's choice or the signed-in account's, nil when neither is active.
     var current: JournalReminderSettings? {
-        guard !env.isDemo, let account = env.auth.accountID else { return nil }
+        if env.isDemo {
+            _ = revision
+            return read(Self.demoKey)
+        }
+        guard let account = env.auth.accountID else { return nil }
         return settings(for: account)
     }
 
-    /// Saves the signed-in account's choice; false (and nothing saved) signed out or with Demo data on.
+    /// Saves the choice locally. Demo writes never reach the scheduler.
     @discardableResult
     func set(_ settings: JournalReminderSettings) -> Bool {
-        guard !env.isDemo, let account = env.auth.accountID, (0..<24 * 60).contains(settings.minute) else { return false }
-        guard settings != self.settings(for: account) else { return true }
+        guard (0..<24 * 60).contains(settings.minute) else { return false }
+        if env.isDemo {
+            guard let data = try? JSONEncoder().encode(settings) else { return false }
+            env.defaults.set(data, forKey: Self.demoKey)
+            revision += 1
+            return true
+        }
+        guard let account = env.auth.accountID else { return false }
+        let before = self.settings(for: account)
+        guard settings != before else { return true }
         guard let data = try? JSONEncoder().encode(settings) else { return false }
         env.defaults.set(data, forKey: Self.key(account))
         decoded = (account, settings)
         revision += 1
+        if before.on, !settings.on { onTurnedOff?() }
         onChange?()
         return true
     }

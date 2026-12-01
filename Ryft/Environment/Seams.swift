@@ -109,6 +109,10 @@ final class MockNotifier: Notifier {
     var beforeAdd: (@MainActor (UNNotificationRequest) async -> Void)?
     /// Awaited inside each `delivered()`, before it answers: a test runs something while a pass waits there.
     var beforeDelivered: (@MainActor () async -> Void)?
+    /// Awaited inside `pending()` after the list is taken, before it answers: a test changes iOS while the read is out.
+    var afterPending: (@MainActor () async -> Void)?
+    /// Awaited inside `requestAuthorization`, before the user answers: a test runs a pass while the system alert is up.
+    var beforeAnswer: (@MainActor () async -> Void)?
 
     /// Pending, in the order added.
     private(set) var requests: [UNNotificationRequest] = []
@@ -132,6 +136,7 @@ final class MockNotifier: Notifier {
 
     func requestAuthorization() async throws -> Bool {
         authorizationPrompts += 1
+        if let beforeAnswer { await beforeAnswer() }
         status = grants ? .authorized : .denied
         return grants
     }
@@ -153,7 +158,9 @@ final class MockNotifier: Notifier {
 
     func pending() async -> [UNNotificationRequest] {
         pendingReads += 1
-        return requests
+        let taken = requests
+        if let afterPending { await afterPending() }
+        return taken
     }
 
     func delivered() async -> [String] {

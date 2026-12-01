@@ -273,9 +273,14 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
     A wipe resumed after the first frame runs its notification step at launch. The wake notification shows in Demo
     data too when its account matches. A shut gate takes the two kinds' delivered ones. Another account signing in
     drops an expiry's parked journal setting. A pass decides by one read of iOS's answer.
-- **Open (N4/N5):** the Notifications page (the journal row, its time chip, hint H, `BackgroundAvailability`),
-  `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The operator opens `notifications.reminders`
-  once N4 lands (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
+- **N4, RFT-115 (2026-11-30, behind `notifications.reminders`):** Profile → Notifications has the journal reminder
+  (switch, time chip in 1-minute steps like quiet hours, notes for no habits and quiet hours), hint H on the page
+  (`BackgroundAvailability`: refresh off with Open Settings, restricted, Low Power Mode), and permission independent of
+  `push.enabled`. Demo data keeps its own choice (`notifications.journalDemo`, never scheduled), so Profile shows
+  Notifications in Demo data while the flag is on. Simulator-verified (unit + UI test); not yet on a device.
+- **Open (N4/N5):** hint H on Devices & sync and the Today line (ui.md §4.1–4.2), the page's five-group layout and
+  renames (K4, K6, K7 route details), `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The
+  operator opens `notifications.reminders` now that the page has its switch (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
   reminder") included (c45fa70). NT7 (an account's push token after it leaves) is the platform's.
 - **Measured** (Debug, simulator, mock notifier, on the shared CI Mac under load; round 2, review S4): with the journal
   connected (live, habits on, no day cached) and this account's push registration saved, a pass that changes nothing
