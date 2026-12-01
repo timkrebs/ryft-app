@@ -7,8 +7,10 @@ import Foundation
 /// one in `onArrival` (`plans`, `today`) what it reported when the call arrived: an answer already on its way while an action
 /// changes the enrolment.
 final class SideTrainSource: TrainDataSource, @unchecked Sendable {
+    /// `create` (a custom exercise's `POST`) and `discard` (a session's `DELETE`) pass no gate and aren't counted: they're
+    /// only in `order`.
     enum Call: Hashable, CaseIterable {
-        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete
+        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete, put, complete, create, discard
     }
 
     private let base: MockTrainSource
@@ -18,6 +20,8 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     private var waiting: [CheckedContinuation<Void, Never>] = []
     private var counts: [Call: Int] = [:]
     private var thrown: [Call: Error] = [:]
+    private var puts: [TrainSession] = []
+    private var arrivals: [Call] = []
 
     init(_ start: MockTrainSource.Start = .demo, holding: Set<Call> = [], onArrival: Set<Call> = []) {
         base = MockTrainSource(start: start)
@@ -29,6 +33,9 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     func fail(_ call: Call, with error: Error?) { lock.withLock { thrown[call] = error } }
     func count(_ call: Call) -> Int { lock.withLock { counts[call, default: 0] } }
     var calls: Int { lock.withLock { counts.values.reduce(0, +) } }
+    var putDocuments: [TrainSession] { lock.withLock { puts } }
+    /// Every call that reached this side, in the order it arrived (a `PUT` before its `complete`; `create` too).
+    var order: [Call] { lock.withLock { arrivals } }
 
     /// Holds `call` again from now on (calls already past the gate go on).
     func hold(_ call: Call) { lock.withLock { _ = held.insert(call) } }
@@ -66,6 +73,7 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             let open = lock.withLock { () -> Bool in
                 counts[call, default: 0] += 1
+                arrivals.append(call)
                 let waits = held.contains(call)
                 if waits { waiting.append(continuation) }
                 return !waits
@@ -79,7 +87,10 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         try await pass(.exercises)
         return try await base.exercises()
     }
-    func createExercise(_ e: Exercise) async throws -> Exercise { try await base.createExercise(e) }
+    func createExercise(_ e: Exercise) async throws -> Exercise {
+        lock.withLock { arrivals.append(.create) }
+        return try await base.createExercise(e)
+    }
     func exerciseHistory(id: UUID) async throws -> ExerciseHistory {
         try await pass(.history)
         return try await base.exerciseHistory(id: id)
@@ -115,11 +126,19 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         try await pass(.session)
         return try await base.session(id: id)
     }
-    func putSession(_ s: TrainSession) async throws -> SessionPutResult { try await base.putSession(s) }
-    func completeSession(id: UUID, _ body: SessionComplete) async throws -> TrainSession {
-        try await base.completeSession(id: id, body)
+    func putSession(_ s: TrainSession) async throws -> SessionPutResult {
+        lock.withLock { puts.append(s) }
+        try await pass(.put)
+        return try await base.putSession(s)
     }
-    func deleteSession(id: UUID) async throws { try await base.deleteSession(id: id) }
+    func completeSession(id: UUID, _ body: SessionComplete) async throws -> TrainSession {
+        try await pass(.complete)
+        return try await base.completeSession(id: id, body)
+    }
+    func deleteSession(id: UUID) async throws {
+        lock.withLock { arrivals.append(.discard) }
+        try await base.deleteSession(id: id)
+    }
 }
 
 /// Whose binding is in use (`TrainSyncService.Binding.owner`) and which side's platform answers it, switched together as
@@ -155,10 +174,12 @@ struct TrainSides {
     let outbox: TrainSyncService
     let library: TrainLibrary
 
-    init(_ sources: [String: SideTrainSource], start: String = SideSwitch.alex, reads: ReadScheduler? = nil) {
+    init(_ sources: [String: SideTrainSource], start: String = SideSwitch.alex, reads: ReadScheduler? = nil,
+         debounce: Duration = .seconds(2)) {
         let sides = SideSwitch(sources, start: start)
         self.sides = sides
-        let outbox = TrainSyncService(store: store, remote: { sides.source }, owner: { sides.owner }, monitorsNetwork: false)
+        let outbox = TrainSyncService(store: store, remote: { sides.source }, owner: { sides.owner }, debounce: debounce,
+                                      monitorsNetwork: false, defaults: defaults)
         outbox.gate = { _ in nil }
         self.outbox = outbox
         library = TrainLibrary(store: store, remote: { sides.source }, outbox: { outbox }, restore: false, defaults: defaults)

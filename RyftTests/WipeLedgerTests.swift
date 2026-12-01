@@ -113,7 +113,7 @@ struct WipeLedgerTests {
                 "every flag from the start")
         #expect(object?["endsOwnSession"] as? Bool == true, "the difference between this build and a W1 build")
         let wipe = object?["wipe"] as? [String: Any]
-        #expect(Set(wipe?.keys.map { $0 } ?? []) == ["reason", "account", "since", "storeOnly"])
+        #expect(Set(wipe?.keys.map { $0 } ?? []) == ["reason", "account", "since", "storeOnly", "expired"])
     }
 
     /// What the first W1 builds wrote, and anything older or leaner: a key that's missing is never a lost debt.

@@ -12,6 +12,8 @@ Store "What's New".
 
 ### Security
 - An account deletion stops if the signed-in account changes while the request is being prepared.
+- Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
+- A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
 - Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
@@ -191,6 +193,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Sets and the completion of a workout that continues while Demo data is switched on or off now reach the account they belong to.
 - Back exits a new or reopened Nutrition meal, including while food search has the keyboard open.
 - A workout without a duration in Apple Health (from another app, or entered by hand) no longer stops syncing. RYFT
   now leaves such a record out, like a sleep stage or reading that ends before it starts, and syncs everything else.

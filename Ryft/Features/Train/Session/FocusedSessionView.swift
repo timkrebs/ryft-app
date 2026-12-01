@@ -203,7 +203,7 @@ struct FocusedSessionView: View {
         switch sheet {
         case let .replace(id):
             if let ex = row(id) {
-                AddExerciseSheet(replacing: controller.replaceContext(for: ex)) { picked, alsoChangePlan in
+                AddExerciseSheet(replacing: controller.replaceContext(for: ex), sessionID: controller.id) { picked, alsoChangePlan in
                     let window = SessionController.undoWindow(voiceOver: voiceOver, switchControl: switchControl)
                     Task { await controller.replace(ex, with: picked, alsoChangePlan: alsoChangePlan, window: window) }
                 }

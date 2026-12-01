@@ -277,12 +277,12 @@ struct DemoWorkoutDiscardTests {
         #expect(rig.ops([id]).isEmpty)
 
         rig.sync.sessionChanged(s)
-        #expect(rig.ops([id]).isEmpty)
+        #expect(rig.ops([id]).map(\.account) == [TrainSyncService.demoOwner])
         rig.store.enqueue(.put, sessionID: id, account: nil) // from a build before ops had an owner
         _ = await rig.sync.finish(s)
         await rig.sync.flush()
 
-        #expect(rig.ops([id]).map(\.account) == [nil]) // only the old one, never sent
+        #expect(rig.ops([id]).map(\.account) == [TrainSyncService.demoOwner, nil, TrainSyncService.demoOwner])
         #expect(rig.sync.pendingCount == 0)
         #expect(await rig.source.requests(for: [id]).isEmpty)
         // An account's workout still queues and goes.

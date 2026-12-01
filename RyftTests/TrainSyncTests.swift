@@ -112,12 +112,16 @@ struct TrainSyncTests {
         let api = APIClient(session: URLSession(configuration: config), tokens: FakeTokens(), sleep: { _ in },
                             baseURL: URL(string: "https://api.test"))
         self.api = api
-        service = TrainSyncService(store: store, remote: { api }, debounce: .milliseconds(30), monitorsNetwork: false)
+        service = TrainSyncService(store: store, remote: { api }, owner: { TrainSyncTests.account },
+                                   debounce: .milliseconds(30), monitorsNetwork: false)
         service.gate = { _ in nil } // open: these tests are about what happens past it
     }
 
+    /// The suite's binding, and its sessions' owner (RFT-124: a session with no owner goes nowhere).
+    static let account = "acct-alex"
+
     func session(_ title: String) -> LocalSession {
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: Self.account, in: store)
         s.title = title
         SessionFactory.add(MockTrain.bench, to: s, sets: 2, in: store)
         return s
@@ -269,8 +273,8 @@ struct TrainSyncTests {
     /// Code review should-fix: Finish waits for the upload at most its cap, then says "will sync"; the
     /// replay goes on and completes the workout when the network answers.
     @Test func finishWaitsAtMostItsCap() async throws {
-        let quick = TrainSyncService(store: store, remote: { [api] in api }, debounce: .milliseconds(30),
-                                     finishWait: .milliseconds(200), monitorsNetwork: false)
+        let quick = TrainSyncService(store: store, remote: { [api] in api }, owner: { TrainSyncTests.account },
+                                     debounce: .milliseconds(30), finishWait: .milliseconds(200), monitorsNetwork: false)
         quick.gate = { _ in nil } // open: these tests are about what happens past it
         let a = session("A")
         check(a.orderedExercises[0].orderedSets[0], reps: 5, kg: 100)
