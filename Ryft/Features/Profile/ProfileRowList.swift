@@ -185,9 +185,10 @@ struct ProfileRowList: View {
             GroupedRow.destructive(Text("Withdraw consent"), busy: model.withdrawingConsent, identifier: id) {
                 prompts.showWithdrawConfirm = true
             }
-            // Not while Log out runs: its sign-out would end the withdrawal unsent; nor while Check with RYFT asks (the model
-            // refuses both too).
-            .disabled(model.loggingOut || model.checkingConsent)
+            // Not while Log out runs: its sign-out would end the withdrawal unsent; nor while Check with RYFT asks; nor while
+            // an export runs, whose RYFT Age weeks a withdrawal would erase before the file says what it holds (the model
+            // refuses all three too).
+            .disabled(model.loggingOut || model.checkingConsent || model.exporting)
         case .nutritionPrivacy:
             GroupedRow.push(Text("Nutrition privacy"), identifier: id, route: ProfileRoute.nutritionPrivacy)
         case .analytics:

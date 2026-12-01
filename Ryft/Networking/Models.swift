@@ -606,9 +606,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepConsistency, modelVersion, scoringState,
-             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             heartZoneMinutes, hrMinutesAwake
+             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
     }
+
+    /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
+    /// two from the platform's rows (D336), so this iPhone never stores them (Codex review of the RFT-142 follow-up).
+    /// The export writes them itself (`DataExport.Day`).
+    private enum HeartZoneKeys: String, CodingKey { case heartZoneMinutes, hrMinutesAwake }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -654,8 +658,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
         hrrBpm = (try? c.decodeIfPresent(Double.self, forKey: .hrrBpm)) ?? nil
         activeMin = (try? c.decodeLenientInt(.activeMin)) ?? nil
         // D334, D336: the same leniency; a wrong value costs the field, never the day.
-        heartZoneMinutes = (try? c.decodeLenientInt(.heartZoneMinutes)) ?? nil
-        hrMinutesAwake = (try? c.decodeLenientInt(.hrMinutesAwake)) ?? nil
+        let zones = try decoder.container(keyedBy: HeartZoneKeys.self)
+        heartZoneMinutes = (try? zones.decodeLenientInt(.heartZoneMinutes)) ?? nil
+        hrMinutesAwake = (try? zones.decodeLenientInt(.hrMinutesAwake)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the

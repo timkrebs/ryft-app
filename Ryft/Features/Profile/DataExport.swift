@@ -36,8 +36,9 @@ enum DataExport {
         var ryftAge: RyftAgeHistory?
     }
 
-    /// A day as the platform sent it, with the heart-zone day keys (D334, D336) always written: `null` when RYFT holds no
-    /// value (never `0`), so a reader of the file sees the key a withdrawal strips rather than a key that isn't there.
+    /// A day as the platform sent it, with the heart-zone day keys (D334, D336) always written: the value, or `null` when
+    /// RYFT holds none (never `0`), so a reader of the file sees the key a withdrawal strips. `DailyScore`'s own encoder
+    /// leaves them out: it writes the day cache, which must not keep them past a withdrawal.
     struct Day: Encodable {
         let score: DailyScore
 
@@ -46,8 +47,8 @@ enum DataExport {
         func encode(to encoder: Encoder) throws {
             try score.encode(to: encoder)
             var c = encoder.container(keyedBy: Keys.self)
-            if score.heartZoneMinutes == nil { try c.encodeNil(forKey: .heartZoneMinutes) }
-            if score.hrMinutesAwake == nil { try c.encodeNil(forKey: .hrMinutesAwake) }
+            try c.encode(score.heartZoneMinutes, forKey: .heartZoneMinutes)
+            try c.encode(score.hrMinutesAwake, forKey: .hrMinutesAwake)
         }
     }
 

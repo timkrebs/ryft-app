@@ -238,6 +238,15 @@ struct DataExportAccountTests {
         }
         #expect(exported[3]["heart_zone_minutes"] is NSNull && exported[3]["hr_minutes_awake"] as? Int == 0)
         #expect(exported[0]["day"] as? String == "2026-11-29" && exported[0]["baseline_days"] as? Int == 30)
+
+        // The day cache (`CachedDay.scoreData`, `detailData`) never holds them: a withdrawal strips them at RYFT (D336),
+        // and nothing on this iPhone would (Codex review of the RFT-142 follow-up).
+        let cached = try #require(WireCoding.encode(days[0]))
+        let cachedRaw = try #require(try JSONSerialization.jsonObject(with: cached) as? [String: Any])
+        #expect(cachedRaw["heart_zone_minutes"] == nil && cachedRaw["hr_minutes_awake"] == nil)
+        #expect(cachedRaw["day"] as? String == "2026-11-29")
+        let reread = try APIClient.jsonDecoder.decode(DailyScore.self, from: cached)
+        #expect(reread.heartZoneMinutes == nil && reread.hrMinutesAwake == nil)
     }
 
     @Test func anAccountRyftStoresNoAgeForSaysNoneWithoutANotice() async throws {

@@ -5,9 +5,12 @@
 **Done**
 - VO₂ max: the measured reading and the expected value are checked against separate ranges. The expected value's range
   comes from the FRIEND formula (RYFT_AGE.md §3) at the answer's or the week's calendar age, over every profile
-  `PATCH /v1/me` accepts (female or male, 25–350 kg). A valid value can be below 5 or below 0. An implausible component,
-  what-if or week is left out (`RyftAgeBounds.sanitized`); only a bad headline (age, calendar age, delta, range, trend,
-  window, progress) hides the screen.
+  `PATCH /v1/me` accepts (female or male, 25–350 kg). A valid value can be below 5 or below 0. An implausible value
+  becomes nil and its row keeps its years, so the rows still add up to the total. An impossible what-if, a week with an
+  impossible age, or a row with impossible years is left out (`RyftAgeBounds.sanitized`). Only a bad headline (age,
+  calendar age, delta, range, trend, window, progress) hides the screen.
+- Codex round (highs fixed): heart-zone minutes are never written to the day cache, so nothing on the iPhone keeps them
+  past a withdrawal. Withdraw consent waits while an export runs. Review record: `docs/work/2026-12-01-rft142-followup/review.md`.
 - Export: `GET /v1/age` is asked whatever the cached `age.enabled` says. When the weeks can't be included (`404`, `403`,
   timeout, `5xx`, an answer the app can't read), the file says `ryft_age.status: not_included` with a `reason` and a
   `note`. The share sheet, which "Export my data first" in the withdrawal confirmation also opens, says the same thing
@@ -21,6 +24,9 @@
 
 **Open**
 - The consent list number (`ConsentState.bodyDetailsList`) is unchanged: no gate depends on the new point.
+- From the review, not fixed: a `200` without `history` is exported as `included`. The consent point doesn't name
+  `hr_minutes_awake`, the double weighting, or that the minutes are kept whether or not RYFT Age is available. The
+  export note has one wording for every reason. `DataExportShareSheet` has no `#Preview`.
 - `POST /v1/recompute` after a grant (#171's open item) is still open.
 
 ## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook

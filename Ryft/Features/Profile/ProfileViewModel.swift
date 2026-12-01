@@ -351,6 +351,9 @@ final class ProfileViewModel {
         // asks (code review round 2, 7): its answer, handled after the DELETE, could end the hold early. The row is
         // disabled then too.
         guard !loggingOut, !checkingConsent else { return }
+        // Nor while an export runs ("Export my data first"): the DELETE would erase the RYFT Age weeks (D336) before the
+        // export has fetched them or said that it couldn't (Codex review of the RFT-142 follow-up). The row is disabled.
+        guard !exporting else { return }
         await onboarding?.withdrawConsent(onRecorded: { [self] in announce(Self.consentWithdrawnAnnouncement) })
     }
 
