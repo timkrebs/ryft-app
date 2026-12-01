@@ -157,8 +157,15 @@ struct BodyWeightField: View {
 
 struct BodyDetailsNotice: View {
     let message: String
+    /// Status and request ID of a failed save (`BodySettingsEditor.bodyDetailsDetails`): then it reads as birth year's
+    /// failure does, with its Details.
+    var details: String? = nil
 
     var body: some View {
-        GroupFooter(Text(verbatim: message))
+        if let details {
+            InlineMessage(message: message, systemImage: "exclamationmark.circle", details: details, identifier: "bodyDetails")
+        } else {
+            GroupFooter(Text(verbatim: message))
+        }
     }
 }

@@ -508,7 +508,8 @@ struct AboutYouView: View {
                     }
                 }
                 if let message = model.aboutYouBodyDetailsMessage {
-                    BodyDetailsNotice(message: message).padding(.top, OnboardingSpec.actionGap)
+                    BodyDetailsNotice(message: message, details: model.bodySettings.bodyDetailsDetails)
+                        .padding(.top, OnboardingSpec.actionGap)
                 }
             } else {
                 if typeSize.isAccessibilitySize {

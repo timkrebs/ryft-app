@@ -79,7 +79,7 @@ struct ProfilePageCard: View {
                         .accessibilityIdentifier("profile.bodySettingsError")
                 }
                 if editor.servesBodyFields, let message = editor.bodyDetailsMessage {
-                    BodyDetailsNotice(message: message)
+                    BodyDetailsNotice(message: message, details: editor.bodyDetailsDetails)
                 }
                 // A rescore started from an editor page reports here too, as About you's footer did before P1.
                 RescoreStatus(editor: editor)

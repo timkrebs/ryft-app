@@ -1,6 +1,17 @@
 import SwiftUI
 
+/// The form keyed by the account (#170): with the legacy Profile tab, an A→B switch can leave this page mounted, and the
+/// field's draft is A's. A new account (or demo data) gets a new form, so B never sees, or saves, A's weight.
 struct ProfileWeightPage: View {
+    let editor: BodySettingsEditor
+    @Environment(\.appEnvironment) private var env
+
+    var body: some View {
+        ProfileWeightForm(editor: editor).id(AccountBinding(env))
+    }
+}
+
+private struct ProfileWeightForm: View {
     let editor: BodySettingsEditor
     @State private var weight = ""
     @Environment(\.locale) private var locale
@@ -17,7 +28,7 @@ struct ProfileWeightPage: View {
                 BodyWeightField(text: $weight)
                     .disabled(editor.isBusy)
                 if let message = editor.bodyDetailsMessage {
-                    BodyDetailsNotice(message: message)
+                    BodyDetailsNotice(message: message, details: editor.bodyDetailsDetails)
                 } else if editor.savedWeight {
                     GroupFooter(Text("Saved."))
                 }

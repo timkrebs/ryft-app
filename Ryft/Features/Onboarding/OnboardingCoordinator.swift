@@ -314,7 +314,13 @@ final class OnboardingCoordinator {
         let saved = await bodySettings.saveBodyDetails(UserPatch(sex: sex.map { .some($0) },
                                                                  weightKg: weightKg.map { .some($0) }))
         guard sent == flight, saved else { return false }
-        dismissBodyDetailsPrompt()
+        if bodySettings.holdsBodyDetails {
+            // Held for a consent or kept in memory: not an answer the account holds. The card goes for this session only
+            // and is back next launch, as `keepBodyDetails` promises; a replay that saves the sex ends it for good.
+            bodyDetailsPromptDone = true
+        } else {
+            dismissBodyDetailsPrompt()
+        }
         showsBodyDetailsNotice = true
         return true
     }

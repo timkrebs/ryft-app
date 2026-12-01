@@ -307,6 +307,7 @@ struct BodyDetailsTests {
         #expect(onboarding.sheetStep == .consent)
         #expect(api.count("patchMe") == 0)
         #expect(state.user?.sex == nil)
+        #expect(editor.sex == .female, "Profile shows the change held for consent, not the account's old value")
         #expect(status.gates.isEmpty)
 
         let read = FirstCallsHold()
@@ -480,6 +481,35 @@ struct BodyDetailsTests {
         let reopened = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
         reopened.switchAccount(account)
         #expect(!reopened.showsBodyDetailsPrompt)
+    }
+
+    /// #170, Copilot: a save from Today's card that is only held (no consent yet) isn't an answer the account holds. The card
+    /// goes for this session and is back on the next launch, with nothing sent.
+    @Test func aHeldPromptSaveHidesTheCardForThisSessionOnly() async {
+        api.accountConsent = nil
+        await onboarding.check()
+        onboarding.reachedTabs()
+        #expect(onboarding.showsBodyDetailsPrompt)
+        #expect(await onboarding.saveBodyDetailsPrompt(sex: .female, weightKg: 64.5))
+        #expect(api.count("patchMe") == 0)
+        #expect(editor.holdsBodyDetails)
+        #expect(!onboarding.showsBodyDetailsPrompt)
+
+        let relaunched = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        await relaunched.check()
+        relaunched.reachedTabs()
+        #expect(relaunched.showsBodyDetailsPrompt, "the card is back on the next launch")
+    }
+
+    /// #170, Copilot: a failed sex or weight save keeps its status (and request ID) for the notice's Details.
+    @Test func aFailedWeightSaveKeepsItsDiagnosticDetails() async {
+        await consentOnTheBodyList()
+        api.beforePatchMe = { [weak api] in api?.failNext = APIError.http(422, "weight out of range") }
+        #expect(!(await editor.setWeight(64.5)))
+        #expect(editor.bodyDetailsMessage != nil)
+        #expect(editor.bodyDetailsDetails?.hasPrefix("HTTP 422") == true, "\(editor.bodyDetailsDetails ?? "nil")")
+        editor.beginBodyDetails()
+        #expect(editor.bodyDetailsMessage == nil && editor.bodyDetailsDetails == nil)
     }
 
     @Test func aSexSetInProfileEndsThePromptEvenIfRemovedLater() async {

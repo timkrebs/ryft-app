@@ -540,7 +540,9 @@ struct TodayView: View {
                     }
                 }
             }
-            if let message = screens.onboarding.todayBodyDetailsMessage { BodyDetailsNotice(message: message) }
+            if let message = screens.onboarding.todayBodyDetailsMessage {
+                BodyDetailsNotice(message: message, details: screens.onboarding.bodySettings.bodyDetailsDetails)
+            }
             if screens.myDay.isEnabled { MyDayCard(model: screens.myDay) }
             if showsNutritionEntry { nutritionCard }
             if day.showsTiles {

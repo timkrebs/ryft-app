@@ -1106,7 +1106,11 @@ final class BodySettingsEditor {
 
     private var pendingBodyDetails: PendingBodyDetails?
     private var localBodyDetails = UserPatch()
-    private var bodyDetailsFailure: String?
+    private var bodyDetailsFailure: String? {
+        didSet { bodyDetailsDetails = nil }
+    }
+    /// Status and request ID of the failure `bodyDetailsMessage` says, for its Details (as birth year's); nil otherwise.
+    private(set) var bodyDetailsDetails: String?
     @ObservationIgnored private var bodyConsentWatch: ObservationWatch?
     @ObservationIgnored var offerBodyDetailsConsent: (() -> Void)?
     @ObservationIgnored var didSetSex: (() -> Void)?
@@ -1369,9 +1373,23 @@ final class BodySettingsEditor {
     // MARK: sex and weight
 
     var servesBodyFields: Bool { user?.servesBodyFields == true }
-    var sex: Sex? { (localBodyDetails.sex ?? nil) ?? user?.sex }
-    var weightKg: Double? { (localBodyDetails.weightKg ?? nil) ?? user?.weightKg }
-    var weightSource: WeightSource? { (localBodyDetails.weightKg ?? nil) == nil ? user?.weightSource : .manual }
+    /// The user's last choice: a change held for consent, then one kept in memory, then the account's (#170, Copilot). So
+    /// Profile shows what will be sent, and its controls (Remove, picking the old value) act on that.
+    private var heldBodyDetails: UserPatch? {
+        pendingBodyDetails.flatMap { owns($0.owner) ? $0.patch : nil }
+    }
+    var sex: Sex? {
+        if let held = heldBodyDetails?.sex { return held }
+        return (localBodyDetails.sex ?? nil) ?? user?.sex
+    }
+    var weightKg: Double? {
+        if let held = heldBodyDetails?.weightKg { return held }
+        return (localBodyDetails.weightKg ?? nil) ?? user?.weightKg
+    }
+    var weightSource: WeightSource? {
+        if let held = heldBodyDetails?.weightKg { return held == nil ? nil : .manual }
+        return (localBodyDetails.weightKg ?? nil) == nil ? user?.weightSource : .manual
+    }
     var isSavingWeight: Bool { writing == .weight || writing == .sexAndWeight }
     var isSavingSex: Bool { writing == .sex || writing == .sexAndWeight }
     var savedWeight: Bool { savedWrite == .weight }
@@ -1411,6 +1429,10 @@ final class BodySettingsEditor {
     func saveBodyDetails(_ patch: UserPatch) async -> Bool {
         await saveBodyDetails(patch, replaying: false)
     }
+
+    /// Something of sex and weight waits on this phone (held for a consent, or kept in memory): not an answer the account
+    /// holds yet.
+    var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
 
     private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
         guard servesBodyFields, patch.carriesBodyDetails else { return false }
@@ -1756,6 +1778,7 @@ final class BodySettingsEditor {
     private func fail(_ write: Write, message: String, details: String?) {
         if write.isBodyDetails {
             bodyDetailsFailure = message
+            bodyDetailsDetails = details
         } else if case .birthYear = write {
             birthYearError = message
             birthYearErrorDetails = details

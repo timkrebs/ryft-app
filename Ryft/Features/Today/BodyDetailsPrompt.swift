@@ -38,7 +38,7 @@ struct BodyDetailsSheet: View {
             BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight)
                 .disabled(editor.isBusy)
             if let message = editor.bodyDetailsMessage {
-                BodyDetailsNotice(message: message).padding(.top, OnboardingSpec.actionGap)
+                BodyDetailsNotice(message: message, details: editor.bodyDetailsDetails).padding(.top, OnboardingSpec.actionGap)
             }
         }
         .pinnedBar {
