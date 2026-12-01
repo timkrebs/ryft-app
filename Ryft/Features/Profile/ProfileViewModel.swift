@@ -635,7 +635,9 @@ final class ProfileViewModel {
             guard owner.isCurrent(in: self.env) else { throw CancellationError() }
             return answer
         }
-        let ageExport: (@MainActor () async throws -> RyftAge)? = !owner.demo && env.ageEnabled ? fetchAge : nil
+        // Asked whatever this iPhone's flag says: the platform keeps the weeks while `age.enabled` is off, and a 404 or
+        // a failure is said in the file and before sharing (`DataExport.RyftAgeHistory`), never left out silently.
+        let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
         do {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
@@ -648,7 +650,8 @@ final class ProfileViewModel {
             try Task.checkCancellation()
             guard owner.isCurrent(in: env) else { return }
             exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),
-                                    nutritionDiaryStatus: archive.nutritionDiary?.status)
+                                    nutritionDiaryStatus: archive.nutritionDiary?.status,
+                                    ryftAgeStatus: archive.ryftAge?.status)
             env.analytics.track(.featureUsed(.dataExported))
         } catch where error.isCancellation {
             return

@@ -83,8 +83,7 @@ struct DataExportAccountTests {
         let state: AppState
     }
 
-    private func setup(flags: [FeatureFlag: Bool] = [:]) throws -> Setup {
-        let api = MockPlatformAPI()
+    private func setup(flags: [FeatureFlag: Bool] = [:], api: MockPlatformAPI = MockPlatformAPI()) throws -> Setup {
         let clock = TestClock()
         let client = MockAuthClient(session: .preview())
         let auth = AuthService(client: client, defaults: UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard,
@@ -173,15 +172,85 @@ struct DataExportAccountTests {
         #expect(!message.contains("Nothing is deleted"))
     }
 
-    @Test func aRefusedRyftAgeMarksItUnavailableAndKeepsTheExport() async throws {
+    /// RFT-142 follow-up (Codex review of #171): weeks the export couldn't fetch are named in the file and before sharing,
+    /// since a withdrawal right after would erase them.
+    @Test(arguments: [
+        (FaultInjection.Fault.notFound, "not_served"), (.status(403, retryAfter: nil), "refused"),
+        (.unavailable, "failed"), (.timeout, "failed"), (.status(500, retryAfter: nil), "failed"),
+    ])
+    func ryftAgeHistoryItCouldNotFetchIsNamedInTheFileAndBeforeSharing(fault: FaultInjection.Fault,
+                                                                     reason: String) async throws {
         let s = try setup(flags: [.ageEnabled: true])
         defer { try? FileManager.default.removeItem(at: s.folder) }
-        s.api.faults["age"] = .init(.notFound)
+        s.api.faults["age"] = .init(fault)
+        await s.profile.export()
+        let file = try #require(s.profile.exported, "the rest of the export is still offered")
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(age["status"] as? String == "not_included" && age["reason"] as? String == reason)
+        #expect(age["history"] == nil && s.profile.exportError == nil)
+        let note = try #require(age["note"] as? String)
+        #expect(note == DataExport.ageHistoryMissing)
+        #expect(note.contains("withdrawing your consent deletes them permanently"))
+        #expect(file.ryftAgeStatus == .notIncluded && file.hasGaps, "the share sheet explains it first")
+    }
+
+    /// The platform keeps the weeks while `age.enabled` is off; a flag cached off on this iPhone doesn't skip them.
+    @Test(arguments: [[FeatureFlag.ageEnabled: false], [:]])
+    func theExportAsksForTheRyftAgeHistoryWhateverTheCachedFlagSays(flags: [FeatureFlag: Bool]) async throws {
+        let s = try setup(flags: flags)
+        defer { try? FileManager.default.removeItem(at: s.folder) }
         await s.profile.export()
         let file = try #require(s.profile.exported)
         let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
         let age = try #require(raw?["ryft_age"] as? [String: Any])
-        #expect(age["status"] as? String == "unavailable" && age["history"] == nil && s.profile.exportError == nil)
+        #expect(s.api.count("age") == 1)
+        #expect(age["status"] as? String == "included" && age["note"] == nil && age["reason"] == nil)
+        #expect((age["history"] as? [[String: Any]])?.count == MockRyftAge.ok.history.count)
+        #expect(file.ryftAgeStatus == .included && !file.hasGaps)
+    }
+
+    /// RFT-142 follow-up: the day keys of D334/D336 (API.md → `DailyScore.heart_zone_minutes`, `hr_minutes_awake`),
+    /// decoded leniently and written into every exported day: the value, or `null` when RYFT holds none, never `0`.
+    @Test func theDayExportCarriesTheHeartZoneKeysAndNullWhenMissing() throws {
+        let json = """
+        [{"day": "2026-11-29", "baseline_days": 30, "calibrating": false, "zone_min": [10, 20, 30, 5, 1],
+          "heart_zone_minutes": 74, "hr_minutes_awake": 812},
+         {"day": "2026-11-30", "baseline_days": 30, "calibrating": false, "heart_zone_minutes": null, "hr_minutes_awake": null},
+         {"day": "2026-12-01", "baseline_days": 30, "calibrating": false},
+         {"day": "2026-12-02", "baseline_days": 30, "calibrating": false, "heart_zone_minutes": "lots", "hr_minutes_awake": 0}]
+        """
+        let days = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data(json.utf8))
+        #expect(days.map(\.heartZoneMinutes) == [74, nil, nil, nil])
+        #expect(days.map(\.hrMinutesAwake) == [812, nil, nil, 0])
+
+        let archive = DataExport.Archive(exportedAt: .now, app: "RYFT test", user: nil, days: days.map(DataExport.Day.init(score:)),
+                                         workouts: [], sessions: [], rememberedMatches: [])
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try DataExport.write(archive, to: folder)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let exported = try #require(raw?["days"] as? [[String: Any]])
+        #expect(exported.count == 4)
+        #expect(exported[0]["heart_zone_minutes"] as? Int == 74 && exported[0]["hr_minutes_awake"] as? Int == 812)
+        for day in exported[1...2] {
+            #expect(day["heart_zone_minutes"] is NSNull && day["hr_minutes_awake"] is NSNull, "null, never 0 or absent")
+        }
+        #expect(exported[3]["heart_zone_minutes"] is NSNull && exported[3]["hr_minutes_awake"] as? Int == 0)
+        #expect(exported[0]["day"] as? String == "2026-11-29" && exported[0]["baseline_days"] as? Int == 30)
+    }
+
+    @Test func anAccountRyftStoresNoAgeForSaysNoneWithoutANotice() async throws {
+        var source = MockDataSource()
+        source.ageAnswer = MockRyftAge.unavailable
+        let s = try setup(flags: [.ageEnabled: true], api: MockPlatformAPI(screens: source))
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(age["status"] as? String == "none" && age["note"] == nil)
+        #expect(!file.hasGaps)
     }
 
     @Test func olderPlatformMarksTheDiaryUnavailableAndKeepsOtherData() async throws {

@@ -195,6 +195,9 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- RYFT Age still shows when one VO₂ max value, what-if or past week is out of range; only that part is left out. A low expected VO₂ max is no longer treated as a bad value.
+- Export my data says so, in the file and before you share it, when your RYFT Age history couldn't be included, and that withdrawing your consent erases it. Every day in the export carries its heart-zone minutes, empty when RYFT has none.
+- The consent screen names RYFT Age and heart-zone minutes in what RYFT calculates.
 - Train sends workouts that an older version left unsent. It sends them only to the account or Demo data they belong to, and re-creates a custom exercise for them only when your exercise library doesn't have it. Until RYFT has read your library and found the exercise there, the workout waits on your iPhone, and Sync details says so.
 - Train waits longer after each failed upload before trying again. When the server asks it to wait, an edit, restarting the app or changing the clock no longer sends sooner.
 - After an upload times out, Train tries again by itself; it no longer waits for the network to change.
