@@ -100,6 +100,11 @@ final class StoreOnDisk {
 
     func allowDeletes() throws { try sql("DROP TRIGGER wipe_refused") }
 
+    /// The same refusal for `event` (`INSERT`, `UPDATE`) on `table`: a save carrying one fails whole.
+    func refuse(_ event: String, on table: WipedTable) throws {
+        try sql("CREATE TRIGGER \(event.lowercased())_refused BEFORE \(event) ON \(table.inFile) BEGIN SELECT abs(-9223372036854775808); END")
+    }
+
     /// A fetch of `table` fails while it's away, and its rows come back with it.
     func hide(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile) RENAME TO \(table.inFile)_HIDDEN") }
     func bringBack(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile)_HIDDEN RENAME TO \(table.inFile)") }

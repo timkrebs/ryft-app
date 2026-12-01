@@ -443,6 +443,68 @@ struct TrainOpOwnerTests {
             == [SideSwitch.alex], "still parked for Alex")
     }
 
+    /// A finished workout with two logged sets, its PUT and COMPLETE queued for `account` (nil: an older build's), saved.
+    private func unsentWorkout(on disk: StoreOnDisk, account: String?) -> UUID {
+        let s = SessionFactory.empty(in: disk.store)
+        s.owner = account
+        for (set, reps) in zip(SessionFactory.add(MockTrain.bench, to: s, sets: 2, in: disk.store).orderedSets, [5, 6]) {
+            set.reps = reps
+            set.weightKg = 60
+            set.completedAt = .now
+        }
+        s.status = .completed
+        s.endedAt = .now
+        s.pendingCompletion = true
+        disk.store.enqueue(.put, sessionID: s.id, account: account)
+        disk.store.enqueue(.complete, sessionID: s.id, bodyweightKg: 80, account: account)
+        disk.store.save()
+        return s.id
+    }
+
+    /// The workout, its sets and both ops, as a reopened store reads them.
+    private func onDisk(_ id: UUID, _ disk: StoreOnDisk) throws -> (session: LocalSession, ops: [PendingTrainOp]) {
+        let context = ModelContext(disk.store.container)
+        let session = try #require(try context.fetch(FetchDescriptor<LocalSession>()).first { $0.id == id })
+        let ops = try context.fetch(FetchDescriptor<PendingTrainOp>(sortBy: [SortDescriptor(\.seq)]))
+        return (session, ops)
+    }
+
+    /// Codex round 4, finding 3: the parking mark can't be saved (a full disk). The wipe deletes nothing, the outbox
+    /// included, so a kill now leaves the workout, its sets and its upload intent in the file, and the retry parks it.
+    @Test func aParkingMarkThatWontSaveStopsTheWipeBeforeTheOutbox() throws {
+        let disk = try StoreOnDisk()
+        let id = unsentWorkout(on: disk, account: SideSwitch.alex)
+        try disk.refuse("UPDATE", on: .localSession)
+
+        #expect(!disk.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+        disk.relaunch()
+
+        let (session, ops) = try onDisk(id, disk)
+        #expect(session.owner == SideSwitch.alex && session.pendingCompletion)
+        #expect(session.exercises.flatMap(\.sets).compactMap(\.reps).sorted() == [5, 6])
+        #expect(ops.map(\.kind) == [.put, .complete] && ops.map(\.account) == [SideSwitch.alex, SideSwitch.alex])
+    }
+
+    /// Codex round 4, finding 4: the claim's save fails (a full disk), then a kill. The file still holds the quarantined
+    /// workout, its sets and its old ops: nothing was saved halfway, so the next claim can still send it.
+    @Test func aClaimThatWontSaveLeavesTheQuarantineOnDisk() async throws {
+        let disk = try StoreOnDisk()
+        let id = unsentWorkout(on: disk, account: nil)
+        let alex = SideTrainSource(.empty)
+        let outbox = TrainSyncService(store: disk.store, remote: { alex }, owner: { SideSwitch.alex },
+                                      debounce: Self.debounce, monitorsNetwork: false, defaults: UserDefaults.isolated())
+        try disk.refuse("INSERT", on: .pendingTrainOp)
+
+        await outbox.claimUnownedSessions()
+        #expect(alex.calls == 0, "the gate is closed: nothing goes")
+        disk.relaunch()
+
+        let (session, ops) = try onDisk(id, disk)
+        #expect(session.owner == nil && session.pendingCompletion)
+        #expect(session.exercises.flatMap(\.sets).compactMap(\.reps).sorted() == [5, 6])
+        #expect(ops.map(\.kind) == [.put, .complete] && ops.map(\.account) == [nil, nil])
+    }
+
     /// A sign-out or an account deletion keeps today's behaviour: the user chose to leave (or to delete everything),
     /// nothing parks, and the unowned workout goes with the rest of Train.
     @Test(arguments: [AuthService.SignOutReason.user, .accountDeleted(background: false)])

@@ -971,6 +971,11 @@ final class AuthService {
         ledger.begin(wipe, at: at)
         // An entry this wipe doesn't park with is another debt, and its date isn't this wipe's.
         var stamped = wipe
+        // A merged wipe keeps the workout parking of the entry it merges (`WipeLedger.merged`): B's sign-in settling
+        // A's owed expiry parks A's unsent workouts as the launch's pass would (RFT-124, Codex round 4).
+        if let merged = ledger.entry?.wipe, merged.account == wipe.account, merged.trainParking != nil {
+            stamped.expired = true
+        }
         stamped.since = ledger.entry.flatMap { $0.wipe.parking == wipe.parking ? $0.since : nil } ?? at
         // Another account's device steps aren't done by these: that account's own state is still there.
         stamped.storeOnly = ledger.entry.map { $0.deviceStepsDone && $0.wipe.account == wipe.account } ?? false

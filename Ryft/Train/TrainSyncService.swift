@@ -376,6 +376,10 @@ final class TrainSyncService {
     /// Never a completion without that `PUT` ahead of it: the old queue may not have carried the final revision. A custom
     /// exercise it uses with no `POST` queued for `owner` is queued for it, ahead: one queued for another binding, one
     /// held while the session had no owner (`queueExercise`), or one already there (a resend updates it, API.md).
+    ///
+    /// One save (RFT-124, Codex round 4): the owner, the old ops' removal and the whole new queue land together or not
+    /// at all. Saved in steps, a kill after the first left an owned workout with nothing queued, so nothing uploaded it.
+    /// If the save fails, the file keeps the quarantined workout and its old ops.
     private func adopt(_ s: LocalSession, as owner: String) {
         let queue = store.pendingOps()
         let old = queue.filter {
@@ -389,14 +393,25 @@ final class TrainSyncService {
         let missing = used.filter { id in
             !queue.contains { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         }
+        let customs = missing.sorted(by: { $0.uuidString < $1.uuidString }).filter { store.exercise(id: $0)?.isCustom == true }
+        // The sequence numbers `enqueueAhead` and `enqueue` would give, from the queue as read: no fetch of unsaved rows.
+        var ahead = (queue.first?.seq ?? 1) - 1, next = (queue.last?.seq ?? 0) + 1
         s.owner = owner
         for op in old { store.context.delete(op) }
-        store.save()
-        for id in missing.sorted(by: { $0.uuidString < $1.uuidString }) where store.exercise(id: id)?.isCustom == true {
-            store.enqueueAhead(.exercise, subject: id, account: owner)
+        for id in customs {
+            store.context.insert(PendingTrainOp(seq: ahead, kind: .exercise, sessionId: id, account: owner))
+            ahead -= 1
         }
-        store.enqueue(.put, sessionID: s.id, account: owner)
-        if completes { store.enqueue(.complete, sessionID: s.id, bodyweightKg: bodyweight, account: owner) }
+        store.context.insert(PendingTrainOp(seq: next, kind: .put, sessionId: s.id, account: owner))
+        next += 1
+        if completes {
+            store.context.insert(PendingTrainOp(seq: next, kind: .complete, sessionId: s.id, bodyweightKg: bodyweight,
+                                                account: owner))
+        }
+        guard store.save() else {
+            TrainStore.log.error("Train: an adoption wasn't saved; the workout stays quarantined on disk")
+            return
+        }
         TrainStore.log.notice("Train: an earlier build's session adopted by \(owner == Self.demoOwner ? "demo" : "the account", privacy: .public)")
     }
 

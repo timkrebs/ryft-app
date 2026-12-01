@@ -526,6 +526,77 @@ struct OwedWipeLaunchTests {
         #expect(rig.auth.accountID == b)
     }
 
+    /// A's unsent workout: owned, two logged sets, its PUT queued for A.
+    private func unsentWorkout(_ rig: WipingAuth) -> UUID {
+        let workout = LocalSession(title: "Upper")
+        workout.owner = a
+        rig.disk.store.insert(workout)
+        for set in SessionFactory.add(MockTrain.bench, to: workout, sets: 2, in: rig.disk.store).orderedSets { set.reps = 5 }
+        rig.disk.store.enqueue(.put, sessionID: workout.id, account: a)
+        rig.disk.store.save()
+        return workout.id
+    }
+
+    /// A is back: the workout returns, with its sets and its PUT queued for A.
+    private func expectReturned(_ id: UUID, _ rig: WipingAuth, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        #expect(rig.disk.store.unpark(account: a) == 1, sourceLocation: sourceLocation)
+        let back = try #require(rig.disk.store.session(id: id), sourceLocation: sourceLocation)
+        #expect(back.exercises.flatMap(\.sets).compactMap(\.reps) == [5, 5], sourceLocation: sourceLocation)
+        #expect(rig.disk.store.pendingOps().map(\.kind) == [.put], sourceLocation: sourceLocation)
+        #expect(rig.disk.store.pendingOps().map(\.account) == [a], sourceLocation: sourceLocation)
+    }
+
+    /// Codex round 4, finding 1: A's session expires and parks A's unsent workout; B signs in, then signs out or deletes
+    /// the account, in this process or in a wipe a kill left for the next launch (whose table replaces the files of an
+    /// entry without parking). Neither takes A's workout: A signs in again and finds it.
+    @Test(arguments: [AuthService.SignOutReason.user, .accountDeleted(background: false)], [false, true])
+    func anotherAccountsEndingKeepsAParkedWorkout(_ ending: AuthService.SignOutReason, _ interrupted: Bool) async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        let id = unsentWorkout(rig)
+        await rig.end(.sessionExpired)
+        await rig.signIn(WipeValues.accountB)
+        #expect(rig.auth.accountID == b && rig.disk.store.session(id: id) == nil)
+
+        if interrupted {
+            WipeLedger(file: rig.ledgerFile).begin(Wipe(reason: ending, account: b), at: rig.clock.now())
+            let file = try inode(rig)
+            rig.relaunch(signedInAs: nil)
+            await rig.firstFrame()
+            #expect(try inode(rig) == file, "no replace over a parked workout")
+        } else {
+            await rig.end(ending)
+        }
+        #expect(rig.ledgerOnDisk == nil && rig.auth.accountID == nil)
+
+        await rig.signIn(WipeValues.accountA)
+        #expect(rig.auth.accountID == a)
+        try expectReturned(id, rig)
+    }
+
+    /// Codex round 4, finding 2: a kill left A's expiry owed for after the first frame, and B signs in before it. The
+    /// pass B's sign-in runs parks A's unsent workout, as the launch's would (`.wipeNow(narrow:)`): B never sees it, and
+    /// after B's sign-out A finds it.
+    @Test func anotherAccountsSignInBeforeTheDeferredPassParks() async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        let id = unsentWorkout(rig)
+        owe(rig, .sessionExpired)
+        rig.relaunch(signedInAs: nil)
+        #expect(rig.wipes.isEmpty, "the pass waits for the first frame")
+
+        await rig.signIn(WipeValues.accountB)
+        #expect(rig.auth.accountID == b)
+        #expect(rig.wipes.map(\.account) == [a] && rig.wipes.map(\.trainParking) == [a])
+        let parked = try ModelContext(rig.disk.store.container).fetch(FetchDescriptor<LocalSession>())
+        #expect(parked.map(\.id) == [id] && parked.map(\.parkedFor) == [a])
+        #expect(rig.disk.store.session(id: id) == nil && rig.disk.store.pendingOps().isEmpty)
+        await rig.firstFrame()
+        #expect(rig.wipes.count == 1 && rig.ledgerOnDisk == nil, "settled by B's sign-in, not again")
+
+        await rig.end(.user)
+        await rig.signIn(WipeValues.accountA)
+        try expectReturned(id, rig)
+    }
+
     // MARK: the app container
 
     /// A real store at the old path. SwiftData would copy it into the empty group folder as the store opens.
