@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 
 /// Profile → Notifications: iOS permission, one toggle per category and quiet
 /// hours, saved with `PATCH /v1/me/notifications`. Changes show at once and
@@ -47,8 +48,9 @@ final class NotificationSettingsViewModel {
     /// reads the settings back once (`send`).
     @ObservationIgnored private var unsure = false
 
-    /// A change is on its way: every switch and time chip waits for it.
+    /// A server save is on its way: server switches and time chips wait for it.
     var saving: Bool { inFlight > 0 }
+    var announcesDenial = false
 
     /// The default window when quiet hours are switched on.
     static let defaultQuietHours = QuietHours(from: "22:30", to: "07:00")
@@ -63,6 +65,13 @@ final class NotificationSettingsViewModel {
 
     /// `push.enabled` for this account.
     var isRolledOut: Bool { state.env.flags.isOn(.pushEnabled) }
+    var remindersEnabled: Bool { state.env.flags.isOn(.notificationsReminders) }
+
+    var backgroundHint: BackgroundHint? {
+        guard remindersEnabled else { return nil }
+        let background = state.env.background
+        return BackgroundHint.decide(refresh: background.refreshStatus, lowPower: background.isLowPowerMode)
+    }
 
     /// What the screen is, which decides its controls.
     enum Mode: Equatable {
@@ -84,6 +93,36 @@ final class NotificationSettingsViewModel {
     /// The category switches and quiet hours: only once notifications can reach the account.
     var showsSwitches: Bool { mode != .rollingOut }
 
+    /// While `push.enabled` rolls out, the categories this iPhone can already send, as switches: "No new data" whenever the
+    /// on-device fallback can run, which is behind the same flag (`ReminderScheduler`'s gate), so it's never sent without
+    /// a switch to turn it off (Codex #167 r2 (1)).
+    var rolloutSwitches: [NotificationCategory] { remindersEnabled ? [.syncStale] : [] }
+    /// While `push.enabled` rolls out, the rest: rows to read.
+    var rolloutRows: [NotificationCategory] { NotificationCategory.allCases.filter { !rolloutSwitches.contains($0) } }
+
+    enum Permission: Equatable {
+        case notAsked, denied, allowed
+    }
+
+    /// iOS permission, independent of the server rollout.
+    var permission: Permission {
+        if push.status == .notDetermined || push.status == .provisional { return .notAsked }
+        return push.isAllowed ? .allowed : .denied
+    }
+
+    /// Before the reminders rollout, the server rollout also determines whether permission is shown.
+    var pagePermission: Permission? {
+        // Demo data never asks, nor sends to Settings: this installation's permission isn't Demo data's to change.
+        if state.isDemo { return nil }
+        if remindersEnabled { return permission }
+        switch mode {
+        case .rollingOut: return nil
+        case .notAsked: return .notAsked
+        case .denied: return .denied
+        case .allowed: return .allowed
+        }
+    }
+
     /// The screen appears: a flag answer that arrived meanwhile (`FlagStore.applyPending`), the
     /// iOS permission, the saved choices.
     func load() async {
@@ -95,7 +134,61 @@ final class NotificationSettingsViewModel {
         }
     }
 
-    func allow() async { await push.accept() }
+    /// "Allow notifications". With `push.enabled` on, the push path (`accept`: APNs behind its own checks); otherwise only
+    /// the local permission the journal reminder needs (Codex #167 (2)). Either way the scheduler reads iOS's answer again
+    /// and plans, without waiting for an app active (Codex #167 (1)). Demo data never asks.
+    func allow() async {
+        guard !state.isDemo else { return }
+        if remindersEnabled && permission == .notAsked { announcesDenial = true }
+        if isRolledOut { await push.accept() } else { await push.requestPermission() }
+        state.reminders.reschedule(.permission)
+        if permission != .denied { announcesDenial = false }
+    }
+
+    // MARK: journal reminder
+
+    private var journalSettings: JournalReminderStore { state.reminders.journalSettings }
+    var journalReminderOn: Bool { journalSettings.current?.on ?? false }
+    var journalReminderTime: Date { Self.date(journalSettings.current?.minute ?? JournalReminderSettings.default.minute) }
+
+    func setJournalReminder(on: Bool) {
+        guard var settings = journalSettings.current, settings.on != on else { return }
+        settings.on = on
+        if journalSettings.set(settings), on, !state.isDemo, permission == .notAsked {
+            Task { await allow() }
+        }
+    }
+
+    func setJournalReminderTime(_ date: Date) {
+        guard var settings = journalSettings.current else { return }
+        settings.minute = Self.minutes(date)
+        journalSettings.set(settings)
+    }
+
+    /// What the page's journal load follows (`.task(id:)`): the effective reminder flag, whose the journal is, and whether
+    /// it can be asked (a first read offline, with no cache, leaves it unknown: back online, it's asked again).
+    struct JournalLoadKey: Equatable {
+        let reminders: Bool
+        let owner: JournalStore.Owner
+        let online: Bool
+    }
+
+    func journalLoadKey(_ journal: JournalStore) -> JournalLoadKey {
+        JournalLoadKey(reminders: remindersEnabled, owner: journal.owner, online: journal.isOnline)
+    }
+
+    /// Whether the journal is live decides the reminder's row: asked when nothing read it yet, also when the flag turns on,
+    /// the journal's owner changes or the phone comes back online while the page is open (Codex #167 (3), Copilot #167).
+    func loadJournalIfNeeded(_ journal: JournalStore) async {
+        guard remindersEnabled, journal.availability == .unknown else { return }
+        await journal.load()
+    }
+
+    var journalQuietHoursEnd: Date? {
+        guard let minute = journalSettings.current?.minute, let quiet = state.user?.notifications.quietHours,
+              QuietWindow.isQuiet(minute, quiet: quiet), let end = QuietWindow.minutes(quiet.to) else { return nil }
+        return Self.date(end)
+    }
 
     // MARK: categories
 
@@ -323,6 +416,16 @@ final class NotificationSettingsViewModel {
     static func string(_ date: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: date)
         return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    static func date(_ minute: Int, calendar: Calendar = .current, now: Date = .now) -> Date {
+        calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: now,
+                      matchingPolicy: .strict) ?? now
+    }
+
+    static func minutes(_ date: Date, calendar: Calendar = .current) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 }
 

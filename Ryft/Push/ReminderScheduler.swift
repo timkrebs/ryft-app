@@ -7,7 +7,7 @@ import UserNotifications
 /// what it reads (the authorization again, and Notification Center).
 enum ReminderReason: String, Sendable {
     case appActive, backgroundRefresh, synced, journal, journalSettings, preferences, push, bedtime, account, demo, timeChange
-    case flags, consent
+    case flags, consent, permission
 }
 
 /// What the plans read, from their owners, never a stored copy (design.md §3.1). The settings, flags, push record and
@@ -64,10 +64,14 @@ final class ReminderScheduler {
     private var ledger: [String: LocalReminder]?
     /// iOS's answer, read once per process and on every app active (nil: not read yet).
     private var authorization: UNAuthorizationStatus?
+    /// Bumped whenever `authorization` is forgotten: a read that was out meanwhile may be the old answer, and isn't kept.
+    private var authorizationEpoch = 0
     /// Bedtime's last offer, and whose it was: only that owner's is used.
     private var bedtime: (wish: ReminderWish, owner: AccountBinding)?
     /// Bumped by `forget()`: a pass that began before it adds nothing after it.
     private var generation = 0
+    /// Bumped by `journalTurnedOff()`: an iOS read that was out meanwhile may list journal requests that are gone.
+    private var journalRemovals = 0
     private var debounced: Task<Void, Never>?
     private var running: Task<Void, Never>?
     private var again = false
@@ -102,6 +106,7 @@ final class ReminderScheduler {
         self.calendar = calendar
         journalSettings = JournalReminderStore(env: env)
         journalSettings.onChange = { [weak self] in self?.reschedule(.journalSettings) }
+        journalSettings.onTurnedOff = { [weak self] in self?.journalTurnedOff() }
     }
 
     private var now: Date { env.clock.now() }
@@ -114,9 +119,11 @@ final class ReminderScheduler {
     func reschedule(_ reason: ReminderReason) {
         if reason == .appActive {
             // Allowed or turned off in Settings meanwhile; and Notification Center is looked at once.
-            authorization = nil
+            forgetAuthorization()
             readsDelivered = true
         }
+        // RYFT's own prompt answered (Profile → Notifications), with or without a scene transition (Codex #167 (1)).
+        if reason == .permission { forgetAuthorization() }
         guard debounced == nil else { return }
         // An absolute due time: a task that starts late fires at once rather than a whole step late.
         let due = now.addingTimeInterval(Self.debounce.timeInterval)
@@ -150,8 +157,22 @@ final class ReminderScheduler {
         guard owner.account.isCurrent(in: env), owner.epoch == env.persistence.epoch.current else { return }
         bedtime = (wish, owner.account)
         // Not allowed when last read: turning the reminder on may just have asked, so iOS's answer is read again.
-        if allowed != true { authorization = nil }
+        if allowed != true { forgetAuthorization() }
         await passNow()
+    }
+
+    /// iOS's answer is read again by the next pass; one still out is dropped.
+    private func forgetAuthorization() {
+        authorization = nil
+        authorizationEpoch += 1
+    }
+
+    /// Reads iOS's answer unless known, keeping it only if nothing forgot it while the read was out.
+    private func readAuthorization() async {
+        guard authorization == nil else { return }
+        let epoch = authorizationEpoch
+        let status = await env.notifier.authorizationStatus()
+        if epoch == authorizationEpoch { authorization = status }
     }
 
     /// Yesterday's journal was answered (the sheet's save, or a read that found it answered, also from another device):
@@ -165,6 +186,20 @@ final class ReminderScheduler {
         env.notifier.removePending(ids: [id])
         env.notifier.removeDelivered(ids: [id])
         ledger?[id] = nil
+    }
+
+    /// The journal reminder was switched off (Profile → Notifications): its pending requests go in this turn, not after the
+    /// debounce, so an app killed right after keeps none (Codex #167 r2 (2)). By id, without an enumeration: the ledger's,
+    /// and every day a plan of today could have asked about (the ledger isn't read yet early in a process). An add still on
+    /// its way goes again as it lands (`pass`).
+    func journalTurnedOff() {
+        let today = calendar.startOfDay(for: now)
+        let days = (-2...(JournalReminderPlan.mornings + 1)).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        var ids = Set(days.map { ReminderKind.journal.prefix + reminderDay($0, calendar: calendar) })
+        for (id, reminder) in ledger ?? [:] where reminder.kind == .journal { ids.insert(id) }
+        env.notifier.removePending(ids: ids.sorted())
+        ledger = ledger?.filter { $0.value.kind != .journal }
+        journalRemovals += 1
     }
 
     /// Another account (or none): this side's requests go from the ledger at once, then a pass for whoever is current
@@ -251,7 +286,7 @@ final class ReminderScheduler {
         guard newKinds == true, consentAllows == true, let journal = inputs.journal(), let account = env.auth.accountID,
               !env.isDemo, journal.isLive else { return }
         // Not allowed, there's no reminder to take away: iOS's answer first, once per process as a pass reads it.
-        if authorization == nil { authorization = await env.notifier.authorizationStatus() }
+        await readAuthorization()
         let yesterday = yesterday
         guard journal.cachedDay(yesterday)?.answered != true,
               case .these(let ahead) = JournalReminderPlan.wish(journalSettings.settings(for: account), habits: true,
@@ -321,9 +356,14 @@ final class ReminderScheduler {
 
         // iOS's pending requests, once per process: whose they are is the owner key's.
         if ledger == nil {
+            let removals = journalRemovals
             let pending = await env.notifier.pending()
             guard current() else { return }
-            ledger = Dictionary(pending.compactMap(LocalReminder.init).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            // The journal reminder switched off while the read was out: its requests in it are gone from iOS, so they
+            // aren't kept (switched on again, the pass adds them anew rather than taking them for scheduled).
+            let stale = removals != journalRemovals
+            ledger = Dictionary(pending.compactMap(LocalReminder.init).filter { !(stale && $0.kind == .journal) }
+                .map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         }
         guard let account = binding.account else {
             // Signed out: nothing of ours stays (Demo data shown or not), and Notification Center goes too: an ended
@@ -359,9 +399,8 @@ final class ReminderScheduler {
         // Demo data: the account's stay exactly as they are.
         guard !binding.demo else { return }
         if authorization == nil {
-            let status = await env.notifier.authorizationStatus()
+            await readAuthorization()
             guard current() else { return }
-            authorization = status
         }
         // iOS's answer as this pass read it, for its wishes and its adds alike: an app active while the pass waits below
         // forgets the property (`reschedule`), and the wishes and the add filter must not each see another (review code 2).
@@ -415,8 +454,11 @@ final class ReminderScheduler {
         // an allowed pass adds what's missing.
         if allowed == false { add = [] }
         var landed: [LocalReminder] = []
+        // The journal reminder as the user has it now: switched off while an add was out, the rest of its adds aren't made.
+        func journalOn() -> Bool { journalSettings.settings(for: account).on }
         for reminder in add.sorted(by: soonest) {
             guard current() else { break }
+            if reminder.kind == .journal && !journalOn() { continue }
             do {
                 try await env.notifier.add(reminder.request)
                 landed.append(reminder)
@@ -436,8 +478,9 @@ final class ReminderScheduler {
             removed += landed.count
             return
         }
-        // A day answered while its reminder was on its way to iOS: it goes again at once.
-        let late = landed.filter { $0.kind == .journal && answeredDays.contains($0.day) }.map(\.id)
+        // A day answered, or the reminder switched off, while its request was on its way to iOS: it goes again at once.
+        let journalStillOn = journalOn()
+        let late = landed.filter { $0.kind == .journal && (!journalStillOn || answeredDays.contains($0.day)) }.map(\.id)
         if !late.isEmpty {
             env.notifier.removePending(ids: late)
             removed += late.count

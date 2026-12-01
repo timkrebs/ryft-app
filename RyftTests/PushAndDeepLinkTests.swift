@@ -315,6 +315,18 @@ struct PushRegistrarTests {
         #expect(push.status == .denied && !notifier.registeredForRemote)
     }
 
+    /// Codex #167 (2): the reminder page's local permission never registers with APNs; `accept` keeps the rollout gate.
+    @Test func localPermissionDoesNotRegisterWithAPNs() async {
+        let push = PushRegistrar(env: env)
+        #expect(await push.requestPermission())
+        #expect(notifier.authorizationPrompts == 1 && push.isAllowed && !notifier.registeredForRemote)
+
+        let rollingOut = MockNotifier()
+        let gated = PushRegistrar(env: .test(api: api, notifier: rollingOut, flags: [.pushEnabled: false]))
+        await gated.accept()
+        #expect(rollingOut.authorizationPrompts == 1 && gated.isAllowed && !rollingOut.registeredForRemote)
+    }
+
     @Test func theTokenIsSentOnceUntilItChanges() async {
         let push = PushRegistrar(env: env)
         await push.didRegister(deviceToken: token)

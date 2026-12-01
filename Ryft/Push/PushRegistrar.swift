@@ -117,13 +117,24 @@ final class PushRegistrar {
 
     // MARK: pre-prompt
 
-    /// "Allow": the system prompt, then APNs.
+    /// "Allow": the system prompt, then APNs, behind the same checks as `refresh` (rollout, account, invite gate).
     func accept() async {
+        let granted = await requestPermission()
+        guard granted, isEnabled, env.auth.isSignedIn, !isInviteBlocked else { return }
+        env.notifier.registerForRemoteNotifications()
+    }
+
+    /// The system prompt only, for local notifications (the journal reminder): no APNs registration, which stays behind
+    /// `push.enabled`, the account and the invite gate (`accept`, `refresh`). Never with Demo data, whose choices must not
+    /// change this installation's permission. Returns whether iOS allows notifications now.
+    @discardableResult
+    func requestPermission() async -> Bool {
+        guard !env.isDemo else { return false }
         let granted = (try? await env.notifier.requestAuthorization()) ?? false
         status = await env.notifier.authorizationStatus()
-        if granted { env.notifier.registerForRemoteNotifications() }
         if granted { env.analytics.track(.featureUsed(.notificationsAllowed)) }
         revision += 1
+        return granted
     }
 
     /// "Not now".

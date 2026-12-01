@@ -4600,6 +4600,17 @@
         }
       }
     },
+    "Asks about yesterday, if you haven't answered yet." : {
+      "comment" : "Detail under the Journal reminder switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragt nach gestern, wenn du noch nicht geantwortet hast."
+          }
+        }
+      }
+    },
     "Asks iOS to show the App Store rating prompt" : {
       "localizations" : {
         "de" : {
@@ -4987,6 +4998,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Muskeln der Rückseite"
+          }
+        }
+      }
+    },
+    "Background App Refresh is off for RYFT" : {
+      "comment" : "Background hint when Background App Refresh is off for RYFT.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundaktualisierung ist für RYFT ausgeschaltet"
+          }
+        }
+      }
+    },
+    "Background App Refresh is restricted on this iPhone" : {
+      "comment" : "Background hint when the device restricts Background App Refresh.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundaktualisierung ist auf diesem iPhone eingeschränkt"
           }
         }
       }
@@ -9878,6 +9911,17 @@
         }
       }
     },
+    "iOS pauses background refresh while it's on, so RYFT may sync less often. Background refresh resumes when you turn Low Power Mode off." : {
+      "comment" : "Caption for the Low Power Mode background hint.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS setzt die Hintergrundaktualisierung im Stromsparmodus aus. RYFT synchronisiert dadurch möglicherweise seltener. Wenn du den Stromsparmodus ausschaltest, ist die Hintergrundaktualisierung wieder aktiv."
+          }
+        }
+      }
+    },
     "It checks again before uploading. Workouts that look like ones you already logged are skipped and listed on the result screen, where you can import them anyway." : {
       "comment" : "Training import, step 5: the offline duplicate check.",
       "localizations" : {
@@ -10451,6 +10495,17 @@
         }
       }
     },
+    "Low Power Mode is on" : {
+      "comment" : "Background hint when Low Power Mode is on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stromsparmodus ist eingeschaltet"
+          }
+        }
+      }
+    },
     "Low-intensity Zone 2" : {
       "localizations" : {
         "de" : {
@@ -10907,6 +10962,17 @@
         }
       }
     },
+    "No habits chosen yet, so nothing is sent." : {
+      "comment" : "Note when the Journal reminder is on and no habits are enabled.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast noch keine Gewohnheiten ausgewählt. Deshalb erhältst du keine Erinnerung."
+          }
+        }
+      }
+    },
     "No habits yet." : {
       "comment" : "Journal settings: shown in place of the list of your own habits when there are none.",
       "localizations" : {
@@ -11185,6 +11251,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notizen: %@"
+          }
+        }
+      }
+    },
+    "Nothing below reaches you until you allow it." : {
+      "comment" : "Caption under the notification permission notice before iOS asks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du erhältst diese Mitteilungen erst, wenn du sie erlaubst."
           }
         }
       }
@@ -12789,6 +12866,17 @@
         }
       }
     },
+    "RYFT may not sync while it's closed. Turn it on in iOS Settings, or open RYFT to sync." : {
+      "comment" : "Caption when Background App Refresh is off for RYFT.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn RYFT geschlossen ist, kann die Synchronisierung ausbleiben. Schalte die Hintergrundaktualisierung in den iOS-Einstellungen ein oder öffne RYFT zum Synchronisieren."
+          }
+        }
+      }
+    },
     "RYFT needs your consent first." : {
       "comment" : "Morning check-in saved locally while consent is required.",
       "localizations" : {
@@ -13002,6 +13090,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Werte werden noch berechnet"
+          }
+        }
+      }
+    },
+    "Screen Time or a device profile limits it, so RYFT may not sync while it's closed. Open RYFT to sync." : {
+      "comment" : "Caption when the device restricts Background App Refresh.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirmzeit oder ein Geräteprofil schränkt die Hintergrundaktualisierung ein. Wenn RYFT geschlossen ist, kann die Synchronisierung ausbleiben. Öffne RYFT zum Synchronisieren."
           }
         }
       }
@@ -16748,6 +16847,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gespeicherte Zuordnungen gelöscht"
+          }
+        }
+      }
+    },
+    "Remind me at" : {
+      "comment" : "Label for the Journal reminder time picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnere mich um"
           }
         }
       }
@@ -25905,6 +26015,17 @@
         }
       }
     },
+    "Journal reminder" : {
+      "comment" : "Title of the local Journal reminder switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagebuch-Erinnerung"
+          }
+        }
+      }
+    },
     "Kettlebell" : {
       "comment" : "Display name for a kettlebell exercise.",
       "isCommentAutoGenerated" : true,
@@ -27898,6 +28019,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruhezeiten"
+          }
+        }
+      }
+    },
+    "Quiet hours end at %@, so it arrives then." : {
+      "comment" : "Note when the reminder is set during quiet hours. The placeholder is the local time when quiet hours end.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ruhezeiten enden um %@. Dann erhältst du die Erinnerung."
           }
         }
       }
