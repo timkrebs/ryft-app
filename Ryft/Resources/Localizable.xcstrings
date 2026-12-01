@@ -19749,12 +19749,12 @@
         }
       }
     },
-    "RYFT stops syncing and scoring your health data. Nothing is deleted: your scores stay readable, and you can export your data or delete your account at any time." : {
+    "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT beendet die Synchronisierung und Bewertung deiner Gesundheitsdaten. Deine bisherigen Werte bleiben sichtbar. Du kannst jederzeit deine Daten exportieren oder dein Konto löschen."
+            "value" : "RYFT beendet die Synchronisierung und Bewertung deiner Gesundheitsdaten und löscht den Verlauf deines RYFT Age und deine Herzzonen-Minuten. Deine übrigen Werte bleiben sichtbar. Du kannst vorher deine Daten exportieren oder jederzeit dein Konto löschen."
           }
         }
       }

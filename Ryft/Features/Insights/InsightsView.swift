@@ -45,7 +45,7 @@ struct InsightsView: View {
         .task(id: TaskKey(range: model.range, refreshed: state.lastUpdated)) { await model.load() }
         .task(id: AgeTaskKey(enabled: state.env.ageEnabled, hasDataSource: state.hasDataSource,
                             online: state.isDemo || state.env.connectivity.isOnline, refreshed: state.lastUpdated,
-                            binding: AccountBinding(state.env), reload: ageReload)) {
+                            basis: model.age.currentBasis, reload: ageReload)) {
             if state.hasDataSource { await model.age.load() } else { model.age.forget() }
         }
         .onChange(of: model.age.presentation != nil && state.hasDataSource) { _, canShow in
@@ -66,8 +66,8 @@ struct InsightsView: View {
         let hasDataSource: Bool
         let online: Bool
         let refreshed: Date?
-        // No birth year here: closing Profile reloads (`onDismiss`), once.
-        let binding: AccountBinding
+        /// The account, a withdrawal, the consent and the confirmed birth year: a change clears the answer and reloads.
+        let basis: RyftAgeViewModel.Basis
         let reload: Int
     }
 

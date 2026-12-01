@@ -189,8 +189,9 @@ struct RyftAgeCopy {
         case .steps:
             return String(localized: "\(whole) a day", locale: locale)
         case .sleepDuration:
-            if spoken { return String(localized: "\(duration(value, spoken: true)) a night", locale: locale) }
-            let hours = Int(value) / 60, minutes = Int(value) % 60
+            if spoken { return duration(value, spoken: true).map { String(localized: "\($0) a night", locale: locale) } }
+            guard let total = Self.wholeMinutes(value) else { return nil }
+            let hours = total / 60, minutes = total % 60
             return minutes == 0 ? String(localized: "\(hours) h a night", locale: locale)
                 : String(localized: "\(hours) h \(minutes) min a night", locale: locale)
         case .heartZoneMinutes:
@@ -215,8 +216,16 @@ struct RyftAgeCopy {
         value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
     }
 
-    private func duration(_ minutes: Double, spoken: Bool = false) -> String {
-        let hours = Int(minutes) / 60, remainder = Int(minutes) % 60
+    /// Whole minutes, or nil when `minutes` isn't a duration a day can hold (NaN, infinite, negative, more than a week):
+    /// a checked conversion, never a trapping `Int(_:)`. `RyftAgePresentation` already refuses such answers.
+    static func wholeMinutes(_ minutes: Double) -> Int? {
+        guard minutes.isFinite, (0...10_080).contains(minutes) else { return nil }
+        return Int(exactly: minutes.rounded(.towardZero))
+    }
+
+    private func duration(_ minutes: Double, spoken: Bool = false) -> String? {
+        guard let total = Self.wholeMinutes(minutes) else { return nil }
+        let hours = total / 60, remainder = total % 60
         if spoken {
             let hoursText = hours == 1 ? String(localized: "1 hour", locale: locale)
                 : String(localized: "\(hours) hours", locale: locale)
@@ -303,7 +312,8 @@ struct RyftAgeCopy {
         let number = option.target.formatted(.number.precision(.fractionLength(0)).locale(locale))
         switch option.input {
         case .steps: return String(localized: "\(number) steps a day", locale: locale)
-        case .sleepDuration: return String(localized: "\(duration(option.target, spoken: spoken)) of sleep a night", locale: locale)
+        case .sleepDuration:
+            return duration(option.target, spoken: spoken).map { String(localized: "\($0) of sleep a night", locale: locale) }
         case .heartZoneMinutes: return String(localized: "\(number) heart-zone minutes a week", locale: locale)
         default: return nil
         }

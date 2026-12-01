@@ -292,8 +292,8 @@ struct RyftAgeDecodingTests {
     }
 }
 
-/// `GET /v1/age` through the live client. `RyftDataSource.age()` reports no gate to `APIStatus`: until the January privacy
-/// version every account gets `403 consent_required` here, and a reported gate would close the sync upload gate app-wide.
+/// `GET /v1/age` through the live client. Its `403 consent_required` reports the gate to `APIStatus` like every other
+/// request: the privacy version in force names RYFT Age, so the refusal means what it means anywhere else.
 @MainActor
 @Suite("RYFT Age route")
 struct RyftAgeRouteTests {
@@ -323,7 +323,8 @@ struct RyftAgeRouteTests {
                          baseURL: URL(string: "https://\(host)")!, status: status, settings: env.settings)
     }
 
-    @Test func consentRefusalLeavesSyncUploadGateOpen() async throws {
+    /// Codex round 1, finding 1: a withdrawal heard first on `GET /v1/age` must not stay hidden.
+    @Test func consentRefusalClosesTheUploadGate() async throws {
         await onboarding.check()
         try #require(onboarding.uploadGate(for: .healthKit) == nil)
 
@@ -334,25 +335,14 @@ struct RyftAgeRouteTests {
             #expect(error.status == 403 && error.gate == .consentRequired)
             #expect(error.requestID == "01a14ffb-0a52-7c3d-8e47-5b0d1e8c7a10")
         }
-        #expect(status.gates.isEmpty)
-        #expect(onboarding.uploadGate(for: .healthKit) == nil)
-        #expect(onboarding.uploadGate(for: .activities) == nil && onboarding.uploadGate(for: .train) == nil)
-
-        // Control: the same refusal on a route that reports its gate does close it.
-        do {
-            _ = try await client("consent.age.test").data("GET", path: "/v1/age", body: Optional<Int>.none)
-            Issue.record("Expected a consent refusal")
-        } catch let error as APIError {
-            #expect(error.gate == .consentRequired)
-        }
         #expect(status.gates.contains(.consentRequired))
         #expect(onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
     }
 
-    @Test func aWarnModeGateHeaderOnAServedAnswerIsNotReportedEither() async throws {
+    @Test func aWarnModeGateHeaderOnAServedAnswerIsReported() async throws {
         let age = try await client("warn.age.test").age()
         #expect(age.status == .ok)
-        #expect(status.gates.isEmpty)
+        #expect(status.gates.contains(.consentRequired))
     }
 
     @Test func aFlagOffAnswerIsA404WithoutACodeAndNoGate() async throws {

@@ -31,6 +31,16 @@ enum DataExport {
         var pendingImport: PendingImportExport?
         /// Scope and availability of the account's persisted meal snapshots.
         var nutritionDiary: NutritionDiary?
+        /// The account's stored weekly RYFT Ages (`GET /v1/age` → `history`, D336). A withdrawal deletes them, so the
+        /// export offered before one must carry them. Nil when RYFT Age is off for the account.
+        var ryftAge: RyftAgeHistory?
+    }
+
+    struct RyftAgeHistory: Encodable {
+        /// `included`; `unavailable` when the platform has none to give (`404`, a refusal, `status` `unavailable`).
+        enum Status: String, Encodable { case included, unavailable }
+        let status: Status
+        let history: [RyftAgeWeek]?
     }
 
     struct NutritionDiary: Encodable {
@@ -73,7 +83,8 @@ enum DataExport {
     static func archive(source: RyftDataSource, train: TrainDataSource, rememberedMatches: [ImportMappingRecord] = [],
                         activities: ActivitiesAPI? = nil, onPhone: ActivityStore? = nil,
                         pendingImport: PendingImportExport? = nil, now: Date = .now,
-                        meals: (@MainActor (UUID?) async throws -> NutritionMealExportPage)? = nil) async throws -> Archive {
+                        meals: (@MainActor (UUID?) async throws -> NutritionMealExportPage)? = nil,
+                        age: (@MainActor () async throws -> RyftAge)? = nil) async throws -> Archive {
         // The rows on this iPhone are the account's the export started for, whoever is signed in when it ends.
         let phoneAccount = onPhone?.account
         let user = try await source.me()
@@ -114,7 +125,21 @@ enum DataExport {
         }
         archive.pendingImport = pendingImport
         if let meals { archive.nutritionDiary = try await mealDiary(meals) }
+        if let age { archive.ryftAge = try await ageHistory(age) }
         return archive
+    }
+
+    /// Every stored week, as RYFT sends them (newest first). A `404` (flag off, older server) or `403` (no consent:
+    /// nothing readable) says so in the file; any other failure fails the export rather than leave the weeks out.
+    @MainActor
+    private static func ageHistory(_ fetch: @MainActor () async throws -> RyftAge) async throws -> RyftAgeHistory {
+        do {
+            let answer = try await fetch()
+            guard answer.status != .unavailable else { return RyftAgeHistory(status: .unavailable, history: nil) }
+            return RyftAgeHistory(status: .included, history: answer.history)
+        } catch let error as APIError where error.status == 404 || error.status == 403 {
+            return RyftAgeHistory(status: .unavailable, history: nil)
+        }
     }
 
     /// The server owns the cursor and the export advertises when its safety bounds limit coverage.

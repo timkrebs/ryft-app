@@ -282,6 +282,98 @@ struct RyftAgeViewModelTests {
         #expect(rig.model.presentation?.answer == MockRyftAge.preliminary)
     }
 
+    // MARK: the basis: a withdrawal, a birth year (Codex round 1, finding 2)
+
+    /// A signed-in account, so `ConsentState` keeps a withdrawal for it.
+    private func signedIn(_ api: MockPlatformAPI) -> AppEnvironment {
+        let client = MockAuthClient(session: .preview())
+        let auth = AuthService(client: client, defaults: UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard,
+                               wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in })
+        return .test(api: api, auth: auth, flags: [.ageEnabled: true])
+    }
+
+    @Test func aWithdrawalHidesTheAnswerAndOfflineInsightsShowsNothing() async throws {
+        let api = MockPlatformAPI()
+        let env = signedIn(api)
+        try #require(env.auth.accountID != nil)
+        let age = RyftAgeViewModel(env: env)
+        await age.load()
+        try #require(age.presentation != nil)
+
+        env.connectivityMonitor.update(false)
+        env.consent.withdrew(at: env.clock.now())
+        #expect(age.presentation == nil, "the screen and the Insights entry hide at once")
+
+        // Back on Insights: its task loads again, offline. Nothing stale comes back, and nothing is asked.
+        await age.load()
+        #expect(age.presentation == nil)
+        env.connectivityMonitor.update(true)
+        await age.load()
+        #expect(age.presentation == nil, "no request while withdrawn")
+        #expect(api.count("age") == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aChangedBirthYearClearsTheAnswerAndDropsOneStillOut() async throws {
+        final class Stored { var user: Ryft.User? }
+        let stored = Stored()
+        stored.user = Ryft.User(id: UUID(), name: "", tz: "Europe/Berlin", maxHr: 190, sleepBaseMin: 480, birthYear: 1997)
+        let source = HeldAge(first: MockRyftAge.ok, later: .success(MockRyftAge.ok))
+        let api = MockPlatformAPI(screens: source)
+        let age = RyftAgeViewModel(env: .test(api: api, flags: [.ageEnabled: true]), storedUser: { stored.user })
+
+        // A request out when the confirmed birth year changes: its answer is for the old year and is dropped.
+        let loading = Task { await age.load() }
+        #expect(await eventually { api.count("age") == 1 })
+        stored.user = Ryft.User(id: UUID(), name: "", tz: "Europe/Berlin", maxHr: 190, sleepBaseMin: 480, birthYear: 1990)
+        await source.gate.open()
+        await loading.value
+        #expect(age.presentation == nil)
+
+        // A fresh answer for the new year shows; another change hides it again, with no request yet.
+        await age.load()
+        #expect(age.presentation != nil)
+        stored.user = nil
+        #expect(age.presentation == nil)
+    }
+
+    // MARK: answers out of the contract's ranges (Codex round 1, finding 3)
+
+    @Test func anOkAnswerBelowTheCalendarMinimumOrWithAnAbsurdValueShowsNothing() async throws {
+        var young = MockRyftAge.ok
+        young.chronologicalAge = 17
+        var sleepy = MockRyftAge.ok
+        sleepy.components = sleepy.components.map { component in
+            guard component.input == .sleepDuration else { return component }
+            return RyftAgeComponent(input: component.input, value: 1e300, unit: component.unit, years: component.years,
+                                    state: component.state, quality: component.quality, source: component.source,
+                                    needs: component.needs)
+        }
+        var nan = MockRyftAge.ok
+        nan.age = .nan
+
+        for answer in [young, sleepy, nan] {
+            #expect(RyftAgePresentation(answer, at: .now) == nil)
+            var source = MockDataSource()
+            source.ageAnswer = answer
+            let api = MockPlatformAPI(screens: source)
+            let age = model(api)
+            await age.load()
+            #expect(age.presentation == nil)
+        }
+        // The formatters never trap on such a number either.
+        let copy = RyftAgeCopy(locale: Locale(identifier: "en_US"))
+        #expect(copy.value(1e300, for: .sleepDuration) == nil)
+        #expect(copy.value(1e300, for: .sleepDuration, spoken: true) == nil)
+        #expect(copy.value(.nan, for: .sleepDuration) == nil)
+        #expect(copy.value(450, for: .sleepDuration) != nil)
+        // The contract's own answers still show.
+        #expect(RyftAgePresentation(MockRyftAge.ok, at: .now) != nil)
+        #expect(RyftAgePresentation(MockRyftAge.preliminary, at: .now) != nil)
+    }
+
     // MARK: the flag
 
     @Test func theFlagOffSendsNothingAndShowsNothing() async {

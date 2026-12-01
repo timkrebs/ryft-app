@@ -254,7 +254,7 @@ protocol RyftDataSource {
     func workout(id: UUID) async throws -> WorkoutDetail
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries
     func insights() async throws -> [Insight]
-    /// `GET /v1/age` (RYFT Age, D336, behind `age.enabled`). Its `403 consent_required` is not an app-wide gate.
+    /// `GET /v1/age` (RYFT Age, D336, behind `age.enabled`). A `403` reports its gate like every other request.
     func age() async throws -> RyftAge
     func recompute(from: Date, to: Date) async throws
     /// Erases the account (data, then the Supabase user).
@@ -461,12 +461,11 @@ final class APIClient: RyftDataSource {
         try await send("GET", path: "/v1/insights", body: Optional<Int>.none)
     }
 
-    /// `GET /v1/age` (RYFT Age, D336). Until the January privacy version every account gets `403 consent_required`
-    /// here; reported, that would close the sync upload gate app-wide, so this request reports no gate to `APIStatus`
-    /// (`reportsGates: false`). A `404` without a `code` means the flag is off or the server is older: hide RYFT Age.
+    /// `GET /v1/age` (RYFT Age, D336). Its `403 consent_required` is the same gate as on every other route (the privacy
+    /// version in force names RYFT Age, and the gate is an exact match), so it is reported like any other. A `404`
+    /// without a `code` means the flag is off or the server is older: hide RYFT Age.
     func age() async throws -> RyftAge {
-        try Self.decode(RyftAge.self, from: try await exchange("GET", path: "/v1/age", body: Optional<Int>.none,
-                                                                 reportsGates: false))
+        try await send("GET", path: "/v1/age", body: Optional<Int>.none)
     }
 
     /// 202 Accepted; the body (if any) is ignored.
@@ -503,10 +502,9 @@ final class APIClient: RyftDataSource {
     /// e.g. `409` on `PUT /v1/sessions/{id}`, whose body is the server's copy.
     func exchange<B: Encodable>(_ method: String, path: String, body: B?, base: URL? = nil,
                                 accepting: Set<Int> = [],
-                                unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                                reportsGates: Bool = true) async throws -> Answer {
+                                unavailableRetries: Int = APIClient.maxUnavailableRetries) async throws -> Answer {
         try await exchange(method, path: path, encodedBody: body.map { try Self.jsonEncoder.encode($0) }, base: base,
-                           accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
+                           accepting: accepting, unavailableRetries: unavailableRetries)
     }
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
@@ -514,7 +512,7 @@ final class APIClient: RyftDataSource {
     func exchange(_ method: String, path: String, encodedBody: Data?, contentEncoding: String? = nil, base: URL? = nil,
                   accepting: Set<Int> = [],
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                  retriesRateLimit: Bool = true, reportsGates: Bool = true) async throws -> Answer {
+                  retriesRateLimit: Bool = true) async throws -> Answer {
         let host = base ?? Self.root(method: method, path: path, api: baseURL ?? settings.apiURL,
                                      ingest: ingestURL ?? settings.ingestURL)
         guard let root = host, root.host != nil,
@@ -576,7 +574,6 @@ final class APIClient: RyftDataSource {
             }
         }
         while true {
-            if !reportsGates, await status.epoch != epoch { throw CancellationError() }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
@@ -611,7 +608,7 @@ final class APIClient: RyftDataSource {
             if (200..<300).contains(code) || accepting.contains(code) {
                 if unavailable > 0 { await status.finishedWaiting() }
                 // Served, but a gate in warn mode would have refused it: prompt for what's missing.
-                if reportsGates, let warned = response.map(Self.gates), !warned.isEmpty {
+                if let warned = response.map(Self.gates), !warned.isEmpty {
                     await status.observe(warned, enforced: false, epoch: epoch)
                 }
                 let requestID = response?.value(forHTTPHeaderField: "X-Request-ID")
@@ -663,7 +660,7 @@ final class APIClient: RyftDataSource {
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
             APIStatus.log.error("\(code) \(body?.code?.rawValue ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
-            if reportsGates, let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
+            if let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
             await status.record(.init(date: .now, method: method, path: path, status: code,
                                       code: body?.code?.rawValue, requestID: requestID, durationMs: durationMs), epoch: epoch)
             throw error

@@ -27,6 +27,8 @@ struct RyftAgePresentation: Equatable {
     var isStale = false
 
     init?(_ answer: RyftAge, at updatedAt: Date, isStale: Bool = false) {
+        // A decodable answer with a number out of its contract range is a bad answer: nothing shows (Codex round 1, 3).
+        guard RyftAgeBounds.isValid(answer) else { return nil }
         switch answer.status {
         case .ok, .preliminary:
             guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
@@ -69,41 +71,134 @@ struct RyftAgePresentation: Equatable {
     }
 }
 
+/// The ranges a `GET /v1/age` answer's rendered numbers must lie in (API.md → `GET /v1/age`: an age at least 18.0, a
+/// calendar age at least 19, `low <= age <= high`, a gain at least 0.1). Where the contract names no upper end, the bound
+/// is what a person or a week can hold. One rule at one place: `RyftAgePresentation` refuses an answer that breaks it.
+enum RyftAgeBounds {
+    static let age = 18.0...150.0
+    static let calendarAge = 19...150
+    /// Years: `delta`, `trend`, a component's `years`.
+    static let years = -150.0...150.0
+    static let gained = 0.1...150.0
+    static let weeks = 0...53
+
+    /// The value range of each input the app renders; an input it doesn't know is hidden, so only finite is asked.
+    static func values(_ input: RyftAgeInput) -> ClosedRange<Double> {
+        switch input {
+        case .restingHr: 20...250
+        case .steps: 0...100_000
+        case .sleepDuration, .sleepRegularity: 0...1_440
+        case .heartZoneMinutes: 0...10_080
+        case .vo2max: 5...100
+        default: -Double.greatestFiniteMagnitude...Double.greatestFiniteMagnitude
+        }
+    }
+
+    static func isValid(_ answer: RyftAge) -> Bool {
+        if answer.status == .ok || answer.status == .preliminary {
+            guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
+                  reading(age: age, calendarAge: calendarAge, delta: delta, interval: answer.interval) else { return false }
+        }
+        if let trend = answer.trend, !years.contains(trend) { return false }
+        if let window = answer.window, !valid(window) { return false }
+        if let progress = answer.locked?.progress {
+            guard weeks.contains(progress.validWeeks), (1...53).contains(progress.weeksForPreliminary),
+                  (progress.weeksForPreliminary...53).contains(progress.weeksForFull) else { return false }
+        }
+        return answer.components.allSatisfy(valid) && answer.options.allSatisfy(valid) && answer.history.allSatisfy(valid)
+    }
+
+    private static func reading(age: Double, calendarAge: Int, delta: Double, interval: RyftAgeInterval?) -> Bool {
+        guard Self.age.contains(age), Self.calendarAge.contains(calendarAge), years.contains(delta) else { return false }
+        guard let interval else { return true }
+        return Self.age.contains(interval.low) && Self.age.contains(interval.high)
+            && interval.low <= age && age <= interval.high && (1...99).contains(interval.level)
+    }
+
+    private static func valid(_ window: RyftAgeWindow) -> Bool {
+        (1...366).contains(window.days) && (1...53).contains(window.weeks) && (0...window.weeks).contains(window.validWeeks)
+            && (0...window.days).contains(window.countedDays)
+    }
+
+    private static func valid(_ component: RyftAgeComponent) -> Bool {
+        let range = values(component.input)
+        return years.contains(component.years) && (component.value.map(range.contains) ?? true)
+            && (component.expected.map(range.contains) ?? true)
+    }
+
+    private static func valid(_ option: RyftAgeOption) -> Bool {
+        let range = values(option.input)
+        return range.contains(option.current) && range.contains(option.target) && gained.contains(option.yearsGained)
+            && Self.age.contains(option.age)
+    }
+
+    private static func valid(_ week: RyftAgeWeek) -> Bool {
+        reading(age: week.age, calendarAge: week.chronologicalAge, delta: week.delta, interval: week.interval)
+            && weeks.contains(week.validWeeks) && week.components.allSatisfy(valid)
+    }
+}
+
 @MainActor
 @Observable
 final class RyftAgeViewModel {
+    /// What an answer was asked for: the account, and the account's facts the age rests on. A change of any of them
+    /// (another account, a withdrawal confirmed or on its way, consent given again, a changed confirmed birth year) clears
+    /// the answer and drops one still out; nothing shows until a fresh answer for the new basis (Codex round 1, 2).
+    struct Basis: Equatable {
+        let binding: AccountBinding
+        /// `ConsentState.withdrawnAt`, `withdrawalUnresolvedSince`: either one hides RYFT Age and asks nothing.
+        let withdrawnAt: Date?
+        let withdrawalUnresolvedSince: Date?
+        /// The stored `GET /v1/me`'s consent and birth year (RYFT's word, not an edit still on its way).
+        let consent: Consent?
+        let birthYear: Int?
+
+        var isWithdrawn: Bool { withdrawnAt != nil || withdrawalUnresolvedSince != nil }
+    }
+
     private let env: AppEnvironment
+    /// The stored user (`AppState.user`); nil in tests that don't need it.
+    @ObservationIgnored private let storedUser: @MainActor () -> User?
     private var lastAnswer: RyftAgePresentation?
-    private var binding: AccountBinding?
+    private var basis: Basis?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var retryNotBefore: Date?
 
-    init(env: AppEnvironment) {
+    init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil }) {
         self.env = env
+        self.storedUser = storedUser
+    }
+
+    /// The basis now. The screen's load task is keyed on it, so a change reloads (and clears) at once.
+    var currentBasis: Basis {
+        let user = storedUser()
+        return Basis(binding: AccountBinding(env), withdrawnAt: env.consent.withdrawnAt,
+                     withdrawalUnresolvedSince: env.consent.withdrawalUnresolvedSince,
+                     consent: user?.consent, birthYear: user?.birthYear)
     }
 
     var presentation: RyftAgePresentation? {
-        guard env.ageEnabled, binding?.isCurrent(in: env) == true else { return nil }
+        guard env.ageEnabled, let basis, basis == currentBasis, !basis.isWithdrawn else { return nil }
         return lastAnswer
     }
 
     func forget() {
         generation += 1
         lastAnswer = nil
-        binding = nil
+        basis = nil
         retryNotBefore = nil
     }
 
     func load() async {
         guard !Task.isCancelled else { return }
-        guard env.ageEnabled else {
+        let requestBasis = currentBasis
+        guard env.ageEnabled, !requestBasis.isWithdrawn else {
             forget()
             return
         }
-        let currentBinding = AccountBinding(env)
-        if binding != currentBinding {
+        if basis != requestBasis {
             forget()
-            binding = currentBinding
+            basis = requestBasis
         }
         generation += 1
         let request = generation
@@ -114,13 +209,13 @@ final class RyftAgeViewModel {
         if let retryNotBefore, env.clock.now() < retryNotBefore { return }
 
         do {
-            // The route suppresses gate reporting. Let this model handle backoff without the app-wide retry banner.
+            // One attempt: this model handles backoff itself, without the app-wide retry banner.
             let answer = try await APIClient.$singleAttempt.withValue(true) { try await env.api.age() }
-            guard request == generation, currentBinding.isCurrent(in: env), env.ageEnabled, !Task.isCancelled else { return }
+            guard request == generation, requestBasis == currentBasis, env.ageEnabled, !Task.isCancelled else { return }
             lastAnswer = RyftAgePresentation(answer, at: env.clock.now())
             retryNotBefore = nil
         } catch {
-            guard request == generation, currentBinding.isCurrent(in: env), env.ageEnabled,
+            guard request == generation, requestBasis == currentBasis, env.ageEnabled,
                   !Task.isCancelled, FailureKind.of(error) != .cancelled else { return }
             // No answer, a timeout, 408, 429 or 5xx: keep this session's answer, marked stale. Anything else
             // (404, every 403, a decode failure…) leaves no trace.
