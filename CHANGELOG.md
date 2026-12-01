@@ -15,6 +15,7 @@ Store "What's New".
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again.
 
 ### Added
+- Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
 - Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
 - Fitness (behind `app.structure_v2`): training load, cardio fitness and muscle freshness sections, shown once the platform serves them.
 - With the new navigation enabled, Fitness and Nutrition have tabs. The tab headers open Quick log and Profile, and the Profile avatar shows sync status.

@@ -477,9 +477,10 @@ final class ProfileViewModel {
 
     // MARK: notifications
 
-    /// The preferences belong to a platform account. With `push.enabled` off the
-    /// screen explains the rollout instead.
-    var showsNotifications: Bool { auth.isSignedIn && !env.isDemo }
+    /// Demo data can open Notifications for its local reminder. The account's server preferences require a session.
+    var showsNotifications: Bool {
+        env.isDemo ? env.flags.isOn(.notificationsReminders) : auth.isSignedIn
+    }
     /// Profile → Training (Advance to the next exercise) only where Train is on, like the other Train surfaces.
     var showsTraining: Bool { env.flags.isOn(.trainEnabled) }
     /// Profile → Training's import rows (`ImportCoordinator.isEnabled`'s flag), with or without Train.

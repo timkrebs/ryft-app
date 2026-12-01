@@ -190,8 +190,10 @@ struct NocturneGateComponentsTests {
                 #expect(!code[call].contains("role: .field"), "\(path): the default is not spelled out")
             }
         }
+        // Notifications: quiet hours' From and Until, and the journal reminder's Remind me at (RFT-115).
         #expect(rows.sorted() == ["Features/Profile/NotificationSettingsView.swift", "Features/Profile/NotificationSettingsView.swift",
-                                  "Features/Sleep/SleepPlannerView.swift"], "\(rows)")
+                                  "Features/Profile/NotificationSettingsView.swift", "Features/Sleep/SleepPlannerView.swift"],
+                "\(rows)")
         #expect(Set(fields) == ["Features/Activities/AddActivitySheet.swift", "Features/Activities/AddSleepSheet.swift",
                                 "Features/Journal/JournalViews.swift", "Features/Profile/NocturneFoundationCatalog.swift"],
                 "\(fields)")

@@ -22,6 +22,7 @@ final class AppEnvironment {
     let persistence: Persistence
     let clock: AppClock
     let notifier: Notifier
+    let background: BackgroundAvailability
     let flags: FeatureFlagProvider
     /// Small per-install preferences (dismissed insights, UI state). Tests get their own suite.
     let defaults: UserDefaults
@@ -96,7 +97,7 @@ final class AppEnvironment {
          persistence: Persistence, clock: AppClock, notifier: Notifier, flags: FeatureFlagProvider,
          connectivity: ConnectivityMonitor, defaults: UserDefaults = .standard, demoOverride: Bool? = nil,
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
-         analyticsSink: AnalyticsSink = NoopAnalyticsSink()) {
+         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
         self.content = content
@@ -110,6 +111,7 @@ final class AppEnvironment {
         self.persistence = persistence
         self.clock = clock
         self.notifier = notifier
+        self.background = background ?? .fixed()
         self.flags = flags
         self.connectivityMonitor = connectivity
     }
@@ -122,7 +124,7 @@ final class AppEnvironment {
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
-            analyticsSink: AnalyticsSinks.live())
+            analyticsSink: AnalyticsSinks.live(), background: .live())
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true
@@ -135,19 +137,21 @@ final class AppEnvironment {
         FileManager.default.temporaryDirectory.appendingPathComponent("ryft-content-\(UUID().uuidString)", isDirectory: true)
     }
 
-    /// Previews: signed in, mock data, nothing leaves the process.
+    /// Previews: signed in, mock data, nothing leaves the process. `demo` (on by default) pins Demo data; off, the same
+    /// mock graph reads as the signed-in account, for pages that differ there (Notifications' iOS permission).
     static func preview(online: Bool = true, auth: AuthService? = nil,
                         flags: [FeatureFlag: Bool] = [:], coachMarks: Bool = false,
-                        notifier: MockNotifier? = nil) -> AppEnvironment {
+                        notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
+                        defaults: UserDefaults? = nil, demo: Bool = true) -> AppEnvironment {
         let api = MockPlatformAPI(activities: .demoSource())
-        let defaults = UserDefaults(suiteName: "ryft.preview") ?? .standard
+        let defaults = defaults ?? UserDefaults(suiteName: "ryft.preview") ?? .standard
         // Coach marks only in the preview that asks for them.
         defaults.set(!coachMarks, forKey: CoachMarks.doneKey)
         let env = AppEnvironment(
             settings: .shared, health: MockHealthStore(), liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
             persistence: TrainStore(inMemory: true), clock: SystemClock(), notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: true)
+            defaults: defaults, demoOverride: demo, background: background)
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
@@ -161,7 +165,7 @@ final class AppEnvironment {
                      auth: AuthService? = nil, flags: [FeatureFlag: Bool] = [:],
                      online: Bool = true, content: MockContentSource = MockContentSource(),
                      analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
-                     persistence: Persistence? = nil) -> AppEnvironment {
+                     persistence: Persistence? = nil, background: BackgroundAvailability? = nil) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there.
@@ -171,7 +175,7 @@ final class AppEnvironment {
             persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
             defaults: defaults, demoOverride: false,
-            content: content, analyticsSink: analyticsSink)
+            content: content, analyticsSink: analyticsSink, background: background)
         // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
         env.recoveryGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second

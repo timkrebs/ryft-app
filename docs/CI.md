@@ -1,9 +1,9 @@
 # CI/CD
 
-GitHub Actions. `ios.yml`'s macOS jobs (Lint, Build/unit/UI smoke, Contract) run on the
-self-hosted MacBook (`[self-hosted, macOS, ARM64, ryft-mac]`, see [Runners](#runners)), and its `Changes` job runs on
-`ubuntu-latest`, which is free for a public repository. The TestFlight and CodeQL workflows
-still use GitHub's `xcode-27` runner until #166 moves them to the MacBook.
+GitHub Actions. Every macOS job runs on the self-hosted MacBook (`[self-hosted, macOS, ARM64, ryft-mac]`, see
+[Runners](#runners)): `ios.yml`'s Lint, Build/unit/UI smoke and Contract, the TestFlight upload and CodeQL. The Linux
+jobs (`ios.yml`'s `Changes`, the secret scan, the gate jobs) run on `ubuntu-latest`, which is free for a public
+repository.
 
 The Xcode version is pinned in `.xcode-version` (27.2, build 27B52, also on GitHub's `xcode-27` image as `Xcode_27.2.app`). `scripts/select-xcode.sh` finds an
 `/Applications/Xcode*.app` with that version: `Xcode_<version>.app` on GitHub's images,
@@ -20,10 +20,17 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 | `_testflight.yml` | called by nightly and release | the shared archive → upload → distribute job |
 
 ## Runners
-Decided 2026-11-30: the self-hosted MacBook is the only macOS runner, for every workflow (TestFlight and CodeQL
-follow with #166). Avrea was dropped (its
-compilation cache failed with `CAS error: Load: context deadline exceeded`, run 46451566296; #165 closed), and
-GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only path) stay on `ubuntu-latest`.
+Decided 2026-11-30: the self-hosted M4 MacBook Pro is the only macOS runner, for every workflow,
+`runs-on: [self-hosted, macOS, ARM64, ryft-mac]`. Avrea was dropped (its compilation cache failed with
+`CAS error: Load: context deadline exceeded`, run 46451566296; #165 closed), and GitHub's paid `xcode-27` runner
+isn't used. Linux jobs stay on `ubuntu-latest`.
+
+| Job | Runner | Events that reach it |
+| --- | --- | --- |
+| `ios.yml` Lint, Build/unit/UI smoke, Contract | the MacBook; a fork's PR or the docs-only path: `ubuntu-latest` | PRs, pushes to `main`, nightly, manual |
+| `ios.yml` Changes, `security.yml` Secret scan, the `nightly`/`release`/`weekly` gate jobs | `ubuntu-latest` | as listed above |
+| `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
+| `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
 - **Registration.** The runner must be registered to *this* repository (Settings → Actions →
   Runners) with the labels `self-hosted, macOS, ARM64, ryft-mac`. A runner registered to `ryft-platform` doesn't
@@ -39,6 +46,9 @@ GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only
     opens a PR from that branch: `gh pr checkout <n>`, `git switch -c fix/<topic>`, `git push -u origin HEAD`,
     `gh pr create --fill`, and credits the author in the PR body. That PR runs on the Mac; close the fork's PR
     with a link to it.
+  - TestFlight and CodeQL aren't reachable from a `pull_request` event at all: `_testflight.yml` is only called by
+    `nightly.yml` (schedule, dispatch) and `release.yml` (push to `main`), and CodeQL's `if` admits only `schedule`
+    and `workflow_dispatch`.
   - The real protection is Settings → Actions → General → "Fork pull request workflows from
     outside collaborators" → **Require approval for all outside collaborators**. A fork's
     pull request runs the workflow file from its own branch, so it could edit `runs-on`
@@ -47,6 +57,16 @@ GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only
   test step deletes its own result bundle first; the simulator cleanup below runs `always()`; checkouts use
   `persist-credentials: false`, so no token stays in `.git/config`; `ios.yml` holds no secrets. Build output stays
   under the workspace's `build/`.
+  - Secrets only under `$RUNNER_TEMP` (the ASC key; `TMPDIR` points there, so `scripts/testflight.py`'s temporary
+    `.p8` lands there too). The runner empties it after each job.
+  - TestFlight uses `build/DerivedData`, `build/Ryft.xcarchive` and `build/export`; CodeQL uses `build/codeql/`
+    (apart from `ios.yml`'s `build/DerivedData` in the same workspace).
+  - `if: always()` "Clean up" steps: TestFlight removes the key, the notes, the archive and the IPA, plus every
+    provisioning profile and code-signing identity that wasn't there before the run ("Signing snapshot" records
+    them; cloud signing can download profiles into `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and
+    create an Apple Development identity). A deleted identity is reported as a warning: revoke it at
+    developer.apple.com. No job creates a temporary keychain or imports a certificate. CodeQL removes `build/codeql/`.
+  - Xcode is selected with `DEVELOPER_DIR` (`.github/actions/setup`), never `xcode-select` or `defaults`.
 - **Priority.** The runner service runs at normal priority so builds aren't throttled as background work. The user
   sets it in the runner's launchd plist (`~/Library/LaunchAgents/actions.runner.*.plist`: `Nice` 0,
   `ProcessType` Interactive); agents don't edit it.
@@ -64,6 +84,15 @@ GitHub's paid `xcode-27` runner isn't used. Linux jobs (`Changes`, the docs-only
   other's booted simulator.
 - **Load.** Builds on the Mac compete with whatever else it is doing. The test time limits
   (60 s per unit test, 3 minutes per UI test) were set for GitHub's runners.
+
+**CodeQL on Xcode 27 (open).** Run 46434004108 (`xcode-27`) failed in the traced build: `swift-plugin-server
+could not be loaded: Bad CPU type in executable`, reported as `#Preview` errors in the widget extension. CodeQL
+downloads `codeql-bundle-swift-osx64`, and the traced build compiled only `x86_64` slices, so the tracer appears to
+run the build under Rosetta. Every arm64-only helper then fails: `sandbox-exec` before #159, now the platform plugin
+server, which also hosts `@Observable`, `@Entry`, `@Model` and `#Predicate`, used throughout the app. Skipping the
+preview macros alone would move the failure into the app target. The job's "Traced host (diagnosis)" step prints
+the traced architecture, Rosetta, and the slices of the plugin server, the macro libraries and `xcodebuild`. Read
+it from the first manual run on the MacBook (`gh workflow run security.yml --ref <branch>`) before changing the build.
 
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI stays on the Mac

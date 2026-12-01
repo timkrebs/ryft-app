@@ -39,7 +39,11 @@ permissions:
 
 jobs:
   upload:
-    runs-on: xcode-27
+    # The self-hosted MacBook (docs/CI.md → Runners). It is not ephemeral, so this job leaves nothing behind:
+    # secrets only under $RUNNER_TEMP, DerivedData/archive/export under build/, provisioning profiles and signing
+    # identities that this run added are removed in "Clean up" (if: always()), Xcode via DEVELOPER_DIR only.
+    # Callers (nightly.yml, release.yml) run on schedule, dispatch or a push to main, never on a pull request.
+    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
     timeout-minutes: 90
     environment: ${{ inputs.environment }}
     permissions:
@@ -50,6 +54,11 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
+      - name: Temp directory
+        # Python's tempfile (scripts/testflight.py writes the .p8 there for openssl) and other tools: under
+        # $RUNNER_TEMP, which the runner empties after the job, not the user's /var/folders. (A step, because the
+        # `runner` context isn't available in job-level `env`.)
+        run: echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -74,6 +83,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/asc"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
+      - name: Signing snapshot
+        # What the Mac had before this run: cloud signing (-allowProvisioningUpdates) downloads profiles into the
+        # user's Xcode folders and creates an Apple Development identity if none exists. "Clean up" removes only
+        # what is new, so the user's own profiles and certificates stay.
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                   "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+            [ -d "$d" ] && ls "$d" | sed "s|^|$d/|"
+          done > "$RUNNER_TEMP/signing/profiles.before" || true
+          security find-identity -v -p codesigning | awk '/\)/ {print $2}' > "$RUNNER_TEMP/signing/identities.before"
       - name: Archive and upload
         run: |
           set -o pipefail
@@ -81,6 +101,7 @@ jobs:
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
                 -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           xcodebuild archive -scheme Ryft -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             -archivePath build/Ryft.xcarchive "${auth[@]}" \
             CURRENT_PROJECT_VERSION=${{ steps.version.outputs.build }} \
             MARKETING_VERSION=${{ steps.version.outputs.marketing }}
@@ -118,6 +139,29 @@ jobs:
           name: archive-logs
           path: ~/Library/Logs/DistributionLogs
           retention-days: 7
-      - name: Remove the API key
+      - name: Clean up
+        # Always, also after a failure or a cancel: the key, the notes, the signed archive and IPA, and whatever
+        # signing state this run added to the Mac (see "Signing snapshot"). No temporary keychain is created and
+        # no certificate is imported; a new identity can only come from cloud signing, and it is deleted here.
         if: always()
-        run: rm -rf "$RUNNER_TEMP/asc"
+        run: |
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" build/Ryft.xcarchive build/export
+          snap="$RUNNER_TEMP/signing"
+          if [ -f "$snap/profiles.before" ]; then
+            for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+                     "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+              [ -d "$d" ] || continue
+              for p in "$d"/*; do
+                [ -e "$p" ] || continue
+                grep -qxF "$p" "$snap/profiles.before" || { echo "Removing profile $(basename "$p")"; rm -f "$p"; }
+              done
+            done
+          fi
+          if [ -f "$snap/identities.before" ]; then
+            for id in $(security find-identity -v -p codesigning | awk '/\)/ {print $2}'); do
+              grep -qxF "$id" "$snap/identities.before" && continue
+              echo "::warning::This run created signing identity $id (cloud signing); deleting it from the keychain. Revoke the certificate at developer.apple.com if unused."
+              security delete-identity -Z "$id" || echo "::warning::Could not delete identity $id"
+            done
+          fi
+          rm -rf "$snap"
