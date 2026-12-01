@@ -485,17 +485,37 @@ final class TrainSyncService {
         refreshCount()
     }
 
-    /// Discard (after confirmation): gone locally; a `DELETE` if the server has a copy.
-    func discard(_ s: LocalSession) {
-        // The copy is where its uploads went (`uploadedTo`), whatever the Demo data switch says now: the delete is
-        // bound there, so A's session deleted while demo data shows goes to A's platform once demo is off.
-        let id = s.id, uploaded = s.uploaded, copy = s.uploadedTo
-        store.dropOps(for: id)
-        store.delete(s)
-        // Its own `put` and `complete` went with `dropOps`: sent after the delete, they'd bring the session back.
-        if uploaded { store.enqueue(.delete, sessionID: id, account: copy) }
+    /// Discard (after confirmation): gone locally; a `DELETE` if the server has a copy. `false` when it's blocked: nothing
+    /// changes but that its `PUT` is queued, quarantined (Sync details' "Send to my account").
+    ///
+    /// The `DELETE` goes to where the copy went (`uploadedTo`), whatever the Demo data switch says now, so A's session
+    /// deleted while demo data shows goes to A's platform once demo is off. A build before `uploadedTo` didn't record
+    /// that: then it's the owner the quarantine settles (`owner(of:)`: on record, from an adoption or a claim, or the
+    /// demo list). Since `ownerRequired` no binding sends an unowned op (`belongs`), so a copy whose owner nothing
+    /// settles isn't discarded: the server would keep it while the app says it's gone (RFT-124, Codex round 7). Its
+    /// `PUT` is queued with no owner, so it's quarantined and the user can claim it, then discard it.
+    ///
+    /// One save: the session's ops go, the owned `DELETE` is queued and the session is deleted together, so no kill in
+    /// between leaves the copy on the server with nothing to delete it.
+    @discardableResult
+    func discard(_ s: LocalSession) -> Bool {
+        let id = s.id, uploaded = s.uploaded
+        let target = uploaded ? (s.uploadedTo ?? owner(of: s)) : nil
+        if uploaded, target == nil {
+            TrainStore.log.notice("Train: a discard is blocked; nothing says whose the server copy is")
+            enqueuePut(for: s)
+            return false
+        }
+        let next = (store.pendingOps().last?.seq ?? 0) + 1
+        // One by one, so ops only inserted are found too. Its own `put` and `complete` go: sent after the delete,
+        // they'd bring the session back.
+        for op in store.pendingOps() where op.sessionId == id { store.context.delete(op) }
+        if uploaded { store.context.insert(PendingTrainOp(seq: next, kind: .delete, sessionId: id, account: target)) }
+        store.context.delete(s)
+        store.save()
         refreshCount()
         Task { await flush() }
+        return true
     }
 
     /// Demo data on or off (RyftApp): the count and replay follow the binding in use. Off, demo's ops go: they could only

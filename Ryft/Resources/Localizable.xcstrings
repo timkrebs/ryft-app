@@ -4335,6 +4335,17 @@
         }
       }
     },
+    "An earlier version of RYFT uploaded it without saying to which account. Send it to your account in Profile → Sync details, then discard it." : {
+      "comment" : "Live workout → Discard blocked: why, and the way out (Sync details' Send to my account).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine frühere Version von RYFT hat es hochgeladen, ohne festzuhalten, an welches Konto. Sende es unter Profil → Sync-Details an dein Konto und verwirf es dann."
+          }
+        }
+      }
+    },
     "An estimated 1RM needs sets with added weight." : {
       "comment" : "The exercise page of a bodyweight exercise with no weighted set: why there is no estimated 1RM.",
       "localizations" : {
@@ -19946,6 +19957,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Version von RYFT ist zu alt, um neue Daten zu laden. Aktualisiere die App, um fortzufahren."
+          }
+        }
+      }
+    },
+    "This workout can't be discarded yet" : {
+      "comment" : "Live workout → Discard: blocked. An earlier version uploaded it without saying to which account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Training kann noch nicht verworfen werden"
           }
         }
       }

@@ -77,6 +77,8 @@ struct SessionView: View {
     @State private var showsAdd = false
     @State private var showsReorder = false
     @State private var confirmDiscard = false
+    /// The outbox blocked the discard (`TrainSyncService.discard`): nothing says whose the server copy is.
+    @State private var discardBlocked = false
     @State private var confirmFinish = false
     @State private var plates: PlateRequest?
     @State private var historyFor: ExerciseRef?
@@ -190,9 +192,17 @@ struct SessionView: View {
             Text("\(controller.session.completedSetCount)\u{00A0}sets checked off. Empty rows are dropped.")
         }
         .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Discard workout", role: .destructive) { coordinator.discard(controller) }
+            Button("Discard workout", role: .destructive) { discardBlocked = !coordinator.discard(controller) }
         } message: {
             Text("All \(controller.session.completedSetCount) logged sets are deleted. This can't be undone.")
+        }
+        .alert(Text("This workout can't be discarded yet",
+                    comment: "Live workout → Discard: blocked. An earlier version uploaded it without saying to which account."),
+               isPresented: $discardBlocked) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("An earlier version of RYFT uploaded it without saying to which account. Send it to your account in Profile → Sync details, then discard it.",
+                 comment: "Live workout → Discard blocked: why, and the way out (Sync details' Send to my account).")
         }
     }
 

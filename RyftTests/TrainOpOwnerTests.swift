@@ -834,6 +834,102 @@ struct TrainOpOwnerTests {
         #expect(store.session(id: ids.demo) != nil)
     }
 
+    // MARK: Codex round 7
+
+    /// Codex round 7, finding 1: an older build uploaded the workout (`uploaded`) without recording where (`uploadedTo`
+    /// nil). Discarded after `ownerRequired`, its DELETE carries the owner the quarantine settled (Alex's, on record) and
+    /// goes to Alex. One nothing vouches for isn't discarded: it stays, quarantined for a claim, and nothing is sent.
+    @Test func aMigratedUploadedWorkoutsDiscardQueuesAnOwnedDeleteThatReplays() async throws {
+        try #require(Date.now >= TrainSyncService.ownerRequired, "after the cutoff")
+        let alex = SideTrainSource(.empty), demo = SideTrainSource(.empty)
+        let rig = TrainSides([SideSwitch.alex: alex, SideSwitch.demo: demo], debounce: Self.debounce)
+        let outbox = rig.outbox
+        let owned = SessionFactory.empty(owner: SideSwitch.alex, in: rig.store)
+        let unowned = SessionFactory.empty(in: rig.store)
+        for s in [owned, unowned] {
+            s.uploaded = true
+            s.uploadedTo = nil
+        }
+        try #require(rig.store.save())
+
+        #expect(outbox.discard(owned))
+        #expect(rig.store.storedSession(id: owned.id) == nil)
+        let queued = rig.store.pendingOps()
+        #expect(queued.map(\.kind) == [.delete] && queued.map(\.account) == [SideSwitch.alex])
+        await outbox.flush()
+        #expect(alex.order == [.discard] && demo.order.isEmpty)
+        #expect(rig.store.pendingOps().isEmpty)
+
+        #expect(!outbox.discard(unowned), "blocked")
+        #expect(rig.store.storedSession(id: unowned.id) != nil)
+        #expect(outbox.quarantinedCount == 1)
+        await outbox.flush()
+        #expect(alex.order == [.discard] && demo.order.isEmpty)
+    }
+
+    /// Codex round 7, finding 2: Alex's expiry wipe fails on its outbox read, so Alex's cached library, plans, session list
+    /// and exercise histories stay in the file. Demo data on: the library shows none of them, at first display and after a
+    /// refresh whose session list and history reads fail; only what Demo's platform answered.
+    @Test func demoShowsNoneOfAnAccountsCachedLibraryWhileItsWipeIsOwed() async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let alex = SideTrainSource(.demo), demo = SideTrainSource(.empty)
+        let side = SideSwitch([SideSwitch.alex: alex, SideSwitch.demo: demo])
+        let defaults = UserDefaults.isolated()
+        let outbox = TrainSyncService(store: store, remote: { side.source }, owner: { side.owner }, debounce: Self.debounce,
+                                      monitorsNetwork: false, defaults: defaults)
+        outbox.gate = { _ in nil }
+
+        // Alex's reads fill the cache: the library (and a custom exercise), the plans, the session list, a history.
+        let asAlex = TrainLibrary(store: store, remote: { side.source }, outbox: { outbox }, restore: false, defaults: defaults)
+        await asAlex.refresh()
+        store.cache(exercises: [Self.landmine])
+        _ = await asAlex.sessionsRead()
+        let bench = MockTrain.bench.id
+        _ = await asAlex.historyRead(for: bench)
+        let alexSessions = try #require(store.document([SessionSummary].self, key: TrainLibrary.sessionsKey))
+        let alexIDs = Set(alexSessions.map(\.id))
+        try #require(!alexIDs.isEmpty && asAlex.cachedHistory(for: bench) != nil && asAlex.catalog != nil)
+
+        // Alex's session expires; the wipe can't read the outbox, changes nothing, and stays owed.
+        let wipe = AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)
+        let ledger = WipeLedger(file: nil)
+        ledger.begin(wipe, at: .now)
+        try disk.hide(.pendingTrainOp)
+        #expect(!store.wipe(wipe), "owed")
+        try disk.bringBack(.pendingTrainOp)
+        try #require(store.exercise(id: Self.landmine.id) != nil, "still readable")
+        try #require(store.document([SessionSummary].self, key: TrainLibrary.sessionsKey) != nil, "still readable")
+
+        // Demo data on (signed out after the expiry); Demo's session list and histories can't be read.
+        side.owner = SideSwitch.demo
+        outbox.demoModeChanged(true)
+        store.readScope = {
+            TrainStore.ReadScope.resolve(owed: ledger.entry, demo: true, account: nil, demoSessions: [])
+        }
+        demo.fail(.sessions, with: URLError(.timedOut))
+        demo.fail(.history, with: URLError(.timedOut))
+        let library = TrainLibrary(store: store, remote: { side.source }, outbox: { outbox }, restore: true, defaults: defaults)
+
+        func showsNothingOfAlexs(_ moment: String) {
+            #expect(!library.exercises.contains { $0.id == Self.landmine.id }, "picker, \(moment)")
+            #expect(library.exercise(id: Self.landmine.id) == nil, "lookup, \(moment)")
+            #expect(!library.cachedSessions().contains { alexIDs.contains($0.id) }, "history, \(moment)")
+            #expect(library.cachedHistory(for: bench) == nil, "exercise history, \(moment)")
+        }
+        showsNothingOfAlexs("first display")
+        #expect(library.catalog == nil && library.today == nil && library.exercises.isEmpty)
+
+        await library.refresh()
+        let read = await library.sessionsRead()
+        let history = await library.historyRead(for: bench)
+        showsNothingOfAlexs("after a refresh")
+        #expect(read?.fresh == false && read?.value.contains { alexIDs.contains($0.id) } == false)
+        #expect(history?.fresh == false && history?.value == nil)
+        let demoIDs = Set(try await MockTrainSource(start: .empty).exercises().map(\.id))
+        #expect(Set(library.exercises.map(\.id)).isSubset(of: demoIDs))
+    }
+
     /// Sync details: the quarantined workouts and "Send to my account", offered for an account only.
     @Test(arguments: [false, true])
     func syncDetailsNamesTheUnownedWorkouts(_ demo: Bool) async {

@@ -653,11 +653,14 @@ final class SessionController: Identifiable {
         return await sync.finish(session, bodyweightKg: bodyweightKg)
     }
 
-    func discard() {
+    /// `false` when the outbox blocked it (`TrainSyncService.discard`): the workout stays, as it was.
+    @discardableResult
+    func discard() -> Bool {
+        endUndo()
+        guard sync.discard(session) else { return false }
         machine.enter(.discarded)
         stop()
-        endUndo()
         liveActivity?.end()
-        sync.discard(session)
+        return true
     }
 }

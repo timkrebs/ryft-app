@@ -7,9 +7,10 @@ import Foundation
 /// one in `onArrival` (`plans`, `today`) what it reported when the call arrived: an answer already on its way while an action
 /// changes the enrolment.
 final class SideTrainSource: TrainDataSource, @unchecked Sendable {
-    /// `create` (a custom exercise's `POST`) passes no gate and isn't counted: it's only in `order`.
+    /// `create` (a custom exercise's `POST`) and `discard` (a session's `DELETE`) pass no gate and aren't counted: they're
+    /// only in `order`.
     enum Call: Hashable, CaseIterable {
-        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete, put, complete, create
+        case exercises, plans, today, plan, sessions, session, history, enroll, pause, delete, put, complete, create, discard
     }
 
     private let base: MockTrainSource
@@ -134,7 +135,10 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
         try await pass(.complete)
         return try await base.completeSession(id: id, body)
     }
-    func deleteSession(id: UUID) async throws { try await base.deleteSession(id: id) }
+    func deleteSession(id: UUID) async throws {
+        lock.withLock { arrivals.append(.discard) }
+        try await base.deleteSession(id: id)
+    }
 }
 
 /// Whose binding is in use (`TrainSyncService.Binding.owner`) and which side's platform answers it, switched together as
