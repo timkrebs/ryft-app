@@ -1,0 +1,75 @@
+{
+  "devices": [
+    {
+      "architecture": "example",
+      "deviceId": "example",
+      "deviceName": "example",
+      "modelName": "example",
+      "osVersion": "example"
+    }
+  ],
+  "testPlanConfigurations": [{"configurationId": "example", "configurationName": "example"}],
+  "testNodes": [
+    {
+      "name": "UISmoke",
+      "nodeType": "Test Plan",
+      "result": "Failed",
+      "children": [
+        {
+          "name": "RyftUITests",
+          "nodeType": "UI test bundle",
+          "result": "Failed",
+          "children": [
+            {
+              "name": "StoreSmokeUITests",
+              "nodeIdentifierURL": "test:///Example/RyftUITests/StoreSmokeUITests",
+              "nodeType": "Test Suite",
+              "result": "Failed",
+              "children": [
+                {
+                  "name": "testStoreOpens()",
+                  "nodeIdentifier": "StoreSmokeUITests/testStoreOpens()",
+                  "nodeType": "Test Case",
+                  "result": "Passed",
+                  "durationInSeconds": 12.5,
+                  "children": [
+                    {
+                      "name": "Repetition 1",
+                      "nodeType": "Repetition",
+                      "result": "Failed",
+                      "durationInSeconds": 7.0,
+                      "children": [{"name": "example", "nodeType": "Failure Message"}]
+                    },
+                    {"name": "Repetition 2", "nodeType": "Repetition", "result": "Passed", "durationInSeconds": 5.5}
+                  ]
+                },
+                {
+                  "name": "testStoreRestores()",
+                  "nodeIdentifier": "StoreSmokeUITests/testStoreRestores()",
+                  "nodeType": "Test Case",
+                  "result": "Failed",
+                  "durationInSeconds": 6.0,
+                  "children": [
+                    {"name": "Repetition 1", "nodeType": "Repetition", "result": "Failed", "durationInSeconds": 2.0},
+                    {"name": "Repetition 2", "nodeType": "Repetition", "result": "Failed", "durationInSeconds": 2.0},
+                    {"name": "Repetition 3", "nodeType": "Repetition", "result": "Failed", "durationInSeconds": 2.0}
+                  ]
+                },
+                {
+                  "name": "testStoreCloses()",
+                  "nodeIdentifier": "StoreSmokeUITests/testStoreCloses()",
+                  "nodeType": "Test Case",
+                  "result": "Passed",
+                  "durationInSeconds": 2.0,
+                  "children": [
+                    {"name": "Repetition 1", "nodeType": "Repetition", "result": "Passed", "durationInSeconds": 2.0}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

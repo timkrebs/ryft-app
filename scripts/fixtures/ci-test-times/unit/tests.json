@@ -1,0 +1,108 @@
+{
+  "devices": [
+    {
+      "architecture": "example",
+      "deviceId": "example",
+      "deviceName": "example",
+      "modelName": "example",
+      "osBuildNumber": "example",
+      "osVersion": "example",
+      "platform": "example"
+    }
+  ],
+  "testPlanConfigurations": [{"configurationId": "example", "configurationName": "example"}],
+  "testNodes": [
+    {
+      "name": "Unit",
+      "nodeType": "Test Plan",
+      "result": "Failed",
+      "children": [
+        {
+          "name": "RyftTests",
+          "nodeType": "Unit test bundle",
+          "result": "Failed",
+          "children": [
+            {
+              "name": "Nocturne import",
+              "nodeIdentifierURL": "test:///Example/RyftTests/ImportNocturneTests",
+              "nodeType": "Test Suite",
+              "result": "Failed",
+              "children": [
+                {
+                  "name": "importsHistory()",
+                  "nodeIdentifier": "ImportNocturneTests/importsHistory()",
+                  "nodeType": "Test Case",
+                  "result": "Passed",
+                  "duration": "6,25s",
+                  "durationInSeconds": 6.25
+                },
+                {
+                  "name": "Sample files",
+                  "nodeIdentifierURL": "test:///Example/RyftTests/ImportNocturneTests/SampleFiles",
+                  "nodeType": "Test Suite",
+                  "result": "Failed",
+                  "children": [
+                    {
+                      "name": "Import each sample file",
+                      "nodeIdentifier": "ImportNocturneTests/SampleFiles/importsSample(_:)",
+                      "nodeType": "Test Case",
+                      "result": "Failed",
+                      "duration": "1,25s",
+                      "durationInSeconds": 1.25,
+                      "children": [
+                        {"name": ".first", "nodeType": "Arguments", "result": "Passed", "durationInSeconds": 0.5},
+                        {
+                          "name": ".second",
+                          "nodeType": "Arguments",
+                          "result": "Failed",
+                          "durationInSeconds": 1.25,
+                          "children": [
+                            {
+                              "name": "example",
+                              "nodeType": "Failure Message",
+                              "sourceLocation": {"filePath": "Example.swift", "lineNumber": 1}
+                            }
+                          ]
+                        },
+                        {"name": ".third", "nodeType": "Arguments", "result": "Passed", "durationInSeconds": 2.0}
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "ListSheetsShotsTests",
+              "nodeIdentifierURL": "test:///Example/RyftTests/ListSheetsShotsTests",
+              "nodeType": "Test Suite",
+              "result": "Passed",
+              "children": [
+                {
+                  "name": "rendersAndWrites(_:)",
+                  "nodeType": "Test Case",
+                  "result": "Skipped",
+                  "children": [{"name": "Test skipped", "nodeType": "Skip Message"}]
+                },
+                {"name": "keepsRowsInOrder()", "nodeType": "Test Case", "result": "Passed", "duration": "5s"},
+                {
+                  "name": "recordsKnownIssue()",
+                  "nodeType": "Test Case",
+                  "result": "Expected Failure",
+                  "durationInSeconds": 0.25,
+                  "children": [{"name": "example", "nodeType": "Expected Failure"}]
+                }
+              ]
+            },
+            {
+              "name": "Import works independently",
+              "nodeIdentifier": "independentImport()",
+              "nodeType": "Test Case",
+              "result": "Passed",
+              "duration": "0,5s"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

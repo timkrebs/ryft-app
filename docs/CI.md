@@ -33,9 +33,10 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 | `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
 | `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
-- **Re-run a PR on the Mac** (Avrea down or misbehaving): `gh workflow run ios.yml --ref <branch> -f runner=mac`. A
-  manual run reports the same check names on the branch's head commit, so it satisfies the required checks; it runs
-  the `Full` plan (every unit and UI test), so it takes longer than a PR run.
+- **Re-run a PR on the Mac** (Avrea down or misbehaving) with `gh workflow run ios.yml --ref <branch> -f runner=mac -f plans=pr`.
+  The manual run uses the PR's `Unit` and `UISmoke` plans and reports the same required check names on the branch's head
+  commit, so it satisfies the required checks. Without `-f plans=pr` a manual run takes the `Full` plan (every unit and UI
+  test), which takes longer. The same command with `-f runner=avrea` or `-f runner=mac` measures a branch on either pool.
 - **Avrea's Xcode Compilation Cache is off.** Avrea injects it through `XCODE_XCCONFIG_FILE`
   (`/etc/avrea-xcode.xcconfig`: `COMPILATION_CACHE_ENABLE_CACHING`, a remote CAS at `cache.avrea.com`). On 2026-11-30
   it broke the build (run 46451566296: `CAS error: Load: context deadline exceeded`, then `cache replay failed: missing
@@ -157,13 +158,13 @@ image's Xcodes; the three measures save hosted minutes too.
 
   | Plan | Runs | Settings |
   | --- | --- | --- |
-  | `Unit` | PRs, `main` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
-  | `UISmoke` | PRs, `main` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. The step has 25 minutes. Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
-  | `Full` | nightly, manual | every unit and UI test plus `PerformanceTests` |
+  | `Unit` | PRs, `main`, manual `plans=pr` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
+  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. The step has 25 minutes. Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
+  | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests` |
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
     `environmentVariableEntries` → `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`). Uncapped,
-    it starts every test (about 1,800) at once, and the ones marked `@MainActor` (most) queue
+    it starts every test (about 5,200 test functions in 600 suites, run 46652878674) at once, and the ones marked `@MainActor` (most) queue
     on the one main actor: a test polling with `eventually` waits behind the whole backlog on
     every hop, so on a runner where that backlog took 30+ s the waits timed out and some tests
     hit the 60 s cap (2026-10-23 to 26). The cap was "experimental" in Xcode 27.1; on Xcode 27.2 the `Unit` plan ran in full (iOS 27.2, 2026-11-14, run 43632529416) with no test hitting it. If a newer Xcode
@@ -177,6 +178,11 @@ image's Xcodes; the three measures save hosted minutes too.
     `platform=iOS Simulator,OS=18.6,name=iPhone 16 Pro`, because `scripts/ci-simulator.sh` always takes the newest runtime.
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
+  - **Test times** shows wall time, test counts and reported case time per plan, the 15 slowest suites,
+    and the count and share of reported time for cases over 5 s. It lists retried UI tests and produces a warning
+    for each. The per-suite timings in `build/test-times.json` supply the shard weights. The file is uploaded as
+    `test-times-<attempt>` for 30 days.
+    Download it with `gh run download <run id> -n test-times-1`.
 - **Coverage:** `scripts/coverage.py` reads `xccov`'s report of the `Unit` run, writes
   a table to the job summary and fails when an area falls below its floor in
   `scripts/coverage-floor.json`. The areas are `Networking/`, `Sync/`, `Persistence/`
