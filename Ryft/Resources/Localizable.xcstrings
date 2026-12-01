@@ -316,6 +316,16 @@
         }
       }
     },
+    "%@ kg" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kg"
+          }
+        }
+      }
+    },
     "%@ kilocalories, no target" : {
       "comment" : "VoiceOver: known energy intake without a target.",
       "localizations" : {
@@ -323,6 +333,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Kilokalorien, kein Ziel"
+          }
+        }
+      }
+    },
+    "%@ kilograms" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilogramm"
           }
         }
       }
@@ -8735,6 +8755,16 @@
         }
       }
     },
+    "Enter a weight from 25 to 350 kg with up to one decimal place." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib ein Gewicht von 25 bis 350 kg mit höchstens einer Nachkommastelle ein."
+          }
+        }
+      }
+    },
     "Enter bedtime in 24-hour HH:mm format." : {
       "localizations" : {
         "de" : {
@@ -8781,6 +8811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib deinen Einladungscode ein"
+          }
+        }
+      }
+    },
+    "Entered by you" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von dir eingegeben"
           }
         }
       }
@@ -10034,12 +10074,13 @@
         }
       }
     },
-    "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts." : {
+    "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, body mass, sleep and workouts." : {
+      "comment" : "Health data consent: what RYFT reads from Apple Health. Body mass is the weight Apple Health holds.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings."
+            "value" : "Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Körpergewicht, Schlaf und Trainings."
           }
         }
       }
@@ -13711,6 +13752,16 @@
         }
       }
     },
+    "Prefer not to say" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Angabe"
+          }
+        }
+      }
+    },
     "Preferred deficit (%)" : {
       "localizations" : {
         "de" : {
@@ -15321,6 +15372,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mehrere Lebensmittel haben diesen Barcode. Prüfe Marke und Name vor der Auswahl."
+          }
+        }
+      }
+    },
+    "Sex" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlecht"
+          }
+        }
+      }
+    },
+    "Sex and weight make your cardio fitness and energy estimates fit you. Both optional." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Geschlecht und Gewicht passen die Schätzungen zu deiner Ausdauerfitness und deinem Energieverbrauch besser zu dir. Beide Angaben sind freiwillig."
           }
         }
       }
@@ -22408,6 +22479,16 @@
         }
       }
     },
+    "To compare your cardio fitness with people of your age and sex, nothing else." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur um deine Ausdauerfitness mit der von Menschen in deinem Alter und mit deinem Geschlecht zu vergleichen."
+          }
+        }
+      }
+    },
     "Today · %@" : {
       "comment" : "My Day's header under \"My Day\": today, then its date (\"Wed, Nov 18\").",
       "localizations" : {
@@ -22874,6 +22955,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Beim Deaktivieren werden die mit Demodaten erfassten Trainings verworfen."
+          }
+        }
+      }
+    },
+    "Two details for your numbers" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Angaben für deine Werte"
           }
         }
       }
@@ -23896,17 +23987,6 @@
         }
       }
     },
-    "Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt." : {
-      "comment" : "Health data consent: what you can enter in the app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
-          }
-        }
-      }
-    },
     "Where the formula comes from" : {
       "localizations" : {
         "en" : {
@@ -24678,6 +24758,26 @@
         }
       }
     },
+    "Your changes are kept on this device for now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen bleiben vorerst auf diesem Gerät."
+          }
+        }
+      }
+    },
+    "Your changes will be sent after you agree to the privacy policy." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderungen werden gesendet, sobald du der Datenschutzerklärung zustimmst."
+          }
+        }
+      }
+    },
     "Your check-in for %@ couldn't be saved." : {
       "comment" : "A queued morning check-in was rejected. The date identifies the check-in.",
       "localizations" : {
@@ -25085,6 +25185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Sitzung ist beendet. Melde dich erneut an, um fortzufahren."
+          }
+        }
+      }
+    },
+    "Your sex and weight, if you add them. Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt." : {
+      "comment" : "Health data consent: what you can enter in the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Geschlecht und Gewicht, wenn du sie angibst. Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
           }
         }
       }

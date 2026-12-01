@@ -7,6 +7,26 @@
   Xcode Compilation Cache is off (`XCODE_XCCONFIG_FILE` unset; the build fails if it shows up). Forks still refused.
   Details: `docs/CI.md` → Runners. Verified by this PR's own run on Avrea (see the PR).
 
+## 2026-11-30 · Sex and weight (RFT-142 PR 1)
+
+- Done: sex and weight in About you, Profile → You → Body and baselines, and a once-per-account card on Today; shown
+  only when `GET /v1/me` has the key `goal` (D306). A refused write never closes the sync gate; a stale consent shows
+  the consent step and sends once after it (plan: `docs/work/rft-142/plan.md`).
+- #170 Codex round 1: a sex or weight value leaves only under `ConsentState.coversBodyDetails` (fresh policy, a version in
+  API.md's `NamesProfileBody` list, no withdrawal open, a confirmed grant this phone recorded from the consent list that
+  names sex, weight and the Apple Health body mass), enforced in `AppState.patchUser`; clears always go. A `403` re-reads
+  config and `/v1/me` before offering the consent screen. The write capability is this process's own `GET /v1/me`
+  (`Repository.takesBodyFields`); a legacy answer ends it, the cached user is display only. A grant from an older build's
+  screen asks again (D322). Open: each new privacy version that names them goes into `profileBodyVersions` as API.md lists it.
+- Simulator only: the screens (`-RyftScreen body-details-card`, `body-details-sheet`, `profile-body-set`,
+  `profile-body-unset`, `profile-weight`, `aboutYou`). Device open: the weight prefill from Apple Health, which needs the
+  account's weigh-in sharing (today Nutrition's Apple Health weight).
+- #170 Copilot round (2026-12-01): the Weight page's form is keyed by the account, so with the legacy Profile tab an
+  A→B switch never shows or saves A's draft (`ProfileWeightAccountTests`); Profile shows a change held for consent; a
+  held or in-memory save from Today's card hides it for the session only; sex and weight save errors keep their status
+  and request ID behind Details. Verified in CI only (no local build that day).
+- RYFT Age (PR 2) shipped as #171, below.
+
 ## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
 
 **Done**

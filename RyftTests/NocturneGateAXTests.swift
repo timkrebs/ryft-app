@@ -144,6 +144,16 @@ struct NocturneGateAXTests {
         try await w.settle()
     }
 
+    /// Scrolls the page so the row `id` starts just under the status bar (clamped to the page's ends).
+    private func scroll(_ w: HostedWindow, toShow id: String) async throws {
+        let scroll = try #require(w.pageScrollView(), "the page's scroll view")
+        let inset = scroll.adjustedContentInset
+        let end = max(-inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height)
+        let target = scroll.contentOffset.y + (try node(w, id: id).frame.minY) - Self.deviceTop - 16
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: min(max(-inset.top, target), end)), animated: false)
+        try await w.settle()
+    }
+
     @Test("About you at AX3: no wheel; Birth year is a menu row that starts above the pinned bar at rest, wholly above it scrolled")
     func aboutYouMenuRowAtAX3() async throws {
         try await aboutYou(Self.ax3) { w, barTop in
@@ -162,8 +172,9 @@ struct NocturneGateAXTests {
     @Test("About you at AX5: no wheel; Birth year is a menu row above the pinned bar once the page is scrolled to it")
     func aboutYouMenuRowAtAX5() async throws {
         try await aboutYou(Self.ax5) { w, barTop in
-            // At AX5 the lead alone is taller than the screen: the row is under the fold until the page scrolls.
-            try await scrollToEnd(w)
+            // At AX5 the lead alone is taller than the screen: the row is under the fold until the page scrolls. Sex and
+            // weight follow it (RFT-142), so the page's end is theirs: the page is scrolled to the row.
+            try await scroll(w, toShow: "aboutYou.year")
             let row = try node(w, id: "aboutYou.year").frame, bar = try barTop()
             #expect(row.minY >= Self.deviceTop && row.maxY < bar, "above the bar: \(row), bar at \(bar)")
         }

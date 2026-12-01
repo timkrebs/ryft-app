@@ -177,6 +177,8 @@ protocol HealthStore: AnyObject {
     var hasAnchors: Bool { get }
     func requestAuthorization() async throws
     func accessStatus() async -> HealthAccess
+    /// The newest weigh-in in kilograms, when the account shares weigh-ins. Reading never requests authorization.
+    func latestBodyMassKg() async -> Double?
     /// `.immediate` delivery for the observed types; idempotent, called on every launch.
     func enableBackgroundDelivery() async
     /// Registers the observers once (during launch). `onChange` gets the delivery's
@@ -235,6 +237,20 @@ enum StrengthOverlap {
 
 extension HealthKitManager: HealthStore {
     var isAvailable: Bool { Self.isAvailable }
+
+    /// Only for an account that shares its weigh-ins with RYFT (`sharesBodyMass`): iOS's read permission is the phone's,
+    /// this switch is the account's, and one turned off (or never on) is not read, whatever iOS allows.
+    func latestBodyMassKg() async -> Double? {
+        guard isAvailable, sharesBodyMass else { return nil }
+        return await withCheckedContinuation { continuation in
+            let newestFirst = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            store.execute(HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,
+                                        sortDescriptors: [newestFirst]) { _, samples, error in
+                let sample = samples?.first as? HKQuantitySample
+                continuation.resume(returning: error == nil ? sample?.quantity.doubleValue(for: .gramUnit(with: .kilo)) : nil)
+            })
+        }
+    }
 
     /// The night and the overnight vitals first (what the morning's score waits for),
     /// then workouts, then the high-volume day streams.
@@ -508,6 +524,8 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     private let lock = NSLock()
     var isAvailable = true
     var access: HealthAccess = .asked
+    var bodyMassKg: Double?
+    func latestBodyMassKg() async -> Double? { isAvailable ? bodyMassKg : nil }
     var pageSize = 20_000
     let streams: [HealthStream]
     /// The pages per stream, oldest first; an empty list means "nothing new".

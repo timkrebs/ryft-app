@@ -616,6 +616,10 @@ final class AppState {
         for forget in accountStateForgetters { forget() }
     }
 
+    /// A value for sex or weight that no consent on this phone covers (`ConsentState.coversBodyDetails`): nothing was sent,
+    /// and the caller holds it (#170).
+    struct BodyDetailsHeld: Error {}
+
     /// `PATCH /v1/me`; a failure is the caller's to show (the setting's form, inline). An answer that arrives after a
     /// sign-out (another account, the Demo data switch) is dropped unwritten, as is one a change of the user begun
     /// meanwhile may have overtaken: `false` then, and the caller doesn't say it saved.
@@ -628,7 +632,46 @@ final class AppState {
     /// sends it from a task of its own (`BodySettingsEditor`) sends it for that moment's account and platform, not the
     /// task's first turn's (the Demo data switch can come in between).
     func patchUser(_ patch: UserPatch, begun change: Repository.UserChange, via source: PlatformAPI) async throws -> Bool {
-        let patched = try await source.patchMe(patch)
+        // Sex and weight go only for the account and store they were asked for: one begun before a sign-out, another
+        // account or the Demo data switch isn't sent. Other settings keep going to the platform they were begun on.
+        if patch.carriesBodyDetails, !repository.isCurrent(change) { throw CancellationError() }
+        var patch = patch
+        // Sex and weight need this process's own word that the server takes them (#170): a cached user is display only,
+        // so RYFT is asked once first. Without it they're dropped from the body, as on a server without them.
+        if patch.carriesBodyDetails, !isDemo, user?.servesBodyFields == true, !repository.takesBodyFields {
+            _ = try? await repository.readUserBack(since: env.clock.now())
+            if !repository.isCurrent(change) { throw CancellationError() }
+        }
+        let takesBodyFields = isDemo ? user?.servesBodyFields == true : repository.takesBodyFields
+        if user?.servesBodyFields != true || !takesBodyFields, patch.goal != nil || patch.carriesBodyDetails {
+            if user?.servesBodyFields != true { patch.goal = nil }
+            patch.sex = nil
+            patch.weightKg = nil
+            guard !patch.isEmpty else { return false }
+        }
+        // A value for sex or weight leaves only under a consent that covers it (#170, `ConsentState.coversBodyDetails`);
+        // a clear always goes (D316).
+        if patch.setsBodyDetails, !isDemo, !env.consent.coversBodyDetails(of: user) { throw BodyDetailsHeld() }
+        let patched: User
+        if patch.setsBodyDetails, !isDemo {
+            // The same check again at the transport boundary, right before each attempt leaves (after the bearer and App
+            // Attest awaits, and every retry's wait): binding, capability and consent can change while it waits (#170,
+            // Codex round 2). The clear-only path below never asks.
+            // Another account or store, or a server that stopped taking them: not sent, and no consent can help.
+            // Consent no longer covering them: held for it.
+            let check: @MainActor @Sendable () throws -> Void = { [weak self] in
+                guard let self, self.repository.isCurrent(change), self.user?.servesBodyFields == true,
+                      self.repository.takesBodyFields else { throw CancellationError() }
+                guard self.env.consent.coversBodyDetails(of: self.user) else { throw BodyDetailsHeld() }
+            }
+            patched = try await APIClient.$bodyDetailsCheck.withValue(check) {
+                try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
+            }
+        } else if patch.carriesBodyDetails, !isDemo {
+            patched = try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
+        } else {
+            patched = try await source.patchMe(patch)
+        }
         return !(await repository.store(user: patched, asOf: change).committed()).dropped
     }
 

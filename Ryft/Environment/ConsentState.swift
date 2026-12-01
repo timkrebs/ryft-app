@@ -119,6 +119,27 @@ final class ConsentState {
         var at: Date
         /// A `GET /v1/me` asked for at or after `at` was stored: from then on the stored user decides, for the flow too.
         var settled = false
+        /// The data list on the consent screen it was given on (`ConsentState.bodyDetailsList`); nil from a build whose
+        /// screen didn't name sex, weight and the Apple Health body mass (records written before it decode as nil).
+        /// Cleared once RYFT shows the account's consent absent or a grant other than `grantedAt` (#170, Codex round 2).
+        var list: Int?
+        /// The server grant this agreement was confirmed as: `granted_at` of the account's consent to `version` in the
+        /// `GET /v1/me` that settled it. `list` counts only for that grant; nil until then (and on older records).
+        var grantedAt: Date?
+    }
+
+    /// The consent screen's data list that names sex, weight and the Apple Health body mass (`ConsentView`): a grant
+    /// counts for them only when this phone recorded it from this list or a later one (#170, platform D322).
+    nonisolated static let bodyDetailsList = 1
+
+    /// API.md (D306, D315, D337): the policy versions whose text names sex, weight and the Apple Health body mass, an
+    /// exact match (the platform's `model.NamesProfileBody`, which the API doesn't expose). Each later privacy version
+    /// that names them is added here as the contract lists it; one missing from the list holds the values, never sends
+    /// them.
+    nonisolated static let profileBodyVersions: Set<String> = ["2026-11-28", "2026-12-01"]
+
+    nonisolated static func namesProfileBody(_ version: String?) -> Bool {
+        version.map { profileBodyVersions.contains($0) } ?? false
     }
 
     /// API.md: `GET /v1/config` → `ttl_sec` is 21 600 today.
@@ -136,6 +157,9 @@ final class ConsentState {
 
     /// Where `withdrawalUnresolvedSince` is kept for `account` (`env.defaults`, beside `withdrawnAt`).
     nonisolated static func unresolvedWithdrawalKey(_ account: String) -> String { "consent.withdrawal.unresolved.\(account)" }
+
+    /// Where `bodyDetailsHeldSince` is kept for `account` (`env.defaults`, beside the withdrawal).
+    nonisolated static func bodyHoldKey(_ account: String) -> String { "consent.body.held.\(account)" }
 
     /// Bumped by every write: whoever reads the record reads again.
     private(set) var revision = 0
@@ -268,6 +292,72 @@ final class ConsentState {
         return askedAt.timeIntervalSince(agreement.at) >= ScoringWord.statusCacheTime
     }
 
+    /// Sex or weight values may leave this phone for `user` (#170, the one rule; `AppState.patchUser` enforces it before
+    /// the request and again before each attempt leaves, the body editor asks it first): fails closed. Only when the
+    /// policy answer is fresh and its version names them, no withdrawal, refusal or body hold stands or waits for an
+    /// answer, RYFT's own word (`user`) shows consent to that version, and that consent is the very grant this phone's
+    /// agreement was confirmed as (version and `granted_at`), given on a screen whose list names them. Clearing (`null`)
+    /// never asks (D316). False in demo mode and signed out.
+    func coversBodyDetails(of user: User?) -> Bool {
+        !bodyDetailsHeld && grantCoversBodyDetails(of: user)
+    }
+
+    /// A body hold stands (`bodyDetailsHeldSince`): no agreement of this phone's from at or after it, confirmed as a grant
+    /// (`grantCoversBodyDetails` asks the rest), supersedes it. One dated after now (the clock set back since) is void,
+    /// as `withdrawalUnresolvedSince` is: the platform's next refusal records it again.
+    private var bodyDetailsHeld: Bool {
+        guard let env, let since = bodyDetailsHeldSince, since <= env.clock.now() else { return false }
+        guard let agreement = standingAgreement, agreement.settled, agreement.grantedAt != nil else { return true }
+        return agreement.at < since
+    }
+
+    private func grantCoversBodyDetails(of user: User?) -> Bool {
+        guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
+              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()), Self.namesProfileBody(latest),
+              withdrawnAt == nil, withdrawalUnresolvedSince == nil, !refusals.contains(.consentRequired),
+              let consent = user?.consent, consent.policyVersion == latest,
+              let agreement = standingAgreement, agreement.settled, agreement.version == latest,
+              Self.sameGrant(agreement.grantedAt, consent.grantedAt),
+              (agreement.list ?? 0) >= Self.bodyDetailsList else { return false }
+        return true
+    }
+
+    /// The same server grant: `granted_at` less than a second apart. The store (and the cached user) keep dates as ISO
+    /// 8601 without fractions (`WireCoding`) while the platform sends them with; a withdrawal and a regrant elsewhere
+    /// take longer than that.
+    nonisolated static func sameGrant(_ stored: Date?, _ served: Date?) -> Bool {
+        guard let stored, let served else { return false }
+        return abs(stored.timeIntervalSince(served)) < 1
+    }
+
+    /// The last time RYFT refused a body write with `consent_required` for this account (#170, Codex round 2): recorded
+    /// before anything is read again (`heldBodyDetails`), kept per account in `env.defaults` (a store that refuses saves
+    /// can't drop it). Sex and weight stay held until fresh evidence of a covering grant: this phone's agreement from at
+    /// or after it, confirmed by a `GET /v1/me` as a grant that covers them (`bodyDetailsHeld`). A re-read, failed or
+    /// not, never ends it: RYFT just said the grant the phone believed in doesn't cover them. Nil signed out and in demo.
+    var bodyDetailsHeldSince: Date? {
+        _ = revision
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return nil }
+        return env.defaults.object(forKey: Self.bodyHoldKey(account)) as? Date
+    }
+
+    /// RYFT refused a body write `at` with `consent_required`: sex and weight are held for this account until an
+    /// agreement from then on is confirmed (`bodyDetailsHeldSince`). A later refusal moves the hold on.
+    func heldBodyDetails(at: Date) {
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        if let since = env.defaults.object(forKey: Self.bodyHoldKey(account)) as? Date, since >= at,
+           since <= env.clock.now() { return }
+        env.defaults.set(at, forKey: Self.bodyHoldKey(account))
+        revision += 1
+    }
+
+    /// The consent RYFT holds is to the policy in force (a fresh answer) and that version doesn't name sex and weight:
+    /// agreeing again can't cover them, so the values stay on this phone (plan criterion 6).
+    func consentCurrentWithoutBodyDetails(of user: User?) -> Bool {
+        guard let env, let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()) else { return false }
+        return user?.consent?.policyVersion == latest && !Self.namesProfileBody(latest)
+    }
+
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.
     func isPolicyFresh(at now: Date) -> Bool {
         guard let record, record.policyVersion != nil, let answeredAt = record.answeredAt else { return false }
@@ -294,7 +384,10 @@ final class ConsentState {
     /// otherwise), so that's an answer then, good for the same ttl, and the refusal is over. This phone's agreement
     /// replaces the last one, unsettled, or `settled` when RYFT's own word on it was already stored (a POST without an
     /// answer whose re-read showed the consent).
-    func consented(to version: String, at: Date, settled: Bool = false) {
+    /// `list`: the consent screen's data list the agreement was given on (`bodyDetailsList`); nil for none shown.
+    /// `grant`: settled already, the server grant that word showed (`granted_at` of the consent to `version`); the list
+    /// counts only for it (`coversBodyDetails`). Settled without one, it covers no body values.
+    func consented(to version: String, at: Date, settled: Bool = false, list: Int? = nil, grant: Date? = nil) {
         endWithdrawal()
         endUnresolvedWithdrawal()
         write { record in
@@ -304,7 +397,8 @@ final class ConsentState {
                 record.answeredAt = at
             }
             record.refusals[.consentRequired] = nil
-            record.agreement = Agreement(version: version, at: at, settled: settled)
+            record.agreement = Agreement(version: version, at: at, settled: settled, list: list,
+                                         grantedAt: settled ? grant : nil)
         }
     }
 
@@ -335,20 +429,38 @@ final class ConsentState {
     /// was set back since) is void, and any answer stored ends it, as for an agreement (round 4, nit 1). An answer that
     /// doesn't show consent to the latest policy first records the withdrawal as `withdrew(at:)` does (`withdrawnAt`, kept
     /// outside the store), so a save the store refuses can't open the gate again after the hold is gone (round 4, S1).
+    ///
+    /// The updated screen's marker (`Agreement.list`) is bound to the grant: settling records the `granted_at` of the
+    /// consent to the agreed version it shows, and any answer asked for at or after the agreement that shows the consent
+    /// absent or another grant (a remote withdrawal and a regrant of the same version elsewhere) clears it for good
+    /// (#170, Codex round 2).
     func heard(_ user: User, askedAt: Date, settles: Bool = true) {
         if settles || user.consent == nil, let env, let agreement, !agreement.settled,
            askedAt >= agreement.at || agreement.at > env.clock.now() {
-            write { $0.agreement?.settled = true }
+            let grant = user.consent.flatMap { $0.policyVersion == agreement.version ? $0.grantedAt : nil }
+            write {
+                $0.agreement?.settled = true
+                $0.agreement?.grantedAt = grant
+                if grant == nil { $0.agreement?.list = nil }
+            }
             agreementSettled?()
+        } else if let agreement, agreement.settled, askedAt >= agreement.at, agreement.list != nil || agreement.grantedAt != nil,
+                  user.consent?.policyVersion != agreement.version
+                    || !Self.sameGrant(agreement.grantedAt, user.consent?.grantedAt) {
+            write {
+                $0.agreement?.list = nil
+                $0.agreement?.grantedAt = nil
+            }
         }
         if let env, let since = withdrawalUnresolvedSince, askedAt >= since || since > env.clock.now() {
             // The hold goes; what it held for must stay held. Before the marker goes, never after.
             if latestPolicyVersion == nil || user.consent?.policyVersion != latestPolicyVersion { recordWithdrawal(at: askedAt) }
             endUnresolvedWithdrawal()
         }
-        guard let withdrawnAt, askedAt >= withdrawnAt, let version = latestPolicyVersion,
-              user.consent?.policyVersion == version else { return }
-        endWithdrawal()
+        if let withdrawnAt, askedAt >= withdrawnAt, let version = latestPolicyVersion,
+           user.consent?.policyVersion == version {
+            endWithdrawal()
+        }
     }
 
     /// `withdrawnAt`, kept per account in `env.defaults` outside the store.

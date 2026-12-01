@@ -12,6 +12,7 @@ struct ProfileRowList: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private var model: ProfileViewModel { screens.profile }
     private typealias L = ProfileLayout
@@ -34,6 +35,26 @@ struct ProfileRowList: View {
             GroupedRow.push(ProfilePage.body.title, identifier: id, route: ProfileRoute.body)
         case .birthYear:
             BirthYearMenuRow(editor: editor)
+        case .sex:
+            SexMenuRow(selection: editor.sex, isSaving: editor.isSavingSex, identifier: id) { sex in
+                guard sex != editor.sex else { return }
+                Task { await editor.setSex(sex) }
+            } remove: {
+                Task { await editor.setSex(nil) }
+            }
+            .disabled(editor.isBusy)
+        case .weight:
+            let number = editor.weightKg.map { BodyWeight.number($0, locale: locale) }
+            let source = editor.weightSource?.title
+            let value = number.map { Text("\($0) kg") } ?? Text("Not set")
+            let spoken = number.map { number in
+                if let source { return Text("\(number) kilograms") + Text(verbatim: ", ") + source }
+                return Text("\(number) kilograms")
+            }
+            GroupedRow.push(Text("Weight"),
+                            value: editor.isSavingWeight ? Text(verbatim: BodySettingsEditor.savingWord) : value,
+                            detail: editor.isSavingWeight ? nil : source, identifier: id, route: ProfileRoute.weight)
+                .spokenValue(editor.isSavingWeight ? nil : spoken)
         case .maxHR:
             // The saved value, or "Saving…" while a change is out (the value on its way is the editor page's alone).
             GroupedRow.push(Text("Maximum heart rate"), value: Text(verbatim: editor.rowValue(.maxHR, saved: editor.maxHRText)),

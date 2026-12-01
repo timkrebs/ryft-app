@@ -21,7 +21,7 @@ enum ProfileGroup: String, CaseIterable, Identifiable, Sendable {
 /// One row of Profile, with its accessibility identifier.
 enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
     // About you
-    case birthYear, maxHR, sleepBase, rescore
+    case birthYear, sex, weight, maxHR, sleepBase, rescore
     // Devices and sync
     case devices, appleHealth, allowHealth, openHealth, lastSync, deviceID, syncNow, syncDetails, importTraining, demoMode
     // Training
@@ -80,6 +80,7 @@ struct ProfileRowFacts: Equatable, Sendable {
     var canExport = true
     /// Nutrition (diary or full) is available for the account: Privacy gets its Nutrition privacy row.
     var nutritionAvailable = false
+    var servesBodyFields = false
 }
 
 /// The pages whose rows come from the Profile inventory.
@@ -138,8 +139,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
     static func sections(_ page: ProfilePage, _ f: ProfileRowFacts) -> [Section] {
         switch page {
         case .body:
-            // C1: Add sex, weight and goal here when Profile has those settings.
-            return [.init(.body, [.birthYear, .maxHR, .sleepBase])]
+            return [.init(.body, [.birthYear] + (f.servesBodyFields ? [.sex, .weight] : []) + [.maxHR, .sleepBase])]
         case .account:
             let account: [ProfileRow] = (f.showsEmail ? [.email] : []) + (f.hasTimezone ? [.timezone] : []) + [.signInMethods]
                 + (f.canChangePassword ? [.changePassword] : []) + [.logOutRow, .deleteAccount]
@@ -252,7 +252,7 @@ enum ProfileRows {
 
 /// Where a push row goes (`GroupedRow.push(route:)`; the stack builds its destination).
 enum ProfileRoute: Hashable, Sendable {
-    case body, account, display, training, privacyAndData, whatsNew
+    case body, weight, account, display, training, privacyAndData, whatsNew
     case devices, syncDetails, notifications, journal, bedtime, signInMethods, reportProblem, licences, nutritionPrivacy
     #if DEBUG
     case catalog, flags

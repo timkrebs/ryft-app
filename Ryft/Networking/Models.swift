@@ -1315,6 +1315,40 @@ enum InsightKind: Hashable {
 
 enum SleepBaseSource: String, Codable, Hashable { case `default`, learned, manual }
 
+enum Sex: String, Codable, CaseIterable, Hashable, Sendable {
+    case female, male, unspecified
+}
+
+enum UserGoal: RawRepresentable, Codable, Hashable, Sendable {
+    case health, endurance, strength, bodyComposition, performance, other(String)
+
+    init(rawValue: String) {
+        switch rawValue {
+        case "health": self = .health
+        case "endurance": self = .endurance
+        case "strength": self = .strength
+        case "body_composition": self = .bodyComposition
+        case "performance": self = .performance
+        default: self = .other(rawValue)
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .health: return "health"
+        case .endurance: return "endurance"
+        case .strength: return "strength"
+        case .bodyComposition: return "body_composition"
+        case .performance: return "performance"
+        case .other(let raw): return raw
+        }
+    }
+}
+
+enum WeightSource: String, Codable, Hashable, Sendable {
+    case manual, healthkit
+}
+
 struct User: Codable, Hashable {
     let id: UUID
     /// `""` until the sign-in provided a name (`user_metadata.full_name`).
@@ -1342,12 +1376,33 @@ struct User: Codable, Hashable {
     var sources: [UserSource] = []
     /// This account has no data and this phone synced another account recently.
     var accountHint: AccountHint? = nil
+    var goal: UserGoal? = nil
+    var sex: Sex? = nil
+    var weightKg: Double? = nil
+    var weightSource: WeightSource? = nil
+    var weightMeasuredAt: Date? = nil
+    // The presence of "goal", including an explicit null, is the server capability.
+    var servesBodyFields = false
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
+        case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
+        case goal, sex, weightKg, weightSource, weightMeasuredAt
+    }
 
     init(id: UUID, name: String, email: String? = nil, provider: String? = nil, tz: String, maxHr: Int,
          sleepBaseMin: Int, sleepBaseSource: SleepBaseSource = .default, sleepBaseLearnedMin: Int? = nil,
          sleepBaseLearnedAt: Date? = nil, notifications: NotificationPrefs = .allOn, betaAccess: Bool = true,
          consent: Consent? = nil, birthYear: Int? = nil, maxHrSource: MaxHRSource = .default,
-         sources: [UserSource] = [], accountHint: AccountHint? = nil) {
+         sources: [UserSource] = [], accountHint: AccountHint? = nil,
+         goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
+         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false) {
+        self.goal = goal
+        self.sex = sex
+        self.weightKg = weightKg
+        self.weightSource = weightSource
+        self.weightMeasuredAt = weightMeasuredAt
+        self.servesBodyFields = servesBodyFields
         self.betaAccess = betaAccess
         self.consent = consent
         self.birthYear = birthYear
@@ -1387,6 +1442,38 @@ struct User: Codable, Hashable {
         maxHrSource = (try? c.decodeIfPresent(MaxHRSource.self, forKey: .maxHrSource)) ?? .default
         sources = try c.decodeIfPresent([UserSource].self, forKey: .sources) ?? []
         accountHint = try? c.decodeIfPresent(AccountHint.self, forKey: .accountHint)
+        goal = try c.decodeIfPresent(UserGoal.self, forKey: .goal)
+        sex = try c.decodeIfPresent(Sex.self, forKey: .sex)
+        weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
+        weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
+        weightMeasuredAt = try c.decodeIfPresent(Date.self, forKey: .weightMeasuredAt)
+        servesBodyFields = c.contains(.goal)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encodeIfPresent(email, forKey: .email)
+        try c.encodeIfPresent(provider, forKey: .provider)
+        try c.encode(tz, forKey: .tz)
+        try c.encode(maxHr, forKey: .maxHr)
+        try c.encode(sleepBaseMin, forKey: .sleepBaseMin)
+        try c.encode(sleepBaseSource, forKey: .sleepBaseSource)
+        try c.encodeIfPresent(sleepBaseLearnedMin, forKey: .sleepBaseLearnedMin)
+        try c.encodeIfPresent(sleepBaseLearnedAt, forKey: .sleepBaseLearnedAt)
+        try c.encode(notifications, forKey: .notifications)
+        try c.encode(betaAccess, forKey: .betaAccess)
+        try c.encodeIfPresent(consent, forKey: .consent)
+        try c.encodeIfPresent(birthYear, forKey: .birthYear)
+        try c.encode(maxHrSource, forKey: .maxHrSource)
+        try c.encode(sources, forKey: .sources)
+        try c.encodeIfPresent(accountHint, forKey: .accountHint)
+        if servesBodyFields { try c.encode(goal, forKey: .goal) }
+        try c.encodeIfPresent(sex, forKey: .sex)
+        try c.encodeIfPresent(weightKg, forKey: .weightKg)
+        try c.encodeIfPresent(weightSource, forKey: .weightSource)
+        try c.encodeIfPresent(weightMeasuredAt, forKey: .weightMeasuredAt)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).
@@ -1462,6 +1549,64 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
     var birthYear: Int? = nil
     var sleepBaseMin: Int? = nil
     var sleepBaseManual: Bool? = nil
+    // nil leaves the key out; .some(nil) clears the value.
+    var goal: UserGoal?? = nil
+    var sex: Sex?? = nil
+    var weightKg: Double?? = nil
+
+    var carriesBodyDetails: Bool { sex != nil || weightKg != nil }
+    var setsBodyDetails: Bool { (sex ?? nil) != nil || (weightKg ?? nil) != nil }
+    var isEmpty: Bool {
+        tz == nil && maxHr == nil && maxHrManual == nil && birthYear == nil
+            && sleepBaseMin == nil && sleepBaseManual == nil && goal == nil && !carriesBodyDetails
+    }
+
+    init(tz: String? = nil, maxHr: Int? = nil, maxHrManual: Bool? = nil, birthYear: Int? = nil,
+         sleepBaseMin: Int? = nil, sleepBaseManual: Bool? = nil, goal: UserGoal?? = nil,
+         sex: Sex?? = nil, weightKg: Double?? = nil) {
+        self.tz = tz
+        self.maxHr = maxHr
+        self.maxHrManual = maxHrManual
+        self.birthYear = birthYear
+        self.sleepBaseMin = sleepBaseMin
+        self.sleepBaseManual = sleepBaseManual
+        self.goal = goal
+        self.sex = sex
+        self.weightKg = weightKg
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case tz, maxHr, maxHrManual, birthYear, sleepBaseMin, sleepBaseManual, goal, sex, weightKg
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tz = try c.decodeIfPresent(String.self, forKey: .tz)
+        maxHr = try c.decodeIfPresent(Int.self, forKey: .maxHr)
+        maxHrManual = try c.decodeIfPresent(Bool.self, forKey: .maxHrManual)
+        birthYear = try c.decodeIfPresent(Int.self, forKey: .birthYear)
+        sleepBaseMin = try c.decodeIfPresent(Int.self, forKey: .sleepBaseMin)
+        sleepBaseManual = try c.decodeIfPresent(Bool.self, forKey: .sleepBaseManual)
+        if c.contains(.goal) { goal = .some(try c.decodeIfPresent(UserGoal.self, forKey: .goal)) }
+        if c.contains(.sex) { sex = .some(try c.decodeIfPresent(Sex.self, forKey: .sex)) }
+        if c.contains(.weightKg) { weightKg = .some(try c.decodeIfPresent(Double.self, forKey: .weightKg)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(tz, forKey: .tz)
+        try c.encodeIfPresent(maxHr, forKey: .maxHr)
+        try c.encodeIfPresent(maxHrManual, forKey: .maxHrManual)
+        try c.encodeIfPresent(birthYear, forKey: .birthYear)
+        try c.encodeIfPresent(sleepBaseMin, forKey: .sleepBaseMin)
+        try c.encodeIfPresent(sleepBaseManual, forKey: .sleepBaseManual)
+        switch goal {
+        case nil, .some(.some(.other)): break
+        case .some(let value): try c.encode(value, forKey: .goal)
+        }
+        try c.encodeIfPresent(sex, forKey: .sex)
+        try c.encodeIfPresent(weightKg, forKey: .weightKg)
+    }
 }
 
 struct ConsentPost: Encodable {   // POST /v1/me/consent

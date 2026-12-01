@@ -632,7 +632,7 @@ struct RootView: View {
 
     /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
     private var onboardingSheetStep: OnboardingCoordinator.Step? {
-        guard !screens.recoveryCheckin.isPresentingSheet,
+        guard !onboarding.isPresentingBodyDetails, !screens.recoveryCheckin.isPresentingSheet,
               !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
         return onboarding.sheetStep
     }
@@ -891,6 +891,10 @@ enum DebugScreen: String {
     /// The usage analytics onboarding step (`AnalyticsOptInStepView`, an answer goes nowhere), and Profile → Privacy's
     /// switch.
     case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    /// Sex and weight (RFT-142): Today's once-per-account card and its sheet, Profile's Body and baselines with both set
+    /// and not set, and the weight's page.
+    case bodyDetailsCard = "body-details-card", bodyDetailsSheet = "body-details-sheet"
+    case profileBodySet = "profile-body-set", profileBodyUnset = "profile-body-unset", profileWeight = "profile-weight"
     case ageOK = "age-ok", agePreliminary = "age-preliminary", ageCheckIn = "age-checkin"
     case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
     case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
@@ -936,6 +940,12 @@ enum DebugScreen: String {
             DebugWelcomeParked()
         case .analyticsPrompt: AnalyticsStepPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
+        case .bodyDetailsCard: DarkPreview { BodyDetailsPromptCard(add: {}, dismiss: {}) }
+        case .bodyDetailsSheet:
+            BodyDetailsSheet(model: OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {})
+        case .profileBodySet: ProfilePreview.page(.bodyDetailsSet, route: .body)
+        case .profileBodyUnset: ProfilePreview.page(.bodyDetailsUnset, route: .body)
+        case .profileWeight: ProfilePreview.page(.bodyDetailsSet, route: .weight)
         case .ageOK: RyftAgePreview.screen(MockRyftAge.ok)
         case .agePreliminary: RyftAgePreview.screen(MockRyftAge.preliminary)
         case .ageCheckIn: RyftAgePreview.screen(MockRyftAge.checkInOnly)
