@@ -569,6 +569,7 @@ final class AppState {
         if let account = auth.accountID {
             env.activities.purge(notBelongingTo: account)
             env.activities.unpark(account: account)
+            (env.persistence as? TrainStore)?.unpark(account: account)
             JournalReminderStore.wipe(defaults: env.defaults, keeping: account)
         }
     }
@@ -577,11 +578,14 @@ final class AppState {
     /// account's activities, nights and chunks go, parked or not, purged by the incoming id (never
     /// `activities.account`, which is demo data's while it's on); the same account's parked rows come back; and
     /// nothing in flight or cached of the previous account survives (`forgetActivityState`). The journal reminder's
-    /// setting a session expiry parked goes the same way: only the incoming account's stays (review N-4).
+    /// setting a session expiry parked goes the same way: only the incoming account's stays (review N-4). Train's
+    /// unowned workouts it parked come back for the same account only, quarantined, to claim in Sync details (RFT-124);
+    /// another account's stay hidden and unsent.
     func accountWillChange(from old: String?, to new: String?, reason: AuthService.SignOutReason?) {
         if let new {
             env.activities.purge(notBelongingTo: new)
             env.activities.unpark(account: new)
+            (env.persistence as? TrainStore)?.unpark(account: new)
             JournalReminderStore.wipe(defaults: env.defaults, keeping: new)
         }
         forgetActivityState()

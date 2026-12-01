@@ -694,8 +694,8 @@ final class TrainLibrary {
         }
     }
 
-    /// The session list as Train last read it for the binding in use (cleared at the Demo data switch). Train's outbox
-    /// reads it too: a session the account's platform lists is the account's (`TrainSyncService.adoptLegacySessions`).
+    /// The session list as Train last read it for the binding in use (cleared at the Demo data switch). Never evidence of
+    /// whose an unowned local session is: an older build could put a demo workout's copy there (RFT-124, Codex round 2).
     nonisolated static let sessionsKey = "train.sessions"
     private static let historyPrefix = "train.history."
     private static func historyKey(_ id: UUID) -> String { historyPrefix + id.uuidString }
