@@ -528,6 +528,7 @@ enum DemoDataScenario: String {
 /// `RyftDataSource` backed by `MockData`.
 struct MockDataSource: RyftDataSource {
     static let shared = MockDataSource()
+    var ageAnswer = MockRyftAge.ok
 
     func me() async throws -> User { MockData.user }
 
@@ -604,6 +605,8 @@ struct MockDataSource: RyftDataSource {
     }
 
     func insights() async throws -> [Insight] { MockData.insights }
+
+    func age() async throws -> RyftAge { ageAnswer }
 
     func recompute(from: Date, to: Date) async throws {}
 

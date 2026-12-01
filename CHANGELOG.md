@@ -16,6 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- RYFT Age on Insights (behind `age.enabled`, adults only): an age in years next to the calendar age, its range and confidence, the years each habit is worth, up to three what-ifs, and the last 12 weeks.
 - Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
 - Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
 - Fitness (behind `app.structure_v2`): training load, cardio fitness and muscle freshness sections, shown once the platform serves them.

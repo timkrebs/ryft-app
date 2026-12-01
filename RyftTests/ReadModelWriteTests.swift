@@ -52,6 +52,7 @@ final class HeldDayAnswers: RyftDataSource {
         try await MockDataSource.shared.trends(metric: metric, range: range)
     }
     func insights() async throws -> [Insight] { try await MockDataSource.shared.insights() }
+    func age() async throws -> RyftAge { try await MockDataSource.shared.age() }
     func recompute(from: Date, to: Date) async throws {}
     func deleteMe() async throws -> AccountDeleted { try await MockDataSource.shared.deleteMe() }
 }

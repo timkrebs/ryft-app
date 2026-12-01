@@ -891,6 +891,10 @@ enum DebugScreen: String {
     /// The usage analytics onboarding step (`AnalyticsOptInStepView`, an answer goes nowhere), and Profile → Privacy's
     /// switch.
     case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    case ageOK = "age-ok", agePreliminary = "age-preliminary", ageCheckIn = "age-checkin"
+    case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
+    case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
+    case ageCards = "age-cards"
     #if targetEnvironment(simulator)
     case nutrition
     #endif
@@ -932,6 +936,15 @@ enum DebugScreen: String {
             DebugWelcomeParked()
         case .analyticsPrompt: AnalyticsStepPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
+        case .ageOK: RyftAgePreview.screen(MockRyftAge.ok)
+        case .agePreliminary: RyftAgePreview.screen(MockRyftAge.preliminary)
+        case .ageCheckIn: RyftAgePreview.screen(MockRyftAge.checkInOnly)
+        case .ageNoSexWeight: RyftAgePreview.screen(MockRyftAge.noSexOrWeight)
+        case .ageLimited: RyftAgePreview.screen(MockRyftAge.limitedHeartZones)
+        case .ageLockedData: RyftAgePreview.screen(MockRyftAge.lockedNotEnoughData)
+        case .ageLockedBirthYear: RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing)
+        case .ageCard: InsightsAgePreview()
+        case .ageCards: AgeCardStatesCapture()
         #if targetEnvironment(simulator)
         case .nutrition: NutritionSimulatorView()
         #endif

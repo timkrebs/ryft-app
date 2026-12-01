@@ -254,6 +254,8 @@ protocol RyftDataSource {
     func workout(id: UUID) async throws -> WorkoutDetail
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries
     func insights() async throws -> [Insight]
+    /// `GET /v1/age` (RYFT Age, D336, behind `age.enabled`). A `403` reports its gate like every other request.
+    func age() async throws -> RyftAge
     func recompute(from: Date, to: Date) async throws
     /// Erases the account (data, then the Supabase user).
     func deleteMe() async throws -> AccountDeleted
@@ -457,6 +459,13 @@ final class APIClient: RyftDataSource {
 
     func insights() async throws -> [Insight] {
         try await send("GET", path: "/v1/insights", body: Optional<Int>.none)
+    }
+
+    /// `GET /v1/age` (RYFT Age, D336). Its `403 consent_required` is the same gate as on every other route (the privacy
+    /// version in force names RYFT Age, and the gate is an exact match), so it is reported like any other. A `404`
+    /// without a `code` means the flag is off or the server is older: hide RYFT Age.
+    func age() async throws -> RyftAge {
+        try await send("GET", path: "/v1/age", body: Optional<Int>.none)
     }
 
     /// 202 Accepted; the body (if any) is ignored.

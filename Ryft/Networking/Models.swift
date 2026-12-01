@@ -166,6 +166,239 @@ enum CalibratingReason: String, Codable, CaseIterable, Sendable {
     case noRhr = "no_rhr"
 }
 
+// MARK: - RYFT Age (D333–D336; GET /v1/age, behind flags["age.enabled"]; not served yet)
+// API.md → `GET /v1/age`. The open sets are structs, not enums, so a value a later server adds still decodes (the app
+// ignores or hides it). `{"status":"unavailable"}` has no other key: every other field is read with a default.
+// The phone shows these numbers as given: it never adds, rounds or derives a year.
+
+/// `RyftAge.status`, `RyftAgeWeek.status`: OPEN. An unknown value shows no card; `unavailable` shows nothing at all.
+struct RyftAgeStatus: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    static let ok = RyftAgeStatus(rawValue: "ok")
+    static let preliminary = RyftAgeStatus(rawValue: "preliminary")
+    static let locked = RyftAgeStatus(rawValue: "locked")
+    /// `year(window.to) - birth_year < 19`: the body is `{"status":"unavailable"}` and nothing else.
+    static let unavailable = RyftAgeStatus(rawValue: "unavailable")
+}
+
+/// `RyftAgeLocked.reason`: closed on the server in v1, OPEN for the app.
+struct RyftAgeLockedReason: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    /// The card asks for the birth year; `progress` is nil.
+    static let birthYearMissing = RyftAgeLockedReason(rawValue: "birth_year_missing")
+    /// `progress` says how far.
+    static let notEnoughData = RyftAgeLockedReason(rawValue: "not_enough_data")
+}
+
+/// `RyftAgeComponent.input`, `RyftAgeOption.input`: OPEN (a later model may add an input; ignore one you do not know).
+struct RyftAgeInput: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    static let restingHr = RyftAgeInput(rawValue: "resting_hr")
+    static let steps = RyftAgeInput(rawValue: "steps")
+    static let sleepDuration = RyftAgeInput(rawValue: "sleep_duration")
+    static let heartZoneMinutes = RyftAgeInput(rawValue: "heart_zone_minutes")
+    static let vo2max = RyftAgeInput(rawValue: "vo2max")
+    static let sleepRegularity = RyftAgeInput(rawValue: "sleep_regularity")
+    /// The fixed order of `RyftAge.components`.
+    static let all: [RyftAgeInput] = [.restingHr, .steps, .sleepDuration, .heartZoneMinutes, .vo2max, .sleepRegularity]
+}
+
+/// `RyftAgeComponent.source`: OPEN; nil exactly when the input is missing; never a device name.
+struct RyftAgeSource: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    static let appleHealth = RyftAgeSource(rawValue: "apple_health")
+    static let checkIn = RyftAgeSource(rawValue: "check_in")
+    static let both = RyftAgeSource(rawValue: "both")
+}
+
+/// `RyftAgeComponent.needs[]`: closed on the server in v1, OPEN for the app (ignore one you do not know).
+struct RyftAgeNeed: RawRepresentable, Codable, Hashable, Sendable {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    init(from decoder: Decoder) throws { rawValue = try decoder.singleValueContainer().decode(String.self) }
+    func encode(to encoder: Encoder) throws { var c = encoder.singleValueContainer(); try c.encode(rawValue) }
+    /// `vo2max`: `sex` `female` or `male` (`PATCH /v1/me`).
+    static let sex = RyftAgeNeed(rawValue: "sex")
+    /// `vo2max`.
+    static let weight = RyftAgeNeed(rawValue: "weight")
+    /// `vo2max`: no plausible reading in the 91 days.
+    static let vo2maxReading = RyftAgeNeed(rawValue: "vo2max_reading")
+    /// `vo2max`: cannot arise from a published privacy text.
+    static let consent = RyftAgeNeed(rawValue: "consent")
+    /// `resting_hr`: fewer than 4 counted days with a resting heart rate.
+    static let watchRestingHr = RyftAgeNeed(rawValue: "watch_resting_hr")
+    /// `sleep_duration`, `sleep_regularity`: the nights are mostly from the morning check-in.
+    static let watchSleep = RyftAgeNeed(rawValue: "watch_sleep")
+    /// `sleep_regularity`: fewer than 7 counted nights.
+    static let moreNights = RyftAgeNeed(rawValue: "more_nights")
+    /// `heart_zone_minutes`: fewer than 4 counted days carry the value.
+    static let moreDays = RyftAgeNeed(rawValue: "more_days")
+    /// `heart_zone_minutes`: `limited` or `missing`, little heart rate outside the main night.
+    static let daytimeHeartRate = RyftAgeNeed(rawValue: "daytime_heart_rate")
+}
+
+/// `RyftAge.confidence`. Closed; nil while locked; said in words, never as a percent.
+enum RyftAgeConfidence: String, Codable, Hashable, Sendable { case high, medium, low }
+/// `RyftAgeComponent.state`. Closed; `limited` only for `heart_zone_minutes`.
+enum RyftAgeState: String, Codable, Hashable, Sendable { case ok, limited, missing }
+/// `RyftAgeComponent.quality`. Closed; `missing` exactly when `state` is `missing`.
+enum RyftAgeQuality: String, Codable, Hashable, Sendable { case measured, estimated, missing }
+
+/// The 90 % range of the age: `low` <= `age` <= `high`, one decimal, each at least 18.0.
+struct RyftAgeInterval: Codable, Hashable, Sendable {
+    let low: Double
+    let high: Double
+    /// 90.
+    let level: Int
+}
+
+/// The days the age rests on; `to` is yesterday, never today.
+struct RyftAgeWindow: Codable, Hashable, Sendable {
+    let from: String   // YYYY-MM-DD
+    let to: String
+    /// 91.
+    let days: Int
+    /// 13.
+    let weeks: Int
+    /// Blocks with at least 2 complete days: `ok` needs 5, `preliminary` 2 to 4.
+    let validWeeks: Int
+    /// The complete days that lie in valid weeks.
+    let countedDays: Int
+}
+
+/// `RyftAgeLocked.progress`: "1 of 2 weeks" and "4 more weeks to a full age" come from these three.
+struct RyftAgeProgress: Codable, Hashable, Sendable {
+    let validWeeks: Int
+    /// 2.
+    let weeksForPreliminary: Int
+    /// 5.
+    let weeksForFull: Int
+}
+
+/// `RyftAge.locked`, non-nil only while `status` is `locked`.
+struct RyftAgeLocked: Codable, Hashable, Sendable {
+    let reason: RyftAgeLockedReason
+    /// nil for `birth_year_missing`.
+    let progress: RyftAgeProgress?
+}
+
+/// `RyftAge.components` (always six, in the order of `RyftAgeInput.all`) and `RyftAgeWeek.components`.
+struct RyftAgeComponent: Codable, Hashable, Sendable {
+    let input: RyftAgeInput
+    /// nil exactly when `quality` is `missing`. Steps, minutes and minutes a week arrive as whole numbers (`9000`).
+    let value: Double?
+    /// Open: `bpm`, `steps_per_day`, `min`, `min_per_week`, `ml_kg_min`. Always present, also when `value` is nil.
+    let unit: String
+    /// Tenths; positive older, negative younger; the six add up exactly to `RyftAge.delta`; 0 when missing.
+    let years: Double
+    let state: RyftAgeState
+    let quality: RyftAgeQuality
+    /// nil exactly when `quality` is `missing`.
+    let source: RyftAgeSource?
+    let needs: [RyftAgeNeed]
+    /// `vo2max` only (ml/kg/min): omitted on every other input and when `value` is nil.
+    var expected: Double? = nil
+}
+
+/// `RyftAge.options`: the static what-if, at most 3, best first. Never for `resting_hr`, `vo2max` or `sleep_regularity`.
+struct RyftAgeOption: Codable, Hashable, Sendable {
+    /// `steps`, `sleep_duration` or `heart_zone_minutes`.
+    let input: RyftAgeInput
+    let current: Double
+    let target: Double
+    let unit: String
+    /// One decimal, at least 0.1, positive = younger.
+    let yearsGained: Double
+    /// The age it gives: `age - yearsGained`, not below 18.0.
+    let age: Double
+}
+
+/// `RyftAge.history`: a stored closed week; the account's own export (GDPR Art. 15 and 20), every stored value but the digest.
+struct RyftAgeWeek: Codable, Hashable, Sendable {
+    /// The Sunday the 91 days end on.
+    let weekEnd: String
+    let windowFrom: String
+    /// `ok` or `preliminary`; a locked week is never stored.
+    let status: RyftAgeStatus
+    let age: Double
+    let chronologicalAge: Int
+    let delta: Double
+    /// Always present in v1; the table allows nil.
+    let interval: RyftAgeInterval?
+    let confidence: RyftAgeConfidence
+    let validWeeks: Int
+    let floorApplied: Bool
+    let components: [RyftAgeComponent]
+    let modelVersion: String
+    let computedAt: Date
+}
+
+/// `GET /v1/age`.
+struct RyftAge: Codable, Hashable, Sendable {
+    let status: RyftAgeStatus
+    /// One decimal, at least 18.0; nil while locked.
+    var age: Double? = nil
+    /// `year(window.to) - birth_year`, at least 19 when present; nil while locked.
+    var chronologicalAge: Int? = nil
+    /// Positive older, negative younger than `chronologicalAge`; the components add up to it.
+    var delta: Double? = nil
+    var interval: RyftAgeInterval? = nil
+    /// nil while locked.
+    var confidence: RyftAgeConfidence? = nil
+    /// nil while preliminary or with fewer than 3 of the 4 newest weeks valid; negative = the recent weeks are younger.
+    var trend: Double? = nil
+    /// nil for `birth_year_missing`.
+    var window: RyftAgeWindow? = nil
+    /// `age` is 18.0 although `chronologicalAge + delta` is lower: no what-if then.
+    var floorApplied: Bool = false
+    var locked: RyftAgeLocked? = nil
+    /// Six when `ok` or `preliminary`, else `[]`.
+    var components: [RyftAgeComponent] = []
+    var options: [RyftAgeOption] = []
+    /// Newest first, at most 52; absent only for `unavailable`; `[]` for `birth_year_missing`.
+    var history: [RyftAgeWeek] = []
+    var modelVersion: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case status, age, chronologicalAge, delta, interval, confidence, trend, window, floorApplied, locked,
+             components, options, history, modelVersion
+    }
+}
+
+// In an extension, so the memberwise initializer stays (previews and tests build a RyftAge by hand).
+extension RyftAge {
+    /// `{"status":"unavailable"}` has no other key, so every other field is read with a default.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        status = try c.decode(RyftAgeStatus.self, forKey: .status)
+        age = try c.decodeIfPresent(Double.self, forKey: .age)
+        chronologicalAge = try c.decodeIfPresent(Int.self, forKey: .chronologicalAge)
+        delta = try c.decodeIfPresent(Double.self, forKey: .delta)
+        interval = try c.decodeIfPresent(RyftAgeInterval.self, forKey: .interval)
+        confidence = try c.decodeIfPresent(RyftAgeConfidence.self, forKey: .confidence)
+        trend = try c.decodeIfPresent(Double.self, forKey: .trend)
+        window = try c.decodeIfPresent(RyftAgeWindow.self, forKey: .window)
+        floorApplied = try c.decodeIfPresent(Bool.self, forKey: .floorApplied) ?? false
+        locked = try c.decodeIfPresent(RyftAgeLocked.self, forKey: .locked)
+        components = try c.decodeIfPresent([RyftAgeComponent].self, forKey: .components) ?? []
+        options = try c.decodeIfPresent([RyftAgeOption].self, forKey: .options) ?? []
+        history = try c.decodeIfPresent([RyftAgeWeek].self, forKey: .history) ?? []
+        modelVersion = try c.decodeIfPresent(String.self, forKey: .modelVersion)
+    }
+}
+
 // MARK: - Fitness (D304; not served yet)
 // The Fitness tab's fields (API.md → `GET /v1/days` → Fitness fields, `DayDetail.muscles`). Absent from today's
 // server, so all optional. `TrainingLoad` is not `NutritionTrainingLoad` (`CoachingBriefing.training_load`).

@@ -1,4 +1,33 @@
-# Status — 2026-11-27
+# Status — 2026-12-01
+
+## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
+
+**Done**
+- The RYFT Age entry on Insights and the RYFT Age screen, behind `age.enabled`:
+  - the age next to the calendar age, its range, and confidence as a word with `ConfidenceLine`;
+  - the 28-day sentence;
+  - one row per input;
+  - up to three what-ifs;
+  - the last 12 weeks;
+  - "How this is calculated".
+- Also: models and fixtures for every `GET /v1/age` example, previews, `-RyftScreen age-*` captures, and tests.
+- Codex round 1:
+  - `GET /v1/age` reports its `403` like every other request. The version in force (2026-12-01, platform #294)
+    names RYFT Age, so a `consent_required` there closes the upload gate.
+  - A withdrawal (confirmed or on its way), a new consent, a changed confirmed birth year or another account clears
+    the answer and drops one still out (`RyftAgeViewModel.Basis`).
+  - Answers with a number outside the contract's range show nothing (`RyftAgeBounds`). The formatters use checked
+    conversions.
+  - The export carries `ryft_age.history`, and the withdrawal confirmation says that RYFT Age history and heart-zone
+    minutes are deleted (English and German).
+- Verified on the simulator only.
+
+**Open: must be done before RYFT Age is on for anyone**
+- The heart-zone minutes per day that a withdrawal strips are not in the export: `DailyScore` doesn't decode them.
+  The api-contract-keeper has to mirror the day key from API.md first.
+- `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age. The app can't tell which version
+  does; see `docs/API_REQUESTS.md`.
+- Device: the screen with the user's own data once the flag and the consent are on for his account.
 
 ## 2026-11-30 · Train ops carry their session's owner (RFT-124)
 

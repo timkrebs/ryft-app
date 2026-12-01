@@ -114,7 +114,7 @@ struct ProfileView: View {
             }
             Button("Delete account instead", role: .destructive) { prompts.deleteConfirmation = AccountBinding(env) }
         } message: {
-            Text("RYFT stops syncing and scoring your health data. Nothing is deleted: your scores stay readable, and you can export your data or delete your account at any time.")
+            Text(ProfileViewModel.withdrawalConsequences)
         }
         // Cancel keeps the demo running: nothing is called. Confirm works out again what goes (`endDemo`).
         .confirmationDialog(Text("Turn off Demo data?",
