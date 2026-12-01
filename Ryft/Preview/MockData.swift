@@ -605,6 +605,8 @@ struct MockDataSource: RyftDataSource {
 
     func insights() async throws -> [Insight] { MockData.insights }
 
+    func age() async throws -> RyftAge { MockRyftAge.ok }
+
     func recompute(from: Date, to: Date) async throws {}
 
     func deleteMe() async throws -> AccountDeleted { AccountDeleted(status: "deleted", authUserDeleted: true) }

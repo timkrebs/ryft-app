@@ -1,0 +1,59 @@
+{ "status": "ok", "age": 32.7, "chronological_age": 35, "delta": -2.3,
+  "interval": { "low": 31.6, "high": 34.3, "level": 90 }, "confidence": "medium", "trend": -0.2,
+  "window": { "from": "2026-09-04", "to": "2026-12-03", "days": 91, "weeks": 13, "valid_weeks": 5, "counted_days": 32 },
+  "floor_applied": false, "locked": null,
+  "components": [
+    { "input": "resting_hr", "value": 57.0, "unit": "bpm", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+    { "input": "steps", "value": 7500, "unit": "steps_per_day", "years": 0.3, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+    { "input": "sleep_duration", "value": 480, "unit": "min", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+    { "input": "heart_zone_minutes", "value": 250, "unit": "min_per_week", "years": -1.9, "state": "limited", "quality": "measured", "source": "apple_health", "needs": ["daytime_heart_rate"] },
+    { "input": "vo2max", "value": 38.0, "unit": "ml_kg_min", "years": -0.8, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [], "expected": 35.8 },
+    { "input": "sleep_regularity", "value": 33.0, "unit": "min", "years": 0.1, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] }
+  ],
+  "options": [
+    { "input": "steps", "current": 7500, "target": 8200, "unit": "steps_per_day", "years_gained": 0.4, "age": 32.3 },
+    { "input": "heart_zone_minutes", "current": 250, "target": 290, "unit": "min_per_week", "years_gained": 0.1, "age": 32.6 }
+  ],
+  "history": [
+    { "week_end": "2026-11-29", "window_from": "2026-08-31", "status": "ok", "age": 32.9, "chronological_age": 35, "delta": -2.1,
+      "interval": { "low": 31.8, "high": 34.6, "level": 90 }, "confidence": "medium", "valid_weeks": 5, "floor_applied": false,
+      "components": [
+        { "input": "resting_hr", "value": 57.2, "unit": "bpm", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "steps", "value": 7400, "unit": "steps_per_day", "years": 0.4, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "sleep_duration", "value": 478, "unit": "min", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "heart_zone_minutes", "value": 245, "unit": "min_per_week", "years": -1.9, "state": "limited", "quality": "measured", "source": "apple_health", "needs": ["daytime_heart_rate"] },
+        { "input": "vo2max", "value": 38.0, "unit": "ml_kg_min", "years": -0.8, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [], "expected": 35.8 },
+        { "input": "sleep_regularity", "value": 34.0, "unit": "min", "years": 0.2, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] }
+      ], "model_version": "2026.11.3", "computed_at": "2026-11-30T06:20:41Z" },
+    { "week_end": "2026-11-22", "window_from": "2026-08-24", "status": "preliminary", "age": 33.3, "chronological_age": 35, "delta": -1.7,
+      "interval": { "low": 32.0, "high": 35.4, "level": 90 }, "confidence": "low", "valid_weeks": 4, "floor_applied": false,
+      "components": [
+        { "input": "resting_hr", "value": 57.5, "unit": "bpm", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "steps", "value": 7300, "unit": "steps_per_day", "years": 0.4, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "sleep_duration", "value": 475, "unit": "min", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "heart_zone_minutes", "value": 225, "unit": "min_per_week", "years": -1.6, "state": "limited", "quality": "measured", "source": "apple_health", "needs": ["daytime_heart_rate"] },
+        { "input": "vo2max", "value": 38.0, "unit": "ml_kg_min", "years": -0.8, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [], "expected": 35.8 },
+        { "input": "sleep_regularity", "value": 36.0, "unit": "min", "years": 0.3, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] }
+      ], "model_version": "2026.11.3", "computed_at": "2026-11-23T06:59:12Z" },
+    { "week_end": "2026-11-15", "window_from": "2026-08-17", "status": "preliminary", "age": 33.9, "chronological_age": 35, "delta": -1.1,
+      "interval": { "low": 32.3, "high": 36.4, "level": 90 }, "confidence": "low", "valid_weeks": 3, "floor_applied": false,
+      "components": [
+        { "input": "resting_hr", "value": 57.8, "unit": "bpm", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "steps", "value": 7200, "unit": "steps_per_day", "years": 0.5, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "sleep_duration", "value": 470, "unit": "min", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "heart_zone_minutes", "value": 210, "unit": "min_per_week", "years": -1.4, "state": "limited", "quality": "measured", "source": "apple_health", "needs": ["daytime_heart_rate"] },
+        { "input": "vo2max", "value": 37.5, "unit": "ml_kg_min", "years": -0.6, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [], "expected": 35.8 },
+        { "input": "sleep_regularity", "value": 38.0, "unit": "min", "years": 0.4, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] }
+      ], "model_version": "2026.11.3", "computed_at": "2026-11-16T07:08:37Z" },
+    { "week_end": "2026-11-08", "window_from": "2026-08-10", "status": "preliminary", "age": 34.3, "chronological_age": 35, "delta": -0.7,
+      "interval": { "low": 32.3, "high": 37.4, "level": 90 }, "confidence": "low", "valid_weeks": 2, "floor_applied": false,
+      "components": [
+        { "input": "resting_hr", "value": 58.0, "unit": "bpm", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "steps", "value": 7000, "unit": "steps_per_day", "years": 0.6, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "sleep_duration", "value": 470, "unit": "min", "years": 0.0, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] },
+        { "input": "heart_zone_minutes", "value": 200, "unit": "min_per_week", "years": -1.2, "state": "limited", "quality": "measured", "source": "apple_health", "needs": ["daytime_heart_rate"] },
+        { "input": "vo2max", "value": 37.5, "unit": "ml_kg_min", "years": -0.6, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [], "expected": 35.8 },
+        { "input": "sleep_regularity", "value": 41.0, "unit": "min", "years": 0.5, "state": "ok", "quality": "measured", "source": "apple_health", "needs": [] }
+      ], "model_version": "2026.11.3", "computed_at": "2026-11-09T06:52:03Z" }
+  ],
+  "model_version": "2026.11.3" }
