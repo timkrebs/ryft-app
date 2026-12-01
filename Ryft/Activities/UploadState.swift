@@ -78,10 +78,11 @@ extension UploadAttempt {
     /// Made by `ownerUnknown`: nothing was sent, so Details has no request ID to show.
     var isOwnerUnknown: Bool { code == Self.ownerUnknownCode && status == nil && requestID == nil }
 
-    /// Train's own, not the platform's: recovery (O1b, an adoption, a claim) queued a workout again that uses a custom
-    /// exercise its owner's platform isn't known to have, or has archived (`TrainSyncService.exerciseNeeds`). Recovery
+    /// Train's own, not the platform's: recovery on its own (O1b, the demo list's adoption) queued a workout again that uses
+    /// a custom exercise its owner's platform isn't known to have, or has archived (`TrainSyncService.exerciseNeeds`). It
     /// re-creates one only when known missing: `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), so it
-    /// could bring back one the user archived or edited elsewhere. Stored on the session (`LocalSession.lastAttemptData`,
+    /// could bring back one the user archived or edited elsewhere. A claim ("Send to my account") never holds: the user
+    /// asked, and its `POST`s go ahead, as Retry's do. Stored on the session (`LocalSession.lastAttemptData`,
     /// in the save that queued it); a refusal (`isRefusal`), so its `PUT` and completion wait. Cleared when that account's
     /// exercise list, read this launch, has the exercise unarchived or lacks it (its `POST` is queued then), or by Retry
     /// (which may queue the `POST`: the user asked). An edit keeps it. No status and no request ID: no request was made.

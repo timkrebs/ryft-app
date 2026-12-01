@@ -510,8 +510,11 @@ struct TrainOutboxSchemaUpgradeTests {
         try context.save()
     }
 
-    private func makeOutbox(on store: TrainStore, to source: SideTrainSource) -> TrainSyncService {
-        let outbox = TrainSyncService(store: store, remote: { source }, owner: { Self.account }, debounce: .seconds(3_600),
+    private func makeOutbox(on store: TrainStore, to source: SideTrainSource,
+                            owner: String? = nil) -> TrainSyncService {
+        // Read here, not as the default: a default argument is evaluated outside the main actor.
+        let owner = owner ?? Self.account
+        let outbox = TrainSyncService(store: store, remote: { source }, owner: { owner }, debounce: .seconds(3_600),
                                       monitorsNetwork: false, defaults: UserDefaults.isolated())
         outbox.gate = { _ in nil }
         return outbox
@@ -555,11 +558,26 @@ struct TrainOutboxSchemaUpgradeTests {
         }
     }
 
-    /// Finding 2: an older build's queue (only the completion, or PUT and completion, tagged unbound or demo's) for a
-    /// workout whose last set changed after the platform's copy. Adopted for the account (its session list, read this
-    /// launch, has it), a PUT of the local sets goes before the completion, and the local sets stay.
-    @Test(arguments: [false, true], [nil, TrainSyncService.demoOwner] as [String?])
-    func anOlderBuildsCompletionGoesBehindAPutOfTheNewerLocalSets(_ withPut: Bool, _ tag: String?) async throws {
+    /// How an older build's workout finds its owner now (RFT-124, Codex round 2): the user's "Send to my account" for the
+    /// account (an account's session list is no evidence any more), or the demo list for demo.
+    enum Recovery: CaseIterable {
+        case claim, demoList
+    }
+
+    /// What the older build queued: only the completion, or PUT and completion, tagged unbound or demo's.
+    struct OlderQueue: Sendable {
+        let withPut: Bool
+        let tag: String?
+    }
+
+    /// Finding 2: an older build's queue for a workout whose last set changed after the platform's copy. Claimed for the
+    /// account, or adopted by demo from its list, a PUT of the local sets goes before the completion, and the local sets
+    /// stay.
+    @Test(arguments: Recovery.allCases, [OlderQueue(withPut: false, tag: nil), OlderQueue(withPut: true, tag: nil),
+                                         OlderQueue(withPut: false, tag: TrainSyncService.demoOwner),
+                                         OlderQueue(withPut: true, tag: TrainSyncService.demoOwner)])
+    func anOlderBuildsCompletionGoesBehindAPutOfTheNewerLocalSets(_ recovery: Recovery, _ queued: OlderQueue) async throws {
+        let withPut = queued.withPut, tag = queued.tag
         let folder = try storeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
         let url = folder.appendingPathComponent("Train.store")
@@ -579,14 +597,25 @@ struct TrainOutboxSchemaUpgradeTests {
         older.exercises[0].sets[0].updatedAt = Self.finishedAt.addingTimeInterval(-600)
         _ = try await platform.putSession(older)
 
-        let outbox = makeOutbox(on: store, to: platform)
-        store.saveDocument([session.summary], key: TrainLibrary.sessionsKey)
-        await outbox.flush()
+        let owner = recovery == .claim ? Self.account : TrainSyncService.demoOwner
+        let outbox = makeOutbox(on: store, to: platform, owner: owner)
+        switch recovery {
+        case .claim:
+            // Quarantined until the user claims it: nothing goes before.
+            await outbox.flush()
+            #expect(platform.order == [.put] && session.owner == nil)
+            #expect(await eventually { outbox.quarantinedCount == 1 })
+            await outbox.claimUnownedSessions()
+        case .demoList:
+            // On the demo list (as `sessionStarting` lists one with demo's binding): adopted by the next pass.
+            #expect(outbox.sessionStarting(id) == TrainSyncService.demoOwner && outbox.demoSessionIDs.contains(id))
+            await outbox.flush()
+        }
 
         #expect(platform.order == [.put, .put, .complete])
         #expect(platform.putDocuments.last?.exercises.flatMap(\.sets).compactMap(\.reps) == [8])
         #expect(session.allSets.compactMap(\.reps) == [8])
-        #expect(session.owner == Self.account && !session.pendingCompletion && store.pendingOps().isEmpty)
+        #expect(session.owner == owner && !session.pendingCompletion && store.pendingOps().isEmpty)
     }
 
     /// Finding 2: the claim (as every recovery) deletes the older build's ops and queues the new ones in one save: a kill

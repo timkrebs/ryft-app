@@ -9,8 +9,8 @@
   2. Every recovery (O1b, adoption, claim) and Retry goes through `requeue`: every PUT/complete of the session of any
      binding (not one in flight) is deleted, then a PUT of the current document and its completion are queued, in ONE
      save (`TrainStore.rewriteQueue`). A surviving older-build completion never goes without the current PUT ahead.
-  3. Recovery (O1b, adoption, claim) re-creates a custom exercise for an account only when it's known missing
-     (`POST /v1/exercises` upserts and un-archives, T12; no create-if-absent call). Evidence: that binding's
+  3. Automatic recovery (O1b, the demo list's adoption) re-creates a custom exercise for an account only when it's
+     known missing (`POST /v1/exercises` upserts and un-archives, T12; no create-if-absent call). Evidence: that binding's
      `GET /v1/exercises` answer this launch (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner),
      which lists archived exercises too (round 2, B1). Listed unarchived: no POST. Absent from the list: its POST is
      queued ahead of the workout, in the same save. No list read yet, or listed archived: the workout is queued but held
@@ -18,7 +18,8 @@
      `.failed`), counted in Sync details → Workouts (`exerciseHeldCount`; en/de copy: RYFT hasn't confirmed yet that
      the custom exercise is in the library, and the workout waits on this iPhone). A later list that has it unarchived,
      or lacks it (POST queued ahead), releases it; Retry clears it and may queue the POST (the user asked); an edit keeps
-     it. Demo's in-memory platform starts over each launch, so demo recovery still queues the POST; Demo data off and
+     it. What the user asks for never holds: "Send to my account" (`claimUnownedSessions`) queues the POSTs of the
+     custom exercises the account's list doesn't show unarchived ahead of the claimed workouts, as Retry does. Demo's in-memory platform starts over each launch, so demo recovery still queues the POST; Demo data off and
      the demo discard drop the demo's list.
   4. Server-directed waits: a 429 (its backoff) or any `Retry-After` holds the whole binding (`serverHolds`, persisted in
      `defaults` under `train.serverHolds` as binding id → [set at, until], capped at 24 h). Within a launch the hold

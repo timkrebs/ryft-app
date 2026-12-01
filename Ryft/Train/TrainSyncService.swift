@@ -18,10 +18,11 @@
 //   recovery   ──▶ O1b (a finished workout with no op left), an adoption, a claim: only for a known owner (O1b never
 //                  takes an ownerless one: that's `legacy`'s). The session's PUTs and completions of any binding go and a
 //                  PUT of the session as it is now, then its completion, are queued, all in one save (a completion never
-//                  without that PUT ahead). A custom exercise is re-created for an account only when its exercise list,
-//                  read this launch (it lists archived ones too), lacks it: POST upserts and un-archives (T12). With no
-//                  list read, or archived there, the workout is held (`exerciseUnconfirmed`) until a list read settles it,
-//                  or Retry. The demo's in-memory platform still gets its POSTs
+//                  without that PUT ahead). On its own (O1b, the demo list) a custom exercise is re-created for an
+//                  account only when its exercise list, read this launch (it lists archived ones too), lacks it: POST
+//                  upserts and un-archives (T12). With no list read, or archived there, the workout is held
+//                  (`exerciseUnconfirmed`) until a list read settles it, or Retry. What the user asks for (a claim, Retry)
+//                  queues those POSTs ahead. The demo's in-memory platform still gets its POSTs
 //   hold       ──▶ a session's PUT and complete wait while a replace can be undone (`hold`/`release`)
 //   exercise   ──▶ outbox `exercise`, ahead of every op ──▶ POST /v1/exercises (by id: a resend updates it); no gate;
 //                  a session that uses it waits while it's queued or refused (O1, ADR 0022 §7)
@@ -485,38 +486,41 @@ final class TrainSyncService {
         // Chosen before any is adopted: an adoption deletes ops this queue holds.
         let queue = store.pendingOps()
         let unowned = legacySessions(in: queue).filter { isQuarantined($0, in: queue) }
-        if !unowned.isEmpty { adopt(unowned.map { ($0, account) }) }
+        // The user asked, as with Retry: the custom exercises the account's list doesn't show unarchived go ahead.
+        if !unowned.isEmpty { adopt(unowned.map { ($0, account) }, userAsked: true) }
         refreshCount()
         await flush()
     }
 
     /// Older build's sessions adopted, each by its owner: written on it, and queued afresh for it (`recover`), all in one
-    /// save. Logs the count per side, never ids.
-    private func adopt(_ adopted: [(session: LocalSession, owner: String)]) {
+    /// save. `userAsked`: a claim, not the demo list. Logs the count per side, never ids.
+    private func adopt(_ adopted: [(session: LocalSession, owner: String)], userAsked: Bool = false) {
         for (s, owner) in adopted { s.owner = owner }
-        recover(adopted)
+        recover(adopted, userAsked: userAsked)
         let demo = adopted.filter { $0.owner == Self.demoOwner }.count
         TrainStore.log.notice("Train: earlier build's sessions adopted: \(demo, privacy: .public) demo, \(adopted.count - demo, privacy: .public) account")
     }
 
-    /// Recovery (O1b, an adoption, a claim): each session queued afresh for its owner (`requeue`), in one save. Its custom
-    /// exercises are re-created for an account only when known missing there (`exerciseNeeds`): `POST /v1/exercises`
-    /// upserts by id and un-archives (API_REQUESTS T12), and there's no create-if-absent call, so a `POST` could bring back
-    /// one the user archived or edited elsewhere. One that isn't known either way, or is archived there, holds the session
-    /// (`UploadAttempt.exerciseUnconfirmed`) until a list read settles it, or Retry. The demo's platform is in memory and
-    /// starts over with every launch and every demo, so what it may lack is queued for it, ahead, as before (Codex round 1
-    /// on #164, findings 3 and B1).
+    /// Recovery (O1b, an adoption, a claim): each session queued afresh for its owner (`requeue`), in one save. On its own
+    /// (O1b, the demo list) its custom exercises are re-created for an account only when known missing there
+    /// (`exerciseNeeds`): `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), and there's no
+    /// create-if-absent call, so a `POST` could bring back one the user archived or edited elsewhere. One that isn't known
+    /// either way, or is archived there, holds the session (`UploadAttempt.exerciseUnconfirmed`) until a list read settles
+    /// it, or Retry. `userAsked` (a claim, "Send to my account"): the user asked, as with Retry, so those go ahead too and
+    /// nothing is held. The demo's platform is in memory and starts over with every launch and every demo, so what it may
+    /// lack is queued for it, ahead, as before (Codex rounds 1 and 2 on #164, findings 3 and B1).
     @discardableResult
-    private func recover(_ recovered: [(session: LocalSession, owner: String)]) -> Bool {
+    private func recover(_ recovered: [(session: LocalSession, owner: String)], userAsked: Bool = false) -> Bool {
         let queue = store.pendingOps()
         var posts: [TrainStore.QueuedOp] = []
         for (s, owner) in recovered {
             let needs = exerciseNeeds(of: s, for: owner, in: queue)
-            let post = owner == Self.demoOwner ? needs.post + needs.hold : needs.post
+            let postsAll = userAsked || owner == Self.demoOwner
+            let post = postsAll ? needs.post + needs.hold : needs.post
             for id in post where !posts.contains(where: { $0.subject == id && $0.account == owner }) {
                 posts.append(TrainStore.QueuedOp(kind: .exercise, subject: id, account: owner))
             }
-            if owner != Self.demoOwner, !needs.hold.isEmpty, s.lastAttempt?.isRefusal != true {
+            if !postsAll, !needs.hold.isEmpty, s.lastAttempt?.isRefusal != true {
                 s.lastAttempt = .exerciseUnconfirmed(at: clock.now())
             }
         }
