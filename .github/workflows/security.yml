@@ -1,5 +1,5 @@
 # Secret scanning on every PR (cheap, Linux) and CodeQL for Swift weekly on main.
-# The repo is public, so macOS minutes for CodeQL are free (docs/RELEASING.md → Cost).
+# CodeQL runs on the self-hosted MacBook (docs/CI.md → Runners); its `if` keeps pull requests (and so forks) off it.
 name: Security
 
 on:
@@ -38,8 +38,9 @@ jobs:
 
   codeql:
     name: CodeQL (Swift)
+    # Schedule and manual runs only: no pull_request (fork) event ever reaches the self-hosted Mac.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: xcode-27
+    runs-on: [self-hosted, macOS, ARM64, ryft-mac]
     timeout-minutes: 60
     permissions:
       contents: read
@@ -56,15 +57,36 @@ jobs:
       - name: Resolve packages (untraced)
         run: |
           xcodebuild -resolvePackageDependencies -scheme Ryft \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages
+            -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: swift
           build-mode: manual
+      # Diagnosis for the macro failure on xcode-27 (run 46434004108: "swift-plugin-server could not be loaded: Bad CPU
+      # type"). The Swift bundle is codeql-bundle-swift-osx64; if its tracer runs the build as x86_64 under Rosetta,
+      # every arm64-only helper fails (sandbox-exec before #159, now the plugin server behind #Preview, @Observable,
+      # @Entry, @Model, #Predicate). This step runs under the tracer and prints what the build will see.
+      - name: Traced host (diagnosis)
+        continue-on-error: true
+        run: |
+          echo "uname -m (traced): $(uname -m); translated: $(sysctl -n sysctl.proc_translated 2>/dev/null || echo n/a)"
+          [ -e /Library/Apple/usr/share/rosetta/rosetta ] && echo "Rosetta: installed" || echo "Rosetta: missing"
+          for b in "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server" \
+                   "$DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend" \
+                   "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib" \
+                   "$DEVELOPER_DIR/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib" \
+                   "$(command -v xcodebuild)"; do
+            echo "$(basename "$b"): $(lipo -archs "$b" 2>&1)"
+          done
       - name: Build
         run: |
           xcodebuild build -scheme Ryft -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            -derivedDataPath build/codeql/DerivedData -clonedSourcePackagesDirPath build/codeql/SourcePackages \
             -disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES \
             CODE_SIGNING_ALLOWED=NO
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - name: Clean up
+        # The Mac keeps its workspace between jobs (ios.yml shares it): drop this job's traced build, several GB.
+        # The CodeQL database lives under $RUNNER_TEMP, which the runner empties after the job.
+        if: always()
+        run: rm -rf build/codeql
