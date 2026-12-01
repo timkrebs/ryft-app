@@ -209,6 +209,7 @@ jobs:
           unset XCODE_XCCONFIG_FILE
           xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -parallel-testing-worker-count 3 \
             -resultBundlePath build/Unit.xcresult
       - name: Unit test failures
         if: failure() && env.RUN == 'true' && env.FULL != 'true'
