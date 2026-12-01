@@ -26,6 +26,7 @@ extension TrainSyncTests {
         let outbox = TrainSyncService(store: store, remote: { [api] in api }, owner: owner ?? { TrainSyncTests.account },
                                       debounce: .seconds(3_600), monitorsNetwork: false, clock: clock)
         outbox.gate = { _ in nil }
+        outbox.random = { $0.lowerBound }
         return outbox
     }
 
@@ -332,10 +333,10 @@ extension TrainSyncTests {
         #expect(outbox.state(of: a.id) == .failed(attempt))
     }
 
-    /// A transient failure is still no refusal: a `500` keeps the queue as it is, records nothing, and the next trigger
-    /// sends it.
+    /// A `500` keeps the op with no persisted refusal. The timer sends it again.
     @Test func aServerErrorStaysRetryable() async throws {
-        let outbox = makeOutbox()
+        let clock = TestClock()
+        let outbox = makeOutbox(clock: clock)
         let a = session("A")
         outbox.sessionChanged(a)
         TrainStubURLProtocol.script([refusal(500, "req-500")])
@@ -346,6 +347,11 @@ extension TrainSyncTests {
         TrainStubURLProtocol.reset()
         TrainStubURLProtocol.script([.echo])
         await outbox.flush()
+        #expect(sent.isEmpty)
+        let due = clock.now().addingTimeInterval(30)
+        #expect(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(31))
+        #expect(await eventually { outbox.pendingCount == 0 && !outbox.isFlushing })
         #expect(sent == ["PUT \(path(a.id))"] && outbox.pendingCount == 0)
     }
 
@@ -393,7 +399,9 @@ extension TrainSyncTests {
         #expect(store.pendingOps().isEmpty && s.lastAttempt == nil)
     }
 
-    /// The state while nothing is refused: offline, then queued; `confirmed` once nothing waits.
+    /// The state while nothing is refused: queued; after a transport failure with no monitor saying the path is down,
+    /// retrying at the timer (RFT-127 S2; path down reads offline: `aTransportFailureWithThePathDownArmsNoTimer`);
+    /// `confirmed` once nothing waits.
     @Test func theStateFollowsTheQueue() async throws {
         let outbox = makeOutbox()
         let a = session("A")
@@ -402,7 +410,8 @@ extension TrainSyncTests {
         #expect(outbox.state(of: a.id) == .pending(.queued))
         TrainStubURLProtocol.script([.offline])
         await outbox.flush()
-        #expect(outbox.state(of: a.id) == .pending(.offline))
+        let due = try #require(outbox.retryAt)
+        #expect(outbox.state(of: a.id) == .pending(.retrying(at: due)))
         TrainStubURLProtocol.script([.echo])
         await outbox.flush()
         #expect(outbox.state(of: a.id) == .confirmed)
@@ -413,11 +422,13 @@ extension TrainSyncTests {
 
     /// ADR 0022 §1: no refusal, a hold. Any `403` (a gate this build doesn't know, a proxy), a `404` on `PUT` (a route or
     /// server problem), `408` (transient, API.md → Errors), app-too-old (`426`), `501` (not there yet): the op stays,
-    /// nothing is recorded, and the next trigger sends it.
+    /// no refusal is saved, and the timer sends it again.
     @Test(arguments: [#"{"error":"forbidden","request_id":"req-403"}"#, #"{"error":"x","code":"region_closed"}"#, "404", "408",
                       "426", "501"])
     func holdsKeepTheQueue(_ answer: String) async throws {
-        let outbox = makeOutbox()
+        let clock = TestClock()
+        let outbox = makeOutbox(clock: clock)
+        let due = clock.now().addingTimeInterval(30)
         let a = session("A")
         outbox.sessionChanged(a)
         let reply: TrainStubURLProtocol.Reply = if let status = Int(answer) {
@@ -429,18 +440,24 @@ extension TrainSyncTests {
         await outbox.flush()
         #expect(a.lastAttempt == nil && !a.uploaded)
         #expect(store.pendingOps().map(\.kind) == [.put])
-        #expect(outbox.state(of: a.id) == .pending(.queued))
+        #expect(outbox.state(of: a.id) == .pending(.retrying(at: due)))
 
         TrainStubURLProtocol.reset()
         TrainStubURLProtocol.script([.echo])
         await outbox.flush()
+        #expect(sent.isEmpty)
+        #expect(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(31))
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
         #expect(sent == ["PUT \(path(a.id))"] && outbox.pendingCount == 0 && a.uploaded)
     }
 
     /// ADR 0022 §1 for a custom exercise: a `403`, a `404` on `POST /v1/exercises`, `426`, `501` hold its op too.
     @Test(arguments: [403, 404, 426, 501])
     func anExerciseHeldIsNoRefusal(_ status: Int) async throws {
-        let outbox = makeOutbox()
+        let clock = TestClock()
+        let outbox = makeOutbox(clock: clock)
+        let due = clock.now().addingTimeInterval(30)
         let e = customExercise()
         TrainStubURLProtocol.script([refusal(status, "req-\(status)")])
         outbox.queueExercise(e)
@@ -451,6 +468,10 @@ extension TrainSyncTests {
         TrainStubURLProtocol.reset()
         TrainStubURLProtocol.script([try saved(e, name: "Landmine press")])
         await outbox.flush()
+        #expect(sent.isEmpty)
+        #expect(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(31))
+        #expect(await eventually { outbox.pendingCount == 0 && !outbox.isFlushing })
         #expect(sent == ["POST /v1/exercises"] && store.pendingOps().isEmpty)
     }
 
@@ -911,7 +932,8 @@ extension TrainSyncTests {
     /// op stays and the session that uses it waits, but an unrelated session's `PUT` and a discard's `DELETE` behind it
     /// still go. No network is different: then nothing goes until the next trigger.
     @Test func aHeldExerciseDoesNotHoldUnrelatedOps() async throws {
-        let outbox = makeOutbox()
+        let clock = TestClock()
+        let outbox = makeOutbox(clock: clock)
         let c = session("C")
         outbox.sessionChanged(c)
         TrainStubURLProtocol.script([.echo])
@@ -942,11 +964,16 @@ extension TrainSyncTests {
         let op = try #require(store.pendingOps().first)
         #expect(op.lastAttempt == nil && b.uploaded && !s.uploaded)
 
+        TrainStubURLProtocol.reset()
+        await outbox.flush()
+        #expect(sent.isEmpty)
         let d = session("D")
         outbox.sessionChanged(d)
-        TrainStubURLProtocol.reset()
         TrainStubURLProtocol.script([.offline, .echo, .echo])
-        await outbox.flush()
+        let due = clock.now().addingTimeInterval(30)
+        #expect(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(31))
+        #expect(await eventually { !outbox.isOnline && !outbox.isFlushing })
         #expect(sent == ["POST /v1/exercises"])
         #expect(store.pendingOps().map(\.sessionId) == [e.id, s.id, d.id])
     }

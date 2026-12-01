@@ -114,12 +114,8 @@ enum MockData {
                 return linked
             }
             var detail = DayDetail(score: night.score, sleep: night.sleep, strain: strain, workouts: workouts)
+            // Load and cardio come with the night's score (`makeNights`); the muscles are the detail's only.
             if day == nights.last?.score.day || day == DayFormat.string(from: DayFormat.shift(lastDay, days: -1)) {
-                detail.score.trainingLoad = MockData.fitnessLoad
-                detail.score.vo2max = 47.5
-                detail.score.vo2maxDelta7D = 0.4
-                detail.score.hrrBpm = 33.5
-                detail.score.activeMin = 74
                 detail.muscles = MockData.fitnessMuscles(on: date)
             }
             return detail
@@ -338,7 +334,7 @@ enum MockData {
             // A night of the board's week scored without a need: no performance either.
             let hasNeed = week.map { BoardWeek.asleepShare[$0] != nil } ?? true
             let debtShown = isToday ? BoardWeek.debtToday : offset == 1 ? BoardWeek.debtYesterday : Int(debt.rounded())
-            let score = DailyScore(
+            var score = DailyScore(
                 day: day, readiness: readiness, state: state, recovery: recovery, strain: strain,
                 steps: steps, activeKcal: kcal,
                 sleepPerformance: hasNeed ? performance : nil, sleepNeedMin: hasNeed ? need : nil, sleepActualMin: asleep,
@@ -350,6 +346,16 @@ enum MockData {
                 sleepNeedBaseMin: hasNeed ? sleepBase : nil, sleepNeedStrainMin: hasNeed ? needStrain : nil,
                 sleepNeedDebtMin: hasNeed ? needDebt : nil, sleepNeedNapMin: hasNeed ? needNap : nil, napMin: nap,
                 sleepQuality: quality, sleepConsistency: consistency)
+            // Fitness (load, cardio) on the score itself, as `GET /v1/days` sends it: the range refresh and the detail
+            // carry the same values, so whichever is the newest score (`Repository.newestScore`) shows all sections.
+            // Set on the detail alone, a range refresh after it dropped them (#172, `testFitnessSectionsInDemo`).
+            if offset <= 1 {
+                score.trainingLoad = fitnessLoad
+                score.vo2max = 47.5
+                score.vo2maxDelta7D = 0.4
+                score.hrrBpm = 33.5
+                score.activeMin = 74
+            }
             let sleep = SleepDetail(start: start, end: end, totalMin: asleep, inBedMin: inBed,
                                     efficiency: efficiency,
                                     stages: stages, quality: quality,

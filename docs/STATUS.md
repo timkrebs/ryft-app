@@ -1,5 +1,12 @@
 # Status — 2026-12-01
 
+## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook
+
+- `ios.yml`: PR jobs run on Avrea (`avrea-macos-27-8-vcpu`); pushes to `main`, the nightly and manual runs stay on the
+  Mac (`gh workflow run ios.yml --ref <branch> -f runner=mac|avrea`). TestFlight and CodeQL unchanged on the Mac. Avrea's
+  Xcode Compilation Cache is off (`XCODE_XCCONFIG_FILE` unset; the build fails if it shows up). Forks still refused.
+  Details: `docs/CI.md` → Runners. Verified by this PR's own run on Avrea (see the PR).
+
 ## 2026-11-30 · Sex and weight (RFT-142 PR 1)
 
 - Done: sex and weight in About you, Profile → You → Body and baselines, and a once-per-account card on Today; shown
@@ -49,6 +56,75 @@
   does; see `docs/API_REQUESTS.md`.
 - Device: the screen with the user's own data once the flag and the consent are on for his account.
 
+## 2026-12-01 · #164 on main after #163's merge, and the parking date of a second expiry (Codex r9 on #163)
+
+- **Done:** `origin/main` (#163 squashed, #166, #167) merged into #164. Where they differed, #163's final rules on
+  ownership, parking and `readScope` won: every outbox lookup is `storedSession` (never a parked row), and #164's own
+  fetches (`requeueOrphans`, the exercise-held sessions) skip parked rows too: only `unpark` queues those. Adoption has
+  one path, #164's `adopt` → `recover` → `requeue` (one save through `TrainStore.rewriteQueue`, which covers #163's
+  round-4 one-save rule); #163's inline single-session `adopt` went. #164's evidence rule for custom exercises and its
+  back-off are on top.
+- **Done (Codex r9 on #163):** a second session expiry of the same account over a refused (owed) wipe dates the
+  workouts it parks for the first time from itself, not from the first expiry: `WipeLedger.begin` writes its date on
+  the entry (`Wipe.expiredAt`, in the ledger file, so a retry after a kill dates them the same), and `TrainStore.wipe`
+  stamps `Wipe.workoutsParkedAt`. Rows parked already keep theirs. Test:
+  `TrainResidualRiskTests.aSecondExpiryOverARefusedWipeParksAtItsOwnDate`.
+- **Done (Codex against main, privacy):** Sync details' "held for a custom exercise" count (`exerciseHeldCount`) counts
+  only the binding in use's workouts that the store's `readScope` admits. Before, demo or a signed-out user over a
+  refused wipe saw the former account's count. The count is kept with the owner and scope it was made for and reads 0
+  as soon as either changes, so no frame before the refresh shows the old one (Codex's narrow round). Test:
+  `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
+- **Done (Codex against main, high 2, confirmed against API.md):** `GET /v1/exercises` lists archived exercises only
+  with `include_archived=true`, and a `POST` of an existing id un-archives it and replaces its fields. The app now
+  asks with `include_archived=true` (`APIClient.exercises`); the library caches only the unarchived ones, as before, so
+  its list doesn't change. In the outbox's evidence (`exerciseNeeds`, the one choke point for recovery, a claim and
+  Retry) an exercise the list has, archived or not, is there: never re-posted, and the workout goes naming it. So an
+  archived exercise no longer holds a workout, and nothing waits for O2's Retry any more. Tests:
+  `TrainSyncTests.anArchivedCustomExerciseIsThereAndNeverPostedAgain` (fails with archived read as absent),
+  `aListWithOneArchivedAndOneMissingPostsOnlyTheMissingOne`, `APIClientStatusTests.theExerciseListAsksForArchivedOnes`.
+- **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
+  same early deletion; not Train, left for the owner.
+- **Open, Codex highs left for the owner (data loss, not fixed here):** (1) a refused explicit sign-out, the same
+  account back, then an expiry: the ledger keeps the sign-out's reason, so a kill before parking lets `StoreReset`
+  erase the newer unsent workouts. (3) A completion the server committed but never acknowledged: recovery's `PUT`
+  reopens it, which the server refuses (422), so later local edits stay unsynced. And the medium: the HTTP client
+  retries 429/503 itself, so a long `Retry-After` can be cut short.
+
+## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
+
+- **Done:** #163 (RFT-124) merged in; the merged `drain`, `enqueuePut`, `retry`, `refreshCount` keep both rule sets.
+  1. O1b (`requeueOrphans`) only requeues a session whose owner is known (`owner(of:)`: on record, or the demo list) and
+     is the binding in use, for that owner. An ownerless one is #163's legacy path (adopted on evidence, else
+     quarantined); `uploadedTo` no longer filters anything.
+  2. Every recovery (O1b, adoption, claim) and Retry goes through `requeue`: every PUT/complete of the session of any
+     binding (not one in flight) is deleted, then a PUT of the current document and its completion are queued, in ONE
+     save (`TrainStore.rewriteQueue`). A surviving older-build completion never goes without the current PUT ahead.
+  3. Automatic recovery (O1b, the demo list's adoption) re-creates a custom exercise for an account only when it's
+     known missing (`POST /v1/exercises` upserts and un-archives, T12; no create-if-absent call). Evidence: that binding's
+     `GET /v1/exercises` answer this launch (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner),
+     which lists archived exercises too (round 2, B1). Listed unarchived: no POST. Absent from the list: its POST is
+     queued ahead of the workout, in the same save. No list read yet, or listed archived: the workout is queued but held
+     with a stored local refusal `UploadAttempt.exerciseUnconfirmed` (`local.exercise_unconfirmed`, `state(of:)` →
+     `.failed`), counted in Sync details → Workouts (`exerciseHeldCount`; en/de copy: RYFT hasn't confirmed yet that
+     the custom exercise is in the library, and the workout waits on this iPhone). A later list that has it unarchived,
+     or lacks it (POST queued ahead), releases it; Retry clears it and may queue the POST (the user asked); an edit keeps
+     it. What the user asks for never holds: "Send to my account" (`claimUnownedSessions`) queues the POSTs of the
+     custom exercises the account's list doesn't show unarchived ahead of the claimed workouts, as Retry does. Demo's in-memory platform starts over each launch, so demo recovery still queues the POST; Demo data off and
+     the demo discard drop the demo's list.
+  4. Server-directed waits: a 429 (its backoff) or any `Retry-After` holds the whole binding (`serverHolds`, persisted in
+     `defaults` under `train.serverHolds` as binding id → [set at, until], capped at 24 h). Within a launch the hold
+     runs on `AppClock.uptime()`, so setting the clock back doesn't stretch it (round 2, S1); at launch a hold set in the
+     future or with more than 24 h left is dropped. Edits and Retry don't clear it; a new instance on the same defaults
+     honours what's left. An account change drops the bindings that ended; Demo data off and the demo discard drop
+     demo's.
+  5. A transport failure with the path up (or no monitor) arms a replay on the app clock at `RetrySchedule`'s pace
+     (30 s, 2 min, 10 min, 1 h cap), and the session reads "retrying" meanwhile, not offline (round 2, S2); any answer
+     clears it. With the path down nothing is armed: NWPathMonitor starts the replay when it's back.
+- **Open:** Train's Retry isn't wired in the UI yet, so a workout held for an exercise its account's list shows archived
+  waits until O2 brings "Couldn't sync" + Retry (or a "Send anyway"); Sync details names it. The platform has no
+  create-if-absent for exercises: one would let recovery settle the archived case without the user (API_REQUESTS, not
+  filed here). Device check: none beyond #163's (no HealthKit here).
+
 ## 2026-11-30 · Train ops carry their session's owner (RFT-124)
 
 - **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),
@@ -63,7 +139,8 @@
   in `demoModeChanged` / `discardDemoSessions` on the demo list alone. Otherwise it's **quarantined**: sent through no
   binding (signed out included), its ops kept (Demo data off no longer batch-drops demo-tagged ops of such a session),
   `state(of:)` is `.failed(.ownerUnknown)`, `quarantinedCount` drives a warning and "Send to my account"
-  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry claims one the same way. A
+  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry doesn't claim one (only that
+  confirmed action does). A
   completion's answer is merged with the local sets (`SessionMerge`); a newer local set queues a PUT. A custom exercise
   made in a workout's add or replace sheet is queued for the workout's owner (`queueExercise(_:forSession:)`).
 - **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a
@@ -2160,12 +2237,9 @@ contract points are in `docs/API_REQUESTS.md`.
 
 - **A refused workout still reads "Will sync"** (ADR 0022): it's kept, with its request ID in Console, but Train
   shows "Couldn't sync" with Retry and Details only with O2's UI (wave 4 of `docs/work/2026-11-19-offline-first/`).
-- **Workouts an earlier build dropped aren't sent again yet.** Their ops are gone and the session still reads "Will
-  sync"; the same goes for one an older build installed over this one drops. O1b queues them again at launch.
+  A workout whose upload has failed after three holds also reads "Will sync" until O2's UI.
 - **A custom exercise name over 80 characters** turns the add-exercise sheet's Save grey, with no hint why (nothing
   is saved or queued). The hint comes with O2's UI.
-- **Train's outbox has no backoff for a hold** (a `403`, a `404` on `PUT` or `POST`, `426`, `5xx`): the queue goes
-  again at the next trigger (reconnect, app active, an edit). O3 adds per-op backoff.
 - iOS 17 only: after "try the demo, then sign in", the account's first new rows aren't saved until a relaunch (only
   the newest SwiftData container of a schema takes inserts on iOS 17.0; T0.6). Measured fine on 18.0, 26.0 and 27.2;
   17.1–17.6 unmeasured. A consent withdrawal still holds (kept outside SwiftData). On 17.0 an account's workout

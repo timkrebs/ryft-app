@@ -22,9 +22,18 @@ final class TrainWriterRig {
     private init() {
         let api: APIClient = rig.api
         // A long debounce: the tests flush by hand, so a sleeping debounce never adds a request of its own.
+        // The rig's clock: a held op backs off on it (O3), and the tests move it past the first step.
         service = TrainSyncService(store: store, remote: { api }, owner: { "acct-a" }, debounce: .seconds(3_600),
-                                   monitorsNetwork: false)
+                                   monitorsNetwork: false, clock: rig.clock)
         service.gate = { _ in nil }
+        service.random = { $0.lowerBound }
+    }
+
+    /// The held op's first retry (30 s, O3) comes due: its timer sends it.
+    func passTheFirstRetry() async {
+        let due = rig.clock.now().addingTimeInterval(30)
+        #expect(await eventually { self.rig.clock.pendingDeadlines.contains(due) })
+        rig.clock.advance(by: .seconds(31))
     }
 
     /// With a token in hand and 61 s on the clock, so a refusal may start a renewal (`refusalSpacing`).
@@ -79,11 +88,11 @@ struct AppAttestWriterTests {
         // A hold, not a refusal (ADR 0022 §1): nothing is recorded on the session for Retry.
         #expect(a.lastAttempt == nil)
 
-        // The platform accepts it later (App Attest served and the token fine): the same op goes.
+        // The platform accepts it later (App Attest served and the token fine): the same op goes, at its retry (O3).
         t.echo(a.id)
-        await t.service.flush()
-        #expect(t.service.pendingCount == 0 && t.store.pendingOps().isEmpty)
-        #expect(a.uploaded)
+        await t.passTheFirstRetry()
+        #expect(await eventually { t.service.pendingCount == 0 && !t.service.isFlushing })
+        #expect(t.store.pendingOps().isEmpty && a.uploaded)
     }
 
     @Test func aTrainPutRefusedWhereNoRenewalMayStartStaysToo() async throws {
@@ -110,8 +119,9 @@ struct AppAttestWriterTests {
         #expect(t.rig.server.appTokens(t.complete(a.id)) == ["tok-1", "tok-2"])
 
         t.rig.server.route(t.complete(a.id)) { _, _ in .json(200, String(decoding: (try? Fixture.data("train_session_completed")) ?? Data(), as: UTF8.self)) }
-        await t.service.flush()
-        #expect(t.service.pendingCount == 0 && !a.pendingCompletion)
+        await t.passTheFirstRetry()
+        #expect(await eventually { t.service.pendingCount == 0 && !t.service.isFlushing })
+        #expect(!a.pendingCompletion)
     }
 
     @Test func aSyncPageRefusedForAttestationCommitsNoAnchorAndIsNoGate() async throws {

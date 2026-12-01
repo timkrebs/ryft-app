@@ -285,6 +285,37 @@ final class TrainStore {
         save()
     }
 
+    /// One op for `rewriteQueue`.
+    struct QueuedOp: Equatable {
+        let kind: PendingTrainOp.Kind
+        /// `PendingTrainOp.sessionId`: the session's id, or the custom exercise's.
+        let subject: UUID
+        var bodyweightKg: Double?
+        let account: String?
+    }
+
+    /// One change to the outbox, saved once (Codex round 1 on #164, finding 2): `old` go, `ahead` are queued ahead of every
+    /// op (in their order), `behind` at the end. New seqs follow the queue as it was, so none reuses a deleted op's. A kill
+    /// before the save leaves the file as it was, old ops included; a save the store refuses leaves the whole change
+    /// pending in the context, as every refused save does. False then.
+    @discardableResult
+    func rewriteQueue(dropping old: [PendingTrainOp], ahead: [QueuedOp] = [], behind: [QueuedOp] = []) -> Bool {
+        let queue = pendingOps()
+        var first = queue.first?.seq ?? 1, last = queue.last?.seq ?? 0
+        for op in old { context.delete(op) }
+        for op in ahead.reversed() {
+            first -= 1
+            context.insert(PendingTrainOp(seq: first, kind: op.kind, sessionId: op.subject, bodyweightKg: op.bodyweightKg,
+                                          account: op.account))
+        }
+        for op in behind {
+            last += 1
+            context.insert(PendingTrainOp(seq: last, kind: op.kind, sessionId: op.subject, bodyweightKg: op.bodyweightKg,
+                                          account: op.account))
+        }
+        return save()
+    }
+
     func dequeue(_ op: PendingTrainOp) {
         context.delete(op)
         save()
@@ -308,10 +339,12 @@ final class TrainStore {
         wipe(parkingActivitiesOf: nil, at: Date())
     }
 
-    /// One owed wipe, the only way an account's wipe reaches the store: what it parks, dated from its first attempt.
+    /// One owed wipe, the only way an account's wipe reaches the store: what it parks, dated from its first attempt; a
+    /// workout from the latest expiry the wipe carries (`Wipe.workoutsParkedAt`, Codex round 9).
     @discardableResult
     func wipe(_ wipe: AuthService.Wipe) -> Bool {
-        self.wipe(parkingActivitiesOf: wipe.parking, workoutsOf: wipe.trainParking, at: wipe.since)
+        self.wipe(parkingActivitiesOf: wipe.parking, workoutsOf: wipe.trainParking, at: wipe.since,
+                  parkingWorkoutsAt: wipe.workoutsParkedAt)
     }
 
     /// Activities and workouts parked for the same account (tests, and every caller before `Wipe.trainParking`).
@@ -354,13 +387,17 @@ final class TrainStore {
     /// straight to the file, so a kill between it and an unsaved mark lost the only sign the workout was unsent. When the
     /// marks (or the marker that keeps `StoreReset` off parked rows) can't be written, nothing is deleted and the wipe
     /// reports false.
+    ///
+    /// `parkingWorkoutsAt`: the date a workout parked here for the first time carries (`now` when nil); one parked
+    /// already keeps its own, so the 30 days never restart.
     @discardableResult
     func wipe(parkingActivitiesOf account: String?, workoutsOf trainAccount: String?, at now: Date,
-              demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
+              parkingWorkoutsAt: Date? = nil, demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
         epoch.advance()
         // Codex round 5: sessions, outbox and custom exercises are read before anything changes. A read that fails
         // changes nothing and the wipe stays owed: without them nothing says what's parked, and a guess deletes it.
-        guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions, at: now) else { return false }
+        guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions,
+                                            at: parkingWorkoutsAt ?? now) else { return false }
         guard markParked(kept) else { return false }
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [

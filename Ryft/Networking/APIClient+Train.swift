@@ -44,8 +44,11 @@ enum TrainSource {
 extension APIClient: TrainDataSource {
     private static func idPath(_ id: UUID) -> String { id.uuidString.lowercased() }
 
+    /// Archived exercises included (`include_archived=true`, API.md): the outbox needs them as evidence that a custom
+    /// exercise is on the platform (a `POST` of an archived one's id un-archives it). The library hides them itself
+    /// (`TrainLibrary.refresh`, `TrainStore.exercises`).
     func exercises() async throws -> [Exercise] {
-        try await send("GET", path: "/v1/exercises", body: Optional<Int>.none)
+        try await send("GET", path: "/v1/exercises?include_archived=true", body: Optional<Int>.none)
     }
 
     func createExercise(_ e: Exercise) async throws -> Exercise {
