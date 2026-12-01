@@ -892,6 +892,7 @@ enum DebugScreen: String {
     case ageOK = "age-ok", agePreliminary = "age-preliminary", ageCheckIn = "age-checkin"
     case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
     case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
+    case ageCards = "age-cards"
     #if targetEnvironment(simulator)
     case nutrition
     #endif
@@ -941,6 +942,7 @@ enum DebugScreen: String {
         case .ageLockedData: RyftAgePreview.screen(MockRyftAge.lockedNotEnoughData)
         case .ageLockedBirthYear: RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing)
         case .ageCard: InsightsAgePreview()
+        case .ageCards: AgeCardStatesCapture()
         #if targetEnvironment(simulator)
         case .nutrition: NutritionSimulatorView()
         #endif

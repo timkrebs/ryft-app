@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// The Insights card's states, stacked (`-RyftScreen age-cards`): on Insights the card sits under the insight cards.
+struct AgeCardStatesCapture: View {
+    private let ages = [MockRyftAge.ok, MockRyftAge.checkInOnly, MockRyftAge.preliminary,
+                        MockRyftAge.lockedNotEnoughData, MockRyftAge.lockedBirthYearMissing]
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                ForEach(ages.indices, id: \.self) { index in
+                    AgeEntryCard(presentation: RyftAgePreview.presentation(ages[index]))
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 16)
+        }
+        .background(Theme.background)
+    }
+}
+
 @MainActor
 enum RyftAgePreview {
     static func presentation(_ age: RyftAge, stale: Bool = false) -> RyftAgePresentation {
