@@ -112,8 +112,9 @@ struct RyftApp: App {
                                     await repository.compact()
                                     // A background-only run reaches an owed wipe here.
                                     await env.auth.finishOwedWipe(train: train, bedtime: bedtime)
-                                    // Rows a session expiry parked more than 30 days ago.
+                                    // Rows and workouts a session expiry parked more than 30 days ago.
                                     env.activities.deleteExpiredParked()
+                                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                                 })
         // HealthKit wakes the app for deliveries, possibly in a background launch where the
         // scene's tasks don't run: the observers exist before launch finishes. Only for an
@@ -307,8 +308,9 @@ struct RyftApp: App {
                     // Usage analytics from the cached config (its sink starts only if the user opted in), after an
                     // owed wipe has forgotten the last account's answer.
                     env.analytics.reevaluate()
-                    // Activities a session expiry parked more than 30 days ago go (design.md §8.4).
+                    // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
+                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                     // The tracker catalog: decoded off the main actor, its cached download re-validated.
                     await env.catalogStore.load()
                     await screens.featureFlags?.run()

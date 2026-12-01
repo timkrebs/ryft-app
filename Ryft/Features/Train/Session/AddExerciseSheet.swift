@@ -31,6 +31,9 @@ struct AddExerciseSheet: View {
     /// Replace mode; a pick goes to `onReplace` with the plan toggle's value.
     var replacing: ReplaceContext?
     var onReplace: ((Exercise, _ alsoChangePlan: Bool) -> Void)?
+    /// The workout it adds to or replaces in: a custom exercise made here goes to that workout's owner's platform, not the
+    /// binding's (RFT-124). Nil outside a workout (the plan builder, the import).
+    var sessionID: UUID?
     let onPick: (Exercise) -> Void
 
     @Environment(TrainLibrary.self) private var library
@@ -119,7 +122,7 @@ struct AddExerciseSheet: View {
                 }
                 .presentedRoot()
             } else {
-                CustomExerciseForm(name: query) { e in
+                CustomExerciseForm(name: query, sessionID: sessionID) { e in
                     pick(e)
                 }
                 .presentedRoot()
@@ -321,6 +324,8 @@ struct CustomExerciseForm: View {
     let onSave: (Exercise) -> Void
     /// The import's mode: the draft goes back and nothing is saved now (it's created when Import is tapped, ui.md 7.3).
     private var onDraft: ((CustomExerciseDraft) -> Void)?
+    /// The workout it's made for (`TrainLibrary.createExercise(_:forSession:)`); nil outside one.
+    private var sessionID: UUID?
 
     @Environment(TrainLibrary.self) private var library
     @Environment(\.dismiss) private var dismiss
@@ -330,6 +335,9 @@ struct CustomExerciseForm: View {
     /// handled after the tap and before that task starts: it then creates nothing. A reference, so the task sees the write
     /// made after it was started.
     @State private var closing = FormClosing()
+    /// Outside a workout (the plan builder): whose the exercise is, captured when the form opens. A save after the
+    /// binding moved (an expiry, a sign-in, the Demo data switch) makes nothing (RFT-124, Codex round 6).
+    @State private var openedAs: TrainSyncService.Binding?
     @FocusState private var nameFocused: Bool
 
     private static let muscles = Muscle.allCases.sorted { $0.title < $1.title }
@@ -340,8 +348,9 @@ struct CustomExerciseForm: View {
              comment: "Under a custom exercise's name while it is too long; Add stays off. 1: the limit, 80.")
     }
 
-    init(name: String, onSave: @escaping (Exercise) -> Void) {
+    init(name: String, sessionID: UUID? = nil, onSave: @escaping (Exercise) -> Void) {
         _draft = State(initialValue: CustomExerciseDraft(name: name))
+        self.sessionID = sessionID
         self.onSave = onSave
     }
 
@@ -400,6 +409,9 @@ struct CustomExerciseForm: View {
                 .toggleStyle(.ryft)
             }
         }
+        .onAppear {
+            if sessionID == nil, onDraft == nil, openedAs == nil { openedAs = library.exerciseBinding }
+        }
         .onDisappear { closing.closed = true }
     }
 
@@ -414,8 +426,11 @@ struct CustomExerciseForm: View {
         saving = true
         let e = draft.exercise
         // Saved on this phone and its `POST` queued (#126): nothing waits for the network, so nothing can close the form
-        // meanwhile. Nil only for a name the platform would refuse, which `canSave` already keeps out: stay open, add nothing.
-        guard let saved = await library.createExercise(e) else {
+        // meanwhile. Nil for a name the platform would refuse, which `canSave` already keeps out, or for a workout an
+        // expiry parked or removed meanwhile (nothing was saved): stay open, add nothing.
+        // Outside a workout the binding captured at open goes too; a form that never appeared has none, and makes nothing.
+        guard sessionID != nil || openedAs != nil,
+              let saved = await library.createExercise(e, forSession: sessionID, openedAs: openedAs) else {
             saving = false
             return
         }
@@ -431,9 +446,10 @@ struct CustomExerciseForm: View {
 }
 
 extension AddExerciseSheet {
-    /// Replace mode: "Replace <name>", Similar first, the split note and the plan toggle.
-    init(replacing context: ReplaceContext, onReplace: @escaping (Exercise, _ alsoChangePlan: Bool) -> Void) {
-        self.init(replacing: context, onReplace: onReplace, onPick: { _ in })
+    /// Replace mode: "Replace <name>", Similar first, the split note and the plan toggle. `sessionID`: the workout.
+    init(replacing context: ReplaceContext, sessionID: UUID? = nil,
+         onReplace: @escaping (Exercise, _ alsoChangePlan: Bool) -> Void) {
+        self.init(replacing: context, onReplace: onReplace, sessionID: sessionID, onPick: { _ in })
     }
 }
 

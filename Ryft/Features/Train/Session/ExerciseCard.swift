@@ -48,7 +48,7 @@ struct ExerciseCard: View {
             Text("Its sets in this workout are deleted.")
         }
         .sheet(isPresented: $showsReplace) {
-            AddExerciseSheet(replacing: controller.replaceContext(for: exercise)) { picked, alsoChangePlan in
+            AddExerciseSheet(replacing: controller.replaceContext(for: exercise), sessionID: controller.id) { picked, alsoChangePlan in
                 let ex = exercise, window = SessionController.undoWindow(voiceOver: voiceOver, switchControl: switchControl)
                 Task { await controller.replace(ex, with: picked, alsoChangePlan: alsoChangePlan, window: window) }
             }

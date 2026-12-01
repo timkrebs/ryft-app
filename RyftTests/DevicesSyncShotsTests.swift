@@ -82,7 +82,7 @@ struct DevicesSyncShotsTests {
             let end = g.env.clock.now()
             _ = g.env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900), end: end))
             g.train.gate = { write in write == .erasure ? nil : .gate(.consentRequired) }
-            _ = await g.train.finish(SessionFactory.empty(in: g.store))
+            _ = await g.train.finish(SessionFactory.empty(owner: g.train.binding.owner, in: g.store))
             return page(g, NavigationStack { SyncDetailsView(model: g.details) })
         case "in-sheet-root":
             // The sheet's root for reference: where a sheet's page starts.
