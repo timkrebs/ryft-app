@@ -57,8 +57,8 @@ enum RyftAgePreview {
         return age
     }
 
-    static let german = Locale(identifier: "de_DE")
-    static let english = Locale(identifier: "en_GB")
+    nonisolated static let german = Locale(identifier: "de_DE")
+    nonisolated static let english = Locale(identifier: "en_GB")
 }
 
 #Preview("RYFT Age · full") { RyftAgePreview.screen(MockRyftAge.ok) }
