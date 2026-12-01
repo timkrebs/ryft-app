@@ -649,7 +649,21 @@ final class AppState {
         // a clear always goes (D316).
         if patch.setsBodyDetails, !isDemo, !env.consent.coversBodyDetails(of: user) { throw BodyDetailsHeld() }
         let patched: User
-        if patch.carriesBodyDetails, !isDemo {
+        if patch.setsBodyDetails, !isDemo {
+            // The same check again at the transport boundary, right before each attempt leaves (after the bearer and App
+            // Attest awaits, and every retry's wait): binding, capability and consent can change while it waits (#170,
+            // Codex round 2). The clear-only path below never asks.
+            // Another account or store, or a server that stopped taking them: not sent, and no consent can help.
+            // Consent no longer covering them: held for it.
+            let check: @MainActor @Sendable () throws -> Void = { [weak self] in
+                guard let self, self.repository.isCurrent(change), self.user?.servesBodyFields == true,
+                      self.repository.takesBodyFields else { throw CancellationError() }
+                guard self.env.consent.coversBodyDetails(of: self.user) else { throw BodyDetailsHeld() }
+            }
+            patched = try await APIClient.$bodyDetailsCheck.withValue(check) {
+                try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
+            }
+        } else if patch.carriesBodyDetails, !isDemo {
             patched = try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
         } else {
             patched = try await source.patchMe(patch)

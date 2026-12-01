@@ -101,12 +101,13 @@ struct BodyDetailsTests {
     private static let bodyPolicy = "2026-11-28"
 
     /// The policy in force names sex and weight, RYFT holds the account's consent to it, and this phone recorded that
-    /// agreement, confirmed, from the consent screen's `list` (#170). `nil`: a grant from a screen that didn't name them.
-    private func consentOnTheBodyList(list: Int? = ConsentState.bodyDetailsList) async {
-        api.remoteConfig.privacyPolicyVersion = Self.bodyPolicy
-        api.accountConsent = Consent(policyVersion: Self.bodyPolicy, grantedAt: MockData.consentedAt)
+    /// agreement, confirmed as that grant, from the consent screen's `list` (#170). `nil`: a grant from a screen that
+    /// didn't name them.
+    private func consentOnTheBodyList(list: Int? = ConsentState.bodyDetailsList, version: String = bodyPolicy) async {
+        api.remoteConfig.privacyPolicyVersion = version
+        api.accountConsent = Consent(policyVersion: version, grantedAt: MockData.consentedAt)
         await onboarding.check()
-        env.consent.consented(to: Self.bodyPolicy, at: env.clock.now(), settled: true, list: list)
+        env.consent.consented(to: version, at: env.clock.now(), settled: true, list: list, grant: MockData.consentedAt)
     }
 
     private var sentBodyValues: Bool { api.mePatches.contains { $0.setsBodyDetails } }
@@ -160,6 +161,104 @@ struct BodyDetailsTests {
         #expect(await eventually { self.sentBodyValues })
         #expect(api.mePatches.filter(\.setsBodyDetails).count == 1)
         #expect(env.consent.agreement?.list == ConsentState.bodyDetailsList)
+    }
+
+    // #170, Codex round 2, finding 1: the platform's 2026-12-01 policy names sex and weight (D337); a version the app
+    // doesn't know still holds them.
+    @Test func aConfirmedGrantTo20261201LetsOnboardingAndProfileWrite() async throws {
+        await consentOnTheBodyList(version: "2026-12-01")
+        #expect(await onboarding.saveAboutYou(birthYear: nil, sex: .female))
+        #expect(api.mePatches.contains { $0.sex == .some(.female) })
+        #expect(await editor.setWeight(64.5))
+        #expect(api.mePatches.contains { $0.weightKg == .some(64.5) })
+    }
+
+    @Test func aConfirmedGrantToAnUnknownVersionStillHolds() async throws {
+        await consentOnTheBodyList(version: "2027-01-15")
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(sex: .female))
+        }
+        #expect(await editor.setWeight(64.5))
+        #expect(!sentBodyValues)
+    }
+
+    // Finding 2: the updated screen's marker is bound to the grant it was confirmed as. Withdrawn on another device and
+    // granted again there to the same version (a screen that may not name them), nothing is sent: whether or not this
+    // phone read the withdrawal in between.
+    @Test(arguments: [false, true])
+    func aSameVersionRegrantElsewhereSendsNothing(readsTheWithdrawal: Bool) async throws {
+        let clock = try #require(env.clock as? TestClock)
+        await consentOnTheBodyList()
+        #expect(env.consent.coversBodyDetails(of: state.user))
+        api.accountConsent = nil
+        if readsTheWithdrawal {
+            clock.advance(by: .seconds(60))
+            _ = try await state.repository.readUserBack(since: clock.now())
+            #expect(state.user?.consent == nil)
+        }
+        api.accountConsent = Consent(policyVersion: Self.bodyPolicy, grantedAt: MockData.consentedAt.addingTimeInterval(3_600))
+        clock.advance(by: .seconds(60))
+        _ = try await state.repository.readUserBack(since: clock.now())
+        #expect(state.user?.consent?.policyVersion == Self.bodyPolicy)
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(sex: .female))
+        }
+        #expect(await editor.setWeight(64.5))
+        #expect(!sentBodyValues)
+    }
+
+    // Finding 3: the rule runs again right before the request leaves, after the bearer await.
+    @Test func aWithdrawalDuringTheBearerAwaitSendsNoBodyValue() async throws {
+        await consentOnTheBodyList()
+        let bearer = FirstCallsHold()
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [BodyPatchRecorder.self]
+        let client = APIClient(session: URLSession(configuration: configuration), tokens: HeldTokens(bearer),
+                               baseURL: URL(string: "https://body-check.test")!, status: status, settings: env.settings)
+        BodyPatchRecorder.reset()
+        let change = state.repository.userChange()
+        let send = Task { [state] in
+            try await state.patchUser(UserPatch(sex: .female, weightKg: 64.5), begun: change, via: client)
+        }
+        #expect(await eventually { bearer.waiting == 1 })
+        env.consent.withdrew(at: env.clock.now())
+        bearer.release()
+        await #expect(throws: AppState.BodyDetailsHeld.self) { try await send.value }
+        #expect(BodyPatchRecorder.count == 0)
+    }
+
+    // Finding 4: a `403 consent_required` on a body write holds them for the account before anything is read again. A
+    // re-read that times out keeps the hold, and so does one that answers with the grant the phone already believed in;
+    // only an agreement from then on, confirmed, ends it.
+    @Test func aRefusalWhoseRereadTimesOutKeepsBodyValuesHeld() async throws {
+        let clock = try #require(env.clock as? TestClock)
+        await consentOnTheBodyList()
+        onboarding.reachedTabs()
+        clock.advance(by: .seconds(60))
+        refuseForConsent()
+        api.faults["me"] = .init(.timeout)
+        #expect(await editor.setSex(.female))
+        #expect(env.consent.bodyDetailsHeldSince == clock.now())
+        clock.advance(by: .seconds(60))
+        #expect(await editor.setWeight(64.5))
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(weightKg: 64.5))
+        }
+        #expect(!sentBodyValues)
+
+        // RYFT answers again, with the same grant: still held.
+        api.faults["me"] = nil
+        clock.advance(by: .seconds(60))
+        _ = try await state.repository.readUserBack(since: clock.now())
+        #expect(state.user?.consent?.policyVersion == Self.bodyPolicy)
+        #expect(!env.consent.coversBodyDetails(of: state.user))
+        #expect(await editor.setSex(.male))
+        #expect(!sentBodyValues)
+
+        // The control: agreeing on this phone after the refusal, confirmed by RYFT, ends it and the held values go.
+        #expect(await onboarding.agree())
+        #expect(await eventually { self.sentBodyValues })
+        #expect(env.consent.coversBodyDetails(of: state.user))
     }
 
     // #170, finding 3: the cached capability is for display; a legacy answer ends this process's.
@@ -424,6 +523,39 @@ struct BodyDetailsTests {
         #expect(BodyWeight.parse("350,1", locale: german) == nil)
         #expect(BodyWeight.parse("64,52", locale: german) == nil)
     }
+}
+
+/// A bearer that waits on `hold` (its first call), so a test can act while a request waits for it.
+private final class HeldTokens: AccessTokenProvider, @unchecked Sendable {
+    private let hold: FirstCallsHold
+    init(_ hold: FirstCallsHold) { self.hold = hold }
+    func accessToken() async throws -> String {
+        await hold.wait()
+        return "token-1"
+    }
+    func refreshedAccessToken() async throws -> String { "token-2" }
+    func rejectedAfterRefresh() async {}
+}
+
+/// Counts the requests that left (answers an empty `200`).
+private final class BodyPatchRecorder: URLProtocol {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var seen = 0
+    static var count: Int { lock.withLock { seen } }
+    static func reset() { lock.withLock { seen = 0 } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.withLock { Self.seen += 1 }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }
 
 private final class BodyConsentRefusalProtocol: URLProtocol {

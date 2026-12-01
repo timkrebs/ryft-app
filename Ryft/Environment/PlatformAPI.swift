@@ -641,6 +641,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func patchMe(_ p: UserPatch) async throws -> User {
         try enter("patchMe")
+        // APIClient's last check before the request leaves (`bodyDetailsCheck`), mirrored so tests see it.
+        if let check = APIClient.bodyDetailsCheck { try await check() }
         lock.withLock { mePatches.append(p) }
         // Applied and answered when the request arrives, as the platform does: on top of the earlier patches, with the
         // consent as it is then. An answer held on its way back (`beforePatchMe`) is from then.

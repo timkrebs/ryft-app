@@ -1638,9 +1638,14 @@ final class BodySettingsEditor {
             return true
         } catch let error as APIError where write.isBodyDetails && patch.setsBodyDetails && error.gate == .consentRequired {
             guard owns(owner) else { return false }
-            // RYFT says the consent doesn't cover them: what this phone knows of it is read again before the consent
-            // screen is offered (the policy in force and the account's consent), so it's offered only when it can help.
+            // RYFT says the consent doesn't cover them: sex and weight are held for this account first, before any
+            // await, and only fresh evidence of a covering grant ends it (an agreement from then on, confirmed:
+            // `ConsentState.bodyDetailsHeldSince`); the re-read below never does, failed or not (#170, Codex round 2).
+            // What this phone knows of it is read again
+            // before the consent screen is offered (the policy in force and the account's consent), so it's offered
+            // only when it can help.
             let asked = env.clock.now()
+            env.consent.heldBodyDetails(at: asked)
             _ = try? await env.consent.fetchConfig()
             _ = try? await state.repository.readUserBack(since: asked)
             guard owns(owner) else { return false }

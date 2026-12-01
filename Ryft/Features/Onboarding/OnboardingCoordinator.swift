@@ -762,7 +762,10 @@ final class OnboardingCoordinator {
             // agreement. The flow moves on here; nothing is awaited after it, so `isWorking` ends in the same step.
             let at = self.env.clock.now()
             // Given on `ConsentView`, whose list names sex, weight and the Apple Health body mass (#170).
-            self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList)
+            // Heard inside: the grant that re-read showed is the one the list counts for (#170, Codex round 2).
+            let grant = heardInside ? self.state.repository.user()?.consent?.grantedAt : nil
+            self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList,
+                                   grant: grant)
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()

@@ -323,6 +323,15 @@ final class APIClient: RyftDataSource {
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
 
+    /// A `PATCH /v1/me` that sets sex or weight (#170, Codex round 2): asked right before each attempt leaves, after the
+    /// bearer and App Attest awaits and every retry's wait, since consent or the capability can change meanwhile. It
+    /// throws to stop the request (`AppState.BodyDetailsHeld`). Set by `AppState.patchUser`; other routes never ask it.
+    @TaskLocal static var bodyDetailsCheck: (@MainActor @Sendable () throws -> Void)? = nil
+
+    static func isBodyDetailsRoute(_ method: String, _ path: String) -> Bool {
+        method == "PATCH" && route(path) == "/v1/me"
+    }
+
     /// `tokens` defaults to `AuthService.shared`, resolved per request on the
     /// main actor. `sleep` waits out `Retry-After` (tests skip the wait).
     /// `session` (tests: a stubbed one) serves background runs too unless `backgroundSession` is given.
@@ -570,6 +579,14 @@ final class APIClient: RyftDataSource {
             if !reportsGates, await status.epoch != epoch { throw CancellationError() }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
+            }
+            if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
+                do {
+                    try await check()
+                } catch {
+                    if unavailable > 0 { await status.finishedWaiting() }
+                    throw error
+                }
             }
             let started = Date()
             let data: Data, response: HTTPURLResponse?
