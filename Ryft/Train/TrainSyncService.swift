@@ -1583,7 +1583,12 @@ final class TrainSyncService {
         pendingCount = queue.filter { $0.kind != nil && queues($0, for: owner) }.count
         let quarantined = legacySessions(in: queue).filter { isQuarantined($0, in: queue) }.count
         if quarantined != quarantinedCount { quarantinedCount = quarantined }
-        let exerciseHeld = exerciseHeldSessions().count
+        // Only the binding in use's, and only what the store lets it read: another account's (a refused wipe left them
+        // readable) never show in Sync details, not even as a count (Codex on #164 after #163).
+        let scope = store.readScope()
+        let exerciseHeld = owner == nil ? 0 : exerciseHeldSessions().filter {
+            self.owner(of: $0) == owner && scope.admits($0)
+        }.count
         if exerciseHeld != exerciseHeldCount { exerciseHeldCount = exerciseHeld }
         outboxRevision += 1
         exerciseWaiters.removeAll { waiter in

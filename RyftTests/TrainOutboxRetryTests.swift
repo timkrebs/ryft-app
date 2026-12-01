@@ -742,6 +742,36 @@ extension TrainSyncTests {
         #expect(requestsSent.isEmpty && outbox.exerciseHeldCount == 1)
     }
 
+    /// Codex on #164 after #163 (privacy): an account's held workout isn't counted in Sync details for whoever comes
+    /// next (demo, signed out over a refused wipe), and the store's read scope is asked too. Back to the account, it is.
+    @Test func aHeldWorkoutIsCountedOnlyForItsOwnAccount() async throws {
+        var current: String? = "acct-alex"
+        let outbox = retryOutbox(owner: { current })
+        let s = orphan("Push")
+        let e = newCustomExercise()
+        store.cache(exercises: [e])
+        SessionFactory.add(e, to: s, sets: 1, in: store)
+        store.save()
+        outbox.requeueOrphans()
+        try #require(outbox.exerciseHeldCount == 1)
+
+        // Whoever comes next: demo, nobody. Each time from the account's own count, so each drop is this rule's.
+        for next in [TrainSyncService.demoOwner, nil] {
+            current = next
+            outbox.accountChanged()
+            #expect(await eventually { outbox.exerciseHeldCount == 0 }, "\(next ?? "nobody") sees no count of A's")
+            current = "acct-alex"
+            outbox.accountChanged()
+            try #require(await eventually { outbox.exerciseHeldCount == 1 })
+        }
+
+        // The account itself, while the store keeps its rows out (an owed wipe): nothing either.
+        store.readScope = { .nothing }
+        outbox.accountChanged()
+        #expect(await eventually { outbox.exerciseHeldCount == 0 })
+        store.readScope = { .everything }
+    }
+
     /// The user's Retry may re-create it (they asked): the `POST`, then the workout.
     @Test func retrySendsTheHeldWorkoutsExercise() async throws {
         let outbox = retryOutbox()

@@ -13,8 +13,18 @@
   the entry (`Wipe.expiredAt`, in the ledger file, so a retry after a kill dates them the same), and `TrainStore.wipe`
   stamps `Wipe.workoutsParkedAt`. Rows parked already keep theirs. Test:
   `TrainResidualRiskTests.aSecondExpiryOverARefusedWipeParksAtItsOwnDate`.
+- **Done (Codex against main, privacy):** Sync details' "held for a custom exercise" count (`exerciseHeldCount`) counts
+  only the binding in use's workouts that the store's `readScope` admits. Before, demo or a signed-out user over a
+  refused wipe saw the former account's count. Test: `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
 - **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
   same early deletion; not Train, left for the owner. The archived-exercise hold still waits for O2's Retry.
+- **Open, Codex highs left for the owner (data loss, not fixed here):** (1) a refused explicit sign-out, the same
+  account back, then an expiry: the ledger keeps the sign-out's reason, so a kill before parking lets `StoreReset`
+  erase the newer unsent workouts. (2) Codex says the live `GET /v1/exercises` omits archived exercises unless asked
+  (`include_archived`), so "absent from the list = missing" could re-create (un-archive, overwrite) one the user
+  archived. Not verified here (no read access to `../plattform`); if true, #164's evidence rule needs the archived
+  list. (3) A completion the server committed but never acknowledged: recovery's `PUT` reopens it, which the server
+  refuses (422), so later local edits stay unsynced.
 
 ## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
 
