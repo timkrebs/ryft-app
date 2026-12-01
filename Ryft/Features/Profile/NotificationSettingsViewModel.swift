@@ -165,18 +165,20 @@ final class NotificationSettingsViewModel {
         journalSettings.set(settings)
     }
 
-    /// What the page's journal load follows (`.task(id:)`): the effective reminder flag and whose the journal is.
+    /// What the page's journal load follows (`.task(id:)`): the effective reminder flag, whose the journal is, and whether
+    /// it can be asked (a first read offline, with no cache, leaves it unknown: back online, it's asked again).
     struct JournalLoadKey: Equatable {
         let reminders: Bool
         let owner: JournalStore.Owner
+        let online: Bool
     }
 
     func journalLoadKey(_ journal: JournalStore) -> JournalLoadKey {
-        JournalLoadKey(reminders: remindersEnabled, owner: journal.owner)
+        JournalLoadKey(reminders: remindersEnabled, owner: journal.owner, online: journal.isOnline)
     }
 
-    /// Whether the journal is live decides the reminder's row: asked when nothing read it yet, also when the flag turns on
-    /// or the journal's owner changes while the page is open (Codex #167 (3)).
+    /// Whether the journal is live decides the reminder's row: asked when nothing read it yet, also when the flag turns on,
+    /// the journal's owner changes or the phone comes back online while the page is open (Codex #167 (3), Copilot #167).
     func loadJournalIfNeeded(_ journal: JournalStore) async {
         guard remindersEnabled, journal.availability == .unknown else { return }
         await journal.load()

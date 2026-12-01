@@ -1615,4 +1615,24 @@ struct ReminderCodexRound2Tests {
         await rig.afterDebounce()
         #expect(rig.ids(.journal).isEmpty)
     }
+
+    /// Copilot #167: the first pass's read of iOS was taken before the switch went off and on again; the requests it lists
+    /// are gone, so the pass adds them anew rather than taking them for scheduled.
+    @Test("Off and on again while the first pass reads iOS: the reminder is added anew")
+    func offAndOnDuringTheRead() async throws {
+        let earlier = await liveRig(at: 8)
+        await earlier.scheduler.rescheduleNow()
+        let scheduled = earlier.notifier.requests.compactMap(LocalReminder.init).filter { $0.kind == .journal }
+        #expect(scheduled.count == 3)
+        let rig = await liveRig(at: 8)
+        try await rig.seed(scheduled, owner: accountA.uuidString)
+        rig.notifier.afterPending = {
+            rig.notifier.afterPending = nil
+            rig.scheduler.journalSettings.set(JournalReminderSettings(on: false, minute: 9 * 60))
+            #expect(rig.ids(.journal).isEmpty)
+            rig.scheduler.journalSettings.set(JournalReminderSettings(on: true, minute: 9 * 60))
+        }
+        await rig.scheduler.rescheduleNow()
+        #expect(rig.ids(.journal) == scheduled.map(\.id).sorted())
+    }
 }

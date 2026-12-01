@@ -172,6 +172,23 @@ struct NotificationsReminderPageTests {
         await model.loadJournalIfNeeded(journal)
         #expect(journal.availability != .unknown)
     }
+
+    /// Copilot #167: a first read offline, with no cache, leaves the journal unknown (no reminder row); back online, the
+    /// page's load key changes and the journal is asked again.
+    @Test func reconnectingRetriesAnUnknownJournal() async {
+        let env = AppEnvironment.test(flags: [.notificationsReminders: true], online: false)
+        let state = AppState(env: env)
+        let journal = JournalStore(state: state)
+        let model = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: env))
+        let offline = model.journalLoadKey(journal)
+        await model.loadJournalIfNeeded(journal)
+        #expect(journal.availability == .unknown)
+
+        env.connectivityMonitor.update(true)
+        #expect(model.journalLoadKey(journal) != offline)
+        await model.loadJournalIfNeeded(journal)
+        #expect(journal.availability != .unknown)
+    }
 }
 
 /// (4) Spring-forward in Europe/Berlin (2027-03-28, 02:00 → 03:00): a skipped minute fires at the time after the gap, and

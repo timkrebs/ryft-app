@@ -70,6 +70,8 @@ final class ReminderScheduler {
     private var bedtime: (wish: ReminderWish, owner: AccountBinding)?
     /// Bumped by `forget()`: a pass that began before it adds nothing after it.
     private var generation = 0
+    /// Bumped by `journalTurnedOff()`: an iOS read that was out meanwhile may list journal requests that are gone.
+    private var journalRemovals = 0
     private var debounced: Task<Void, Never>?
     private var running: Task<Void, Never>?
     private var again = false
@@ -197,6 +199,7 @@ final class ReminderScheduler {
         for (id, reminder) in ledger ?? [:] where reminder.kind == .journal { ids.insert(id) }
         env.notifier.removePending(ids: ids.sorted())
         ledger = ledger?.filter { $0.value.kind != .journal }
+        journalRemovals += 1
     }
 
     /// Another account (or none): this side's requests go from the ledger at once, then a pass for whoever is current
@@ -353,9 +356,14 @@ final class ReminderScheduler {
 
         // iOS's pending requests, once per process: whose they are is the owner key's.
         if ledger == nil {
+            let removals = journalRemovals
             let pending = await env.notifier.pending()
             guard current() else { return }
-            ledger = Dictionary(pending.compactMap(LocalReminder.init).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            // The journal reminder switched off while the read was out: its requests in it are gone from iOS, so they
+            // aren't kept (switched on again, the pass adds them anew rather than taking them for scheduled).
+            let stale = removals != journalRemovals
+            ledger = Dictionary(pending.compactMap(LocalReminder.init).filter { !(stale && $0.kind == .journal) }
+                .map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         }
         guard let account = binding.account else {
             // Signed out: nothing of ours stays (Demo data shown or not), and Notification Center goes too: an ended
