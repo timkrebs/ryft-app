@@ -1,6 +1,6 @@
 #!/bin/sh
-# After a CI job (ios.yml, `if: always()`): shuts down and deletes the job's simulator and
-# the clones parallel testing made of it, then sweeps "RYFT CI*" devices that a crashed job
+# After a CI job (ios.yml, `if: always()`): shuts down and deletes the job's simulators and
+# the clones parallel testing made, then sweeps "RYFT CI*" devices that a crashed job
 # left behind (unused for over a day). Same name rule as ci-simulator.sh.
 #
 # Clones live in a second device set, ~/Library/Developer/XCTestDevices, named
@@ -14,30 +14,64 @@ else name="RYFT CI local"; fi
 prefix="${CI_SIM_PREFIX:-RYFT CI}"   # overridden only to test this script
 max_age_days="${CI_SIM_MAX_AGE_DAYS:-1}"
 
-# Prints "<udid><TAB><set path><TAB><name>" for the devices to remove: the job's own and its
-# clones, and every device named like ours ("RYFT CI", "RYFT CI local", "RYFT CI <run>-<attempt>",
-# or a clone of one) whose data directory is older than max_age_days.
-doomed() {
-  for set in "$HOME/Library/Developer/CoreSimulator/Devices" "$HOME/Library/Developer/XCTestDevices"; do
-    [ -d "$set" ] || continue
-    xcrun simctl --set "$set" list -j devices | python3 -c '
+scan_devices() {
+  python3 -c '
 import json, os, re, sys, time
+
+def owner(device_name, name, prefix):
+    base = re.sub(r"^Clone \d+ of ", "", device_name)
+    if base == name or base.startswith(name + " "):
+        return "mine"
+    if re.fullmatch(re.escape(prefix) + r"( (\d+-\d+|local)( [a-z]+-\d+)?)?", base):
+        return "ours-old"
+    return "not ours"
+
+if sys.argv[1:] == ["--self-test"]:
+    for device, expected in {
+        "RYFT CI 12-1": "mine",
+        "RYFT CI 12-1 unit-3": "mine",
+        "Clone 2 of RYFT CI 12-1": "mine",
+        "Clone 1 of RYFT CI 12-1 unit-2": "mine",
+        "RYFT CI": "ours-old",
+        "RYFT CI 99-2 unit-1": "ours-old",
+        "Clone 3 of RYFT CI 99-2 unit-1": "ours-old",
+        "RYFT CI local unit-1": "ours-old",
+        "RYFT CI 12-10": "ours-old",
+        "RYFT CIX": "not ours",
+        "RYFT CI 99-2 unit-1 extra": "not ours",
+        "iPhone 17 Pro": "not ours",
+        "Clone 1 of iPhone 17 Pro": "not ours",
+    }.items():
+        assert owner(device, "RYFT CI 12-1", "RYFT CI") == expected, device
+    print("ci-simulator-cleanup: self-test passed")
+    sys.exit(0)
+
 set_path, name, max_age, prefix = sys.argv[1], sys.argv[2], float(sys.argv[3]), sys.argv[4]
 for devices in json.load(sys.stdin)["devices"].values():
     for d in devices:
         n = d["name"]
-        base = n.split(" of ", 1)[1] if n.startswith("Clone ") and " of " in n else n
-        mine = base == name
-        ours = re.fullmatch(re.escape(prefix) + r"( (\d+-\d+|local))?", base) is not None
-        if not (mine or ours):
+        ownership = owner(n, name, prefix)
+        if ownership == "not ours":
             continue
         try:
             age = (time.time() - os.stat(os.path.join(set_path, d["udid"])).st_mtime) / 86400
         except OSError:
             age = max_age + 1   # no data directory: broken, remove
-        if mine or age > max_age:
+        if ownership == "mine" or age > max_age:
             print(d["udid"], set_path, n, sep="\t")
-' "$set" "$name" "$max_age_days" "$prefix"
+' "$@"
+}
+
+if [ "${1:-}" = "--self-test" ]; then
+  scan_devices --self-test
+  exit $?
+fi
+
+# Select this job's devices, including clones, and stale devices from earlier jobs.
+doomed() {
+  for set in "$HOME/Library/Developer/CoreSimulator/Devices" "$HOME/Library/Developer/XCTestDevices"; do
+    [ -d "$set" ] || continue
+    xcrun simctl --set "$set" list -j devices | scan_devices "$set" "$name" "$max_age_days" "$prefix"
   done
 }
 

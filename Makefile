@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -81,12 +81,17 @@ lint: check-entitlements check-mark-svg
 	python3 scripts/check-accent-use.py --self-test
 	python3 scripts/testflight.py --self-test
 	python3 scripts/ci-test-times.py --self-test
+	python3 scripts/ci-shards.py --self-test
+	sh scripts/ci-simulator-cleanup.sh --self-test
 	python3 scripts/check-accent-use.py
 	python3 scripts/trackers.py --self-test
 	python3 scripts/trackers.py --check
 	python3 scripts/make-tracks.py --check
 	python3 scripts/builtin-exercises.py --check
 	python3 scripts/import-fold-check.py
+
+shard-weights:
+	python3 scripts/ci-shards.py --refresh $(TIMES) --out scripts/ci-shard-weights.json
 
 # The tracker catalog's bundled copy: Content/trackers.json into its generated region at the end of
 # Ryft/Health/HealthKitManager+Status.swift (ADR 0002). Run after editing the JSON.
