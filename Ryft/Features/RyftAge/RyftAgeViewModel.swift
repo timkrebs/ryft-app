@@ -164,7 +164,6 @@ enum RyftAgeBounds {
             && (0...window.days).contains(window.countedDays)
     }
 
-
     private static func valid(_ option: RyftAgeOption) -> Bool {
         let range = values(option.input)
         return range.contains(option.current) && range.contains(option.target) && gained.contains(option.yearsGained)

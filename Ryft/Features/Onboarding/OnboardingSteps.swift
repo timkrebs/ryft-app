@@ -321,6 +321,7 @@ struct ConsentView: View {
                 // Privacy 2026-12-01 names RYFT Age and the heart-zone minutes per day (platform D336, D337).
                 OnboardingPoint(symbol: "hourglass",
                                 title: Text("What RYFT calculates", comment: "Health data consent point about what RYFT derives from the data."),
+                                // swiftlint:disable:next line_length
                                 text: Text("Your scores and, from the year you turn 19, your RYFT Age: what your habits and fitness are worth in years. It uses resting heart rate, steps, sleep, VO₂ max and heart-zone minutes, the minutes each day your heart rate spends at moderate effort or above.",
                                            comment: "Health data consent: what RYFT calculates. RYFT Age is a product name; say years and habits, never risk, health outcomes or diagnosis."))
                 OnboardingPoint(symbol: "lock.shield", title: "Where it is stored",

@@ -82,6 +82,7 @@ enum DataExport {
 
     /// The file's note and the share sheet's text when the weekly RYFT Ages are not in the export.
     static var ageHistoryMissing: String {
+        // swiftlint:disable:next line_length
         String(localized: "Your weekly RYFT Age history isn't in this file: RYFT couldn't provide it right now. If RYFT stores weekly RYFT Ages for you, withdrawing your consent deletes them permanently, and they can't be exported afterwards. Try the export again later, or contact support to receive them.",
                comment: "Data export: the RYFT Age weekly history could not be fetched. Written into the export file and shown before sharing it (also from the withdrawal confirmation's Export my data first).")
     }
