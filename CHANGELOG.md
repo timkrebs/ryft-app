@@ -191,8 +191,8 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
-- Train sends workouts that an older version left unsent. It sends them only to the account or Demo data they belong to, and never re-creates a custom exercise for them: a workout whose exercise your exercise library doesn't list stays on your iPhone, and Sync details says so.
-- Train waits longer after each failed upload before trying again. When RYFT asks it to wait, an edit, Retry or restarting the app no longer sends sooner.
+- Train sends workouts that an older version left unsent. It sends them only to the account or Demo data they belong to, and re-creates a custom exercise for them only when your exercise library doesn't have it. Until RYFT has read your library and found the exercise there, the workout waits on your iPhone, and Sync details says so.
+- Train waits longer after each failed upload before trying again. When the server asks it to wait, an edit, restarting the app or changing the clock no longer sends sooner.
 - After an upload times out, Train tries again by itself; it no longer waits for the network to change.
 - Sets and the completion of a workout that continues while Demo data is switched on or off now reach the account they belong to.
 - Back exits a new or reopened Nutrition meal, including while food search has the keyboard open.

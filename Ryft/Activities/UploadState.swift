@@ -79,12 +79,12 @@ extension UploadAttempt {
     var isOwnerUnknown: Bool { code == Self.ownerUnknownCode && status == nil && requestID == nil }
 
     /// Train's own, not the platform's: recovery (O1b, an adoption, a claim) queued a workout again that uses a custom
-    /// exercise its owner's platform isn't known to have (`TrainSyncService.unconfirmedExercises`). Recovery never
-    /// re-creates one: `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), so it could bring back one
-    /// the user archived or edited elsewhere. Stored on the session (`LocalSession.lastAttemptData`, in the save that
-    /// queued it); a refusal (`isRefusal`), so its `PUT` and completion wait. Cleared when that account's exercise list,
-    /// read this launch, has the exercise unarchived, or by Retry (which may queue the `POST`: the user asked). An edit
-    /// keeps it. No status and no request ID: no request was made.
+    /// exercise its owner's platform isn't known to have, or has archived (`TrainSyncService.exerciseNeeds`). Recovery
+    /// re-creates one only when known missing: `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), so it
+    /// could bring back one the user archived or edited elsewhere. Stored on the session (`LocalSession.lastAttemptData`,
+    /// in the save that queued it); a refusal (`isRefusal`), so its `PUT` and completion wait. Cleared when that account's
+    /// exercise list, read this launch, has the exercise unarchived or lacks it (its `POST` is queued then), or by Retry
+    /// (which may queue the `POST`: the user asked). An edit keeps it. No status and no request ID: no request was made.
     static func exerciseUnconfirmed(at date: Date) -> UploadAttempt {
         UploadAttempt(at: date, request: .create, status: nil, code: exerciseUnconfirmedCode, requestID: nil, kind: .other)
     }

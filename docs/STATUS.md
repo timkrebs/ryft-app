@@ -1,6 +1,6 @@
 # Status — 2026-11-27
 
-## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex round 1
+## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
 
 - **Done:** #163 (RFT-124) merged in; the merged `drain`, `enqueuePut`, `retry`, `refreshCount` keep both rule sets.
   1. O1b (`requeueOrphans`) only requeues a session whose owner is known (`owner(of:)`: on record, or the demo list) and
@@ -9,24 +9,30 @@
   2. Every recovery (O1b, adoption, claim) and Retry goes through `requeue`: every PUT/complete of the session of any
      binding (not one in flight) is deleted, then a PUT of the current document and its completion are queued, in ONE
      save (`TrainStore.rewriteQueue`). A surviving older-build completion never goes without the current PUT ahead.
-  3. Recovery never re-creates a custom exercise for an account (`POST /v1/exercises` upserts and un-archives, T12; no
-     create-if-absent call). Evidence it's there: that binding's `GET /v1/exercises` answer this launch
-     (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner), the exercise listed and not archived. Without
-     it the workout is queued but held with a stored local refusal `UploadAttempt.exerciseUnconfirmed`
-     (`local.exercise_unconfirmed`, `state(of:)` → `.failed`), counted in Sync details → Workouts
-     (`exerciseHeldCount`, new en/de string). A later list that has it releases it; Retry clears it and may queue the
-     POST (the user asked); an edit keeps it. Demo's in-memory platform starts over each launch, so demo recovery still
-     queues the POST.
+  3. Recovery (O1b, adoption, claim) re-creates a custom exercise for an account only when it's known missing
+     (`POST /v1/exercises` upserts and un-archives, T12; no create-if-absent call). Evidence: that binding's
+     `GET /v1/exercises` answer this launch (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner),
+     which lists archived exercises too (round 2, B1). Listed unarchived: no POST. Absent from the list: its POST is
+     queued ahead of the workout, in the same save. No list read yet, or listed archived: the workout is queued but held
+     with a stored local refusal `UploadAttempt.exerciseUnconfirmed` (`local.exercise_unconfirmed`, `state(of:)` →
+     `.failed`), counted in Sync details → Workouts (`exerciseHeldCount`; en/de copy: RYFT hasn't confirmed yet that
+     the custom exercise is in the library, and the workout waits on this iPhone). A later list that has it unarchived,
+     or lacks it (POST queued ahead), releases it; Retry clears it and may queue the POST (the user asked); an edit keeps
+     it. Demo's in-memory platform starts over each launch, so demo recovery still queues the POST; Demo data off and
+     the demo discard drop the demo's list.
   4. Server-directed waits: a 429 (its backoff) or any `Retry-After` holds the whole binding (`serverHolds`, persisted in
-     `defaults` under `train.serverHolds` as binding id → date, capped at 24 h). Edits and Retry don't clear it; a new
-     instance on the same defaults honours what's left. An account change drops the bindings that ended; Demo data off
-     and the demo discard drop demo's.
+     `defaults` under `train.serverHolds` as binding id → [set at, until], capped at 24 h). Within a launch the hold
+     runs on `AppClock.uptime()`, so setting the clock back doesn't stretch it (round 2, S1); at launch a hold set in the
+     future or with more than 24 h left is dropped. Edits and Retry don't clear it; a new instance on the same defaults
+     honours what's left. An account change drops the bindings that ended; Demo data off and the demo discard drop
+     demo's.
   5. A transport failure with the path up (or no monitor) arms a replay on the app clock at `RetrySchedule`'s pace
-     (30 s, 2 min, 10 min, 1 h cap); any answer clears it.
-- **Open:** Train's Retry isn't wired in the UI yet, so a workout held for an exercise the library never lists (archived,
-  or made on this phone for a quarantined workout and never sent) waits until a Retry the Train UI doesn't offer yet;
-  Sync details names it. The platform has no create-if-absent for exercises: a request for one would let recovery re-create
-  exactly when missing (API_REQUESTS, not filed here). Device check: none beyond #163's (no HealthKit here).
+     (30 s, 2 min, 10 min, 1 h cap), and the session reads "retrying" meanwhile, not offline (round 2, S2); any answer
+     clears it. With the path down nothing is armed: NWPathMonitor starts the replay when it's back.
+- **Open:** Train's Retry isn't wired in the UI yet, so a workout held for an exercise its account's list shows archived
+  waits until O2 brings "Couldn't sync" + Retry (or a "Send anyway"); Sync details names it. The platform has no
+  create-if-absent for exercises: one would let recovery settle the archived case without the user (API_REQUESTS, not
+  filed here). Device check: none beyond #163's (no HealthKit here).
 
 ## 2026-11-30 · Train ops carry their session's owner (RFT-124)
 
@@ -42,7 +48,8 @@
   in `demoModeChanged` / `discardDemoSessions` on the demo list alone. Otherwise it's **quarantined**: sent through no
   binding (signed out included), its ops kept (Demo data off no longer batch-drops demo-tagged ops of such a session),
   `state(of:)` is `.failed(.ownerUnknown)`, `quarantinedCount` drives a warning and "Send to my account"
-  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry claims one the same way. A
+  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry doesn't claim one (only that
+  confirmed action does). A
   completion's answer is merged with the local sets (`SessionMerge`); a newer local set queues a PUT. A custom exercise
   made in a workout's add or replace sheet is queued for the workout's owner (`queueExercise(_:forSession:)`).
 - **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a

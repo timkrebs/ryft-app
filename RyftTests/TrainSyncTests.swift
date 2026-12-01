@@ -19,6 +19,8 @@ final class TrainStubURLProtocol: URLProtocol {
         case hold
         /// Like `status`, once `release()` is called.
         case holdThen(Int, Data)
+        /// Like `offline`, once `release()` is called: the path can go down while the request is out.
+        case holdOffline
         /// Like `status`, with response headers (`X-Request-ID` on a `409`, whose body is a session).
         case headed(Int, Data, [String: String])
     }
@@ -74,6 +76,9 @@ final class TrainStubURLProtocol: URLProtocol {
         case .holdThen(let code, let data):
             _ = Self.gate.wait(timeout: .now() + 10)
             respond(code, data)
+        case .holdOffline:
+            _ = Self.gate.wait(timeout: .now() + 10)
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         case .headed(let code, let data, let headers):
             respond(code, data, headers: headers)
         }

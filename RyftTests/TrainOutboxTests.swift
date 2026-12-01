@@ -399,7 +399,9 @@ extension TrainSyncTests {
         #expect(store.pendingOps().isEmpty && s.lastAttempt == nil)
     }
 
-    /// The state while nothing is refused: offline, then queued; `confirmed` once nothing waits.
+    /// The state while nothing is refused: queued; after a transport failure with no monitor saying the path is down,
+    /// retrying at the timer (RFT-127 S2; path down reads offline: `aTransportFailureWithThePathDownArmsNoTimer`);
+    /// `confirmed` once nothing waits.
     @Test func theStateFollowsTheQueue() async throws {
         let outbox = makeOutbox()
         let a = session("A")
@@ -408,7 +410,8 @@ extension TrainSyncTests {
         #expect(outbox.state(of: a.id) == .pending(.queued))
         TrainStubURLProtocol.script([.offline])
         await outbox.flush()
-        #expect(outbox.state(of: a.id) == .pending(.offline))
+        let due = try #require(outbox.retryAt)
+        #expect(outbox.state(of: a.id) == .pending(.retrying(at: due)))
         TrainStubURLProtocol.script([.echo])
         await outbox.flush()
         #expect(outbox.state(of: a.id) == .confirmed)

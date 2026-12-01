@@ -23253,8 +23253,8 @@
         }
       }
     },
-    "%lld workouts weren't sent: they use a custom exercise your exercise library doesn't list. They stay on this iPhone." : {
-      "comment" : "Sync details → Workouts: RYFT queued these again, but one of their custom exercises isn't in the library it last read, and it never re-creates one. 1: how many.",
+    "%lld workouts wait on this iPhone: RYFT hasn't confirmed yet that a custom exercise they use is in your library." : {
+      "comment" : "Sync details → Workouts: RYFT queued these again, and they wait until it has read your exercise library and found their custom exercise there. 1: how many.",
       "localizations" : {
         "de" : {
           "variations" : {
@@ -23262,13 +23262,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Training wurde nicht gesendet: Es nutzt eine eigene Übung, die deine Übungsbibliothek nicht enthält. Es bleibt auf diesem iPhone."
+                  "value" : "%lld Training wartet auf diesem iPhone: RYFT hat noch nicht bestätigt, dass eine eigene Übung darin in deiner Bibliothek ist."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Trainings wurden nicht gesendet: Sie nutzen eine eigene Übung, die deine Übungsbibliothek nicht enthält. Sie bleiben auf diesem iPhone."
+                  "value" : "%lld Trainings warten auf diesem iPhone: RYFT hat noch nicht bestätigt, dass eine eigene Übung darin in deiner Bibliothek ist."
                 }
               }
             }
@@ -23280,13 +23280,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld workout wasn't sent: it uses a custom exercise your exercise library doesn't list. It stays on this iPhone."
+                  "value" : "%lld workout waits on this iPhone: RYFT hasn't confirmed yet that a custom exercise it uses is in your library."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld workouts weren't sent: they use a custom exercise your exercise library doesn't list. They stay on this iPhone."
+                  "value" : "%lld workouts wait on this iPhone: RYFT hasn't confirmed yet that a custom exercise they use is in your library."
                 }
               }
             }
