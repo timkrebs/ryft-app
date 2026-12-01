@@ -1,7 +1,8 @@
 # CI/CD
 
-GitHub Actions. Every macOS job runs on the self-hosted MacBook (`[self-hosted, macOS, ARM64, ryft-mac]`, see
-[Runners](#runners)): `ios.yml`'s Lint, Build/unit/UI smoke and Contract, the TestFlight upload and CodeQL. The Linux
+GitHub Actions. Two macOS pools (see [Runners](#runners)): pull requests' `ios.yml` jobs (Lint, Build/unit/UI smoke,
+Contract) run on Avrea (`avrea-macos-27-8-vcpu`); pushes to `main`, the nightly, manual runs, the TestFlight upload and
+CodeQL run on the self-hosted MacBook (`[self-hosted, macOS, ARM64, ryft-mac]`). The Linux
 jobs (`ios.yml`'s `Changes`, the secret scan, the gate jobs) run on `ubuntu-latest`, which is free for a public
 repository.
 
@@ -20,23 +21,40 @@ installed ones. Then install it, change `runs-on`, or update `.xcode-version`.
 | `_testflight.yml` | called by nightly and release | the shared archive → upload → distribute job |
 
 ## Runners
-Decided 2026-11-30: the self-hosted M4 MacBook Pro is the only macOS runner, for every workflow,
-`runs-on: [self-hosted, macOS, ARM64, ryft-mac]`. Avrea was dropped (its compilation cache failed with
-`CAS error: Load: context deadline exceeded`, run 46451566296; #165 closed), and GitHub's paid `xcode-27` runner
-isn't used. Linux jobs stay on `ubuntu-latest`.
+Decided 2026-12-01: two macOS pools run side by side, for throughput. Pull requests go to **Avrea**
+(`runs-on: avrea-macos-27-8-vcpu`: Apple Silicon, 8 vCPU, a fresh VM per job); everything that ships or runs on a
+schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, macOS, ARM64, ryft-mac]`). GitHub's paid
+`xcode-27` runner isn't used. Linux jobs stay on `ubuntu-latest`.
 
 | Job | Runner | Events that reach it |
 | --- | --- | --- |
-| `ios.yml` Lint, Build/unit/UI smoke, Contract | the MacBook; a fork's PR or the docs-only path: `ubuntu-latest` | PRs, pushes to `main`, nightly, manual |
+| `ios.yml` Lint, Build/unit/UI smoke, Contract | PRs: Avrea. Pushes to `main`, nightly, manual: the MacBook (manual: `-f runner=avrea` for Avrea). A fork's PR or the docs-only path: `ubuntu-latest` | PRs, pushes to `main`, nightly, manual |
 | `ios.yml` Changes, `security.yml` Secret scan, the `nightly`/`release`/`weekly` gate jobs | `ubuntu-latest` | as listed above |
 | `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
 | `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
+- **Re-run a PR on the Mac** (Avrea down or misbehaving): `gh workflow run ios.yml --ref <branch> -f runner=mac`. A
+  manual run reports the same check names on the branch's head commit, so it satisfies the required checks; it runs
+  the `Full` plan (every unit and UI test), so it takes longer than a PR run.
+- **Avrea's Xcode Compilation Cache is off.** Avrea injects it through `XCODE_XCCONFIG_FILE`
+  (`/etc/avrea-xcode.xcconfig`: `COMPILATION_CACHE_ENABLE_CACHING`, a remote CAS at `cache.avrea.com`). On 2026-11-30
+  it broke the build (run 46451566296: `CAS error: Load: context deadline exceeded`, then `cache replay failed: missing
+  object`), and Avrea was dropped for a day (#165 closed). Every xcodebuild step in `ios.yml` now unsets that variable,
+  and Build for testing fails if its log still mentions the xcconfig, `CompilationCache.noindex` or a CAS error. Don't
+  add a compilation-cache setting or Avrea's cache action. The SwiftPM `actions/cache` step stays, and Avrea serves
+  package archives from its own registry mirror (`cache.avrea.com:8443/swift`; the "source archive is not signed"
+  lines in the log are expected).
+- **Avrea's Xcode.** Its image has Xcode 27.2 as build 27B5038j (a 27.2 beta); the Mac has 27B52.
+  `scripts/select-xcode.sh` matches on the version, 27.2, so both pass.
+- **Avrea is ephemeral.** The Mac's housekeeping (the simulator cleanup step below) runs only on the Mac
+  (`POOL == 'mac'`); an Avrea VM is discarded after its job.
+
 - **Registration.** The runner must be registered to *this* repository (Settings → Actions →
   Runners) with the labels `self-hosted, macOS, ARM64, ryft-mac`. A runner registered to `ryft-platform` doesn't
   serve it. Until one is online, the macOS jobs wait in the queue, and so do the required checks.
-- **Forks never run on the Mac.** The repository is public, and a fork's code must never run on a machine that
-  holds the account's files.
+- **Forks never run on the Mac, nor on Avrea.** The repository is public, and a fork's code must never run on a machine
+  that holds the account's files. Avrea's VMs are ephemeral, but Avrea is a paid subscription and it isn't established
+  that fork runs cost nothing extra, so a fork's PR keeps the refusal below rather than going to Avrea.
   - In `ios.yml`, a fork pull request's job that would need the Mac (Lint and Build/unit/UI smoke on a code change,
     Contract when `Ryft/Networking/` or `scripts/contract/` changed) runs on `ubuntu-latest` and **fails on purpose**
     ("Fork pull request" step). It isn't skipped: GitHub counts a skipped required check as passed, so a skip would
@@ -44,7 +62,7 @@ isn't used. Linux jobs stay on `ubuntu-latest`.
     when its head repository isn't this one (`head.repo.full_name != github.repository`, so a deleted fork counts too).
   - **Testing a fork's change:** a maintainer reads the diff (`.github/` first), then pushes it to a branch here and
     opens a PR from that branch: `gh pr checkout <n>`, `git switch -c fix/<topic>`, `git push -u origin HEAD`,
-    `gh pr create --fill`, and credits the author in the PR body. That PR runs on the Mac; close the fork's PR
+    `gh pr create --fill`, and credits the author in the PR body. That PR runs on Avrea; close the fork's PR
     with a link to it.
   - TestFlight and CodeQL aren't reachable from a `pull_request` event at all: `_testflight.yml` is only called by
     `nightly.yml` (schedule, dispatch) and `release.yml` (push to `main`), and CodeQL's `if` admits only `schedule`
@@ -70,9 +88,9 @@ isn't used. Linux jobs stay on `ubuntu-latest`.
 - **Priority.** The runner service runs at normal priority so builds aren't throttled as background work. The user
   sets it in the runner's launchd plist (`~/Library/LaunchAgents/actions.runner.*.plist`: `Nice` 0,
   `ProcessType` Interactive); agents don't edit it.
-- **One job at a time.** Lint, the tests and the contract check run one after another, and
-  so do runs for different PRs. A second runner on the same Mac (its own directory and
-  service) would run two jobs at once.
+- **One job at a time on the Mac.** There, Lint, the tests and the contract check run one after another, and
+  so do runs on `main`. A second runner on the same Mac (its own directory and
+  service) would run two jobs at once. PRs no longer queue behind them: they run on Avrea, a VM per job.
 - **Awake for the nightly.** The 00:30 UTC run waits until the Mac is awake.
 - **Its simulator.** `scripts/ci-simulator.sh` creates a device for every CI job, "RYFT CI <run
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
@@ -95,7 +113,7 @@ the traced architecture, Rosetta, and the slices of the plugin server, the macro
 it from the first manual run on the MacBook (`gh workflow run security.yml --ref <branch>`) before changing the build.
 
 ### Fewer runs on the Mac
-No free GitHub image had Xcode 27.2 on 2026-11-29, so CI stays on the Mac
+No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac
 (`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Three measures keep
 its queue short:
 1. **Superseded PR runs are cancelled.** `ios.yml`'s `concurrency` group is the PR's ref, with `cancel-in-progress`
@@ -112,7 +130,8 @@ its queue short:
    and the traced build reuses them with `-disableAutomaticPackageResolution -IDEPackageSupportDisableManifestSandbox=YES`.
    This applies only to that job.
 
-The Mac stays the only macOS runner ([Runners](#runners)). Should a hosted image be reconsidered, the temporary
+Since 2026-12-01 pull requests run on Avrea and the Mac keeps `main`, the nightly and releases ([Runners](#runners)).
+Should a GitHub-hosted image be reconsidered, the temporary
 probe workflow in the draft PR's history (commit `5d72449`, `.github/workflows/probe-runners.yml`) lists every
 image's Xcodes; the three measures save hosted minutes too.
 

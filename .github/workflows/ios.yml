@@ -4,12 +4,16 @@
 # (docs/CI.md). The job names are the required checks on `main`
 # (docs/RELEASING.md → Branch rules); rename them only together with the ruleset.
 #
-# The macOS jobs run on the self-hosted MacBook (self-hosted, macOS, ARM64, ryft-mac), the only
-# macOS runner. A pull request from a fork never reaches it: a job that would need the Mac runs
-# on ubuntu-latest and fails on purpose, so the required checks block the merge instead of passing
-# as skipped. A maintainer re-runs the change from a branch in this repository. That alone doesn't
-# protect the Mac (a fork can edit this file); the approval setting for fork pull requests does
-# (docs/CI.md → Runners).
+# Two macOS pools (docs/CI.md → Runners). Pull requests run on Avrea (`avrea-macos-27-8-vcpu`, an
+# ephemeral VM per job). Pushes to `main`, the nightly and manual runs stay on the self-hosted MacBook
+# (self-hosted, macOS, ARM64, ryft-mac); a manual run takes `-f runner=avrea|mac` (default mac).
+# Avrea's Xcode Compilation Cache stays off: it arrives through XCODE_XCCONFIG_FILE
+# (/etc/avrea-xcode.xcconfig), which every xcodebuild step unsets, and the build fails if the log still
+# shows it (run 46451566296 broke on `CAS error: Load: context deadline exceeded`).
+# A pull request from a fork reaches neither pool: a job that would need macOS runs on ubuntu-latest
+# and fails on purpose, so the required checks block the merge instead of passing as skipped. A
+# maintainer re-runs the change from a branch in this repository. That alone doesn't protect the Mac
+# (a fork can edit this file); the approval setting for fork pull requests does (docs/CI.md → Runners).
 name: iOS
 
 on:
@@ -19,6 +23,12 @@ on:
   schedule:
     - cron: "30 0 * * *"   # 00:30 UTC, before the nightly TestFlight build
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS pool for Lint, Build/tests and Contract"
+        type: choice
+        options: [mac, avrea]
+        default: mac
 
 permissions:
   contents: read
@@ -80,7 +90,7 @@ jobs:
     name: Lint
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -112,12 +122,14 @@ jobs:
     name: Build, unit tests, UI smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 75
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-      # Pull requests and main run Unit + UISmoke; the nightly runs Full.
+      # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
+      POOL: ${{ (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
+      # Pull requests and main run Unit + UISmoke; the nightly and manual runs run Full.
       FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Nothing to build
@@ -156,14 +168,24 @@ jobs:
         # Signed ad hoc ("Sign to Run Locally": no team, no profile), not unsigned: an unsigned test host has no
         # entitlements, and the simulator's Keychain then answers errSecMissingEntitlement (-34018) to every write,
         # which failed the real-Keychain test of the App Attest key (#128).
+        # Every xcodebuild step unsets XCODE_XCCONFIG_FILE: on Avrea it loads /etc/avrea-xcode.xcconfig, which turns on
+        # the remote compilation cache (run 46451566296: "CAS error: Load: context deadline exceeded", then "cache replay
+        # failed"). The last line fails the build if the cache comes back another way.
         run: |
           set -o pipefail
+          unset XCODE_XCCONFIG_FILE
           mkdir -p build
           xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log
           ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
+          cache="avrea-xcode\.xcconfig|CompilationCache\.noindex|CAS error|#CompilationCaching"
+          if grep -qE "$cache" build/build.log; then
+            grep -nE "$cache" build/build.log | head -5 || true
+            echo "::error::The Xcode compilation cache is on in this build (lines above); it must stay off (docs/CI.md → Runners)."
+            exit 1
+          fi
       # Each test step first removes its own result bundle. The self-hosted runner keeps its workspace, and a
       # bundle from a timed-out step (main, 2026-10-29) was there when the next run reached it, so xcodebuild refused
       # to start ("Existing file at -resultBundlePath").
@@ -175,6 +197,7 @@ jobs:
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
         run: |
           rm -rf build/Unit.xcresult
+          unset XCODE_XCCONFIG_FILE
           xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/Unit.xcresult
@@ -205,6 +228,7 @@ jobs:
         # TestPlans/UISmoke: a failing test is retried up to twice before it counts.
         run: |
           rm -rf build/UISmoke.xcresult
+          unset XCODE_XCCONFIG_FILE
           xcodebuild test-without-building -scheme Ryft -testPlan UISmoke -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/UISmoke.xcresult
@@ -214,6 +238,7 @@ jobs:
         # TestPlans/Full: every unit and UI test plus the performance tests.
         run: |
           rm -rf build/Full.xcresult
+          unset XCODE_XCCONFIG_FILE
           xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/Full.xcresult
@@ -228,9 +253,9 @@ jobs:
           retention-days: 7
       - name: Delete the simulator
         # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → Runners).
+        # crashed job left over for a day (docs/CI.md → Runners). Only on the Mac: an Avrea VM is gone after the job.
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
-        if: always() && env.RUN == 'true'
+        if: always() && env.RUN == 'true' && env.POOL == 'mac'
         timeout-minutes: 3
         continue-on-error: true
         run: sh scripts/ci-simulator-cleanup.sh
@@ -242,7 +267,7 @@ jobs:
     name: Contract
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}

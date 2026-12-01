@@ -1,4 +1,11 @@
-# Status — 2026-11-27
+# Status — 2026-12-01
+
+## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook
+
+- `ios.yml`: PR jobs run on Avrea (`avrea-macos-27-8-vcpu`); pushes to `main`, the nightly and manual runs stay on the
+  Mac (`gh workflow run ios.yml --ref <branch> -f runner=mac|avrea`). TestFlight and CodeQL unchanged on the Mac. Avrea's
+  Xcode Compilation Cache is off (`XCODE_XCCONFIG_FILE` unset; the build fails if it shows up). Forks still refused.
+  Details: `docs/CI.md` → Runners. Verified by this PR's own run on Avrea (see the PR).
 
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
