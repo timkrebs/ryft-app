@@ -118,12 +118,18 @@ final class WipeLedger {
         }
     }
 
-    /// A deletion's reason always comes through: its notice is owed too.
+    /// A deletion's reason always comes through: its notice is owed too. An expiry's workouts stay parked through another
+    /// account's wipe (`Wipe.narrowed`), and only the account's own sign-out or deletion ends that.
     private static func merged(_ owed: AuthService.Wipe, _ next: AuthService.Wipe, since: Date) -> AuthService.Wipe {
         var merged = owed
         merged.since = since
         let keeps = owed.parking == nil || owed.parking == next.parking
-        if !keeps || next.reason?.isDeletion == true { merged.reason = next.parking == nil ? next.reason : nil }
+        if !keeps || next.reason?.isDeletion == true {
+            merged = merged.narrowed()
+            merged.reason = next.parking == nil ? next.reason : nil
+        }
+        let ownChoice = next.account == owed.account && next.reason != nil && next.reason != .sessionExpired
+        if ownChoice { merged.expired = false }
         return merged
     }
 

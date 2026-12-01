@@ -58,6 +58,7 @@ private final class ScriptedDays: RyftDataSource {
         try await MockDataSource.shared.trends(metric: metric, range: range)
     }
     func insights() async throws -> [Insight] { [] }
+    func age() async throws -> RyftAge { RyftAge(status: .unavailable) }
     func recompute(from: Date, to: Date) async throws {}
     func deleteMe() async throws -> AccountDeleted { try await MockDataSource.shared.deleteMe() }
 }

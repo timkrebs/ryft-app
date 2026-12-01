@@ -11,6 +11,10 @@ final class CachedExercise {
     var isCustom: Bool
     var payload: Data
     var updatedAt: Date
+    /// A custom exercise a parked workout uses (`LocalSession.parkedFor`), kept with it by a session expiry so a claim
+    /// can create it ahead of the workout: out of the library until that account signs in again. Optional: older stores
+    /// open with nil.
+    var parkedFor: String?
 
     init(_ e: Exercise) {
         id = e.id

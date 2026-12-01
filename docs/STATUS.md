@@ -7,6 +7,88 @@
   Xcode Compilation Cache is off (`XCODE_XCCONFIG_FILE` unset; the build fails if it shows up). Forks still refused.
   Details: `docs/CI.md` → Runners. Verified by this PR's own run on Avrea (see the PR).
 
+## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
+
+**Done**
+- The RYFT Age entry on Insights and the RYFT Age screen, behind `age.enabled`:
+  - the age next to the calendar age, its range, and confidence as a word with `ConfidenceLine`;
+  - the 28-day sentence;
+  - one row per input;
+  - up to three what-ifs;
+  - the last 12 weeks;
+  - "How this is calculated".
+- Also: models and fixtures for every `GET /v1/age` example, previews, `-RyftScreen age-*` captures, and tests.
+- Codex round 1:
+  - `GET /v1/age` reports its `403` like every other request. The version in force (2026-12-01, platform #294)
+    names RYFT Age, so a `consent_required` there closes the upload gate.
+  - A withdrawal (confirmed or on its way), a new consent, a changed confirmed birth year or another account clears
+    the answer and drops one still out (`RyftAgeViewModel.Basis`).
+  - Answers with a number outside the contract's range show nothing (`RyftAgeBounds`). The formatters use checked
+    conversions.
+  - The export carries `ryft_age.history`, and the withdrawal confirmation says that RYFT Age history and heart-zone
+    minutes are deleted (English and German).
+- Verified on the simulator only.
+
+**Open: must be done before RYFT Age is on for anyone**
+- The heart-zone minutes per day that a withdrawal strips are not in the export: `DailyScore` doesn't decode them.
+  The api-contract-keeper has to mirror the day key from API.md first.
+- `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age. The app can't tell which version
+  does; see `docs/API_REQUESTS.md`.
+- Device: the screen with the user's own data once the flag and the consent are on for his account.
+
+## 2026-11-30 · Train ops carry their session's owner (RFT-124)
+
+- **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),
+  and each of its ops is queued for that owner and sent only through that owner's binding. An account's workout that
+  goes on while Demo data is on keeps its sets and completion queued for the account; they go once Demo data is off,
+  also after a relaunch. A demo workout's ops never go to the account. Switching Demo data now also starts Train's replay.
+- **Done (Codex round 1, `docs/work/2026-11-30-rft124-codex-r1/plan.md`):** a session's owner comes only from positive
+  evidence: `owner`, else the demo list (`uploadedTo` is only the DELETE target now). An earlier build's session with
+  neither and something to send is adopted when the demo list or the bound account's `train.sessions` cache names it
+  (owner written; its PUT/COMPLETE ops from any binding replaced by a PUT, then a COMPLETE, for that owner; a custom
+  exercise queued only for another binding queued for it, ahead), at launch, at the start of every replay pass, and
+  in `demoModeChanged` / `discardDemoSessions` on the demo list alone. Otherwise it's **quarantined**: sent through no
+  binding (signed out included), its ops kept (Demo data off no longer batch-drops demo-tagged ops of such a session),
+  `state(of:)` is `.failed(.ownerUnknown)`, `quarantinedCount` drives a warning and "Send to my account"
+  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry claims one the same way. A
+  completion's answer is merged with the local sets (`SessionMerge`); a newer local set queues a PUT. A custom exercise
+  made in a workout's add or replace sheet is queued for the workout's owner (`queueExercise(_:forSession:)`).
+- **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a
+  relaunch from the file store, an older build's ownerless store quarantined then claimed, claims without an account,
+  `uploadedTo == demo` adopted only when listed, PUT before an adopted COMPLETE, a stale completion answer, a custom
+  exercise mid-workout during Demo, Sync details' count) and the Train outbox, consent, demo-exit, wipe,
+  schema-upgrade and side-switch suites.
+- **Done (Codex round 2, 2026-12-01):** (1) the account's `train.sessions` cache is no longer evidence: a build before
+  P1b could upload a demo workout's partial copy to the account and queue its newer writes for demo, so only the demo
+  list adopts; every other ownerless session waits for the claim in Sync details. (2) A session **expiry** keeps the
+  quarantined workouts (the only copy) with their sets, the custom exercises they use and an owed completion's body
+  weight, marked `parkedFor` the leaving account (`TrainStore.wipe`, like §8.4's parked activities): hidden from every
+  Train query, the library and the outbox, never claimable by another account; the same account signing in again
+  (`AppState.accountWillChange` / launch → `TrainStore.unpark`) gets them back quarantined, and nothing goes until it
+  confirms "Send to my account". **Sign-out and account deletion keep today's behaviour** (everything Train goes): the
+  user chose to leave or to delete, nothing on this phone says the workout is that account's, and parking it under the
+  account would keep possibly-demo health data past an explicit sign-out. Another account's sign-out also takes what an
+  expiry parked (as for activities); another account's expiry keeps it, still parked for its own account.
+- **Verified (simulator only, round 2):** `TrainOpOwnerTests` (history match never adopts, listed or not, then claimed;
+  expiry → another account sees, queues and sends nothing → same account back → confirm → exercise, PUT, COMPLETE; sign-out
+  and deletion still wipe).
+- **Done (residual risks, 2026-12-01, `TrainResidualRiskTests`):** (1) a wipe with no recorded reason while the last
+  account's id is still stored and no sign-out or deletion was written down (a kill between the SDK dropping the
+  session and the expiry being recorded) is that account's expiry: its unsent workouts park (`AuthService.clearTheWay`).
+  (2) A discard closes the workout and starts the replay only once its save is accepted; a refused save is rolled back,
+  and the live workout shows "This workout wasn't discarded" with Try again (English and German). (3) Parked workouts
+  carry `parkedAt` (the wipe's first attempt); at launch and in the nightly compaction, those parked over 30 days go
+  (`TrainStore.deleteExpiredParked`, reads first); a refused deletion leaves them parked and hidden, and the next launch
+  tries again. A discard and that deletion save what's pending first, so a refusal rolls back only their own
+  changes. Accepted edge: a sign-out or deletion whose ledger write itself failed (full disk), then a kill after the SDK
+  dropped the session, reads as an expiry, so that account's unsent workouts stay parked for 30 days.
+  `SignInHoldTests.aTruePassAfterARefusalDoesntEndTheDebt` expected a row that round 4's first save now
+  writes before the batch delete takes it; the test, not the hold, was out of date.
+- Device check: let a session expire with an older build's workout quarantined, sign in again.
+- **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
+  left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
+  updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.
+
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
 - #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
@@ -2036,10 +2118,6 @@ contract points are in `docs/API_REQUESTS.md`.
 
 ## Open
 
-- **Before the External beta: bind Train ops to the session's owner** (P1b review F1; was a P2 review follow-up). An
-  account's workout that goes on while Demo data is on has its later sets and its completion queued for "demo": they go
-  to the demo's platform, the account never gets them, the workout's scores come from the demo, and the completion is
-  lost when the demo ends.
 - **The demo's journal and Train library leak into the account's cache** (P1b Q3, a follow-up;
   `docs/work/2026-11-18-ios17-demo-exit/design.md` §3.3 and §12). `JournalStore` and `TrainLibrary` write the demo
   platform's `journal.*` and `train.*` documents, exercises and plans into the account's store. After the demo the

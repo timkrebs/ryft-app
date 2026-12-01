@@ -544,7 +544,7 @@ struct DevicesSyncNocturneTests {
         defer { g.tearDown() }
         #expect(g.details.unsentWorkouts == 0 && g.details.workoutsHeldText == nil)
         g.train.gate = { write in write == .erasure ? nil : .gate(.consentRequired) }
-        _ = await g.train.finish(SessionFactory.empty(in: g.store)) // a put and a complete
+        _ = await g.train.finish(SessionFactory.empty(owner: g.train.binding.owner, in: g.store)) // a put and a complete
         #expect(g.train.pendingCount == 2 && g.train.heldAt == .gate(.consentRequired))
         #expect(g.details.unsentWorkouts == 2)
         #expect(g.details.workoutsHeldText == String(localized: "Action needed: agree to the privacy policy"))
@@ -573,7 +573,7 @@ struct DevicesSyncNocturneTests {
         let end = clock.now()
         _ = g.env.activities.save(manual: ActivityDraft(sport: .yoga, start: end.addingTimeInterval(-900), end: end))
         g.train.gate = { write in write == .erasure ? nil : .gate(.consentRequired) }
-        _ = await g.train.finish(SessionFactory.empty(in: g.store))
+        _ = await g.train.finish(SessionFactory.empty(owner: g.train.binding.owner, in: g.store))
         try await host(g, NavigationStack { SyncDetailsView(model: g.details) }) { w in
             let nodes = w.nodes()
             #expect(nodes.contains { $0.label == "Waiting to send" && $0.traits.contains(.header) })

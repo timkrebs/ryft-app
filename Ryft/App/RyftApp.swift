@@ -112,8 +112,9 @@ struct RyftApp: App {
                                     await repository.compact()
                                     // A background-only run reaches an owed wipe here.
                                     await env.auth.finishOwedWipe(train: train, bedtime: bedtime)
-                                    // Rows a session expiry parked more than 30 days ago.
+                                    // Rows and workouts a session expiry parked more than 30 days ago.
                                     env.activities.deleteExpiredParked()
+                                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                                 })
         // HealthKit wakes the app for deliveries, possibly in a background launch where the
         // scene's tasks don't run: the observers exist before launch finishes. Only for an
@@ -307,8 +308,9 @@ struct RyftApp: App {
                     // Usage analytics from the cached config (its sink starts only if the user opted in), after an
                     // owed wipe has forgotten the last account's answer.
                     env.analytics.reevaluate()
-                    // Activities a session expiry parked more than 30 days ago go (design.md §8.4).
+                    // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
+                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                     // The tracker catalog: decoded off the main actor, its cached download re-validated.
                     await env.catalogStore.load()
                     await screens.featureFlags?.run()
@@ -889,6 +891,10 @@ enum DebugScreen: String {
     /// The usage analytics onboarding step (`AnalyticsOptInStepView`, an answer goes nowhere), and Profile → Privacy's
     /// switch.
     case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    case ageOK = "age-ok", agePreliminary = "age-preliminary", ageCheckIn = "age-checkin"
+    case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
+    case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
+    case ageCards = "age-cards"
     #if targetEnvironment(simulator)
     case nutrition
     #endif
@@ -930,6 +936,15 @@ enum DebugScreen: String {
             DebugWelcomeParked()
         case .analyticsPrompt: AnalyticsStepPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
+        case .ageOK: RyftAgePreview.screen(MockRyftAge.ok)
+        case .agePreliminary: RyftAgePreview.screen(MockRyftAge.preliminary)
+        case .ageCheckIn: RyftAgePreview.screen(MockRyftAge.checkInOnly)
+        case .ageNoSexWeight: RyftAgePreview.screen(MockRyftAge.noSexOrWeight)
+        case .ageLimited: RyftAgePreview.screen(MockRyftAge.limitedHeartZones)
+        case .ageLockedData: RyftAgePreview.screen(MockRyftAge.lockedNotEnoughData)
+        case .ageLockedBirthYear: RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing)
+        case .ageCard: InsightsAgePreview()
+        case .ageCards: AgeCardStatesCapture()
         #if targetEnvironment(simulator)
         case .nutrition: NutritionSimulatorView()
         #endif

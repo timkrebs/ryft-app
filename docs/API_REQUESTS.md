@@ -3,6 +3,12 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## RYFT Age presentation (open, 2026-12-01)
+
+- Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.
+- Consider a `confidence_reasons` list of input names and `preliminary` so the explanations can follow future model changes. The app uses the current rules and the returned input states.
+- **Which policy version names RYFT Age.** API.md asks the app to send `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age, but nothing tells the app whether a version does. A flag on `GET /v1/config` (e.g. `privacy_policy_names_age`) or a list of the data a version names would let it. Until then the app sends no recompute for RYFT Age; the operator's one-off rescore after the January version covers it.
+
 ## Recovery check-in: a conditional PUT (open, 2026-11-29)
 
 From #153 (morning check-in), Codex's second review. The app queues a check-in offline and replays it later, after a

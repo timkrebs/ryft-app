@@ -251,6 +251,11 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// Morning check-in and session effort for recovery without a watch. Off until opened for the account.
     case recoveryCheckin = "recovery.checkin"
 
+    /// RYFT Age (`GET /v1/age`, D333–D336): an age in years from the last 91 days. Off until the operator opens it for the
+    /// account; it also needs a consent to a privacy version that names RYFT Age (`403 consent_required` until then). A
+    /// server without the key omits it: the compiled default, off. `404` without a `code` on the route also means off.
+    case ageEnabled = "age.enabled"
+
     var id: String { rawValue }
 
     /// Compiled in, used until (and whenever) the platform's answer is missing.
@@ -260,7 +265,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
         case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2,
-             .recoveryCheckin: return false
+             .recoveryCheckin, .ageEnabled: return false
         }
     }
 }

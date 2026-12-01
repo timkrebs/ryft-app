@@ -9,6 +9,10 @@ struct InsightsView: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @State private var showsAge = false
+    @State private var showsAgeProfile = false
+    @State private var ageReload = 0
+
     private var model: InsightsViewModel { screens.insights }
 
     var body: some View {
@@ -16,6 +20,11 @@ struct InsightsView: View {
             ScrollViewReader { proxy in
                 InsightsPage(content: InsightsPageContent(model), range: Bindable(model).range, actions: actions,
                              structureV2: state.structureV2)
+                    .navigationDestination(isPresented: $showsAge) {
+                        if let presentation = model.age.presentation {
+                            RyftAgeView(presentation: presentation, openProfile: { showsAgeProfile = true })
+                        }
+                    }
                     // A deep link to a metric: open its card and scroll it into view.
                     .task(id: model.focusedMetric) {
                         guard let metric = model.openFocused() else { return }
@@ -34,11 +43,40 @@ struct InsightsView: View {
             }
         }
         .task(id: TaskKey(range: model.range, refreshed: state.lastUpdated)) { await model.load() }
+        .task(id: AgeTaskKey(enabled: state.env.ageEnabled, hasDataSource: state.hasDataSource,
+                            online: state.isDemo || state.env.connectivity.isOnline, refreshed: state.lastUpdated,
+                            basis: model.age.currentBasis, reload: ageReload)) {
+            if state.hasDataSource { await model.age.load() } else { model.age.forget() }
+        }
+        .onChange(of: model.age.presentation != nil && state.hasDataSource) { _, canShow in
+            if !canShow { showsAge = false }
+        }
+        .sheet(isPresented: $showsAgeProfile, onDismiss: { ageReload += 1 }) {
+            ProfileView(initialRoute: .body, onDone: { showsAgeProfile = false }).presentedRoot()
+        }
     }
 
     private struct TaskKey: Equatable {
         let range: TrendRange
         let refreshed: Date?
+    }
+
+    private struct AgeTaskKey: Equatable {
+        let enabled: Bool
+        let hasDataSource: Bool
+        let online: Bool
+        let refreshed: Date?
+        /// The account, a withdrawal, the consent and the confirmed birth year: a change clears the answer and reloads.
+        let basis: RyftAgeViewModel.Basis
+        let reload: Int
+    }
+
+    private func refresh() async {
+        let lastUpdated = state.lastUpdated
+        await screens.pullToRefresh()
+        // When the shared refresh changed the timestamp, the task above already reloads the card. Otherwise nudge
+        // that same task: one request at a time, and the spinner doesn't wait for RYFT Age.
+        if state.lastUpdated == lastUpdated, state.hasDataSource, state.env.ageEnabled { ageReload += 1 }
     }
 
     private var actions: InsightsPageActions {
@@ -48,8 +86,13 @@ struct InsightsView: View {
                 model.route(for: insight).map { route -> () -> Void in { Task { await screens.router.open(route) } } }
             },
             toggle: { model.toggle($0) },
-            retry: { await screens.pullToRefresh() },
-            signIn: { await model.signIn() })
+            retry: { await refresh() },
+            signIn: { await model.signIn() },
+            openAge: {
+                showsAge = true
+                ageReload += 1
+            },
+            openAgeProfile: { showsAgeProfile = true })
     }
 }
 
@@ -65,13 +108,15 @@ struct InsightsPageContent {
     /// "Nothing stands out today…" / "All caught up for today." when no insight is visible.
     var emptyMessage: String?
     var impacts: BehaviorImpacts?
+    var age: RyftAgePresentation?
     var boardCards: [TrendCardContent]
     var moreCards: [TrendCardContent]
     var expanded: Set<TrendMetric> = []
 
     init(hasDataSource: Bool = true, isDemo: Bool = false, issue: RefreshIssue? = nil, isOffline: Bool = false,
          arrangement: InsightsArrangement, emptyMessage: String? = nil, impacts: BehaviorImpacts? = nil,
-         boardCards: [TrendCardContent], moreCards: [TrendCardContent], expanded: Set<TrendMetric> = []) {
+         boardCards: [TrendCardContent], moreCards: [TrendCardContent], expanded: Set<TrendMetric> = [],
+         age: RyftAgePresentation? = nil) {
         self.hasDataSource = hasDataSource
         self.isDemo = isDemo
         self.issue = issue
@@ -79,6 +124,7 @@ struct InsightsPageContent {
         self.arrangement = arrangement
         self.emptyMessage = emptyMessage
         self.impacts = impacts
+        self.age = age
         self.boardCards = boardCards
         self.moreCards = moreCards
         self.expanded = expanded
@@ -88,7 +134,8 @@ struct InsightsPageContent {
     init(_ model: InsightsViewModel) {
         self.init(hasDataSource: model.hasDataSource, isDemo: model.isDemo, issue: model.refreshIssue,
                   isOffline: model.isOffline, arrangement: model.arrangement, emptyMessage: model.emptyMessage, impacts: model.impacts,
-                  boardCards: model.boardCards, moreCards: model.moreCards, expanded: model.expanded)
+                  boardCards: model.boardCards, moreCards: model.moreCards, expanded: model.expanded,
+                  age: model.age.presentation)
     }
 
     /// The page's blocks under the header, in order (§P5-5.1 rows 2–7).
@@ -101,6 +148,7 @@ struct InsightsPageContent {
         if arrangement.tile != nil { blocks.append(.tile) }
         if arrangement.isEmpty, emptyMessage != nil { blocks.append(.empty) }
         if !arrangement.more.isEmpty { blocks.append(.more) }
+        if age != nil { blocks.append(.age) }
         if impacts != nil { blocks.append(.behaviors) }
         blocks.append(.trends)
         if !moreCards.isEmpty { blocks.append(.moreTrends) }
@@ -109,7 +157,7 @@ struct InsightsPageContent {
 
     /// The tile is the only insight block and Behaviors is not there: the board's 12 between the tile and the trend cards.
     var tileOnly: Bool {
-        arrangement.tile != nil && arrangement.attention.isEmpty && arrangement.more.isEmpty && impacts == nil
+        arrangement.tile != nil && arrangement.attention.isEmpty && arrangement.more.isEmpty && impacts == nil && age == nil
     }
 }
 
@@ -121,6 +169,8 @@ struct InsightsPageActions {
     var toggle: (TrendMetric) -> Void = { _ in }
     var retry: () async -> Void = {}
     var signIn: () async -> Void = {}
+    var openAge: () -> Void = {}
+    var openAgeProfile: () -> Void = {}
 }
 
 /// The page: the header, the blocks with their gaps, the footer.
@@ -135,7 +185,7 @@ struct InsightsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScreenScaffold(showsHeader: false) {
+        ScreenScaffold(showsHeader: false, refresh: actions.retry) {
             VStack(spacing: 0) {
                 header
                 if content.hasDataSource {
@@ -155,7 +205,8 @@ struct InsightsPage: View {
                     .accessibilityIdentifier("insights.notSetUp")
                     .padding(.top, InsightsLayout.headerToFirstBlock)
                 }
-                footer
+                InsightsWellnessFooter()
+                    .accessibilityIdentifier("insights.disclaimer")
                     .padding(.top, InsightsLayout.sectionGap)
             }
         }
@@ -217,6 +268,10 @@ struct InsightsPage: View {
             }
         case .more:
             insightCards(content.arrangement.more)
+        case .age:
+            if let age = content.age {
+                AgeEntryCard(presentation: age, openAge: actions.openAge, openProfile: actions.openAgeProfile)
+            }
         case .behaviors:
             if let impacts = content.impacts {
                 BehaviorsSection(impacts: impacts)
@@ -260,17 +315,15 @@ struct InsightsPage: View {
     private func dismiss(_ insight: Insight) {
         withAnimation(Theme.Motion.respecting(reduceMotion)) { actions.dismiss(insight) }
     }
+}
 
-    // MARK: row 7
-
-    /// Guideline 1.4.1: observations, not diagnoses; see a doctor for concerns. The page's last line (D5-5, F7).
-    private var footer: some View {
+struct InsightsWellnessFooter: View {
+    var body: some View {
         Label("RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.", systemImage: "stethoscope")
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("insights.disclaimer")
     }
 }
 
@@ -398,3 +451,15 @@ private struct InsightsPagePreview: View {
 #Preview("Insights · Reduce Transparency") {
     InsightsPagePreview(content: InsightsPreview.content(insights: InsightsPreview.onlyTile), reduceTransparency: true)
 }
+
+struct InsightsAgePreview: View {
+    var showsCard = true
+
+    var body: some View {
+        let state = AppState.preview(online: false, flags: [.ageEnabled: showsCard])
+        InsightsView().previewEnvironment(state)
+    }
+}
+
+#Preview("Insights · RYFT Age") { InsightsAgePreview() }
+#Preview("Insights · RYFT Age hidden") { InsightsAgePreview(showsCard: false) }

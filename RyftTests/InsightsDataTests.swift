@@ -501,6 +501,7 @@ private final class ScriptedTrends: RyftDataSource, @unchecked Sendable {
     }
     func workout(id: UUID) async throws -> WorkoutDetail { try await MockDataSource.shared.workout(id: id) }
     func insights() async throws -> [Insight] { try await MockDataSource.shared.insights() }
+    func age() async throws -> RyftAge { try await MockDataSource.shared.age() }
     func recompute(from: Date, to: Date) async throws {}
     func deleteMe() async throws -> AccountDeleted { try await MockDataSource.shared.deleteMe() }
 }

@@ -13,6 +13,46 @@
         }
       }
     },
+    "%@ %lld minutes" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ %lld minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ %lld minutes"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ %lld Minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@ %lld Minuten"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%@ / %@ %@" : {
       "comment" : "Known nutrient intake, target and abbreviated unit.",
       "localizations" : {
@@ -20,6 +60,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ / %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "%@ 1 minute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 1 minute"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 1 Minute"
+          }
+        }
+      }
+    },
+    "%@ a day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Tag"
+          }
+        }
+      }
+    },
+    "%@ a night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a night"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Nacht"
           }
         }
       }
@@ -51,6 +139,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ geschlafen, von %2$@ bis %3$@, %4$@"
+          }
+        }
+      }
+    },
+    "%@ beats per minute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ beats per minute"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schläge pro Minute"
+          }
+        }
+      }
+    },
+    "%@ bpm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bpm"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bpm"
           }
         }
       }
@@ -120,6 +240,22 @@
         }
       }
     },
+    "%@ heart-zone minutes a week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ heart-zone minutes a week"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Herzzonen-Minuten pro Woche"
+          }
+        }
+      }
+    },
     "%@ in 90 days" : {
       "comment" : "The exercise page, under its estimated 1RM: the change over the chart's 90 days (\"▲ 11.6 kg\", \"Steady\").",
       "localizations" : {
@@ -153,6 +289,22 @@
         }
       }
     },
+    "%@ instead of %@ would give a RYFT Age of %@, %@ years younger." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ instead of %@ would give a RYFT Age of %@, %@ years younger."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ statt %@ ergäbe ein RYFT Age von %@, %@ Jahre jünger."
+          }
+        }
+      }
+    },
     "%@ is the weight" : {
       "comment" : "Training import, step 4: a +N exercise matched to a loaded exercise; e.g. 20 kg.",
       "localizations" : {
@@ -182,6 +334,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch %@"
+          }
+        }
+      }
+    },
+    "%@ millilitres per kilogram per minute" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ millilitres per kilogram per minute"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Milliliter pro Kilogramm und Minute"
+          }
+        }
+      }
+    },
+    "%@ millilitres per kilogram per minute, against %@ expected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ millilitres per kilogram per minute, against %@ expected"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Milliliter pro Kilogramm und Minute, erwartet: %2$@"
+          }
+        }
+      }
+    },
+    "%@ min a week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ min a week"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Min. pro Woche"
+          }
+        }
+      }
+    },
+    "%@ minutes a week" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ minutes a week"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Minuten pro Woche"
+          }
+        }
+      }
+    },
+    "%@ ml/kg/min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml/kg/min"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml/kg/min"
+          }
+        }
+      }
+    },
+    "%@ ml/kg/min, against %@ expected" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml/kg/min, against %@ expected"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ml/kg/min, erwartet: %2$@"
           }
         }
       }
@@ -262,6 +510,22 @@
         }
       }
     },
+    "%@ of sleep a night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of sleep a night"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schlaf pro Nacht"
+          }
+        }
+      }
+    },
     "%@ outside the window" : {
       "localizations" : {
         "de" : {
@@ -333,6 +597,54 @@
         }
       }
     },
+    "%@ steps a day" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ steps a day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schritte pro Tag"
+          }
+        }
+      }
+    },
+    "%@ years older" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years older"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Jahre älter"
+          }
+        }
+      }
+    },
+    "%@ years younger" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years younger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Jahre jünger"
+          }
+        }
+      }
+    },
     "%@ · %@ · %@" : {
       "comment" : "Sync menu source name, time it last synced, and its pending or error status.",
       "localizations" : {
@@ -350,6 +662,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · Teilwert"
+          }
+        }
+      }
+    },
+    "%@, from %lld days up to %@." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@, from %lld day up to %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@, from %lld days up to %@."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@, von %lld Tag bis %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%@, von %lld Tagen bis %@."
+                }
+              }
+            }
           }
         }
       }
@@ -372,6 +724,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, letzter Sync %2$@"
+          }
+        }
+      }
+    },
+    "%@. %@, %@, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, %@, %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, %@, %@."
+          }
+        }
+      }
+    },
+    "%@: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@"
+          }
+        }
+      }
+    },
+    "%@: %@, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@, %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: %@, %@"
+          }
+        }
+      }
+    },
+    "%@: not counted. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: not counted. %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: nicht gezählt. %@"
           }
         }
       }
@@ -1224,6 +1640,62 @@
         }
       }
     },
+    "%lld days up to %@" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day up to %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days up to %@"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tag bis %@"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tage bis %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld estimated" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld estimated"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld geschätzt"
+          }
+        }
+      }
+    },
     "%lld h" : {
       "comment" : "Sleep dial duration in whole hours.",
       "localizations" : {
@@ -1246,6 +1718,94 @@
         }
       }
     },
+    "%lld h %lld min a night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h %lld min a night"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Std. %2$lld Min. pro Nacht"
+          }
+        }
+      }
+    },
+    "%lld h a night" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld h a night"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Std. pro Nacht"
+          }
+        }
+      }
+    },
+    "%lld hours" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hour"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld hours"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Stunde"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Stunden"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld measured" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld measured"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld gemessen"
+          }
+        }
+      }
+    },
     "%lld min" : {
       "comment" : "Sleep dial duration in minutes.",
       "localizations" : {
@@ -1253,6 +1813,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "%lld missing" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld missing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fehlend"
+          }
+        }
+      }
+    },
+    "%lld more weeks of data for a full age." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more week of data for a full age."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more weeks of data for a full age."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch %lld Woche Daten bis zum vollständigen RYFT Age."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch %lld Wochen Daten bis zum vollständigen RYFT Age."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld more weeks of data for a full age. Until then the range is wider." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more week of data for a full age. Until then the range is wider."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more weeks of data for a full age. Until then the range is wider."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch %lld Woche Daten bis zum vollständigen RYFT Age. Bis dahin ist die Spanne größer."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch %lld Wochen Daten bis zum vollständigen RYFT Age. Bis dahin ist die Spanne größer."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of %lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld weeks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Wochen"
+          }
+        }
+      }
+    },
+    "%lld of %lld weeks of data" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld weeks of data"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Wochen Daten"
+          }
+        }
+      }
+    },
+    "%lld percent" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld percent"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Prozent"
           }
         }
       }
@@ -3049,6 +3753,54 @@
         }
       }
     },
+    "1 hour" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hour"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Stunde"
+          }
+        }
+      }
+    },
+    "1 more week of data for a full age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 more week of data for a full age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch 1 Woche Daten bis zum vollständigen RYFT Age."
+          }
+        }
+      }
+    },
+    "1 more week of data for a full age. Until then the range is wider." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 more week of data for a full age. Until then the range is wider."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch 1 Woche Daten bis zum vollständigen RYFT Age. Bis dahin ist die Spanne größer."
+          }
+        }
+      }
+    },
     "10 h" : {
       "comment" : "Sleep's duration ruler: the scale's end, ten hours.",
       "localizations" : {
@@ -3426,6 +4178,38 @@
         }
       }
     },
+    "A week counts when it has at least 2 full days. A day is full with steps and a night's sleep, measured or from your morning check-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A week counts when it has at least 2 full days. A day is full with steps and a night's sleep, measured or from your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Woche zählt, wenn sie mindestens 2 volle Tage hat. Ein Tag ist voll mit Schritten und einer Nacht Schlaf, gemessen oder aus deinem Morgen-Check-in."
+          }
+        }
+      }
+    },
+    "A what-if changes one habit and leaves the rest as it is. It leaves out the slower change in resting heart rate that more activity can bring." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A what-if changes one habit and leaves the rest as it is. It leaves out the slower change in resting heart rate that more activity can bring."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Was-wäre-wenn ändert eine Gewohnheit und lässt alles andere, wie es ist. Die langsamere Veränderung des Ruhepulses, die mehr Bewegung mit sich bringen kann, ist darin nicht enthalten."
+          }
+        }
+      }
+    },
     "About %@" : {
       "localizations" : {
         "de" : {
@@ -3728,6 +4512,22 @@
         }
       }
     },
+    "Add birth year" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add birth year"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geburtsjahr eintragen"
+          }
+        }
+      }
+    },
     "Add food" : {
       "localizations" : {
         "de" : {
@@ -3868,6 +4668,22 @@
         }
       }
     },
+    "Add your birth year" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your birth year"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Geburtsjahr ein"
+          }
+        }
+      }
+    },
     "add your birth year for an estimate" : {
       "comment" : "Maximum heart rate, after \"Default\": a birth year gives RYFT an estimate.",
       "localizations" : {
@@ -3875,6 +4691,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib dein Geburtsjahr für eine Schätzung ein"
+          }
+        }
+      }
+    },
+    "Add your birth year to see your RYFT Age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your birth year to see your RYFT Age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag dein Geburtsjahr ein, um dein RYFT Age zu sehen."
+          }
+        }
+      }
+    },
+    "Add your sex and weight in your profile to count this." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your sex and weight in your profile to count this."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänze Geschlecht und Gewicht in deinem Profil, damit es zählt."
+          }
+        }
+      }
+    },
+    "Add your sex in your profile to count this." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your sex in your profile to count this."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänze dein Geschlecht in deinem Profil, damit es zählt."
+          }
+        }
+      }
+    },
+    "Add your weight in your profile to count this." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your weight in your profile to count this."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänze dein Gewicht in deinem Profil, damit es zählt."
           }
         }
       }
@@ -4331,6 +5211,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Beginn einer Aktivität darf höchstens 14 Tage zurückliegen."
+          }
+        }
+      }
+    },
+    "An earlier version of RYFT uploaded it without saying to which account. Send it to your account in Profile → Sync details, then discard it." : {
+      "comment" : "Live workout → Discard blocked: why, and the way out (Sync details' Send to my account).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine frühere Version von RYFT hat es hochgeladen, ohne festzuhalten, an welches Konto. Sende es unter Profil → Sync-Details an dein Konto und verwirf es dann."
           }
         }
       }
@@ -5398,6 +6289,38 @@
         }
       }
     },
+    "Calendar age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderalter"
+          }
+        }
+      }
+    },
+    "Calendar age %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calendar age %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderalter %@"
+          }
+        }
+      }
+    },
     "calibration.signal.hrv" : {
       "comment" : "Heart-rate variability inside a sentence on Today, e.g. “No HRV has reached RYFT from your nights.”",
       "extractionState" : "extracted_with_value",
@@ -5533,6 +6456,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ausdauerfitness"
+          }
+        }
+      }
+    },
+    "Cardio fitness (VO₂ max)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cardio fitness (VO₂ max)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausdauerfitness (VO₂max)"
           }
         }
       }
@@ -6123,6 +7062,70 @@
         }
       }
     },
+    "Confidence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidence"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlässlichkeit"
+          }
+        }
+      }
+    },
+    "Confidence and range" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidence and range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlässlichkeit und Spanne"
+          }
+        }
+      }
+    },
+    "Confidence is high, medium or low. Each of resting heart rate, steps, sleep and heart-zone minutes that is estimated, limited or missing counts one point, and so does a preliminary age. No points is high, one is medium, two or more is low. Cardio fitness and sleep regularity don't change it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidence is high, medium or low. Each of resting heart rate, steps, sleep and heart-zone minutes that is estimated, limited or missing counts one point, and so does a preliminary age. No points is high, one is medium, two or more is low. Cardio fitness and sleep regularity don't change it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verlässlichkeit ist hoch, mittel oder niedrig. Ruhepuls, Schritte, Schlaf und Herzzonen-Minuten zählen je einen Punkt, wenn sie geschätzt, eingeschränkt oder nicht vorhanden sind; ein vorläufiges RYFT Age zählt ebenfalls einen. Kein Punkt ist hoch, einer mittel, zwei oder mehr niedrig. Ausdauerfitness und Schlafregelmäßigkeit ändern sie nicht."
+          }
+        }
+      }
+    },
+    "Confidence rests on resting heart rate, steps, sleep and heart-zone minutes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidence rests on resting heart rate, steps, sleep and heart-zone minutes."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verlässlichkeit stützt sich auf Ruhepuls, Schritte, Schlaf und Herzzonen-Minuten."
+          }
+        }
+      }
+    },
     "Connect a data source to see trends." : {
       "comment" : "Insights, without a signed-in account or a server: what to do to see trends. An empty state.",
       "localizations" : {
@@ -6361,6 +7364,22 @@
         }
       }
     },
+    "Couldn't refresh. Last updated %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't refresh. Last updated %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisierung nicht möglich. Zuletzt aktualisiert: %@."
+          }
+        }
+      }
+    },
     "Couldn't save on this iPhone." : {
       "comment" : "Add activity or Add sleep: Save couldn't write the entry on the phone; the form stays. Try again follows.",
       "localizations" : {
@@ -6583,6 +7602,22 @@
         }
       }
     },
+    "Daghlas et al., Journal of the American College of Cardiology, 2019" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daghlas et al., Journal of the American College of Cardiology, 2019"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daghlas et al., Journal of the American College of Cardiology, 2019"
+          }
+        }
+      }
+    },
     "Daily nutrient targets" : {
       "localizations" : {
         "de" : {
@@ -6672,6 +7707,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Datum des Aufstehens"
+          }
+        }
+      }
+    },
+    "Days counted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days counted"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gezählte Tage"
           }
         }
       }
@@ -7244,6 +8295,22 @@
         }
       }
     },
+    "Each line is what that input is worth, in years. Together they add up to the total." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each line is what that input is worth, in years. Together they add up to the total."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Zeile zeigt, wie viele Jahre dieser Wert ausmacht. Zusammen ergeben sie die Summe."
+          }
+        }
+      }
+    },
     "Each night's sleep need starts from this baseline, plus top-ups for strain and sleep debt, minus naps. RYFT adjusts it from your nights unless you set it." : {
       "localizations" : {
         "de" : {
@@ -7261,6 +8328,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jeder Satz fügt deinem Körpergewicht %@ hinzu."
+          }
+        }
+      }
+    },
+    "Each week ends on a Sunday. A past week can change when late data arrives." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each week ends on a Sunday. A past week can change when late data arrives."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Woche endet an einem Sonntag. Eine vergangene Woche kann sich ändern, wenn Daten später eintreffen."
           }
         }
       }
@@ -7776,6 +8859,22 @@
         }
       }
     },
+    "Estimated from your morning check-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated from your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt aus deinem Morgen-Check-in."
+          }
+        }
+      }
+    },
     "Estimated net exercise energy" : {
       "localizations" : {
         "de" : {
@@ -7815,6 +8914,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "geschätztes 10RM von %@ Kilogramm"
+          }
+        }
+      }
+    },
+    "Estimated: some nights are from your morning check-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated: some nights are from your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt: Einige Nächte stammen aus deinem Morgen-Check-in."
           }
         }
       }
@@ -8298,6 +9413,22 @@
         }
       }
     },
+    "Four inputs are always asked for: resting heart rate, steps, sleep and heart-zone minutes. Cardio fitness and sleep regularity count when there is enough data. An input that isn't counted adds 0 years, which can make your result look better or worse than it would with all the data. That is why confidence drops." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Four inputs are always asked for: resting heart rate, steps, sleep and heart-zone minutes. Cardio fitness and sleep regularity count when there is enough data. An input that isn't counted adds 0 years, which can make your result look better or worse than it would with all the data. That is why confidence drops."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vier Werte werden immer gebraucht: Ruhepuls, Schritte, Schlaf und Herzzonen-Minuten. Ausdauerfitness und Schlafregelmäßigkeit zählen, wenn genug Daten da sind. Ein Wert, der nicht gezählt wird, ergibt 0 Jahre. Das kann dein Ergebnis besser oder schlechter aussehen lassen, als es mit allen Daten wäre. Deshalb sinkt dann die Verlässlichkeit."
+          }
+        }
+      }
+    },
     "Fresh" : {
       "comment" : "Morning check-in freshness 7–8. Also the highest muscle freshness state on Fitness.",
       "localizations" : {
@@ -8348,6 +9479,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aus einer CSV-Datei"
+          }
+        }
+      }
+    },
+    "From Apple Health" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Apple Health"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Apple Health"
+          }
+        }
+      }
+    },
+    "From Apple Health and your morning check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Apple Health and your morning check-in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Apple Health und deinem Morgen-Check-in"
           }
         }
       }
@@ -8421,6 +9584,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Von deinem iPhone"
+          }
+        }
+      }
+    },
+    "From your morning check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From your morning check-in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Morgen-Check-in"
           }
         }
       }
@@ -8865,6 +10044,22 @@
         }
       }
     },
+    "Heart-rate data was thin, so the real value may be better. Wear your watch by day to fill it in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-rate data was thin, so the real value may be better. Wear your watch by day to fill it in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es lagen wenig Herzfrequenzdaten vor, der tatsächliche Wert kann besser sein. Trag deine Uhr tagsüber, um mehr zu erfassen."
+          }
+        }
+      }
+    },
     "Heart-rate drop in the minute after a workout, averaged over the day." : {
       "comment" : "Explains how the heart-rate recovery value is averaged.",
       "localizations" : {
@@ -8883,6 +10078,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Herzfrequenzerholung"
+          }
+        }
+      }
+    },
+    "Heart-zone minutes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-zone minutes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzzonen-Minuten"
+          }
+        }
+      }
+    },
+    "Heart-zone minutes are limited: heart-rate data was thin." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-zone minutes are limited: heart-rate data was thin."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Herzzonen-Minuten sind eingeschränkt: Es lagen wenig Herzfrequenzdaten vor."
+          }
+        }
+      }
+    },
+    "Heart-zone minutes are not counted." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heart-zone minutes are not counted."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Herzzonen-Minuten werden nicht gezählt."
           }
         }
       }
@@ -9075,6 +10318,22 @@
         }
       }
     },
+    "High confidence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High confidence"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hohe Verlässlichkeit"
+          }
+        }
+      }
+    },
     "History only" : {
       "comment" : "Training import, step 4: the exercise is only in the workouts.",
       "localizations" : {
@@ -9119,6 +10378,22 @@
         }
       }
     },
+    "How much the midpoint of your sleep moves from night to night, over at least 7 nights. 30 minutes or less adds nothing; more adds years." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much the midpoint of your sleep moves from night to night, over at least 7 nights. 30 minutes or less adds nothing; more adds years."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie stark die Mitte deines Schlafs von Nacht zu Nacht wandert, über mindestens 7 Nächte. 30 Minuten oder weniger fügen nichts hinzu; mehr fügt Jahre hinzu."
+          }
+        }
+      }
+    },
     "How recovered do you feel?" : {
       "comment" : "Morning check-in freshness question.",
       "localizations" : {
@@ -9126,6 +10401,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wie erholt fühlst du dich?"
+          }
+        }
+      }
+    },
+    "How this is calculated" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How this is calculated"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So wird es berechnet"
           }
         }
       }
@@ -9223,6 +10514,22 @@
         }
       }
     },
+    "Huang, Mariani and Redline, Journal of the American College of Cardiology, 2020" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huang, Mariani and Redline, Journal of the American College of Cardiology, 2020"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Huang, Mariani und Redline, Journal of the American College of Cardiology, 2020"
+          }
+        }
+      }
+    },
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {
@@ -9282,6 +10589,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wenn die Datei in iCloud Drive liegt, öffne die Dateien-App und warte, bis sie heruntergeladen ist. Versuche es dann erneut."
+          }
+        }
+      }
+    },
+    "If you changed one habit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you changed one habit"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du eine Gewohnheit änderst"
           }
         }
       }
@@ -10000,6 +11323,22 @@
         }
       }
     },
+    "Kany et al., Circulation, 2024; Wei et al., European Heart Journal, 2026" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kany et al., Circulation, 2024; Wei et al., European Heart Journal, 2026"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kany et al., Circulation, 2024; Wei et al., European Heart Journal, 2026"
+          }
+        }
+      }
+    },
     "kcal" : {
       "comment" : "Kilocalories, the unit after an energy on Strain's and a workout's tiles: \"612 kcal\".",
       "localizations" : {
@@ -10049,6 +11388,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Große Zahlen unter Heute, Schlaf und Belastung."
+          }
+        }
+      }
+    },
+    "Last 12 weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last 12 weeks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzte 12 Wochen"
           }
         }
       }
@@ -10251,6 +11606,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wahrscheinlich"
+          }
+        }
+      }
+    },
+    "Little or no heart rate during the day. Wear your watch by day to add it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Little or no heart rate during the day. Wear your watch by day to add it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagsüber wenig oder keine Herzfrequenz. Trag deine Uhr tagsüber, um sie zu ergänzen."
           }
         }
       }
@@ -10495,6 +11866,22 @@
         }
       }
     },
+    "Low confidence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Low confidence"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geringe Verlässlichkeit"
+          }
+        }
+      }
+    },
     "Low Power Mode is on" : {
       "comment" : "Background hint when Low Power Mode is on.",
       "localizations" : {
@@ -10536,12 +11923,44 @@
         }
       }
     },
+    "Mandsager et al., JAMA Network Open, 2018" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mandsager et al., JAMA Network Open, 2018"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mandsager et al., JAMA Network Open, 2018"
+          }
+        }
+      }
+    },
     "Marathon" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marathon"
+          }
+        }
+      }
+    },
+    "Master et al., Nature Medicine, 2022" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master et al., Nature Medicine, 2022"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Master et al., Nature Medicine, 2022"
           }
         }
       }
@@ -10668,6 +12087,38 @@
         }
       }
     },
+    "Medium" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel"
+          }
+        }
+      }
+    },
+    "Medium confidence" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium confidence"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittlere Verlässlichkeit"
+          }
+        }
+      }
+    },
     "Milliliters" : {
       "localizations" : {
         "de" : {
@@ -10696,6 +12147,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ml/kg/min"
+          }
+        }
+      }
+    },
+    "Model %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell %@"
+          }
+        }
+      }
+    },
+    "Model version" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model version"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modellversion"
           }
         }
       }
@@ -10835,6 +12318,38 @@
         }
       }
     },
+    "Needs at least 4 days of heart-zone minutes. New days fill it in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs at least 4 days of heart-zone minutes. New days fill it in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dafür braucht es mindestens 4 Tage mit Herzzonen-Minuten. Neue Tage füllen sie auf."
+          }
+        }
+      }
+    },
+    "Needs at least 7 nights of sleep to count." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs at least 7 nights of sleep to count."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dafür braucht es mindestens 7 Nächte Schlafdaten."
+          }
+        }
+      }
+    },
     "Needs reconnecting" : {
       "comment" : "Sync menu status for a provider that needs authorization again.",
       "localizations" : {
@@ -10842,6 +12357,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neu verbinden"
+          }
+        }
+      }
+    },
+    "Needs your consent to use your profile and fitness data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs your consent to use your profile and fitness data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dafür brauchen wir deine Einwilligung, dein Profil und deine Fitnessdaten zu nutzen."
           }
         }
       }
@@ -10920,6 +12451,22 @@
         }
       }
     },
+    "no change" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no change"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ohne Veränderung"
+          }
+        }
+      }
+    },
     "No data in this range" : {
       "comment" : "A trend card's note: the selected range has no value.",
       "localizations" : {
@@ -10948,6 +12495,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine direkten Anbieter verfügbar."
+          }
+        }
+      }
+    },
+    "no effect on your age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no effect on your age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ohne Einfluss auf dein RYFT Age"
           }
         }
       }
@@ -11081,6 +12644,22 @@
         }
       }
     },
+    "No resting heart rate yet. Wear your watch by day to add it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No resting heart rate yet. Wear your watch by day to add it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Ruhepuls. Trag deine Uhr tagsüber, um ihn zu ergänzen."
+          }
+        }
+      }
+    },
     "No strain" : {
       "comment" : "VoiceOver in an activity row without a strain.",
       "localizations" : {
@@ -11147,6 +12726,22 @@
         }
       }
     },
+    "No VO₂ max reading yet. A watch that estimates it will add one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No VO₂ max reading yet. A watch that estimates it will add one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine VO₂max-Messung. Eine Uhr, die sie schätzt, liefert sie nach."
+          }
+        }
+      }
+    },
     "Non-starchy vegetables" : {
       "localizations" : {
         "de" : {
@@ -11174,6 +12769,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine deiner Gewohnheiten"
+          }
+        }
+      }
+    },
+    "Not counted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not counted"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gezählt"
+          }
+        }
+      }
+    },
+    "Not enough data yet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough data yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht genug Daten."
           }
         }
       }
@@ -11328,6 +12955,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch keine Werte erfasst. Gib über die Tastatur einen Wert ein."
+          }
+        }
+      }
+    },
+    "Now %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt %@"
+          }
+        }
+      }
+    },
+    "Now %@ · %@ years younger" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now %@ · %@ years younger"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt %@ · %@ Jahre jünger"
           }
         }
       }
@@ -11633,6 +13292,22 @@
         }
       }
     },
+    "Opens how RYFT Age is calculated" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens how RYFT Age is calculated"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Erklärung zur Berechnung von RYFT Age"
+          }
+        }
+      }
+    },
     "Opens in the browser" : {
       "comment" : "VoiceOver hint of a link-out row to a web page, opened in the browser: Profile's rows, and any link without a hint of its own.",
       "localizations" : {
@@ -11684,6 +13359,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnet die Schnellerfassung"
+          }
+        }
+      }
+    },
+    "Opens RYFT Age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens RYFT Age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet RYFT Age"
           }
         }
       }
@@ -11750,6 +13441,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnet den Plan"
+          }
+        }
+      }
+    },
+    "Opens your profile" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your profile"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet dein Profil"
           }
         }
       }
@@ -12024,6 +13731,54 @@
         }
       }
     },
+    "Preliminary" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preliminary"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorläufig"
+          }
+        }
+      }
+    },
+    "Preliminary, %lld of %lld weeks." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preliminary, %lld of %lld weeks."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorläufig, %lld von %lld Wochen."
+          }
+        }
+      }
+    },
+    "Preliminary: %lld of %lld weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preliminary: %lld of %lld weeks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorläufig: %lld von %lld Wochen"
+          }
+        }
+      }
+    },
     "Previous day" : {
       "localizations" : {
         "de" : {
@@ -12113,6 +13868,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wettkampftag"
+          }
+        }
+      }
+    },
+    "Range %@ to %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range %@ to %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spanne %@ bis %@"
+          }
+        }
+      }
+    },
+    "Range %@ to %@ years" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range %@ to %@ years"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spanne %@ bis %@ Jahre"
           }
         }
       }
@@ -12619,12 +14406,44 @@
         }
       }
     },
+    "Resting heart rate is not counted." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate is not counted."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ruhepuls wird nicht gezählt."
+          }
+        }
+      }
+    },
     "Resting heart rate vs usual" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruhepuls gegenüber deinem üblichen Wert"
+          }
+        }
+      }
+    },
+    "Resting heart rate, steps, sleep and heart-zone minutes are all measured." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resting heart rate, steps, sleep and heart-zone minutes are all measured."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhepuls, Schritte, Schlaf und Herzzonen-Minuten sind alle gemessen."
           }
         }
       }
@@ -12671,6 +14490,166 @@
         }
       }
     },
+    "RYFT Age" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age"
+          }
+        }
+      }
+    },
+    "RYFT Age compares your habits with what is typical, in years. It is for adults." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age compares your habits with what is typical, in years. It is for adults."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age vergleicht deine Gewohnheiten mit dem Üblichen, in Jahren. Es ist für Erwachsene."
+          }
+        }
+      }
+    },
+    "RYFT Age compares your habits with what is typical, in years. It is information, not a measurement of your body and not a medical statement. It is not a forecast." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age compares your habits with what is typical, in years. It is information, not a measurement of your body and not a medical statement. It is not a forecast."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age vergleicht deine Gewohnheiten mit dem Üblichen, in Jahren. Es ist eine Information, keine Messung deines Körpers und keine medizinische Aussage. Es ist keine Vorhersage."
+          }
+        }
+      }
+    },
+    "RYFT Age doesn't go below 18" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age doesn't go below 18"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age geht nicht unter 18"
+          }
+        }
+      }
+    },
+    "RYFT Age doesn't go below 18." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age doesn't go below 18."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age geht nicht unter 18."
+          }
+        }
+      }
+    },
+    "RYFT Age over the last 12 weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age over the last 12 weeks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age der letzten 12 Wochen"
+          }
+        }
+      }
+    },
+    "RYFT Age starts from your calendar age and adds or takes away years. Each input is compared with what is typical, using published figures, and turned into years: younger, older, or no change." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age starts from your calendar age and adds or takes away years. Each input is compared with what is typical, using published figures, and turned into years: younger, older, or no change."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age geht von deinem Kalenderalter aus und addiert oder zieht Jahre ab. Jeder Wert wird anhand veröffentlichter Zahlen mit dem Üblichen verglichen und in Jahre umgerechnet: jünger, älter oder unverändert."
+          }
+        }
+      }
+    },
+    "RYFT Age: %@ years, %@ than your calendar age of %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: %@ years, %@ than your calendar age of %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: %@ Jahre, %@ als dein Kalenderalter von %@."
+          }
+        }
+      }
+    },
+    "RYFT Age: %@ years, the same as your calendar age of %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: %@ years, the same as your calendar age of %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: %@ Jahre, wie dein Kalenderalter von %@."
+          }
+        }
+      }
+    },
+    "RYFT Age: not yet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: not yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Age: noch nicht"
+          }
+        }
+      }
+    },
     "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
       "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
       "localizations" : {
@@ -12689,6 +14668,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT konnte frühere Tage nicht neu bewerten. Die bisherigen Werte bleiben erhalten. Versuche es gleich erneut."
+          }
+        }
+      }
+    },
+    "RYFT couldn't save the change on this iPhone. The workout is still here." : {
+      "comment" : "Live workout → Discard not saved: storage refused it; nothing was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte die Änderung auf diesem iPhone nicht speichern. Das Training ist noch da."
           }
         }
       }
@@ -12730,6 +14720,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT konnte die Antwort zur Verbindung nicht prüfen. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "RYFT counts these from your heart rate. A minute at 40 to 59 percent of your heart-rate reserve counts once; 60 percent or more counts twice. RYFT shows seven times your daily average, as minutes a week. Under 115 adds nothing; more takes years away, up to 500." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT counts these from your heart rate. A minute at 40 to 59 percent of your heart-rate reserve counts once; 60 percent or more counts twice. RYFT shows seven times your daily average, as minutes a week. Under 115 adds nothing; more takes years away, up to 500."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT zählt sie aus deiner Herzfrequenz. Eine Minute bei 40 bis 59 Prozent deiner Herzfrequenzreserve zählt einfach, bei 60 Prozent oder mehr doppelt. RYFT zeigt das Siebenfache deines Tagesdurchschnitts, als Minuten pro Woche. Unter 115 kommt nichts dazu; mehr nimmt Jahre weg, bis 500."
           }
         }
       }
@@ -12862,6 +14868,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT ist gerade ausgelastet und konnte die Änderung nicht speichern. Versuche es in einer Minute erneut."
+          }
+        }
+      }
+    },
+    "RYFT looks at your last 91 days, in 13 weeks. A week counts when it has at least 2 full days, each with steps and a night's sleep. From 2 counted weeks you get a preliminary age; from 5, a full one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT looks at your last 91 days, in 13 weeks. A week counts when it has at least 2 full days, each with steps and a night's sleep. From 2 counted weeks you get a preliminary age; from 5, a full one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT betrachtet deine letzten 91 Tage in 13 Wochen. Eine Woche zählt, wenn sie mindestens 2 volle Tage hat, jeweils mit Schritten und einer Nacht Schlaf. Ab 2 gezählten Wochen gibt es ein vorläufiges RYFT Age, ab 5 ein vollständiges."
           }
         }
       }
@@ -13470,6 +15492,22 @@
         }
       }
     },
+    "Sleep is estimated from your morning check-in." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep is estimated from your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlaf ist aus deinem Morgen-Check-in geschätzt."
+          }
+        }
+      }
+    },
     "Sleep need, %@" : {
       "comment" : "VoiceOver: the Sleep need sheet's numeral, e.g. \"Sleep need, 8 hours 18 minutes\".",
       "localizations" : {
@@ -13488,6 +15526,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafbedarf, noch kein Wert"
+          }
+        }
+      }
+    },
+    "Sleep regularity" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep regularity"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafregelmäßigkeit"
           }
         }
       }
@@ -14202,12 +16256,140 @@
         }
       }
     },
+    "The 28-day sentence compares the total of your 4 newest weeks with the total of all 13 weeks, using only inputs that both have." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The 28-day sentence compares the total of your 4 newest weeks with the total of all 13 weeks, using only inputs that both have."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Satz zu den letzten 28 Tagen vergleicht die Summe deiner 4 neuesten Wochen mit der Summe aller 13 Wochen, nur mit Werten, die beide haben."
+          }
+        }
+      }
+    },
+    "The average of your daily resting heart rate from Apple Health, over the days that have one. It needs 4 such days. Above 60 bpm it adds years." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The average of your daily resting heart rate from Apple Health, over the days that have one. It needs 4 such days. Above 60 bpm it adds years."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Durchschnitt deines täglichen Ruhepulses aus Apple Health, über die Tage, die einen haben. Dafür braucht es 4 solche Tage. Über 60 bpm kommen Jahre dazu."
+          }
+        }
+      }
+    },
+    "The formula comes from a published preprint that has not yet been peer reviewed: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. It turns figures from earlier studies into years. RYFT uses its published parameters unchanged." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The formula comes from a published preprint that has not yet been peer reviewed: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. It turns figures from earlier studies into years. RYFT uses its published parameters unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Formel stammt aus einem veröffentlichten Preprint, der noch nicht von Fachleuten begutachtet wurde: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. Sie rechnet Zahlen aus früheren Studien in Jahre um. RYFT übernimmt die veröffentlichten Parameter unverändert."
+          }
+        }
+      }
+    },
+    "The formula in words" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The formula in words"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Formel in Worten"
+          }
+        }
+      }
+    },
+    "The inputs are weighted, because habits like steps and heart-zone minutes overlap. RYFT adds the years up. Your RYFT Age is your calendar age plus that total, and never below 18." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The inputs are weighted, because habits like steps and heart-zone minutes overlap. RYFT adds the years up. Your RYFT Age is your calendar age plus that total, and never below 18."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Werte werden gewichtet, weil sich Gewohnheiten wie Schritte und Herzzonen-Minuten überschneiden. RYFT addiert die Jahre. Dein RYFT Age ist dein Kalenderalter plus diese Summe, aber nie unter 18."
+          }
+        }
+      }
+    },
     "The intake and training trend triggered the fueling guardrail. Check the energy availability section for the reason." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine erfasste Zufuhr und dein Trainingsverlauf haben die Schutzregel ausgelöst. Den Grund findest du unter Energieverfügbarkeit."
+          }
+        }
+      }
+    },
+    "The last 28 days are worth %@ years older than your 13-week figure." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 28 days are worth %@ years older than your 13-week figure."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten 28 Tage entsprechen einem Alter, das %@ Jahre älter ist als dein 13-Wochen-Wert."
+          }
+        }
+      }
+    },
+    "The last 28 days are worth %@ years younger than your 13-week figure." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 28 days are worth %@ years younger than your 13-week figure."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten 28 Tage entsprechen einem Alter, das %@ Jahre jünger ist als dein 13-Wochen-Wert."
+          }
+        }
+      }
+    },
+    "The last 28 days match your 13-week figure." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last 28 days match your 13-week figure."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die letzten 28 Tage entsprechen deinem 13-Wochen-Wert."
           }
         }
       }
@@ -14310,6 +16492,22 @@
         }
       }
     },
+    "The parameters were not fitted to or tested on RYFT users." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The parameters were not fitted to or tested on RYFT users."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Parameter wurden nicht an RYFT-Nutzern angepasst oder getestet."
+          }
+        }
+      }
+    },
     "The privacy policy version didn't load. You can agree once it's shown." : {
       "comment" : "Onboarding, consent: shown when the privacy policy version can't be loaded. The user can agree once it's shown.",
       "localizations" : {
@@ -14337,6 +16535,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Anbieter hat derzeit keine freien Verbindungsplätze."
+          }
+        }
+      }
+    },
+    "The range comes from your own days. RYFT draws them again 1,000 times, with repeats, computes your age each time, and shows the middle 90 percent. It shows how much your days vary. Confidence shows what the data can't say. Both matter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The range comes from your own days. RYFT draws them again 1,000 times, with repeats, computes your age each time, and shows the middle 90 percent. It shows how much your days vary. Confidence shows what the data can't say. Both matter."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Spanne stammt aus deinen eigenen Tagen. RYFT zieht sie 1.000-mal neu, mit Wiederholungen, berechnet jedes Mal dein RYFT Age und zeigt die mittleren 90 Prozent. Sie zeigt, wie stark deine Tage schwanken. Die Verlässlichkeit zeigt, was die Daten nicht sagen können. Beides zählt."
           }
         }
       }
@@ -14382,6 +16596,38 @@
         }
       }
     },
+    "The study is observational: its figures describe groups of people, not what one habit does for you." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The study is observational: its figures describe groups of people, not what one habit does for you."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Studie ist eine Beobachtungsstudie: Ihre Zahlen beschreiben Gruppen von Menschen, nicht was eine einzelne Gewohnheit für dich bewirkt."
+          }
+        }
+      }
+    },
+    "The study used data from one kind of wearable. RYFT reads yours through Apple Health. Resting heart rate and VO₂ max are each device's own estimate, so they can read a few points apart." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The study used data from one kind of wearable. RYFT reads yours through Apple Health. Resting heart rate and VO₂ max are each device's own estimate, so they can read a few points apart."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Studie nutzte Daten einer bestimmten Art von Wearable. RYFT liest deine über Apple Health. Ruhepuls und VO₂max sind jeweils die eigene Schätzung des Geräts und können einige Punkte abweichen."
+          }
+        }
+      }
+    },
     "The timeline isn't available for this night." : {
       "comment" : "Sleep's hypnogram tile when the night has stage totals but no timeline.",
       "localizations" : {
@@ -14389,6 +16635,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für diese Nacht ist kein Verlauf verfügbar."
+          }
+        }
+      }
+    },
+    "The what-if changes one habit and recomputes. It is static: more activity also lowers resting heart rate over time, which it doesn't show." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The what-if changes one habit and recomputes. It is static: more activity also lowers resting heart rate over time, which it doesn't show."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Was-wäre-wenn ändert eine Gewohnheit und rechnet neu. Es ist statisch: Mehr Bewegung senkt mit der Zeit auch den Ruhepuls, was es nicht zeigt."
           }
         }
       }
@@ -14494,6 +16756,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Übungsverlauf konnte nicht geladen werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "This is a preliminary age, from fewer than 5 weeks of data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a preliminary age, from fewer than 5 weeks of data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein vorläufiges RYFT Age aus weniger als 5 Wochen Daten."
           }
         }
       }
@@ -17493,12 +19771,12 @@
         }
       }
     },
-    "RYFT stops syncing and scoring your health data. Nothing is deleted: your scores stay readable, and you can export your data or delete your account at any time." : {
+    "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT beendet die Synchronisierung und Bewertung deiner Gesundheitsdaten. Deine bisherigen Werte bleiben sichtbar. Du kannst jederzeit deine Daten exportieren oder dein Konto löschen."
+            "value" : "RYFT beendet die Synchronisierung und Bewertung deiner Gesundheitsdaten und löscht den Verlauf deines RYFT Age und deine Herzzonen-Minuten. Deine übrigen Werte bleiben sichtbar. Du kannst vorher deine Daten exportieren oder jederzeit dein Konto löschen."
           }
         }
       }
@@ -17802,6 +20080,69 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Im Demomodus gesendet. Bei RYFT wurde nichts gespeichert."
+          }
+        }
+      }
+    },
+    "Send to my account" : {
+      "comment" : "Sync details → Workouts: sends the workouts an earlier version kept without an owner to the signed-in account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An mein Konto senden"
+          }
+        }
+      }
+    },
+    "Send %lld workouts to your account?" : {
+      "comment" : "Sync details → Send to my account → confirmation title. 1: how many workouts, all of them.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld workout to your account?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Send %lld workouts to your account?"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training an dein Konto senden?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings an dein Konto senden?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Only send them if you logged them yourself. Workouts from Demo data would appear in your history." : {
+      "comment" : "Sync details → Send to my account → confirmation: why to check before sending.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sende sie nur, wenn du sie selbst erfasst hast. Trainings aus Demodaten würden in deinem Verlauf erscheinen."
           }
         }
       }
@@ -19887,6 +22228,17 @@
         }
       }
     },
+    "This workout can't be discarded yet" : {
+      "comment" : "Live workout → Discard: blocked. An earlier version uploaded it without saying to which account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Training kann noch nicht verworfen werden"
+          }
+        }
+      }
+    },
     "This workout couldn't be loaded. Try again." : {
       "comment" : "The session detail: the read failed online and the session isn't cached. Try again and Details are under it.",
       "localizations" : {
@@ -19905,6 +22257,33 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Training steckt in mehreren gewählten Dateien und wird einmal importiert."
+          }
+        }
+      }
+    },
+    "This workout wasn't discarded" : {
+      "comment" : "Live workout → Discard: the iPhone's storage refused the change, so nothing was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Training wurde nicht verworfen"
+          }
+        }
+      }
+    },
+    "This year minus your birth year. RYFT knows only the year, so it can be up to a year more than your real age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This year minus your birth year. RYFT knows only the year, so it can be up to a year more than your real age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Jahr minus dein Geburtsjahr. RYFT kennt nur das Jahr, deshalb kann es bis zu ein Jahr über deinem tatsächlichen Alter liegen."
           }
         }
       }
@@ -20108,6 +22487,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "wird ermittelt"
+          }
+        }
+      }
+    },
+    "Together" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammen"
+          }
+        }
+      }
+    },
+    "Together: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Together: %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammen: %@."
           }
         }
       }
@@ -20848,6 +23259,38 @@
         }
       }
     },
+    "Varies by %@ min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varies by %@ min"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwankt um %@ Min."
+          }
+        }
+      }
+    },
+    "Varies by %@ minutes" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varies by %@ minutes"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schwankt um %@ Minuten"
+          }
+        }
+      }
+    },
     "Vendor guide" : {
       "comment" : "Link to the tracker maker's help page on a setup card.",
       "localizations" : {
@@ -21115,6 +23558,54 @@
         }
       }
     },
+    "Wear your watch at night to measure it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wear your watch at night to measure it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trag deine Uhr nachts, um den Schlaf zu messen."
+          }
+        }
+      }
+    },
+    "Week ending %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week ending %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche bis %@"
+          }
+        }
+      }
+    },
+    "Week ending %@: RYFT Age %@, %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Week ending %@: RYFT Age %@, %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woche bis %@: RYFT Age %@, %@."
+          }
+        }
+      }
+    },
     "Weekdays" : {
       "localizations" : {
         "de" : {
@@ -21141,6 +23632,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hier erfährst du, sobald Mitteilungen für dein Konto verfügbar sind."
+          }
+        }
+      }
+    },
+    "weeks" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weeks"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wochen"
+          }
+        }
+      }
+    },
+    "Weeks counted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weeks counted"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gezählte Wochen"
           }
         }
       }
@@ -21173,6 +23696,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Was sich geändert hat"
+          }
+        }
+      }
+    },
+    "What counts" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What counts"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was zählt"
           }
         }
       }
@@ -21227,6 +23766,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Was bei RYFT ankommt"
+          }
+        }
+      }
+    },
+    "What RYFT Age is not" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What RYFT Age is not"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was RYFT Age nicht ist"
           }
         }
       }
@@ -21315,6 +23870,22 @@
         }
       }
     },
+    "Where each number comes from" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where each number comes from"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woher jede Zahl kommt"
+          }
+        }
+      }
+    },
     "Where it is stored" : {
       "localizations" : {
         "de" : {
@@ -21332,6 +23903,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
+          }
+        }
+      }
+    },
+    "Where the formula comes from" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where the formula comes from"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Woher die Formel kommt"
           }
         }
       }
@@ -21394,6 +23981,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abschalten"
+          }
+        }
+      }
+    },
+    "Window" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum"
           }
         }
       }
@@ -21589,6 +24192,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trainings importiert"
+          }
+        }
+      }
+    },
+    "years" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "years"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jahre"
           }
         }
       }
@@ -21975,6 +24594,38 @@
         }
       }
     },
+    "Your average main night. A measured night comes from Apple Health. On a day without one, your morning check-in counts: that is time in bed, not time asleep. 6 to 9 hours adds nothing; outside that range adds years." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your average main night. A measured night comes from Apple Health. On a day without one, your morning check-in counts: that is time in bed, not time asleep. 6 to 9 hours adds nothing; outside that range adds years."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine durchschnittliche Hauptnacht. Eine gemessene Nacht stammt aus Apple Health. An einem Tag ohne gemessene Nacht zählt dein Morgen-Check-in: Das ist die Zeit im Bett, nicht die Schlafzeit. 6 bis 9 Stunden fügen nichts hinzu; außerhalb davon kommen Jahre dazu."
+          }
+        }
+      }
+    },
+    "Your average steps a day from Apple Health, without counting iPhone and watch twice. 8,000 is the starting point. More steps take years away, up to 9,000; fewer add years." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your average steps a day from Apple Health, without counting iPhone and watch twice. 8,000 is the starting point. More steps take years away, up to 9,000; fewer add years."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine durchschnittlichen Schritte pro Tag aus Apple Health, ohne iPhone und Uhr doppelt zu zählen. 8.000 sind der Ausgangspunkt. Mehr Schritte nehmen Jahre weg, bis 9.000; weniger fügen Jahre hinzu."
+          }
+        }
+      }
+    },
     "Your baseline is yours to set. The top-ups follow yesterday's strain and your sleep debt; a nap lowers the next night's need." : {
       "localizations" : {
         "de" : {
@@ -22123,6 +24774,38 @@
         }
       }
     },
+    "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld, with a narrower range." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld, with a narrower range."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erstes RYFT Age erscheint nach %lld Wochen Daten. Ein vollständiges braucht %lld, mit einer engeren Spanne."
+          }
+        }
+      }
+    },
+    "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein erstes RYFT Age erscheint nach %lld Wochen Daten. Ein vollständiges braucht %lld."
+          }
+        }
+      }
+    },
     "your goal" : {
       "comment" : "VoiceOver on Sleep → Bedtime's go-to-bed tile, after the goal that is the user's own (the filled marker).",
       "localizations" : {
@@ -22130,6 +24813,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dein Ziel"
+          }
+        }
+      }
+    },
+    "Your habits are worth %@ years older than your calendar age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your habits are worth %@ years older than your calendar age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Gewohnheiten entsprechen einem Alter, das %@ Jahre über deinem Kalenderalter liegt."
+          }
+        }
+      }
+    },
+    "Your habits are worth %@ years younger than your calendar age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your habits are worth %@ years younger than your calendar age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Gewohnheiten entsprechen einem Alter, das %@ Jahre unter deinem Kalenderalter liegt."
+          }
+        }
+      }
+    },
+    "Your habits are worth the same as your calendar age." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your habits are worth the same as your calendar age."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Gewohnheiten entsprechen deinem Kalenderalter."
           }
         }
       }
@@ -22205,6 +24936,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine letzten 7 Tage im Vergleich zum Wochendurchschnitt der letzten 28 Tage. Der optimale Bereich dient als Trainingsorientierung."
+          }
+        }
+      }
+    },
+    "Your latest VO₂ max reading from Apple Health in the last 91 days, compared with the value expected for your age, sex and weight. Above it takes years away; below it adds years. It needs your sex and weight." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your latest VO₂ max reading from Apple Health in the last 91 days, compared with the value expected for your age, sex and weight. Above it takes years away; below it adds years. It needs your sex and weight."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzte VO₂max-Messung aus Apple Health in den letzten 91 Tagen, verglichen mit dem Wert, der für dein Alter, Geschlecht und Gewicht zu erwarten ist. Darüber nimmt sie Jahre weg, darunter fügt sie Jahre hinzu. Dafür braucht es dein Geschlecht und dein Gewicht."
           }
         }
       }
@@ -22290,6 +25037,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Nacht wird ausgewertet."
+          }
+        }
+      }
+    },
+    "Your numbers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your numbers"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Zahlen"
           }
         }
       }
@@ -22399,6 +25162,22 @@
         }
       }
     },
+    "Your weekly values appear here. They grow by one each Sunday." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your weekly values appear here. They grow by one each Sunday."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier erscheinen deine Wochenwerte. Jeden Sonntag kommt einer dazu."
+          }
+        }
+      }
+    },
     "Your withdrawal didn't reach RYFT, so syncing continues. Try again to stop it." : {
       "comment" : "Profile → Privacy, under Withdraw consent: the request went out with no answer, and RYFT, asked again in time, still showed the consent. The withdrawal isn't recorded, uploads go on, and the person can try again.",
       "localizations" : {
@@ -22483,6 +25262,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Z5 · Maximum"
+          }
+        }
+      }
+    },
+    "Zhang, Shen and Qi, CMAJ, 2016" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhang, Shen and Qi, CMAJ, 2016"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zhang, Shen und Qi, CMAJ, 2016"
           }
         }
       }
@@ -23252,6 +26047,47 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Wochen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data." : {
+      "comment" : "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workout from an earlier version wasn't sent: RYFT can't tell whether it was logged with Demo data."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Training aus einer früheren Version wurde nicht gesendet: RYFT kann nicht erkennen, ob es mit Demodaten erfasst wurde."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Trainings aus einer früheren Version wurden nicht gesendet: RYFT kann nicht erkennen, ob sie mit Demodaten erfasst wurden."
                 }
               }
             }
