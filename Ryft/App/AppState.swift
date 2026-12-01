@@ -831,9 +831,9 @@ extension AppState {
                         auth: AuthService? = nil, coachMarks: Bool = false,
                         flags: [FeatureFlag: Bool] = [:], scenario: TodayScenario? = nil,
                         notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
-                        defaults: UserDefaults? = nil) -> AppState {
+                        defaults: UserDefaults? = nil, demo: Bool = true) -> AppState {
         let s = AppState(env: .preview(online: online, auth: auth, flags: flags, coachMarks: coachMarks,
-                                       notifier: notifier, background: background, defaults: defaults))
+                                       notifier: notifier, background: background, defaults: defaults, demo: demo))
         s.todayScenario = scenario
         guard !empty else {
             s.previewUnconfigured = true

@@ -90,7 +90,8 @@ enum SubpageShotScreen {
         notifier.status = status
         var flags: [FeatureFlag: Bool] = rolledOut ? [.pushEnabled: true] : [:]
         if reminders { flags[.notificationsReminders] = true }
-        let state = AppState.preview(flags: flags, notifier: notifier, background: background)
+        // The account's page: Demo data never shows the iOS permission (it isn't Demo data's to change; Codex #167 r1).
+        let state = AppState.preview(flags: flags, notifier: notifier, background: background, demo: false)
         if reminders { state.reminders.journalSettings.set(JournalReminderSettings(on: true, minute: 6 * 60 + 30)) }
         if quietHours, let user = state.user {
             state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,

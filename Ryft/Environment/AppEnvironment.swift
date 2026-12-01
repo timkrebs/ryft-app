@@ -137,11 +137,12 @@ final class AppEnvironment {
         FileManager.default.temporaryDirectory.appendingPathComponent("ryft-content-\(UUID().uuidString)", isDirectory: true)
     }
 
-    /// Previews: signed in, mock data, nothing leaves the process.
+    /// Previews: signed in, mock data, nothing leaves the process. `demo` (on by default) pins Demo data; off, the same
+    /// mock graph reads as the signed-in account, for pages that differ there (Notifications' iOS permission).
     static func preview(online: Bool = true, auth: AuthService? = nil,
                         flags: [FeatureFlag: Bool] = [:], coachMarks: Bool = false,
                         notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
-                        defaults: UserDefaults? = nil) -> AppEnvironment {
+                        defaults: UserDefaults? = nil, demo: Bool = true) -> AppEnvironment {
         let api = MockPlatformAPI(activities: .demoSource())
         let defaults = defaults ?? UserDefaults(suiteName: "ryft.preview") ?? .standard
         // Coach marks only in the preview that asks for them.
@@ -150,7 +151,7 @@ final class AppEnvironment {
             settings: .shared, health: MockHealthStore(), liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
             persistence: TrainStore(inMemory: true), clock: SystemClock(), notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: true, background: background)
+            defaults: defaults, demoOverride: demo, background: background)
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }

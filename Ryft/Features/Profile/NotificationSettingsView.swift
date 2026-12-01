@@ -322,7 +322,8 @@ private func notificationsPreview(_ status: UNAuthorizationStatus, rolledOut: Bo
                                   size: DynamicTypeSize = .large) -> some View {
     let notifier = MockNotifier()
     notifier.status = status
-    let state = AppState.preview(flags: rolledOut ? [.pushEnabled: true] : [:], notifier: notifier)
+    // The account's page: Demo data never shows the iOS permission.
+    let state = AppState.preview(flags: rolledOut ? [.pushEnabled: true] : [:], notifier: notifier, demo: false)
     if quietHours, let user = state.user {
         state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
                                                       quietHours: NotificationSettingsViewModel.defaultQuietHours)
@@ -352,7 +353,7 @@ private func reminderPreview(_ status: UNAuthorizationStatus = .authorized, roll
     // Simultaneous previews seed different choices without sharing a defaults key.
     let defaults = UserDefaults(suiteName: "ryft.preview.notifications.\(on).\(minute)")
     let state = AppState.preview(flags: [.pushEnabled: rolledOut, .notificationsReminders: true], notifier: notifier,
-                                 background: background ?? .fixed(), defaults: defaults)
+                                 background: background ?? .fixed(), defaults: defaults, demo: false)
     state.reminders.journalSettings.set(JournalReminderSettings(on: on, minute: minute))
     if quietHours, let user = state.user {
         state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
