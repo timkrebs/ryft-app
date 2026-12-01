@@ -16,14 +16,27 @@
 //   expiry     ──▶ a session expiry (another account after it too) keeps the leaving account's unsent workouts, claimed
 //                  or quarantined, parked for it (`TrainStore.wipe`): no lookup finds them, nothing sends them; that
 //                  account back, they're queued again: a claimed one goes, a quarantined one waits to be claimed
+//   recovery  ──▶ O1b (a finished workout with no op left), an adoption, a claim: only for a known owner (O1b never
+//                  takes an ownerless one: that's `legacy`'s). The session's PUTs and completions of any binding go and a
+//                  PUT of the session as it is now, then its completion, are queued, all in one save (a completion never
+//                  without that PUT ahead). On its own (O1b, the demo list) a custom exercise is re-created for an
+//                  account only when its exercise list, read this launch (it lists archived ones too), lacks it: POST
+//                  upserts and un-archives (T12). With no list read, or archived there, the workout is held
+//                  (`exerciseUnconfirmed`) until a list read settles it, or Retry. What the user asks for (a claim, Retry)
+//                  queues those POSTs ahead. The demo's in-memory platform still gets its POSTs
 //   hold       ──▶ a session's PUT and complete wait while a replace can be undone (`hold`/`release`)
 //   exercise   ──▶ outbox `exercise`, ahead of every op ──▶ POST /v1/exercises (by id: a resend updates it); no gate;
 //                  a session that uses it waits while it's queued or refused (O1, ADR 0022 §7)
 //   refusal    ──▶ any 4xx but 401, 403, 408, 426, 429 (409 after the merges; 404 only on complete), or a body this
 //                  build can't encode: the op stays, with the attempt on its session (on the op for an exercise); that
-//                  session's ops wait until Retry or an edit; other sessions' go. Every 403, a 404 on PUT/POST, 426,
-//                  408, 429 and 5xx hold (an answered hold of an exercise passes it over); a 2xx the app can't read is
-//                  delivered (O2, ADR 0022 §1)
+//                  session's ops wait until Retry or an edit; other sessions' go. A 2xx the app can't read is delivered
+//                  (O2, ADR 0022 §1)
+//   hold       ──▶ that op backs off 30 s · 2 min · 10 min · 1 h … (403, 404 on PUT/POST, 408, 426, 429, 5xx); an edit
+//                  or Retry clears that. A 429, or any Retry-After, also holds the whole binding until then, past edits,
+//                  Retry and relaunches (`serverHolds`: on uptime within a launch, so setting the clock back doesn't
+//                  stretch it; in defaults as binding → set at, until)
+//   no answer  ──▶ offline: NWPathMonitor replays when the path is back; with the path up (a timeout), a timer replays
+//                  at the same pace, and the session reads "retrying"
 //   completed  ──▶ the answer is applied, but only what the platform owns while the session's PUT is refused or queued
 //                  (its copy is older: ADR 0022 §5); otherwise merged by set id (the later updated_at), and a set here
 //                  newer than the answer's, or missing from it, queues a PUT
@@ -46,14 +59,82 @@ final class TrainSyncService {
     /// sent through no binding, until the user claims them (`claimUnownedSessions`). Sync details shows the count. Set in
     /// `refreshCount`, the one place.
     private(set) var quarantinedCount = 0
-    /// Moves whenever an op or a refusal changes (`refreshCount`, the one place), so a view that asks `state(of:)` draws
-    /// again. Not state: that's derived.
+    /// Workouts recovery queued again that wait for a custom exercise their owner's platform isn't known to have
+    /// (`UploadAttempt.exerciseUnconfirmed`). Sync details shows the count. Only the binding in use's, as its read scope
+    /// admits: the count is kept with the owner and scope it was made for (`refreshCount`), and reads 0 once either has
+    /// changed, before the refresh after an account change or the Demo data switch runs (Codex on #164, privacy).
+    var exerciseHeldCount: Int {
+        exerciseHeld.owner == owner() && exerciseHeld.scope == store.readScope() ? exerciseHeld.count : 0
+    }
+    private struct HeldCount: Equatable {
+        var count = 0
+        var owner: String?
+        var scope: TrainStore.ReadScope = .nothing
+    }
+    private var exerciseHeld = HeldCount()
+    /// Moves whenever an op, a refusal or a backoff changes (`refreshCount`, the one place), so a view that asks
+    /// `state(of:)` draws again. Not state: that's derived.
     private var outboxRevision = 0
     /// Edits per session (`enqueuePut`), in memory: a refusal of a `PUT` sent before the latest edit answered an older
     /// document, so it isn't kept (ADR 0022 §4).
     private var putEdits: [UUID: Int] = [:]
-    /// When a refusal happened (`UploadAttempt.at`).
+    /// When an attempt happened and when an op may go again.
     private let clock: AppClock
+    private struct Backoff {
+        let failures: Int
+        /// When it may go, for what's shown and the timer.
+        let due: Date
+        /// The same on `clock.uptime()`: setting the clock back doesn't stretch a backoff (`drain` holds while both say so).
+        let deadline: Duration
+        let attempt: UploadAttempt
+        // The queue can reuse a seq after an op is deleted.
+        let opID: PersistentIdentifier
+
+        /// When it may go, as the clock reads now: `due`, or sooner once `deadline` comes first (the clock was set back,
+        /// and `drain` lets it go when either is past), so the timer doesn't sleep out the step back (Copilot on #164).
+        /// Within a second of `due` it's `due`: a timer already set for it keeps its turn.
+        func goesAt(now: Date, uptime: Duration) -> Date {
+            let byUptime = now.addingTimeInterval((deadline - uptime).timeInterval)
+            return byUptime < due.addingTimeInterval(-1) ? byUptime : due
+        }
+    }
+    @ObservationIgnored private var backoffs: [Int: Backoff] = [:]
+    @ObservationIgnored private var retryTimer: (due: Date, task: Task<Void, Never>)?
+    @ObservationIgnored var random: (ClosedRange<Double>) -> Double = { .random(in: $0) }
+    /// One binding's server hold. Within a launch its end is `deadline` on `clock.uptime()`, so setting the clock back or
+    /// forward doesn't move it; `setAt` and `until` (wall time) are what's stored for the next launch.
+    private struct ServerHold: Equatable {
+        let setAt: Date
+        let until: Date
+        let deadline: Duration
+    }
+    /// What the platform said to wait for, per binding (`holdKey`): a `Retry-After`, and every `429` (its backoff). Nothing
+    /// of that binding's goes before it, an edit or Retry included; other bindings' ops aren't held. Kept in `defaults`
+    /// (`serverHoldsKey`: binding → [set at, until], dates only), so a relaunch honours what's left of it. Account changes
+    /// drop the bindings that ended, the end of the demo drops demo's (Codex round 1 on #164, findings 4 and S1).
+    @ObservationIgnored private var serverHolds: [String: ServerHold] = [:]
+    nonisolated static let serverHoldsKey = "train.serverHolds"
+    /// The longest a server hold is kept: a `Retry-After` beyond it waits this long at most, and a stored one with more
+    /// left (the clock was set back) goes at launch.
+    static let maxServerHold: TimeInterval = 24 * 3_600
+    /// After a transport failure while the path is up (a timeout, a reset): no path change will come to start the replay
+    /// again, so it goes on the app clock, 30 s · 2 min · 10 min · 1 h (`RetrySchedule`). Any answer clears it; it holds no
+    /// op back (Codex round 1 on #164, finding 5).
+    @ObservationIgnored private var transportRetry: (failures: Int, due: Date)?
+    /// Each binding's exercise list as the platform answered it this launch (`exercisesListed`): id → archived. The only
+    /// evidence of whether a custom exercise is on that binding's platform (`exerciseNeeds`): read with
+    /// `include_archived=true` (`APIClient.exercises`), so an id it lacks is missing there and one it lists archived is
+    /// there. In memory: this launch's.
+    @ObservationIgnored private var listedExercises: [String: [UUID: Bool]] = [:]
+
+    /// When the outbox tries again by itself: the earliest op backing off, the binding's server hold, or the next try
+    /// after a transport failure.
+    var retryAt: Date? {
+        let now = clock.now(), uptime = clock.uptime()
+        let dues = backoffs.values.map { $0.goesAt(now: now, uptime: uptime) }
+            + [serverHold(for: owner()), transportRetry?.due].compactMap { $0 }
+        return dues.filter { $0 > now }.min()
+    }
     /// The latest completion the server answered, for the summary sheet.
     private(set) var lastCompletion: TrainSession?
     /// The last replay's `PUT`s and completions waited at this gate (consent, invite, the policy not known); they
@@ -132,7 +213,7 @@ final class TrainSyncService {
     nonisolated static let demoSessionsKey = "train.demoSessions"
     /// Set once the first launch with the list has seeded it (`seedDemoSessions`), whatever it found.
     nonisolated static let demoSessionsSeededKey = "train.demoSessionsSeeded"
-    /// Reads the store's sessions for the demo's list; tests make it throw.
+    /// Reads the store's sessions for the demo's list and orphan recovery; tests make it throw.
     @ObservationIgnored var fetchSessions: @MainActor (TrainStore, FetchDescriptor<LocalSession>) throws -> [LocalSession]
         = { try $0.context.fetch($1) }
 
@@ -144,6 +225,16 @@ final class TrainSyncService {
         self.defaults = defaults
         self.clock = clock
         demoSessionIDs = (defaults.stringArray(forKey: Self.demoSessionsKey) ?? []).compactMap(UUID.init(uuidString:))
+        // What's left of the platform's holds, on this launch's uptime. One that ended goes, and so does one the clock was
+        // set back past (set "later" than now, or more left than the longest hold).
+        let now = clock.now(), uptime = clock.uptime()
+        let stored = (defaults.dictionary(forKey: Self.serverHoldsKey) as? [String: [Date]]) ?? [:]
+        serverHolds = stored.compactMapValues { dates in
+            guard dates.count == 2, dates[0] <= now, dates[1] > now,
+                  dates[1].timeIntervalSince(now) <= Self.maxServerHold else { return nil }
+            return ServerHold(setAt: dates[0], until: dates[1],
+                              deadline: uptime + .seconds(dates[1].timeIntervalSince(now)))
+        }
         self.connectivity = connectivity ?? .shared
         self.finishWait = finishWait
         self.store = store ?? .shared
@@ -192,7 +283,7 @@ final class TrainSyncService {
 
     /// Finish: upload the last state and complete. Returns the server's answer, or `nil` while completion is queued.
     /// `bodyweightKg` goes on the session too, as the platform's completion stores it: Retry queues a `complete` with
-    /// it when the first one is in flight or gone (`requeueUpload`).
+    /// it when the first one is in flight or gone (`requeue`).
     @discardableResult
     func finish(_ s: LocalSession, bodyweightKg: Double? = nil) async -> TrainSession? {
         let now = Date.now
@@ -224,8 +315,16 @@ final class TrainSyncService {
         holds = []
         lastCompletion = nil
         putEdits = [:]
+        listedExercises = [:]
         // As in `init`: a launch wipe calls this while `AppEnvironment.live` is being built, and the default owner reads it.
-        Task { [weak self] in self?.refreshCount() }
+        Task { [weak self] in
+            guard let self else { return }
+            // The bindings that ended lose their holds; the one in use now keeps its own (a session restored at launch).
+            let key = holdKey(owner())
+            setServerHolds(serverHolds.filter { $0.key == key })
+            refreshCount()
+            requeueOrphans()
+        }
     }
 
     /// The replay and the 2 s wait stop, and the generation moves: an answer in flight is dropped before it touches a
@@ -240,6 +339,48 @@ final class TrainSyncService {
         isFlushing = false
         flushAgain = false
         inFlightSeq = nil
+        retryTimer?.task.cancel()
+        retryTimer = nil
+        backoffs.removeAll()
+        transportRetry = nil
+    }
+
+    // MARK: the platform's holds (Retry-After)
+
+    /// A binding's key in `serverHolds`: the account's id, `demoOwner`, or "-" signed out.
+    private func holdKey(_ owner: String?) -> String { owner ?? "-" }
+
+    /// Until when the platform holds `owner`'s binding, on the wall clock as it reads now; nil when it doesn't (any more).
+    /// Decided on uptime; shown as the date it was set for while the clock hasn't moved under it.
+    private func serverHold(for owner: String?) -> Date? {
+        guard let hold = serverHolds[holdKey(owner)] else { return nil }
+        let left = hold.deadline - clock.uptime()
+        guard left > .zero else { return nil }
+        let until = clock.now().addingTimeInterval(left.timeInterval)
+        return abs(until.timeIntervalSince(hold.until)) < 1 ? hold.until : until
+    }
+
+    /// The platform said to wait: `owner`'s binding waits until `until` (the later of this and a hold already there),
+    /// at most `maxServerHold`.
+    private func holdBinding(_ owner: String?, until: Date, now: Date) {
+        let wait = min(until.timeIntervalSince(now), Self.maxServerHold)
+        guard wait > 0 else { return }
+        let uptime = clock.uptime(), deadline = uptime + .seconds(wait)
+        let key = holdKey(owner)
+        guard deadline > serverHolds[key]?.deadline ?? .zero else { return }
+        var holds = serverHolds.filter { $0.value.deadline > uptime }
+        holds[key] = ServerHold(setAt: now, until: now.addingTimeInterval(wait), deadline: deadline)
+        setServerHolds(holds)
+    }
+
+    private func setServerHolds(_ holds: [String: ServerHold]) {
+        guard holds != serverHolds else { return }
+        serverHolds = holds
+        if holds.isEmpty {
+            defaults.removeObject(forKey: Self.serverHoldsKey)
+        } else {
+            defaults.set(holds.mapValues { [$0.setAt, $0.until] }, forKey: Self.serverHoldsKey)
+        }
     }
 
     // MARK: the demo's sessions (ADR 0019)
@@ -353,8 +494,9 @@ final class TrainSyncService {
     @discardableResult
     private func adoptLegacySessions() -> Bool {
         let listed = legacySessions(in: store.pendingOps()).filter { demoSessionIDs.contains($0.id) }
-        for s in listed { adopt(s, as: Self.demoOwner) }
-        return !listed.isEmpty
+        guard !listed.isEmpty else { return false }
+        adopt(listed.map { (session: $0, owner: Self.demoOwner) })
+        return true
     }
 
     /// Sync details' "Send to my account": the user vouches that the quarantined workouts are the signed-in account's
@@ -365,54 +507,128 @@ final class TrainSyncService {
         // Chosen before any is adopted: an adoption deletes ops this queue holds.
         let queue = store.pendingOps()
         let unowned = legacySessions(in: queue).filter { isQuarantined($0, in: queue) }
-        for s in unowned { adopt(s, as: account) }
+        // The user asked, as with Retry: the custom exercises the account's list doesn't show unarchived go ahead.
+        if !unowned.isEmpty { adopt(unowned.map { ($0, account) }, userAsked: true) }
         refreshCount()
         await flush()
     }
 
-    /// One older build's session adopted by `owner`: written on it, and queued afresh for it. Its `PUT`s and completions
-    /// queued for any binding (not one in flight) go; then a `PUT` of the session as it is now, and, when a completion was
-    /// queued or one is still owed, a completion with the body weight the last one had (else the one on the session).
-    /// Never a completion without that `PUT` ahead of it: the old queue may not have carried the final revision. A custom
-    /// exercise it uses with no `POST` queued for `owner` is queued for it, ahead: one queued for another binding, one
-    /// held while the session had no owner (`queueExercise`), or one already there (a resend updates it, API.md).
-    ///
-    /// One save (RFT-124, Codex round 4): the owner, the old ops' removal and the whole new queue land together or not
-    /// at all. Saved in steps, a kill after the first left an owned workout with nothing queued, so nothing uploaded it.
-    /// If the save fails, the file keeps the quarantined workout and its old ops.
-    private func adopt(_ s: LocalSession, as owner: String) {
+    /// Older build's sessions adopted, each by its owner: written on it, and queued afresh for it (`recover`), all in one
+    /// save (the owner, the old ops' removal and the whole new queue land together or not at all: RFT-124, Codex round 4).
+    /// `userAsked`: a claim, not the demo list. Logs the count per side, never ids.
+    private func adopt(_ adopted: [(session: LocalSession, owner: String)], userAsked: Bool = false) {
+        for (s, owner) in adopted { s.owner = owner }
+        recover(adopted, userAsked: userAsked)
+        let demo = adopted.filter { $0.owner == Self.demoOwner }.count
+        TrainStore.log.notice("Train: earlier build's sessions adopted: \(demo, privacy: .public) demo, \(adopted.count - demo, privacy: .public) account")
+    }
+
+    /// Recovery (O1b, an adoption, a claim): each session queued afresh for its owner (`requeue`), in one save. On its own
+    /// (O1b, the demo list) its custom exercises are re-created for an account only when known missing there
+    /// (`exerciseNeeds`): `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), and there's no
+    /// create-if-absent call, so a `POST` could bring back one the user archived or edited elsewhere. One the list has,
+    /// archived included, is there: never posted. One not known either way (no list read) holds the session
+    /// (`UploadAttempt.exerciseUnconfirmed`) until a list read settles it, or Retry. `userAsked` (a claim, "Send to my
+    /// account"): the user asked, as with Retry, so those go ahead too and
+    /// nothing is held. The demo's platform is in memory and starts over with every launch and every demo, so what it may
+    /// lack is queued for it, ahead, as before (Codex rounds 1 and 2 on #164, findings 3 and B1).
+    @discardableResult
+    private func recover(_ recovered: [(session: LocalSession, owner: String)], userAsked: Bool = false) -> Bool {
         let queue = store.pendingOps()
-        let old = queue.filter {
-            $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) && $0.seq != inFlightSeq
+        var posts: [TrainStore.QueuedOp] = []
+        for (s, owner) in recovered {
+            let needs = exerciseNeeds(of: s, for: owner, in: queue)
+            let postsAll = userAsked || owner == Self.demoOwner
+            let post = postsAll ? needs.post + needs.hold : needs.post
+            for id in post where !posts.contains(where: { $0.subject == id && $0.account == owner }) {
+                posts.append(TrainStore.QueuedOp(kind: .exercise, subject: id, account: owner))
+            }
+            if !postsAll, !needs.hold.isEmpty, s.lastAttempt?.isRefusal != true {
+                s.lastAttempt = .exerciseUnconfirmed(at: clock.now())
+            }
         }
-        let lastComplete = old.last { $0.kind == .complete }
-        let completes = lastComplete != nil || s.pendingCompletion
-        let bodyweight = lastComplete?.bodyweightKg ?? s.bodyweightKg
-        // Read before the deletes: a deleted row's attributes aren't read again.
-        let used = Set(s.exercises.map(\.exerciseId))
-        let missing = used.filter { id in
-            !queue.contains { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
+        return requeue(recovered, ahead: posts, in: queue)
+    }
+
+    /// What `owner`'s platform needs for the custom exercises `s` uses that none of `owner`'s `exercise` ops is queued for
+    /// (a row not cached isn't known to be custom; the catalog's are listed). `post`: missing from `owner`'s exercise list
+    /// read this launch (`exercisesListed`, read with `include_archived=true`, so it lists archived ones too): it isn't
+    /// there. `hold`: every one while no list was read this launch. One the list has, archived or not, is there and needs
+    /// nothing: a session may name an archived exercise, and a `POST` of its id would un-archive it and overwrite the
+    /// user's edits (API.md, `POST /v1/exercises`), so it's never re-posted.
+    private func exerciseNeeds(of s: LocalSession, for owner: String,
+                               in queue: [PendingTrainOp]) -> (post: [UUID], hold: [UUID]) {
+        let listed = listedExercises[owner]
+        var post: [UUID] = [], hold: [UUID] = []
+        for id in Set(s.exercises.map(\.exerciseId)).sorted(by: { $0.uuidString < $1.uuidString }) {
+            guard store.exercise(id: id)?.isCustom == true,
+                  !queue.contains(where: { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) })
+            else { continue }
+            // No list read: hold. Read without it: missing there. Listed, archived or not: there, nothing.
+            switch listed.map({ $0[id] != nil }) {
+            case .none: hold.append(id)
+            case .some(false): post.append(id)
+            case .some(true): break
+            }
         }
-        let customs = missing.sorted(by: { $0.uuidString < $1.uuidString }).filter { store.exercise(id: $0)?.isCustom == true }
-        // The sequence numbers `enqueueAhead` and `enqueue` would give, from the queue as read: no fetch of unsaved rows.
-        var ahead = (queue.first?.seq ?? 1) - 1, next = (queue.last?.seq ?? 0) + 1
-        s.owner = owner
-        for op in old { store.context.delete(op) }
-        for id in customs {
-            store.context.insert(PendingTrainOp(seq: ahead, kind: .exercise, sessionId: id, account: owner))
-            ahead -= 1
+        return (post, hold)
+    }
+
+    /// Each session's upload queued afresh for its owner, with `ahead` (custom exercises' `POST`s) ahead of every op, in one
+    /// save (`TrainStore.rewriteQueue`: a kill can't leave the old ops deleted and the new ones missing). Its `PUT`s and
+    /// completions queued for any binding go (not one in flight: it answers on its own): another binding's never go
+    /// through this one and would hold its later ops up. Then a `PUT` of the session as it is now and, when a completion
+    /// was queued or one is still owed, a completion with the body weight the last one had (else Finish's). Never a
+    /// completion without that `PUT` ahead: an older build's queue may hold one whose `PUT` was dropped or carried an
+    /// older revision, and its answer is the platform's copy as that `PUT` left it (Codex round 1 on #164, finding 2).
+    @discardableResult
+    private func requeue(_ sessions: [(session: LocalSession, owner: String)], ahead: [TrainStore.QueuedOp] = [],
+                         in queue: [PendingTrainOp]) -> Bool {
+        var old: [PendingTrainOp] = [], behind: [TrainStore.QueuedOp] = []
+        for (s, owner) in sessions {
+            let mine = queue.filter {
+                $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) && $0.seq != inFlightSeq
+            }
+            let lastComplete = mine.last { $0.kind == .complete }
+            old += mine
+            behind.append(TrainStore.QueuedOp(kind: .put, subject: s.id, account: owner))
+            if lastComplete != nil || s.pendingCompletion {
+                behind.append(TrainStore.QueuedOp(kind: .complete, subject: s.id,
+                                                  bodyweightKg: lastComplete?.bodyweightKg ?? s.bodyweightKg, account: owner))
+            }
         }
-        store.context.insert(PendingTrainOp(seq: next, kind: .put, sessionId: s.id, account: owner))
-        next += 1
-        if completes {
-            store.context.insert(PendingTrainOp(seq: next, kind: .complete, sessionId: s.id, bodyweightKg: bodyweight,
-                                                account: owner))
+        return store.rewriteQueue(dropping: old, ahead: ahead, behind: behind)
+    }
+
+    /// The binding's exercise list as the platform answered it (`TrainLibrary.refresh`), for recovery's evidence: an answer
+    /// for a binding that's over is dropped. A workout recovery held for a custom exercise (`exerciseUnconfirmed`) goes once
+    /// this list settles every one: there (archived or not), or missing (then its `POST` is queued ahead, in the same
+    /// save).
+    func exercisesListed(_ list: [Exercise], by binding: Binding) {
+        guard binding == self.binding, let owner = binding.owner else { return }
+        listedExercises[owner] = Dictionary(list.map { ($0.id, $0.archived) }, uniquingKeysWith: { $0 && $1 })
+        let queue = store.pendingOps()
+        var released = 0, posts: [TrainStore.QueuedOp] = []
+        for s in exerciseHeldSessions() where self.owner(of: s) == owner {
+            let needs = exerciseNeeds(of: s, for: owner, in: queue)
+            guard needs.hold.isEmpty else { continue }
+            for id in needs.post where !posts.contains(where: { $0.subject == id }) {
+                posts.append(TrainStore.QueuedOp(kind: .exercise, subject: id, account: owner))
+            }
+            s.lastAttemptData = nil
+            released += 1
         }
-        guard store.save() else {
-            TrainStore.log.error("Train: an adoption wasn't saved; the workout stays quarantined on disk")
-            return
-        }
-        TrainStore.log.notice("Train: an earlier build's session adopted by \(owner == Self.demoOwner ? "demo" : "the account", privacy: .public)")
+        guard released > 0 else { return }
+        store.rewriteQueue(dropping: [], ahead: posts)
+        TrainStore.log.notice("Train workouts released, their exercises listed: \(released, privacy: .public)")
+        refreshCount()
+        _ = startReplay()
+    }
+
+    /// The sessions recovery holds for a custom exercise (`UploadAttempt.exerciseUnconfirmed`).
+    private func exerciseHeldSessions() -> [LocalSession] {
+        let marked = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.lastAttemptData != nil && $0.parkedFor == nil })
+        return ((try? store.context.fetch(marked)) ?? []).filter { $0.lastAttempt?.isExerciseUnconfirmed == true }
     }
 
     /// The first launch of a build with the list, once (`demoSessionsSeededKey`). Workouts logged in the demo before it
@@ -461,6 +677,8 @@ final class TrainSyncService {
         // An older build's sessions on the demo list first.
         adoptLegacySessions()
         stopReplay()
+        setServerHolds(serverHolds.filter { $0.key != Self.demoOwner })
+        listedExercises[Self.demoOwner] = nil
         let listed = Set(ids)
         let gone = Set(sessions.map(\.id)).intersection(listed)
         // One by one, so ops only inserted are found too (a batch delete skips them).
@@ -544,11 +762,45 @@ final class TrainSyncService {
     func demoModeChanged(_ on: Bool) {
         adoptLegacySessions()
         if !on {
+            // The demo's platform starts over with it: its hold and its exercise list go too.
+            setServerHolds(serverHolds.filter { $0.key != Self.demoOwner })
+            listedExercises[Self.demoOwner] = nil
             let queue = store.pendingOps()
             let demos = queue.filter { $0.account == Self.demoOwner && !isQuarantinedWrite($0, in: queue) }
             for op in demos { store.context.delete(op) }
             store.save()
         }
+        refreshCount()
+        _ = startReplay()
+    }
+
+    /// O1b: a finished workout whose ops an earlier build dropped (or an older build installed over this one) reads
+    /// "Will sync" forever. At launch, after the store step, and after each account change, every completed session
+    /// still to be completed with no op of any binding, no refusal and no undo window open is queued again (`recover`):
+    /// `PUT`, then `complete` with Finish's body weight, in one save. Only a session whose owner is known (`owner(of:)`:
+    /// on record, or the demo list) and is the binding in use, for that owner. One with no known owner is an older
+    /// build's (RFT-124): adopted on positive evidence, else quarantined (`adoptLegacySessions`), never queued here; where
+    /// its copy went (`uploadedTo`) says nothing (Codex round 1 on #164, finding 1). Never a parked one: only `unpark`
+    /// queues those, when their account is back (RFT-124). Idempotent (the first pass leaves ops); a store in memory in
+    /// place of its file is left alone. Logs the count, never ids.
+    func requeueOrphans() {
+        guard !store.lostItsFile, let owner = owner() else { return }
+        let descriptor = FetchDescriptor<LocalSession>(
+            predicate: #Predicate { $0.pendingCompletion == true && $0.parkedFor == nil },
+            sortBy: [SortDescriptor(\.startedAt)]
+        )
+        guard let sessions = try? fetchSessions(store, descriptor), !sessions.isEmpty,
+              let queue = try? store.context.fetch(FetchDescriptor<PendingTrainOp>()) else { return }
+        let subjects = Set(queue.map(\.sessionId))
+        let orphans = sessions.filter {
+            $0.status == .completed && $0.pendingCompletion && !subjects.contains($0.id)
+                && $0.lastAttempt?.isRefusal != true && !holds.contains($0.id)
+                // Never another binding's workout, and never one nothing vouches for.
+                && self.owner(of: $0) == owner
+        }
+        guard !orphans.isEmpty else { return }
+        recover(orphans.map { ($0, owner) })
+        TrainStore.log.notice("Train workouts requeued: \(orphans.count, privacy: .public)")
         refreshCount()
         _ = startReplay()
     }
@@ -566,7 +818,8 @@ final class TrainSyncService {
     /// not the binding's: an account's workout with Demo data switched on mid-workout needs the exercise on the account's
     /// platform, ahead of its `PUT`. Without one (the plan builder, the import) it's the binding's. For a quarantined
     /// session (no known owner) it's only cached: its name goes nowhere until the session is adopted or claimed, which
-    /// queues it for the owner (`adopt`).
+    /// queues it for demo's binding, and for an account holds the session until the account's exercise list has it, or
+    /// Retry (`recover`).
     ///
     /// The one rule for a call that names a session (RFT-124, Codex round 5): it's bound to *that session's* account,
     /// never the binding's. When the session is gone or parked (`store.storedSession(id:)` finds no parked row) — the form's
@@ -602,6 +855,7 @@ final class TrainSyncService {
         store.cache(exercises: [exercise])
         let queued = store.pendingOps().first { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         if let queued {
+            backoffs[queued.seq] = nil
             queued.lastAttemptData = nil
             store.save()
         } else {
@@ -619,12 +873,11 @@ final class TrainSyncService {
     }
 
     /// For a plan save (ADR 0022 §7): waits until none of `ids` has an `exercise` op of this binding's that can still
-    /// go (it went, was refused, or is gone), at most `limit` on the clock. At once when none is queued, offline, or
-    /// when nothing may start; the plan then goes as it always did. Whichever ends the wait first (the ops, the replay's
-    /// end, the cap, or the caller's cancellation), the waiter and its cap go with it.
+    /// go (it went, was refused, has failed after repeated holds, or is gone), at most `limit` on the clock.
+    /// The ops, the replay's end, the cap or cancellation can end the wait.
     func exercisesSent(_ ids: Set<UUID>, upTo limit: Duration) async {
         let owner = owner()
-        guard !ids.isEmpty, Self.awaitsExercise(ids, owner: owner, in: store.pendingOps()),
+        guard !ids.isEmpty, awaitsExercise(ids, owner: owner, in: store.pendingOps()),
               let replay = startReplay() else { return }
         let wakeup = Wakeup()
         exerciseWaiters.append(ExerciseWaiter(ids: ids, owner: owner, wakeup: wakeup))
@@ -659,9 +912,10 @@ final class TrainSyncService {
     /// Plan saves waiting for their exercises right now (tests: none is left behind).
     var exerciseWaiterCount: Int { exerciseWaiters.count }
 
-    private static func awaitsExercise(_ ids: Set<UUID>, owner: String?, in queue: [PendingTrainOp]) -> Bool {
+    private func awaitsExercise(_ ids: Set<UUID>, owner: String?, in queue: [PendingTrainOp]) -> Bool {
         queue.contains {
-            $0.kind == .exercise && ids.contains($0.sessionId) && belongs($0, to: owner) && $0.lastAttempt?.isRefusal != true
+            $0.kind == .exercise && ids.contains($0.sessionId) && Self.belongs($0, to: owner)
+                && $0.lastAttempt?.isRefusal != true && (backoff(for: $0)?.failures ?? 0) < RetrySchedule.failedAfter
         }
     }
 
@@ -669,39 +923,46 @@ final class TrainSyncService {
 
     /// Retry, from "Couldn't sync". The session's refusal goes, and so does that of every custom exercise it uses (a
     /// `PUT` is refused while the platform lacks one). A custom exercise it uses that has no op for this binding (one
-    /// demo's binding left, or a build before O1 tried once) is queued again, ahead. Then the session's `PUT` and, when
+    /// demo's binding left, or a build before O1 tried once) is queued again, ahead, unless the binding's exercise list
+    /// read this launch has it, archived or not (`exerciseNeeds`). Then the session's `PUT` and, when
     /// it's still to be completed, its `complete` with the body weight given at Finish go to the end of the queue,
     /// behind the exercises: what a `404` on `complete` or a refused `PUT` left (and a session an earlier build dropped).
     ///
     /// A session with no known owner (quarantined) isn't claimed here: Retry doesn't say where it would go. Only Sync
-    /// details' "Send to my account" claims, after the user confirms (`claimUnownedSessions`).
+    /// details' "Send to my account" claims, after the user confirms (`claimUnownedSessions`). The user asked, so unlike
+    /// recovery, Retry may queue a custom exercise's `POST` (`UploadAttempt.exerciseUnconfirmed` goes with the refusal).
+    /// The ops go in one save. Neither the session's backoffs nor Retry wait out what the platform said to wait for
+    /// (`serverHolds`).
     func retry(sessionID: UUID) async {
-        guard let s = store.storedSession(id: sessionID), owner(of: s) != nil else { return }
-        let owner = owner(of: s)
+        guard let s = store.storedSession(id: sessionID), let owner = owner(of: s) else { return }
         s.lastAttemptData = nil
         let used = Set(s.exercises.map(\.exerciseId))
-        var queued = Set<UUID>()
-        for op in store.pendingOps() where op.kind == .exercise && used.contains(op.sessionId) {
-            op.lastAttemptData = nil
-            if Self.belongs(op, to: owner) { queued.insert(op.sessionId) }
+        let queue = store.pendingOps()
+        for op in queue {
+            if op.kind == .exercise, used.contains(op.sessionId) {
+                backoffs[op.seq] = nil
+                op.lastAttemptData = nil
+            } else if op.sessionId == sessionID {
+                backoffs[op.seq] = nil
+            }
         }
-        for id in used.subtracting(queued).sorted(by: { $0.uuidString < $1.uuidString })
-            where store.exercise(id: id)?.isCustom == true {
-            store.enqueueAhead(.exercise, subject: id, account: owner)
-        }
-        requeueUpload(of: s, as: owner)
-        store.save()
+        // As a claim: what the account's list lacks, or every one while no list was read. Never one the list has, archived
+        // included: its `POST` would un-archive it (`exerciseNeeds`).
+        let needs = exerciseNeeds(of: s, for: owner, in: queue)
+        let ahead = (needs.post + needs.hold).sorted { $0.uuidString < $1.uuidString }
+            .map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
+        requeue([(s, owner)], ahead: ahead, in: queue)
         refreshCount()
         await flush()
     }
 
     /// Where session `id` is on its way to the platform, for Train's summary and history: derived from the outbox and
-    /// the session each time it's asked, never stored (ADR 0022 §3). `failed`: the platform refused it, or a custom
-    /// exercise it uses (Retry, Details with the request ID). `confirmed`: nothing of it waits, or the store doesn't have
-    /// it (a session only the platform has). A session finished here whose ops a build before O2 dropped has none left:
-    /// it reads `queued`, as "Will sync" did, until O1b queues them again. A quarantined session (`isQuarantined`) is
-    /// `failed` with a local attempt (`UploadAttempt.ownerUnknown`): Retry claims it for the account. One fetch of the
-    /// queue per call.
+    /// the session each time it's asked, never stored (ADR 0022 §3). `failed`: the platform refused it or a custom
+    /// exercise it uses, or it was held three times (Retry, Details with the request ID). `confirmed`: nothing of it
+    /// waits, or the store doesn't have it (a session only the platform has). A session finished here whose ops a build
+    /// before O2 dropped has none left: it reads `queued`, as "Will sync" did, until O1b queues them again. A quarantined
+    /// session (`isQuarantined`) is `failed` with a local attempt (`UploadAttempt.ownerUnknown`): Sync details claims it
+    /// for the account. One fetch of the queue per call.
     func state(of id: UUID) -> UploadState {
         _ = outboxRevision // drawn again when an op or a refusal changes (`refreshCount`)
         guard let s = store.storedSession(id: id) else { return .confirmed }
@@ -715,37 +976,53 @@ final class TrainSyncService {
             + (blocker.map { [$0] } ?? [])
         guard !ops.isEmpty || s.pendingCompletion else { return .confirmed }
         if let inFlightSeq, ops.contains(where: { $0.seq == inFlightSeq }) { return .pending(.inFlight) }
-        if !isOnline { return .pending(.offline) }
+        let delays = ops.compactMap { backoff(for: $0) }
+        if let failed = delays.first(where: { $0.failures >= RetrySchedule.failedAfter }) { return .failed(failed.attempt) }
+        let now = clock.now()
+        if !isOnline {
+            // No answer, but the path is up (a timeout): its own timer tries again then. Without a path it's offline.
+            if let due = transportRetry?.due, due > now, !monitorsNetwork || connectivity.isOnline {
+                return .pending(.retrying(at: due))
+            }
+            return .pending(.offline)
+        }
+        let uptime = clock.uptime()
+        let dues = delays.map { $0.goesAt(now: now, uptime: uptime) } + [serverHold(for: owner)].compactMap { $0 }
+        if let due = dues.filter({ $0 > now }).min() { return .pending(.retrying(at: due)) }
         // Only the policy version is missing, and asking for it is the replay's first step: not a gate the user passes.
         if let hold = gate(.data), hold != .policyUnknown { return .pending(.gated) }
         return .pending(.queued)
     }
 
-    /// The session's `PUT` and, while it's to be completed, its `complete` (with the body weight its last one had, else
-    /// the one Finish stored on the session), at the end of the queue for `owner`. The ones queued for it before go,
-    /// except one in flight.
-    private func requeueUpload(of s: LocalSession, as owner: String?) {
-        let mine = store.pendingOps().filter {
-            $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) && Self.belongs($0, to: owner)
-                && $0.seq != inFlightSeq
-        }
-        let bodyweight = mine.last { $0.kind == .complete }?.bodyweightKg ?? s.bodyweightKg
-        for op in mine { store.context.delete(op) }
-        store.save()
-        store.enqueue(.put, sessionID: s.id, account: owner)
-        if s.pendingCompletion { store.enqueue(.complete, sessionID: s.id, bodyweightKg: bodyweight, account: owner) }
-    }
-
+    /// An edit. A refusal answered an earlier document (O2), so this one goes; and a `PUT` in flight now answers a stale
+    /// one (`drain`). Its op's backoff goes too, but not what the platform said to wait for (`serverHolds`), and not
+    /// recovery's hold for a custom exercise while one it uses is still unconfirmed (that's not about the document). An
+    /// edit that ends that hold (it took the unconfirmed exercise out) queues, ahead, the `POST`s of the ones the list
+    /// read showed missing, as `exercisesListed` does: else the `PUT` would name an exercise the platform lacks.
     private func enqueuePut(for s: LocalSession) {
         let id = s.id
-        // An edit. A refusal answered an earlier document (O2), so this one goes; and a `PUT` in flight now answers a
-        // stale one (`drain`). Saved with the op below.
-        let cleared = s.lastAttemptData != nil
-        s.lastAttemptData = nil
-        putEdits[id, default: 0] += 1
-        // One queued PUT per session and binding is enough: it sends the document as it is then.
+        var ops = store.pendingOps()
         let owner = owner(of: s)
-        let last = store.pendingOps().last { $0.sessionId == id && $0.account == owner }
+        let needs = s.lastAttempt?.isExerciseUnconfirmed == true
+            ? owner.map { exerciseNeeds(of: s, for: $0, in: ops) } : nil
+        let keepsHold = needs.map { !$0.hold.isEmpty } == true
+        // Saved with the op below.
+        var cleared = false
+        if !keepsHold, s.lastAttemptData != nil {
+            s.lastAttemptData = nil
+            cleared = true
+            if let owner, let post = needs?.post, !post.isEmpty {
+                let posts = post.map { TrainStore.QueuedOp(kind: .exercise, subject: $0, account: owner) }
+                store.rewriteQueue(dropping: [], ahead: posts)
+                ops = store.pendingOps()
+            }
+        }
+        putEdits[id, default: 0] += 1
+        for op in ops where op.sessionId == id {
+            if backoffs.removeValue(forKey: op.seq) != nil { cleared = true }
+        }
+        // One queued PUT per session and binding is enough: it sends the document as it is then.
+        let last = ops.last { $0.sessionId == id && $0.account == owner }
         if let last, last.kind == .put, last.seq != inFlightSeq {
             store.save()
             if cleared { refreshCount() }
@@ -763,6 +1040,36 @@ final class TrainSyncService {
             guard !Task.isCancelled else { return }
             await self?.flush()
         }
+    }
+
+    private func backoff(for op: PendingTrainOp) -> Backoff? {
+        guard let delay = backoffs[op.seq], delay.opID == op.persistentModelID else { return nil }
+        return delay
+    }
+
+    /// One timer for the earliest of: an op backing off, the binding's server hold, the next try after a transport
+    /// failure. A timer ready to wake keeps its turn until it asks for a replay. `owner`: the binding in use, as the caller
+    /// read it (`refreshCount` reads it once: the launch's first count must not read it again, `OwedWipeLaunchTests`).
+    private func scheduleRetry(owner: String?) {
+        let now = clock.now(), uptime = clock.uptime()
+        let dues = backoffs.values.map { $0.goesAt(now: now, uptime: uptime) }
+            + [serverHold(for: owner), transportRetry?.due].compactMap { $0 }
+        let due = dues.filter { $0 > now || $0 == retryTimer?.due }.min()
+        guard due != retryTimer?.due else { return }
+        retryTimer?.task.cancel()
+        retryTimer = nil
+        guard let due else { return }
+        let generation = generation, clock = clock
+        let task = Task { [weak self] in
+            let left = due.timeIntervalSince(clock.now())
+            if left > 0 { try? await clock.sleep(for: .seconds(left)) }
+            guard !Task.isCancelled, let self else { return }
+            self.retryTimer = nil
+            guard generation == self.generation else { return }
+            await self.flush()
+            if generation == self.generation { self.scheduleRetry(owner: self.owner()) }
+        }
+        retryTimer = (due, task)
     }
 
     // MARK: replay
@@ -835,19 +1142,27 @@ final class TrainSyncService {
     }
 
     /// Sends the queued ops in order. Passed over for this pass, and kept: another binding's ops (never sent through
-    /// this client), the ops the gate holds, a kind this build doesn't know, refused ones (ADR 0022), and a session's
-    /// ops while a custom exercise it uses is still queued or refused. Once one of a session's ops waits, its later ones
-    /// do too, and once a `PUT` or completion waits at the gate, every later one does (their order stays); a `delete` or
-    /// a custom exercise may still go.
+    /// this client), the ops the gate holds, a kind this build doesn't know, refused ones (ADR 0022), ops backing off,
+    /// and a session's ops while a custom exercise it uses is queued or refused. Once one of a session's ops waits,
+    /// its later ones do too, and once a `PUT` or completion waits at the gate, every later one does (their order stays);
+    /// a `delete` or a custom exercise may still go.
     private func drain(_ generation: Generation, revalidated: inout Bool) async {
+        guard generation == self.generation else { return }
+        var held: UploadGate?
+        defer { if generation == self.generation { heldAt = held } }
         // An older build's sessions first: adopted from the demo list, or left out of every binding (quarantined).
         if adoptLegacySessions() { refreshCount() }
+        if !backoffs.isEmpty { refreshCount() }
+        // What the platform said to wait for (a `Retry-After`, a `429`) holds the binding's whole pass, whatever an edit,
+        // Retry or a relaunch did since; its timer starts the replay then.
+        if serverHold(for: owner()) != nil {
+            refreshCount()
+            return
+        }
         var passedOver = Set<Int>()
         // Sessions with an op passed over in this pass: their later ops wait too (a `complete` never overtakes its
         // `PUT`). A refused op doesn't add its session: `isRefused` decides for each of its ops (ADR 0022 §5).
         var waiting = Set<UUID>()
-        var held: UploadGate?
-        defer { if generation == self.generation { heldAt = held } }
         while generation == self.generation {
             let queue = store.pendingOps()
             guard let op = queue.first(where: { !passedOver.contains($0.seq) }) else { break }
@@ -859,6 +1174,13 @@ final class TrainSyncService {
             let writesSession = kind == .put || kind == .complete
             if writesSession, waiting.contains(op.sessionId) {
                 passedOver.insert(op.seq)
+                continue
+            }
+            // Held while both clocks say so: the clock set back doesn't stretch it, and the timer, which wakes on the
+            // wall date, finds it due.
+            if let delay = backoff(for: op), delay.deadline > clock.uptime(), delay.due > clock.now() {
+                passedOver.insert(op.seq)
+                if writesSession { waiting.insert(op.sessionId) }
                 continue
             }
             // Refused: kept, and passed over until Retry or an edit.
@@ -893,7 +1215,8 @@ final class TrainSyncService {
             let client = remote
             // What a `PUT` sends is the session as it is when it goes: an edit while it's out makes a refusal stale.
             let sentEdit = kind == .put ? putEdits[op.sessionId] : nil
-            inFlightSeq = op.seq
+            let seq = op.seq, subject = op.sessionId, opID = op.persistentModelID
+            inFlightSeq = seq
             defer { inFlightSeq = nil }
             let signpost = Self.signposter.beginInterval("train-op", id: Self.signposter.makeSignpostID(),
                                                          "\(op.kindRaw, privacy: .public)")
@@ -902,8 +1225,9 @@ final class TrainSyncService {
                 try await perform(op, kind, generation, client, as: owner)
                 // Another account meanwhile: its queue and sessions aren't this replay's.
                 guard generation == self.generation else { return }
+                backoffs[seq] = nil
                 store.dequeue(op)
-                isOnline = true
+                reached()
             } catch is CancellationError {
                 // A cancelled request is never a refusal: the op stays queued for the next replay.
                 if generation == self.generation { refreshCount() }
@@ -912,31 +1236,57 @@ final class TrainSyncService {
                 return
             } catch is PutQueuedAhead {
                 // `complete` found no such session there: its `PUT` was queued ahead of it and goes first, now.
-                isOnline = true
+                reached()
                 refreshCount()
                 continue
             } catch {
-                switch Self.disposition(of: kind, error, at: clock.now()) {
+                let now = clock.now()
+                switch Self.disposition(of: kind, error, at: now) {
                 case .delivered:
+                    backoffs[seq] = nil
                     delivered(op, kind, as: owner)
-                    isOnline = true
+                    reached()
                 case .hold:
-                    // A custom exercise the platform answered without taking (a `5xx`, a `403`, a `404`): passed over
-                    // for this pass, so other sessions' ops still go. The sessions that use it wait for it
-                    // (`blockingExercise`), and the next trigger sends it again. Not after a `429`: nothing more goes
-                    // before the platform says so.
-                    if kind == .exercise, let status = (error as? APIError)?.status, status != 429 {
-                        isOnline = true
-                        passedOver.insert(op.seq)
+                    let api = error as? APIError
+                    guard let status = api?.status, status != 401 else {
+                        // An answered exercise request was already passed over on a final `401`.
+                        if kind == .exercise, api?.status == 401 {
+                            reached()
+                            passedOver.insert(seq)
+                            refreshCount()
+                            continue
+                        }
+                        if case .transport? = api {
+                            isOnline = false
+                            retryAfterTransportFailure(at: now)
+                        }
                         refreshCount()
-                        continue
+                        return
                     }
-                    // Offline, signed out, a gate or any `403`, the platform busy or not there: keep the queue as is.
-                    if case .transport? = error as? APIError { isOnline = false }
+                    reached()
+                    let previous = backoffs[seq]
+                    let failures = (previous?.opID == opID ? previous?.failures ?? 0 : 0) + 1
+                    let due = RetrySchedule.due(after: failures, retryAfter: api?.retryAfter, now: now, random: random)
+                    let attempt = Self.uploadAttempt(for: kind, error, at: now)
+                    backoffs[seq] = Backoff(failures: failures, due: due,
+                                            deadline: clock.uptime() + .seconds(due.timeIntervalSince(now)),
+                                            attempt: attempt, opID: opID)
+                    // The platform's word holds the whole binding, past edits, Retry and relaunches: a `429` until its
+                    // due, a `Retry-After` for as long as it says.
+                    if status == 429 {
+                        holdBinding(owner, until: due, now: now)
+                    } else if let seconds = api?.retryAfter {
+                        holdBinding(owner, until: now.addingTimeInterval(TimeInterval(seconds)), now: now)
+                    }
                     refreshCount()
-                    return
+                    // Early failures can affect the platform as a whole. An exercise only holds the workouts that use it.
+                    if serverHold(for: owner) != nil || (kind != .exercise && failures < RetrySchedule.failedAfter) { return }
+                    passedOver.insert(seq)
+                    if writesSession { waiting.insert(subject) }
+                    continue
                 case .refused(let attempt):
-                    isOnline = true
+                    backoffs[seq] = nil
+                    reached()
                     if kind == .put, putEdits[op.sessionId] != sentEdit {
                         // Edited while the request was out: the refusal was for the older document. The same op goes
                         // again now, with the newer one, still ahead of the session's later ops (ADR 0022 §4).
@@ -1025,8 +1375,7 @@ final class TrainSyncService {
 
     /// What a failed op's error means (ADR 0022 §1). `delivered`: a `2xx` this build couldn't read, so the platform
     /// took it. `refused`: `UploadAttempt.isRefusal`, the one definition (an `EncodingError` included). Everything else
-    /// holds: the op stays, and the queue goes at the next trigger (offline, a sign-out, no server configured, a gate or
-    /// any `403`, `404` on a `PUT` or `POST`, `426`, the platform busy).
+    /// holds: the op stays, with a backoff for answered holds other than `401`.
     enum Disposition: Equatable {
         case delivered, hold, refused(UploadAttempt)
     }
@@ -1036,15 +1385,20 @@ final class TrainSyncService {
         if api?.wasDelivered == true { return .delivered }
         // No server to send to: nothing went out, and nothing about the document is wrong.
         if case .notConfigured? = api { return .hold }
+        let attempt = uploadAttempt(for: kind, error, at: date)
+        return attempt.isRefusal ? .refused(attempt) : .hold
+    }
+
+    private static func uploadAttempt(for kind: PendingTrainOp.Kind, _ error: Error, at date: Date) -> UploadAttempt {
+        let api = error as? APIError
         let request: UploadAttempt.Request = switch kind {
         case .put: .put
         case .complete: .complete
         case .delete: .delete
         case .exercise: .create
         }
-        let attempt = UploadAttempt(at: date, request: request, status: api?.status, code: api?.code?.rawValue,
-                                    requestID: api?.requestID, kind: FailureKind.of(error))
-        return attempt.isRefusal ? .refused(attempt) : .hold
+        return UploadAttempt(at: date, request: request, status: api?.status, code: api?.code?.rawValue,
+                             requestID: api?.requestID, kind: FailureKind.of(error))
     }
 
     /// A `2xx` whose body this build couldn't read: the platform took the request, so the op goes (ADR 0022 §1).
@@ -1231,17 +1585,29 @@ final class TrainSyncService {
 
     /// The ops the client in use can send: another binding's (demo's after demo data is switched off, the
     /// account's while it's on) don't show as waiting here.
-    /// Every change to an op or a refusal comes through here, once: the count, `state(of:)`'s readers (the revision),
-    /// and a plan save waiting for its exercises. A kind this build doesn't know isn't counted, nor is a quarantined
-    /// session's op: those are `quarantinedCount`, by session.
-    private func refreshCount() {
-        let owner = owner(), queue = store.pendingOps()
+    /// Every change to an op, a refusal or a backoff comes through here: the count, `state(of:)`'s readers (the
+    /// revision), the retry timer, and a plan save waiting for its exercises. A kind this build doesn't know isn't
+    /// counted, nor is a quarantined session's op: those are `quarantinedCount`, by session.
+    private func refreshCount(queue: [PendingTrainOp]? = nil) {
+        let owner = owner(), queue = queue ?? store.pendingOps()
+        if !backoffs.isEmpty {
+            let ids = Set(queue.map(\.persistentModelID))
+            backoffs = backoffs.filter { ids.contains($0.value.opID) }
+        }
+        scheduleRetry(owner: owner)
         pendingCount = queue.filter { $0.kind != nil && queues($0, for: owner) }.count
         let quarantined = legacySessions(in: queue).filter { isQuarantined($0, in: queue) }.count
         if quarantined != quarantinedCount { quarantinedCount = quarantined }
+        // Only the binding in use's, and only what the store lets it read: another account's (a refused wipe left them
+        // readable) never show in Sync details, not even as a count (Codex on #164 after #163).
+        let scope = store.readScope()
+        let held = HeldCount(count: owner == nil ? 0 : exerciseHeldSessions().filter {
+            self.owner(of: $0) == owner && scope.admits($0)
+        }.count, owner: owner, scope: scope)
+        if held != exerciseHeld { exerciseHeld = held }
         outboxRevision += 1
         exerciseWaiters.removeAll { waiter in
-            guard !Self.awaitsExercise(waiter.ids, owner: waiter.owner, in: queue) else { return false }
+            guard !awaitsExercise(waiter.ids, owner: waiter.owner, in: queue) else { return false }
             waiter.wakeup.fire()
             return true
         }
@@ -1251,6 +1617,23 @@ final class TrainSyncService {
     private static let signposter = OSSignposter(subsystem: "dev.timkrebs.ryft", category: "uploads")
 
     // MARK: network
+
+    /// The platform answered: online, and no transport retry is owed.
+    private func reached() {
+        isOnline = true
+        transportRetry = nil
+    }
+
+    /// A request got no answer. Without a path, NWPathMonitor starts the replay when one comes back. With one (or no
+    /// monitor), nothing will: the replay goes again on the app clock, at `RetrySchedule`'s pace, capped at an hour.
+    private func retryAfterTransportFailure(at now: Date) {
+        guard !monitorsNetwork || connectivity.isOnline else {
+            transportRetry = nil
+            return
+        }
+        let failures = (transportRetry?.failures ?? 0) + 1
+        transportRetry = (failures, RetrySchedule.due(after: failures, retryAfter: nil, now: now, random: random))
+    }
 
     private func startMonitoring() {
         isOnline = connectivity.isOnline

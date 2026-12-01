@@ -135,6 +135,15 @@ struct APIClientStatusTests {
         #expect(sleeps.waits.isEmpty)
     }
 
+    /// The Train outbox's evidence that a custom exercise is on the platform: the list must carry archived ones
+    /// (API.md, `GET /v1/exercises`: archived only with `include_archived=true`).
+    @Test func theExerciseListAsksForArchivedOnes() async throws {
+        StubURLProtocol.script([.init(status: 200, body: Data("[]".utf8))])
+        _ = try await client().exercises()
+        #expect(StubURLProtocol.requests.map { $0.url?.path } == ["/v1/exercises"])
+        #expect(StubURLProtocol.requests.map { $0.url?.query } == ["include_archived=true"])
+    }
+
     @Test func nutritionCatalogUsesAuthenticatedAPIRoutes() async throws {
         let id = try #require(UUID(uuidString: "a7e40c6e-bfb4-47eb-ad64-aea61136db01"))
         let fixtures = NutritionCatalogFixtures.self

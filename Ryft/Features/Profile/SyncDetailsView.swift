@@ -108,6 +108,18 @@ struct SyncDetailsView: View {
     /// signed in and Demo data off, "Send to my account". Nothing when there are none.
     @ViewBuilder
     private var unownedWorkouts: some View {
+        // Workouts queued again that wait for a custom exercise the library doesn't list (Codex round 1 on #164).
+        if let text = model.exerciseHeldWorkoutsText {
+            Text(verbatim: text)
+                .font(.ryft(.caption))
+                .foregroundStyle(Theme.warning)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, GroupedListSpec.rowInset)
+                .padding(.vertical, SyncDetailsSpec.blockPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .groupedRowHairline()
+                .accessibilityIdentifier("syncDetails.exerciseHeldWorkouts")
+        }
         if let text = model.unownedWorkoutsText {
             Text(verbatim: text)
                 .font(.ryft(.caption))

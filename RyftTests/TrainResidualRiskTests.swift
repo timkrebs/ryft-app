@@ -159,4 +159,36 @@ struct TrainResidualRiskTests {
         #expect(disk.store.pendingOps().map(\.kind) == [.exercise, .put])
         #expect(disk.store.pendingOps().map(\.sessionId) == [shared.id, recent])
     }
+
+    // MARK: 4. a second expiry over a refused wipe (Codex round 9)
+
+    /// A's expiry is refused and stays owed; A comes back over it and logs a workout; 20 days later A's session expires
+    /// again. That expiry parks the new workout at its own date, not the first expiry's: dated from the first, it would
+    /// go 10 days after it was parked. A workout parked before keeps its older date.
+    @Test func aSecondExpiryOverARefusedWipeParksAtItsOwnDate() async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        await rig.settle()
+        let day: TimeInterval = 86_400
+        rig.wipesAnswer = false
+        await rig.end(.sessionExpired)
+        try #require(rig.ledgerOnDisk?.since == WipeValues.now, "the first expiry is owed")
+        rig.clock.advance(by: .seconds(day))
+        await rig.signIn(WipeValues.accountA)
+        try #require(rig.auth.accountID == a, "A works over its own entry")
+
+        // One workout parked already (by an earlier pass), and the new one.
+        let earlier = unsentWorkout(of: a, in: rig.disk)
+        try #require(rig.disk.store.wipe(parkingActivitiesOf: nil, workoutsOf: a, at: WipeValues.earlier, demoSessions: []))
+        rig.clock.advance(by: .seconds(19 * day))
+        let fresh = unsentWorkout(of: a, in: rig.disk)
+        try #require(rig.disk.store.save())
+
+        rig.wipesAnswer = nil
+        await rig.end(.sessionExpired)
+
+        let dates = Dictionary(uniqueKeysWithValues: try inFile(rig.disk.store).sessions.map { ($0.id, $0.parkedAt) })
+        #expect(dates[fresh] == rig.clock.now(), "this expiry's date")
+        #expect(dates[earlier] == WipeValues.earlier, "a parked workout keeps its date")
+        #expect(rig.ledgerOnDisk?.wipe.workoutsParkedAt == rig.clock.now(), "a retry after a kill dates it the same")
+    }
 }

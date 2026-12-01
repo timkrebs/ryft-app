@@ -202,6 +202,13 @@ final class AuthService {
         let account: String?
         /// When this wipe was first owed: parked rows carry it as `parkedAt`, so a retry doesn't restart their 30 days.
         var since = Date()
+        /// When the latest session expiry of `account` this wipe carries happened (`WipeLedger.begin`), if it came after
+        /// `since`: a second expiry over a refused wipe is a new one, and the workouts it parks date from it, not from
+        /// the first. Dated `since`, a workout logged in between would lose those days of its 30 (RFT-124, Codex round 9).
+        var expiredAt: Date?
+
+        /// What `TrainStore.wipe` stamps on a workout it parks for the first time. One parked already keeps its date.
+        var workoutsParkedAt: Date { expiredAt ?? since }
         /// The device steps are done: a retry runs only the store step.
         var storeOnly = false
 
@@ -985,6 +992,8 @@ final class AuthService {
             stamped.expired = true
         }
         stamped.since = ledger.entry.flatMap { $0.wipe.parking == wipe.parking ? $0.since : nil } ?? at
+        // The latest expiry's date, as `begin` wrote it: only ever this account's.
+        stamped.expiredAt = ledger.entry.flatMap { $0.wipe.account == wipe.account ? $0.wipe.expiredAt : nil }
         // Another account's device steps aren't done by these: that account's own state is still there.
         stamped.storeOnly = ledger.entry.map { $0.deviceStepsDone && $0.wipe.account == wipe.account } ?? false
         return settled(stamped)
@@ -1204,7 +1213,7 @@ final class AuthService {
 
 /// The ledger's file format. `since` has no safe default, and an entry without one is no entry.
 extension AuthService.Wipe: Codable {
-    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly, expired }
+    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly, expired, expiredAt }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -1213,6 +1222,8 @@ extension AuthService.Wipe: Codable {
         since = try values.decode(Date.self, forKey: .since)
         storeOnly = try values.decodeIfPresent(Bool.self, forKey: .storeOnly) ?? false
         expired = try values.decodeIfPresent(Bool.self, forKey: .expired) ?? false
+        // An entry from before it: every workout dates from `since`, as it did.
+        expiredAt = try values.decodeIfPresent(Date.self, forKey: .expiredAt)
     }
 }
 

@@ -148,9 +148,14 @@ final class TrainLibrary {
             }
         }
         note(await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }) { list in
-            store.cache(exercises: list)
-            bind(client.binding) { $0.exercises.formUnion(list.map(\.id)) }
+            // The list carries archived exercises (`include_archived=true`); the library caches what it did without them.
+            let shown = list.filter { !$0.archived }
+            store.cache(exercises: shown)
+            bind(client.binding) { $0.exercises.formUnion(shown.map(\.id)) }
             cachedExercises = store.exercises()
+            // The outbox's evidence of which custom exercises this binding's platform has, archived ones included (its
+            // recovery never re-creates, nor re-posts an archived one).
+            client.outbox.exercisesListed(list, by: client.binding)
         }
         let writes = catalogWrites
         let plans = await fetch("plans", from: client, userInitiated: userInitiated) { try await $0.plans() }
