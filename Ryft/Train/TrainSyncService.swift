@@ -60,8 +60,18 @@ final class TrainSyncService {
     /// `refreshCount`, the one place.
     private(set) var quarantinedCount = 0
     /// Workouts recovery queued again that wait for a custom exercise their owner's platform isn't known to have
-    /// (`UploadAttempt.exerciseUnconfirmed`). Sync details shows the count. Set in `refreshCount`.
-    private(set) var exerciseHeldCount = 0
+    /// (`UploadAttempt.exerciseUnconfirmed`). Sync details shows the count. Only the binding in use's, as its read scope
+    /// admits: the count is kept with the owner and scope it was made for (`refreshCount`), and reads 0 once either has
+    /// changed, before the refresh after an account change or the Demo data switch runs (Codex on #164, privacy).
+    var exerciseHeldCount: Int {
+        exerciseHeld.owner == owner() && exerciseHeld.scope == store.readScope() ? exerciseHeld.count : 0
+    }
+    private struct HeldCount: Equatable {
+        var count = 0
+        var owner: String?
+        var scope: TrainStore.ReadScope = .nothing
+    }
+    private var exerciseHeld = HeldCount()
     /// Moves whenever an op, a refusal or a backoff changes (`refreshCount`, the one place), so a view that asks
     /// `state(of:)` draws again. Not state: that's derived.
     private var outboxRevision = 0
@@ -1586,10 +1596,10 @@ final class TrainSyncService {
         // Only the binding in use's, and only what the store lets it read: another account's (a refused wipe left them
         // readable) never show in Sync details, not even as a count (Codex on #164 after #163).
         let scope = store.readScope()
-        let exerciseHeld = owner == nil ? 0 : exerciseHeldSessions().filter {
+        let held = HeldCount(count: owner == nil ? 0 : exerciseHeldSessions().filter {
             self.owner(of: $0) == owner && scope.admits($0)
-        }.count
-        if exerciseHeld != exerciseHeldCount { exerciseHeldCount = exerciseHeld }
+        }.count, owner: owner, scope: scope)
+        if held != exerciseHeld { exerciseHeld = held }
         outboxRevision += 1
         exerciseWaiters.removeAll { waiter in
             guard !awaitsExercise(waiter.ids, owner: waiter.owner, in: queue) else { return false }

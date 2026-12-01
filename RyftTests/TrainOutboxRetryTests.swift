@@ -758,6 +758,8 @@ extension TrainSyncTests {
         // Whoever comes next: demo, nobody. Each time from the account's own count, so each drop is this rule's.
         for next in [TrainSyncService.demoOwner, nil] {
             current = next
+            // At once, before any refresh runs (Codex's narrow round): the count was made for the account.
+            #expect(outbox.exerciseHeldCount == 0, "\(next ?? "nobody") sees no count of A's, not even for a moment")
             outbox.accountChanged()
             #expect(await eventually { outbox.exerciseHeldCount == 0 }, "\(next ?? "nobody") sees no count of A's")
             current = "acct-alex"
@@ -767,6 +769,7 @@ extension TrainSyncTests {
 
         // The account itself, while the store keeps its rows out (an owed wipe): nothing either.
         store.readScope = { .nothing }
+        #expect(outbox.exerciseHeldCount == 0, "at once, before a refresh")
         outbox.accountChanged()
         #expect(await eventually { outbox.exerciseHeldCount == 0 })
         store.readScope = { .everything }

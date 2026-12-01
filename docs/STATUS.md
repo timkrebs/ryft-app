@@ -15,7 +15,9 @@
   `TrainResidualRiskTests.aSecondExpiryOverARefusedWipeParksAtItsOwnDate`.
 - **Done (Codex against main, privacy):** Sync details' "held for a custom exercise" count (`exerciseHeldCount`) counts
   only the binding in use's workouts that the store's `readScope` admits. Before, demo or a signed-out user over a
-  refused wipe saw the former account's count. Test: `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
+  refused wipe saw the former account's count. The count is kept with the owner and scope it was made for and reads 0
+  as soon as either changes, so no frame before the refresh shows the old one (Codex's narrow round). Test:
+  `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
 - **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
   same early deletion; not Train, left for the owner. The archived-exercise hold still waits for O2's Retry.
 - **Open, Codex highs left for the owner (data loss, not fixed here):** (1) a refused explicit sign-out, the same
