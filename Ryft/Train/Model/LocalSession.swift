@@ -32,6 +32,10 @@ final class LocalSession {
     /// Whose session it is (an account's ID or `TrainSyncService.demoOwner`), recorded when it starts.
     /// Nil for sessions from before RFT-124.
     var owner: String?
+    /// A quarantined workout (no owner on record) a session expiry kept, for the account whose session expired
+    /// (`TrainStore.wipe`): hidden from every query and from the outbox until that account signs in again
+    /// (`TrainStore.unpark`), then quarantined again until the user claims it. Optional: older stores open with nil.
+    var parkedFor: String?
     /// Whose platform has it: the binding its uploads went to (an account's ID, or `TrainSyncService.demoOwner` for
     /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2: the signed-in account's.
     var uploadedTo: String?

@@ -245,12 +245,12 @@ struct TrainOpOwnerTests {
         #expect(store.pendingOps().map(\.kind) == [.put, .complete] && store.pendingOps().map(\.account) == [nil, nil])
     }
 
-    /// Codex round 1, finding 2: an older build sent an account's workout through demo's binding (Demo data on
-    /// mid-workout), so `uploadedTo` is demo and its ops are tagged demo's. That's no owner. Listed by the account's
-    /// platform (`train.sessions`), it's the account's: Demo data off keeps its ops, and the next pass sends one PUT with
-    /// every local set, then COMPLETE, to the account. Unlisted, it's quarantined: Demo data off keeps its ops, nothing goes.
+    /// Codex round 2, finding 1: a build before P1b uploaded a demo workout's partial copy to the account (so the account's
+    /// history lists it, read fresh), then queued its newer writes for demo. A match in the account's history is no
+    /// evidence: the workout is never adopted from it, Demo data off keeps its ops, nothing goes, and Sync details counts
+    /// it. Only the user's claim sends it: one PUT with every local set, then COMPLETE. Unlisted, the same.
     @Test(arguments: [true, false])
-    func aWorkoutAnOlderBuildSentToDemoIsTheAccountsOnlyWhenItsListed(_ listed: Bool) async throws {
+    func anAccountHistoryMatchNeverAdoptsAnUnownedWorkout(_ listed: Bool) async throws {
         let alex = SideTrainSource(.empty), demo = SideTrainSource(.empty)
         let rig = TrainSides([SideSwitch.alex: alex, SideSwitch.demo: demo], start: SideSwitch.demo, debounce: Self.debounce)
         let outbox = rig.outbox
@@ -261,39 +261,138 @@ struct TrainOpOwnerTests {
             set.weightKg = 60
             set.completedAt = .now
         }
+        // The partial copy on the account: uploaded there before ops carried an owner.
         session.uploaded = true
-        session.uploadedTo = SideSwitch.demo
+        session.uploadedTo = SideSwitch.alex
         session.status = .completed
         session.endedAt = .now
         session.pendingCompletion = true
+        // The newer writes, tagged demo's.
         rig.store.enqueue(.put, sessionID: session.id, account: SideSwitch.demo)
         rig.store.enqueue(.complete, sessionID: session.id, bodyweightKg: 81, account: SideSwitch.demo)
-        if listed { rig.store.saveDocument([session.summary], key: TrainLibrary.sessionsKey) }
         #expect(outbox.owner(of: session) == nil)
 
         rig.switchTo(SideSwitch.alex)
         outbox.demoModeChanged(false)
-        // Inside the switch only the demo list counts: the ops stay as they were.
-        #expect(rig.store.pendingOps().map(\.account) == [SideSwitch.demo, SideSwitch.demo])
+        // The account's history, read since this launch, lists it.
+        if listed { rig.store.saveDocument([session.summary], key: TrainLibrary.sessionsKey) }
+        await outbox.flush()
         await outbox.flush()
 
-        #expect(demo.calls == 0)
-        if listed {
-            #expect(alex.order == [.put, .complete])
-            let sent = try #require(alex.putDocuments.first)
-            #expect(sent.id == session.id && sent.exercises.flatMap(\.sets).map(\.reps) == [5, 6, 7])
-            #expect(session.owner == SideSwitch.alex && !session.pendingCompletion)
-            #expect(rig.store.pendingOps().isEmpty && outbox.quarantinedCount == 0)
-        } else {
-            #expect(alex.calls == 0)
-            #expect(rig.store.pendingOps().map(\.kind) == [.put, .complete])
-            #expect(rig.store.pendingOps().map(\.account) == [SideSwitch.demo, SideSwitch.demo])
-            #expect(session.owner == nil && outbox.quarantinedCount == 1 && outbox.pendingCount == 0)
+        #expect(alex.calls == 0 && demo.calls == 0)
+        #expect(rig.store.pendingOps().map(\.kind) == [.put, .complete])
+        #expect(rig.store.pendingOps().map(\.account) == [SideSwitch.demo, SideSwitch.demo])
+        #expect(session.owner == nil && outbox.quarantinedCount == 1 && outbox.pendingCount == 0)
+
+        await outbox.claimUnownedSessions()
+        #expect(alex.order == [.put, .complete] && demo.calls == 0)
+        let sent = try #require(alex.putDocuments.first)
+        #expect(sent.id == session.id && sent.exercises.flatMap(\.sets).map(\.reps) == [5, 6, 7])
+        #expect(session.owner == SideSwitch.alex && session.bodyweightKg == 81 && !session.pendingCompletion)
+        #expect(rig.store.pendingOps().isEmpty && outbox.quarantinedCount == 0)
+    }
+
+    /// Codex round 2, finding 2: Alex's session expires while an older build's unowned workout is quarantined, the only
+    /// copy. The expiry wipe keeps it (sets, its custom exercise, the owed completion's body weight) and takes everything
+    /// else, Alex's own workout included. Sam signs in: nothing shows, nothing is queued or sent, nothing can be claimed.
+    /// Alex back: quarantined again, and nothing goes until Alex confirms; then the exercise, the PUT, the COMPLETE.
+    @Test func anExpiryParksAnUnownedWorkoutForTheSameAccountOnly() async throws {
+        let alex = SideTrainSource(.empty), sam = SideTrainSource(.empty)
+        let rig = TrainSides([SideSwitch.alex: alex, SideSwitch.sam: sam], debounce: Self.debounce)
+        let outbox = rig.outbox
+        let custom = Exercise(slug: "landmine-press", name: "Landmine press", kind: .barbell, primaryMuscles: [.frontDelts],
+                              equipment: ["barbell", "landmine"], loadType: .weight, isUnilateral: true, isCustom: true)
+        rig.store.cache(exercises: [custom])
+        // The older build's workout: no owner, not on the demo list, its PUT and COMPLETE unbound.
+        let unowned = SessionFactory.empty(in: rig.store)
+        let sets = SessionFactory.add(MockTrain.bench, to: unowned, sets: 2, in: rig.store).orderedSets
+            + SessionFactory.add(custom, to: unowned, sets: 1, in: rig.store).orderedSets
+        for (set, reps) in zip(sets, [5, 6, 10]) {
+            set.reps = reps
+            set.weightKg = 60
+            set.completedAt = .now
         }
+        unowned.status = .completed
+        unowned.endedAt = .now
+        unowned.pendingCompletion = true
+        rig.store.enqueue(.put, sessionID: unowned.id)
+        rig.store.enqueue(.complete, sessionID: unowned.id, bodyweightKg: 82)
+        // Alex's own workout, owner on record: the platform has it, so the wipe takes it as before.
+        let owned = start(in: outbox)
+        log(SessionFactory.add(MockTrain.bench, to: owned, sets: 1, in: rig.store).orderedSets[0], reps: 3, in: owned,
+            outbox: outbox)
+        let ownedID = owned.id, unownedID = unowned.id
+        await outbox.flush()
+        #expect(outbox.quarantinedCount == 1 && alex.order == [.put])
+
+        // The session expires: the wipe AuthService owes.
+        outbox.accountChanged()
+        #expect(rig.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+        let fresh = ModelContext(rig.store.container)
+        let parked = try #require(try fresh.fetch(FetchDescriptor<LocalSession>()).first)
+        #expect(try fresh.fetch(FetchDescriptor<LocalSession>()).count == 1)
+        #expect(parked.id == unownedID && parked.parkedFor == SideSwitch.alex && parked.owner == nil)
+        #expect(parked.pendingCompletion && parked.bodyweightKg == 82)
+        #expect(parked.exercises.flatMap(\.sets).compactMap(\.reps).sorted() == [5, 6, 10])
+        #expect(try fresh.fetch(FetchDescriptor<CachedExercise>()).map(\.id) == [custom.id])
+        #expect(rig.store.session(id: ownedID) == nil && rig.store.pendingOps().isEmpty)
+
+        // Sam signs in on this phone.
+        rig.switchTo(SideSwitch.sam)
+        #expect(rig.store.unpark(account: SideSwitch.sam) == 0)
+        outbox.accountChanged()
+        await outbox.flush()
+        await outbox.claimUnownedSessions()
+        #expect(sam.calls == 0 && sam.order.isEmpty && alex.order == [.put])
+        #expect(outbox.quarantinedCount == 0 && outbox.pendingCount == 0)
+        #expect(rig.store.completedSessions().isEmpty && rig.store.activeSession() == nil)
+        #expect(!rig.store.exercises().contains { $0.id == custom.id })
+        #expect(rig.store.pendingOps().isEmpty)
+        let hidden = try #require(rig.store.session(id: unownedID))
+        #expect(hidden.parkedFor == SideSwitch.alex && hidden.owner == nil)
+
+        // Sam's session expires too: Alex's parked workout stays Alex's, still hidden.
+        #expect(rig.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.sam)))
+        #expect(rig.store.session(id: unownedID)?.parkedFor == SideSwitch.alex)
+
+        // Alex signs in again: quarantined, counted, sent nowhere until Alex confirms.
+        rig.switchTo(SideSwitch.alex)
+        #expect(rig.store.unpark(account: SideSwitch.alex) == 1)
+        outbox.accountChanged()
+        await outbox.flush()
+        #expect(alex.order == [.put])
+        #expect(outbox.quarantinedCount == 1 && outbox.pendingCount == 0)
+        #expect(rig.store.completedSessions().map(\.id) == [unownedID])
+        #expect(rig.store.exercises().contains { $0.id == custom.id })
+
+        await outbox.claimUnownedSessions()
+        #expect(alex.order == [.put, .create, .put, .complete] && sam.calls == 0)
+        let sent = try #require(alex.putDocuments.last)
+        #expect(sent.id == unownedID && sent.exercises.flatMap(\.sets).compactMap(\.reps).sorted() == [5, 6, 10])
+        let back = try #require(rig.store.session(id: unownedID))
+        #expect(back.owner == SideSwitch.alex && back.bodyweightKg == 82 && !back.pendingCompletion)
+        #expect(rig.store.pendingOps().isEmpty && outbox.quarantinedCount == 0)
+    }
+
+    /// A sign-out or an account deletion keeps today's behaviour: the user chose to leave (or to delete everything),
+    /// nothing parks, and the unowned workout goes with the rest of Train.
+    @Test(arguments: [AuthService.SignOutReason.user, .accountDeleted(background: false)])
+    func aSignOutOrDeletionStillWipesAnUnownedWorkout(_ reason: AuthService.SignOutReason) async throws {
+        let store = TrainStore(inMemory: true)
+        let session = SessionFactory.empty(in: store)
+        session.status = .completed
+        session.pendingCompletion = true
+        store.enqueue(.put, sessionID: session.id)
+        store.enqueue(.complete, sessionID: session.id)
+        let id = session.id
+        #expect(store.wipe(AuthService.Wipe(reason: reason, account: SideSwitch.alex)))
+        #expect(try ModelContext(store.container).fetch(FetchDescriptor<LocalSession>()).isEmpty)
+        #expect(store.session(id: id) == nil && store.pendingOps().isEmpty)
+        #expect(store.unpark(account: SideSwitch.alex) == 0)
     }
 
     /// Codex round 1, finding 3: an older build's queue holds only the COMPLETE (its PUT went elsewhere or was dropped).
-    /// Adopted for the account, a PUT of the final local sets goes ahead of it.
+    /// Claimed for the account, a PUT of the final local sets goes ahead of it.
     @Test func anAdoptedCompletionGoesBehindAPutOfTheFinalSets() async throws {
         let alex = SideTrainSource(.empty)
         let rig = TrainSides([SideSwitch.alex: alex], debounce: Self.debounce)
@@ -309,8 +408,9 @@ struct TrainOpOwnerTests {
         session.endedAt = .now
         session.pendingCompletion = true
         rig.store.enqueue(.complete, sessionID: session.id, bodyweightKg: 79)
-        rig.store.saveDocument([session.summary], key: TrainLibrary.sessionsKey)
         await outbox.flush()
+        #expect(alex.calls == 0 && outbox.quarantinedCount == 1)
+        await outbox.claimUnownedSessions()
 
         #expect(alex.order == [.put, .complete])
         #expect(alex.putDocuments.first?.exercises.flatMap(\.sets).map(\.reps) == [8, 9])

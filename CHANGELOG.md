@@ -12,7 +12,7 @@ Store "What's New".
 
 ### Security
 - An account deletion stops if the signed-in account changes while the request is being prepared.
-- Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there.
+- Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again.
 
 ### Added
 - Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.

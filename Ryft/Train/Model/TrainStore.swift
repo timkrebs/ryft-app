@@ -129,20 +129,22 @@ final class TrainStore {
         return (try? context.fetch(d))?.first
     }
 
-    /// The workout being logged, if any (the newest one if several survived).
+    /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`).
     func activeSession() -> LocalSession? {
         let raw = SessionStatus.inProgress.rawValue
-        var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.statusRaw == raw },
+        var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.statusRaw == raw && $0.parkedFor == nil },
                                               sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         d.fetchLimit = 1
         return (try? context.fetch(d))?.first
     }
 
-    /// Finished sessions, newest first.
+    /// Finished sessions, newest first. Never a parked one (`parkedFor`).
     func completedSessions(from: Date = .distantPast, to: Date = .distantFuture) -> [LocalSession] {
         let raw = SessionStatus.completed.rawValue
         let d = FetchDescriptor<LocalSession>(
-            predicate: #Predicate { $0.statusRaw == raw && $0.startedAt >= from && $0.startedAt <= to },
+            predicate: #Predicate {
+                $0.statusRaw == raw && $0.parkedFor == nil && $0.startedAt >= from && $0.startedAt <= to
+            },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         return (try? context.fetch(d)) ?? []
     }
@@ -159,8 +161,9 @@ final class TrainStore {
 
     // MARK: library
 
+    /// The library, without a parked workout's custom exercises (`CachedExercise.parkedFor`).
     func exercises() -> [Exercise] {
-        let d = FetchDescriptor<CachedExercise>(sortBy: [SortDescriptor(\.name)])
+        let d = FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.parkedFor == nil }, sortBy: [SortDescriptor(\.name)])
         return ((try? context.fetch(d)) ?? []).compactMap(\.exercise).filter { !$0.archived }
     }
 
@@ -309,23 +312,36 @@ final class TrainStore {
     /// True doesn't prove the rows are gone: nothing counts them afterwards, and a row only inserted into a table that
     /// goes by batch delete survives it and is written by the final save. Parked rows stay, as they should. Nothing
     /// outside this store is covered. A store that was asked to run in memory reports true: it has no file to reach.
+    ///
+    /// Train parks too, with `account` (RFT-124, Codex round 2): a quarantined workout (no owner on record, not on the
+    /// demo list, something still to send) is the only copy of the user's training and nothing says whose it is, so an
+    /// expiry keeps it, with its exercises and sets and the custom exercises it uses, marked `parkedFor` the account.
+    /// A queued completion's body weight goes onto the session and the completion stays owed (`pendingCompletion`): its
+    /// ops go with every other op, so nothing parked can be sent, and `unpark` queues it again. What an earlier expiry
+    /// parked for another account stays parked for it: an expiry is nobody's choice, and the row is the only copy. A
+    /// wipe without `account` (sign-out, deletion, another account) takes it all. `demoSessions`: the demo list
+    /// (`TrainSyncService.demoSessionsKey`), whose sessions are demo's.
     @discardableResult
-    func wipe(parkingActivitiesOf account: String?, at now: Date) -> Bool {
+    func wipe(parkingActivitiesOf account: String?, at now: Date,
+              demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
         epoch.advance()
+        let kept = account.map { parkQuarantinedSessions(for: $0, demoSessions: demoSessions) } ?? ParkedTrain()
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
+            kept.read,
             // One by one, the way `PendingImport` goes below. A batch delete of `LocalSet` or `LocalSessionExercise`
             // throws on saved rows (their inverse), and none sees a session that was only inserted, which the `save()`
             // below would then write. Children first, orphans included: the save is measurably faster than when the
-            // sessions' cascade finds them.
-            deleteEach(LocalSet.self),
-            deleteEach(LocalSessionExercise.self),
-            deleteEach(LocalSession.self) { session in
+            // sessions' cascade finds them. A parked workout's rows stay.
+            deleteEach(LocalSet.self, keeping: { kept.has($0.exercise?.session?.id) }),
+            deleteEach(LocalSessionExercise.self, keeping: { kept.has($0.session?.id) }),
+            deleteEach(LocalSession.self, keeping: { kept.has($0.id) }) { session in
                 // Read now: a live workout still holds this row until the account change, and reading either list on
                 // a deleted row is a fatal error unless it was resolved before the delete.
                 _ = (session.deletedSetIDs, session.deletedExerciseIDs)
             },
-            batchDelete(CachedExercise.self),
+            kept.exercises.isEmpty ? batchDelete(CachedExercise.self)
+                : deleteEach(CachedExercise.self, keeping: { kept.exercises.contains($0.id) }),
             batchDelete(CachedPlan.self),
             batchDelete(PendingTrainOp.self),
             // The import's remembered matches are the account's too (training import design §4, §10).
@@ -380,6 +396,75 @@ final class TrainStore {
         return chunks && nights != nil
     }
 
+    /// What a session expiry keeps of Train (`wipe`): the parked workouts' ids and the custom exercises they use. `read`:
+    /// false when the store couldn't be read to decide, so the wipe reports a failure and the ledger tries again.
+    struct ParkedTrain {
+        var sessions: Set<UUID> = []
+        var exercises: Set<UUID> = []
+        var read = true
+
+        func has(_ id: UUID?) -> Bool { id.map(sessions.contains) ?? false }
+    }
+
+    /// The demo list as `TrainSyncService.shared` keeps it.
+    nonisolated static func listedDemoSessions(_ defaults: UserDefaults = .standard) -> Set<UUID> {
+        Set((defaults.stringArray(forKey: TrainSyncService.demoSessionsKey) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    /// Marks the parked workouts: the quarantined ones (no owner on record, not on the demo list, a `PUT` or completion
+    /// queued or a completion owed), for `account`, and those already parked, for whoever they were parked for. A queued completion's body weight goes onto
+    /// the session, and the completion stays owed. Ops that can't be read keep every ownerless unlisted session: a kept
+    /// workout can be deleted later, a deleted one can't come back.
+    private func parkQuarantinedSessions(for account: String, demoSessions: Set<UUID>) -> ParkedTrain {
+        guard let sessions = fetched(LocalSession.self) else { return ParkedTrain(read: false) }
+        let ops = fetched(PendingTrainOp.self)
+        var parked = ParkedTrain(read: ops != nil)
+        // Exercise → the account its workout is parked for.
+        var used: [UUID: String] = [:]
+        for s in sessions {
+            let writes = ops?.filter { $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) }
+            let quarantined = s.parkedFor == nil && s.owner == nil && !demoSessions.contains(s.id)
+                && (s.pendingCompletion || writes.map { !$0.isEmpty } ?? true)
+            guard s.parkedFor != nil || quarantined else { continue }
+            if let complete = writes?.filter({ $0.kind == .complete }).max(by: { $0.seq < $1.seq }) {
+                s.pendingCompletion = true
+                if let kg = complete.bodyweightKg { s.bodyweightKg = kg }
+            }
+            let holder = s.parkedFor ?? account
+            s.parkedFor = holder
+            parked.sessions.insert(s.id)
+            for id in s.exercises.map(\.exerciseId) { used[id] = used[id] ?? holder }
+        }
+        for exercise in fetched(CachedExercise.self) ?? [] where exercise.isCustom {
+            guard let holder = used[exercise.id] else { continue }
+            exercise.parkedFor = exercise.parkedFor ?? holder
+            parked.exercises.insert(exercise.id)
+        }
+        if !parked.sessions.isEmpty {
+            Self.log.notice("Train: \(parked.sessions.count, privacy: .public) unowned workouts parked by a session expiry")
+        }
+        return parked
+    }
+
+    /// The account a session expiry parked workouts for (`wipe`) signed in again: they're back, quarantined
+    /// (`TrainSyncService`), each with a `PUT` queued for no binding, so Sync details counts them and nothing sends them
+    /// until the user claims them. Its custom exercises are in the library again. Returns how many workouts came back.
+    @discardableResult
+    func unpark(account: String) -> Int {
+        let owner: String? = account
+        let sessions = (try? context.fetch(FetchDescriptor<LocalSession>(predicate: #Predicate { $0.parkedFor == owner }))) ?? []
+        let exercises = (try? context.fetch(FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.parkedFor == owner })))
+            ?? []
+        guard !sessions.isEmpty || !exercises.isEmpty else { return 0 }
+        for exercise in exercises { exercise.parkedFor = nil }
+        for s in sessions.sorted(by: { $0.startedAt < $1.startedAt }) {
+            s.parkedFor = nil
+            enqueue(.put, sessionID: s.id)
+        }
+        save()
+        return sessions.count
+    }
+
     /// The wipe's steps report instead of `try?`, and log domain and code only (a store error's description can quote
     /// values).
     private func batchDelete<T: PersistentModel>(_ type: T.Type, where predicate: Predicate<T>? = nil) -> Bool {
@@ -392,9 +477,10 @@ final class TrainStore {
         }
     }
 
-    private func deleteEach<T: PersistentModel>(_ type: T.Type, resolving resolve: (T) -> Void = { _ in }) -> Bool {
+    private func deleteEach<T: PersistentModel>(_ type: T.Type, keeping keep: (T) -> Bool = { _ in false },
+                                                resolving resolve: (T) -> Void = { _ in }) -> Bool {
         guard let rows = fetched(type) else { return false }
-        for row in rows {
+        for row in rows where !keep(row) {
             resolve(row)
             context.delete(row)
         }

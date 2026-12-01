@@ -4,10 +4,12 @@
 # (docs/CI.md). The job names are the required checks on `main`
 # (docs/RELEASING.md → Branch rules); rename them only together with the ruleset.
 #
-# The macOS jobs run on the self-hosted Mac (labels self-hosted, macOS, ARM64), which saves
-# Actions minutes. A pull request from a fork runs them on GitHub's `xcode-27` runner instead.
-# That alone doesn't protect the Mac (a fork can edit this file); the approval setting for
-# fork pull requests does (docs/CI.md → The self-hosted Mac).
+# The macOS jobs run on the self-hosted MacBook (self-hosted, macOS, ARM64, ryft-mac), the only
+# macOS runner. A pull request from a fork never reaches it: a job that would need the Mac runs
+# on ubuntu-latest and fails on purpose, so the required checks block the merge instead of passing
+# as skipped. A maintainer re-runs the change from a branch in this repository. That alone doesn't
+# protect the Mac (a fork can edit this file); the approval setting for fork pull requests does
+# (docs/CI.md → Runners).
 name: iOS
 
 on:
@@ -21,14 +23,22 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels that PR's older run (its checks would be stale anyway). Pushes to `main`,
+# the nightly and manual runs each get a group of their own (the run id), so nothing cancels them, not even a
+# pending one: a shared group with cancel-in-progress off would still drop a queued run when a third one arrives.
 concurrency:
-  group: ios-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Cheap Linux check: does this change touch anything that builds, or the wire
-  # models? A docs-only PR skips the macOS jobs, and a skipped required check counts
-  # as passed. Scheduled and manual runs do everything.
+  # models? Scheduled and manual runs do everything. The jobs below always run, so
+  # their required check names always report: when there is nothing for them to do
+  # (a docs-only PR; Contract on a PR outside Networking), they run one echo on
+  # ubuntu-latest and pass in seconds, without the Mac or xcodebuild. Fail-safe: only
+  # an explicit 'false' takes the Linux path. If this job fails (no outputs), the
+  # jobs below still run (`!cancelled()`) and do everything, so a broken Changes job
+  # can't turn a code PR's required checks into a skipped pass.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -49,6 +59,9 @@ jobs:
              || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
             { echo "code=true"; echo "contract=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # A PR's HEAD is its merge commit with the current base; HEAD^1 is that base. The event's
+          # base.sha can be older, and would then count code that landed on main in the meantime.
+          if [ "$EVENT" = "pull_request" ]; then BASE="$(git rev-parse HEAD^1)"; fi
           files="$(git diff --name-only "$BASE" HEAD)"
           echo "$files"
           # Everything except docs and Markdown can affect the build.
@@ -66,40 +79,69 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
+    env:
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
+      - name: Nothing to lint
+        if: env.RUN != 'true' && env.FORK != 'true'
+        run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
+      - name: Fork pull request
+        if: env.FORK == 'true'
+        run: |
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           persist-credentials: false
       - name: Pinned SwiftFormat and SwiftLint
+        if: env.RUN == 'true'
         run: sh scripts/install-tools.sh
       - name: Strings (English complete) and entitlements
+        if: env.RUN == 'true'
         run: make lint
       - name: SwiftFormat and SwiftLint
+        if: env.RUN == 'true'
         run: make style
 
   test:
     name: Build, unit tests, UI smoke
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 75
     env:
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # Pull requests and main run Unit + UISmoke; the nightly runs Full.
       FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     steps:
+      - name: Nothing to build
+        if: env.RUN != 'true' && env.FORK != 'true'
+        run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
+      - name: Fork pull request
+        if: env.FORK == 'true'
+        run: |
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        if: env.RUN == 'true'
       - name: Package cache
+        if: env.RUN == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Simulator
+        if: env.RUN == 'true'
         # Booted here, so its (slow, first-run) boot doesn't count against the tests.
         run: |
           dest="$(sh scripts/ci-simulator.sh)"
@@ -108,6 +150,7 @@ jobs:
           xcrun simctl boot "$udid" || true
           xcrun simctl bootstatus "$udid" -b
       - name: Build for testing
+        if: env.RUN == 'true'
         # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
         # only (Config/Production.xcconfig); the grep catches non-Swift warnings too.
         # Signed ad hoc ("Sign to Run Locally": no team, no profile), not unsigned: an unsigned test host has no
@@ -125,7 +168,7 @@ jobs:
       # bundle from a timed-out step (main, 2026-10-29) was there when the next run reached it, so xcodebuild refused
       # to start ("Existing file at -resultBundlePath").
       - name: Unit tests
-        if: env.FULL != 'true'
+        if: env.RUN == 'true' && env.FULL != 'true'
         # 25: Nocturne PR 6's hosted accessibility tests took the plan to ~15 min on this runner (main ~10).
         timeout-minutes: 25
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
@@ -135,13 +178,29 @@ jobs:
           xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/Unit.xcresult
+      - name: Unit test failures
+        if: failure() && env.RUN == 'true' && env.FULL != 'true'
+        # A parallel run's log names a failed Swift Testing test but not its issue: print the issues from the bundle.
+        run: |
+          [ -d build/Unit.xcresult ] || exit 0
+          xcrun xcresulttool get test-results summary --path build/Unit.xcresult --compact | python3 -c '
+          import json, sys
+          def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
+              s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+          try:
+              failures = json.load(sys.stdin).get("testFailures", [])
+          except ValueError:
+              failures = []  # an incomplete bundle (a timed-out step): the job is red already
+          for f in failures:
+              print("::error title=%s::%s" % (esc(f.get("testName", "?"), True), esc(f.get("failureText", ""))))'
       - name: Coverage
-        if: env.FULL != 'true'
+        if: env.RUN == 'true' && env.FULL != 'true'
         run: |
           xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
       - name: UI smoke
-        if: env.FULL != 'true'
+        if: env.RUN == 'true' && env.FULL != 'true'
         timeout-minutes: 25
         # TestPlans/UISmoke: a failing test is retried up to twice before it counts.
         run: |
@@ -149,8 +208,8 @@ jobs:
           xcodebuild test-without-building -scheme Ryft -testPlan UISmoke -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/UISmoke.xcresult
-      - name: Full test pla
-        if: env.FULL == 'true'
+      - name: Full test plan
+        if: env.RUN == 'true' && env.FULL == 'true'
         timeout-minutes: 45
         # TestPlans/Full: every unit and UI test plus the performance tests.
         run: |
@@ -161,7 +220,7 @@ jobs:
           xcrun xccov view --report --json build/Full.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Results
-        if: failure() || env.FULL == 'true'
+        if: env.RUN == 'true' && (failure() || env.FULL == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
@@ -169,9 +228,9 @@ jobs:
           retention-days: 7
       - name: Delete the simulator
         # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → The self-hosted Mac).
+        # crashed job left over for a day (docs/CI.md → Runners).
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
-        if: always()
+        if: always() && env.RUN == 'true'
         timeout-minutes: 3
         continue-on-error: true
         run: sh scripts/ci-simulator-cleanup.sh
@@ -182,14 +241,27 @@ jobs:
   contract:
     name: Contract
     needs: changes
-    if: needs.changes.outputs.contract == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
+    env:
+      FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      RUN: ${{ needs.changes.outputs.contract != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     steps:
+      - name: Nothing to check
+        if: env.RUN != 'true' && env.FORK != 'true'
+        run: echo "Neither Ryft/Networking/ nor scripts/contract/ changed; the nightly checks the contract."
+      - name: Fork pull request
+        if: env.FORK == 'true'
+        run: |
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           repository: timkrebs/ryft-platform
           path: plattform
@@ -197,7 +269,9 @@ jobs:
           sparse-checkout: docs/API.md
           sparse-checkout-cone-mode: false
       - name: Select Xcode
+        if: env.RUN == 'true'
         # DEVELOPER_DIR instead of sudo xcode-select (see .github/actions/setup).
         run: echo "DEVELOPER_DIR=$(sh scripts/select-xcode.sh)" >> "$GITHUB_ENV"
       - name: Decode every API.md example
+        if: env.RUN == 'true'
         run: sh scripts/contract/run.sh plattform/docs/API.md

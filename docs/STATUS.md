@@ -57,6 +57,22 @@
   `uploadedTo == demo` adopted only when listed, PUT before an adopted COMPLETE, a stale completion answer, a custom
   exercise mid-workout during Demo, Sync details' count) and the Train outbox, consent, demo-exit, wipe,
   schema-upgrade and side-switch suites.
+- **Done (Codex round 2, 2026-12-01):** (1) the account's `train.sessions` cache is no longer evidence: a build before
+  P1b could upload a demo workout's partial copy to the account and queue its newer writes for demo, so only the demo
+  list adopts; every other ownerless session waits for the claim in Sync details. (2) A session **expiry** keeps the
+  quarantined workouts (the only copy) with their sets, the custom exercises they use and an owed completion's body
+  weight, marked `parkedFor` the leaving account (`TrainStore.wipe`, like §8.4's parked activities): hidden from every
+  Train query, the library and the outbox, never claimable by another account; the same account signing in again
+  (`AppState.accountWillChange` / launch → `TrainStore.unpark`) gets them back quarantined, and nothing goes until it
+  confirms "Send to my account". **Sign-out and account deletion keep today's behaviour** (everything Train goes): the
+  user chose to leave or to delete, nothing on this phone says the workout is that account's, and parking it under the
+  account would keep possibly-demo health data past an explicit sign-out. Another account's sign-out also takes what an
+  expiry parked (as for activities); another account's expiry keeps it, still parked for its own account.
+- **Verified (simulator only, round 2):** `TrainOpOwnerTests` (history match never adopts, listed or not, then claimed;
+  expiry → another account sees, queues and sends nothing → same account back → confirm → exercise, PUT, COMPLETE; sign-out
+  and deletion still wipe).
+- **Open (round 2):** parked workouts have no 30-day limit of their own (parked activities do); the store-file reset
+  past that limit takes them. Device check: let a session expire with an older build's workout quarantined, sign in again.
 - **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
   left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
   updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.

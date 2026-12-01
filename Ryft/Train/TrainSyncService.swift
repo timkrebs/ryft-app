@@ -9,9 +9,12 @@
 //   binding    ──▶ every op is its account's or demo's, and goes only through that binding's client
 //   owner      ──▶ a session's owner is on record (`owner`) or it's on the demo list; nothing else says whose it is: where
 //                  a copy went (`uploadedTo`) isn't (RFT-124)
-//   legacy     ──▶ an older build's session with neither: adopted on positive evidence (the demo list; the bound
-//                  account's session list) as a PUT, then a COMPLETE, for that owner; without it, quarantined: kept, sent
-//                  through no binding, counted in Sync details until the user claims it for the account
+//   legacy     ──▶ an older build's session with neither: adopted only from the demo list (as a PUT, then a COMPLETE, for
+//                  demo); otherwise quarantined: kept, sent through no binding, counted in Sync details until the user
+//                  claims it for the account. A match in the account's history is no evidence: an older build could have
+//                  sent a demo workout's partial copy there (RFT-124, Codex round 2)
+//   expiry     ──▶ a session expiry keeps the quarantined ones, parked for the leaving account (`TrainStore.wipe`):
+//                  hidden from and never sent for anyone else; that account back, they're quarantined again, to claim
 //   recovery   ──▶ O1b (a finished workout with no op left), an adoption, a claim: only for a known owner (O1b never
 //                  takes an ownerless one: that's `legacy`'s). The session's PUTs and completions of any binding go and a
 //                  PUT of the session as it is now, then its completion, are queued, all in one save (a completion never
@@ -110,9 +113,6 @@ final class TrainSyncService {
         let dues = backoffs.values.map(\.due) + [serverHold(for: owner()), transportRetry?.due].compactMap { $0 }
         return dues.filter { $0 > now }.min()
     }
-    /// This launch: the account's session list counts as evidence of ownership only when read since
-    /// (`adoptLegacySessions`). Wall time, as the list's `fetchedAt` is.
-    private let launchedAt = Date.now
     /// The latest completion the server answered, for the summary sheet.
     private(set) var lastCompletion: TrainSession?
     /// The last replay's `PUT`s and completions waited at this gate (consent, invite, the policy not known); they
@@ -234,7 +234,7 @@ final class TrainSyncService {
         // touch while it's being built (the live graph's sign-in wipe calls back into `shared`). An older build's sessions
         // are adopted or quarantined first, so the first count is already right.
         Task { [weak self] in
-            self?.adoptLegacySessions(accountCache: true)
+            self?.adoptLegacySessions()
             self?.refreshCount()
         }
         if monitorsNetwork { startMonitoring() }
@@ -421,14 +421,17 @@ final class TrainSyncService {
     // MARK: an older build's sessions (RFT-124)
 
     /// Sessions an older build left without an owner on record that still have something to send: a queued `PUT` or
-    /// completion, or a completion still owed. One fetch for the owed ones; the queue's are looked up.
+    /// completion, or a completion still owed. One fetch for the owed ones; the queue's are looked up. Never one a session
+    /// expiry parked (`LocalSession.parkedFor`): it's nobody's to see or claim until its account signs in again.
     private func legacySessions(in queue: [PendingTrainOp]) -> [LocalSession] {
         var seen = Set<UUID>(), found: [LocalSession] = []
         for op in queue where op.kind == .put || op.kind == .complete {
-            guard seen.insert(op.sessionId).inserted, let s = store.session(id: op.sessionId), s.owner == nil else { continue }
+            guard seen.insert(op.sessionId).inserted, let s = store.session(id: op.sessionId), s.owner == nil,
+                  s.parkedFor == nil else { continue }
             found.append(s)
         }
-        let owed = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.owner == nil && $0.pendingCompletion == true })
+        let owed = FetchDescriptor<LocalSession>(
+            predicate: #Predicate { $0.owner == nil && $0.parkedFor == nil && $0.pendingCompletion == true })
         for s in (try? store.context.fetch(owed)) ?? [] where seen.insert(s.id).inserted {
             found.append(s)
         }
@@ -440,7 +443,7 @@ final class TrainSyncService {
     /// (`claimUnownedSessions`, Retry). Sending it anywhere could put an account's workout on demo's platform, or a demo
     /// workout on the account's.
     private func isQuarantined(_ s: LocalSession, in queue: [PendingTrainOp]) -> Bool {
-        guard owner(of: s) == nil else { return false }
+        guard owner(of: s) == nil, s.parkedFor == nil else { return false }
         return s.pendingCompletion || queue.contains { $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) }
     }
 
@@ -460,33 +463,17 @@ final class TrainSyncService {
     /// Whether `claimUnownedSessions` can do anything now (Sync details shows its button only then).
     var canClaimUnownedSessions: Bool { claimant != nil }
 
-    /// An older build's sessions (`legacySessions`), resolved on positive evidence only: the demo list (demo's), else,
-    /// with `accountCache` and an account bound, that account's session list as Train last read it (`train.sessions`:
-    /// its platform has the session). Never the session list inside the Demo data switch (`demoModeChanged`): it's still
-    /// the side that ended's until the library clears it. Each resolved one is adopted (`adopt`); the rest stay
-    /// quarantined. Runs at launch, at the start of every replay pass, and before the demo's ops or sessions go.
+    /// An older build's sessions (`legacySessions`) on the demo list: adopted by demo (`adopt`). Nothing else is evidence
+    /// enough to send one anywhere, a match in the account's session list (`train.sessions`) included: a build before P1b
+    /// could upload a demo workout's partial copy to the account and queue its later writes for demo, so the account
+    /// listing it says only that a copy went there (RFT-124, Codex round 2). The rest stay quarantined until the user
+    /// claims them (`claimUnownedSessions`). Runs at launch, at the start of every replay pass, and before the demo's ops
+    /// or sessions go.
     @discardableResult
-    private func adoptLegacySessions(accountCache: Bool) -> Bool {
-        let legacy = legacySessions(in: store.pendingOps())
-        guard !legacy.isEmpty else { return false }
-        var listed = Set<UUID>()
-        let account = claimant
-        // Read since this launch only: builds before #131 kept the list across the Demo data switch, so an older copy
-        // can be demo's. One read since then, with an account bound, is that account's (the switch clears it).
-        if accountCache, account != nil,
-           let fetched = store.documentFetchedAt(key: TrainLibrary.sessionsKey), fetched >= launchedAt {
-            listed = Set((store.document([SessionSummary].self, key: TrainLibrary.sessionsKey) ?? []).map(\.id))
-        }
-        var adopted: [(session: LocalSession, owner: String)] = []
-        for s in legacy {
-            if demoSessionIDs.contains(s.id) {
-                adopted.append((s, Self.demoOwner))
-            } else if let account, listed.contains(s.id) {
-                adopted.append((s, account))
-            }
-        }
-        guard !adopted.isEmpty else { return false }
-        adopt(adopted)
+    private func adoptLegacySessions() -> Bool {
+        let listed = legacySessions(in: store.pendingOps()).filter { demoSessionIDs.contains($0.id) }
+        guard !listed.isEmpty else { return false }
+        adopt(listed.map { (session: $0, owner: Self.demoOwner) })
         return true
     }
 
@@ -631,7 +618,9 @@ final class TrainSyncService {
             return
         }
         if !signedIn {
-            guard let stored = try? fetchSessions(store, FetchDescriptor<LocalSession>()) else { return }
+            // Not what a session expiry parked: that's an account's (`TrainStore.wipe`).
+            let unparked = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.parkedFor == nil })
+            guard let stored = try? fetchSessions(store, unparked) else { return }
             let ids = demoSessionIDs
             setDemoSessionIDs(ids + stored.map(\.id).filter { !ids.contains($0) })
         }
@@ -656,8 +645,8 @@ final class TrainSyncService {
     func discardDemoSessions(_ sessions: [LocalSession]) {
         let ids = demoSessionIDs
         guard !ids.isEmpty else { return }
-        // An older build's sessions first, on the demo list alone (the session list may still be the demo's).
-        adoptLegacySessions(accountCache: false)
+        // An older build's sessions on the demo list first.
+        adoptLegacySessions()
         stopReplay()
         setServerHolds(serverHolds.filter { $0.key != Self.demoOwner })
         listedExercises[Self.demoOwner] = nil
@@ -699,12 +688,11 @@ final class TrainSyncService {
     }
 
     /// Demo data on or off (RyftApp): the count and replay follow the binding in use. Off, demo's ops go: they could only
-    /// reach the in-memory platform, which is gone with it. First an older build's sessions are adopted on the demo list
-    /// alone: RyftApp calls this before the library clears the side that ended's session list, so that list says nothing
-    /// about the account. A quarantined session's ops stay even when they're tagged demo's: nobody can tell they are. One
-    /// by one, so ops only inserted are found too.
+    /// reach the in-memory platform, which is gone with it. First an older build's sessions on the demo list are adopted
+    /// by demo. A quarantined session's ops stay even when they're tagged demo's: nobody can tell they are. One by one,
+    /// so ops only inserted are found too.
     func demoModeChanged(_ on: Bool) {
-        adoptLegacySessions(accountCache: false)
+        adoptLegacySessions()
         if !on {
             // The demo's platform starts over with it: its hold and its exercise list go too.
             setServerHolds(serverHolds.filter { $0.key != Self.demoOwner })
@@ -1052,8 +1040,8 @@ final class TrainSyncService {
         guard generation == self.generation else { return }
         var held: UploadGate?
         defer { if generation == self.generation { heldAt = held } }
-        // An older build's sessions first: adopted on positive evidence, or left out of every binding (quarantined).
-        if adoptLegacySessions(accountCache: true) { refreshCount() }
+        // An older build's sessions first: adopted from the demo list, or left out of every binding (quarantined).
+        if adoptLegacySessions() { refreshCount() }
         if !backoffs.isEmpty { refreshCount() }
         // What the platform said to wait for (a `Retry-After`, a `429`) holds the binding's whole pass, whatever an edit,
         // Retry or a relaunch did since; its timer starts the replay then.
