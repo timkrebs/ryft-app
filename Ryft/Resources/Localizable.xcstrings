@@ -13,6 +13,7 @@
         }
       }
     },
+    "%@ %lld minutes" : {},
     "%@ / %@ %@" : {
       "comment" : "Known nutrient intake, target and abbreviated unit.",
       "localizations" : {
@@ -24,6 +25,9 @@
         }
       }
     },
+    "%@ 1 minute" : {},
+    "%@ a day" : {},
+    "%@ a night" : {},
     "%@ accepted" : {
       "localizations" : {
         "de" : {
@@ -55,6 +59,8 @@
         }
       }
     },
+    "%@ beats per minute" : {},
+    "%@ bpm" : {},
     "%@ doesn't share %@ with Apple Health." : {
       "comment" : "Under Today's gauge: the app doesn't write it to Apple Health. Args: app (Garmin Connect), one signal (HRV).",
       "localizations" : {
@@ -120,6 +126,7 @@
         }
       }
     },
+    "%@ heart-zone minutes a week" : {},
     "%@ in 90 days" : {
       "comment" : "The exercise page, under its estimated 1RM: the change over the chart's 90 days (\"▲ 11.6 kg\", \"Steady\").",
       "localizations" : {
@@ -153,6 +160,7 @@
         }
       }
     },
+    "%@ instead of %@ would give a RYFT Age of %@, %@ years younger." : {},
     "%@ is the weight" : {
       "comment" : "Training import, step 4: a +N exercise matched to a loaded exercise; e.g. 20 kg.",
       "localizations" : {
@@ -186,6 +194,12 @@
         }
       }
     },
+    "%@ millilitres per kilogram per minute" : {},
+    "%@ millilitres per kilogram per minute, against %@ expected" : {},
+    "%@ min a week" : {},
+    "%@ minutes a week" : {},
+    "%@ ml/kg/min" : {},
+    "%@ ml/kg/min, against %@ expected" : {},
     "%@ need %@, which %@ doesn't share" : {
       "comment" : "Setup card's features line: features (several), the signals they need, the app that doesn't share them.",
       "localizations" : {
@@ -262,6 +276,7 @@
         }
       }
     },
+    "%@ of sleep a night" : {},
     "%@ outside the window" : {
       "localizations" : {
         "de" : {
@@ -333,6 +348,9 @@
         }
       }
     },
+    "%@ steps a day" : {},
+    "%@ years older" : {},
+    "%@ years younger" : {},
     "%@ · %@ · %@" : {
       "comment" : "Sync menu source name, time it last synced, and its pending or error status.",
       "localizations" : {
@@ -354,6 +372,7 @@
         }
       }
     },
+    "%@, from %lld days up to %@." : {},
     "%@, never synced" : {
       "comment" : "VoiceOver sync value: state followed by the absence of an Apple Health sync.",
       "localizations" : {
@@ -376,6 +395,10 @@
         }
       }
     },
+    "%@. %@, %@, %@." : {},
+    "%@: %@" : {},
+    "%@: %@, %@" : {},
+    "%@: not counted. %@" : {},
     "%@ per kilometre" : {
       "comment" : "VoiceOver: a pace, e.g. “5 minutes, 34 seconds per kilometre”.",
       "localizations" : {
@@ -1224,6 +1247,8 @@
         }
       }
     },
+    "%lld days up to %@" : {},
+    "%lld estimated" : {},
     "%lld h" : {
       "comment" : "Sleep dial duration in whole hours.",
       "localizations" : {
@@ -1246,6 +1271,10 @@
         }
       }
     },
+    "%lld h %lld min a night" : {},
+    "%lld h a night" : {},
+    "%lld hours" : {},
+    "%lld measured" : {},
     "%lld min" : {
       "comment" : "Sleep dial duration in minutes.",
       "localizations" : {
@@ -1257,6 +1286,12 @@
         }
       }
     },
+    "%lld missing" : {},
+    "%lld more weeks of data for a full age." : {},
+    "%lld more weeks of data for a full age. Until then the range is wider." : {},
+    "%lld of %lld weeks" : {},
+    "%lld of %lld weeks of data" : {},
+    "%lld percent" : {},
     "%lld%%" : {
       "localizations" : {
         "de" : {
@@ -3049,6 +3084,9 @@
         }
       }
     },
+    "1 hour" : {},
+    "1 more week of data for a full age." : {},
+    "1 more week of data for a full age. Until then the range is wider." : {},
     "10 h" : {
       "comment" : "Sleep's duration ruler: the scale's end, ten hours.",
       "localizations" : {
@@ -3426,6 +3464,8 @@
         }
       }
     },
+    "A week counts when it has at least 2 full days. A day is full with steps and a night's sleep, measured or from your morning check-in." : {},
+    "A what-if changes one habit and leaves the rest as it is. It leaves out the slower change in resting heart rate that more activity can bring." : {},
     "About %@" : {
       "localizations" : {
         "de" : {
@@ -3728,6 +3768,7 @@
         }
       }
     },
+    "Add birth year" : {},
     "Add food" : {
       "localizations" : {
         "de" : {
@@ -3868,6 +3909,7 @@
         }
       }
     },
+    "Add your birth year" : {},
     "add your birth year for an estimate" : {
       "comment" : "Maximum heart rate, after \"Default\": a birth year gives RYFT an estimate.",
       "localizations" : {
@@ -3879,6 +3921,10 @@
         }
       }
     },
+    "Add your birth year to see your RYFT Age." : {},
+    "Add your sex and weight in your profile to count this." : {},
+    "Add your sex in your profile to count this." : {},
+    "Add your weight in your profile to count this." : {},
     "addActivity.title" : {
       "comment" : "The Add activity sheet's title, between Cancel and Save: keep it short.",
       "extractionState" : "extracted_with_value",
@@ -5398,6 +5444,8 @@
         }
       }
     },
+    "Calendar age" : {},
+    "Calendar age %@" : {},
     "calibration.signal.hrv" : {
       "comment" : "Heart-rate variability inside a sentence on Today, e.g. “No HRV has reached RYFT from your nights.”",
       "extractionState" : "extracted_with_value",
@@ -5537,6 +5585,7 @@
         }
       }
     },
+    "Cardio fitness (VO₂ max)" : {},
     "Cardio load" : {
       "comment" : "The cardio part of training load.",
       "localizations" : {
@@ -6123,6 +6172,10 @@
         }
       }
     },
+    "Confidence" : {},
+    "Confidence and range" : {},
+    "Confidence is high, medium or low. Each of resting heart rate, steps, sleep and heart-zone minutes that is estimated, limited or missing counts one point, and so does a preliminary age. No points is high, one is medium, two or more is low. Cardio fitness and sleep regularity don't change it." : {},
+    "Confidence rests on resting heart rate, steps, sleep and heart-zone minutes." : {},
     "Connect a data source to see trends." : {
       "comment" : "Insights, without a signed-in account or a server: what to do to see trends. An empty state.",
       "localizations" : {
@@ -6361,6 +6414,7 @@
         }
       }
     },
+    "Couldn't refresh. Last updated %@." : {},
     "Couldn't save on this iPhone." : {
       "comment" : "Add activity or Add sleep: Save couldn't write the entry on the phone; the form stays. Try again follows.",
       "localizations" : {
@@ -6583,6 +6637,7 @@
         }
       }
     },
+    "Daghlas et al., Journal of the American College of Cardiology, 2019" : {},
     "Daily nutrient targets" : {
       "localizations" : {
         "de" : {
@@ -6676,6 +6731,7 @@
         }
       }
     },
+    "Days counted" : {},
     "Deep + REM" : {
       "comment" : "Sleep's Restorative tile, under the value: the time is deep plus REM sleep.",
       "localizations" : {
@@ -7244,6 +7300,7 @@
         }
       }
     },
+    "Each line is what that input is worth, in years. Together they add up to the total." : {},
     "Each night's sleep need starts from this baseline, plus top-ups for strain and sleep debt, minus naps. RYFT adjusts it from your nights unless you set it." : {
       "localizations" : {
         "de" : {
@@ -7265,6 +7322,7 @@
         }
       }
     },
+    "Each week ends on a Sunday. A past week can change when late data arrives." : {},
     "Each workout you log appears in Fitness and Health. Only the workout: no heart rate." : {
       "localizations" : {
         "de" : {
@@ -7776,6 +7834,7 @@
         }
       }
     },
+    "Estimated from your morning check-in." : {},
     "Estimated net exercise energy" : {
       "localizations" : {
         "de" : {
@@ -7819,6 +7878,7 @@
         }
       }
     },
+    "Estimated: some nights are from your morning check-in." : {},
     "Evening alcohol" : {
       "localizations" : {
         "de" : {
@@ -8298,6 +8358,7 @@
         }
       }
     },
+    "Four inputs are always asked for: resting heart rate, steps, sleep and heart-zone minutes. Cardio fitness and sleep regularity count when there is enough data. An input that isn't counted adds 0 years, which can make your result look better or worse than it would with all the data. That is why confidence drops." : {},
     "Fresh" : {
       "comment" : "Morning check-in freshness 7–8. Also the highest muscle freshness state on Fitness.",
       "localizations" : {
@@ -8352,6 +8413,8 @@
         }
       }
     },
+    "From Apple Health" : {},
+    "From Apple Health and your morning check-in" : {},
     "From Apple Health · not scored yet" : {
       "localizations" : {
         "de" : {
@@ -8425,6 +8488,7 @@
         }
       }
     },
+    "From your morning check-in" : {},
     "Front muscles" : {
       "comment" : "Heading for the front muscle freshness rows.",
       "localizations" : {
@@ -8865,6 +8929,7 @@
         }
       }
     },
+    "Heart-rate data was thin, so the real value may be better. Wear your watch by day to fill it in." : {},
     "Heart-rate drop in the minute after a workout, averaged over the day." : {
       "comment" : "Explains how the heart-rate recovery value is averaged.",
       "localizations" : {
@@ -8887,6 +8952,9 @@
         }
       }
     },
+    "Heart-zone minutes" : {},
+    "Heart-zone minutes are limited: heart-rate data was thin." : {},
+    "Heart-zone minutes are not counted." : {},
     "Height (cm)" : {
       "localizations" : {
         "de" : {
@@ -9075,6 +9143,7 @@
         }
       }
     },
+    "High confidence" : {},
     "History only" : {
       "comment" : "Training import, step 4: the exercise is only in the workouts.",
       "localizations" : {
@@ -9119,6 +9188,7 @@
         }
       }
     },
+    "How much the midpoint of your sleep moves from night to night, over at least 7 nights. 30 minutes or less adds nothing; more adds years." : {},
     "How recovered do you feel?" : {
       "comment" : "Morning check-in freshness question.",
       "localizations" : {
@@ -9130,6 +9200,7 @@
         }
       }
     },
+    "How this is calculated" : {},
     "How to set up %@" : {
       "comment" : "Link under Today's gauge: opens the tracker's setup card. The argument is its app, e.g. Garmin Connect.",
       "localizations" : {
@@ -9223,6 +9294,7 @@
         }
       }
     },
+    "Huang, Mariani and Redline, Journal of the American College of Cardiology, 2020" : {},
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {
@@ -9286,6 +9358,7 @@
         }
       }
     },
+    "If you changed one habit" : {},
     "Ignore" : {
       "comment" : "Training import, step 4: import the reps only.",
       "localizations" : {
@@ -10000,6 +10073,7 @@
         }
       }
     },
+    "Kany et al., Circulation, 2024; Wei et al., European Heart Journal, 2026" : {},
     "kcal" : {
       "comment" : "Kilocalories, the unit after an energy on Strain's and a workout's tiles: \"612 kcal\".",
       "localizations" : {
@@ -10053,6 +10127,7 @@
         }
       }
     },
+    "Last 12 weeks" : {},
     "last 90 days" : {
       "comment" : "History's subtitle after the count: the list covers the last 90 days (\"25 workouts · last 90 days\").",
       "localizations" : {
@@ -10255,6 +10330,7 @@
         }
       }
     },
+    "Little or no heart rate during the day. Wear your watch by day to add it." : {},
     "load" : {
       "comment" : "History: under a session's muscular load at the right of its row (\"85.0\" over \"load\").",
       "localizations" : {
@@ -10495,6 +10571,7 @@
         }
       }
     },
+    "Low confidence" : {},
     "Low Power Mode is on" : {
       "comment" : "Background hint when Low Power Mode is on.",
       "localizations" : {
@@ -10536,6 +10613,7 @@
         }
       }
     },
+    "Mandsager et al., JAMA Network Open, 2018" : {},
     "Marathon" : {
       "localizations" : {
         "de" : {
@@ -10546,6 +10624,7 @@
         }
       }
     },
+    "Master et al., Nature Medicine, 2022" : {},
     "max" : {
       "comment" : "VoiceOver: heart-rate zone 5's name, read after \"Zone 5, \".",
       "localizations" : {
@@ -10668,6 +10747,8 @@
         }
       }
     },
+    "Medium" : {},
+    "Medium confidence" : {},
     "Milliliters" : {
       "localizations" : {
         "de" : {
@@ -10700,6 +10781,8 @@
         }
       }
     },
+    "Model %@" : {},
+    "Model version" : {},
     "moderate 10–14" : {
       "comment" : "Strain's ruler: the label of the marked band, strain 10 to 14. A band's name, not a target.",
       "localizations" : {
@@ -10835,6 +10918,8 @@
         }
       }
     },
+    "Needs at least 4 days of heart-zone minutes. New days fill it in." : {},
+    "Needs at least 7 nights of sleep to count." : {},
     "Needs reconnecting" : {
       "comment" : "Sync menu status for a provider that needs authorization again.",
       "localizations" : {
@@ -10846,6 +10931,7 @@
         }
       }
     },
+    "Needs your consent to use your profile and fitness data." : {},
     "Newest %@" : {
       "comment" : "Sync details → Streams: the newest reading this stream sent. The argument is its time: \"10:40\".",
       "localizations" : {
@@ -10920,6 +11006,7 @@
         }
       }
     },
+    "no change" : {},
     "No data in this range" : {
       "comment" : "A trend card's note: the selected range has no value.",
       "localizations" : {
@@ -10952,6 +11039,7 @@
         }
       }
     },
+    "no effect on your age" : {},
     "No glucose readings were available for this day." : {
       "localizations" : {
         "de" : {
@@ -11081,6 +11169,7 @@
         }
       }
     },
+    "No resting heart rate yet. Wear your watch by day to add it." : {},
     "No strain" : {
       "comment" : "VoiceOver in an activity row without a strain.",
       "localizations" : {
@@ -11147,6 +11236,7 @@
         }
       }
     },
+    "No VO₂ max reading yet. A watch that estimates it will add one." : {},
     "Non-starchy vegetables" : {
       "localizations" : {
         "de" : {
@@ -11178,6 +11268,8 @@
         }
       }
     },
+    "Not counted" : {},
+    "Not enough data yet." : {},
     "Not loaded" : {
       "comment" : "A trend card's note: the series couldn't be read (offline, or the read failed) and none is saved.",
       "localizations" : {
@@ -11332,6 +11424,8 @@
         }
       }
     },
+    "Now %@" : {},
+    "Now %@ · %@ years younger" : {},
     "Nutrients per 100 g" : {
       "localizations" : {
         "de" : {
@@ -11633,6 +11727,7 @@
         }
       }
     },
+    "Opens how RYFT Age is calculated" : {},
     "Opens in the browser" : {
       "comment" : "VoiceOver hint of a link-out row to a web page, opened in the browser: Profile's rows, and any link without a hint of its own.",
       "localizations" : {
@@ -11688,6 +11783,7 @@
         }
       }
     },
+    "Opens RYFT Age" : {},
     "Opens sign in" : {
       "comment" : "VoiceOver hint of Profile's status row when signed out: a tap opens sign in.",
       "localizations" : {
@@ -11754,6 +11850,7 @@
         }
       }
     },
+    "Opens your profile" : {},
     "Over the limit" : {
       "comment" : "VoiceOver value of the report's character counter while the text is over 4,000 characters.",
       "localizations" : {
@@ -12024,6 +12121,9 @@
         }
       }
     },
+    "Preliminary" : {},
+    "Preliminary, %lld of %lld weeks." : {},
+    "Preliminary: %lld of %lld weeks" : {},
     "Previous day" : {
       "localizations" : {
         "de" : {
@@ -12117,6 +12217,8 @@
         }
       }
     },
+    "Range %@ to %@" : {},
+    "Range %@ to %@ years" : {},
     "Rate it so RYFT can count this workout's load." : {
       "comment" : "Workout effort prompt on a workout without heart rate.",
       "localizations" : {
@@ -12619,6 +12721,7 @@
         }
       }
     },
+    "Resting heart rate is not counted." : {},
     "Resting heart rate vs usual" : {
       "localizations" : {
         "de" : {
@@ -12629,6 +12732,7 @@
         }
       }
     },
+    "Resting heart rate, steps, sleep and heart-zone minutes are all measured." : {},
     "Restored %@." : {
       "comment" : "VoiceOver after Undo of a replaced exercise. 1: exercise name.",
       "localizations" : {
@@ -12671,6 +12775,16 @@
         }
       }
     },
+    "RYFT Age" : {},
+    "RYFT Age compares your habits with what is typical, in years. It is for adults." : {},
+    "RYFT Age compares your habits with what is typical, in years. It is information, not a measurement of your body and not a medical statement. It is not a forecast." : {},
+    "RYFT Age doesn't go below 18" : {},
+    "RYFT Age doesn't go below 18." : {},
+    "RYFT Age over the last 12 weeks" : {},
+    "RYFT Age starts from your calendar age and adds or takes away years. Each input is compared with what is typical, using published figures, and turned into years: younger, older, or no change." : {},
+    "RYFT Age: %@ years, %@ than your calendar age of %@." : {},
+    "RYFT Age: %@ years, the same as your calendar age of %@." : {},
+    "RYFT Age: not yet" : {},
     "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
       "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
       "localizations" : {
@@ -12734,6 +12848,7 @@
         }
       }
     },
+    "RYFT counts these from your heart rate. A minute at 40 to 59 percent of your heart-rate reserve counts once; 60 percent or more counts twice. RYFT shows seven times your daily average, as minutes a week. Under 115 adds nothing; more takes years away, up to 500." : {},
     "RYFT didn't accept that, so nothing changed." : {
       "comment" : "Journal (the day's sheet, Journal settings and Add a habit): RYFT turned the change down (422), so nothing was saved. Trying again won't help.",
       "localizations" : {
@@ -12866,6 +12981,7 @@
         }
       }
     },
+    "RYFT looks at your last 91 days, in 13 weeks. A week counts when it has at least 2 full days, each with steps and a night's sleep. From 2 counted weeks you get a preliminary age; from 5, a full one." : {},
     "RYFT may not sync while it's closed. Turn it on in iOS Settings, or open RYFT to sync." : {
       "comment" : "Caption when Background App Refresh is off for RYFT.",
       "localizations" : {
@@ -13470,6 +13586,7 @@
         }
       }
     },
+    "Sleep is estimated from your morning check-in." : {},
     "Sleep need, %@" : {
       "comment" : "VoiceOver: the Sleep need sheet's numeral, e.g. \"Sleep need, 8 hours 18 minutes\".",
       "localizations" : {
@@ -13492,6 +13609,7 @@
         }
       }
     },
+    "Sleep regularity" : {},
     "Sleep scale" : {
       "localizations" : {
         "de" : {
@@ -14202,6 +14320,11 @@
         }
       }
     },
+    "The 28-day sentence compares the total of your 4 newest weeks with the total of all 13 weeks, using only inputs that both have." : {},
+    "The average of your daily resting heart rate from Apple Health, over the days that have one. It needs 4 such days. Above 60 bpm it adds years." : {},
+    "The formula comes from a published preprint that has not yet been peer reviewed: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. It turns figures from earlier studies into years. RYFT uses its published parameters unchanged." : {},
+    "The formula in words" : {},
+    "The inputs are weighted, because habits like steps and heart-zone minutes overlap. RYFT adds the years up. Your RYFT Age is your calendar age plus that total, and never below 18." : {},
     "The intake and training trend triggered the fueling guardrail. Check the energy availability section for the reason." : {
       "localizations" : {
         "de" : {
@@ -14212,6 +14335,9 @@
         }
       }
     },
+    "The last 28 days are worth %@ years older than your 13-week figure." : {},
+    "The last 28 days are worth %@ years younger than your 13-week figure." : {},
+    "The last 28 days match your 13-week figure." : {},
     "the last is the newest night" : {
       "comment" : "VoiceOver on Sleep → Week or Month's Consistency tile, after the counts: the last dot is the newest night.",
       "localizations" : {
@@ -14310,6 +14436,7 @@
         }
       }
     },
+    "The parameters were not fitted to or tested on RYFT users." : {},
     "The privacy policy version didn't load. You can agree once it's shown." : {
       "comment" : "Onboarding, consent: shown when the privacy policy version can't be loaded. The user can agree once it's shown.",
       "localizations" : {
@@ -14341,6 +14468,7 @@
         }
       }
     },
+    "The range comes from your own days. RYFT draws them again 1,000 times, with repeats, computes your age each time, and shows the middle 90 percent. It shows how much your days vary. Confidence shows what the data can't say. Both matter." : {},
     "The rest imports normally, and %lld notes." : {
       "comment" : "Training import, step 2: under the warnings row, when some lines couldn't be read and there are notes too. One sentence, so its word order is the language's.",
       "localizations" : {
@@ -14382,6 +14510,8 @@
         }
       }
     },
+    "The study is observational: its figures describe groups of people, not what one habit does for you." : {},
+    "The study used data from one kind of wearable. RYFT reads yours through Apple Health. Resting heart rate and VO₂ max are each device's own estimate, so they can read a few points apart." : {},
     "The timeline isn't available for this night." : {
       "comment" : "Sleep's hypnogram tile when the night has stage totals but no timeline.",
       "localizations" : {
@@ -14393,6 +14523,7 @@
         }
       }
     },
+    "The what-if changes one habit and recomputes. It is static: more activity also lowers resting heart rate over time, which it doesn't show." : {},
     "These changes are measured against your own recent baseline. Compare them with sleep, training and nutrition over time." : {
       "localizations" : {
         "de" : {
@@ -14498,6 +14629,7 @@
         }
       }
     },
+    "This is a preliminary age, from fewer than 5 weeks of data." : {},
     "This item uses an exercise RYFT doesn't know." : {
       "comment" : "Training import I4: the platform's code unknown_exercise.",
       "localizations" : {
@@ -19909,6 +20041,7 @@
         }
       }
     },
+    "This year minus your birth year. RYFT knows only the year, so it can be up to a year more than your real age." : {},
     "threshold" : {
       "comment" : "VoiceOver: heart-rate zone 4's name, read after \"Zone 4, \".",
       "localizations" : {
@@ -20112,6 +20245,8 @@
         }
       }
     },
+    "Together" : {},
+    "Together: %@." : {},
     "Tonight's bedtime needs a connection. It appears once you're online." : {
       "localizations" : {
         "de" : {
@@ -20848,6 +20983,8 @@
         }
       }
     },
+    "Varies by %@ min" : {},
+    "Varies by %@ minutes" : {},
     "Vendor guide" : {
       "comment" : "Link to the tracker maker's help page on a setup card.",
       "localizations" : {
@@ -21115,6 +21252,9 @@
         }
       }
     },
+    "Wear your watch at night to measure it." : {},
+    "Week ending %@" : {},
+    "Week ending %@: RYFT Age %@, %@." : {},
     "Weekdays" : {
       "localizations" : {
         "de" : {
@@ -21145,6 +21285,8 @@
         }
       }
     },
+    "weeks" : {},
+    "Weeks counted" : {},
     "Well" : {
       "comment" : "Morning check-in sleep quality 7–8.",
       "localizations" : {
@@ -21177,6 +21319,7 @@
         }
       }
     },
+    "What counts" : {},
     "What do you wear?" : {
       "comment" : "Onboarding step and picker title.",
       "localizations" : {
@@ -21231,6 +21374,7 @@
         }
       }
     },
+    "What RYFT Age is not" : {},
     "What shapes your scores?" : {
       "localizations" : {
         "de" : {
@@ -21315,6 +21459,7 @@
         }
       }
     },
+    "Where each number comes from" : {},
     "Where it is stored" : {
       "localizations" : {
         "de" : {
@@ -21336,6 +21481,7 @@
         }
       }
     },
+    "Where the formula comes from" : {},
     "Who can see it" : {
       "localizations" : {
         "de" : {
@@ -21398,6 +21544,7 @@
         }
       }
     },
+    "Window" : {},
     "With sleep stages" : {
       "comment" : "Detail under Sleep on a setup card.",
       "localizations" : {
@@ -21593,6 +21740,7 @@
         }
       }
     },
+    "years" : {},
     "Yes" : {
       "localizations" : {
         "de" : {
@@ -21975,6 +22123,8 @@
         }
       }
     },
+    "Your average main night. A measured night comes from Apple Health. On a day without one, your morning check-in counts: that is time in bed, not time asleep. 6 to 9 hours adds nothing; outside that range adds years." : {},
+    "Your average steps a day from Apple Health, without counting iPhone and watch twice. 8,000 is the starting point. More steps take years away, up to 9,000; fewer add years." : {},
     "Your baseline is yours to set. The top-ups follow yesterday's strain and your sleep debt; a nap lowers the next night's need." : {
       "localizations" : {
         "de" : {
@@ -22123,6 +22273,8 @@
         }
       }
     },
+    "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld, with a narrower range." : {},
+    "Your first RYFT Age appears after %lld weeks of data. A full one takes %lld." : {},
     "your goal" : {
       "comment" : "VoiceOver on Sleep → Bedtime's go-to-bed tile, after the goal that is the user's own (the filled marker).",
       "localizations" : {
@@ -22134,6 +22286,9 @@
         }
       }
     },
+    "Your habits are worth %@ years older than your calendar age." : {},
+    "Your habits are worth %@ years younger than your calendar age." : {},
+    "Your habits are worth the same as your calendar age." : {},
     "Your health data, your consent" : {
       "localizations" : {
         "de" : {
@@ -22209,6 +22364,7 @@
         }
       }
     },
+    "Your latest VO₂ max reading from Apple Health in the last 91 days, compared with the value expected for your age, sex and weight. Above it takes years away; below it adds years. It needs your sex and weight." : {},
     "Your log shows low energy or carbohydrate intake for a demanding day. Check for missing meals and compare your intake with the coaching targets." : {
       "localizations" : {
         "de" : {
@@ -22294,6 +22450,7 @@
         }
       }
     },
+    "Your numbers" : {},
     "Your own habits can be deleted. The built-in ones can only be turned off." : {
       "comment" : "Journal settings: the footer under the group of the user's own habits.",
       "localizations" : {
@@ -22399,6 +22556,7 @@
         }
       }
     },
+    "Your weekly values appear here. They grow by one each Sunday." : {},
     "Your withdrawal didn't reach RYFT, so syncing continues. Try again to stop it." : {
       "comment" : "Profile → Privacy, under Withdraw consent: the request went out with no answer, and RYFT, asked again in time, still showed the consent. The withdrawal isn't recorded, uploads go on, and the person can try again.",
       "localizations" : {
@@ -22487,6 +22645,7 @@
         }
       }
     },
+    "Zhang, Shen and Qi, CMAJ, 2016" : {},
     "Zone %1$lld, %2$@, %3$@" : {
       "comment" : "VoiceOver in the zones tile's sentence: %1$lld the zone's number, %2$@ its name, %3$@ its minutes, e.g. \"Zone 2, Aerobic, 6 minutes\".",
       "localizations" : {
