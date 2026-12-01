@@ -327,6 +327,12 @@ final class ProfileViewModel {
                comment: "Profile, a consent withdrawal on its way: why Demo data and Log out are dimmed (either would end it). Their detail, line, hint.")
     }
 
+    /// The withdrawal confirmation's message. A withdrawal deletes the weekly RYFT Age rows and the heart-zone minutes of
+    /// the days (D336), so it says so; Export my data first carries the RYFT Age history (`DataExport.RyftAgeHistory`).
+    static var withdrawalConsequences: String {
+        String(localized: "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time.")
+    }
+
     /// What VoiceOver hears when the platform confirmed the withdrawal (a failure announces itself through its message).
     static var consentWithdrawnAnnouncement: String {
         String(localized: "Consent withdrawn. Syncing has stopped.",
@@ -621,6 +627,15 @@ final class ProfileViewModel {
         } else {
             mealExport = fetchMealPage
         }
+        // RYFT Age's stored weeks (D336): a withdrawal deletes them, so the export offered before one carries them.
+        @MainActor func fetchAge() async throws -> RyftAge {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let answer = try await self.auth.withBoundAccount(owner) { try await api.age() }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return answer
+        }
+        let ageExport: (@MainActor () async throws -> RyftAge)? = !owner.demo && env.ageEnabled ? fetchAge : nil
         do {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
@@ -629,7 +644,7 @@ final class ProfileViewModel {
             let archive = try await DataExport.archive(source: state.source, train: api,
                                                        rememberedMatches: ImportMappingStore(env: env).records(),
                                                        activities: api, onPhone: env.activities,
-                                                       pendingImport: pendingImport, meals: mealExport)
+                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport)
             try Task.checkCancellation()
             guard owner.isCurrent(in: env) else { return }
             exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),
@@ -813,6 +828,32 @@ final class SyncDetailsModel {
     /// Workout writes (sessions, completions) queued in Train's outbox for the client in use.
     var unsentWorkouts: Int { trainOutbox?.pendingCount ?? 0 }
     var unsentReports: Int { reportsWaiting() }
+
+    /// Workouts an earlier version left without an owner, which RYFT sends nowhere (`TrainSyncService.quarantinedCount`).
+    var unownedWorkouts: Int { trainOutbox?.quarantinedCount ?? 0 }
+
+    /// Why those workouts weren't sent, under Workouts; nil when there are none.
+    var unownedWorkoutsText: String? {
+        let count = unownedWorkouts
+        guard count > 0 else { return nil }
+        return String(
+            localized: "\(count) workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data.",
+            comment: "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.")
+    }
+
+    /// "Send to my account"'s confirmation: how many go, all of them.
+    var claimConfirmTitle: String {
+        String(localized: "Send \(unownedWorkouts) workouts to your account?",
+               comment: "Sync details → Send to my account → confirmation title. 1: how many workouts, all of them.")
+    }
+
+    /// "Send to my account" is offered: an account is signed in and Demo data is off (never to demo's platform).
+    var canClaimUnownedWorkouts: Bool { unownedWorkouts > 0 && trainOutbox?.canClaimUnownedSessions == true }
+
+    /// "Send to my account": the user says they're the signed-in account's; they're queued for it and go.
+    func claimUnownedWorkouts() async {
+        await trainOutbox?.claimUnownedSessions()
+    }
 
     /// Why the queued workouts wait, when a gate holds them: Today's words for a gate the user can pass, asked of
     /// onboarding first as the State row does (`SyncIdleState.held`). A hold no step answers says what it waits for by

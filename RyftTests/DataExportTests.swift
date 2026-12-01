@@ -83,7 +83,7 @@ struct DataExportAccountTests {
         let state: AppState
     }
 
-    private func setup() throws -> Setup {
+    private func setup(flags: [FeatureFlag: Bool] = [:]) throws -> Setup {
         let api = MockPlatformAPI()
         let clock = TestClock()
         let client = MockAuthClient(session: .preview())
@@ -91,7 +91,7 @@ struct DataExportAccountTests {
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                postAppleAuthorization: { _ in })
-        let env = AppEnvironment.test(api: api, clock: clock, auth: auth)
+        let env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags)
         let state = AppState(env: env)
         let sync = SyncService.ungated(env: env)
         let profile = ProfileViewModel(state: state, sync: sync,
@@ -148,6 +148,40 @@ struct DataExportAccountTests {
         #expect(items.first?["weight_g"] as? Double == 100 && items.first?["calculation_version"] as? Int == 1)
         #expect(nutrients["protein_g"]?["reference_amount"] as? Double == 100)
         #expect(s.api.count("nutritionMealExport") == 2)
+    }
+
+    /// Codex round 1, finding 4: a withdrawal deletes the weekly RYFT Age rows (D336), so the export offered before it
+    /// (the confirmation's "Export my data first") carries every stored week, and the confirmation says what goes.
+    @Test func theExportBeforeAWithdrawalCarriesTheRyftAgeHistory() async throws {
+        let s = try setup(flags: [.ageEnabled: true])
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let weeks = MockRyftAge.ok.history
+        try #require(!weeks.isEmpty)
+
+        await s.profile.export()
+
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        let history = try #require(age["history"] as? [[String: Any]])
+        #expect(age["status"] as? String == "included" && s.api.count("age") == 1)
+        #expect(history.compactMap { $0["week_end"] as? String } == weeks.map(\.weekEnd))
+        #expect(history.first?["components"] as? [[String: Any]] != nil && history.first?["model_version"] != nil)
+
+        let message = ProfileViewModel.withdrawalConsequences
+        #expect(message.contains("deletes your RYFT Age history and heart-zone minutes"))
+        #expect(!message.contains("Nothing is deleted"))
+    }
+
+    @Test func aRefusedRyftAgeMarksItUnavailableAndKeepsTheExport() async throws {
+        let s = try setup(flags: [.ageEnabled: true])
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        s.api.faults["age"] = .init(.notFound)
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(age["status"] as? String == "unavailable" && age["history"] == nil && s.profile.exportError == nil)
     }
 
     @Test func olderPlatformMarksTheDiaryUnavailableAndKeepsOtherData() async throws {

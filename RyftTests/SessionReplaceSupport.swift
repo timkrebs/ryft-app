@@ -62,7 +62,7 @@ final class ReplaceRig {
                     progression: nil, isBuiltin: builtinPlan, days: [day])
         library.plan = plan
 
-        session = SessionFactory.empty(in: store)
+        session = SessionFactory.empty(owner: "test", in: store)
         session.planDayId = day.id
         row = SessionFactory.add(MockTrain.row, to: session, sets: 3, in: store)
         x = SessionFactory.add(MockTrain.bench, to: session, sets: 4, rest: 180, in: store)

@@ -238,7 +238,8 @@ private enum TrainOutboxSchemaBeforeO2 {
 /// P2 adds `account` to `PendingTrainOp` and `uploadedTo` to `LocalSession` (ADR 0008: every op bound to its account
 /// or demo, a delete to where the uploads went). A store an earlier build left on disk must open with the new schema
 /// (a lightweight migration: added optional attributes) and keep every queued op and logged session, unbound:
-/// `TrainSyncService` counts those as the signed-in account's. Configured as `TrainStore.init` configures its own (see
+/// `TrainSyncService` counts those ops as the signed-in account's, and a session's `PUT` and completion go only once its
+/// owner is known (RFT-124: adopted, or claimed; `TrainOpOwnerTests`). Configured as `TrainStore.init` configures its own (see
 /// `ActivitySchemaUpgradeTests`).
 @Suite("Train: the P2 schema opens an earlier outbox")
 @MainActor

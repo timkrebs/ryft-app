@@ -1,0 +1,5 @@
+{ "status": "locked", "age": null, "chronological_age": null, "delta": null, "interval": null, "confidence": null, "trend": null,
+  "window": { "from": "2026-08-31", "to": "2026-11-29", "days": 91, "weeks": 13, "valid_weeks": 1, "counted_days": 3 },
+  "floor_applied": false,
+  "locked": { "reason": "not_enough_data", "progress": { "valid_weeks": 1, "weeks_for_preliminary": 2, "weeks_for_full": 5 } },
+  "components": [], "options": [], "history": [], "model_version": null }

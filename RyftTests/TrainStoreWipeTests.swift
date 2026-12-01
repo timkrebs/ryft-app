@@ -100,6 +100,14 @@ final class StoreOnDisk {
 
     func allowDeletes() throws { try sql("DROP TRIGGER wipe_refused") }
 
+    /// The same refusal for `event` (`INSERT`, `UPDATE`) on `table`: a save carrying one fails whole.
+    func refuse(_ event: String, on table: WipedTable) throws {
+        try sql("CREATE TRIGGER \(event.lowercased())_refused BEFORE \(event) ON \(table.inFile) BEGIN SELECT abs(-9223372036854775808); END")
+    }
+
+    /// Takes `refuse(event, on:)` back.
+    func allow(_ event: String) throws { try sql("DROP TRIGGER \(event.lowercased())_refused") }
+
     /// A fetch of `table` fails while it's away, and its rows come back with it.
     func hide(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile) RENAME TO \(table.inFile)_HIDDEN") }
     func bringBack(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile)_HIDDEN RENAME TO \(table.inFile)") }
@@ -603,7 +611,8 @@ struct TrainStoreWipeTests {
     }
 
     /// O1 and O2: a custom exercise's `POST` and a refused workout, each kept with its attempt, go with the wipe, and
-    /// nothing of them is sent afterwards.
+    /// nothing of them is sent afterwards. The workout is another account's ("test"), so even an expiry of
+    /// "account-a" doesn't park it (RFT-124, Codex round 3).
     @Test(arguments: WipeValues.parkings)
     func aWipeTakesQueuedExercisesAndRefusals(_ parking: String?) async throws {
         let rig = ReplaceRig()
@@ -631,7 +640,7 @@ struct TrainStoreWipeTests {
         let sessions = try fresh.fetchCount(FetchDescriptor<LocalSession>())
         let ops = try fresh.fetchCount(FetchDescriptor<PendingTrainOp>())
         #expect(sessions == 0 && ops == 0)
-        #expect(rig.store.exercise(id: custom.id) == nil)
+        #expect(rig.store.session(id: id) == nil && rig.store.exercise(id: custom.id) == nil)
         #expect(rig.sync.state(of: id) == .confirmed)
         await rig.sync.flush()
         #expect(rig.api.count("createExercise") == 1 && rig.api.count("putSession") == 1)

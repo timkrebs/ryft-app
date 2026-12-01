@@ -83,6 +83,9 @@ final class AppEnvironment {
     var recoveryCheckinEnabled: Bool {
         flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
     }
+    var ageEnabled: Bool {
+        flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
+    }
     /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
     /// once RYFT's word is stored, like every other upload. Closed until wired.

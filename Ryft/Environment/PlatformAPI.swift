@@ -711,6 +711,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         try enter("trends"); return try await screens.trends(metric: metric, range: range)
     }
     func insights() async throws -> [Insight] { try enter("insights"); return try await screens.insights() }
+    func age() async throws -> RyftAge { try enter("age"); return try await screens.age() }
     func recompute(from: Date, to: Date) async throws { try enter("recompute") }
     func deleteMe() async throws -> AccountDeleted { try enter("deleteMe"); return try await screens.deleteMe() }
 

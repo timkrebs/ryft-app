@@ -344,7 +344,7 @@ struct TrainReadsReviewTests {
         _ = await rig.library.historyRead(for: bench)
         _ = await rig.library.historyRead(for: bench)
         #expect(rig.source.reads(.history) == 1)
-        _ = await rig.outbox.finish(SessionFactory.empty(in: rig.store))
+        _ = await rig.outbox.finish(SessionFactory.empty(owner: rig.outbox.binding.owner, in: rig.store))
         #expect(await eventually { rig.outbox.lastCompletion != nil })
         _ = await rig.library.historyRead(for: bench)
         #expect(rig.source.reads(.history) == 2, "the copy in memory is from before that workout")
@@ -355,7 +355,7 @@ struct TrainReadsReviewTests {
         let rig = rig()
         let read = Task { await rig.library.historyRead(for: bench) }
         #expect(await eventually { rig.source.reads(.history) == 1 })
-        _ = await rig.outbox.finish(SessionFactory.empty(in: rig.store))
+        _ = await rig.outbox.finish(SessionFactory.empty(owner: rig.outbox.binding.owner, in: rig.store))
         #expect(await eventually { rig.outbox.lastCompletion != nil })
         rig.source.release()
         #expect(await read.value?.fresh == true)

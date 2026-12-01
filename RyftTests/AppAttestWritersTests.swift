@@ -22,7 +22,8 @@ final class TrainWriterRig {
     private init() {
         let api: APIClient = rig.api
         // A long debounce: the tests flush by hand, so a sleeping debounce never adds a request of its own.
-        service = TrainSyncService(store: store, remote: { api }, debounce: .seconds(3_600), monitorsNetwork: false)
+        service = TrainSyncService(store: store, remote: { api }, owner: { "acct-a" }, debounce: .seconds(3_600),
+                                   monitorsNetwork: false)
         service.gate = { _ in nil }
     }
 
@@ -35,7 +36,7 @@ final class TrainWriterRig {
     }
 
     func session(_ title: String) -> LocalSession {
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: "acct-a", in: store)
         s.title = title
         SessionFactory.add(MockTrain.bench, to: s, sets: 2, in: store)
         s.orderedExercises[0].orderedSets[0].reps = 5
