@@ -150,6 +150,11 @@ jobs:
         if: env.RUN == 'true'
         with:
           persist-credentials: false
+      - name: No earlier results
+        if: env.RUN == 'true'
+        # The Mac keeps its workspace: without this, the always() steps below could time and upload an earlier job's
+        # bundles when a step before the tests fails.
+        run: rm -rf build/*.xcresult build/test-times.json build/attachments
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
       - name: Package cache
@@ -181,8 +186,6 @@ jobs:
           set -o pipefail
           unset XCODE_XCCONFIG_FILE
           mkdir -p build
-          # The Mac keeps its workspace. Clear old results so this job only times and uploads its own bundles.
-          rm -rf build/*.xcresult build/test-times.json
           xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
