@@ -165,6 +165,21 @@ struct FitnessSectionsTests {
         #expect(sections.muscles == FitnessSections(detail: detail, locale: locale).muscles)
     }
 
+    /// #172: in Demo a range refresh after the detail is the newest score (`Repository.newestScore`). Its score must carry
+    /// the detail's load and cardio, or Fitness drops both sections (`testFitnessSectionsInDemo`, failing on slower VMs).
+    @Test func demoRangeRefreshKeepsLoadAndCardio() async throws {
+        let today = try #require(DayFormat.date(from: MockData.todayScore.day))
+        for date in [today, DayFormat.shift(today, days: -1)] {
+            let detail = MockData.detail(for: date)
+            let range = try await MockDataSource.shared.days(from: date, to: date)
+            let newest = try #require(range.first)
+            #expect(newest.trainingLoad == detail.score.trainingLoad && newest.trainingLoad != nil)
+            #expect(newest.vo2max == detail.score.vo2max && newest.hrrBpm == detail.score.hrrBpm && newest.vo2max != nil)
+            let sections = FitnessSections(detail: detail, score: newest, locale: locale)
+            #expect(sections.load != nil && sections.cardio != nil && sections.muscles != nil)
+        }
+    }
+
     private func scoredDetail() throws -> DayDetail {
         var detail = try Fixture.decode(DayDetail.self, "day_detail_fitness")
         detail.score = try Fixture.decode(DailyScore.self, "daily_score_fitness")
