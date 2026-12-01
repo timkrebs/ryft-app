@@ -761,7 +761,8 @@ final class OnboardingCoordinator {
             // In force now (the platform answers 422 otherwise): an answer, good for the usual ttl, and this phone's
             // agreement. The flow moves on here; nothing is awaited after it, so `isWorking` ends in the same step.
             let at = self.env.clock.now()
-            self.consent.consented(to: version, at: at, settled: heardInside)
+            // Given on `ConsentView`, whose list names sex, weight and the Apple Health body mass (#170).
+            self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList)
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()

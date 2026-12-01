@@ -8905,12 +8905,13 @@
         }
       }
     },
-    "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts." : {
+    "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, body mass, sleep and workouts." : {
+      "comment" : "Health data consent: what RYFT reads from Apple Health. Body mass is the weight Apple Health holds.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings."
+            "value" : "Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Körpergewicht, Schlaf und Trainings."
           }
         }
       }
@@ -21425,17 +21426,6 @@
         }
       }
     },
-    "Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt." : {
-      "comment" : "Health data consent: what you can enter in the app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
-          }
-        }
-      }
-    },
     "Who can see it" : {
       "localizations" : {
         "de" : {
@@ -22442,6 +22432,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Sitzung ist beendet. Melde dich erneut an, um fortzufahren."
+          }
+        }
+      }
+    },
+    "Your sex and weight, if you add them. Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt." : {
+      "comment" : "Health data consent: what you can enter in the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Geschlecht und Gewicht, wenn du sie angibst. Wenn die Funktion für dich verfügbar ist: dein Morgen-Check-in (Schlafens- und Aufwachzeit, wie du geschlafen hast, wie erholt du dich fühlst und ob du Muskelkater hast) und wie anstrengend ein Training war."
           }
         }
       }

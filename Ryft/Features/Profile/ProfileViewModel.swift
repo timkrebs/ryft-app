@@ -1380,7 +1380,11 @@ final class BodySettingsEditor {
         guard let pendingBodyDetails, owns(pendingBodyDetails.owner), servesBodyFields else { return false }
         let version = env.consent.latestPolicyVersion
         guard let version else { return env.consent.unsettledAgreement == nil }
-        return user?.consent?.policyVersion != version && env.consent.unsettledAgreement != version
+        // An agreement on its way is waited for; a consent that can't cover them isn't asked again (#170).
+        guard env.consent.unsettledAgreement != version, !env.consent.consentCurrentWithoutBodyDetails(of: user) else {
+            return false
+        }
+        return !env.consent.coversBodyDetails(of: user)
     }
 
     private static var bodyDetailsKept: String {
@@ -1414,12 +1418,18 @@ final class BodySettingsEditor {
             bodyDetailsFailure = BodyWeight.rangeMessage
             return false
         }
-        // A value (never a clear, D316) waits for a consent this phone already knows is missing: it isn't sent to be
-        // refused. The 403 below stays the backstop for what the phone can't know.
-        if patch.setsBodyDetails, !state.isDemo, let latest = env.consent.latestPolicyVersion,
-           user?.consent?.policyVersion != latest || env.consent.withdrawnAt != nil {
-            holdBodyDetails(patch, owner: Owner(env, generation: generation), replaying: replaying)
-            return true
+        // A value (never a clear, D316) leaves only under a consent this phone knows covers it (#170): fresh policy, a
+        // confirmed grant from the list that names them, no withdrawal open. Any doubt holds it; `AppState.patchUser`
+        // enforces the same rule, and the 403 stays the backstop for what the phone can't know.
+        if patch.setsBodyDetails, !state.isDemo, !env.consent.coversBodyDetails(of: user) {
+            let owner = Owner(env, generation: generation)
+            // A stale policy answer is asked again first: staleness alone shouldn't raise the consent screen.
+            if isOnline { try? await env.consent.revalidate() }
+            guard owns(owner) else { return false }
+            if !env.consent.coversBodyDetails(of: user) {
+                holdBodyDetails(patch, owner: owner, replaying: replaying)
+                return true
+            }
         }
         let write: Write = patch.sex == nil ? .weight : (patch.weightKg == nil ? .sex : .sexAndWeight)
         let refused = write == .sex ? Self.notTaken : BodyWeight.rangeMessage
@@ -1435,11 +1445,10 @@ final class BodySettingsEditor {
 
     private func holdBodyDetails(_ patch: UserPatch, owner: Owner, replaying: Bool) {
         let previousConsent = user?.consent?.policyVersion
-        // Kept here only when the consent is the current policy's by a policy answer that is fresh: a stale one may
-        // predate a version that names sex and weight, which a consent would then cover (held for it below instead).
-        let consentIsCurrent = previousConsent != nil && previousConsent == env.consent.latestPolicyVersion
-            && env.consent.isPolicyFresh(at: env.clock.now())
-        if replaying || env.isDemo || consentIsCurrent {
+        // Kept here only when the consent is the current policy's by a fresh answer and that version doesn't name sex
+        // and weight: agreeing again can't cover them. Otherwise held for a consent (a grant from the old list included).
+        let consentCantCover = env.consent.consentCurrentWithoutBodyDetails(of: user)
+        if replaying || env.isDemo || consentCantCover {
             forgetBodyDetails(in: patch)
             keepBodyDetails(patch)
             return
@@ -1491,15 +1500,15 @@ final class BodySettingsEditor {
             pendingBodyDetails = nil
             return
         }
-        guard let version = env.consent.latestPolicyVersion, user?.consent?.policyVersion == version,
-              servesBodyFields, !isBusy else { return }
-        if version == pending.previousConsent {
-            // The policy was unknown at refusal. The stored consent already covered the version we just learned.
+        guard servesBodyFields, !isBusy else { return }
+        if env.consent.consentCurrentWithoutBodyDetails(of: user) {
+            // The consent RYFT holds is to the policy in force, and that version doesn't name them: kept here.
             pendingBodyDetails = nil
             keepBodyDetails(pending.patch)
             return
         }
-        guard isOnline, env.consent.withdrawnAt == nil, env.consent.withdrawalUnresolvedSince == nil else { return }
+        // Sent only under a consent that covers them (#170): the same rule `AppState.patchUser` enforces.
+        guard isOnline, env.consent.coversBodyDetails(of: user) else { return }
         // Consume before sending. A second refusal keeps the changes here for this session, and so does any other
         // failure: the values were promised to be sent, never dropped (a later read that holds them clears them).
         pendingBodyDetails = nil
@@ -1621,10 +1630,22 @@ final class BodySettingsEditor {
             return true
         } catch where error.isCancellation {
             return false
+        } catch is AppState.BodyDetailsHeld where write.isBodyDetails {
+            // Nothing was sent: no consent on this phone covers them (#170).
+            guard owns(owner) else { return false }
+            writing = nil
+            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
+            return true
         } catch let error as APIError where write.isBodyDetails && patch.setsBodyDetails && error.gate == .consentRequired {
             guard owns(owner) else { return false }
-            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
+            // RYFT says the consent doesn't cover them: what this phone knows of it is read again before the consent
+            // screen is offered (the policy in force and the account's consent), so it's offered only when it can help.
+            let asked = env.clock.now()
+            _ = try? await env.consent.fetchConfig()
+            _ = try? await state.repository.readUserBack(since: asked)
+            guard owns(owner) else { return false }
             writing = nil
+            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
             return true
         } catch let e as APIError where e.isFieldError {
             guard owns(owner) else { return false }

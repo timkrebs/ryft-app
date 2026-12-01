@@ -97,6 +97,90 @@ struct BodyDetailsTests {
         api.failNext = APIError.http(403, "consent required", code: .consentRequired)
     }
 
+    /// The first policy version that names sex and weight (API.md, D315).
+    private static let bodyPolicy = "2026-11-28"
+
+    /// The policy in force names sex and weight, RYFT holds the account's consent to it, and this phone recorded that
+    /// agreement, confirmed, from the consent screen's `list` (#170). `nil`: a grant from a screen that didn't name them.
+    private func consentOnTheBodyList(list: Int? = ConsentState.bodyDetailsList) async {
+        api.remoteConfig.privacyPolicyVersion = Self.bodyPolicy
+        api.accountConsent = Consent(policyVersion: Self.bodyPolicy, grantedAt: MockData.consentedAt)
+        await onboarding.check()
+        env.consent.consented(to: Self.bodyPolicy, at: env.clock.now(), settled: true, list: list)
+    }
+
+    private var sentBodyValues: Bool { api.mePatches.contains { $0.setsBodyDetails } }
+
+    // #170, finding 1: the rule fails closed, at the request.
+    @Test func noBodyValueLeavesWithoutAPolicyAnswer() async throws {
+        // Signed in, RYFT's user cached with the capability and a consent, but no `/v1/config` answer on this phone.
+        state.user = MockData.user
+        #expect(env.consent.latestPolicyVersion == nil)
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(sex: .female, weightKg: 64.5))
+        }
+        #expect(!sentBodyValues)
+        // A clear needs no consent (D316) and still goes.
+        #expect(try await state.patchUser(UserPatch(sex: .some(nil))))
+        #expect(api.mePatches.last?.sex == .some(nil))
+        #expect(!sentBodyValues)
+
+        // The control: with the policy answer and a covering grant, the same body goes.
+        await consentOnTheBodyList()
+        #expect(try await state.patchUser(UserPatch(sex: .female)))
+        #expect(sentBodyValues)
+    }
+
+    @Test func noBodyValueLeavesWhileAWithdrawalIsUnresolved() async throws {
+        await consentOnTheBodyList()
+        env.consent.withdrawalUnresolved(since: env.clock.now())
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(weightKg: 64.5))
+        }
+        // The editor holds it too, and a clear still goes.
+        #expect(await editor.setWeight(64.5))
+        #expect(!sentBodyValues)
+        #expect(try await state.patchUser(UserPatch(weightKg: .some(nil))))
+        #expect(!sentBodyValues)
+    }
+
+    // #170, finding 2: a grant from the old consent screen covers nothing; one from the list that names them does.
+    @Test func aGrantFromTheOldScreenSendsNothing() async throws {
+        await consentOnTheBodyList(list: nil)
+        onboarding.reachedTabs()
+        await #expect(throws: AppState.BodyDetailsHeld.self) {
+            try await state.patchUser(UserPatch(sex: .female))
+        }
+        #expect(await editor.setSex(.female))
+        #expect(!sentBodyValues)
+        #expect(onboarding.sheetStep == .consent)
+
+        // Agreeing on this build's screen records the grant from the updated list; the held value goes once.
+        #expect(await onboarding.agree())
+        #expect(await eventually { self.sentBodyValues })
+        #expect(api.mePatches.filter(\.setsBodyDetails).count == 1)
+        #expect(env.consent.agreement?.list == ConsentState.bodyDetailsList)
+    }
+
+    // #170, finding 3: the cached capability is for display; a legacy answer ends this process's.
+    @Test func aLegacyAnswerAfterACachedModernUserSendsNoBodyKeys() async throws {
+        await consentOnTheBodyList()
+        #expect(state.repository.takesBodyFields)
+        // A rolled-back server answers a PATCH without the key `goal`.
+        var legacy = try Fixture.decode(User.self, "me")
+        legacy.consent = api.accountConsent
+        #expect(!legacy.servesBodyFields)
+        await state.repository.store(user: legacy, asOf: state.repository.userChange()).committed()
+        #expect(state.user?.servesBodyFields == true)
+        #expect(!state.repository.takesBodyFields)
+        // RYFT, asked again first, doesn't answer: nothing carries sex or weight.
+        api.faults["me"] = .init(.timeout)
+        #expect(try await state.patchUser(UserPatch(sex: .female, weightKg: 64.5)) == false)
+        #expect(api.count("me") > 0)
+        #expect(api.mePatches.allSatisfy { !$0.carriesBodyDetails })
+        #expect(!sentBodyValues)
+    }
+
     @Test func olderServerNeverReceivesBodyKeys() async throws {
         state.user = try Fixture.decode(User.self, "me")
         #expect(try await state.patchUser(UserPatch(sex: .female, weightKg: 64.5)) == false)
@@ -109,6 +193,7 @@ struct BodyDetailsTests {
 
     @Test(arguments: [false, true])
     func outdatedConsentReopensDeferredStepAndReplaysAfterStoredAgreement(refuseAgain: Bool) async {
+        api.remoteConfig.privacyPolicyVersion = Self.bodyPolicy
         api.accountConsent = Consent(policyVersion: "2026-10-01", grantedAt: MockData.consentedAt)
         await onboarding.check()
         onboarding.reachedTabs()
@@ -140,24 +225,36 @@ struct BodyDetailsTests {
         #expect(onboarding.sheetStep == nil)
     }
 
+    /// The consent is the current policy's, and that version doesn't name sex and weight (MockData's): nothing is sent,
+    /// the consent screen isn't offered, and the values stay here.
     @Test func currentConsentKeepsValuesInMemoryAndLetsTheAccountRemoveThem() async {
         await onboarding.check()
         onboarding.reachedTabs()
-        refuseForConsent()
         #expect(await editor.saveBodyDetails(UserPatch(sex: .female, weightKg: 64.5)))
         #expect(onboarding.sheetStep == nil)
         #expect(state.user?.sex == nil)
         #expect(state.user?.weightKg == 78.2)
         #expect(editor.sex == .female && editor.weightKg == 64.5)
         #expect(editor.bodyDetailsMessage == String(localized: "Your changes are kept on this device for now."))
-        #expect(api.count("patchMe") == 1)
+        #expect(api.count("patchMe") == 0)
 
         #expect(await editor.setSex(nil))
         #expect(await editor.setWeight(nil))
         #expect(editor.sex == nil && editor.weightKg == 78.2)
         #expect(editor.weightSource == .healthkit)
         #expect(editor.bodyDetailsMessage == nil)
-        #expect(api.count("patchMe") == 3)
+        #expect(api.count("patchMe") == 2)
+        #expect(!sentBodyValues)
+    }
+
+    /// The phone thinks the consent covers them, RYFT refuses: consent state is read again before anything is offered.
+    @Test func aRefusalRereadsConsentBeforeOfferingTheScreen() async {
+        await consentOnTheBodyList()
+        onboarding.reachedTabs()
+        let reads = (config: api.count("config"), me: api.count("me"))
+        refuseForConsent()
+        #expect(await editor.setSex(.female))
+        #expect(api.count("config") > reads.config && api.count("me") > reads.me)
     }
 
     @Test func bodyRefusalLeavesSyncUploadGateOpen() async throws {
@@ -205,7 +302,7 @@ struct BodyDetailsTests {
     }
 
     @Test func continueCanSaveSexAndWeightWithoutABirthYear() async {
-        await onboarding.check()
+        await consentOnTheBodyList()
         #expect(onboarding.flowStep == .aboutYou)
         #expect(await onboarding.saveAboutYou(birthYear: nil, sex: .unspecified, weightKg: 64.5))
         #expect(state.user?.birthYear == nil)
@@ -216,7 +313,7 @@ struct BodyDetailsTests {
     }
 
     @Test func aboutYouStaysOnScreenWhileTheSecondPatchAnswers() async {
-        await onboarding.check()
+        await consentOnTheBodyList()
         let answer = FirstCallsHold()
         api.beforePatchMe = { [weak api] in
             if api?.count("patchMe") == 2 { await answer.wait() }
@@ -232,7 +329,7 @@ struct BodyDetailsTests {
     }
 
     @Test func failedBodyOnlyPatchFinishesWithoutAnEstimate() async {
-        await onboarding.check()
+        await consentOnTheBodyList()
         api.failNext = APIError.http(422, "weight out of range")
         #expect(await onboarding.saveAboutYou(birthYear: nil, weightKg: 64.5))
         #expect(!onboarding.missing.contains(.aboutYou))
@@ -241,7 +338,7 @@ struct BodyDetailsTests {
     }
 
     @Test func failedSecondPatchKeepsTheBirthYearAndAllowsContinue() async throws {
-        await onboarding.check()
+        await consentOnTheBodyList()
         api.beforePatchMe = { [weak api] in api?.failNext = APIError.http(422, "weight out of range") }
         #expect(await onboarding.saveAboutYou(birthYear: 1990, sex: .female, weightKg: 64.5))
         #expect(api.count("patchMe") == 2)
@@ -286,7 +383,7 @@ struct BodyDetailsTests {
     }
 
     @Test func aSexSetInProfileEndsThePromptEvenIfRemovedLater() async {
-        await onboarding.check()
+        await consentOnTheBodyList()
         onboarding.reachedTabs()
         #expect(onboarding.showsBodyDetailsPrompt)
         #expect(await editor.setSex(.unspecified))

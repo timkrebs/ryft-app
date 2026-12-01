@@ -310,11 +310,13 @@ struct ConsentView: View {
                     .padding(.bottom, OnboardingSpec.actionGap)
             }
             GroupedCard {
-                OnboardingPoint(symbol: "waveform.path.ecg", title: "What RYFT reads",
-                                text: "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts.")
+                OnboardingPoint(symbol: "waveform.path.ecg", title: Text("What RYFT reads"),
+                                text: Text("Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, body mass, sleep and workouts.",
+                                           comment: "Health data consent: what RYFT reads from Apple Health. Body mass is the weight Apple Health holds."))
+                // This list names sex, weight and the body mass: a grant given on it is `ConsentState.bodyDetailsList` (#170).
                 OnboardingPoint(symbol: "square.and.pencil",
                                 title: Text("What you enter", comment: "Health data consent point about manual entries."),
-                                text: Text("Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt.",
+                                text: Text("Your sex and weight, if you add them. Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt.",
                                            comment: "Health data consent: what you can enter in the app."))
                 OnboardingPoint(symbol: "lock.shield", title: "Where it is stored",
                                 text: "In your RYFT account, on servers in the EU. Never sold, never used for advertising.")

@@ -119,6 +119,22 @@ final class ConsentState {
         var at: Date
         /// A `GET /v1/me` asked for at or after `at` was stored: from then on the stored user decides, for the flow too.
         var settled = false
+        /// The data list on the consent screen it was given on (`ConsentState.bodyDetailsList`); nil from a build whose
+        /// screen didn't name sex, weight and the Apple Health body mass (records written before it decode as nil).
+        var list: Int?
+    }
+
+    /// The consent screen's data list that names sex, weight and the Apple Health body mass (`ConsentView`): a grant
+    /// counts for them only when this phone recorded it from this list or a later one (#170, platform D322).
+    nonisolated static let bodyDetailsList = 1
+
+    /// API.md (D306, D315): the policy versions whose text names sex, weight and the Apple Health body mass, an exact
+    /// match (the platform's `model.NamesProfileBody`). Each later privacy version that names them is added here as the
+    /// contract lists it; one missing from the list holds the values, never sends them.
+    nonisolated static let profileBodyVersions: Set<String> = ["2026-11-28"]
+
+    nonisolated static func namesProfileBody(_ version: String?) -> Bool {
+        version.map { profileBodyVersions.contains($0) } ?? false
     }
 
     /// API.md: `GET /v1/config` → `ttl_sec` is 21 600 today.
@@ -268,6 +284,28 @@ final class ConsentState {
         return askedAt.timeIntervalSince(agreement.at) >= ScoringWord.statusCacheTime
     }
 
+    /// Sex or weight values may leave this phone for `user` (#170, the one rule; `AppState.patchUser` enforces it, the
+    /// body editor asks it first): fails closed. Only when the policy answer is fresh and its version names them, no
+    /// withdrawal or refusal stands or waits for an answer, RYFT's own word (`user`) shows consent to that version, and
+    /// that consent is this phone's agreement, confirmed and given on a screen whose list names them. Clearing (`null`)
+    /// never asks (D316). False in demo mode and signed out.
+    func coversBodyDetails(of user: User?) -> Bool {
+        guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
+              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()), Self.namesProfileBody(latest),
+              withdrawnAt == nil, withdrawalUnresolvedSince == nil, !refusals.contains(.consentRequired),
+              user?.consent?.policyVersion == latest,
+              let agreement = standingAgreement, agreement.settled, agreement.version == latest,
+              (agreement.list ?? 0) >= Self.bodyDetailsList else { return false }
+        return true
+    }
+
+    /// The consent RYFT holds is to the policy in force (a fresh answer) and that version doesn't name sex and weight:
+    /// agreeing again can't cover them, so the values stay on this phone (plan criterion 6).
+    func consentCurrentWithoutBodyDetails(of user: User?) -> Bool {
+        guard let env, let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()) else { return false }
+        return user?.consent?.policyVersion == latest && !Self.namesProfileBody(latest)
+    }
+
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.
     func isPolicyFresh(at now: Date) -> Bool {
         guard let record, record.policyVersion != nil, let answeredAt = record.answeredAt else { return false }
@@ -294,7 +332,8 @@ final class ConsentState {
     /// otherwise), so that's an answer then, good for the same ttl, and the refusal is over. This phone's agreement
     /// replaces the last one, unsettled, or `settled` when RYFT's own word on it was already stored (a POST without an
     /// answer whose re-read showed the consent).
-    func consented(to version: String, at: Date, settled: Bool = false) {
+    /// `list`: the consent screen's data list the agreement was given on (`bodyDetailsList`); nil for none shown.
+    func consented(to version: String, at: Date, settled: Bool = false, list: Int? = nil) {
         endWithdrawal()
         endUnresolvedWithdrawal()
         write { record in
@@ -304,7 +343,7 @@ final class ConsentState {
                 record.answeredAt = at
             }
             record.refusals[.consentRequired] = nil
-            record.agreement = Agreement(version: version, at: at, settled: settled)
+            record.agreement = Agreement(version: version, at: at, settled: settled, list: list)
         }
     }
 

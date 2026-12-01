@@ -66,6 +66,12 @@ final class Repository {
     /// of them began before it (`store(user:asOf:)`). A count, not a time: two changes in one tick of the clock still
     /// differ.
     @ObservationIgnored private var userChanges = 0
+    /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
+    /// asked for after any answer without it (`bodyFieldsLostAt`). The cached user's `servesBodyFields` is for display only.
+    @ObservationIgnored private var bodyFieldsHeard: StoreID?
+    /// When this process last got an answer without the key `goal` (a rolled-back server): a read asked before it doesn't
+    /// bring the capability back.
+    @ObservationIgnored private var bodyFieldsLostAt: Date?
     /// A refused save of the user went again (`committed`): a second refusal in a row isn't retried.
     @ObservationIgnored private var resubmittedUser = false
     /// Stores whose cached user may not be what the platform holds (`userMayDiffer()`), until a user is stored in them.
@@ -804,6 +810,8 @@ final class Repository {
     ///   asked after the newer one still counts), and the user is asked again, so what the request changed shows.
     @discardableResult
     func store(user: User, asOf change: UserChange) -> WriteTicket {
+        // A PATCH answer without the key `goal` is a server without the body fields, whoever's answer it is (#170).
+        if !user.servesBodyFields { loseBodyFields() }
         guard isCurrent(change) else { return .dropped }
         guard change.began == userChanges else {
             let since = now
@@ -818,6 +826,15 @@ final class Repository {
         writtenThroughUser = (change.store, user)
         forget([.user])
         return submit(.user(user), at: change.epoch)
+    }
+
+    /// Sex and weight may be written (`AppState.patchUser`): this process's own `GET /v1/me` for this store said so, and
+    /// no answer without the key `goal` came after it was asked (#170). A cached user never does.
+    var takesBodyFields: Bool { bodyFieldsHeard != nil && bodyFieldsHeard == store.epoch.store }
+
+    private func loseBodyFields() {
+        bodyFieldsHeard = nil
+        bodyFieldsLostAt = now
     }
 
     /// A change of the user may have gone through without its answer reaching this phone (none came, or the store dropped
@@ -849,7 +866,9 @@ final class Repository {
     /// unless `settles` is false (`ConsentState.heard`).
     @discardableResult
     func store(fetchedUser user: User, askedAt: Date, settles: Bool = true) -> WriteTicket {
+        if !user.servesBodyFields { loseBodyFields() }
         if let changed = lastUserChange, askedAt < changed { return .dropped }
+        if user.servesBodyFields, bodyFieldsLostAt.map({ askedAt >= $0 }) ?? true { bodyFieldsHeard = store.epoch.store }
         let ticket = store(user: user)
         env.consent.heard(user, askedAt: askedAt, settles: settles)
         return ticket
@@ -933,6 +952,7 @@ final class Repository {
         readContexts = [:]
         writtenThroughUser = nil
         lastUserChange = nil
+        bodyFieldsHeard = nil
         resubmittedUser = false
         workoutRatingWrites = [:]
         forget(Kind.allCases)

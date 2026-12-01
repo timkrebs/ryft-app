@@ -5,6 +5,12 @@
 - Done: sex and weight in About you, Profile → You → Body and baselines, and a once-per-account card on Today; shown
   only when `GET /v1/me` has the key `goal` (D306). A refused write never closes the sync gate; a stale consent shows
   the consent step and sends once after it (plan: `docs/work/rft-142/plan.md`).
+- #170 Codex round 1: a sex or weight value leaves only under `ConsentState.coversBodyDetails` (fresh policy, a version in
+  API.md's `NamesProfileBody` list, no withdrawal open, a confirmed grant this phone recorded from the consent list that
+  names sex, weight and the Apple Health body mass), enforced in `AppState.patchUser`; clears always go. A `403` re-reads
+  config and `/v1/me` before offering the consent screen. The write capability is this process's own `GET /v1/me`
+  (`Repository.takesBodyFields`); a legacy answer ends it, the cached user is display only. A grant from an older build's
+  screen asks again (D322). Open: each new privacy version that names them goes into `profileBodyVersions` as API.md lists it.
 - Simulator only: the screens (`-RyftScreen body-details-card`, `body-details-sheet`, `profile-body-set`,
   `profile-body-unset`, `profile-weight`, `aboutYou`). Device open: the weight prefill from Apple Health, which needs the
   account's weigh-in sharing (today Nutrition's Apple Health weight).
