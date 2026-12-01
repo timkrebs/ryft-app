@@ -810,9 +810,9 @@ final class Repository {
             Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
             return .dropped
         }
-        // An answer with the key `goal` proves the server has the body fields; one without keeps what the last GET said.
+        // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
-        user.servesBodyFields = user.servesBodyFields || self.user()?.servesBodyFields == true
+        user.servesBodyFields = self.user()?.servesBodyFields == true
         noteUserChange()
         userOutdated.remove(change.store)
         writtenThroughUser = (change.store, user)

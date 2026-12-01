@@ -116,10 +116,11 @@ struct BodyDetailsTests {
         onboarding.later(.consent)
         #expect(onboarding.sheetStep == nil)
 
-        refuseForConsent()
+        // The phone knows the consent is older than the policy: the value is held for the consent step, never sent to be
+        // refused (privacy review 2).
         #expect(await editor.setSex(.female))
         #expect(onboarding.sheetStep == .consent)
-        #expect(api.count("patchMe") == 1)
+        #expect(api.count("patchMe") == 0)
         #expect(state.user?.sex == nil)
         #expect(status.gates.isEmpty)
 
@@ -128,14 +129,14 @@ struct BodyDetailsTests {
         let agree = Task { await onboarding.agree() }
         let waiting = await eventually { read.waiting == 1 }
         #expect(waiting)
-        #expect(api.count("patchMe") == 1)
+        #expect(api.count("patchMe") == 0)
         #expect(state.user?.consent?.policyVersion == "2026-10-01")
         if refuseAgain { refuseForConsent() }
         read.release()
         #expect(await agree.value)
         #expect(await eventually { self.editor.sex == .female })
         #expect(state.user?.sex == (refuseAgain ? nil : .female))
-        #expect(api.count("patchMe") == 2)
+        #expect(api.count("patchMe") == 1)
         #expect(onboarding.sheetStep == nil)
     }
 
@@ -190,7 +191,7 @@ struct BodyDetailsTests {
         api.accountConsent = nil
         await onboarding.check()
         onboarding.reachedTabs()
-        refuseForConsent()
+        // No consent at all: held without sending.
         #expect(await editor.setWeight(64.5))
         #expect(onboarding.sheetStep == .consent)
 
@@ -198,7 +199,7 @@ struct BodyDetailsTests {
         onboarding.switchAccount(env.auth.accountID)
         api.accountConsent = Consent(policyVersion: MockData.policyVersion, grantedAt: MockData.consentedAt)
         await onboarding.check()
-        #expect(api.count("patchMe") == 1)
+        #expect(api.count("patchMe") == 0)
         #expect(editor.bodyDetailsMessage == nil)
         #expect(state.user?.weightKg == 78.2)
     }

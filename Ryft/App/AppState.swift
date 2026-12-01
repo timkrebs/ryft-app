@@ -624,7 +624,9 @@ final class AppState {
     /// sends it from a task of its own (`BodySettingsEditor`) sends it for that moment's account and platform, not the
     /// task's first turn's (the Demo data switch can come in between).
     func patchUser(_ patch: UserPatch, begun change: Repository.UserChange, via source: PlatformAPI) async throws -> Bool {
-        guard repository.isCurrent(change) else { throw CancellationError() }
+        // Sex and weight go only for the account and store they were asked for: one begun before a sign-out, another
+        // account or the Demo data switch isn't sent. Other settings keep going to the platform they were begun on.
+        if patch.carriesBodyDetails, !repository.isCurrent(change) { throw CancellationError() }
         var patch = patch
         if user?.servesBodyFields != true, patch.goal != nil || patch.carriesBodyDetails {
             patch.goal = nil
