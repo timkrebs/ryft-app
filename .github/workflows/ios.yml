@@ -245,12 +245,29 @@ jobs:
             -resultBundlePath build/Full.xcresult
           xcrun xccov view --report --json build/Full.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Failure attachments
+        # The failed tests' screenshots and UI hierarchies as plain files (with manifest.json naming their tests), so
+        # they can be read without Xcode: a bundle's own blobs are compressed.
+        if: failure() && env.RUN == 'true'
+        continue-on-error: true
+        run: |
+          for bundle in build/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            out="build/attachments/$(basename "$bundle" .xcresult)"
+            mkdir -p "$out"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" --only-failures \
+              || xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" \
+              || echo "::warning::No attachments exported from $bundle"
+          done
       - name: Results
         if: env.RUN == 'true' && (failure() || env.FULL == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
-          path: build/*.xcresult
+          # One per attempt: a re-run's bundle would otherwise land in the same download as the first one's.
+          name: test-results-${{ github.run_attempt }}
+          path: |
+            build/*.xcresult
+            build/attachments
           retention-days: 7
       - name: Delete the simulator
         # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a

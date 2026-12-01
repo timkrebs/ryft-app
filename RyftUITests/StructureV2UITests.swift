@@ -50,7 +50,9 @@ final class StructureV2UITests: XCTestCase {
         for identifier in ["fitness.load", "fitness.cardio", "fitness.muscles"] {
             let section = sections.matching(identifier: identifier).firstMatch
             for _ in 0..<6 where !section.exists { app.swipeUp() }
-            XCTAssertTrue(section.exists, identifier)
+            // On a miss, the tree as XCTest sees it: a failure says whether the screen, its sections or only the
+            // identifier is missing.
+            XCTAssertTrue(section.exists, section.exists ? identifier : "\(identifier)\n\(app.debugDescription)")
         }
     }
 

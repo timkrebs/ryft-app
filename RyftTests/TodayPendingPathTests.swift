@@ -192,6 +192,18 @@ private final class Harness {
         await eventually { (!phase || sync.phase == .awaitingScores) && clock.pendingSleeps == 1 }
     }
 
+    /// A pull's own waits on the clock (its 2 s head start, 3 s spinner cap and 60 s upload cap) end once it has seen
+    /// the upload and its reads. Until then "one wait pending" can be one of them, not the scoring wait: that wait
+    /// computes its sleep before it registers it, so advancing then makes it count from after the advance, and the
+    /// ask never comes (Avrea, run 46638101430 attempt 2). `start`: the clock when the pull began.
+    func pullsOwnWaitsEnded(start: Date) async -> Bool {
+        await state.pullUploaded?.value
+        await state.pullPhases?.value
+        let caps = [AppState.uploadHeadStart, AppState.spinnerCap, AppState.uploadWaitCap]
+            .map { start.addingTimeInterval($0.timeInterval) }
+        return await eventually { !clock.pendingDeadlines.contains(where: caps.contains) }
+    }
+
     /// Advances to the wait's next ask and returns once its answer is stored.
     func nextPoll(after seconds: Int, phase: Bool = true) async {
         let asked = statusReads
@@ -313,9 +325,11 @@ private final class Harness {
 struct TodayPendingPathTests {
     @Test func pullToRefreshShowsTheNightBeingScoredUntilItLands() async {
         let h = Harness()
+        let start = h.clock.now()
         let pull = Task { await h.vm.refresh() }
         // The pull's own status read answered before the upload went up (its 10 s cache, or simply first).
         #expect(await eventually { h.api.count("sync") == 1 && h.sync.statusReadAt != nil })
+        #expect(await h.pullsOwnWaitsEnded(start: start))
         #expect(await h.waitsOnTheClock())
         h.lists()
         #expect(h.scoresTheNight, "right after the upload: \(h.vm.hero)")
