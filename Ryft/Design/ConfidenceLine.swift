@@ -162,9 +162,6 @@ private struct ConfidenceLinePreview: View {
 #Preview("ConfidenceLine · AX3") {
     ScrollView { DarkPreview { ConfidenceLinePreview() } }.environment(\.dynamicTypeSize, .accessibility3)
 }
-#Preview("ConfidenceLine · light") {
-    ConfidenceLinePreview().padding(20).frame(width: 390).background(Theme.background).preferredColorScheme(.light)
-}
 
 private struct ConfidenceMarkPreview: View {
     var body: some View {
@@ -181,7 +178,4 @@ private struct ConfidenceMarkPreview: View {
 #Preview("ConfidenceMark") { DarkPreview { ConfidenceMarkPreview() } }
 #Preview("ConfidenceMark · AX3") {
     DarkPreview { ConfidenceMarkPreview() }.environment(\.dynamicTypeSize, .accessibility3)
-}
-#Preview("ConfidenceMark · light") {
-    ConfidenceMarkPreview().padding(20).frame(width: 390).background(Theme.background).preferredColorScheme(.light)
 }

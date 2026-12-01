@@ -115,9 +115,8 @@ under the word from AX1. For a brief card that has no room for the words.
 
 VoiceOver: one element, `children: .ignore`. Label: the `label`. Value: "{Word}. {n} measured, {n} estimated, {n} missing." Never "percent".
 
-Previews the builder must add for it: high / medium / low; zeros; `.inline`; AX3; German; and a `.preferredColorScheme(.light)`
-preview that looks identical (the app is dark only, ADR 0016, assets have one value; the preview proves the component
-does not adapt).
+Previews the builder must add for it: high / medium / low; zeros; `.inline`; AX3; German. No light preview: the
+Nocturne gate retired them (`NocturneGateTests.noRetiredTokensRemain`).
 
 ### 3.2 `AgeRangeBar` (new)
 
@@ -773,7 +772,7 @@ Group titles, paragraphs and rows, in order. Paragraph breaks are the table rows
 
 Data come from the four fixtures plus hand-built cases in `Preview/MockData.swift`. Each screen preview also at AX3 where marked.
 
-Design components (each with a `.preferredColorScheme(.light)` preview that renders the same, and an AX3 preview):
+Design components (each with an AX3 preview; no light preview, retired by the Nocturne gate):
 
 - `ConfidenceLine`: high; medium; low; zero counts; `.inline`; German.
 - `ConfidenceMark`: the three kinds side by side.

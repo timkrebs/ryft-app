@@ -97,6 +97,3 @@ private struct AgeRangeBarPreview: View {
 #Preview("AgeRangeBar · AX3") {
     DarkPreview { AgeRangeBarPreview() }.environment(\.dynamicTypeSize, .accessibility3)
 }
-#Preview("AgeRangeBar · light") {
-    AgeRangeBarPreview().padding(20).frame(width: 390).background(Theme.background).preferredColorScheme(.light)
-}
