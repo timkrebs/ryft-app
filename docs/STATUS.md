@@ -2,8 +2,28 @@
 
 ## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
 
-- Added the flagged Insights card and RYFT Age page, with confidence, input contributions, what-if options, the latest 12 weeks, and the calculation sheet.
-- Added mock previews, debug launch cases, and presentation tests. The string catalog and iOS visual and accessibility verification are pending.
+**Done**
+- The RYFT Age entry on Insights and the RYFT Age screen, behind `age.enabled`:
+  - the age next to the calendar age, its range, and confidence as a word with `ConfidenceLine`;
+  - the 28-day sentence;
+  - one row per input;
+  - up to three what-ifs;
+  - the last 12 weeks;
+  - "How this is calculated".
+- Also: models and fixtures for every `GET /v1/age` example, previews, `-RyftScreen age-*` captures, and tests.
+- `GET /v1/age` doesn't report its `403` gate (`reportsGates: false`, the same code as #170). Every `403` hides
+  RYFT Age.
+- Verified on the simulator only. There is no age on any account until the January privacy version: every account
+  gets `403` until then.
+
+**Open: must be done before RYFT Age is on for anyone (the January privacy version)**
+- The data export must include `GET /v1/age` (headline and `history`), and the export must be offered before a
+  withdrawal. A withdrawal erases the weekly rows (API.md, D336; GDPR Art. 15 and 20).
+- An outdated consent: today every `403` hides RYFT Age. Once a version names it, check that sync's own gate brings
+  up the consent step for a user on an older version, or compare the versions here.
+- `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age. The app can't tell which version
+  does; see `docs/API_REQUESTS.md`.
+- Device: the screen with the user's own data once the flag and the consent are on for his account.
 
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 

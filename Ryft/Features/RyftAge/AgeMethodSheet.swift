@@ -140,8 +140,7 @@ private enum AgeMethodCopy {
     ]
 
     static let calendarAge: LocalizedStringResource = """
-        This year minus your birth year. RYFT knows only the year, so it can be up to a year more than your real age. RYFT Age starts in the year you \
-        turn 19.
+        This year minus your birth year. RYFT knows only the year, so it can be up to a year more than your real age.
         """
 
     static let window: [LocalizedStringResource] = [

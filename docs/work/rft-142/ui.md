@@ -182,7 +182,7 @@ Card states:
 | At the floor | `floor_applied` | as above; the qualifier line adds "RYFT Age doesn't go below 18" (the sentence keeps the delta from the data) |
 | Stale | a refresh failed, an earlier answer is held | as the state it was; the qualifier line adds "Couldn't refresh. Last updated 14:05." (time of the last good answer) |
 | Locked, not enough data | `locked.reason` `not_enough_data` | head; "1 of 2 weeks" in `.metric` with "weeks" as the unit; a 3 pt `ImportProgressBar` at `valid_weeks / weeks_for_preliminary`, 8 under; caption "Your first RYFT Age appears after 2 weeks of data. A full one takes 5." Whole card pushes to the locked screen |
-| Locked, birth year | `locked.reason` `birth_year_missing` | head; the sentence "Add your birth year to see your RYFT Age."; caption "RYFT Age compares your habits with what is typical, in years. It is for adults, from the year you turn 19."; the link "Add birth year" (`ryftLink()`, opens Profile, Body and baselines, where the birth year menu is). No chevron, no push. After Profile closes the app reads `GET /v1/age` again |
+| Locked, birth year | `locked.reason` `birth_year_missing` | head; the sentence "Add your birth year to see your RYFT Age."; caption "RYFT Age compares your habits with what is typical, in years. It is for adults." (the exact cutoff is not said: privacy review, a minor could read off which year to enter); the link "Add birth year" (`ryftLink()`, opens Profile, Body and baselines, where the birth year menu is). No chevron, no push. After Profile closes the app reads `GET /v1/age` again |
 | Anything in section 2's "none" rows | | no card |
 
 The sentence is the same template as the screen's hero sentence (section 12.2), so the card and the screen never differ.
@@ -677,7 +677,7 @@ section 14).
 | Card, progress | {n} of {m} weeks | {n} von {m} Wochen |
 | Card, caption | Your first RYFT Age appears after {m} weeks of data. A full one takes {f}. | Dein erstes RYFT Age erscheint nach {m} Wochen Daten. Ein vollständiges braucht {f}. |
 | Card, birth year | Add your birth year to see your RYFT Age. | Trag dein Geburtsjahr ein, um dein RYFT Age zu sehen. |
-| Card, birth year caption | RYFT Age compares your habits with what is typical, in years. It is for adults, from the year you turn 19. | RYFT Age vergleicht deine Gewohnheiten mit dem Üblichen, in Jahren. Es gibt es für Erwachsene, ab dem Jahr, in dem du 19 wirst. |
+| Card, birth year caption | RYFT Age compares your habits with what is typical, in years. It is for adults. | RYFT Age vergleicht deine Gewohnheiten mit dem Üblichen, in Jahren. Es ist für Erwachsene. |
 | Link | Add birth year | Geburtsjahr eintragen |
 | Screen heading | Not enough data yet | Noch nicht genug Daten |
 | Screen, after the bar | Your first RYFT Age appears after {m} weeks of data. A full one takes {f}, with a narrower range. | Dein erstes RYFT Age erscheint nach {m} Wochen Daten. Ein vollständiges braucht {f}, mit einer engeren Spanne. |

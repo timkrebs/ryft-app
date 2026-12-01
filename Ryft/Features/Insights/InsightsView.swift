@@ -45,8 +45,7 @@ struct InsightsView: View {
         .task(id: TaskKey(range: model.range, refreshed: state.lastUpdated)) { await model.load() }
         .task(id: AgeTaskKey(enabled: state.env.ageEnabled, hasDataSource: state.hasDataSource,
                             online: state.isDemo || state.env.connectivity.isOnline, refreshed: state.lastUpdated,
-                            binding: AccountBinding(state.env), birthYear: state.user?.birthYear,
-                            reload: ageReload)) {
+                            binding: AccountBinding(state.env), reload: ageReload)) {
             if state.hasDataSource { await model.age.load() } else { model.age.forget() }
         }
         .onChange(of: model.age.presentation != nil && state.hasDataSource) { _, canShow in
@@ -67,16 +66,17 @@ struct InsightsView: View {
         let hasDataSource: Bool
         let online: Bool
         let refreshed: Date?
+        // No birth year here: closing Profile reloads (`onDismiss`), once.
         let binding: AccountBinding
-        let birthYear: Int?
         let reload: Int
     }
 
     private func refresh() async {
         let lastUpdated = state.lastUpdated
         await screens.pullToRefresh()
-        // When the shared refresh changed the timestamp, the task above already reloads the card.
-        if state.lastUpdated == lastUpdated, state.hasDataSource, state.env.ageEnabled { await model.age.load() }
+        // When the shared refresh changed the timestamp, the task above already reloads the card. Otherwise nudge
+        // that same task: one request at a time, and the spinner doesn't wait for RYFT Age.
+        if state.lastUpdated == lastUpdated, state.hasDataSource, state.env.ageEnabled { ageReload += 1 }
     }
 
     private var actions: InsightsPageActions {

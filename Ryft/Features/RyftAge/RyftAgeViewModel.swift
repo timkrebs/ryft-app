@@ -122,32 +122,18 @@ final class RyftAgeViewModel {
         } catch {
             guard request == generation, currentBinding.isCurrent(in: env), env.ageEnabled,
                   !Task.isCancelled, FailureKind.of(error) != .cancelled else { return }
-            let apiError = error as? APIError
-            switch apiError?.status {
-            case 429?, 503?:
+            // No answer, a timeout, 408, 429 or 5xx: keep this session's answer, marked stale. Anything else
+            // (404, every 403, a decode failure…) leaves no trace.
+            guard FailureKind.of(error) == .transient else {
+                lastAnswer = nil
+                retryNotBefore = nil
+                return
+            }
+            if let status = (error as? APIError)?.status, status == 429 || status == 503 {
                 let seconds = RetryPolicy.retryAfter(error) ?? 5
                 retryNotBefore = env.clock.now().addingTimeInterval(TimeInterval(seconds))
-                lastAnswer?.isStale = true
-            default:
-                if Self.isOffline(error) {
-                    lastAnswer?.isStale = true
-                } else {
-                    lastAnswer = nil
-                    retryNotBefore = nil
-                }
             }
+            lastAnswer?.isStale = true
         }
-    }
-
-    private static func isOffline(_ error: Error) -> Bool {
-        let underlying: Error
-        if case .transport(let wrapped)? = error as? APIError {
-            underlying = wrapped
-        } else {
-            underlying = error
-        }
-        guard let urlError = underlying as? URLError else { return false }
-        return [.notConnectedToInternet, .networkConnectionLost, .dataNotAllowed, .internationalRoamingOff]
-            .contains(urlError.code)
     }
 }

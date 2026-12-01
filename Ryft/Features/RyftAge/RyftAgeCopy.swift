@@ -24,7 +24,7 @@ struct RyftAgeCopy {
     static let methodTitle: LocalizedStringResource = "How this is calculated"
     static let profileHint: LocalizedStringResource = "Opens your profile"
     static let birthYearCaption: LocalizedStringResource =
-        "RYFT Age compares your habits with what is typical, in years. It is for adults, from the year you turn 19."
+        "RYFT Age compares your habits with what is typical, in years. It is for adults."
 
     func decimal(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(1)).locale(locale))
