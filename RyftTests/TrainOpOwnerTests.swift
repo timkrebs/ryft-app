@@ -758,6 +758,82 @@ struct TrainOpOwnerTests {
         #expect(disk.store.exercises().contains { $0.id == Self.landmine.id })
     }
 
+    // MARK: Codex round 6
+
+    /// Codex round 6, finding 1: Alex opens the plan builder's custom exercise form (no workout), Alex's session expires,
+    /// the save lands (while signed out, or once Sam is in), Sam signs in. Nothing of Alex's draft is in Sam's library or
+    /// outbox, and no platform is asked.
+    @Test(arguments: [false, true])
+    func aPlanBuilderExerciseSavedAfterTheExpiryReachesNobody(_ landsAfterSamSignedIn: Bool) async throws {
+        let alex = SideTrainSource(.empty), sam = SideTrainSource(.empty)
+        let binding = MaybeSignedIn([SideSwitch.alex: alex, SideSwitch.sam: sam], start: SideSwitch.alex)
+        let store = TrainStore(inMemory: true), defaults = UserDefaults.isolated()
+        let outbox = TrainSyncService(store: store, remote: { binding.source }, owner: { binding.owner },
+                                      debounce: Self.debounce, monitorsNetwork: false, defaults: defaults)
+        outbox.gate = { _ in nil }
+        let library = TrainLibrary(store: store, remote: { binding.source }, outbox: { outbox }, restore: false,
+                                   defaults: defaults)
+        // The plan builder's form opens as Alex.
+        let opened = library.exerciseBinding
+        #expect(opened.owner == SideSwitch.alex)
+
+        // Alex's session expires.
+        binding.owner = nil
+        outbox.accountChanged()
+        #expect(store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+
+        func samSignsIn() {
+            binding.owner = SideSwitch.sam
+            _ = store.unpark(account: SideSwitch.sam)
+            outbox.accountChanged()
+        }
+        if landsAfterSamSignedIn { samSignsIn() }
+        // The form's save lands now.
+        #expect(await library.createExercise(Self.landmine, openedAs: opened) == nil)
+        if !landsAfterSamSignedIn { samSignsIn() }
+        await outbox.flush()
+
+        let custom = Self.landmine.id
+        #expect(!library.exercises.contains { $0.id == custom } && !store.exercises().contains { $0.id == custom })
+        #expect(try ModelContext(store.container).fetch(FetchDescriptor<CachedExercise>()).allSatisfy { $0.id != custom })
+        #expect(!store.pendingOps().contains { $0.sessionId == custom })
+        #expect(sam.calls == 0 && alex.calls == 0)
+    }
+
+    /// Codex round 6, finding 2: Alex's expiry wipe fails on its outbox read, so it stays owed with Alex's workouts
+    /// readable in the file. Demo data on: Train shows none of them (active workout, history, lookups), only Demo's own.
+    @Test func demoShowsNoneOfAnAccountsWorkoutsWhileItsWipeIsOwed() throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let live = SessionFactory.empty(owner: SideSwitch.alex, in: store)
+        let done = SessionFactory.empty(owner: SideSwitch.alex, in: store)
+        done.status = .completed
+        done.endedAt = .now
+        let demo = SessionFactory.empty(owner: SideSwitch.demo, in: store)
+        demo.status = .completed
+        demo.endedAt = .now
+        try #require(store.save())
+        let ids = (live: live.id, done: done.id, demo: demo.id)
+
+        // Alex's session expires; the wipe can't read the outbox, changes nothing, and stays owed.
+        let wipe = AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)
+        let ledger = WipeLedger(file: nil)
+        ledger.begin(wipe, at: .now)
+        try disk.hide(.pendingTrainOp)
+        #expect(!store.wipe(wipe), "owed")
+        try disk.bringBack(.pendingTrainOp)
+        #expect(try ModelContext(store.container).fetch(FetchDescriptor<LocalSession>()).count == 3, "still readable")
+
+        // Demo data on (signed out after the expiry).
+        store.readScope = {
+            TrainStore.ReadScope.resolve(owed: ledger.entry, demo: true, account: nil, demoSessions: [])
+        }
+        #expect(store.activeSession() == nil)
+        #expect(store.completedSessions().map(\.id) == [ids.demo])
+        #expect(store.session(id: ids.live) == nil && store.session(id: ids.done) == nil)
+        #expect(store.session(id: ids.demo) != nil)
+    }
+
     /// Sync details: the quarantined workouts and "Send to my account", offered for an account only.
     @Test(arguments: [false, true])
     func syncDetailsNamesTheUnownedWorkouts(_ demo: Bool) async {

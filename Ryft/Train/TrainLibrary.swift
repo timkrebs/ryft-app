@@ -471,8 +471,11 @@ final class TrainLibrary {
     /// or over 80 characters): nothing is cached or queued. A NUL in the names is dropped first (API.md → Text: the
     /// platform answers `422` to it). `sessionID`: the workout it's made for, whose owner its `POST` goes to
     /// (`TrainSyncService.queueExercise(_:forSession:)`); nil outside a workout. Nil too, with nothing cached or queued,
-    /// when that workout is gone or parked (an expiry ran while the form was open; RFT-124, Codex round 5).
-    func createExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) async -> Exercise? {
+    /// when that workout is gone or parked (an expiry ran while the form was open; RFT-124, Codex round 5). `openedAs`:
+    /// outside a workout, the binding the form captured when it opened (`exerciseBinding`); nil too, with nothing cached
+    /// or queued, when the binding moved since, or nobody is signed in (round 6).
+    func createExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil,
+                        openedAs: TrainSyncService.Binding? = nil) async -> Exercise? {
         var e = exercise
         e.name = Self.withoutNUL(e.name)
         e.nameEn = Self.withoutNUL(e.nameEn)
@@ -485,7 +488,7 @@ final class TrainLibrary {
         let outbox = outbox()
         assert(outbox.store === store, "the library and its outbox share one store")
         // The outbox decides and caches (the row its `POST` sends): the library caches nothing before it said yes.
-        guard case .kept(let replay) = outbox.queueExercise(e, forSession: sessionID) else { return nil }
+        guard case .kept(let replay) = outbox.queueExercise(e, forSession: sessionID, openedAs: openedAs) else { return nil }
         exercises = store.exercises()
         if let replay {
             // The platform's copy once the replay ends, however it ended.
@@ -497,6 +500,9 @@ final class TrainLibrary {
         }
         return e
     }
+
+    /// Whose a custom exercise made now would be: a form outside a workout captures it when it opens (`createExercise`).
+    var exerciseBinding: TrainSyncService.Binding { outbox().binding }
 
     /// Without NUL, trimmed, not empty and at most `maxExerciseName` Unicode scalars, as the platform counts.
     nonisolated static func isValidName(_ name: String) -> Bool {

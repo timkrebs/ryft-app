@@ -276,7 +276,7 @@ final class TrainSyncService {
     }
 
     private func owner(of id: UUID, ifMissing fallback: String?) -> String? {
-        guard let s = store.session(id: id) else { return fallback }
+        guard let s = store.storedSession(id: id) else { return fallback }
         return owner(of: s)
     }
 
@@ -288,7 +288,7 @@ final class TrainSyncService {
         guard Self.belongs(op, to: binding) else { return false }
         switch op.kind {
         case .put?, .complete?:
-            guard let s = store.session(id: op.sessionId) else { return true }
+            guard let s = store.storedSession(id: op.sessionId) else { return true }
             guard let sessionOwner = owner(of: s) else { return false }
             return sessionOwner == binding
         case .delete?:
@@ -307,7 +307,7 @@ final class TrainSyncService {
     private func legacySessions(in queue: [PendingTrainOp]) -> [LocalSession] {
         var seen = Set<UUID>(), found: [LocalSession] = []
         for op in queue where op.kind == .put || op.kind == .complete {
-            guard seen.insert(op.sessionId).inserted, let s = store.session(id: op.sessionId), s.owner == nil,
+            guard seen.insert(op.sessionId).inserted, let s = store.storedSession(id: op.sessionId), s.owner == nil,
                   s.parkedFor == nil else { continue }
             found.append(s)
         }
@@ -331,7 +331,7 @@ final class TrainSyncService {
     /// An op Demo data off keeps although it's tagged demo's: a quarantined session's `PUT` or completion (an older build
     /// tagged an account workout's ops so while Demo data was on).
     private func isQuarantinedWrite(_ op: PendingTrainOp, in queue: [PendingTrainOp]) -> Bool {
-        guard op.kind == .put || op.kind == .complete, let s = store.session(id: op.sessionId) else { return false }
+        guard op.kind == .put || op.kind == .complete, let s = store.storedSession(id: op.sessionId) else { return false }
         return isQuarantined(s, in: queue)
     }
 
@@ -530,24 +530,37 @@ final class TrainSyncService {
     /// queues it for the owner (`adopt`).
     ///
     /// The one rule for a call that names a session (RFT-124, Codex round 5): it's bound to *that session's* account,
-    /// never the binding's. When the session is gone or parked (`store.session(id:)` finds no parked row) — the form's
+    /// never the binding's. When the session is gone or parked (`store.storedSession(id:)` finds no parked row) — the form's
     /// async save landed after the account's expiry parked or removed the workout — the save is dropped before anything
     /// is cached or queued: A's draft must not reach B's library, nor an unbound op B's replay would accept. Only a call
     /// with no session falls back to the binding. The library caches nothing of its own (`TrainLibrary.createExercise`).
+    ///
+    /// And the rule for a call with no session (RFT-124, Codex round 6): every new exercise op carries an explicit owner,
+    /// an account or demo, never nil. `openedAs`: the binding the form captured when it opened (the plan builder); when
+    /// the binding now differs (an expiry, a sign-in, the Demo data switch), the save is dropped before anything is cached
+    /// or queued. With no binding at all (signed out) it's dropped too: an unowned op would be the next account's.
     @discardableResult
-    func queueExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil) -> ExerciseSave {
-        let session = sessionID.flatMap { store.session(id: $0) }
+    func queueExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil, openedAs: Binding? = nil) -> ExerciseSave {
+        let session = sessionID.flatMap { store.storedSession(id: $0) }
         if sessionID != nil, session == nil {
             TrainStore.log.notice("Train: a custom exercise for a workout that's gone or parked was dropped")
             return .dropped
         }
+        if session == nil, let openedAs, openedAs != binding {
+            TrainStore.log.notice("Train: a custom exercise saved after the account changed was dropped")
+            return .dropped
+        }
         let id = exercise.id
-        store.cache(exercises: [exercise])
         if let session, self.owner(of: session) == nil {
+            store.cache(exercises: [exercise])
             refreshCount()
             return .kept(replay: nil)
         }
-        let owner = session.map { self.owner(of: $0) } ?? self.owner()
+        guard let owner = session.map({ self.owner(of: $0) }) ?? self.owner() else {
+            TrainStore.log.notice("Train: a custom exercise saved with nobody signed in was dropped")
+            return .dropped
+        }
+        store.cache(exercises: [exercise])
         let queued = store.pendingOps().first { $0.kind == .exercise && $0.sessionId == id && Self.belongs($0, to: owner) }
         if let queued {
             queued.lastAttemptData = nil
@@ -624,7 +637,7 @@ final class TrainSyncService {
     /// A session with no known owner (quarantined) isn't claimed here: Retry doesn't say where it would go. Only Sync
     /// details' "Send to my account" claims, after the user confirms (`claimUnownedSessions`).
     func retry(sessionID: UUID) async {
-        guard let s = store.session(id: sessionID), owner(of: s) != nil else { return }
+        guard let s = store.storedSession(id: sessionID), owner(of: s) != nil else { return }
         let owner = owner(of: s)
         s.lastAttemptData = nil
         let used = Set(s.exercises.map(\.exerciseId))
@@ -652,7 +665,7 @@ final class TrainSyncService {
     /// queue per call.
     func state(of id: UUID) -> UploadState {
         _ = outboxRevision // drawn again when an op or a refusal changes (`refreshCount`)
-        guard let s = store.session(id: id) else { return .confirmed }
+        guard let s = store.storedSession(id: id) else { return .confirmed }
         let queue = store.pendingOps()
         if isQuarantined(s, in: queue) { return .failed(.ownerUnknown(at: s.updatedAt)) }
         if let attempt = s.lastAttempt, attempt.isRefusal { return .failed(attempt) }
@@ -832,7 +845,7 @@ final class TrainSyncService {
                 continue
             }
             // A custom exercise the session uses is still queued, or was refused: its `PUT` would be refused too (`422`).
-            if writesSession, let s = store.session(id: op.sessionId),
+            if writesSession, let s = store.storedSession(id: op.sessionId),
                blockingExercise(for: s, owner: self.owner(of: s), in: queue) != nil {
                 passedOver.insert(op.seq)
                 waiting.insert(op.sessionId)
@@ -944,9 +957,9 @@ final class TrainSyncService {
         case .exercise?:
             return op.lastAttempt?.isRefusal == true
         case .put?:
-            return store.session(id: op.sessionId)?.lastAttempt?.isRefusal == true
+            return store.storedSession(id: op.sessionId)?.lastAttempt?.isRefusal == true
         case .complete?:
-            guard let s = store.session(id: op.sessionId), let attempt = s.lastAttempt, attempt.isRefusal else {
+            guard let s = store.storedSession(id: op.sessionId), let attempt = s.lastAttempt, attempt.isRefusal else {
                 return false
             }
             return !(attempt.request == .put && s.uploaded)
@@ -998,7 +1011,7 @@ final class TrainSyncService {
     /// A `2xx` whose body this build couldn't read: the platform took the request, so the op goes (ADR 0022 §1).
     private func delivered(_ op: PendingTrainOp, _ kind: PendingTrainOp.Kind, as owner: String?) {
         TrainStore.log.notice("Train \(op.kindRaw, privacy: .public) delivered; its answer couldn't be read")
-        if let s = store.session(id: op.sessionId) {
+        if let s = store.storedSession(id: op.sessionId) {
             switch kind {
             case .put:
                 s.uploaded = true
@@ -1027,7 +1040,7 @@ final class TrainSyncService {
             store.save()
         case .put, .complete:
             // Read again: a discard while the request was out took the session, and its ops with it.
-            guard let s = store.session(id: op.sessionId) else { return }
+            guard let s = store.storedSession(id: op.sessionId) else { return }
             s.lastAttempt = attempt
             store.save()
         }
@@ -1040,10 +1053,17 @@ final class TrainSyncService {
     /// An op queued before ops had an owner is the signed-in account's: demo's client never sends it. That's the op's
     /// side only: a `PUT` or completion also needs its session's owner (`queues`), which an older build's session may
     /// not have.
+    ///
+    /// Only an op from before `ownerRequired` may lack its owner (RFT-124, Codex round 6): this build queues none
+    /// without one, so an unowned op made since is nobody's, and no binding sends it. Older ones keep the rule above and
+    /// the quarantine that comes with it.
     static func belongs(_ op: PendingTrainOp, to owner: String?) -> Bool {
-        guard let account = op.account else { return owner != demoOwner }
+        guard let account = op.account else { return owner != demoOwner && op.createdAt < ownerRequired }
         return account == owner
     }
+
+    /// From here on every op carries its owner (2026-12-01T00:00:00Z).
+    nonisolated static let ownerRequired = Date(timeIntervalSince1970: 1_796_083_200)
 
     /// An op of the session's owner's. A session with no known owner has none: it's quarantined, and waits for nothing.
     private static func matchesSessionOwner(_ op: PendingTrainOp, owner: String?) -> Bool {
@@ -1070,10 +1090,10 @@ final class TrainSyncService {
                          _ remote: TrainDataSource, as owner: String?) async throws {
         switch kind {
         case .put:
-            guard let s = store.session(id: op.sessionId) else { return } // discarded meanwhile
+            guard let s = store.storedSession(id: op.sessionId) else { return } // discarded meanwhile
             try await put(s, generation, remote, as: owner)
         case .complete:
-            guard let s = store.session(id: op.sessionId) else { return }
+            guard let s = store.storedSession(id: op.sessionId) else { return }
             let done: TrainSession
             do {
                 // `ended_at` from here: the queue may replay this long after the workout.
@@ -1081,7 +1101,7 @@ final class TrainSyncService {
                                                                                 endedAt: s.endedAt))
             } catch let error as APIError where error.status == 409 || error.status == 404 {
                 guard generation == self.generation else { throw CancellationError() }
-                guard let s = store.session(id: op.sessionId) else { return }
+                guard let s = store.storedSession(id: op.sessionId) else { return }
                 if error.status == 409 {
                     // Discarded on the platform (API.md: "treat it as discarded"): nothing to complete, and no
                     // refusal either (ADR 0022 §6). The op goes.
@@ -1098,7 +1118,7 @@ final class TrainSyncService {
             // Another account meanwhile: the session may be wiped, and the answer isn't theirs.
             guard generation == self.generation else { throw CancellationError() }
             // Discarded meanwhile (its ops went with it): nothing to write, and its rows mustn't be read.
-            guard store.session(id: op.sessionId) != nil else { return }
+            guard store.storedSession(id: op.sessionId) != nil else { return }
             s.pendingCompletion = false
             if keepsLocalDocument(s) {
                 // The platform completed its own copy, older than this one: what's logged here (a refused `PUT`'s
@@ -1146,7 +1166,7 @@ final class TrainSyncService {
             let result = try await remote.putSession(doc)
             guard generation == self.generation else { throw CancellationError() }
             // Discarded meanwhile (its ops went with it): nothing to write, and its rows mustn't be read.
-            guard store.session(id: s.id) != nil else { return }
+            guard store.storedSession(id: s.id) != nil else { return }
             switch result {
             case .saved:
                 s.uploaded = true

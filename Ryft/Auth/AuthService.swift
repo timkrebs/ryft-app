@@ -405,6 +405,9 @@ final class AuthService {
         return staticBearer == nil ? nil : "apikey"
     }
 
+    /// The wipe still owed, if any (the ledger's entry): Train's reads narrow while it's there (`TrainStore.ReadScope`).
+    var owedWipe: OwedWipe? { ledger.entry }
+
     /// `apple`, `email`, … from the session (`app_metadata.provider`).
     var provider: String? {
         if case .string(let p) = user?.appMetadata["provider"] { return p }

@@ -123,33 +123,77 @@ final class TrainStore {
 
     // MARK: sessions
 
-    /// Every lookup by id (a deep link, history, the outbox) goes through here, so a parked workout (`parkedFor`) is
+    /// Whose sessions Train's reads may show (RFT-124, Codex round 6). While an account's wipe is owed (it failed, and
+    /// its rows are still readable), only that account's own signed-in session sees them; Demo sees only Demo's rows;
+    /// anyone else (signed out, another account) sees nothing. With no wipe owed, everything unparked.
+    enum ReadScope: Equatable {
+        case everything
+        /// Demo's own: `owner` demo, or an older build's session on the demo list.
+        case demo(listed: Set<UUID>)
+        case nothing
+
+        /// The one rule. `owed`: the wipe ledger's entry (a scrub-only entry owes no rows). `account`: the signed-in one.
+        static func resolve(owed: OwedWipe?, demo: Bool, account: String?,
+                            demoSessions: @autoclosure () -> Set<UUID>) -> ReadScope {
+            guard let owed, !owed.scrubOnly else { return .everything }
+            if demo { return .demo(listed: demoSessions()) }
+            if let account, account == owed.wipe.account { return .everything }
+            return .nothing
+        }
+
+        func admits(_ s: LocalSession) -> Bool {
+            switch self {
+            case .everything: true
+            case .demo(let listed): s.owner == TrainSyncService.demoOwner || (s.owner == nil && listed.contains(s.id))
+            case .nothing: false
+            }
+        }
+    }
+
+    /// Asked by every account-backed read below (the active workout, history, lookups by id, and so the quick actions
+    /// that follow the active workout). The app wires it to the wipe ledger and the binding (`ScreenModels`); unwired,
+    /// everything.
+    var readScope: @MainActor () -> ReadScope = { .everything }
+
+    /// Every lookup by id (a deep link, history, a summary) goes through here, so a parked workout (`parkedFor`) is
     /// nobody's to open: another account's, or its own before it signs in again (RFT-124, Codex round 3). Only the
-    /// wipe's park and `unpark` see parked rows, through their own fetches.
+    /// wipe's park and `unpark` see parked rows, through their own fetches. And nothing `readScope` keeps out (round 6).
     func session(id: UUID) -> LocalSession? {
+        storedSession(id: id).flatMap { readScope().admits($0) ? $0 : nil }
+    }
+
+    /// `session(id:)` without `readScope`: the outbox's lookup. Its ops are bound to their owners already, and a session
+    /// it can't see would read as discarded, its ops dropped.
+    func storedSession(id: UUID) -> LocalSession? {
         var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.id == id && $0.parkedFor == nil })
         d.fetchLimit = 1
         return (try? context.fetch(d))?.first
     }
 
-    /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`).
+    /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`), nor
+    /// one `readScope` keeps out.
     func activeSession() -> LocalSession? {
         let raw = SessionStatus.inProgress.rawValue
+        let scope = readScope()
+        if scope == .nothing { return nil }
         var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.statusRaw == raw && $0.parkedFor == nil },
                                               sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
-        d.fetchLimit = 1
-        return (try? context.fetch(d))?.first
+        if scope == .everything { d.fetchLimit = 1 }
+        return ((try? context.fetch(d)) ?? []).first(where: scope.admits)
     }
 
-    /// Finished sessions, newest first. Never a parked one (`parkedFor`).
+    /// Finished sessions, newest first. Never a parked one (`parkedFor`), nor one `readScope` keeps out.
     func completedSessions(from: Date = .distantPast, to: Date = .distantFuture) -> [LocalSession] {
         let raw = SessionStatus.completed.rawValue
+        let scope = readScope()
+        if scope == .nothing { return [] }
         let d = FetchDescriptor<LocalSession>(
             predicate: #Predicate {
                 $0.statusRaw == raw && $0.parkedFor == nil && $0.startedAt >= from && $0.startedAt <= to
             },
             sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
-        return (try? context.fetch(d)) ?? []
+        let rows = (try? context.fetch(d)) ?? []
+        return scope == .everything ? rows : rows.filter(scope.admits)
     }
 
     func insert(_ s: LocalSession) {

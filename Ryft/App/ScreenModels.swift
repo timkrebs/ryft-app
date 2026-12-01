@@ -81,6 +81,12 @@ final class ScreenModels {
             trainSync.gate = { [onboarding] in onboarding.uploadGate(for: .train, write: $0) }
             trainSync.revalidatePolicy = { [consent = state.env.consent] in try await consent.revalidate() }
         }
+        // Train's reads while an account's wipe is owed (RFT-124, Codex round 6): that account's own session sees its
+        // rows, Demo only Demo's, anyone else nothing (`TrainStore.ReadScope`).
+        store.readScope = { [env = state.env] in
+            TrainStore.ReadScope.resolve(owed: env.auth.owedWipe, demo: env.isDemo, account: env.auth.accountID,
+                                         demoSessions: TrainStore.listedDemoSessions())
+        }
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
         state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
