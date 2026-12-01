@@ -503,9 +503,10 @@ struct BodyDetailsTests {
 
     /// #170, Copilot: a failed sex or weight save keeps its status (and request ID) for the notice's Details.
     @Test func aFailedWeightSaveKeepsItsDiagnosticDetails() async {
-        await consentOnTheBodyList()
+        await consentOnTheBodyList(version: "2026-12-01")
         api.beforePatchMe = { [weak api] in api?.failNext = APIError.http(422, "weight out of range") }
         #expect(!(await editor.setWeight(64.5)))
+        #expect(api.count("patchMe") == 1, "sent, not held: \(api.calls)")
         #expect(editor.bodyDetailsMessage != nil)
         #expect(editor.bodyDetailsDetails?.hasPrefix("HTTP 422") == true, "\(editor.bodyDetailsDetails ?? "nil")")
         editor.beginBodyDetails()
