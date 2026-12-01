@@ -146,6 +146,25 @@ enum MockRyftAge {
         ],
         modelVersion: "2026.11.3")
 
+    static let floor: RyftAge = {
+        let interval = RyftAgeInterval(low: 18.0, high: 19.0, level: 90)
+        let components = [
+            measured(.restingHr, 56.0, "bpm", 0.0),
+            measured(.steps, 9500, "steps_per_day", -0.6),
+            measured(.sleepDuration, 480, "min", 0.0),
+            measured(.heartZoneMinutes, 520, "min_per_week", -2.7),
+            missing(.vo2max, "ml_kg_min", [.vo2maxReading]),
+            missing(.sleepRegularity, "min", [.moreNights]),
+        ]
+        let week = RyftAgeWeek(weekEnd: "2026-11-29", windowFrom: "2026-08-31", status: .preliminary,
+                               age: 18.0, chronologicalAge: 19, delta: -3.3, interval: interval, confidence: .medium,
+                               validWeeks: 2, floorApplied: true, components: components, modelVersion: "2026.11.3",
+                               computedAt: DateParsing.rfc3339("2026-11-30T07:15:22Z") ?? .distantPast)
+        return RyftAge(status: .preliminary, age: 18.0, chronologicalAge: 19, delta: -3.3, interval: interval, confidence: .medium,
+                       window: RyftAgeWindow(from: "2026-08-31", to: "2026-11-29", days: 91, weeks: 13, validWeeks: 2, countedDays: 6),
+                       floorApplied: true, components: components, history: [week], modelVersion: "2026.11.3")
+    }()
+
     /// Locked, `not_enough_data`: 1 valid week of the 2 a preliminary age needs (5 for a full one).
     static let lockedNotEnoughData = RyftAge(
         status: .locked,
@@ -160,7 +179,7 @@ enum MockRyftAge {
     /// `{"status":"unavailable"}`: the account is not yet in its 19th calendar year. Shows nothing at all.
     static let unavailable = RyftAge(status: .unavailable)
 
-    /// Every case, by name, for previews and the tests that hold them to the contract's rules.
+    /// The original eight cases pinned by the wire contract tests.
     static let all: [(name: String, age: RyftAge)] = [
         ("ok", ok), ("preliminary", preliminary), ("checkInOnly", checkInOnly), ("noSexOrWeight", noSexOrWeight),
         ("limitedHeartZones", limitedHeartZones), ("lockedNotEnoughData", lockedNotEnoughData),

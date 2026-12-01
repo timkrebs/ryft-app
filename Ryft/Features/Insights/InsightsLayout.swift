@@ -93,7 +93,7 @@ enum InsightsLayout {
 
     /// The page's blocks, in order, for the gaps between them.
     enum Block: Hashable, Sendable {
-        case header, issue, attention, tile, empty, more, behaviors, trends, moreTrends, footer
+        case header, issue, attention, tile, empty, more, age, behaviors, trends, moreTrends, footer
     }
 
     /// The gap above `next` when `previous` is above it. `tileOnly`: the tile is the page's only insight block and Behaviors
@@ -102,7 +102,7 @@ enum InsightsLayout {
         switch (previous, next) {
         case (.header, .issue): return headerToIssue
         case (.header, _): return headerToFirstBlock
-        case (.issue, .trends), (.issue, .behaviors), (.issue, .footer): return sectionGap
+        case (.issue, .age), (.issue, .trends), (.issue, .behaviors), (.issue, .footer): return sectionGap
         case (.issue, _): return issueToBlock
         case (_, .attention), (_, .more): return cardGap
         case (.attention, .tile), (.attention, .empty): return tileToCards

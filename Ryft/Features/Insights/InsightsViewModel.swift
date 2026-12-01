@@ -44,10 +44,12 @@ final class InsightsViewModel {
 
     /// Behaviors section (M5); nil in tests that don't need it.
     let journal: JournalStore?
+    let age: RyftAgeViewModel
 
     init(state: AppState, journal: JournalStore? = nil) {
         self.state = state
         self.journal = journal
+        age = RyftAgeViewModel(env: state.env)
     }
 
     /// The range for VoiceOver and the menu: "7 days".
@@ -186,6 +188,7 @@ final class InsightsViewModel {
     /// show their outlines until its own load, never "Not loaded" first; a load still out marks nothing. This model lives
     /// as long as the app.
     func forget() {
+        age.forget()
         loadGeneration += 1
         loadedRange = nil
         isLoadingTrends = false

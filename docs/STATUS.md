@@ -1,4 +1,9 @@
-# Status — 2026-11-27
+# Status — 2026-12-01
+
+## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
+
+- Added the flagged Insights card and RYFT Age page, with confidence, input contributions, what-if options, the latest 12 weeks, and the calculation sheet.
+- Added mock previews, debug launch cases, and presentation tests. The string catalog and iOS visual and accessibility verification are pending.
 
 ## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
 
