@@ -951,10 +951,11 @@ final class TrainSyncService {
     }
 
     /// One timer for the earliest of: an op backing off, the binding's server hold, the next try after a transport
-    /// failure. A timer ready to wake keeps its turn until it asks for a replay.
-    private func scheduleRetry() {
+    /// failure. A timer ready to wake keeps its turn until it asks for a replay. `owner`: the binding in use, as the caller
+    /// read it (`refreshCount` reads it once: the launch's first count must not read it again, `OwedWipeLaunchTests`).
+    private func scheduleRetry(owner: String?) {
         let now = clock.now()
-        let dues = backoffs.values.map(\.due) + [serverHold(for: owner()), transportRetry?.due].compactMap { $0 }
+        let dues = backoffs.values.map(\.due) + [serverHold(for: owner), transportRetry?.due].compactMap { $0 }
         let due = dues.filter { $0 > now || $0 == retryTimer?.due }.min()
         guard due != retryTimer?.due else { return }
         retryTimer?.task.cancel()
@@ -968,7 +969,7 @@ final class TrainSyncService {
             self.retryTimer = nil
             guard generation == self.generation else { return }
             await self.flush()
-            if generation == self.generation { self.scheduleRetry() }
+            if generation == self.generation { self.scheduleRetry(owner: self.owner()) }
         }
         retryTimer = (due, task)
     }
@@ -1488,7 +1489,7 @@ final class TrainSyncService {
             let ids = Set(queue.map(\.persistentModelID))
             backoffs = backoffs.filter { ids.contains($0.value.opID) }
         }
-        scheduleRetry()
+        scheduleRetry(owner: owner)
         pendingCount = queue.filter { $0.kind != nil && queues($0, for: owner) }.count
         let quarantined = legacySessions(in: queue).filter { isQuarantined($0, in: queue) }.count
         if quarantined != quarantinedCount { quarantinedCount = quarantined }
