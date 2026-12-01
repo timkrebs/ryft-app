@@ -98,7 +98,8 @@ struct BodyDetailsTests {
     }
 
     /// The first policy version that names sex and weight (API.md, D315).
-    private static let bodyPolicy = "2026-11-28"
+    /// `nonisolated`: it is the default argument below, and default arguments are evaluated outside the main actor.
+    private nonisolated static let bodyPolicy = "2026-11-28"
 
     /// The policy in force names sex and weight, RYFT holds the account's consent to it, and this phone recorded that
     /// agreement, confirmed as that grant, from the consent screen's `list` (#170). `nil`: a grant from a screen that
@@ -224,7 +225,7 @@ struct BodyDetailsTests {
         env.consent.withdrew(at: env.clock.now())
         bearer.release()
         await #expect(throws: AppState.BodyDetailsHeld.self) { try await send.value }
-        #expect(BodyPatchRecorder.count == 0)
+        #expect(BodyPatchRecorder.requests == 0)
     }
 
     // Finding 4: a `403 consent_required` on a body write holds them for the account before anything is read again. A
@@ -541,7 +542,7 @@ private final class HeldTokens: AccessTokenProvider, @unchecked Sendable {
 private final class BodyPatchRecorder: URLProtocol {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var seen = 0
-    static var count: Int { lock.withLock { seen } }
+    static var requests: Int { lock.withLock { seen } }
     static func reset() { lock.withLock { seen = 0 } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
