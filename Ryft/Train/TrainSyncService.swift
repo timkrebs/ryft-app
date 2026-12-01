@@ -13,8 +13,9 @@
 //                  demo); otherwise quarantined: kept, sent through no binding, counted in Sync details until the user
 //                  claims it for the account. A match in the account's history is no evidence: an older build could have
 //                  sent a demo workout's partial copy there (RFT-124, Codex round 2)
-//   expiry     ──▶ a session expiry keeps the quarantined ones, parked for the leaving account (`TrainStore.wipe`):
-//                  hidden from and never sent for anyone else; that account back, they're quarantined again, to claim
+//   expiry     ──▶ a session expiry (another account after it too) keeps the leaving account's unsent workouts, claimed
+//                  or quarantined, parked for it (`TrainStore.wipe`): no lookup finds them, nothing sends them; that
+//                  account back, they're queued again: a claimed one goes, a quarantined one waits to be claimed
 //   hold       ──▶ a session's PUT and complete wait while a replace can be undone (`hold`/`release`)
 //   exercise   ──▶ outbox `exercise`, ahead of every op ──▶ POST /v1/exercises (by id: a resend updates it); no gate;
 //                  a session that uses it waits while it's queued or refused (O1, ADR 0022 §7)

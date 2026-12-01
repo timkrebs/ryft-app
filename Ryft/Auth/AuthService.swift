@@ -208,6 +208,22 @@ final class AuthService {
         /// Whose activities, manual sleep and privacy zones stay, parked and bound to their account for 30 days:
         /// the leaving account's after a session expiry (it may sign in again), nobody's otherwise.
         var parking: String? { reason == .sessionExpired ? account : nil }
+
+        /// A session expiry ended it, and another account narrowed it since (`narrowed`): its reason is gone, this isn't.
+        var expired = false
+
+        /// Whose unsent workouts stay, parked (`TrainStore.wipe`): the leaving account's after a session expiry, even
+        /// once another account narrowed `parking`: an unsent workout is the only copy, and an expiry is nobody's choice
+        /// (RFT-124, Codex round 3). `StoreReset` never replaces the file while it's set.
+        var trainParking: String? { reason == .sessionExpired || expired ? account : nil }
+
+        /// Another account's arrival: the activities don't park any more (`parking`), the workouts still do.
+        func narrowed() -> Wipe {
+            var wipe = self
+            wipe.expired = trainParking != nil
+            wipe.reason = nil
+            return wipe
+        }
     }
 
     private(set) var session: Session?
@@ -1040,7 +1056,7 @@ final class AuthService {
             if !owed.deviceStepsDone { launchNotificationStep(owed.wipe) }
             return (endSession ? nil : stored, endSession)
         case .wipeNow(let narrow, let endSession):
-            if narrow { ledger.update { $0.wipe.reason = nil } }
+            if narrow { ledger.update { $0.wipe = $0.wipe.narrowed() } }
             ledger.forStoreStep = ledger.entry
             resumedOwedWipe = true
             triedOwedWipe = true
@@ -1175,7 +1191,7 @@ final class AuthService {
 
 /// The ledger's file format. `since` has no safe default, and an entry without one is no entry.
 extension AuthService.Wipe: Codable {
-    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly }
+    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly, expired }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -1183,6 +1199,7 @@ extension AuthService.Wipe: Codable {
         account = try values.decodeIfPresent(String.self, forKey: .account)
         since = try values.decode(Date.self, forKey: .since)
         storeOnly = try values.decodeIfPresent(Bool.self, forKey: .storeOnly) ?? false
+        expired = try values.decodeIfPresent(Bool.self, forKey: .expired) ?? false
     }
 }
 

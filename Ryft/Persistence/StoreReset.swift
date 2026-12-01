@@ -30,7 +30,8 @@ enum WipeResume: Equatable {
 }
 
 /// Removes the store's files before the container opens. It's the only code that deletes a live store, so it runs on
-/// nothing but an entry `AuthService` resolved at this launch, and never over rows that are parked within their limit.
+/// nothing but an entry `AuthService` resolved at this launch, never over rows that are parked within their limit, and
+/// never while the entry parks workouts.
 /// A replace doesn't depend on the delete that failed, and takes the WAL, free pages and history with it. The wipe still
 /// runs afterwards: a file that couldn't go, or a copy SwiftData brought back, is caught there.
 enum StoreReset {
@@ -46,9 +47,10 @@ enum StoreReset {
         var leftFiles: Bool { failures > 0 || (orphan?.failures ?? 0) > 0 }
     }
 
-    /// Whether `entry` may take the files.
+    /// Whether `entry` may take the files. Never while it parks workouts (`Wipe.trainParking`): only the object wipe can
+    /// tell an unsent one from the rest, and the file is its only copy, so the wipe parks it instead (RFT-124).
     static func replaces(_ entry: OwedWipe?, now: Date) -> Bool {
-        guard let entry else { return false }
+        guard let entry, entry.wipe.trainParking == nil else { return false }
         return entry.scrubOnly || entry.wipe.parking == nil || WipeResume.isPastParkingLimit(entry, now: now)
     }
 

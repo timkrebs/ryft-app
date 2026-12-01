@@ -603,7 +603,8 @@ struct TrainStoreWipeTests {
     }
 
     /// O1 and O2: a custom exercise's `POST` and a refused workout, each kept with its attempt, go with the wipe, and
-    /// nothing of them is sent afterwards.
+    /// nothing of them is sent afterwards. The workout is another account's ("test"), so even an expiry of
+    /// "account-a" doesn't park it (RFT-124, Codex round 3).
     @Test(arguments: WipeValues.parkings)
     func aWipeTakesQueuedExercisesAndRefusals(_ parking: String?) async throws {
         let rig = ReplaceRig()
@@ -631,7 +632,7 @@ struct TrainStoreWipeTests {
         let sessions = try fresh.fetchCount(FetchDescriptor<LocalSession>())
         let ops = try fresh.fetchCount(FetchDescriptor<PendingTrainOp>())
         #expect(sessions == 0 && ops == 0)
-        #expect(rig.store.exercise(id: custom.id) == nil)
+        #expect(rig.store.session(id: id) == nil && rig.store.exercise(id: custom.id) == nil)
         #expect(rig.sync.state(of: id) == .confirmed)
         await rig.sync.flush()
         #expect(rig.api.count("createExercise") == 1 && rig.api.count("putSession") == 1)

@@ -123,8 +123,11 @@ final class TrainStore {
 
     // MARK: sessions
 
+    /// Every lookup by id (a deep link, history, the outbox) goes through here, so a parked workout (`parkedFor`) is
+    /// nobody's to open: another account's, or its own before it signs in again (RFT-124, Codex round 3). Only the
+    /// wipe's park and `unpark` see parked rows, through their own fetches.
     func session(id: UUID) -> LocalSession? {
-        var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.id == id })
+        var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.id == id && $0.parkedFor == nil })
         d.fetchLimit = 1
         return (try? context.fetch(d))?.first
     }
@@ -167,8 +170,9 @@ final class TrainStore {
         return ((try? context.fetch(d)) ?? []).compactMap(\.exercise).filter { !$0.archived }
     }
 
+    /// Never a parked workout's custom exercise, as `session(id:)`.
     func exercise(id: UUID) -> Exercise? {
-        var d = FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.id == id })
+        var d = FetchDescriptor<CachedExercise>(predicate: #Predicate { $0.id == id && $0.parkedFor == nil })
         d.fetchLimit = 1
         return (try? context.fetch(d))?.first?.exercise
     }
@@ -263,7 +267,14 @@ final class TrainStore {
     /// One owed wipe, the only way an account's wipe reaches the store: what it parks, dated from its first attempt.
     @discardableResult
     func wipe(_ wipe: AuthService.Wipe) -> Bool {
-        self.wipe(parkingActivitiesOf: wipe.parking, at: wipe.since)
+        self.wipe(parkingActivitiesOf: wipe.parking, workoutsOf: wipe.trainParking, at: wipe.since)
+    }
+
+    /// Activities and workouts parked for the same account (tests, and every caller before `Wipe.trainParking`).
+    @discardableResult
+    func wipe(parkingActivitiesOf account: String?, at now: Date,
+              demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
+        wipe(parkingActivitiesOf: account, workoutsOf: account, at: now, demoSessions: demoSessions)
     }
 
     /// The same, keeping what a session expiry parks (design.md §8.4): of the activity tables, exactly `account`'s
@@ -282,19 +293,20 @@ final class TrainStore {
     /// goes by batch delete survives it and is written by the final save. Parked rows stay, as they should. Nothing
     /// outside this store is covered. A store that was asked to run in memory reports true: it has no file to reach.
     ///
-    /// Train parks too, with `account` (RFT-124, Codex round 2): a quarantined workout (no owner on record, not on the
-    /// demo list, something still to send) is the only copy of the user's training and nothing says whose it is, so an
-    /// expiry keeps it, with its exercises and sets and the custom exercises it uses, marked `parkedFor` the account.
-    /// A queued completion's body weight goes onto the session and the completion stays owed (`pendingCompletion`): its
-    /// ops go with every other op, so nothing parked can be sent, and `unpark` queues it again. What an earlier expiry
-    /// parked for another account stays parked for it: an expiry is nobody's choice, and the row is the only copy. A
-    /// wipe without `account` (sign-out, deletion, another account) takes it all. `demoSessions`: the demo list
-    /// (`TrainSyncService.demoSessionsKey`), whose sessions are demo's.
+    /// Train parks too, for `workoutsOf` (`Wipe.trainParking`; RFT-124, Codex rounds 2 and 3): its unsent workout (its
+    /// own or ownerless, not demo's, and a `PUT` or completion queued or a completion owed, so the platform hasn't
+    /// confirmed its latest revision) is the only copy of the user's training, claimed or quarantined alike, so it stays,
+    /// with its exercises and sets and the custom exercises it uses, marked `parkedFor` `workoutsOf`. A queued
+    /// completion's body weight goes onto the session and the completion stays owed (`pendingCompletion`): its ops go
+    /// with every other op, so nothing parked can be sent, and `unpark` queues them again. What an earlier wipe parked
+    /// stays parked for its account: the row is the only copy. A wipe without `workoutsOf` (a sign-out, a deletion,
+    /// another account with no expiry owed) takes it all. `demoSessions`: the demo list (`TrainSyncService.demoSessionsKey`), whose sessions are
+    /// demo's.
     @discardableResult
-    func wipe(parkingActivitiesOf account: String?, at now: Date,
+    func wipe(parkingActivitiesOf account: String?, workoutsOf trainAccount: String?, at now: Date,
               demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
         epoch.advance()
-        let kept = account.map { parkQuarantinedSessions(for: $0, demoSessions: demoSessions) } ?? ParkedTrain()
+        let kept = trainAccount.map { parkUnsentSessions(for: $0, demoSessions: demoSessions) } ?? ParkedTrain()
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
             kept.read,
@@ -380,11 +392,13 @@ final class TrainStore {
         Set((defaults.stringArray(forKey: TrainSyncService.demoSessionsKey) ?? []).compactMap(UUID.init(uuidString:)))
     }
 
-    /// Marks the parked workouts: the quarantined ones (no owner on record, not on the demo list, a `PUT` or completion
-    /// queued or a completion owed), for `account`, and those already parked, for whoever they were parked for. A queued completion's body weight goes onto
-    /// the session, and the completion stays owed. Ops that can't be read keep every ownerless unlisted session: a kept
-    /// workout can be deleted later, a deleted one can't come back.
-    private func parkQuarantinedSessions(for account: String, demoSessions: Set<UUID>) -> ParkedTrain {
+    /// Marks the parked workouts: `account`'s unsent ones (its own on record, or ownerless and not on the demo list; a
+    /// `PUT` or completion queued or a completion owed), for `account`, and those already parked, for whoever they were
+    /// parked for. The one rule, whether the workout was claimed or is quarantined: a claimed one whose first upload an
+    /// expiry interrupted is no less the only copy (Codex round 3). A queued completion's body weight goes onto the
+    /// session, and the completion stays owed. Ops that can't be read keep every such session: a kept workout can be
+    /// deleted later, a deleted one can't come back.
+    private func parkUnsentSessions(for account: String, demoSessions: Set<UUID>) -> ParkedTrain {
         guard let sessions = fetched(LocalSession.self) else { return ParkedTrain(read: false) }
         let ops = fetched(PendingTrainOp.self)
         var parked = ParkedTrain(read: ops != nil)
@@ -392,9 +406,9 @@ final class TrainStore {
         var used: [UUID: String] = [:]
         for s in sessions {
             let writes = ops?.filter { $0.sessionId == s.id && ($0.kind == .put || $0.kind == .complete) }
-            let quarantined = s.parkedFor == nil && s.owner == nil && !demoSessions.contains(s.id)
-                && (s.pendingCompletion || writes.map { !$0.isEmpty } ?? true)
-            guard s.parkedFor != nil || quarantined else { continue }
+            let leavers = (s.owner == nil || s.owner == account) && !demoSessions.contains(s.id)
+            let unsent = s.parkedFor == nil && leavers && (s.pendingCompletion || writes.map { !$0.isEmpty } ?? true)
+            guard s.parkedFor != nil || unsent else { continue }
             if let complete = writes?.filter({ $0.kind == .complete }).max(by: { $0.seq < $1.seq }) {
                 s.pendingCompletion = true
                 if let kg = complete.bodyweightKg { s.bodyweightKg = kg }
@@ -410,14 +424,15 @@ final class TrainStore {
             parked.exercises.insert(exercise.id)
         }
         if !parked.sessions.isEmpty {
-            Self.log.notice("Train: \(parked.sessions.count, privacy: .public) unowned workouts parked by a session expiry")
+            Self.log.notice("Train: \(parked.sessions.count, privacy: .public) unsent workouts parked by a wipe")
         }
         return parked
     }
 
-    /// The account a session expiry parked workouts for (`wipe`) signed in again: they're back, quarantined
-    /// (`TrainSyncService`), each with a `PUT` queued for no binding, so Sync details counts them and nothing sends them
-    /// until the user claims them. Its custom exercises are in the library again. Returns how many workouts came back.
+    /// The account a wipe parked workouts for (`wipe`) signed in again: they're back, each with its `PUT` (and its owed
+    /// completion) queued again for its owner on record. A claimed one goes for the account; a quarantined one (no owner)
+    /// is counted in Sync details and goes nowhere until the user claims it (`TrainSyncService`). Its custom exercises
+    /// are in the library again. Returns how many workouts came back.
     @discardableResult
     func unpark(account: String) -> Int {
         let owner: String? = account
@@ -428,7 +443,8 @@ final class TrainStore {
         for exercise in exercises { exercise.parkedFor = nil }
         for s in sessions.sorted(by: { $0.startedAt < $1.startedAt }) {
             s.parkedFor = nil
-            enqueue(.put, sessionID: s.id)
+            enqueue(.put, sessionID: s.id, account: s.owner)
+            if s.pendingCompletion { enqueue(.complete, sessionID: s.id, bodyweightKg: s.bodyweightKg, account: s.owner) }
         }
         save()
         return sessions.count

@@ -347,13 +347,14 @@ struct TrainOpOwnerTests {
         #expect(outbox.quarantinedCount == 0 && outbox.pendingCount == 0)
         #expect(rig.store.completedSessions().isEmpty && rig.store.activeSession() == nil)
         #expect(!rig.store.exercises().contains { $0.id == custom.id })
-        #expect(rig.store.pendingOps().isEmpty)
-        let hidden = try #require(rig.store.session(id: unownedID))
-        #expect(hidden.parkedFor == SideSwitch.alex && hidden.owner == nil)
+        #expect(rig.store.pendingOps().isEmpty && rig.store.session(id: unownedID) == nil)
+        let hidden = try #require(try ModelContext(rig.store.container).fetch(FetchDescriptor<LocalSession>()).first)
+        #expect(hidden.id == unownedID && hidden.parkedFor == SideSwitch.alex && hidden.owner == nil)
 
         // Sam's session expires too: Alex's parked workout stays Alex's, still hidden.
         #expect(rig.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.sam)))
-        #expect(rig.store.session(id: unownedID)?.parkedFor == SideSwitch.alex)
+        #expect(try ModelContext(rig.store.container).fetch(FetchDescriptor<LocalSession>()).map(\.parkedFor)
+            == [SideSwitch.alex])
 
         // Alex signs in again: quarantined, counted, sent nowhere until Alex confirms.
         rig.switchTo(SideSwitch.alex)
@@ -372,6 +373,74 @@ struct TrainOpOwnerTests {
         let back = try #require(rig.store.session(id: unownedID))
         #expect(back.owner == SideSwitch.alex && back.bodyweightKg == 82 && !back.pendingCompletion)
         #expect(rig.store.pendingOps().isEmpty && outbox.quarantinedCount == 0)
+    }
+
+    /// Codex round 3, finding 1: Alex claims the quarantined workout and the first upload after that meets a revoked
+    /// refresh token. The expiry parks it for Alex (claimed, not yet confirmed): hidden from Sam, and back for Alex, whose
+    /// PUT and COMPLETE then go with no second claim.
+    @Test func aClaimedWorkoutAnExpiryInterruptsIsParkedNotWiped() async throws {
+        let alex = SideTrainSource(.empty), sam = SideTrainSource(.empty)
+        let rig = TrainSides([SideSwitch.alex: alex, SideSwitch.sam: sam], debounce: Self.debounce)
+        let outbox = rig.outbox
+        let unowned = SessionFactory.empty(in: rig.store)
+        let set = SessionFactory.add(MockTrain.bench, to: unowned, sets: 1, in: rig.store).orderedSets[0]
+        set.reps = 5
+        set.weightKg = 60
+        set.completedAt = .now
+        unowned.status = .completed
+        unowned.endedAt = .now
+        unowned.pendingCompletion = true
+        rig.store.enqueue(.put, sessionID: unowned.id)
+        rig.store.enqueue(.complete, sessionID: unowned.id, bodyweightKg: 80)
+        let id = unowned.id
+
+        alex.fail(.put, with: APIError.signedOut)
+        await outbox.claimUnownedSessions()
+        #expect(alex.order == [.put] && unowned.owner == SideSwitch.alex)
+        #expect(rig.store.pendingOps().map(\.kind) == [.put, .complete], "held, not confirmed")
+
+        outbox.accountChanged()
+        #expect(rig.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+        let parked = try #require(try ModelContext(rig.store.container).fetch(FetchDescriptor<LocalSession>()).first)
+        #expect(parked.id == id && parked.parkedFor == SideSwitch.alex && parked.owner == SideSwitch.alex)
+        #expect(parked.pendingCompletion && parked.bodyweightKg == 80)
+
+        rig.switchTo(SideSwitch.sam)
+        #expect(rig.store.unpark(account: SideSwitch.sam) == 0)
+        outbox.accountChanged()
+        await outbox.flush()
+        #expect(sam.calls == 0 && rig.store.session(id: id) == nil && rig.store.completedSessions().isEmpty)
+
+        rig.switchTo(SideSwitch.alex)
+        alex.fail(.put, with: nil)
+        #expect(rig.store.unpark(account: SideSwitch.alex) == 1)
+        outbox.accountChanged()
+        await outbox.flush()
+        #expect(alex.order == [.put, .put, .complete] && sam.calls == 0)
+        #expect(alex.putDocuments.last?.exercises.flatMap(\.sets).map(\.reps) == [5])
+        let back = try #require(rig.store.session(id: id))
+        #expect(back.owner == SideSwitch.alex && !back.pendingCompletion && rig.store.pendingOps().isEmpty)
+    }
+
+    /// Codex round 3, finding 2: a link to Alex's parked workout, opened while Sam is signed in, finds nothing here and
+    /// asks Sam's platform, which doesn't have it either.
+    @Test func aLinkToAnotherAccountsParkedWorkoutFindsNothing() async throws {
+        let alex = SideTrainSource(.empty), sam = SideTrainSource(.empty)
+        let rig = TrainSides([SideSwitch.alex: alex, SideSwitch.sam: sam], debounce: Self.debounce)
+        let session = start(in: rig.outbox)
+        SessionFactory.add(MockTrain.bench, to: session, sets: 1, in: rig.store)
+        rig.store.enqueue(.put, sessionID: session.id, account: SideSwitch.alex)
+        let id = session.id
+        rig.outbox.accountChanged()
+        #expect(rig.store.wipe(AuthService.Wipe(reason: .sessionExpired, account: SideSwitch.alex)))
+
+        rig.switchTo(SideSwitch.sam)
+        #expect(rig.store.unpark(account: SideSwitch.sam) == 0)
+        #expect(rig.store.session(id: id) == nil && rig.store.activeSession() == nil)
+        #expect(await rig.library.session(id: id) == nil)
+        #expect(sam.count(.session) == 1 && alex.calls == 0, "asked Sam's platform, never Alex's")
+        #expect(try ModelContext(rig.store.container).fetch(FetchDescriptor<LocalSession>()).map(\.parkedFor)
+            == [SideSwitch.alex], "still parked for Alex")
     }
 
     /// A sign-out or an account deletion keeps today's behaviour: the user chose to leave (or to delete everything),
