@@ -36,8 +36,19 @@
 - **Verified (simulator only, round 2):** `TrainOpOwnerTests` (history match never adopts, listed or not, then claimed;
   expiry → another account sees, queues and sends nothing → same account back → confirm → exercise, PUT, COMPLETE; sign-out
   and deletion still wipe).
-- **Open (round 2):** parked workouts have no 30-day limit of their own (parked activities do); the store-file reset
-  past that limit takes them. Device check: let a session expire with an older build's workout quarantined, sign in again.
+- **Done (residual risks, 2026-12-01, `TrainResidualRiskTests`):** (1) a wipe with no recorded reason while the last
+  account's id is still stored and no sign-out or deletion was written down (a kill between the SDK dropping the
+  session and the expiry being recorded) is that account's expiry: its unsent workouts park (`AuthService.clearTheWay`).
+  (2) A discard closes the workout and starts the replay only once its save is accepted; a refused save is rolled back,
+  and the live workout shows "This workout wasn't discarded" with Try again (English and German). (3) Parked workouts
+  carry `parkedAt` (the wipe's first attempt); at launch and in the nightly compaction, those parked over 30 days go
+  (`TrainStore.deleteExpiredParked`, reads first); a refused deletion leaves them parked and hidden, and the next launch
+  tries again. A discard and that deletion save what's pending first, so a refusal rolls back only their own
+  changes. Accepted edge: a sign-out or deletion whose ledger write itself failed (full disk), then a kill after the SDK
+  dropped the session, reads as an expiry, so that account's unsent workouts stay parked for 30 days.
+  `SignInHoldTests.aTruePassAfterARefusalDoesntEndTheDebt` expected a row that round 4's first save now
+  writes before the batch delete takes it; the test, not the hold, was out of date.
+- Device check: let a session expire with an older build's workout quarantined, sign in again.
 - **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
   left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
   updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.

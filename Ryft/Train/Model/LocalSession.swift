@@ -36,6 +36,9 @@ final class LocalSession {
     /// (`TrainStore.wipe`): hidden from every query and from the outbox until that account signs in again
     /// (`TrainStore.unpark`), then quarantined again until the user claims it. Optional: older stores open with nil.
     var parkedFor: String?
+    /// When it was parked (the wipe's first attempt, `AuthService.Wipe.since`): 30 days later it goes
+    /// (`TrainStore.deleteExpiredParked`), as parked activities do. Optional: older stores open with nil.
+    var parkedAt: Date?
     /// Whose platform has it: the binding its uploads went to (an account's ID, or `TrainSyncService.demoOwner` for
     /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2: the signed-in account's.
     var uploadedTo: String?

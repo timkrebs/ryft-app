@@ -334,8 +334,9 @@ final class TrainStore {
     /// anything (Codex round 5); and when parking can't read the activities, every chunk stays, because a kept chunk is the only copy of a
     /// track. Those rows carry no `parkedAt`, so the 30-day limit doesn't reach them until an account signs in.
     ///
-    /// True doesn't prove the rows are gone: nothing counts them afterwards, and a row only inserted into a table that
-    /// goes by batch delete survives it and is written by the final save. Parked rows stay, as they should. Nothing
+    /// True doesn't prove the rows are gone: nothing counts them afterwards. (A row only inserted into a table that goes
+    /// by batch delete is written by the first save, `markParked`, so the batch delete takes it: since Codex round 4 that
+    /// gap is closed.) Parked rows stay, as they should. Nothing
     /// outside this store is covered. A store that was asked to run in memory reports true: it has no file to reach.
     ///
     /// Train parks too, for `workoutsOf` (`Wipe.trainParking`; RFT-124, Codex rounds 2 and 3): its unsent workout (its
@@ -359,7 +360,7 @@ final class TrainStore {
         epoch.advance()
         // Codex round 5: sessions, outbox and custom exercises are read before anything changes. A read that fails
         // changes nothing and the wipe stays owed: without them nothing says what's parked, and a guess deletes it.
-        guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions) else { return false }
+        guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions, at: now) else { return false }
         guard markParked(kept) else { return false }
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
@@ -467,7 +468,7 @@ final class TrainStore {
     ///
     /// Nil, with nothing marked, when the sessions, the outbox or the custom exercises can't be read (Codex round 5): all
     /// three are read before the first mark, so the wipe can stop with the file as it was.
-    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>) -> ParkedTrain? {
+    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>, at now: Date) -> ParkedTrain? {
         guard let sessions = fetched(LocalSession.self), let ops = fetched(PendingTrainOp.self),
               let cachedExercises = fetched(CachedExercise.self) else { return nil }
         var parked = ParkedTrain()
@@ -483,6 +484,8 @@ final class TrainStore {
                 if let kg = complete.bodyweightKg { s.bodyweightKg = kg }
             }
             s.parkedFor = holder
+            // The first park's date: a later wipe doesn't restart the 30 days (`deleteExpiredParked`).
+            s.parkedAt = s.parkedAt ?? now
             parked.sessions.insert(s.id)
             for id in s.exercises.map(\.exerciseId) { used[id] = used[id] ?? holder }
         }
@@ -525,8 +528,10 @@ final class TrainStore {
             inserted.append(op)
         }
         for exercise in exercises { exercise.parkedFor = nil }
+        let parkedAt = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0.parkedAt) })
         for s in sessions.sorted(by: { $0.startedAt < $1.startedAt }) {
             s.parkedFor = nil
+            s.parkedAt = nil
             if let sessionOwner = s.owner {
                 let needed = Set(s.exercises.map(\.exerciseId)).intersection(custom)
                 for id in needed.sorted(by: { $0.uuidString < $1.uuidString })
@@ -547,7 +552,10 @@ final class TrainStore {
             // Parked as before: the file still says so, and so does this context now.
             for op in inserted { context.delete(op) }
             for exercise in exercises { exercise.parkedFor = account }
-            for s in sessions { s.parkedFor = account }
+            for s in sessions {
+                s.parkedFor = account
+                s.parkedAt = parkedAt[s.id] ?? nil
+            }
             Self.log.error("Train: an unpark wasn't saved; the workouts stay parked")
             return 0
         }
@@ -558,6 +566,48 @@ final class TrainStore {
             clearParkedMarker()
         }
         return sessions.count
+    }
+
+    /// Parked workouts older than `ActivityStore.parkingLimit` (30 days, as parked activities), whoever's, with their
+    /// exercises and sets, and the parked custom exercises no workout left uses (RFT-124, residual risk 3). At launch
+    /// and in the nightly compaction, next to `ActivityStore.deleteExpiredParked`. The wipe's read-first rule: sessions
+    /// and custom exercises are read before anything changes, and a failed read changes nothing. False when a read or
+    /// a save failed: its changes are rolled back, the rows stay parked, so invisible, and the next launch tries again; their dates are the debt,
+    /// nothing else has to remember it. A workout parked before `parkedAt` existed is dated now.
+    @discardableResult
+    func deleteExpiredParked(now: Date = Date()) -> Bool {
+        guard let sessions = fetched(LocalSession.self), let cached = fetched(CachedExercise.self) else { return false }
+        let parked = sessions.filter { $0.parkedFor != nil }
+        guard !parked.isEmpty || cached.contains(where: { $0.parkedFor != nil }) else { return true }
+        // What's pending first, so a refusal below rolls back only this: its deletes never ride along with a later save
+        // (the live workout's) and fail it too.
+        guard save() else { return false }
+        for s in parked where s.parkedAt == nil { s.parkedAt = now }
+        let cutoff = now.addingTimeInterval(-ActivityStore.parkingLimit)
+        let expired = parked.filter { ($0.parkedAt ?? now) < cutoff }
+        let gone = Set(expired.map(\.id))
+        let used = Set(sessions.filter { !gone.contains($0.id) }.flatMap { $0.exercises.map(\.exerciseId) })
+        let exercises = cached.filter { $0.parkedFor != nil && !used.contains($0.id) }
+        for s in expired {
+            // Read now: reading either list on a deleted row is a fatal error unless it was resolved before the delete.
+            _ = (s.deletedSetIDs, s.deletedExerciseIDs)
+            // Cascades to its exercises and sets.
+            context.delete(s)
+        }
+        for exercise in exercises { context.delete(exercise) }
+        guard save() else {
+            context.rollback()
+            Self.log.error("Train: expired parked workouts weren't deleted; the next launch tries again")
+            return false
+        }
+        if !expired.isEmpty {
+            Self.log.notice("Train: \(expired.count, privacy: .public) parked workouts deleted after 30 days")
+        }
+        if expired.count == parked.count, (try? context.fetchCount(FetchDescriptor<CachedExercise>(
+            predicate: #Predicate { $0.parkedFor != nil }))) == 0 {
+            clearParkedMarker()
+        }
+        return true
     }
 
     /// The wipe's steps report instead of `try?`, and log domain and code only (a store error's description can quote

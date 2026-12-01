@@ -918,7 +918,12 @@ final class AuthService {
         guard owed != nil || (owner != nil && owner != incoming) else { return }
         guard !passRefused else { throw hold() }
         let leaving = owner?.uuidString ?? owed?.wipe.account
-        guard wipe(Wipe(reason: nil, account: leaving)) else { throw hold() }
+        var clearing = Wipe(reason: nil, account: leaving)
+        // The last account's session is gone and nothing says why: a sign-out and a deletion write the ledger before
+        // the SDK drops the session, an expiry only after it, so a kill in between leaves exactly this. Its unsent
+        // workouts park as an expiry's would (RFT-124, residual risk 1).
+        if owed == nil, session == nil, owner != nil { clearing.expired = true }
+        guard wipe(clearing) else { throw hold() }
     }
 
     /// The entry's account coming back to its own rows. Its name alone doesn't say that. Another owner's rows are in the

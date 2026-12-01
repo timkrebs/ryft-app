@@ -852,7 +852,7 @@ struct TrainOpOwnerTests {
         }
         try #require(rig.store.save())
 
-        #expect(outbox.discard(owned))
+        #expect(outbox.discard(owned) == .discarded)
         #expect(rig.store.storedSession(id: owned.id) == nil)
         let queued = rig.store.pendingOps()
         #expect(queued.map(\.kind) == [.delete] && queued.map(\.account) == [SideSwitch.alex])
@@ -860,7 +860,7 @@ struct TrainOpOwnerTests {
         #expect(alex.order == [.discard] && demo.order.isEmpty)
         #expect(rig.store.pendingOps().isEmpty)
 
-        #expect(!outbox.discard(unowned), "blocked")
+        #expect(outbox.discard(unowned) == .blocked)
         #expect(rig.store.storedSession(id: unowned.id) != nil)
         #expect(outbox.quarantinedCount == 1)
         await outbox.flush()

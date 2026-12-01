@@ -496,26 +496,45 @@ final class TrainSyncService {
     /// `PUT` is queued with no owner, so it's quarantined and the user can claim it, then discard it.
     ///
     /// One save: the session's ops go, the owned `DELETE` is queued and the session is deleted together, so no kill in
-    /// between leaves the copy on the server with nothing to delete it.
+    /// between leaves the copy on the server with nothing to delete it. Only once that save is accepted is it discarded:
+    /// the workout closes and the replay runs. A refused save is rolled back (`notSaved`): the workout stays as it was,
+    /// its ops queued and no `DELETE`, and the user can try again (RFT-124, residual risk 2).
     @discardableResult
-    func discard(_ s: LocalSession) -> Bool {
+    func discard(_ s: LocalSession) -> DiscardOutcome {
         let id = s.id, uploaded = s.uploaded
         let target = uploaded ? (s.uploadedTo ?? owner(of: s)) : nil
         if uploaded, target == nil {
             TrainStore.log.notice("Train: a discard is blocked; nothing says whose the server copy is")
             enqueuePut(for: s)
-            return false
+            return .blocked
         }
+        // What's pending first, so a refusal below rolls back only the discard: Train's one context would otherwise take
+        // an earlier unsaved change (a finish, its op) back with it.
+        guard store.save() else { return .notSaved }
         let next = (store.pendingOps().last?.seq ?? 0) + 1
         // One by one, so ops only inserted are found too. Its own `put` and `complete` go: sent after the delete,
         // they'd bring the session back.
         for op in store.pendingOps() where op.sessionId == id { store.context.delete(op) }
         if uploaded { store.context.insert(PendingTrainOp(seq: next, kind: .delete, sessionId: id, account: target)) }
         store.context.delete(s)
-        store.save()
+        guard store.save() else {
+            // Nothing of it reached the file, and nothing else was pending: the session and its ops come back as they were.
+            store.context.rollback()
+            TrainStore.log.error("Train: a discard wasn't saved; the workout stays")
+            return .notSaved
+        }
         refreshCount()
         Task { await flush() }
-        return true
+        return .discarded
+    }
+
+    /// What `discard` did.
+    enum DiscardOutcome: Equatable {
+        case discarded
+        /// Nothing says whose the server copy is: its `PUT` is queued, quarantined, to claim first.
+        case blocked
+        /// The store refused the save: nothing changed, try again.
+        case notSaved
     }
 
     /// Demo data on or off (RyftApp): the count and replay follow the binding in use. Off, demo's ops go: they could only

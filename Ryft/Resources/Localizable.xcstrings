@@ -12704,6 +12704,17 @@
         }
       }
     },
+    "RYFT couldn't save the change on this iPhone. The workout is still here." : {
+      "comment" : "Live workout → Discard not saved: storage refused it; nothing was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte die Änderung auf diesem iPhone nicht speichern. Das Training ist noch da."
+          }
+        }
+      }
+    },
     "RYFT couldn't save this change, so it's back as it was." : {
       "comment" : "Settings (Notifications, the body-setting editors): RYFT refused the change (409, 403 …); it went back.",
       "localizations" : {
@@ -19990,6 +20001,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieses Training steckt in mehreren gewählten Dateien und wird einmal importiert."
+          }
+        }
+      }
+    },
+    "This workout wasn't discarded" : {
+      "comment" : "Live workout → Discard: the iPhone's storage refused the change, so nothing was deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Training wurde nicht verworfen"
           }
         }
       }
