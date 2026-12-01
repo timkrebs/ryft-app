@@ -325,8 +325,9 @@ struct SignInHoldTests {
         try rig.disk.expectNothingLeft()
     }
 
-    /// Why: the refused save leaves an inserted row in the context, the next pass's batch delete doesn't see it, and that
-    /// pass's save answers true and writes it. The debt has to outlive that answer.
+    /// A process that saw a refusal can't vouch for a later pass, so the debt outlives its true answer. (Before Codex
+    /// round 4 a row only inserted survived the next pass's batch delete and was written by its save; the wipe's first
+    /// save, `markParked`, now writes it before that batch delete takes it, so this pass leaves none.)
     @Test func aTruePassAfterARefusalDoesntEndTheDebt() async throws {
         let rig = try WipingAuth(signedInAs: WipeValues.accountA)
         rig.disk.session(checked: true)
@@ -340,7 +341,7 @@ struct SignInHoldTests {
         #expect(await logIn(rig, as: WipeValues.accountA))
 
         #expect(rig.answers == [false, true])
-        #expect(try rig.disk.inFile[.cachedDay] == 1, "the row a true wipe left")
+        #expect(try rig.disk.inFile[.cachedDay] == 0, "the first save wrote it, the batch delete took it")
         #expect(rig.ledgerOnDisk != nil)
 
         await rig.end(.user)

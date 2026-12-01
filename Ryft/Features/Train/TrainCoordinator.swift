@@ -329,10 +329,15 @@ final class TrainCoordinator {
         live = nil
     }
 
-    func discard(_ controller: SessionController) {
-        controller.discard()
+    /// Anything but `discarded` (`TrainSyncService.discard`: blocked, or not saved): the workout stays open, and the
+    /// screen says why.
+    @discardableResult
+    func discard(_ controller: SessionController) -> TrainSyncService.DiscardOutcome {
+        let outcome = controller.discard()
+        guard outcome == .discarded else { return outcome }
         live = nil
         active = nil
+        return outcome
     }
 }
 

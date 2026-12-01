@@ -1,5 +1,21 @@
 # Status — 2026-11-27
 
+## 2026-12-01 · #164 on main after #163's merge, and the parking date of a second expiry (Codex r9 on #163)
+
+- **Done:** `origin/main` (#163 squashed, #166, #167) merged into #164. Where they differed, #163's final rules on
+  ownership, parking and `readScope` won: every outbox lookup is `storedSession` (never a parked row), and #164's own
+  fetches (`requeueOrphans`, the exercise-held sessions) skip parked rows too: only `unpark` queues those. Adoption has
+  one path, #164's `adopt` → `recover` → `requeue` (one save through `TrainStore.rewriteQueue`, which covers #163's
+  round-4 one-save rule); #163's inline single-session `adopt` went. #164's evidence rule for custom exercises and its
+  back-off are on top.
+- **Done (Codex r9 on #163):** a second session expiry of the same account over a refused (owed) wipe dates the
+  workouts it parks for the first time from itself, not from the first expiry: `WipeLedger.begin` writes its date on
+  the entry (`Wipe.expiredAt`, in the ledger file, so a retry after a kill dates them the same), and `TrainStore.wipe`
+  stamps `Wipe.workoutsParkedAt`. Rows parked already keep theirs. Test:
+  `TrainResidualRiskTests.aSecondExpiryOverARefusedWipeParksAtItsOwnDate`.
+- **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
+  same early deletion; not Train, left for the owner. The archived-exercise hold still waits for O2's Retry.
+
 ## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
 
 - **Done:** #163 (RFT-124) merged in; the merged `drain`, `enqueuePut`, `retry`, `refreshCount` keep both rule sets.
@@ -72,8 +88,19 @@
 - **Verified (simulator only, round 2):** `TrainOpOwnerTests` (history match never adopts, listed or not, then claimed;
   expiry → another account sees, queues and sends nothing → same account back → confirm → exercise, PUT, COMPLETE; sign-out
   and deletion still wipe).
-- **Open (round 2):** parked workouts have no 30-day limit of their own (parked activities do); the store-file reset
-  past that limit takes them. Device check: let a session expire with an older build's workout quarantined, sign in again.
+- **Done (residual risks, 2026-12-01, `TrainResidualRiskTests`):** (1) a wipe with no recorded reason while the last
+  account's id is still stored and no sign-out or deletion was written down (a kill between the SDK dropping the
+  session and the expiry being recorded) is that account's expiry: its unsent workouts park (`AuthService.clearTheWay`).
+  (2) A discard closes the workout and starts the replay only once its save is accepted; a refused save is rolled back,
+  and the live workout shows "This workout wasn't discarded" with Try again (English and German). (3) Parked workouts
+  carry `parkedAt` (the wipe's first attempt); at launch and in the nightly compaction, those parked over 30 days go
+  (`TrainStore.deleteExpiredParked`, reads first); a refused deletion leaves them parked and hidden, and the next launch
+  tries again. A discard and that deletion save what's pending first, so a refusal rolls back only their own
+  changes. Accepted edge: a sign-out or deletion whose ledger write itself failed (full disk), then a kill after the SDK
+  dropped the session, reads as an expiry, so that account's unsent workouts stay parked for 30 days.
+  `SignInHoldTests.aTruePassAfterARefusalDoesntEndTheDebt` expected a row that round 4's first save now
+  writes before the batch delete takes it; the test, not the hold, was out of date.
+- Device check: let a session expire with an older build's workout quarantined, sign in again.
 - **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
   left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
   updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.
@@ -341,9 +368,14 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
     A wipe resumed after the first frame runs its notification step at launch. The wake notification shows in Demo
     data too when its account matches. A shut gate takes the two kinds' delivered ones. Another account signing in
     drops an expiry's parked journal setting. A pass decides by one read of iOS's answer.
-- **Open (N4/N5):** the Notifications page (the journal row, its time chip, hint H, `BackgroundAvailability`),
-  `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The operator opens `notifications.reminders`
-  once N4 lands (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
+- **N4, RFT-115 (2026-11-30, behind `notifications.reminders`):** Profile → Notifications has the journal reminder
+  (switch, time chip in 1-minute steps like quiet hours, notes for no habits and quiet hours), hint H on the page
+  (`BackgroundAvailability`: refresh off with Open Settings, restricted, Low Power Mode), and permission independent of
+  `push.enabled`. Demo data keeps its own choice (`notifications.journalDemo`, never scheduled), so Profile shows
+  Notifications in Demo data while the flag is on. Simulator-verified (unit + UI test); not yet on a device.
+- **Open (N4/N5):** hint H on Devices & sync and the Today line (ui.md §4.1–4.2), the page's five-group layout and
+  renames (K4, K6, K7 route details), `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The
+  operator opens `notifications.reminders` now that the page has its switch (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
   reminder") included (c45fa70). NT7 (an account's push token after it leaves) is the platform's.
 - **Measured** (Debug, simulator, mock notifier, on the shared CI Mac under load; round 2, review S4): with the journal
   connected (live, habits on, no day cached) and this account's push registration saved, a pass that changes nothing

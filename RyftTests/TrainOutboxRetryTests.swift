@@ -426,6 +426,30 @@ extension TrainSyncTests {
         #expect(requestsSent.count == limitedCount + 1)
     }
 
+    /// Copilot on #164: an op's own backoff too. Held 30 s by a 500, the clock set back an hour: the timer wakes 30 s
+    /// later on uptime (when `drain` lets the op go), not an hour and 30 s later.
+    @Test func aClockSetBackDoesNotStretchAnOpsBackoff() async throws {
+        let clock = TestClock()
+        let outbox = retryOutbox(clock: clock)
+        let a = session("A")
+        outbox.sessionChanged(a)
+        TrainStubURLProtocol.script([holdReply()])
+        await outbox.flush()
+        try #require(requestsSent.count == 1 && !a.uploaded)
+
+        clock.set(clock.now().addingTimeInterval(-3_600))
+        await outbox.flush()
+        let due = clock.now().addingTimeInterval(30)
+        #expect(requestsSent.count == 1)
+        #expect(outbox.retryAt == due)
+        try #require(await eventually { clock.pendingDeadlines.contains(due) })
+
+        TrainStubURLProtocol.script([.echo])
+        clock.advance(by: .seconds(30))
+        #expect(await eventually { a.uploaded && !outbox.isFlushing })
+        #expect(requestsSent.count == 2)
+    }
+
     enum StoredHold {
         /// Set after the launch's clock: written under a clock that was ahead, or tampered with.
         case setInTheFuture
@@ -669,6 +693,38 @@ extension TrainSyncTests {
         #expect(s.lastAttempt == nil && outbox.exerciseHeldCount == 0)
         #expect(await eventually { !s.pendingCompletion && store.pendingOps().isEmpty && !outbox.isFlushing })
         #expect(requestsSent == ["POST /v1/exercises", "PUT \(path(s.id))", "POST \(path(s.id, "/complete"))"])
+    }
+
+    /// Copilot on #164: held with no list read; a list then shows one custom exercise archived and lacks the other, so it
+    /// stays held; an edit takes the archived one out. That ends the hold, and the missing one's `POST` goes ahead of
+    /// the `PUT`, in the same save: without it the platform would refuse the `PUT` (it names an exercise it lacks).
+    @Test func anEditThatEndsTheHoldQueuesTheMissingExerciseFirst() async throws {
+        let outbox = retryOutbox()
+        let s = orphan("Push")
+        let archivedOne = newCustomExercise(), missing = newCustomExercise()
+        try #require(archivedOne.id != missing.id)
+        store.cache(exercises: [archivedOne, missing])
+        let row = SessionFactory.add(archivedOne, to: s, sets: 1, in: store)
+        SessionFactory.add(missing, to: s, sets: 1, in: store)
+        store.save()
+        outbox.requeueOrphans()
+        await outbox.flush()
+        try #require(requestsSent.isEmpty && outbox.exerciseHeldCount == 1)
+        var archived = archivedOne
+        archived.archived = true
+        outbox.exercisesListed([MockTrain.bench, archived], by: outbox.binding)
+        try #require(outbox.exerciseHeldCount == 1, "the archived one is still in it")
+        try #require(!store.pendingOps().contains { $0.kind == .exercise })
+
+        // As `SessionController.remove`.
+        s.exercises.removeAll { $0.id == row.id }
+        store.context.delete(row)
+        outbox.sessionChanged(s)
+
+        #expect(s.lastAttempt == nil && outbox.exerciseHeldCount == 0)
+        #expect(store.pendingOps().map(\.kind) == [.exercise, .put, .complete, .put])
+        #expect(store.pendingOps().first?.sessionId == missing.id)
+        #expect(store.pendingOps().first?.account == "acct-alex")
     }
 
     /// A list read for another binding, or one that ended, is no evidence for this one.

@@ -335,6 +335,9 @@ struct CustomExerciseForm: View {
     /// handled after the tap and before that task starts: it then creates nothing. A reference, so the task sees the write
     /// made after it was started.
     @State private var closing = FormClosing()
+    /// Outside a workout (the plan builder): whose the exercise is, captured when the form opens. A save after the
+    /// binding moved (an expiry, a sign-in, the Demo data switch) makes nothing (RFT-124, Codex round 6).
+    @State private var openedAs: TrainSyncService.Binding?
     @FocusState private var nameFocused: Bool
 
     private static let muscles = Muscle.allCases.sorted { $0.title < $1.title }
@@ -406,6 +409,9 @@ struct CustomExerciseForm: View {
                 .toggleStyle(.ryft)
             }
         }
+        .onAppear {
+            if sessionID == nil, onDraft == nil, openedAs == nil { openedAs = library.exerciseBinding }
+        }
         .onDisappear { closing.closed = true }
     }
 
@@ -420,8 +426,11 @@ struct CustomExerciseForm: View {
         saving = true
         let e = draft.exercise
         // Saved on this phone and its `POST` queued (#126): nothing waits for the network, so nothing can close the form
-        // meanwhile. Nil only for a name the platform would refuse, which `canSave` already keeps out: stay open, add nothing.
-        guard let saved = await library.createExercise(e, forSession: sessionID) else {
+        // meanwhile. Nil for a name the platform would refuse, which `canSave` already keeps out, or for a workout an
+        // expiry parked or removed meanwhile (nothing was saved): stay open, add nothing.
+        // Outside a workout the binding captured at open goes too; a form that never appeared has none, and makes nothing.
+        guard sessionID != nil || openedAs != nil,
+              let saved = await library.createExercise(e, forSession: sessionID, openedAs: openedAs) else {
             saving = false
             return
         }

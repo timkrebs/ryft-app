@@ -202,12 +202,35 @@ final class AuthService {
         let account: String?
         /// When this wipe was first owed: parked rows carry it as `parkedAt`, so a retry doesn't restart their 30 days.
         var since = Date()
+        /// When the latest session expiry of `account` this wipe carries happened (`WipeLedger.begin`), if it came after
+        /// `since`: a second expiry over a refused wipe is a new one, and the workouts it parks date from it, not from
+        /// the first. Dated `since`, a workout logged in between would lose those days of its 30 (RFT-124, Codex round 9).
+        var expiredAt: Date?
+
+        /// What `TrainStore.wipe` stamps on a workout it parks for the first time. One parked already keeps its date.
+        var workoutsParkedAt: Date { expiredAt ?? since }
         /// The device steps are done: a retry runs only the store step.
         var storeOnly = false
 
         /// Whose activities, manual sleep and privacy zones stay, parked and bound to their account for 30 days:
         /// the leaving account's after a session expiry (it may sign in again), nobody's otherwise.
         var parking: String? { reason == .sessionExpired ? account : nil }
+
+        /// A session expiry ended it, and another account narrowed it since (`narrowed`): its reason is gone, this isn't.
+        var expired = false
+
+        /// Whose unsent workouts stay, parked (`TrainStore.wipe`): the leaving account's after a session expiry, even
+        /// once another account narrowed `parking`: an unsent workout is the only copy, and an expiry is nobody's choice
+        /// (RFT-124, Codex round 3). `StoreReset` never replaces the file while it's set.
+        var trainParking: String? { reason == .sessionExpired || expired ? account : nil }
+
+        /// Another account's arrival: the activities don't park any more (`parking`), the workouts still do.
+        func narrowed() -> Wipe {
+            var wipe = self
+            wipe.expired = trainParking != nil
+            wipe.reason = nil
+            return wipe
+        }
     }
 
     private(set) var session: Session?
@@ -388,6 +411,9 @@ final class AuthService {
         if let session { return session.user.id.uuidString }
         return staticBearer == nil ? nil : "apikey"
     }
+
+    /// The wipe still owed, if any (the ledger's entry): Train's reads narrow while it's there (`TrainStore.ReadScope`).
+    var owedWipe: OwedWipe? { ledger.entry }
 
     /// `apple`, `email`, … from the session (`app_metadata.provider`).
     var provider: String? {
@@ -899,7 +925,12 @@ final class AuthService {
         guard owed != nil || (owner != nil && owner != incoming) else { return }
         guard !passRefused else { throw hold() }
         let leaving = owner?.uuidString ?? owed?.wipe.account
-        guard wipe(Wipe(reason: nil, account: leaving)) else { throw hold() }
+        var clearing = Wipe(reason: nil, account: leaving)
+        // The last account's session is gone and nothing says why: a sign-out and a deletion write the ledger before
+        // the SDK drops the session, an expiry only after it, so a kill in between leaves exactly this. Its unsent
+        // workouts park as an expiry's would (RFT-124, residual risk 1).
+        if owed == nil, session == nil, owner != nil { clearing.expired = true }
+        guard wipe(clearing) else { throw hold() }
     }
 
     /// The entry's account coming back to its own rows. Its name alone doesn't say that. Another owner's rows are in the
@@ -955,7 +986,14 @@ final class AuthService {
         ledger.begin(wipe, at: at)
         // An entry this wipe doesn't park with is another debt, and its date isn't this wipe's.
         var stamped = wipe
+        // A merged wipe keeps the workout parking of the entry it merges (`WipeLedger.merged`): B's sign-in settling
+        // A's owed expiry parks A's unsent workouts as the launch's pass would (RFT-124, Codex round 4).
+        if let merged = ledger.entry?.wipe, merged.account == wipe.account, merged.trainParking != nil {
+            stamped.expired = true
+        }
         stamped.since = ledger.entry.flatMap { $0.wipe.parking == wipe.parking ? $0.since : nil } ?? at
+        // The latest expiry's date, as `begin` wrote it: only ever this account's.
+        stamped.expiredAt = ledger.entry.flatMap { $0.wipe.account == wipe.account ? $0.wipe.expiredAt : nil }
         // Another account's device steps aren't done by these: that account's own state is still there.
         stamped.storeOnly = ledger.entry.map { $0.deviceStepsDone && $0.wipe.account == wipe.account } ?? false
         return settled(stamped)
@@ -1040,7 +1078,7 @@ final class AuthService {
             if !owed.deviceStepsDone { launchNotificationStep(owed.wipe) }
             return (endSession ? nil : stored, endSession)
         case .wipeNow(let narrow, let endSession):
-            if narrow { ledger.update { $0.wipe.reason = nil } }
+            if narrow { ledger.update { $0.wipe = $0.wipe.narrowed() } }
             ledger.forStoreStep = ledger.entry
             resumedOwedWipe = true
             triedOwedWipe = true
@@ -1175,7 +1213,7 @@ final class AuthService {
 
 /// The ledger's file format. `since` has no safe default, and an entry without one is no entry.
 extension AuthService.Wipe: Codable {
-    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly }
+    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly, expired, expiredAt }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -1183,6 +1221,9 @@ extension AuthService.Wipe: Codable {
         account = try values.decodeIfPresent(String.self, forKey: .account)
         since = try values.decode(Date.self, forKey: .since)
         storeOnly = try values.decodeIfPresent(Bool.self, forKey: .storeOnly) ?? false
+        expired = try values.decodeIfPresent(Bool.self, forKey: .expired) ?? false
+        // An entry from before it: every workout dates from `since`, as it did.
+        expiredAt = try values.decodeIfPresent(Date.self, forKey: .expiredAt)
     }
 }
 
