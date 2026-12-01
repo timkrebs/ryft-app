@@ -132,18 +132,28 @@ elapsed() {
 
 cancel_tests() {
   trap '' INT TERM
-  # Only the jobs started by this shell belong to this step.
-  pids=$(jobs -p)
+  # Only the processes this script started belong to this step (never pkill: other jobs and agents share the Mac).
+  pids=
+  for process in $processes; do
+    pid=$(printf '%s' "$process" | cut -d: -f2)
+    [ "$pid" -ne 0 ] 2>/dev/null && pids="$pids $pid"
+  done
   if [ -n "$pids" ]; then
     kill -TERM $pids 2>/dev/null || true
-    sleep 1
-    for pid in $(jobs -p); do
-      kill -KILL "$pid" 2>/dev/null || true
-    done
+    sleep 2
+    kill -KILL $pids 2>/dev/null || true
     for pid in $pids; do
       wait "$pid" 2>/dev/null || true
     done
   fi
+  # A timed-out step would otherwise show no test output at all: the tail of every log (the whole logs are in the
+  # Results artifact).
+  for log in build/logs/*.log; do
+    [ -f "$log" ] || continue
+    printf '::group::%s (cancelled, last 200 lines)\n' "$(basename "$log" .log)"
+    tail -n 200 "$log"
+    printf '\n::endgroup::\n'
+  done
   exit "$1"
 }
 

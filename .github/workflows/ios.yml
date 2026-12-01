@@ -157,7 +157,10 @@ jobs:
         if: env.RUN == 'true'
         # The Mac keeps its workspace: without this, the always() steps below could time and upload an earlier job's
         # bundles when a step before the tests fails.
-        run: rm -rf build/*.xcresult build/test-times.json build/attachments build/DD-* build/shards build/logs build/unit.status
+        # The .xctestrun files too: after an Xcode update the kept DerivedData would hold two per plan.
+        run: |
+          rm -rf build/*.xcresult build/test-times.json build/attachments build/DD-* build/shards build/logs build/unit.status
+          rm -f build/DerivedData/Build/Products/*.xctestrun
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
       - name: Package cache
@@ -202,7 +205,8 @@ jobs:
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
         # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
-        run: sh scripts/ci-test.sh run
+        # exec: the script gets the runner's cancel/timeout signal itself and stops its own xcodebuilds.
+        run: exec sh scripts/ci-test.sh run
       - name: Unit test failures
         if: failure() && env.RUN == 'true' && env.FULL != 'true'
         # A parallel run's log names a failed Swift Testing test but not its issue: print the issues from the bundle.
@@ -302,6 +306,7 @@ jobs:
           path: |
             build/*.xcresult
             build/attachments
+            build/logs
           retention-days: 7
       - name: Delete the simulator
         # The job's devices and their parallel-testing clones, plus any "RYFT CI*" device a
