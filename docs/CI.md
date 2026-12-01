@@ -164,8 +164,8 @@ image's Xcodes; the three measures save hosted minutes too.
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
     `environmentVariableEntries` → `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH`). Uncapped,
-    it starts every test (about 5,200 test functions in 600 suites, run 46652878674) at once, and the ones marked `@MainActor` (most) queue
-    on the one main actor: a test polling with `eventually` waits behind the whole backlog on
+    it starts every test (about 5,200 test functions in 600 suites, run 46652878674) at once, and the ones marked
+    `@MainActor` (most) queue on the one main actor: a test polling with `eventually` waits behind the whole backlog on
     every hop, so on a runner where that backlog took 30+ s the waits timed out and some tests
     hit the 60 s cap (2026-10-23 to 26). The cap was "experimental" in Xcode 27.1; on Xcode 27.2 the `Unit` plan ran in full (iOS 27.2, 2026-11-14, run 43632529416) with no test hitting it. If a newer Xcode
     ignores it, the flake returns as `await eventually { clock.pendingSleeps == 1 }` failures.
@@ -178,11 +178,11 @@ image's Xcodes; the three measures save hosted minutes too.
     `platform=iOS Simulator,OS=18.6,name=iPhone 16 Pro`, because `scripts/ci-simulator.sh` always takes the newest runtime.
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
-  - **Test times** shows wall time, test counts and reported case time per plan, the 15 slowest suites,
-    and the count and share of reported time for cases over 5 s. It lists retried UI tests and produces a warning
-    for each. The per-suite timings in `build/test-times.json` supply the shard weights. The file is uploaded as
-    `test-times-<attempt>` for 30 days.
-    Download it with `gh run download <run id> -n test-times-1`.
+  - **Test times** (job summary, every run that builds, can't fail the job) shows wall time, test counts and reported
+    case time per test process, the 15 slowest suites, and the count and share of reported time for cases over 5 s. It
+    lists retried UI tests and makes a warning of each: a retry costs minutes. The per-suite timings in
+    `build/test-times.json` supply the shard weights; the file is uploaded on every run as `test-times-<attempt>` for 30
+    days: `gh run download <run id> -n test-times-1`.
 - **Coverage:** `scripts/coverage.py` reads `xccov`'s report of the `Unit` run, writes
   a table to the job summary and fails when an area falls below its floor in
   `scripts/coverage-floor.json`. The areas are `Networking/`, `Sync/`, `Persistence/`

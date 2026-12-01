@@ -60,12 +60,15 @@ def test_cases(node):
 
 
 def test_identifier(node):
-    # Swift Testing display names can differ from the identifiers xcodebuild takes.
+    """The identifier `-only-testing:` takes, or None. Swift Testing display names differ from it, so `name` is no
+    substitute: a key built from it would match no test, and its suite would get no shard."""
     if identifier := node.get("nodeIdentifier"):
-        return identifier.rsplit("/", 1)[-1]
-    if path := urlsplit(node.get("nodeIdentifierURL", "")).path:
-        return unquote(path.rsplit("/", 1)[-1])
-    return node["name"]
+        identifier = identifier.rstrip("/").rsplit("/", 1)[-1]
+    elif path := urlsplit(node.get("nodeIdentifierURL", "")).path:
+        identifier = unquote(path.rstrip("/").rsplit("/", 1)[-1])
+    else:
+        identifier = ""
+    return identifier or None
 
 
 def add_suite(suites, name, duration, count):
@@ -82,7 +85,7 @@ def parse_bundle(name, tests, summary):
     if not bundles:
         raise ValueError("no test bundle nodes in the test results")
 
-    suites, retries = {}, []
+    suites, retries, unkeyed = {}, [], []
     statuses = Counter()
     functions = results = case_seconds = slow_count = slow_seconds = 0
     for bundle in bundles:
@@ -91,18 +94,23 @@ def parse_bundle(name, tests, summary):
             if node["nodeType"] not in {"Test Suite", "Test Case"}:
                 continue
             suite = test_identifier(node)
-            key = f"{bundle['name']}/{suite}"
+            key = f"{bundle['name']}/{suite}" if suite else None
+            if key is None:
+                unkeyed.append(f"{bundle['name']}/{node.get('name', '?')}")
             for case in test_cases(node):
                 children = case.get("children", [])
                 arguments = [child for child in children if child["nodeType"] == "Arguments"]
                 outcomes = arguments or [case]
-                statuses.update(outcome.get("result") for outcome in outcomes)
+                # Xcode counts an expected failure (withKnownIssue) as passed.
+                statuses.update("Passed" if outcome.get("result") == "Expected Failure" else outcome.get("result")
+                                for outcome in outcomes)
                 functions += 1
                 results += len(outcomes)
                 # Count the case duration once because its children can also report time.
                 duration = seconds(case)
                 case_seconds += duration
-                add_suite(suites, key, duration, 1)
+                if key:
+                    add_suite(suites, key, duration, 1)
                 if duration > 5:
                     slow_count += 1
                     slow_seconds += duration
@@ -110,11 +118,16 @@ def parse_bundle(name, tests, summary):
                     runs = [child for child in children if child["nodeType"] == "Repetition"]
                     if len(runs) > 1:
                         final = runs[-1].get("result", case.get("result", "unknown"))
-                        retries.append((f"{suite}/{test_identifier(case)}", len(runs), final))
+                        test = test_identifier(case) or case.get("name", "?")
+                        retries.append((f"{suite or node.get('name', '?')}/{test}", len(runs), final))
 
+    # A timed-out or crashed process leaves a bundle with only part of its tests: its weights must not be trusted.
+    total = summary.get("totalTestCount")
     process = {"name": name, "wall_seconds": wall, "functions": functions, "results": results,
                "passed": statuses["Passed"], "failed": statuses["Failed"], "skipped": statuses["Skipped"],
-               "case_seconds": case_seconds}
+               "case_seconds": case_seconds,
+               "complete": summary.get("result") in {"Passed", "Failed"} and (total is None or results >= total),
+               "unkeyed": unkeyed}
     return BundleTimes(process, suites, slow_count, slow_seconds, retries)
 
 
@@ -145,6 +158,12 @@ def report(bundles, suites, skipped_bundles):
     processes = [bundle.process for bundle in bundles]
     for process in processes:
         lines.append(process_row(process["name"], *(process[column] for column in PROCESS_COLUMNS)))
+    notes = [f"- {markdown_cell(p['name'])}: incomplete (the process didn't finish), its times are partial"
+             for p in processes if not p["complete"]]
+    notes += [f"- {markdown_cell(p['name'])}: no `-only-testing` identifier for {markdown_cell(', '.join(p['unkeyed']))}"
+              f" (left out of the weights)" for p in processes if p["unkeyed"]]
+    if notes:
+        lines += [""] + notes
     totals = [sum(process[column] for process in processes) for column in PROCESS_COLUMNS]
     if len(processes) > 1:
         lines.append(process_row("Total", *totals))
@@ -201,7 +220,9 @@ def run(paths, summary_path, json_path):
 
     suites = combined_suites(bundles)
     if json_path:
-        payload = {"version": 1, "bundles": [bundle.process for bundle in bundles], "suites": suites}
+        # "skipped" and each bundle's "complete" tell a weights refresh which runs not to trust.
+        payload = {"version": 1, "bundles": [bundle.process for bundle in bundles], "suites": suites,
+                   "skipped": [list(entry) for entry in skipped_bundles]}
         try:
             with TemporaryDirectory(dir=json_path.parent) as temp:
                 output = Path(temp) / json_path.name
@@ -235,9 +256,20 @@ def self_test():
     unit = fixture("unit", "Unit")
     ui = fixture("ui", "UISmoke")
     assert unit.process == {"name": "Unit", "wall_seconds": 63.25, "functions": 6, "results": 8,
-                            "passed": 5, "failed": 1, "skipped": 1, "case_seconds": 13.25}, unit.process
+                            "passed": 6, "failed": 1, "skipped": 1, "case_seconds": 13.25,
+                            "complete": True, "unkeyed": []}, unit.process
     assert ui.process == {"name": "UISmoke", "wall_seconds": 125.5, "functions": 3, "results": 3,
-                          "passed": 2, "failed": 1, "skipped": 0, "case_seconds": 20.5}, ui.process
+                          "passed": 2, "failed": 1, "skipped": 0, "case_seconds": 20.5,
+                          "complete": True, "unkeyed": []}, ui.process
+
+    # A suite without an identifier keeps its time in the totals but stays out of the weights.
+    unkeyed_tests = {"testNodes": [{"name": "RyftTests", "nodeType": "Unit test bundle", "children": [
+        {"name": "Nocturne import", "nodeType": "Test Suite",
+         "children": [{"name": "a()", "nodeType": "Test Case", "result": "Passed", "durationInSeconds": 2.0}]}]}]}
+    partial = parse_bundle("Unit-2", unkeyed_tests, {"startTime": 0, "finishTime": 10, "result": "unknown"})
+    assert partial.suites == {} and partial.process["case_seconds"] == 2.0, partial
+    assert partial.process["unkeyed"] == ["RyftTests/Nocturne import"] and not partial.process["complete"]
+    assert "Unit-2: incomplete" in report([partial], partial.suites, [])
     assert unit.suites == {"RyftTests/ImportNocturneTests": {"seconds": 7.5, "cases": 2},
                            "RyftTests/ListSheetsShotsTests": {"seconds": 5.25, "cases": 3},
                            "RyftTests/independentImport()": {"seconds": 0.5, "cases": 1}}, unit.suites
@@ -257,7 +289,7 @@ def self_test():
     assert combined_suites([unit, unit])["RyftTests/ImportNocturneTests"] == {"seconds": 15, "cases": 4}
     assert "No UI test needed a retry." in report([unit], unit.suites, [])
     markdown = report([unit, ui], combined_suites([unit, ui]), [])
-    assert "| Total | 3:09 | 9 | 11 | 7 | 2 | 1 | 33.8 s |" in markdown, markdown
+    assert "| Total | 3:09 | 9 | 11 | 8 | 2 | 1 | 33.8 s |" in markdown, markdown
     assert "Cases over 5 s: 3, totaling 24.8 s (73.3% of reported case time)." in markdown, markdown
     assert markdown.index("| RyftUITests/StoreSmokeUITests |") < markdown.index("| RyftTests/ImportNocturneTests |")
 
@@ -281,7 +313,8 @@ def self_test():
         assert [line for line in lines if "Missing.xcresult" in line] == [
             "- Missing.xcresult — Skipped (missing result bundle)"
         ]
-        assert output.read_text(encoding="utf-8") == '{\n "bundles": [],\n "suites": {},\n "version": 1\n}\n'
+        assert json.loads(output.read_text(encoding="utf-8")) == {
+            "bundles": [], "skipped": [["Missing.xcresult", "Skipped (missing result bundle)"]], "suites": {}, "version": 1}
 
     print("ci-test-times: self-test OK")
 
