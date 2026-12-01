@@ -180,7 +180,8 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log
           ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
-          cache="avrea-xcode\.xcconfig|CompilationCache\.noindex|CAS error|#CompilationCaching"
+          # Not CompilationCache.noindex: Xcode creates that directory with the cache off too, on the Mac as well.
+          cache="avrea-xcode\.xcconfig|ValidateCAS|CAS error|#CompilationCaching"
           if grep -qE "$cache" build/build.log; then
             grep -nE "$cache" build/build.log | head -5 || true
             echo "::error::The Xcode compilation cache is on in this build (lines above); it must stay off (docs/CI.md → Runners)."

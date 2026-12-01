@@ -40,7 +40,8 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
   (`/etc/avrea-xcode.xcconfig`: `COMPILATION_CACHE_ENABLE_CACHING`, a remote CAS at `cache.avrea.com`). On 2026-11-30
   it broke the build (run 46451566296: `CAS error: Load: context deadline exceeded`, then `cache replay failed: missing
   object`), and Avrea was dropped for a day (#165 closed). Every xcodebuild step in `ios.yml` now unsets that variable,
-  and Build for testing fails if its log still mentions the xcconfig, `CompilationCache.noindex` or a CAS error. Don't
+  and Build for testing fails if its log still mentions the xcconfig, a `ValidateCAS` step or a CAS error
+  (`CompilationCache.noindex` doesn't count: Xcode creates that directory with the cache off, on the Mac too). Don't
   add a compilation-cache setting or Avrea's cache action. The SwiftPM `actions/cache` step stays, and Avrea serves
   package archives from its own registry mirror (`cache.avrea.com:8443/swift`; the "source archive is not signed"
   lines in the log are expected).
