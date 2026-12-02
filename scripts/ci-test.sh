@@ -6,6 +6,7 @@ unset XCODE_XCCONFIG_FILE
 
 unit_shards=${UNIT_SHARDS:-1}
 ui_workers=${UI_WORKERS:-1}
+ui_mode=${UI_MODE:-clones}
 dry_run=${CI_TEST_DRY_RUN:-0}
 
 fail() {
@@ -48,6 +49,16 @@ boot_device() {
   run_command xcrun simctl bootstatus "$1" -b
 }
 
+create_shard_device() {
+  if [ "$dry_run" = 1 ]; then
+    print_command env "CI_SIM_NAME=$main_name $1" sh scripts/ci-simulator.sh
+    shard_device="dry-$1"
+  else
+    destination=$(CI_SIM_NAME="$main_name $1" sh scripts/ci-simulator.sh)
+    shard_device=${destination##*id=}
+  fi
+}
+
 devices() {
   printf 'ci-test: %s\n' "$(cpu_memory)"
   if [ -n "${GITHUB_RUN_ID:-}" ]; then
@@ -65,6 +76,7 @@ devices() {
     main_device=${destination##*id=}
   fi
   unit_devices=$main_device
+  ui_devices=
   boot_devices=$main_device
   shutdown_devices=
   if [ "${FULL:-false}" != true ]; then
@@ -73,20 +85,23 @@ devices() {
       unit_devices=
       shard=1
       while [ "$shard" -le "$unit_shards" ]; do
-        if [ "$dry_run" = 1 ]; then
-          print_command env "CI_SIM_NAME=$main_name unit-$shard" sh scripts/ci-simulator.sh
-          udid="dry-unit-$shard"
-        else
-          destination=$(CI_SIM_NAME="$main_name unit-$shard" sh scripts/ci-simulator.sh)
-          udid=${destination##*id=}
-        fi
-        unit_devices="${unit_devices:+$unit_devices }$udid"
+        create_shard_device "unit-$shard"
+        unit_devices="${unit_devices:+$unit_devices }$shard_device"
         shard=$((shard + 1))
       done
       boot_devices="$main_device $unit_devices"
       shutdown_devices=$unit_devices
     fi
-    if [ "$ui_workers" -gt 1 ]; then
+    if [ "$ui_mode" = shards ]; then
+      ui_devices=$main_device
+      shard=2
+      while [ "$shard" -le "$ui_workers" ]; do
+        create_shard_device "ui-$shard"
+        ui_devices="$ui_devices $shard_device"
+        boot_devices="$boot_devices $shard_device"
+        shard=$((shard + 1))
+      done
+    elif [ "$ui_workers" -gt 1 ]; then
       shutdown_devices="${shutdown_devices:+$shutdown_devices }$main_device"
     fi
   fi
@@ -115,6 +130,9 @@ devices() {
   fi
   printf 'DESTINATION=platform=iOS Simulator,id=%s\nUI_DEVICE=%s\nUNIT_DEVICES=%s\n' \
     "$main_device" "$main_device" "$unit_devices"
+  if [ -n "$ui_devices" ]; then
+    printf 'UI_DEVICES=%s\n' "$ui_devices"
+  fi
 }
 
 find_xctestrun() {
@@ -196,6 +214,18 @@ launch_ui() {
   launch ui "$@"
 }
 
+launch_ui_shard() {
+  shard=$1
+  udid=$2
+  set -- xcodebuild test-without-building -xctestrun "$ui_plan" -destination "id=$udid" \
+    -derivedDataPath "build/DD-ui-$shard" -collect-test-diagnostics never \
+    -parallel-testing-enabled NO -resultBundlePath "build/UISmoke-$shard.xcresult"
+  while IFS= read -r arg; do
+    set -- "$@" "$arg"
+  done < "build/shards/ui-$shard.args"
+  launch "ui-$shard" "$@"
+}
+
 sample_memory() {
   free=$(LC_ALL=C memory_pressure -Q 2>/dev/null | awk '/System-wide memory free percentage/ {sub(/%$/, "", $NF); print $NF}')
   if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
@@ -235,15 +265,24 @@ run_tests() {
   products=${CI_TEST_PRODUCTS:-build/DerivedData/Build/Products}
   unit_plan=$(find_xctestrun Unit)
   ui_plan=$(find_xctestrun UISmoke)
+  if [ "$ui_mode" = shards ]; then
+    set -- ${UI_DEVICES:-}
+    [ "$#" -eq "$ui_workers" ] || fail "expected $ui_workers UDIDs in UI_DEVICES, got $#"
+  else
+    [ -n "${UI_DEVICE:-}" ] || fail "UI_DEVICE is missing"
+  fi
   set -- ${UNIT_DEVICES:-}
   [ "$#" -eq "$unit_shards" ] || fail "expected $unit_shards UDIDs in UNIT_DEVICES, got $#"
-  [ -n "${UI_DEVICE:-}" ] || fail "UI_DEVICE is missing"
 
   if [ "$dry_run" != 1 ]; then
-    rm -rf build/Unit.xcresult build/Unit-*.xcresult build/UISmoke.xcresult build/DD-* build/unit.status
+    rm -rf build/Unit.xcresult build/Unit-*.xcresult build/UISmoke.xcresult build/UISmoke-*.xcresult \
+      build/DD-* build/unit.status
   fi
   mkdir -p build/logs
   python3 scripts/ci-shards.py --weights scripts/ci-shard-weights.json --shards "$unit_shards" --out build/shards
+  if [ "$ui_mode" = shards ]; then
+    python3 scripts/ci-shards.py --ui-plan TestPlans/UISmoke.xctestplan --ui-shards "$ui_workers" --out build/shards
+  fi
 
   trap 'cancel_tests 130' INT
   trap 'cancel_tests 143' TERM
@@ -254,7 +293,15 @@ run_tests() {
     launch_unit "$shard" "$udid"
     shard=$((shard + 1))
   done
-  launch_ui
+  if [ "$ui_mode" = shards ]; then
+    shard=1
+    for udid in $UI_DEVICES; do
+      launch_ui_shard "$shard" "$udid"
+      shard=$((shard + 1))
+    done
+  else
+    launch_ui
+  fi
 
   unit_status=passed
   ui_status=passed
@@ -286,12 +333,12 @@ EOF
             status=$?
             result=FAILED
             printf 'ci-test: %s FAILED (exit %s) after %s\n' "$name" "$status" "$(elapsed "$wall")"
-            if [ "$name" = ui ]; then
-              ui_status=failed
-            else
-              unit_status=failed
-              printf '::error::ci-test: %s failed (exit %s)\n' "$name" "$status"
-            fi
+            case "$name" in
+              ui|ui-*) ui_status=failed ;;
+              *)
+                unit_status=failed
+                printf '::error::ci-test: %s failed (exit %s)\n' "$name" "$status" ;;
+            esac
           fi
           process="$process:$result:$wall"
         fi
@@ -348,6 +395,10 @@ for count in "$unit_shards" "$ui_workers"; do
     0*|*[!0-9]*) fail "UNIT_SHARDS and UI_WORKERS must be positive integers" ;;
   esac
 done
+case "$ui_mode" in
+  clones|shards) ;;
+  *) fail "UI_MODE must be clones or shards" ;;
+esac
 
 case "${1:-}" in
   devices) devices ;;

@@ -1,5 +1,5 @@
 {
-  "source": "test-times-1 of Mac run 46854770640 (2026-12-02, 3 unit shards)",
+  "source": "test-times-1 of Mac run 46854770640 (2026-12-02, 3 unit shards, UI on 3 clones)",
   "suites": {
     "RyftTests/APIClientCancellationTests": 0.2,
     "RyftTests/APIClientReviewFixTests": 0.1,
@@ -614,6 +614,30 @@
     "RyftTests/WorkoutBoardTests": 0.0,
     "RyftTests/WorkoutDetailLoadTests": 0.1,
     "RyftTests/WorkoutHealthExportTests": 1.1
+  },
+  "ui_suites": {
+    "RyftUITests/AddActivityUITests": 36.2,
+    "RyftUITests/CalibrationNoteUITests": 60.2,
+    "RyftUITests/DemoExitUITests": 47.0,
+    "RyftUITests/DevicesUITests": 53.4,
+    "RyftUITests/DirectConnectionsUITests": 106.4,
+    "RyftUITests/FocusedSessionUITests": 203.7,
+    "RyftUITests/HomeSyncIndicatorUITests": 19.9,
+    "RyftUITests/ImportUITests": 45.7,
+    "RyftUITests/JumpToNextUITests": 49.5,
+    "RyftUITests/LaunchSequenceUITests": 20.2,
+    "RyftUITests/MyDayUITests": 95.4,
+    "RyftUITests/NocturneGateKeyboardUITests": 91.0,
+    "RyftUITests/NocturneTodaySleepUITests": 73.6,
+    "RyftUITests/NotificationsUITests": 82.3,
+    "RyftUITests/NutritionUITests": 40.0,
+    "RyftUITests/RefreshResilienceUITests": 105.4,
+    "RyftUITests/SignedOutUITests": 21.9,
+    "RyftUITests/StoreSmokeUITests": 22.9,
+    "RyftUITests/StructureV2UITests": 43.1,
+    "RyftUITests/SyncCheckUITests": 58.0,
+    "RyftUITests/TabBarUITests": 67.6,
+    "RyftUITests/TodayStatesUITests": 101.0
   },
   "version": 1
 }
