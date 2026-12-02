@@ -660,7 +660,7 @@ extension SessionController {
     /// The top working weight of last time, to the nearest 2.5 kg; nil without one.
     static func planKg(from last: [SessionSet]) -> Double? {
         guard let top = last.filter({ !$0.isWarmup }).compactMap(\.weightKg).max(), top > 0 else { return nil }
-        return (top / 2.5).rounded() * 2.5
+        return (top / 2.5).rounded(Rounding.rule) * 2.5
     }
 
     private static func target(of pe: UUID, in plan: Plan) -> PlanExercise? {

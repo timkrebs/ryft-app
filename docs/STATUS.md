@@ -1,4 +1,40 @@
-# Status — 2026-12-01
+# Status — 2026-12-02
+
+## 2026-12-02 · Metrics audit fixes A1: one rounding rule, and the numbers shown wrong (RFT-173)
+
+- Done: F-01/F-33 one rule (half away from zero, API.md:2981 / SCORING.md:551) in `App/Rounding.swift`, used by `Fmt`,
+  `MetricSpec` and every display of a served number; `scripts/check-rounding.py` in `make lint`. F-02 volume as SCORING.md
+  (body weight × factor − assistance, unilateral × 2), "–" when unknown; the session PUT's `volume_kg` is unchanged. F-03,
+  F-11 (e1RM 0.1 kg), F-13 (RPE ≥ 1), F-36 (served day). F-04 bedtime strip on wall clock; F-06 fetch time kept, no plan
+  for another wake (F-05's account zone reverted, below). F-07 raw night 20:00–13:00, main block, overlaps once. F-44
+  unstaged minutes in the stack; F-46 missing summary days unknown. F-16 is #176's. Two contract questions in
+  `docs/API_REQUESTS.md` (F-44, F-46). Each finding has a test that fails on the old code (`RyftTests/AuditFixes/`); the
+  AuditD pins that moved: `halfKiloRounding` (tenths), `rawNightWindowStartsAt20…`, the volume tests take the exercise.
+- Simulator only (unit tests). Device open: the bedtime strip and its VoiceOver on both clock-change nights, last
+  night's card with a morning nap or overlapping Watch/iPhone records.
+- Open: the rounding lint does not catch `String(format: "%.1f")` or an explicit `.toNearestOrEven` (review note).
+- **F-05 reverted (owner's decision):** the sleep planner, Tonight, the wind-down reminders and the wake alarms are back
+  on the phone's clock, weekly repeating alarms exactly as on `main` before #178. Removed: the account-zone calendar
+  (`SleepSchedule.calendar(accountTimeZone:)`), the planner's zone tracking, `WakeAlarmPlan` (fixed instants), the zone
+  observers in `RyftApp`, the one-hour grace pass, the `alarmsKnown` reconciliation for instants (`62ae1e7`, `5016b63`)
+  and the fixed zone on bedtime reminders (`7d44d70`; they are floating wall-clock minutes again, like every other
+  reminder). Why: the architect's narrow review found three ways the account-zone alarms leave no alarm ringing: a cold
+  launch during a snooze (the first pass cancels the ringing or snoozed alarm), a zone change shortly before the wake
+  while the plan request runs (the replacement skips that day's wake), and a pass within the hour after the seventh
+  instant (no future alarm left). Kept: review 4's check (a cached plan only for its own wake date and minute, now on the
+  phone's clock) and "as of" = fetch time. Test: a Berlin account on a New York phone gets planner, reminder and alarm
+  on the phone's clock (`SleepFixesTests.plannerAndAlarmShareThePhonesClock`).
+  **Follow-up:** an account-zone planner needs its own design (alarms that survive a snooze, a zone change and a week
+  without a pass) and device tests (iOS 26 AlarmKit and below) before it ships.
+- Architect's review, one fix round (tests in `RyftTests/AuditFixes/`, failing on fe7d1577 first): (1) wake alarms on
+  the account's zone, reverted above. (2) `LocalSession.read`: History,
+  the finish sheet, Strain and My Day show the served volume or SCORING.md's from the session's own body weight, never the
+  PUT estimate or the profile weight. (3) the raw night's blocks take awake segments, as the scorer's. (4) a cached plan
+  only for its own wake date and minute. (5) the import preview: the session's body weight or "–".
+  Open for the owner: (a) whether SCORING.md also bridges a nap through an awake segment (asleep 01:00–09:00, awake
+  09:00–09:20, asleep 10:10–10:40 is now one night ending 10:40); not checked against the platform's doc (outside this
+  session's reach). (b) Strain and My Day look exercises up in the store, History in the library: an exercise only in one
+  shows "–" in one place.
 
 ## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
 

@@ -7,7 +7,7 @@ struct E1RMTests {
     @Test func epleyMatchesThePlatform() throws {
         #expect(E1RM.estimate(weightKg: 100, reps: 5) == 100 * (1 + 5.0 / 30))
         let e = try #require(E1RM.estimate(weightKg: 100, reps: 5))
-        #expect(E1RM.rounded(e) == 116.5) // 116.67 → nearest 0.5 kg
+        #expect(E1RM.rounded(e) == 116.7) // RFT-173 F-11
         #expect(E1RM.estimate(weightKg: 80, reps: 1) == 80 * (1 + 1.0 / 30))
     }
 
@@ -50,9 +50,10 @@ struct E1RMTests {
     }
 
     @Test func bestIgnoresWarmups() {
-        let sets = [SessionSet(setIndex: 0, reps: 12, weightKg: 140, isWarmup: true),
-                    SessionSet(setIndex: 1, reps: 5, weightKg: 100),
-                    SessionSet(setIndex: 2, reps: 8, weightKg: 90)]
+        let done = Date.now
+        let sets = [SessionSet(setIndex: 0, reps: 12, weightKg: 140, isWarmup: true, completedAt: done),
+                    SessionSet(setIndex: 1, reps: 5, weightKg: 100, completedAt: done), // RFT-173 F-03
+                    SessionSet(setIndex: 2, reps: 8, weightKg: 90, completedAt: done)]
         #expect(E1RM.best(of: sets) == 100 * (1 + 5.0 / 30)) // 116.7 beats 90 × 1.267 = 114
     }
 
@@ -62,7 +63,7 @@ struct E1RMTests {
                     SessionSet(setIndex: 1, reps: 5, weightKg: 100, completedAt: done),
                     SessionSet(setIndex: 2, reps: 5, weightKg: 100, completedAt: done),
                     SessionSet(setIndex: 3, reps: 5, weightKg: 100)] // not checked off
-        #expect(Volume.of(sets) == 1000)
+        #expect(Volume.of(sets, exercise: MockTrain.bench) == 1000)
     }
 
     @Test func displayStrings() {

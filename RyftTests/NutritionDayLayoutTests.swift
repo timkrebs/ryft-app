@@ -214,7 +214,7 @@ struct NutritionDayLayoutTests {
         #expect(NutritionDayLayout.total(.energy, in: matching)?.knownSubtotal == 540)
         #expect(NutritionDayLayout.total(.energy, in: wrongDate)?.knownSubtotal == 78)
         #expect(NutritionDayLayout.total(.energy, in: unselected)?.knownSubtotal == 78)
-        #expect(NutritionDayLayout.total(.energy, in: nil)?.knownSubtotal == 0)
+        #expect(NutritionDayLayout.total(.energy, in: nil) == nil) // RFT-173 F-46
     }
 
     @Test func targetsUseCanonicalNutrientKeysAndSupportAnEmptyResponse() async throws {

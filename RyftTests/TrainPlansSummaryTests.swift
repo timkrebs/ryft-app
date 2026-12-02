@@ -82,7 +82,13 @@ struct TrainPlansSummaryTests {
         var local = MockTrain.completed
         local.strain = nil
         local.muscularTrimp = nil
-        let content = SessionSummaryContent(session: local, answered: false, pendingCompletion: true, locale: english)
+        // RFT-173 F-02: the volume is SCORING.md's from the logged sets and the session's body weight, so the summary
+        // needs the exercises (`LocalSession.read` hands it no PUT estimate: `TrainFixesTests.offlineHistoryVolume`).
+        local.volumeKg = nil
+        local.bodyweightKg = 80
+        let exercises = Dictionary(uniqueKeysWithValues: MockTrain.exercises.map { ($0.id, $0) })
+        let content = SessionSummaryContent(session: local, answered: false, pendingCompletion: true, locale: english,
+                                            exercise: { exercises[$0] })
         #expect(content.strainState == .pending)
         #expect(content.hero.strain == nil && content.hero.numeral == nil)
         #expect(content.hero.caption == "Strain · arrives once your workout is scored")

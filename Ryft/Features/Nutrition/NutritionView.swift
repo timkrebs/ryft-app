@@ -342,11 +342,11 @@ struct NutritionRouteRow<Destination: View>: View {
 
 enum NutritionDisplay {
     static func number(_ value: Double, digits: Int = 1, locale: Locale = .current) -> String {
-        value.formatted(.number.precision(.fractionLength(0...digits)).locale(locale))
+        value.formatted(.number.servedPrecision(.fractionLength(0...digits)).locale(locale))
     }
 
     static func editableQuantity(_ value: Double, locale: Locale) -> String {
-        value.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(locale))
+        value.formatted(.number.grouping(.never).servedPrecision(.fractionLength(0...6)).locale(locale))
     }
 
     static func amount(_ value: Double, unit: String, locale: Locale = .current) -> Text {

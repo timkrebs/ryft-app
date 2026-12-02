@@ -62,7 +62,7 @@ struct FitnessLoad: Equatable {
             high = part.optimalHigh
             ratio = part.ratio
             self.state = state
-            let number = FloatingPointFormatStyle<Double>.number.locale(locale).precision(.fractionLength(0...1))
+            let number = FloatingPointFormatStyle<Double>.number.locale(locale).servedPrecision(.fractionLength(0...1))
             display = part.acute7D.formatted(number)
             switch state {
             case .below: status = String(localized: "Below optimal", locale: locale, comment: "Training load below the optimal band.")
@@ -76,7 +76,7 @@ struct FitnessLoad: Equatable {
                 guide = nil
             }
             comparison = part.ratio.map {
-                let value = $0.formatted(number.precision(.fractionLength(2)))
+                let value = $0.formatted(number.served(digits: 2))
                 return String(localized: "\(value)× weekly average",
                               locale: locale, comment: "Training load as a multiple of the previous 28 days’ weekly average.")
             }
@@ -121,8 +121,8 @@ struct FitnessCardio: Equatable {
 
     /// The change rounded to the shown decimal first, so a change under 0.05 reads "0.0", never "+0.0" or "-0.0".
     static func signedChange(_ delta: Double, locale: Locale) -> String {
-        let rounded = (delta * 10).rounded() / 10
-        let style = FloatingPointFormatStyle<Double>.number.locale(locale).precision(.fractionLength(1))
+        let rounded = delta.servedRounded(toPlaces: 1)
+        let style = FloatingPointFormatStyle<Double>.number.locale(locale).served(digits: 1)
         return rounded == 0 ? (0.0).formatted(style) : rounded.formatted(style.sign(strategy: .always()))
     }
 
@@ -131,8 +131,6 @@ struct FitnessCardio: Equatable {
 
     init?(_ score: DailyScore, locale: Locale) {
         guard score.vo2max != nil || score.hrrBpm != nil else { return nil }
-        let number = FloatingPointFormatStyle<Double>.number.locale(locale)
-        let decimal = number.precision(.fractionLength(1))
         vo2max = score.vo2max.map { value in
             let change = score.vo2maxDelta7D.map { Self.signedChange($0, locale: locale) }
             let delta = change.map {
@@ -142,7 +140,7 @@ struct FitnessCardio: Equatable {
                 String(localized: "\($0) versus 7 days ago", locale: locale,
                        comment: "VoiceOver: the signed VO₂ max change from seven days earlier (\"+0.4 versus 7 days ago\").")
             }
-            return Tile(value: value.formatted(decimal),
+            return Tile(value: Fmt.decimal(value, locale: locale),
                         unit: String(localized: "ml/kg/min", locale: locale, comment: "VO₂ max unit, millilitres per kilogram per minute."),
                         delta: delta, spokenDelta: spoken,
                         explanation: String(localized: "Newest Apple Health estimate in the last 30 days.",
@@ -150,7 +148,7 @@ struct FitnessCardio: Equatable {
                         accessibilityLabel: String(localized: "VO₂ max", locale: locale, comment: "Cardio fitness tile for maximal oxygen uptake."))
         }
         hrr = score.hrrBpm.map {
-            Tile(value: $0.formatted(number.precision(.fractionLength(0))),
+            Tile(value: Fmt.integer($0, locale: locale),
                  unit: String(localized: "bpm", locale: locale, comment: "Heart-rate recovery unit, beats per minute."),
                  delta: nil,
                  explanation: String(localized: "Heart-rate drop in the minute after a workout, averaged over the day.",
@@ -177,7 +175,7 @@ struct FitnessMuscles: Equatable {
             case .recovering: state = String(localized: "Recovering", locale: locale, comment: "Middle muscle freshness state.")
             case .fatigued: state = String(localized: "Fatigued", locale: locale, comment: "Lowest muscle freshness state.")
             }
-            freshness = entry.freshness.formatted(.number.locale(locale))
+            freshness = entry.freshness.formatted(IntegerFormatStyle<Int>.number.locale(locale))
             accessibilityLabel = muscle.title
             let sets = String(localized: "\(entry.sets7D) sets", locale: locale, comment: "Number of completed sets that loaded a muscle.")
             accessibilityValue = String(localized: "\(state), freshness \(freshness) of 100, \(sets) in 7 days",
