@@ -26,9 +26,10 @@ struct RyftAgePresentation: Equatable {
     let updatedAt: Date
     var isStale = false
 
-    init?(_ answer: RyftAge, at updatedAt: Date, isStale: Bool = false) {
-        // A decodable answer with a number out of its contract range is a bad answer: nothing shows (Codex round 1, 3).
-        guard RyftAgeBounds.isValid(answer) else { return nil }
+    init?(_ served: RyftAge, at updatedAt: Date, isStale: Bool = false) {
+        // A headline number out of its contract range is a bad answer: nothing shows (Codex round 1, 3). A bad component,
+        // option or week costs only itself (RFT-142 follow-up).
+        guard let answer = RyftAgeBounds.sanitized(served) else { return nil }
         switch answer.status {
         case .ok, .preliminary:
             guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
@@ -73,7 +74,8 @@ struct RyftAgePresentation: Equatable {
 
 /// The ranges a `GET /v1/age` answer's rendered numbers must lie in (API.md → `GET /v1/age`: an age at least 18.0, a
 /// calendar age at least 19, `low <= age <= high`, a gain at least 0.1). Where the contract names no upper end, the bound
-/// is what a person or a week can hold. One rule at one place: `RyftAgePresentation` refuses an answer that breaks it.
+/// is what a person or a week can hold. One rule at one place: `RyftAgePresentation` refuses an answer whose headline
+/// breaks it, and leaves out a component, an option or a week that does (`sanitized`).
 enum RyftAgeBounds {
     static let age = 18.0...150.0
     static let calendarAge = 19...150
@@ -83,6 +85,7 @@ enum RyftAgeBounds {
     static let weeks = 0...53
 
     /// The value range of each input the app renders; an input it doesn't know is hidden, so only finite is asked.
+    /// VO₂ max is the measured reading; the expected value has its own range (`expectedVO2max`).
     static func values(_ input: RyftAgeInput) -> ClosedRange<Double> {
         switch input {
         case .restingHr: 20...250
@@ -94,18 +97,59 @@ enum RyftAgeBounds {
         }
     }
 
-    static func isValid(_ answer: RyftAge) -> Bool {
+    /// The expected VO₂ max the platform can send at a calendar age (RYFT_AGE.md §3, the FRIEND equation, unclamped):
+    /// `79.9 − 0.39·age − 13.7·female − 0.127·weight_lb`, over every profile `PATCH /v1/me` accepts (`sex` female or male,
+    /// `weight_kg` 25 to 350). The top is a man of 25 kg, the bottom a woman of 350 kg, so a valid value can lie below 5
+    /// and below 0 (a woman of 65 at 130 kg expects 4.5). One unit of slack on each side covers the server's rounding.
+    /// Without a calendar age, every age RYFT Age can hold (`calendarAge`).
+    static func expectedVO2max(calendarAge age: Int?) -> ClosedRange<Double> {
+        let lbPerKg = 2.2046226
+        func friend(age: Int, female: Double, kg: Double) -> Double {
+            79.9 - 0.39 * Double(age) - 13.7 * female - 0.127 * kg * lbPerKg
+        }
+        let youngest = age ?? calendarAge.lowerBound, oldest = age ?? calendarAge.upperBound
+        return (friend(age: oldest, female: 1, kg: 350) - 1)...(friend(age: youngest, female: 0, kg: 25) + 1)
+    }
+
+    /// The answer with every component, option and week that breaks its range left out; nil when the headline (age,
+    /// calendar age, delta, interval, trend, window, progress) does, which nothing can be shown without.
+    static func sanitized(_ answer: RyftAge) -> RyftAge? {
         if answer.status == .ok || answer.status == .preliminary {
             guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
-                  reading(age: age, calendarAge: calendarAge, delta: delta, interval: answer.interval) else { return false }
+                  reading(age: age, calendarAge: calendarAge, delta: delta, interval: answer.interval) else { return nil }
         }
-        if let trend = answer.trend, !years.contains(trend) { return false }
-        if let window = answer.window, !valid(window) { return false }
+        if let trend = answer.trend, !years.contains(trend) { return nil }
+        if let window = answer.window, !valid(window) { return nil }
         if let progress = answer.locked?.progress {
             guard weeks.contains(progress.validWeeks), (1...53).contains(progress.weeksForPreliminary),
-                  (progress.weeksForPreliminary...53).contains(progress.weeksForFull) else { return false }
+                  (progress.weeksForPreliminary...53).contains(progress.weeksForFull) else { return nil }
         }
-        return answer.components.allSatisfy(valid) && answer.options.allSatisfy(valid) && answer.history.allSatisfy(valid)
+        var kept = answer
+        // A component keeps its row and its years, so the rows still add up to the total and the confidence words stay
+        // true; only a value or expected value out of range goes. A row goes only when its years are impossible.
+        kept.components = answer.components.compactMap { shown($0, calendarAge: answer.chronologicalAge) }
+        kept.options = answer.options.filter(valid)
+        kept.history = answer.history.filter(valid)
+        return kept
+    }
+
+    /// The component with an out-of-range `value` or `expected` set to nil (the row then reads as no value); nil when its
+    /// `years` are out of range.
+    private static func shown(_ component: RyftAgeComponent, calendarAge: Int?) -> RyftAgeComponent? {
+        guard years.contains(component.years) else { return nil }
+        let range = values(component.input)
+        let expectedRange = component.input == .vo2max ? expectedVO2max(calendarAge: calendarAge) : range
+        let value = component.value.flatMap { range.contains($0) ? $0 : nil }
+        let expected = component.expected.flatMap { expectedRange.contains($0) ? $0 : nil }
+        guard value != component.value || expected != component.expected else { return component }
+        return RyftAgeComponent(input: component.input, value: value, unit: component.unit, years: component.years,
+                                state: component.state, quality: component.quality, source: component.source,
+                                needs: component.needs, expected: expected)
+    }
+
+    /// Every number of the answer lies in its range: nothing would be left out.
+    static func isValid(_ answer: RyftAge) -> Bool {
+        sanitized(answer) == answer
     }
 
     private static func reading(age: Double, calendarAge: Int, delta: Double, interval: RyftAgeInterval?) -> Bool {
@@ -120,12 +164,6 @@ enum RyftAgeBounds {
             && (0...window.days).contains(window.countedDays)
     }
 
-    private static func valid(_ component: RyftAgeComponent) -> Bool {
-        let range = values(component.input)
-        return years.contains(component.years) && (component.value.map(range.contains) ?? true)
-            && (component.expected.map(range.contains) ?? true)
-    }
-
     private static func valid(_ option: RyftAgeOption) -> Bool {
         let range = values(option.input)
         return range.contains(option.current) && range.contains(option.target) && gained.contains(option.yearsGained)
@@ -134,7 +172,9 @@ enum RyftAgeBounds {
 
     private static func valid(_ week: RyftAgeWeek) -> Bool {
         reading(age: week.age, calendarAge: week.chronologicalAge, delta: week.delta, interval: week.interval)
-            && weeks.contains(week.validWeeks) && week.components.allSatisfy(valid)
+            && weeks.contains(week.validWeeks)
+        // A week row shows its date and age only; its components (values and expected values included) go to the
+        // export as RYFT sent them, so a component never costs the week.
     }
 }
 

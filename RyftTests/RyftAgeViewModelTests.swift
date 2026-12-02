@@ -341,20 +341,13 @@ struct RyftAgeViewModelTests {
 
     // MARK: answers out of the contract's ranges (Codex round 1, finding 3)
 
-    @Test func anOkAnswerBelowTheCalendarMinimumOrWithAnAbsurdValueShowsNothing() async throws {
+    @Test func anOkAnswerBelowTheCalendarMinimumOrWithAnAbsurdHeadlineShowsNothing() async throws {
         var young = MockRyftAge.ok
         young.chronologicalAge = 17
-        var sleepy = MockRyftAge.ok
-        sleepy.components = sleepy.components.map { component in
-            guard component.input == .sleepDuration else { return component }
-            return RyftAgeComponent(input: component.input, value: 1e300, unit: component.unit, years: component.years,
-                                    state: component.state, quality: component.quality, source: component.source,
-                                    needs: component.needs)
-        }
         var nan = MockRyftAge.ok
         nan.age = .nan
 
-        for answer in [young, sleepy, nan] {
+        for answer in [young, nan] {
             #expect(RyftAgePresentation(answer, at: .now) == nil)
             var source = MockDataSource()
             source.ageAnswer = answer
@@ -372,6 +365,104 @@ struct RyftAgeViewModelTests {
         // The contract's own answers still show.
         #expect(RyftAgePresentation(MockRyftAge.ok, at: .now) != nil)
         #expect(RyftAgePresentation(MockRyftAge.preliminary, at: .now) != nil)
+    }
+
+    // MARK: one implausible value costs only itself (RFT-142 follow-up, Codex review of #171)
+
+    private static func replacing(_ input: RyftAgeInput, in components: [RyftAgeComponent], value: Double?,
+                                  expected: Double?) -> [RyftAgeComponent] {
+        components.map { c in
+            guard c.input == input else { return c }
+            return RyftAgeComponent(input: c.input, value: value, unit: c.unit, years: c.years, state: c.state,
+                                    quality: c.quality, source: c.source, needs: c.needs, expected: expected)
+        }
+    }
+
+    private static func week(_ week: RyftAgeWeek, components: [RyftAgeComponent]) -> RyftAgeWeek {
+        RyftAgeWeek(weekEnd: week.weekEnd, windowFrom: week.windowFrom, status: week.status, age: week.age,
+                    chronologicalAge: week.chronologicalAge, delta: week.delta, interval: week.interval,
+                    confidence: week.confidence, validWeeks: week.validWeeks, floorApplied: week.floorApplied,
+                    components: components, modelVersion: week.modelVersion, computedAt: week.computedAt)
+    }
+
+    /// A woman of 65 at 130 kg expects 79.9 − 0.39·65 − 13.7 − 0.127·286.6 = 4.45 ml/kg/min (RYFT_AGE.md §3).
+    @Test func aValidExpectedVO2maxBelowFiveShowsInTheResultAndInAHistoryWeek() async throws {
+        var answer = MockRyftAge.ok
+        answer.chronologicalAge = 65
+        answer.age = 65 + (answer.delta ?? 0)
+        if let interval = answer.interval, let age = answer.age {
+            answer.interval = RyftAgeInterval(low: age - (MockRyftAge.ok.age! - interval.low),
+                                              high: age + (interval.high - MockRyftAge.ok.age!), level: interval.level)
+        }
+        answer.components = Self.replacing(.vo2max, in: answer.components, value: 21, expected: 4.5)
+        let newest = try #require(answer.history.first)
+        let lowWeek = RyftAgeWeek(weekEnd: newest.weekEnd, windowFrom: newest.windowFrom, status: newest.status,
+                                  age: 65 + newest.delta, chronologicalAge: 65, delta: newest.delta, interval: nil,
+                                  confidence: newest.confidence, validWeeks: newest.validWeeks,
+                                  floorApplied: newest.floorApplied,
+                                  components: Self.replacing(.vo2max, in: newest.components, value: 21, expected: 4.5),
+                                  modelVersion: newest.modelVersion, computedAt: newest.computedAt)
+        answer.history[0] = lowWeek
+        #expect(RyftAgeBounds.expectedVO2max(calendarAge: 65).contains(4.45))
+        #expect(RyftAgeBounds.expectedVO2max(calendarAge: 106).lowerBound < -70, "a woman of 106 at 350 kg")
+        #expect(RyftAgeBounds.isValid(answer))
+
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        #expect(presentation.answer.components.first { $0.input == .vo2max }?.expected == 4.5)
+        #expect(presentation.history.first == lowWeek)
+
+        var source = MockDataSource()
+        source.ageAnswer = answer
+        let age = model(MockPlatformAPI(screens: source))
+        await age.load()
+        #expect(age.presentation?.answer == answer, "nothing left out, the screen shows")
+    }
+
+    /// An out-of-range value costs only that value: the row and its years stay, so the rows still add up to the total
+    /// and the confidence counts are the server's (code review and Codex review of the RFT-142 follow-up).
+    @Test func anImplausibleValueHidesOnlyItselfAndTheRowsStillAddUp() throws {
+        var answer = MockRyftAge.ok
+        // A measured reading the platform never sends, and a sleep value no night holds.
+        answer.components = Self.replacing(.vo2max, in: answer.components, value: 400, expected: 47.6)
+        answer.components = Self.replacing(.sleepDuration, in: answer.components, value: 1e300, expected: nil)
+        // An expected value no profile gives, in a week: the week row shows only its date and age, so it stays.
+        let newest = try #require(answer.history.first)
+        answer.history[0] = Self.week(newest, components: Self.replacing(.vo2max, in: newest.components, value: 40,
+                                                                          expected: 90))
+        #expect(!RyftAgeBounds.isValid(answer))
+
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        let shown = presentation.answer.components
+        #expect(presentation.answer.age == MockRyftAge.ok.age, "the headline stays")
+        #expect(shown.map(\.input) == RyftAgeInput.all, "every row stays")
+        #expect(shown.map(\.years) == MockRyftAge.ok.components.map(\.years), "the rows still add up to the delta")
+        let vo2 = try #require(shown.first { $0.input == .vo2max })
+        #expect(vo2.value == nil && vo2.expected == 47.6)
+        #expect(shown.first { $0.input == .sleepDuration }?.value == nil)
+        #expect(RyftAgeCopy.confidenceCounts(shown) == RyftAgeCopy.confidenceCounts(MockRyftAge.ok.components))
+        #expect(presentation.history.first == answer.history[0])
+        // Refreshing with the same data shows the same thing.
+        #expect(RyftAgePresentation(answer, at: .now)?.answer == presentation.answer)
+    }
+
+    @Test func aWeekWithAnImpossibleAgeOrARowWithImpossibleYearsGoesAlone() throws {
+        var answer = MockRyftAge.ok
+        let newest = try #require(answer.history.first)
+        answer.history[0] = RyftAgeWeek(weekEnd: newest.weekEnd, windowFrom: newest.windowFrom, status: newest.status,
+                                        age: .nan, chronologicalAge: newest.chronologicalAge, delta: newest.delta,
+                                        interval: newest.interval, confidence: newest.confidence,
+                                        validWeeks: newest.validWeeks, floorApplied: newest.floorApplied,
+                                        components: newest.components, modelVersion: newest.modelVersion,
+                                        computedAt: newest.computedAt)
+        answer.components = answer.components.map { c in
+            guard c.input == .sleepRegularity else { return c }
+            return RyftAgeComponent(input: c.input, value: c.value, unit: c.unit, years: 1e9, state: c.state,
+                                    quality: c.quality, source: c.source, needs: c.needs, expected: c.expected)
+        }
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        #expect(!presentation.answer.components.contains { $0.input == .sleepRegularity })
+        #expect(presentation.answer.history.count == MockRyftAge.ok.history.count - 1)
+        #expect(!presentation.history.contains { $0.weekEnd == newest.weekEnd })
     }
 
     // MARK: the flag

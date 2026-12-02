@@ -531,6 +531,13 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var vo2maxDelta7D: Double? = nil
     var hrrBpm: Double? = nil
     var activeMin: Int? = nil
+    /// D334, D336: whole minutes at 40–59 % of the heart-rate reserve counted once, from 60 % twice (0 to 2,880; 3,000 on a
+    /// 25-hour day). RYFT Age's per-day basis, stored only under a consent that names RYFT Age, for an adult's day. `nil`,
+    /// never `0`, when unknown (no such consent, an older model, a day not scored yet, a withdrawal since).
+    var heartZoneMinutes: Int? = nil
+    /// D334, D336: minutes with a heart rate outside the day's main night (0 to 1,440; 1,500 on a 25-hour day); the same
+    /// `nil` rule as `heartZoneMinutes`.
+    var hrMinutesAwake: Int? = nil
 
     var id: String { day }
     var date: Date { DayFormat.date(from: day) ?? .now }
@@ -602,6 +609,11 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
     }
 
+    /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
+    /// two from the platform's rows (D336), so this iPhone never stores them (Codex review of the RFT-142 follow-up).
+    /// The export writes them itself (`DataExport.Day`).
+    private enum HeartZoneKeys: String, CodingKey { case heartZoneMinutes, hrMinutesAwake }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         day = try c.decode(String.self, forKey: .day)
@@ -645,6 +657,10 @@ struct DailyScore: Codable, Identifiable, Hashable {
         vo2maxDelta7D = (try? c.decodeIfPresent(Double.self, forKey: .vo2maxDelta7D)) ?? nil
         hrrBpm = (try? c.decodeIfPresent(Double.self, forKey: .hrrBpm)) ?? nil
         activeMin = (try? c.decodeLenientInt(.activeMin)) ?? nil
+        // D334, D336: the same leniency; a wrong value costs the field, never the day.
+        let zones = try decoder.container(keyedBy: HeartZoneKeys.self)
+        heartZoneMinutes = (try? zones.decodeLenientInt(.heartZoneMinutes)) ?? nil
+        hrMinutesAwake = (try? zones.decodeLenientInt(.hrMinutesAwake)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
