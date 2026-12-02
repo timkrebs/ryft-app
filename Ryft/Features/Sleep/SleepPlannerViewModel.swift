@@ -1023,7 +1023,7 @@ final class BedtimePlanner {
         func current() -> Bool { gen == generation && owner == self.owner }
         let want = isEnabled && state.hasDataSource && schedule?.alarmOn == true
             ? schedule.map { Self.alarmPlan($0, now: now, account: calendar, phone: phoneCalendar) } : nil
-        if alarmsKnown, alarmsSet == want { return }
+        if alarmsKnown, alarmsSet == want || Self.keepsRinging(alarmsSet, for: want, now: now) { return }
         alarmsKnown = true
         alarmsSet = want
         guard let want else { return await alarms.cancelAll() }
@@ -1075,6 +1075,19 @@ final class BedtimePlanner {
             after = next
         }
         return .once(wakes)
+    }
+
+    /// A wake set as an instant rang less than this long ago: it may still be ringing or snoozing.
+    static let alarmRingGrace: TimeInterval = 60 * 60
+
+    /// Instants set (`set`) stay while one of them rang within `alarmRingGrace` and the rest are still the ones wanted:
+    /// setting them again takes every RYFT alarm away first, the ringing or snoozing one too (a sync just after the
+    /// wake). A later pass adds the week's next wake. Any other change (the schedule, a zone) sets them at once. Pure.
+    static func keepsRinging(_ set: WakeAlarmPlan?, for want: WakeAlarmPlan?, now: Date) -> Bool {
+        guard case .once(let old)? = set, case .once(let new)? = want,
+              old.contains(where: { $0 <= now && now.timeIntervalSince($0) < alarmRingGrace }) else { return false }
+        let ahead = old.filter { $0 > now }
+        return Array(new.prefix(ahead.count)) == ahead
     }
 
     // MARK: planned vs actual

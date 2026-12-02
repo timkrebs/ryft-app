@@ -216,8 +216,18 @@ struct SleepFixesTests {
         let wanted = try (2...8).map { try date(String(format: "2026-12-%02d", $0), 7, calendar: berlin) }
         #expect(rings(alarms, after: now, phone: phone) == wanted)
 
-        // The first wake passed: the next pass sets the week from now (Thursday to Wednesday).
-        clock.advance(by: .seconds(86_400))
+        // Before the next wake a pass sets nothing again.
+        let set = alarms.schedulings
+        await bedtime.refresh()
+        #expect(alarms.schedulings == set)
+
+        // 07:02 Berlin, the alarm ringing or snoozed, and a sync's pass: it isn't taken away (review of this round).
+        clock.advance(by: .seconds(14 * 3_600 + 120))
+        await bedtime.refresh()
+        #expect(alarms.schedulings == set && alarms.plan == .once(wanted))
+
+        // That evening the next pass sets the week from now (Thursday to Wednesday).
+        clock.advance(by: .seconds(10 * 3_600))
         await bedtime.refresh()
         #expect(rings(alarms, after: clock.now(), phone: phone) == Array(wanted.dropFirst()) + [wanted[6] + 86_400])
 
@@ -232,9 +242,12 @@ struct SleepFixesTests {
         // Below iOS 26 the instants become one-off notifications carrying their zone, on the wake ids.
         let requests = SystemWakeAlarms.requests(.once(wanted), account: "acct")
         #expect(requests.map(\.identifier) == BedtimePlanner.wakeIDs)
-        let fire = try #require((requests.first?.trigger as? UNCalendarNotificationTrigger)?.dateComponents)
-        #expect(fire.calendar?.date(from: fire) == wanted[0])
         #expect(requests.allSatisfy { ($0.trigger as? UNCalendarNotificationTrigger)?.repeats == false })
+        // iOS's own reading of the trigger, whatever the simulator's zone: a summer 07:00 Berlin still to come.
+        let summer = try date("2030-06-03", 7, calendar: berlin)
+        let trigger = try #require(SystemWakeAlarms.requests(.once([summer]), account: "acct").first?.trigger
+                                   as? UNCalendarNotificationTrigger)
+        #expect(trigger.nextTriggerDate() == summer)
     }
 
     /// Review 3: sleep 00:00–08:00, awake 08:00–09:15, sleep 09:15–10:30. The recorded awake interval keeps it one
