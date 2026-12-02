@@ -215,6 +215,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         set { lock.withLock { lostCheckinAnswer = newValue } }
     }
     private var lostCheckinAnswer: Error?
+    /// The next `DELETE /v1/recovery/checkins/{day}` erases, then answers with this error: a response lost on the way.
+    var losesNextRecoveryDeleteAnswer: Error? {
+        get { lock.withLock { lostDeleteAnswer } }
+        set { lock.withLock { lostDeleteAnswer = newValue } }
+    }
+    private var lostDeleteAnswer: Error?
     /// Sets an answer as another device would (tests).
     func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
     #endif
@@ -897,6 +903,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         lock.withLock { checkins[date] = nil }
+        #if DEBUG
+        if let lost = lock.withLock({ () -> Error? in defer { lostDeleteAnswer = nil }; return lostDeleteAnswer }) { throw lost }
+        #endif
     }
 
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout {
