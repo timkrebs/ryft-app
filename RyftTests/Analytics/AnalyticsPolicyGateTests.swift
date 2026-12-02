@@ -2,14 +2,17 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// The privacy-version gate (platform D322): the sync events, the Quick log action and the check-in go only while the account's current
-/// consent and the policy in force are a version that names them (privacy 2026-11-28 §7), on top of the flag, the config
-/// and the opt-in. Anything older or unknown drops them before the sink; every other event is untouched.
+/// The privacy-version gate (platform D322): the sync events, the Quick log action and the check-in go only while the
+/// account's current consent and the policy in force are versions that name that event (privacy 2026-11-28 §7 names all
+/// four, 2026-12-01 §7 all but the check-in), on top of the flag, the config and the opt-in. A version that doesn't name
+/// it, or an unknown one, drops it before the sink; every other event is untouched.
 @Suite("Analytics: the privacy-version gate")
 @MainActor
 struct AnalyticsPolicyGateTests {
     nonisolated private static let named = PolicySwitch.naming
     nonisolated private static let older = "2026-11-26"
+    /// The privacy version in force since 2026-12-01.
+    nonisolated private static let current = "2026-12-01"
 
     /// One of each policy-named event.
     private let gated: [AnalyticsEvent] = [
@@ -25,7 +28,47 @@ struct AnalyticsPolicyGateTests {
     @Test func thePolicyNamedEventsAreTheSyncQuickLogAndCheckinEvents() {
         #expect(AnalyticsCatalog.policyNamedEvents == Set(gated.map(\.name)))
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
-        #expect(AnalyticsCatalog.namingPolicyVersions == [Self.named])
+    }
+
+    /// Privacy 2026-12-01 §7 names the sync events and the Quick log action again, but not the morning check-in.
+    @Test func eachEventHasItsOwnNamingVersions() {
+        #expect(AnalyticsCatalog.namingPolicyVersions == [
+            "sync_triggered": [Self.named, Self.current],
+            "sync_completed": [Self.named, Self.current],
+            "quick_log_action": [Self.named, Self.current],
+            "recovery_checkin": [Self.named],
+        ])
+    }
+
+    /// The events 2026-12-01 names.
+    private var namedByCurrent: [AnalyticsEvent] { gated.filter { $0.name != "recovery_checkin" } }
+
+    @Test(arguments: [
+        Analytics.PolicyStanding(consented: current, inForce: current),
+        Analytics.PolicyStanding(consented: named, inForce: current),   // consented to 2026-11-28, 2026-12-01 in force
+        Analytics.PolicyStanding(consented: current, inForce: named),
+    ])
+    func underTwentySixTwelveOneTheSyncAndQuickLogGoButNotTheCheckin(standing: Analytics.PolicyStanding) {
+        let rig = AnalyticsRig()
+        rig.policy.standing = standing
+        rig.optIn()
+        for event in gated { rig.analytics.track(event) }
+        rig.analytics.track(ungated)
+        #expect(rig.sink.captures.map(\.name) == namedByCurrent.map(\.name) + [ungated.name])
+        #expect(rig.refusals.isEmpty)
+        #expect(rig.analytics.running != nil)
+    }
+
+    @Test func theCheckinGoesOnlyUnderTwentySixElevenTwentyEight() {
+        let checkin = "recovery_checkin"
+        #expect(Analytics.policyCovers(checkin, .init(consented: Self.named, inForce: Self.named)))
+        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.current, inForce: Self.current)))
+        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.named, inForce: Self.current)))
+        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.current, inForce: Self.named)))
+        for name in ["sync_triggered", "sync_completed", "quick_log_action"] {
+            #expect(Analytics.policyCovers(name, .init(consented: Self.current, inForce: Self.current)), "\(name)")
+            #expect(Analytics.policyCovers(name, .init(consented: Self.named, inForce: Self.named)), "\(name)")
+        }
     }
 
     @Test func aConsentToTheNamingVersionSendsThem() {
@@ -44,7 +87,8 @@ struct AnalyticsPolicyGateTests {
         Analytics.PolicyStanding(consented: nil, inForce: named),     // no consent, or withdrawn on this phone
         Analytics.PolicyStanding(consented: named, inForce: nil),     // no config heard yet
         Analytics.PolicyStanding.unknown,
-        Analytics.PolicyStanding(consented: "2026-12-01", inForce: "2026-12-01"),  // a later text: exact match only
+        Analytics.PolicyStanding(consented: "2026-12-15", inForce: "2026-12-15"),  // a later text: exact match only
+        Analytics.PolicyStanding(consented: older, inForce: current),
         Analytics.PolicyStanding(consented: " 2026-11-28", inForce: named),
     ])
     func anythingElseDropsThemBeforeTheSinkButKeepsTheRest(standing: Analytics.PolicyStanding) {

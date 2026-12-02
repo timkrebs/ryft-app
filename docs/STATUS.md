@@ -1,4 +1,20 @@
-# Status — 2026-12-01
+# Status — 2026-12-02
+
+## 2026-12-02 · Analytics: the fence let no batch through
+
+**Done**
+- Cause, proved by a test that fails on `main`: posthog-ios 3.98.2 builds the batch URL with `URLComponents` and an
+  empty `queryItems` list, so it sends `https://eu.i.posthog.com/batch?`. `PostHogFence.blocks` wanted `query == nil`
+  and cancelled every batch, the lifecycle events included. Debug logging is off, so no log said so. Fix: an empty query
+  counts as none, and any query with something in it is still blocked. `PostHogFenceTests` builds the URL as the SDK
+  does. It also runs the real SDK end to end, with a recorder right behind the fence, so nothing reaches the network.
+- Ruled out: the `.required` read-back (the test passes against the real 3.98.2 config), `beforeSend` and the
+  catalogue (an existing test queues `screen_viewed` through the real SDK), the start trigger (`setOptIn` starts the
+  sink in the same launch), and the flush (the SDK's queue timer doesn't need swizzling).
+- The privacy-version gate is now per event (`AnalyticsCatalog.namingPolicyVersions`). The sync events and Quick log
+  are covered by 2026-11-28 and 2026-12-01; `recovery_checkin` only by 2026-11-28.
+
+**Open (user):** a device run to see events arrive in PostHog (the PR has the steps). Verified only in the simulator so far.
 
 ## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
 

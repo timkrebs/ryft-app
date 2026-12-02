@@ -123,12 +123,11 @@ final class Analytics {
     }
 
     /// The privacy-version gate (platform D322, the same exact match as the server's): an event in
-    /// `AnalyticsCatalog.policyNamedEvents` goes only while both the account's current consent and the policy in force
-    /// are versions that name it (`namingPolicyVersions`). An older consent, an older text in force, or either unknown
-    /// drops it. Every other event passes.
+    /// `AnalyticsCatalog.namingPolicyVersions` goes only while both the account's current consent and the policy in force
+    /// are versions that name that event. A version that doesn't name it (older or newer), or either unknown, drops it.
+    /// Every other event passes.
     nonisolated static func policyCovers(_ name: String, _ standing: PolicyStanding) -> Bool {
-        guard AnalyticsCatalog.policyNamedEvents.contains(name) else { return true }
-        let named = AnalyticsCatalog.namingPolicyVersions
+        guard let named = AnalyticsCatalog.namingPolicyVersions[name] else { return true }
         guard let consented = standing.consented, named.contains(consented),
               let inForce = standing.inForce, named.contains(inForce) else { return false }
         return true

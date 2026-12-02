@@ -50,15 +50,21 @@ enum AnalyticsCatalog {
         ],
     ]
 
-    /// Events only a privacy version that names them covers (privacy 2026-11-28 §7; platform D315, D322): the sync events
-    /// (#137), the Quick log action (#155) and the morning check-in (#153). Every other event is named by every version
-    /// in force.
-    static let policyNamedEvents: Set<String> = ["sync_triggered", "sync_completed", "quick_log_action", "recovery_checkin"]
+    /// Events only a privacy version that names them covers (platform D315, D322), each with the exact versions that
+    /// name it: the sync events (#137) and the Quick log action (#155) are named by privacy 2026-11-28 §7 and 2026-12-01
+    /// §7; the morning check-in (#153) only by 2026-11-28, as 2026-12-01 dropped it. An exact list per event, like the
+    /// platform's `profileBodyPolicyVersions` (a minimum version would also cover a later text that drops one). A later
+    /// policy that names an event appends itself to that event in its app PR; until then the event stops, the safe side.
+    /// Every event not listed is named by every version in force.
+    static let namingPolicyVersions: [String: Set<String>] = [
+        "sync_triggered": ["2026-11-28", "2026-12-01"],
+        "sync_completed": ["2026-11-28", "2026-12-01"],
+        "quick_log_action": ["2026-11-28", "2026-12-01"],
+        "recovery_checkin": ["2026-11-28"],
+    ]
 
-    /// The privacy versions that name `policyNamedEvents`: an exact list, like the platform's `profileBodyPolicyVersions`
-    /// (a minimum version would also cover a later text that drops them). A later policy that still names them appends
-    /// itself here in its app PR; until then they stop, which is the safe side.
-    static let namingPolicyVersions: Set<String> = ["2026-11-28"]
+    /// The events `namingPolicyVersions` gates.
+    static var policyNamedEvents: Set<String> { Set(namingPolicyVersions.keys) }
 
     /// Every event name of ours.
     static var eventNames: Set<String> { Set(events.keys) }

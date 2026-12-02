@@ -25,12 +25,14 @@ final class PostHogFence: URLProtocol {
     nonisolated static let allowedPaths: Set<String> = ["/batch", "/batch/"]
 
     /// True unless the fence is open and the request is `https://eu.i.posthog.com/batch` exactly (no port, user or
-    /// query).
+    /// query). An empty query counts as none: 3.98.2's `PostHogApi.getEndpointURL` sets `queryItems` to its empty
+    /// variadic list, which writes a bare `?`, so the batch it sends is `…/batch?`. An empty query carries nothing; one
+    /// with anything in it is still blocked.
     nonisolated static func blocks(_ request: URLRequest) -> Bool {
         guard isOpen, let url = request.url,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == "https", parts.host?.lowercased() == AnalyticsDestination.allowedHost,
-              parts.port == nil, parts.user == nil, parts.password == nil, parts.query == nil,
+              parts.port == nil, parts.user == nil, parts.password == nil, parts.percentEncodedQuery?.isEmpty ?? true,
               allowedPaths.contains(parts.path)
         else { return true }
         return false

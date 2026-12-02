@@ -1,11 +1,13 @@
 #if canImport(PostHog)
 import Foundation
+import os
 import PostHog
 import Testing
 @testable import Ryft
 
-// A1 to A4 of docs/work/2026-11-22-analytics-sdk/plan.md. Nothing here starts the SDK (`PostHogSDK.with`/`setup`), so
-// nothing touches the network: the configuration and the sanitiser are pure, and the files are a temporary directory's.
+// A1 to A4 of docs/work/2026-11-22-analytics-sdk/plan.md. The configuration and the sanitiser are pure, and the files are
+// a temporary directory's. The two tests that set the real SDK up never reach the network: one closes the fence before
+// anything is sent, the other answers the batch from `BatchRecorder`, right behind the fence.
 
 // MARK: - A1, A2: what the configuration and the sanitiser allow
 
@@ -243,9 +245,36 @@ struct PostHogConfigurationTests {
 
 // MARK: - A3, A4: the fence and the files
 
+/// Stands behind `PostHogFence` in the end-to-end test: claims whatever the fence let through, records its path and
+/// answers `200 {}`, so nothing reaches the network.
+private final class BatchRecorder: URLProtocol {
+    private static let seen = OSAllocatedUnfairLock<[String]>(initialState: [])
+
+    nonisolated static var paths: [String] { seen.withLock { $0 } }
+    nonisolated static func reset() { seen.withLock { $0 = [] } }
+
+    override nonisolated class func canInit(with request: URLRequest) -> Bool { true }
+    override nonisolated class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override nonisolated func startLoading() {
+        guard let url = request.url,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                             headerFields: ["Content-Type": "application/json"]) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        Self.seen.withLock { $0.append(url.path) }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override nonisolated func stopLoading() {}
+}
+
 /// Everything that reads or writes `PostHogFence`'s one process-wide switch, or calls `stop()` (which closes it), runs
-/// here, one test at a time, and leaves it closed. Never a request to the real host: with the fence open only a
-/// request the fence blocks is made.
+/// here, one test at a time, and leaves it closed. Never a request to the real host: with the fence open, a request
+/// is either one the fence blocks or one `BatchRecorder` answers.
 @Suite("PostHog adapter: the fence and the files", .serialized)
 @MainActor
 struct PostHogFenceTests {
@@ -263,7 +292,8 @@ struct PostHogFenceTests {
     }
 
     /// Only the event batch may leave, and only while open.
-    @Test(arguments: ["https://eu.i.posthog.com/batch", "https://eu.i.posthog.com/batch/", "https://EU.i.posthog.com/batch/"])
+    @Test(arguments: ["https://eu.i.posthog.com/batch", "https://eu.i.posthog.com/batch/", "https://EU.i.posthog.com/batch/",
+                      "https://eu.i.posthog.com/batch?", "https://eu.i.posthog.com/batch/?"])
     func fenceAllowsTheBatchOnTheAllowedHostOnlyWhenOpen(_ url: String) throws {
         let batch = try request(url)
         #expect(PostHogFence.blocks(batch), "closed: \(url)")
@@ -310,6 +340,9 @@ struct PostHogFenceTests {
         "https://eu.i.posthog.com/batch/extra",
         "https://eu.i.posthog.com/batch?x=1",
         "https://eu.i.posthog.com/batch/?x=1",
+        "https://eu.i.posthog.com/batch?=",
+        "https://eu.i.posthog.com/batch?&",
+        "https://eu.i.posthog.com/flags?",
         "https://eu.i.posthog.com:8443/batch",
         "https://eu.i.posthog.com:443/batch",
     ])
@@ -326,6 +359,61 @@ struct PostHogFenceTests {
         defer { PostHogFence.open(false) }
         // Not claimed, so the system's HTTP loader takes it. Nothing is sent here: only `canInit` is asked.
         #expect(!PostHogFence.canInit(with: try request("https://eu.i.posthog.com/batch/")))
+    }
+
+    /// The batch URL as posthog-ios 3.98.2 builds it (`PostHogApi.getEndpointURL`): `URLComponents` of the host, the
+    /// path, and `queryItems` set to its empty variadic list. An empty list still writes a `?`, so the URL that leaves is
+    /// `…/batch?`, with an empty (not a missing) query. A fence that wanted no query at all blocked every batch.
+    @Test func theBatchURLTheSDKBuildsPassesTheOpenFence() throws {
+        let host = try #require(URL(string: "https://eu.i.posthog.com"))
+        var parts = try #require(URLComponents(url: host, resolvingAgainstBaseURL: true))
+        parts.path = "/batch"
+        parts.queryItems = []
+        let url = try #require(parts.url)
+        #expect(url.absoluteString == "https://eu.i.posthog.com/batch?")
+
+        #expect(PostHogFence.blocks(URLRequest(url: url)), "closed")
+        PostHogFence.open(true)
+        defer { PostHogFence.open(false) }
+        #expect(!PostHogFence.blocks(URLRequest(url: url)), "open")
+    }
+
+    /// The whole way out, with the real SDK: the configuration `PostHogSink` builds, set up, one of our events, a flush.
+    /// `BatchRecorder` sits right behind the fence, so what the fence lets through is answered there with a 200 and
+    /// never reaches the network; what the fence blocks (the remote config) fails as it would on a phone. Needs a Mac
+    /// that is online: offline, the SDK's reachability check pauses its queue and `flush()` sends nothing.
+    @Test func aCapturedEventLeavesThroughTheFenceAsOneBatch() async throws {
+        let destination = try #require(AnalyticsDestination(AnalyticsFixture.config))
+        let project = PostHogSink.defaultRoot.appending(path: AnalyticsFixture.key, directoryHint: .isDirectory)
+        let files = FileManager.default
+        try? files.removeItem(at: project)
+
+        let config = PostHogSink.configuration(for: destination)
+        let session = try #require(config.urlSessionConfiguration)
+        var classes = session.protocolClasses ?? []
+        #expect(classes.first.map(ObjectIdentifier.init) == ObjectIdentifier(PostHogFence.self))
+        classes.insert(BatchRecorder.self, at: 1)
+        session.protocolClasses = classes
+        BatchRecorder.reset()
+
+        PostHogFence.open(true)
+        let sdk = PostHogSDK.with(config)
+        defer {
+            PostHogFence.open(false)
+            sdk.close()
+            try? files.removeItem(at: project)
+        }
+
+        let screen = try #require(AnalyticsScreen.allCases.first).rawValue
+        sdk.capture("screen_viewed", properties: ["screen": screen])
+        sdk.flush()
+
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !BatchRecorder.paths.contains("/batch"), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        #expect(BatchRecorder.paths.contains("/batch"), "the fence let no batch through: \(BatchRecorder.paths)")
+        #expect(BatchRecorder.paths.allSatisfy { $0 == "/batch" }, "only the batch passes: \(BatchRecorder.paths)")
     }
 
     @Test func aBlockedRequestFailsAtOnceAndNeverLeaves() async throws {
