@@ -45,7 +45,8 @@ struct SessionSummaryContent: Equatable {
     ///   - session: the platform's answer, else the local document.
     ///   - answered: `…/complete` answered (the session's scores are the platform's).
     ///   - pendingCompletion: the local session waits for `…/complete` (offline).
-    init(session: TrainSession?, answered: Bool, pendingCompletion: Bool, locale: Locale = .autoupdatingCurrent) {
+    init(session: TrainSession?, answered: Bool, pendingCompletion: Bool, locale: Locale = .autoupdatingCurrent,
+         bodyweightKg: Double? = nil, exercise: (UUID) -> Exercise? = { _ in nil }) {
         let title = session?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? String(localized: "Workout") : title
         let date = session.map { $0.endedAt ?? $0.startedAt }
@@ -63,7 +64,7 @@ struct SessionSummaryContent: Equatable {
         let strain = session?.strain
         strainState = strain != nil ? .scored : .pending
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: Self.missingCaption(strainState), locale: locale)
-        tiles = Self.tiles(session, locale: locale)
+        tiles = Self.tiles(session, locale: locale, bodyweightKg: bodyweightKg, exercise: exercise)
         showsWillSync = !answered && pendingCompletion
     }
 
@@ -78,9 +79,9 @@ struct SessionSummaryContent: Equatable {
         }
     }
 
-    /// Duration, Volume, Muscular load, Sets (strain is the hero). Without the platform's answer the volume is the logged
-    /// sets' and the load "–".
-    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent) -> [WorkoutStat] {
+    /// Duration, Volume, Muscular load, Sets (strain is the hero).
+    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent, bodyweightKg: Double? = nil,
+                      exercise: (UUID) -> Exercise? = { _ in nil }) -> [WorkoutStat] {
         let sets = session?.exercises.flatMap(\.sets) ?? []
         var duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: Fmt.placeholder)
         if let session, let end = session.endedAt {
@@ -89,7 +90,7 @@ struct SessionSummaryContent: Equatable {
             duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: shown.value, unit: shown.unit,
                                    spoken: Fmt.spokenDuration(minutes: minutes, locale: locale))
         }
-        let volume = volumeParts(session.map { $0.volumeKg ?? Volume.of(sets) }, locale: locale)
+        let volume = volumeParts(session.flatMap { Volume.of($0, bodyweightKg: bodyweightKg, exercise: exercise) }, locale: locale)
         let completed = sets.filter { $0.completedAt != nil }.count
         return [
             duration,
@@ -105,7 +106,7 @@ struct SessionSummaryContent: Equatable {
     static func volumeParts(_ kg: Double?, locale: Locale = .autoupdatingCurrent) -> (value: String, unit: String?, spoken: String?) {
         guard let kg else { return (Fmt.placeholder, nil, nil) }
         if kg >= 10_000 {
-            let tonnes = (kg / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale))
+            let tonnes = (kg / 1000).formatted(.number.served(digits: 1).locale(locale))
             return (tonnes,
                     String(localized: "summary.volume.tonnes", defaultValue: "t",
                            comment: "Workout summary, the Volume tile: the unit after a volume of 10 tonnes or more (\"12.4 t\")."),
@@ -113,9 +114,9 @@ struct SessionSummaryContent: Equatable {
                            comment: "VoiceOver, the workout summary's Volume tile from 10 tonnes: \"12.4 tonnes\"."))
         }
         let spoken = Measurement(value: kg, unit: UnitMass.kilograms)
-            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
+            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.served(digits: 0))
                 .locale(locale))
-        return (kg.formatted(.number.precision(.fractionLength(0)).locale(locale)), String(localized: "kg"), spoken)
+        return (kg.formatted(.number.served(digits: 0).locale(locale)), String(localized: "kg"), spoken)
     }
 }
 
@@ -161,7 +162,8 @@ struct SessionSummarySheet: View {
 
     var body: some View {
         let content = SessionSummaryContent(session: completed ?? session?.wire, answered: completed != nil,
-                                            pendingCompletion: session?.pendingCompletion == true, locale: locale)
+                                            pendingCompletion: session?.pendingCompletion == true, locale: locale,
+                                            bodyweightKg: state.user?.weightKg, exercise: library.exercise(id:))
         let prs = completed?.prs ?? session?.prs ?? []
         ScrollView {
             VStack(spacing: 0) {

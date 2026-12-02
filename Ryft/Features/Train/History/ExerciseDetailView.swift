@@ -39,7 +39,7 @@ enum E1RMChange {
     enum Direction: Equatable { case up, down, steady }
 
     /// To the tenth of a kilogram, as the chart's points are.
-    static func rounded(_ kg: Double) -> Double { (kg * 10).rounded() / 10 }
+    static func rounded(_ kg: Double) -> Double { E1RM.rounded(kg) }
 
     static func direction(_ kg: Double) -> Direction {
         let r = rounded(kg)
@@ -79,7 +79,7 @@ enum E1RMChange {
 
     /// "93.3", "100": the hero's and the chart card's number, without its unit.
     static func number(_ kg: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        kg.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        kg.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 }
 

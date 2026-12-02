@@ -866,12 +866,13 @@ struct RawHealthTests {
         #expect(RawNight.from([]) == nil)
     }
 
-    @Test func theNightWindowStartsTheEveningBefore() {
-        let cal = Calendar.current
-        let morning = cal.date(bySettingHour: 7, minute: 0, second: 0, of: t)!
-        let window = RawNight.window(before: morning)
-        #expect(cal.component(.hour, from: window) == 18)
-        #expect(morning.timeIntervalSince(window) == 13 * 3_600)
+    @Test func theNightWindowStartsTheEveningBefore() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        let morning = try #require(cal.date(bySettingHour: 7, minute: 0, second: 0, of: t))
+        let window = RawNight.window(before: morning, calendar: cal)
+        #expect(cal.component(.hour, from: window) == 20) // RFT-173 F-07
+        #expect(morning.timeIntervalSince(window) == 11 * 3_600) // RFT-173 F-07
     }
 
     @Test func anAppIsToldApartFromAnAppleDevice() {

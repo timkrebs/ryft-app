@@ -27,7 +27,7 @@ enum ReminderKind: String, CaseIterable, Sendable {
 }
 
 /// One request as RYFT wants it on iOS: pure and Equatable, so the scheduler's ledger compares these and tests assert them.
-/// `fire` is a floating local time (year…minute, no time zone): a one-shot calendar trigger at that wall-clock minute.
+/// `fire` carries a wall-clock minute. A bedtime reminder also carries the planning clock's time zone.
 struct LocalReminder: Equatable, Sendable {
     let id: String
     let kind: ReminderKind
@@ -46,7 +46,12 @@ struct LocalReminder: Equatable, Sendable {
          route: String?, day: String, account: String) {
         self.id = id
         self.kind = kind
-        self.fire = Self.wallClock(fire)
+        var clock = Self.wallClock(fire)
+        if kind == .bedtime {
+            clock.calendar = fire.calendar
+            clock.timeZone = fire.timeZone
+        }
+        self.fire = clock
         self.title = title
         self.body = body
         self.category = category
@@ -95,10 +100,12 @@ struct LocalReminder: Equatable, Sendable {
                                      trigger: UNCalendarNotificationTrigger(dateMatching: fire, repeats: false))
     }
 
-    /// When it fires in `calendar`'s time zone (nil for a request read back without a full date).
+    /// When it fires, using `calendar` for a floating time.
     func fireDate(in calendar: Calendar) -> Date? {
         guard fire.year != nil, fire.month != nil, fire.day != nil, fire.hour != nil, fire.minute != nil else { return nil }
-        return calendar.date(from: fire)
+        var clock = fire.calendar ?? calendar
+        if let zone = fire.timeZone { clock.timeZone = zone }
+        return clock.date(from: fire)
     }
 
     /// Year, month, day, hour and minute only: what iOS hands back compares equal to what was asked for.

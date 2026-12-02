@@ -59,6 +59,11 @@ enum MockTrain {
     static let pushUp = ex(27, "push-up", "Push-up", "Liegestütz", .bodyweight, [.chest], [.triceps, .frontDelts], equipment: ["mat"], load: .bodyweight, bw: 0.64)
     static let cableFly = ex(28, "cable-fly", "Cable fly", "Kabelzug-Fliegende", .cable, [.chest])
 
+    static func fixtureVolume(_ sets: [SessionSet]) -> Double {
+        sets.filter { !$0.isWarmup && $0.completedAt != nil }
+            .reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
+    }
+
     static let exercises: [Exercise] = [
         squat, bench, deadlift, ohp, row, pullUp, dip, inclineDB, dbRow, lateral, curl, pushdown, facePull, pulldown,
         legPress, rdl, splitSquat, legCurl, calfRaise, frontSquat, snatch, cleanJerk, swing, plank, erg, hipThrust,
@@ -248,7 +253,7 @@ enum MockTrain {
             let load = MockTrainScoring.load(of: s)
             s.muscularTrimp = load
             s.strain = MockTrainScoring.strain(forTrimp: load)
-            s.volumeKg = Volume.of(exercises.flatMap(\.sets))
+            s.volumeKg = MockTrain.fixtureVolume(exercises.flatMap(\.sets))
             out.append(s)
             count += 1
         }
@@ -583,7 +588,7 @@ final class MockTrainSource: TrainDataSource, @unchecked Sendable {
         let load = MockTrainScoring.load(of: s)
         s.muscularTrimp = load
         s.strain = MockTrainScoring.strain(forTrimp: load)
-        s.volumeKg = Volume.of(s.exercises.flatMap(\.sets))
+        s.volumeKg = MockTrain.fixtureVolume(s.exercises.flatMap(\.sets))
         state.sessions[id] = s
         var prs: [PersonalRecord] = []
         for e in s.exercises {

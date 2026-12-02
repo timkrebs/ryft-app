@@ -29,6 +29,7 @@ final class ImportCoordinator {
 
     /// A workout is running (`TrainCoordinator.active`): never interrupt it (E7). Set by the app.
     var isWorkoutActive: @MainActor () -> Bool = { false }
+    var profileWeightKg: @MainActor () -> Double? = { nil }
 
     private let env: AppEnvironment
     private let library: TrainLibrary
@@ -206,7 +207,7 @@ final class ImportCoordinator {
         var deps = ImportFlowModel.Dependencies(
             library: library, mappings: mappings, uploader: uploader, clock: env.clock, zone: .current,
             account: { env.isDemo ? ImportMappingStore.demoAccount : env.auth.accountID },
-            isOnline: { env.connectivity.isOnline })
+            isOnline: { env.connectivity.isOnline }, profileWeightKg: profileWeightKg)
         deps.pendingGate = pendingGate
         deps.agreementUnsettled = { [awaitsConfirmation] in awaitsConfirmation?() ?? env.consent.awaitsConfirmation }
         #if DEBUG

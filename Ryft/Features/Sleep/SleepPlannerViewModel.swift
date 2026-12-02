@@ -10,12 +10,16 @@ import SwiftUI
 /// three bedtimes for a wake time and the need behind them. With Bedtime & wake set
 /// up, the wake time is its next one (`follow`), so the numeral is tonight's bedtime,
 /// Today's and the widget's, until the picker moves. A wake-time change asks again
-/// after 300 ms of quiet; offline, the last plan stays with its time. The account's last plan is kept in its store, demo
+/// after 300 ms of quiet. Offline, a matching cached plan keeps its fetch time. The account's last plan stays in its store, demo
 /// data's in memory only (`AppEnvironment.accountDocuments`); demo data plans offline too, on the phone.
 @MainActor
 @Observable
 final class SleepPlannerViewModel {
     private let state: AppState
+    private let accountCalendar: @MainActor () -> Calendar
+    private var wakeTimeZone: TimeZone
+
+    var calendar: Calendar { accountCalendar() }
 
     static let cacheKey = "sleep.plan"
     static let debounce: Duration = .milliseconds(300)
@@ -30,6 +34,7 @@ final class SleepPlannerViewModel {
     /// The wake time asked for, local: Bedtime & wake's next one while the board follows it, else the picker's.
     private(set) var wake: Date
     private(set) var plan: SleepPlan?
+    private var planFetchedAt: Date?
     /// Set when `plan` is a cached one (offline or the request failed).
     private(set) var asOf: Date?
     private(set) var isLoading = false
@@ -39,11 +44,8 @@ final class SleepPlannerViewModel {
     /// The failure's sentence.
     var error: String? { failure?.message }
     @ObservationIgnored private var pending: Task<Void, Never>?
-    /// Bumped by `accountChanged()`: an answer asked for before it is dropped.
+    /// A new request, wake or account supersedes any answer still on its way.
     @ObservationIgnored private var generation = 0
-    /// Bedtime & wake's next wake while the board follows it: answers are aligned to it as Tonight's are
-    /// (`BedtimePlanner.align`). `nil` once the picker moved, and without a schedule.
-    @ObservationIgnored private var followed: Date?
     /// The schedule `follow` saw last: another one is followed even after the picker moved.
     @ObservationIgnored private var followedSchedule: SleepSchedule?
     /// The picker moved since Bedtime was entered or the schedule changed: the board shows the picker's wake time.
@@ -52,11 +54,19 @@ final class SleepPlannerViewModel {
     /// Demo data's last plan: in memory only, never in the account's store (`AppEnvironment.accountDocuments`).
     @ObservationIgnored private var demoCached: Cached?
 
-    init(state: AppState) {
+    init(state: AppState, calendar: @escaping @MainActor () -> Calendar) {
         self.state = state
-        let now = state.env.clock.now()
-        wake = Self.defaultWake(state: state, now: now)
+        accountCalendar = calendar
+        let clock = calendar()
+        wakeTimeZone = clock.timeZone
+        wake = Self.defaultWake(state: state, now: state.env.clock.now(), calendar: clock)
         adoptCached()
+    }
+
+    convenience init(state: AppState, phoneCalendar: Calendar = .autoupdatingCurrent) {
+        self.init(state: state, calendar: { [weak state] in
+            SleepSchedule.calendar(accountTimeZone: state?.user?.tz, phone: phoneCalendar)
+        })
     }
 
     /// Signed out, another account, or the Demo data switch (an account-state forgetter, `ScreenModels`): the previous side's
@@ -67,13 +77,13 @@ final class SleepPlannerViewModel {
         pending = nil
         generation += 1
         demoCached = nil
-        plan = nil
-        asOf = nil
+        clearPlan()
         failure = nil
         isLoading = false
-        wake = Self.defaultWake(state: state, now: state.env.clock.now())
+        let calendar = calendar
+        wakeTimeZone = calendar.timeZone
+        wake = Self.defaultWake(state: state, now: state.env.clock.now(), calendar: calendar)
         pickerMoved = false
-        followed = nil
         followedSchedule = nil
         adoptCached()
     }
@@ -86,20 +96,27 @@ final class SleepPlannerViewModel {
 
     /// The last plan, when it was asked for the wake time shown (another one's bedtimes aren't this one's).
     private func adoptCached() {
-        guard let cached, cached.wake == wakeText else { return }
-        plan = cached.plan
+        guard let cached, cached.wake == wakeText,
+              let aligned = BedtimePlanner.align(cached.plan, to: wake, calendar: calendar) else { return }
+        plan = aligned
+        planFetchedAt = cached.fetchedAt
         asOf = cached.fetchedAt
     }
 
-    /// The most recent wake time from the week's bedtimes, else 07:00.
-    static func defaultWake(state: AppState, now: Date) -> Date {
-        let cal = Calendar.current
-        let last = state.cachedSleepRange(.week)?.bedtimes.max { $0.wake < $1.wake }?.wake
-        let parts = last.map { cal.dateComponents([.hour, .minute], from: $0) } ?? DateComponents(hour: 7, minute: 0)
-        return cal.date(bySettingHour: parts.hour ?? 7, minute: parts.minute ?? 0, second: 0, of: now) ?? now
+    private func clearPlan() {
+        plan = nil
+        planFetchedAt = nil
+        asOf = nil
     }
 
-    var wakeText: String { Self.hhmm(wake) }
+    /// The most recent wake time from the week's bedtimes, else 07:00.
+    static func defaultWake(state: AppState, now: Date, calendar: Calendar = .autoupdatingCurrent) -> Date {
+        let last = state.cachedSleepRange(.week)?.bedtimes.max { $0.wake < $1.wake }?.wake
+        let time = last.map { hhmm($0, calendar: calendar) } ?? "07:00"
+        return SleepSchedule.nextOccurrence(of: time, after: now, calendar: calendar)
+    }
+
+    var wakeText: String { Self.hhmm(wake, calendar: calendar) }
 
     static func hhmm(_ date: Date, calendar: Calendar = .current) -> String {
         let c = calendar.dateComponents([.hour, .minute], from: date)
@@ -120,7 +137,7 @@ final class SleepPlannerViewModel {
     var options: [Option] {
         guard let plan else { return [] }
         return [(100, plan.bedtime100), (85, plan.bedtime85), (70, plan.bedtime70)].map { share, bed in
-            Option(share: share, bedtime: bed, sleepMin: Int((Double(plan.needMin) * Double(share) / 100).rounded()))
+            Option(share: share, bedtime: bed, sleepMin: Int((Double(plan.needMin) * Double(share) / 100).rounded(Rounding.rule)))
         }
     }
 
@@ -134,29 +151,23 @@ final class SleepPlannerViewModel {
     /// shows tonight's bedtime, the one Today's Tonight card, the reminder and the widget show, until the picker moves.
     /// `tonight` is Bedtime & wake's plan (`BedtimePlanner.plan`), taken when it is for that wake, so the numbers match at
     /// once and offline. Without a schedule nothing changes: the picker's wake (or the last one slept) stays.
-    func follow(_ schedule: SleepSchedule?, tonight: SleepPlan? = nil, tonightAsOf: Date? = nil) {
+    func follow(_ schedule: SleepSchedule?, tonight: SleepPlan? = nil, tonightAsOf: Date? = nil,
+                tonightFetchedAt: Date? = nil) {
+        updateClock()
         if schedule != followedSchedule {
             followedSchedule = schedule
             resumeFollowing()
         }
-        guard let schedule else {
-            followed = nil
-            return
-        }
-        guard !pickerMoved else { return }
-        let next = schedule.nextWake(after: state.env.clock.now())
-        followed = next
-        wake = next
-        if let plan, Self.isPlan(plan, for: next) { return }
-        if let tonight, Self.isPlan(tonight, for: next) {
-            plan = tonight
-            asOf = tonightAsOf
-            failure = nil
-        } else {
-            // Another night's plan (the picker's, or one from yesterday) isn't tonight's bedtime.
-            plan = nil
-            asOf = nil
-        }
+        guard let schedule, !pickerMoved else { return }
+        let calendar = calendar
+        let next = schedule.nextWake(after: state.env.clock.now(), calendar: calendar)
+        moveWake(to: next)
+        guard let tonight, BedtimePlanner.matches(tonight, wake: next, calendar: calendar),
+              plan == nil || (tonightFetchedAt ?? tonightAsOf ?? .distantPast) > (planFetchedAt ?? .distantPast) else { return }
+        plan = tonight
+        planFetchedAt = tonightFetchedAt ?? tonightAsOf
+        asOf = tonightAsOf
+        failure = nil
     }
 
     /// Leaving Bedtime (or a new schedule): the schedule is followed again, and the picker's pending request dropped.
@@ -167,17 +178,46 @@ final class SleepPlannerViewModel {
         pending = nil
     }
 
-    /// `plan` answers for `wake` (within the minute, as `BedtimePlanner` takes a stored plan).
-    private static func isPlan(_ plan: SleepPlan, for wake: Date) -> Bool {
-        abs(plan.wake.timeIntervalSince(wake)) <= 60
+    private func moveWake(to next: Date) {
+        guard next != wake else { return }
+        let calendar = calendar
+        wake = next
+        generation += 1
+        failure = nil
+        isLoading = false
+        if let plan, BedtimePlanner.matches(plan, wake: next, calendar: calendar) { return }
+        clearPlan()
+        adoptCached()
+    }
+
+    /// Preserve the picker's wall time if the account's clock arrives or changes while the page is open.
+    private func updateClock() {
+        let calendar = calendar
+        guard wakeTimeZone != calendar.timeZone else { return }
+        var previous = calendar
+        previous.timeZone = wakeTimeZone
+        let time = Self.hhmm(wake, calendar: previous)
+        wakeTimeZone = calendar.timeZone
+        let now = state.env.clock.now()
+        let next = pickerMoved ? SleepSchedule.nextOccurrence(of: time, after: now, calendar: calendar)
+            : Self.defaultWake(state: state, now: now, calendar: calendar)
+        generation += 1
+        clearPlan()
+        failure = nil
+        isLoading = false
+        wake = next
+        adoptCached()
     }
 
     /// The picker moved: ask again once it has been still for 300 ms.
     func setWake(_ date: Date) {
-        guard date != wake else { return }
-        wake = date
+        updateClock()
+        let calendar = calendar
+        let time = Self.hhmm(date, calendar: calendar)
+        let next = SleepSchedule.nextOccurrence(of: time, after: state.env.clock.now(), calendar: calendar)
+        guard next != wake else { return }
         pickerMoved = true
-        followed = nil
+        moveWake(to: next)
         pending?.cancel()
         let clock = state.env.clock
         pending = Task { [weak self] in
@@ -190,38 +230,53 @@ final class SleepPlannerViewModel {
     func settle() async { await pending?.value }
 
     private func fetch() async {
+        updateClock()
+        let calendar = calendar
+        let now = state.env.clock.now()
+        if let schedule = followedSchedule, !pickerMoved {
+            moveWake(to: schedule.nextWake(after: now, calendar: calendar))
+        } else {
+            moveWake(to: SleepSchedule.nextOccurrence(of: wakeText, after: now, calendar: calendar))
+        }
+        let target = wake
         let hhmm = wakeText
-        let target = followed
+        generation += 1
         let asked = generation
+        func current() -> Bool { asked == generation && calendar.timeZone == self.calendar.timeZone }
+
         guard state.hasDataSource else { return }
-        // Demo data plans on the phone, with no network to lose (as Tonight's `BedtimePlanner`).
         guard state.isDemo || state.env.connectivity.isOnline else {
-            if plan != nil, asOf == nil { asOf = state.env.clock.now() }
+            isLoading = false
+            asOf = planFetchedAt
             return
         }
         isLoading = plan == nil
-        defer { isLoading = false }
+        defer { if current() { isLoading = false } }
         do {
-            var fresh = try await state.env.api.sleepPlan(wake: hhmm)
-            guard hhmm == wakeText, target == followed else { return }   // superseded by a newer wake time
-            guard asked == generation else { return }   // the previous account's (or side's): not this one's to show
-            // The API answers for the next `HH:MM`; tonight's wake may be a day later (Friday 07:30 → Saturday 08:00).
-            if let target { fresh = BedtimePlanner.align(fresh, to: target) ?? fresh }
-            plan = fresh
+            let fresh = try await state.env.api.sleepPlan(wake: hhmm)
+            guard current(), !Task.isCancelled else { return }
+            guard let aligned = BedtimePlanner.align(fresh, to: target, calendar: calendar) else {
+                if plan == nil { failure = SleepLoadFailure(reason: .unexpected, isDemo: state.isDemo) }
+                asOf = planFetchedAt
+                return
+            }
+            let fetchedAt = state.env.clock.now()
+            plan = aligned
+            planFetchedAt = fetchedAt
             asOf = nil
             failure = nil
-            keep(Cached(plan: fresh, wake: hhmm, fetchedAt: state.env.clock.now()))
+            keep(Cached(plan: aligned, wake: hhmm, fetchedAt: fetchedAt))
         } catch where error.isCancellation {
             return
         } catch {
+            guard current(), !Task.isCancelled else { return }
             // 422 only for a malformed time, which the picker can't make.
             assert((error as? APIError)?.status != 422, "sleep/plan rejected wake \(hhmm)")
-            guard hhmm == wakeText, asked == generation else { return }
             if plan == nil {
                 failure = SleepLoadFailure(error, isOnline: state.isDemo || state.env.connectivity.isOnline,
                                            isDemo: state.isDemo, at: state.env.clock.now())
-            } else if asOf == nil {
-                asOf = cached?.fetchedAt ?? state.env.clock.now()
+            } else {
+                asOf = planFetchedAt
             }
         }
     }
@@ -274,6 +329,21 @@ struct SleepSchedule: Codable, Equatable, Sendable {
 
     static let `default` = SleepSchedule(wake: Array(repeating: "06:30", count: 5) + ["08:00", "08:00"])
     static let windDownChoices = [15, 30, 45, 60]
+
+    static func calendar(accountTimeZone: String?, phone: Calendar) -> Calendar {
+        guard let accountTimeZone, let zone = TimeZone(identifier: accountTimeZone) else { return phone }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar
+    }
+
+    /// The API resolves a wall time to its next occurrence.
+    static func nextOccurrence(of time: String, after now: Date, calendar: Calendar) -> Date {
+        let today = date(time, on: now, calendar: calendar)
+        if today > now { return today }
+        let tomorrow = DayFormat.shift(now, days: 1, calendar: calendar)
+        return date(time, on: tomorrow, calendar: calendar)
+    }
 
     /// Monday-first index of `date`'s weekday.
     static func index(of date: Date, calendar: Calendar = .current) -> Int {
@@ -367,6 +437,7 @@ final class BedtimePlanner {
     private(set) var schedule: SleepSchedule?
     /// Tonight's plan, for the schedule's next wake (`align`).
     private(set) var plan: SleepPlan?
+    private(set) var planFetchedAt: Date?
     /// Set when `plan` is the last one fetched (offline, or the request failed).
     private(set) var asOf: Date?
     /// Why there is no plan to show (nothing cached): offline, another time zone, or the request's failure in calm words
@@ -383,6 +454,7 @@ final class BedtimePlanner {
     private var records: [String: PlannedNight] = [:]
     /// The reminders were last set for this bedtime (the 10-minute rule).
     @ObservationIgnored private(set) var scheduledBedtime: Date?
+    @ObservationIgnored private var scheduledTimeZone: TimeZone?
     /// Bumped by every schedule or account change: an answer asked for before it is dropped.
     @ObservationIgnored private var generation = 0
     /// The passes running (`refresh`), and whether another one is owed when this one ends.
@@ -431,8 +503,11 @@ final class BedtimePlanner {
     /// sets none and leaves these ringing, until that account isn't the one signed in any more (`keepsTheAccounts`).
     @ObservationIgnored private var systemAccount: String?
 
-    init(state: AppState, alarms: WakeAlarms? = nil) {
+    private let phoneCalendar: Calendar
+
+    init(state: AppState, alarms: WakeAlarms? = nil, phoneCalendar: Calendar = .autoupdatingCurrent) {
         self.state = state
+        self.phoneCalendar = phoneCalendar
         self.alarms = alarms ?? SystemWakeAlarms(notifier: state.env.notifier,
                                                  account: { [weak env = state.env] in env?.auth.accountID })
         systemAccount = state.env.auth.accountID
@@ -441,6 +516,7 @@ final class BedtimePlanner {
 
     private var env: AppEnvironment { state.env }
     private var now: Date { env.clock.now() }
+    var calendar: Calendar { SleepSchedule.calendar(accountTimeZone: state.user?.tz, phone: phoneCalendar) }
     /// Who is signed in now, and the store's epoch (`Owner`).
     var owner: Owner { Owner(account: AccountBinding(env), epoch: env.persistence.epoch.current) }
     var isEnabled: Bool { env.flags.isOn(.sleepPlanner) }
@@ -458,7 +534,7 @@ final class BedtimePlanner {
 
     /// Profile's row and Bedtime's settings card: "6:30 AM", "6:30 AM · weekend 8:00 AM" ("06:30 · weekend 08:00" on a
     /// 24-hour clock), or "Off".
-    var summary: String { Self.summary(schedule) }
+    var summary: String { Self.summary(schedule, calendar: calendar) }
 
     /// `summary` in `locale`: the weekdays' wake time, and the weekend's when it differs, as `Fmt.time` writes a time. Pure
     /// (Tonight's board builds it off the main actor's planner).
@@ -488,8 +564,8 @@ final class BedtimePlanner {
     }
 
     /// Today shows Tonight from 17:00, and after midnight while tonight's bedtime is still ahead.
-    func isEvening(calendar: Calendar = .current) -> Bool {
-        let hour = calendar.component(.hour, from: now)
+    func isEvening(calendar: Calendar? = nil) -> Bool {
+        let hour = (calendar ?? self.calendar).component(.hour, from: now)
         return hour >= 17 || (hour < 5 && (bedtime ?? .distantPast) > now)
     }
 
@@ -498,12 +574,13 @@ final class BedtimePlanner {
         schedule = savedSchedule()
         records = savedRecords()
         plan = nil
+        planFetchedAt = nil
         asOf = nil
         problem = nil
         alarmProblem = nil
         remindersWaiting = false
         scheduledBedtime = nil
-        if let schedule { adoptCached(for: schedule.nextWake(after: now)) }
+        if let schedule { adoptCached(for: schedule.nextWake(after: now, calendar: calendar), calendar: calendar) }
     }
 
     /// Signed out, another account, a wipe or the Demo data switch, at once (an account-state forgetter, `ScreenModels`):
@@ -626,7 +703,7 @@ final class BedtimePlanner {
         if new?.alarmOn == true { alarmProblem = nil }
         if let new {
             // A plan for another wake time isn't tonight's: Tonight plans again (or shows the stored one for this wake).
-            adoptCached(for: new.nextWake(after: now))
+            adoptCached(for: new.nextWake(after: now, calendar: calendar), calendar: calendar)
             if plan == nil {
                 // Dropped: "Planning tonight…", not the failure of the plan before; the widget shows no bedtime until
                 // RYFT has planned this one.
@@ -635,6 +712,7 @@ final class BedtimePlanner {
             }
         } else {
             plan = nil
+            planFetchedAt = nil
             asOf = nil
             problem = nil
             remindersWaiting = false
@@ -731,11 +809,12 @@ final class BedtimePlanner {
     }
 
     private func fetchPlan(for schedule: SleepSchedule, gen: Int, owner: Owner) async {
-        func current() -> Bool { gen == generation && owner == self.owner }
-        let wake = schedule.nextWake(after: now)
-        adoptCached(for: wake)
+        let calendar = calendar
+        func current() -> Bool { gen == generation && owner == self.owner && calendar.timeZone == self.calendar.timeZone }
+        let wake = schedule.nextWake(after: now, calendar: calendar)
+        adoptCached(for: wake, calendar: calendar)
         if isOnline {
-            let api = env.api, hhmm = SleepPlannerViewModel.hhmm(wake)
+            let api = env.api, hhmm = SleepPlannerViewModel.hhmm(wake, calendar: calendar)
             let request = Task { try await api.sleepPlan(wake: hhmm) }
             asking = request
             defer { if asking == request { asking = nil } }
@@ -743,13 +822,17 @@ final class BedtimePlanner {
                 let fresh = try await request.value
                 // The schedule or the account changed meanwhile: the answer isn't for this one (nor its store).
                 guard current() else { return }
-                if let aligned = Self.align(fresh, to: wake) {
+                if let aligned = Self.align(fresh, to: wake, calendar: calendar) {
+                    let fetchedAt = now
                     plan = aligned
+                    planFetchedAt = fetchedAt
                     asOf = nil
                     problem = nil
-                    keep(Cached(plan: aligned, fetchedAt: now))
+                    keep(Cached(plan: aligned, fetchedAt: fetchedAt))
                 } else if plan == nil {
                     problem = .otherTimeZone
+                } else {
+                    markCached()
                 }
             } catch {
                 guard current(), !error.isCancellation else { return }
@@ -784,12 +867,14 @@ final class BedtimePlanner {
     /// the last plan's time in bed before each night's wake. With no plan ever fetched there's nothing to estimate from:
     /// they go, and Bedtime & wake says they resume once RYFT has tonight's plan (`remindersWaiting`).
     private func remindWithoutAPlan(_ schedule: SleepSchedule, wake: Date, gen: Int, owner: Owner) async {
-        guard schedule.reminderOn, scheduledBedtime == nil else { return }
+        guard schedule.reminderOn, scheduledBedtime == nil || scheduledTimeZone != calendar.timeZone else { return }
+        let zone = calendar.timeZone
         if let last = cached?.plan {
             let estimate = Self.estimate(from: last, wake: wake)
             await scheduleReminders(schedule: schedule, plan: estimate)
             guard gen == generation, owner == self.owner else { return }
             scheduledBedtime = schedule.goal.bedtime(in: estimate)
+            scheduledTimeZone = zone
         } else {
             await cancelReminders()
             guard gen == generation, owner == self.owner else { return }
@@ -806,18 +891,20 @@ final class BedtimePlanner {
     }
 
     /// Takes the stored plan when it is for `wake`, and drops one for another night.
-    private func adoptCached(for wake: Date) {
-        if let plan, abs(plan.wake.timeIntervalSince(wake)) <= 60 { return }
+    private func adoptCached(for wake: Date, calendar: Calendar) {
+        if let plan, Self.matches(plan, wake: wake, calendar: calendar) { return }
         plan = nil
+        planFetchedAt = nil
         asOf = nil
-        guard let cached, abs(cached.plan.wake.timeIntervalSince(wake)) <= 60 else { return }
+        guard let cached, Self.matches(cached.plan, wake: wake, calendar: calendar) else { return }
         plan = cached.plan
+        planFetchedAt = cached.fetchedAt
         asOf = cached.fetchedAt
     }
 
     /// The plan shown is the stored one: say since when.
     private func markCached() {
-        if asOf == nil { asOf = cached?.fetchedAt ?? now }
+        asOf = planFetchedAt
     }
 
     /// This side's last plan: the account's, as kept in its store, or demo data's, in memory.
@@ -841,9 +928,11 @@ final class BedtimePlanner {
     /// (`docs/API_REQUESTS.md` → `day=`). Any other difference (the profile's time zone isn't
     /// this iPhone's): `nil`.
     static func align(_ plan: SleepPlan, to wake: Date, calendar: Calendar = .current) -> SleepPlan? {
-        if abs(plan.wake.timeIntervalSince(wake)) <= 60 { return plan }
-        guard let nextDay = calendar.date(byAdding: .day, value: 1, to: plan.wake),
-              abs(nextDay.timeIntervalSince(wake)) <= 60 else { return nil }
+        if matches(plan, wake: wake, calendar: calendar) { return plan }
+        let planTime = SleepPlannerViewModel.hhmm(plan.wake, calendar: calendar)
+        guard planTime == SleepPlannerViewModel.hhmm(wake, calendar: calendar),
+              let nextDay = calendar.date(byAdding: .day, value: 1, to: plan.wake),
+              abs(nextDay.timeIntervalSince(wake)) < 60 else { return nil }
         let shift = wake.timeIntervalSince(plan.wake)
         return SleepPlan(wake: wake, needMin: plan.needMin, inBedMin: plan.inBedMin, efficiency: plan.efficiency,
                          bedtime100: plan.bedtime100.addingTimeInterval(shift),
@@ -851,12 +940,19 @@ final class BedtimePlanner {
                          bedtime70: plan.bedtime70.addingTimeInterval(shift), basis: plan.basis)
     }
 
+    static func matches(_ plan: SleepPlan, wake: Date, calendar: Calendar) -> Bool {
+        abs(plan.wake.timeIntervalSince(wake)) < 60 && calendar.isDate(plan.wake, equalTo: wake, toGranularity: .minute)
+    }
+
     private func rescheduleIfMoved(schedule: SleepSchedule, plan: SleepPlan, gen: Int, owner: Owner) async {
         let bed = schedule.goal.bedtime(in: plan)
-        if let last = scheduledBedtime, abs(last.timeIntervalSince(bed)) < Self.rescheduleThreshold { return }
+        let zone = calendar.timeZone
+        if let last = scheduledBedtime, scheduledTimeZone == zone,
+           abs(last.timeIntervalSince(bed)) < Self.rescheduleThreshold { return }
         await scheduleReminders(schedule: schedule, plan: plan)
         guard gen == generation, owner == self.owner else { return }
         scheduledBedtime = bed
+        scheduledTimeZone = zone
         remindersWaiting = false
     }
 
@@ -877,7 +973,7 @@ final class BedtimePlanner {
     private func scheduleReminders(schedule: SleepSchedule, plan: SleepPlan) async {
         guard !env.isDemo else { return }
         let account = env.auth.accountID ?? ""
-        let wanted = Self.reminders(schedule: schedule, plan: plan, now: now)
+        let wanted = Self.reminders(schedule: schedule, plan: plan, now: now, calendar: calendar)
             .compactMap { LocalReminder.bedtime($0, account: account) }
         await reminders.offerBedtime(.these(wanted), owner: owner)
     }
@@ -888,7 +984,7 @@ final class BedtimePlanner {
                           calendar: Calendar = .current) -> [UNNotificationRequest] {
         guard schedule.reminderOn else { return [] }
         let share = Double(schedule.goal.rawValue) / 100
-        let sleepMin = Int((Double(plan.needMin) * share).rounded())
+        let sleepMin = Int((Double(plan.needMin) * share).rounded(Rounding.rule))
         var requests: [UNNotificationRequest] = []
         for night in 0..<nightsAhead {
             let wakeDay = calendar.date(byAdding: .day, value: night, to: plan.wake) ?? plan.wake
@@ -900,14 +996,16 @@ final class BedtimePlanner {
             guard fire > now else { continue }
             let content = UNMutableNotificationContent()
             content.title = String(localized: "Wind down")
+            let bedtime = Fmt.time(bed, timeZone: calendar.timeZone)
             content.body = schedule.goal == .peak
-                ? String(localized: "In bed by \(Fmt.time(bed)) for your full \(Fmt.duration(minutes: sleepMin)).")
-                : String(localized: "In bed by \(Fmt.time(bed)) for \(schedule.goal.rawValue)\u{00A0}% of your need: \(Fmt.duration(minutes: sleepMin)).",
+                ? String(localized: "In bed by \(bedtime) for your full \(Fmt.duration(minutes: sleepMin)).")
+                : String(localized: "In bed by \(bedtime) for \(schedule.goal.rawValue)\u{00A0}% of your need: \(Fmt.duration(minutes: sleepMin)).",
                          comment: "The wind-down reminder: the bedtime, the share of the sleep need it gives, that sleep. The % sign is literal.")
             content.sound = .default
             content.categoryIdentifier = PushCategories.bedtime
-            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
-            requests.append(UNNotificationRequest(identifier: reminderPrefix + DayFormat.string(from: wakeDay), content: content,
+            let parts = calendar.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: fire)
+            let day = DayFormat.string(from: wakeDay, calendar: calendar)
+            requests.append(UNNotificationRequest(identifier: reminderPrefix + day, content: content,
                                                   trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
         return requests
@@ -963,7 +1061,7 @@ final class BedtimePlanner {
     /// Keyed by the night's wake day; the last 14 are kept. Once the planned bedtime has
     /// passed the night keeps it (after midnight today's strain starts again from zero).
     private func record(_ night: PlannedNight) {
-        let day = DayFormat.string(from: night.wake)
+        let day = DayFormat.string(from: night.wake, calendar: calendar)
         if let kept = records[day], kept.bed <= now || kept == night { return }
         records[day] = night
         if records.count > 14 { for k in records.keys.sorted().dropLast(14) { records[k] = nil } }
@@ -979,7 +1077,7 @@ final class BedtimePlanner {
     /// Tonight as the card shows it.
     func tonight(locale: Locale = .autoupdatingCurrent) -> TonightBoard {
         TonightBoard(schedule: schedule, plan: plan, problem: problem, isOnline: isOnline, asOf: asOf,
-                     alarmProblem: alarmProblem, locale: locale)
+                     alarmProblem: alarmProblem, locale: locale, calendar: calendar)
     }
 }
 
@@ -1079,9 +1177,10 @@ struct TonightBoard: Equatable {
     ///   - isOnline: what the planner asks before planning. Offline with nothing cached is always the offline line; online,
     ///     an offline problem from before is not shown while Tonight asks again.
     init(schedule: SleepSchedule?, plan: SleepPlan?, problem: TonightProblem? = nil, isOnline: Bool = true,
-         asOf: Date? = nil, alarmProblem: String? = nil, locale: Locale = .autoupdatingCurrent) {
+         asOf: Date? = nil, alarmProblem: String? = nil, locale: Locale = .autoupdatingCurrent, calendar: Calendar = .current) {
         self.alarmProblem = alarmProblem
-        summary = BedtimePlanner.summary(schedule, locale: locale)
+        summary = BedtimePlanner.summary(schedule, locale: locale, calendar: calendar)
+        let timeZone = calendar.timeZone
         guard let schedule, let plan else {
             self.plan = nil
             digits = nil
@@ -1109,15 +1208,15 @@ struct TonightBoard: Equatable {
         self.plan = plan
         self.problem = nil
         let bed = schedule.goal.bedtime(in: plan)
-        let parts = Fmt.clockParts(bed, locale: locale)
+        let parts = Fmt.clockParts(bed, locale: locale, timeZone: timeZone)
         digits = parts.digits
         meridiem = parts.meridiem
-        let wake = Fmt.time(plan.wake, locale: locale)
+        let wake = Fmt.time(plan.wake, locale: locale, timeZone: timeZone)
         let need = Fmt.clock(minutes: plan.needMin)
         // swiftlint:disable:next line_length
         line = String(localized: "for \(schedule.goal.rawValue)\u{00A0}% · wake \(wake) · need \(need)", comment: "Today's Tonight tile, under the bedtime: the share of tonight's need it gives, the wake time and the need as hours:minutes (\"for 100 % · wake 6:30 AM · need 8:18\").")
         goals = SleepSchedule.Goal.allCases.map { option in
-            let time = Fmt.time(option.bedtime(in: plan), locale: locale)
+            let time = Fmt.time(option.bedtime(in: plan), locale: locale, timeZone: timeZone)
             var spoken = [option.title, String(localized: "\(option.rawValue)\u{00A0}percent"), time]
             if option == schedule.goal {
                 spoken.append(String(localized: "your goal",
@@ -1126,9 +1225,9 @@ struct TonightBoard: Equatable {
             return Goal(goal: option, title: String(localized: "\(option.title) · \(option.rawValue)\u{00A0}%"), time: time,
                         isGoal: option == schedule.goal, spoken: spoken.joined(separator: ", "))
         }
-        let asOfText = asOf.map { String(localized: "As of \(Fmt.time($0, locale: locale))") }
+        let asOfText = asOf.map { String(localized: "As of \(Fmt.time($0, locale: locale, timeZone: timeZone))") }
         self.asOf = asOfText
-        let bedTime = Fmt.time(bed, locale: locale), spokenNeed = Fmt.spokenDuration(minutes: plan.needMin, locale: locale)
+        let bedTime = Fmt.time(bed, locale: locale, timeZone: timeZone), spokenNeed = Fmt.spokenDuration(minutes: plan.needMin, locale: locale)
         // swiftlint:disable:next line_length
         let summary = String(localized: "In bed by \(bedTime), for \(schedule.goal.rawValue)\u{00A0}percent of your need. Wake \(wake), need \(spokenNeed).", comment: "VoiceOver on Today's Tonight tile: tonight's bedtime for the goal, its share of the need, the wake time and the need (\"In bed by 10:41 PM, for 100 percent of your need. Wake 6:30 AM, need 8 hours 18 minutes.\").")
         spoken = ([summary] + (asOfText.map { [$0 + "."] } ?? []) + goals.map { $0.spoken + "." }).joined(separator: " ")

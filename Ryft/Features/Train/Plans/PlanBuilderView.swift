@@ -405,7 +405,7 @@ private struct PlanExerciseEditor: View {
     /// "80" in a field, then its kind as a menu chip ("kg", "RPE", "% 1RM", "Bodyweight"): "80 kg" on one line.
     private var target: some View {
         HStack(spacing: ValueChipSpec.spacing) {
-            TextField(value: $exercise.targetValue, format: .number.precision(.fractionLength(0...1)),
+            TextField(value: $exercise.targetValue, format: .number.servedPrecision(.fractionLength(0...1)),
                       prompt: Text(exercise.targetKind == .bodyweight ? "0" : "–").fieldPrompt()) {
                 Text(valueLabel)
             }

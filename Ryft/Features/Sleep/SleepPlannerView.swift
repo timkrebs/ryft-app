@@ -424,10 +424,14 @@ struct SleepScheduleView: View {
     /// (`textPrimary`), as the switch above it.
     private func timeRow(_ title: Text, index: Int,
                          set: @escaping (inout SleepSchedule, String) -> Void) -> some View {
-        ValueChipRow(title, role: .row) {
-            ValueChip(title, date: Binding(get: { SleepSchedule.date(draft.wake[index], on: .now) },
-                                           set: { date in editor.edit { set(&$0, SleepPlannerViewModel.hhmm(date)) } }),
-                      displayedComponents: .hourAndMinute)
+        let calendar = planner.calendar
+        return ValueChipRow(title, role: .row) {
+            ValueChip(title, date: Binding(
+                get: { SleepSchedule.date(draft.wake[index], on: planner.clock.now(), calendar: calendar) },
+                set: { date in editor.edit { set(&$0, SleepPlannerViewModel.hhmm(date, calendar: calendar)) } }),
+                displayedComponents: .hourAndMinute)
+                .environment(\.calendar, calendar)
+                .environment(\.timeZone, calendar.timeZone)
         }
     }
 

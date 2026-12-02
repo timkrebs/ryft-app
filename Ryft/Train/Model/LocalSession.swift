@@ -89,16 +89,13 @@ final class LocalSession {
 
     var completedSetCount: Int { allSets.filter { $0.completedAt != nil }.count }
 
-    /// Live volume of the checked-off working sets.
-    var liveVolumeKg: Double { Volume.of(allSets.map(\.wire)) }
-
     /// The whole document for `PUT /v1/sessions/{id}`. The platform takes
     /// `completed` only for a session it already completed, so one finished
     /// here but waiting for `…/complete` goes up as `in_progress`.
     var wire: TrainSession {
         TrainSession(id: id, title: title, startedAt: startedAt, endedAt: endedAt, status: wireStatus,
                      planDayId: planDayId, workoutId: workoutId, notes: notes, bodyweightKg: bodyweightKg,
-                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: volumeKg,
+                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: pendingCompletion ? nil : volumeKg,
                      deviceId: Settings.shared.deviceId, exercises: orderedExercises.map(\.wire), prs: prs)
     }
 

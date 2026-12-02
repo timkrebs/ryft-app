@@ -152,7 +152,7 @@ enum ImportPreviewText {
     static func counts(_ preview: ImportSessionPreview) -> String {
         var parts = [String(localized: "\(preview.exerciseCount) exercises"),
                      String(localized: "\(preview.setCount)\u{00A0}sets", comment: "Training import: a count of sets.")]
-        if preview.volumeKg > 0 { parts.append(Fmt.volume(preview.volumeKg)) }
+        if preview.volumeKg == nil || (preview.volumeKg ?? 0) > 0 { parts.append(Fmt.volume(preview.volumeKg)) }
         return parts.joined(separator: " · ")
     }
 

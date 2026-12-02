@@ -98,7 +98,7 @@ private struct NutritionField: Identifiable {
     }
 
     static func display(_ value: Double?) -> String? {
-        value?.formatted(.number.grouping(.never).precision(.fractionLength(0...6)))
+        value?.formatted(.number.grouping(.never).servedPrecision(.fractionLength(0...6)))
     }
 
     static func prefill(_ values: [String: Double?]) -> [String: String] {

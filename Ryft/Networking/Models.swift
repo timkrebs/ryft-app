@@ -836,7 +836,7 @@ struct SleepDetail: Codable, Hashable {
     /// In-bed minutes from the server, else derived from start/end.
     var timeInBedMin: Int? {
         if let inBedMin, inBedMin > 0 { return inBedMin }
-        if let start, let end { return Int(end.timeIntervalSince(start) / 60) }
+        if let start, let end { return Int((end.timeIntervalSince(start) / 60).rounded(Rounding.rule)) }
         return nil
     }
 
@@ -2803,7 +2803,7 @@ struct SessionSummary: Codable, Hashable, Identifiable {
         status = s.status
         planDayId = s.planDayId
         workoutId = s.workoutId
-        durationMin = s.endedAt.map { Int(($0.timeIntervalSince(s.startedAt) / 60).rounded()) }
+        durationMin = s.endedAt.map { Int(($0.timeIntervalSince(s.startedAt) / 60).rounded(Rounding.rule)) }
         exerciseCount = s.exercises.count
         setCount = s.exercises.flatMap(\.sets).filter { !$0.isWarmup && $0.completedAt != nil }.count
         volumeKg = s.volumeKg

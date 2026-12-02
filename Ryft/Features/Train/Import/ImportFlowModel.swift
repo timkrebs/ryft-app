@@ -43,6 +43,7 @@ final class ImportFlowModel: Identifiable {
         var zone: TimeZone
         var account: @MainActor () -> String?
         var isOnline: @MainActor () -> Bool
+        var profileWeightKg: @MainActor () -> Double? = { nil }
         var readURLs: @Sendable ([URL]) async -> [ImportFileAccess.Loaded] = { await ImportFileAccess.load($0) }
         var aliases: @Sendable () async -> ExerciseAliases = { await ExerciseAliases.loadBundled() }
         /// What the account already has (the uploader's; tests hold it to order two builds).
@@ -417,7 +418,7 @@ final class ImportFlowModel: Identifiable {
     func decisions() -> ImportDecisions? {
         guard let account, let selection, let mapping, let bundle = detection.bundle else { return nil }
         let (from, to) = selection.bounds(today: today, zone: deps.zone)
-        return ImportDecisions(
+        var decisions = ImportDecisions(
             account: account, zone: deps.zone,
             exercises: mapping.choices(account: account, source: bundle.format, aliases: aliases ?? .fallback),
             plans: selection.plans.map { choice in
@@ -426,6 +427,8 @@ final class ImportFlowModel: Identifiable {
             },
             history: ImportHistoryChoice(included: selection.includesHistory, from: from, to: to),
             enrolPlanIndex: selection.activePlan)
+        decisions.profileWeightKg = deps.profileWeightKg()
+        return decisions
     }
 
     /// Builds step 5 off the main actor, after asking what the account already has (offline: unchecked).

@@ -12,7 +12,7 @@ enum BodyWeight {
     }
 
     static func number(_ kg: Double, locale: Locale) -> String {
-        kg.formatted(.number.locale(locale).grouping(.never).precision(.fractionLength(1)))
+        kg.formatted(.number.locale(locale).grouping(.never).served(digits: 1))
     }
 
     static func parse(_ text: String, locale: Locale) -> Double? {

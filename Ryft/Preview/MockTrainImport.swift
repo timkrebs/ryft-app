@@ -177,7 +177,7 @@ final class MockTrainImportSource: TrainImportAPI, @unchecked Sendable {
     func summaries(from: Date, to: Date) -> [SessionSummary] {
         sessions.filter { $0.startedAt >= from && $0.startedAt <= to }.map { session in
             var scored = session
-            scored.volumeKg = Volume.of(session.exercises.flatMap(\.sets))
+            scored.volumeKg = MockTrain.fixtureVolume(session.exercises.flatMap(\.sets))
             return SessionSummary(scored)
         }
     }

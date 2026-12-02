@@ -77,9 +77,9 @@ struct SessionDetailContent: Equatable {
     ///   - summary: History's summary of the session (the list's, cached), for the first paint.
     ///   - session: the whole session, once read.
     ///   - loaded: the read is over (`session` nil then means it failed).
-    ///   - name: the exercise's name in the library.
+    ///   - exercise: the exercise in the library, for its name and any local volume.
     init(summary: SessionSummary?, session: TrainSession?, loaded: Bool, locale: Locale = .autoupdatingCurrent,
-         name: (UUID) -> String? = { _ in nil }) {
+         bodyweightKg: Double? = nil, exercise: (UUID) -> Exercise? = { _ in nil }) {
         state = session != nil ? .loaded : (loaded ? .failed : .loading)
         let rawTitle = (session?.title ?? summary?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !rawTitle.isEmpty {
@@ -117,7 +117,8 @@ struct SessionDetailContent: Equatable {
         let known = session != nil || summary != nil
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: known ? Self.noStrainCaption : nil, locale: locale)
 
-        let volumeKg = session.map { $0.volumeKg ?? Volume.of($0.exercises.flatMap(\.sets)) } ?? summary?.volumeKg
+        let volumeKg = session?.volumeKg ?? summary?.volumeKg
+            ?? session.flatMap { Volume.of($0, bodyweightKg: bodyweightKg, exercise: exercise) }
         let volume = SessionSummaryContent.volumeParts(volumeKg, locale: locale)
         tiles = [
             WorkoutStat(id: "volume", label: String(localized: "Volume"), value: volume.value, unit: volume.unit),
@@ -127,7 +128,7 @@ struct SessionDetailContent: Equatable {
         let note = session?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         notes = note.isEmpty ? nil : note
         exercises = (session?.exercises ?? []).sorted { $0.position < $1.position }.map { e in
-            ExerciseBlock(id: e.id, exerciseID: e.exerciseId, name: name(e.exerciseId) ?? String(localized: "Exercise"),
+            ExerciseBlock(id: e.id, exerciseID: e.exerciseId, name: exercise(e.exerciseId)?.name ?? String(localized: "Exercise"),
                           sets: Self.lines(e.sets, locale: locale))
         }
     }
@@ -221,10 +222,9 @@ final class SessionDetailViewModel {
         return found
     }
 
-    func content(locale: Locale = .autoupdatingCurrent) -> SessionDetailContent {
-        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale) { [library] in
-            library.exercise(id: $0)?.name
-        }
+    func content(locale: Locale = .autoupdatingCurrent, bodyweightKg: Double? = nil) -> SessionDetailContent {
+        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale,
+                             bodyweightKg: bodyweightKg, exercise: library.exercise(id:))
     }
 
     /// Reads the whole session. Again on every appearance (back from the exercise page) and when the iPhone goes online: a
@@ -262,11 +262,12 @@ struct SessionDetailView: View {
 /// Wiring; the first model handed in is kept for the screen's lifetime.
 private struct SessionDetailScreen: View {
     @State var model: SessionDetailViewModel
+    @Environment(AppState.self) private var state: AppState?
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
 
     var body: some View {
-        SessionDetailPage(content: model.content(locale: locale), key: model.sessionID.uuidString,
+        SessionDetailPage(content: model.content(locale: locale, bodyweightKg: state?.user?.weightKg), key: model.sessionID.uuidString,
                           numeralStyle: env.settings.heroNumerals.style, failureDetails: model.failureDetails,
                           failureText: model.failureText, retry: { await model.load(userInitiated: true) })
             .task(id: env.connectivity.isOnline) { await model.load() }
@@ -552,7 +553,7 @@ enum SessionDetailPreview {
 
     static func content(_ s: TrainSession) -> SessionDetailContent {
         SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: Locale(identifier: "en_US")) { id in
-            MockTrain.exercises.first { $0.id == id }?.name
+            MockTrain.exercises.first { $0.id == id }
         }
     }
 }

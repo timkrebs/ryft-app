@@ -77,6 +77,7 @@ struct SleepBedtimeBoard: Equatable {
     let alarmProblem: String?
     /// Bedtime & wake's row value (`BedtimePlanner.summary`: "6:30 AM · weekend 8:00 AM", "Off").
     let summary: String
+    let calendar: Calendar
 
     var isOutline: Bool { look != .planned }
 
@@ -86,10 +87,12 @@ struct SleepBedtimeBoard: Equatable {
     ///   - failure: why the plan couldn't load with nothing cached; offline is said first.
     init(plan: SleepPlan?, wake: Date, goal: SleepSchedule.Goal?, isLoading: Bool = false, failure: SleepLoadFailure? = nil,
          isOnline: Bool = true, asOf: Date? = nil, alarmProblem: String? = nil, summary: String = "",
-         locale: Locale = .autoupdatingCurrent) {
+         locale: Locale = .autoupdatingCurrent, calendar: Calendar = .current) {
+        self.calendar = calendar
+        let timeZone = calendar.timeZone
         self.alarmProblem = alarmProblem
         self.summary = summary
-        self.asOf = asOf.map { String(localized: "As of \(Fmt.time($0, locale: locale))") }
+        self.asOf = asOf.map { String(localized: "As of \(Fmt.time($0, locale: locale, timeZone: timeZone))") }
         hasSchedule = goal != nil
         let look: Look = plan != nil ? .planned : isLoading ? .planning : !isOnline ? .offline
             : failure != nil ? .failed : .planning
@@ -108,7 +111,7 @@ struct SleepBedtimeBoard: Equatable {
             numeralLabel = look == .planning && goal != nil ? loading : nil
             caption = look == .planning && goal != nil ? loading : ""
             ruler = goal.map { _ in SleepRuler(totalMin: nil, needMin: nil, unknown: Self.rulerPlaceholder, locale: locale) }
-            self.wake = String(localized: "wake \(Fmt.time(wake, locale: locale))")
+            self.wake = String(localized: "wake \(Fmt.time(wake, locale: locale, timeZone: timeZone))")
             rows = SleepSchedule.Goal.allCases.map {
                 Row(goal: $0, time: Fmt.placeholder, share: Self.share($0), asleep: "", isGoal: $0 == goal, spoken: "")
             }
@@ -116,10 +119,10 @@ struct SleepBedtimeBoard: Equatable {
             spokenTile = ""
             return
         }
-        self.wake = String(localized: "wake \(Fmt.time(plan.wake, locale: locale))",
+        self.wake = String(localized: "wake \(Fmt.time(plan.wake, locale: locale, timeZone: timeZone))",
                            comment: "Sleep → Bedtime's go-to-bed tile, top right: the wake time the bedtimes are for (\"wake 7:00 AM\"). Lower case.")
         rows = SleepSchedule.Goal.allCases.map { option in
-            let time = Fmt.time(option.bedtime(in: plan), locale: locale)
+            let time = Fmt.time(option.bedtime(in: plan), locale: locale, timeZone: timeZone)
             let minutes = Self.sleepMin(plan, goal: option)
             let asleep = String(localized: "\(Fmt.duration(minutes: minutes)) asleep")
             let spokenShare = String(localized: "\(option.rawValue)\u{00A0}percent of your need")
@@ -143,21 +146,21 @@ struct SleepBedtimeBoard: Equatable {
             return
         }
         let bed = goal.bedtime(in: plan)
-        let parts = Fmt.clockParts(bed, locale: locale)
+        let parts = Fmt.clockParts(bed, locale: locale, timeZone: timeZone)
         digits = parts.digits
         meridiem = parts.meridiem
-        numeralLabel = String(localized: "Go to bed at \(Fmt.time(bed, locale: locale))",
+        numeralLabel = String(localized: "Go to bed at \(Fmt.time(bed, locale: locale, timeZone: timeZone))",
                               comment: "VoiceOver on Sleep → Bedtime's numeral: tonight's bedtime for your goal (\"Go to bed at 10:06 PM\").")
         caption = String(localized: "In bed by · \(goal.rawValue)\u{00A0}% of your need",
                          comment: "Sleep → Bedtime, under the numeral: the bedtime gives this share of tonight's need (\"In bed by · 100 % of your need\").")
         ruler = SleepRuler(totalMin: Self.sleepMin(plan, goal: goal), needMin: plan.needMin, locale: locale)
-        let inBed = Int((Double(plan.inBedMin) * Double(goal.rawValue) / 100).rounded())
+        let inBed = Int((Double(plan.inBedMin) * Double(goal.rawValue) / 100).rounded(Rounding.rule))
         tiles = [Self.need(plan.needMin, locale: locale), Self.timeInBed(inBed, efficiency: plan.efficiency, locale: locale)]
     }
 
     /// The sleep a goal gives: its share of the need.
     static func sleepMin(_ plan: SleepPlan, goal: SleepSchedule.Goal) -> Int {
-        Int((Double(plan.needMin) * Double(goal.rawValue) / 100).rounded())
+        Int((Double(plan.needMin) * Double(goal.rawValue) / 100).rounded(Rounding.rule))
     }
 
     /// "100 % of your need".
@@ -464,6 +467,8 @@ struct SleepBedtimeSettings: View {
         GroupedCard {
             GroupedRow.custom(Text("Wake up at")) {
                 DatePicker(selection: $wake, displayedComponents: .hourAndMinute) { Text("Wake up at") }
+                    .environment(\.calendar, board.calendar)
+                    .environment(\.timeZone, board.calendar.timeZone)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .accessibilityIdentifier("sleep.bedtime.wake")

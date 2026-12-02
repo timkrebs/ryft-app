@@ -84,9 +84,9 @@ final class StrainViewModel {
         guard let strain, let d = detail?.strain, let muscular = d.muscularTrimp, muscular > 0 else { return nil }
         let total = Double(d.trimp + muscular)
         guard total > 0 else { return nil }
-        let strength = (strain * Double(muscular) / total * 10).rounded() / 10
+        let strength = (strain * Double(muscular) / total * 10).rounded(Rounding.rule) / 10
         // The two parts add up to the shown strain (one decimal).
-        return (((strain - strength) * 10).rounded() / 10, strength)
+        return (((strain - strength) * 10).rounded(Rounding.rule) / 10, strength)
     }
 
     var strainSplitText: String? {

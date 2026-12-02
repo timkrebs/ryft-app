@@ -49,7 +49,9 @@ final class SleepViewModel {
     init(state: AppState) {
         self.state = state
         date = Calendar.current.startOfDay(for: state.env.clock.now())
-        planner = SleepPlannerViewModel(state: state)
+        planner = SleepPlannerViewModel(state: state, calendar: { [weak state] in
+            SleepSchedule.calendar(accountTimeZone: state?.user?.tz, phone: .autoupdatingCurrent)
+        })
     }
 
     /// The picker's modes: the planner only with `sleep.planner`.
@@ -148,7 +150,8 @@ final class SleepViewModel {
     func bedtimeBoard(_ bedtime: BedtimePlanner, locale: Locale = .autoupdatingCurrent) -> SleepBedtimeBoard {
         SleepBedtimeBoard(plan: planner.plan, wake: planner.wake, goal: bedtime.schedule?.goal, isLoading: planner.isLoading,
                           failure: planner.failure, isOnline: isOnline, asOf: planner.asOf, alarmProblem: bedtime.alarmProblem,
-                          summary: BedtimePlanner.summary(bedtime.schedule, locale: locale), locale: locale)
+                          summary: BedtimePlanner.summary(bedtime.schedule, locale: locale, calendar: planner.calendar),
+                          locale: locale, calendar: planner.calendar)
     }
 
     /// Week, Month and Bedtime show Today's calm card under the picker while reads fail or the data is old (§P5-7 states);
@@ -210,7 +213,9 @@ final class SleepViewModel {
         isLoading = false
         guard state.hasDataSource else { return }
         if mode == .plan {
-            if let bedtime { planner.follow(bedtime.schedule, tonight: bedtime.plan, tonightAsOf: bedtime.asOf) }
+            if let bedtime {
+                planner.follow(bedtime.schedule, tonight: bedtime.plan, tonightAsOf: bedtime.asOf, tonightFetchedAt: bedtime.planFetchedAt)
+            }
             await planner.load()
             return
         }
@@ -639,7 +644,7 @@ struct SleepNightSummary: Equatable {
         self.need = Fmt.duration(minutes: need)
         self.actual = Fmt.duration(minutes: actual)
         actualOfNeed = need.flatMap { n in actual.map { a in
-            String(localized: "\(Int((Double(a) / Double(max(n, 1)) * 100).rounded()))% of need")
+            String(localized: "\(Int((Double(a) / Double(max(n, 1)) * 100).rounded(Rounding.rule)))% of need")
         } }
         nap = score?.napMin.flatMap { $0 > 0 ? String(localized: "Nap · \(Fmt.duration(minutes: $0))") : nil }
         needBreakdown = sleep.needBreakdown(score: score).map(SleepNeedBreakdown.init)
@@ -652,7 +657,7 @@ struct SleepRangeSummary {
     struct Bar: Identifiable, Equatable {
         let day: String
         let date: Date
-        /// `nil`: a night without stages ("Asleep").
+        /// `nil`: unstaged sleep ("Asleep").
         let stage: SleepStageKind?
         let hours: Double
         var id: String { "\(day)-\(stage?.rawValue ?? "asleep")" }
@@ -729,15 +734,19 @@ struct SleepRangeSummary {
         }
     }
 
-    /// A night's stages bottom to top (`stageOrder`: Deep, Light, REM), or its total as "Asleep"; none without sleep.
+    /// A night's stages bottom to top, with any unstaged minutes in the existing Asleep segment.
     static func bars(_ night: SleepNight) -> [Bar] {
-        let staged = stageOrder.compactMap { stage -> Bar? in
+        var namedMinutes = 0
+        var bars = stageOrder.compactMap { stage -> Bar? in
             let minutes = night.minutes(for: stage)
-            return minutes > 0 ? Bar(day: night.day, date: night.date, stage: stage, hours: Double(minutes) / 60) : nil
+            guard minutes > 0 else { return nil }
+            namedMinutes += minutes
+            return Bar(day: night.day, date: night.date, stage: stage, hours: Double(minutes) / 60)
         }
-        if !staged.isEmpty { return staged }
-        guard let total = night.totalMin, total > 0 else { return [] }
-        return [Bar(day: night.day, date: night.date, stage: nil, hours: Double(total) / 60)]
+        if let total = night.totalMin, total > namedMinutes {
+            bars.append(Bar(day: night.day, date: night.date, stage: nil, hours: Double(total - namedMinutes) / 60))
+        }
+        return bars
     }
 
     /// Bands of the platform's 0–100 consistency: ≥ 80 steady, ≥ 60 fair (the

@@ -70,7 +70,7 @@ final class TrainHistoryViewModel {
 
         /// The week's load: "126"; "–" without one.
         static func loadText(_ load: Double?, locale: Locale = .autoupdatingCurrent) -> String {
-            load.map { $0.formatted(.number.precision(.fractionLength(0)).locale(locale)) } ?? Fmt.placeholder
+            load.map { $0.formatted(.number.served(digits: 0).locale(locale)) } ?? Fmt.placeholder
         }
     }
 
@@ -308,10 +308,12 @@ final class ExerciseDetailViewModel {
     }
 
     /// The last ten sessions with this exercise; a set as the session detail draws it ("80 kg × 5", "0:45", "3.1 mi").
-    func recentRows(locale: Locale = .autoupdatingCurrent) -> [RecentRow] {
-        (history?.sessions ?? []).prefix(10).enumerated().map { i, entry in
+    func recentRows(locale: Locale = .autoupdatingCurrent, calendar: Calendar = .current) -> [RecentRow] {
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).day().month(.abbreviated)
+        return (history?.sessions ?? []).prefix(10).enumerated().map { i, entry in
             let working = entry.sets.filter { !$0.isWarmup }
-            return RecentRow(id: i, date: entry.startedAt.formatted(.dateTime.day().month(.abbreviated).locale(locale)),
+            let date = DayFormat.date(from: entry.date, calendar: calendar).map { $0.formatted(style) } ?? Fmt.placeholder
+            return RecentRow(id: i, date: date,
                              sets: StrainRows.join(working.map { SessionDetailContent.text($0, locale: locale) }),
                              spokenSets: working.map { SessionDetailContent.spoken($0, locale: locale) }.joined(separator: ", "),
                              best: E1RM.best(of: working), locale: locale)
