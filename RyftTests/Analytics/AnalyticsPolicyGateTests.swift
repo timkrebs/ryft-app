@@ -2,10 +2,11 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// The privacy-version gate (platform D322): the sync events, the Quick log action and the check-in go only while the
-/// account's current consent and the policy in force are versions that name that event (privacy 2026-11-28 §7 names all
-/// four, 2026-12-01 §7 all but the check-in), on top of the flag, the config and the opt-in. A version that doesn't name
-/// it, or an unknown one, drops it before the sink; every other event is untouched.
+/// The privacy-version gate (platform D322): the sync events and the Quick log action go only while the account's
+/// current consent and the policy in force are versions that name that event (privacy 2026-11-28 §7 and 2026-12-01 §7
+/// name them), on top of the flag, the config and the opt-in. The check-in is named by no version, so it never goes. A
+/// version that doesn't name an event, or an unknown one, drops it before the sink; every other event is untouched.
+/// When the standing stops naming an event it named, the queue goes.
 @Suite("Analytics: the privacy-version gate")
 @MainActor
 struct AnalyticsPolicyGateTests {
@@ -30,25 +31,43 @@ struct AnalyticsPolicyGateTests {
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
     }
 
-    /// Privacy 2026-12-01 §7 names the sync events and the Quick log action again, but not the morning check-in.
+    /// Privacy 2026-11-28 §7 and 2026-12-01 §7 name the sync events and the Quick log action; neither names the morning
+    /// check-in. It stays listed with no version: an event missing from the list would pass.
     @Test func eachEventHasItsOwnNamingVersions() {
         #expect(AnalyticsCatalog.namingPolicyVersions == [
             "sync_triggered": [Self.named, Self.current],
             "sync_completed": [Self.named, Self.current],
             "quick_log_action": [Self.named, Self.current],
-            "recovery_checkin": [Self.named],
+            "recovery_checkin": [],
         ])
     }
 
-    /// The events 2026-12-01 names.
+    /// The events a version names: all but the check-in.
     private var namedByCurrent: [AnalyticsEvent] { gated.filter { $0.name != "recovery_checkin" } }
+
+    /// Every version there is or was, a later one, and odd values: the check-in goes under none of them.
+    @Test(arguments: [nil, "2026-11-20", "2026-11-26", named, current, "2026-12-15", "2027-01-01", "", " 2026-11-28"])
+    func theCheckinIsDroppedUnderEveryVersion(version: String?) {
+        for inForce in [nil, "2026-11-26", Self.named, Self.current, version] {
+            #expect(!Analytics.policyCovers("recovery_checkin", .init(consented: version, inForce: inForce)))
+        }
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: version, inForce: version)
+        rig.optIn()
+        rig.analytics.track(.recoveryCheckin(.opened))
+        rig.analytics.track(.recoveryCheckin(.saved))
+        rig.analytics.track(.recoveryCheckin(.skipped))
+        rig.analytics.track(ungated)
+        #expect(rig.sink.captures.map(\.name) == [ungated.name])
+        #expect(rig.refusals.isEmpty)
+    }
 
     @Test(arguments: [
         Analytics.PolicyStanding(consented: current, inForce: current),
         Analytics.PolicyStanding(consented: named, inForce: current),   // consented to 2026-11-28, 2026-12-01 in force
         Analytics.PolicyStanding(consented: current, inForce: named),
     ])
-    func underTwentySixTwelveOneTheSyncAndQuickLogGoButNotTheCheckin(standing: Analytics.PolicyStanding) {
+    func underEitherVersionTheSyncAndQuickLogGoButNotTheCheckin(standing: Analytics.PolicyStanding) {
         let rig = AnalyticsRig()
         rig.policy.standing = standing
         rig.optIn()
@@ -59,12 +78,7 @@ struct AnalyticsPolicyGateTests {
         #expect(rig.analytics.running != nil)
     }
 
-    @Test func theCheckinGoesOnlyUnderTwentySixElevenTwentyEight() {
-        let checkin = "recovery_checkin"
-        #expect(Analytics.policyCovers(checkin, .init(consented: Self.named, inForce: Self.named)))
-        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.current, inForce: Self.current)))
-        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.named, inForce: Self.current)))
-        #expect(!Analytics.policyCovers(checkin, .init(consented: Self.current, inForce: Self.named)))
+    @Test func theSyncAndQuickLogEventsGoUnderBothVersions() {
         for name in ["sync_triggered", "sync_completed", "quick_log_action"] {
             #expect(Analytics.policyCovers(name, .init(consented: Self.current, inForce: Self.current)), "\(name)")
             #expect(Analytics.policyCovers(name, .init(consented: Self.named, inForce: Self.named)), "\(name)")
@@ -76,7 +90,7 @@ struct AnalyticsPolicyGateTests {
         rig.optIn()
         for event in gated { rig.analytics.track(event) }
         rig.analytics.track(ungated)
-        #expect(rig.sink.captures.map(\.name) == gated.map(\.name) + [ungated.name])
+        #expect(rig.sink.captures.map(\.name) == namedByCurrent.map(\.name) + [ungated.name])
         #expect(rig.refusals.isEmpty)
     }
 
