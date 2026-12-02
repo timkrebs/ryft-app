@@ -33,10 +33,16 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 | `_testflight.yml` Upload (via `nightly.yml`, `release.yml`) | the MacBook | schedule, manual, push to `main` (`VERSION`) |
 | `security.yml` CodeQL (Swift) | the MacBook | schedule (Sundays 03:00 UTC), manual |
 
-- **Re-run a PR on the Mac** (Avrea down or misbehaving) with `gh workflow run ios.yml --ref <branch> -f runner=mac -f plans=pr`.
-  The manual run uses the PR's `Unit` and `UISmoke` plans and reports the same required check names on the branch's head
-  commit, so it satisfies the required checks. Without `-f plans=pr` a manual run takes the `Full` plan (every unit and UI
-  test), which takes longer. The same command with `-f runner=avrea` or `-f runner=mac` measures a branch on either pool.
+- **Run a branch's PR plans on either pool:** `gh workflow run ios.yml --ref <branch> -f runner=mac|avrea -f plans=pr`
+  runs `Unit` and `UISmoke`, as a pull request does; without `-f plans=pr` a manual run takes the `Full` plan (every unit
+  and UI test), which takes longer. It measures a branch; it doesn't satisfy a PR's required checks (below).
+- **When Avrea is out** (down, or its monthly spending limit reached: from 2026-12-01 it cancelled every PR job ~2 s
+  after start), send the pull requests to the Mac: `gh variable set PR_POOL -R timkrebs/ryft-app -b mac`; back:
+  `gh variable set PR_POOL -R timkrebs/ryft-app -b avrea`. The repository variable `PR_POOL` picks the pool of every
+  `pull_request` run: `mac` → the MacBook (with the cleanup step, as on `main`), anything else or unset → Avrea. A
+  manual run's `runner` input is unaffected. A fork's PR still reaches neither pool: the fork check comes first in
+  every `runs-on`. A manual Mac run doesn't count for a PR's required checks under the ruleset (#174), so this switch,
+  not a manual run, is what unblocks PRs.
 - **Avrea's Xcode Compilation Cache is off.** Avrea injects it through `XCODE_XCCONFIG_FILE`
   (`/etc/avrea-xcode.xcconfig`: `COMPILATION_CACHE_ENABLE_CACHING`, a remote CAS at `cache.avrea.com`). On 2026-11-30
   it broke the build (run 46451566296: `CAS error: Load: context deadline exceeded`, then `cache replay failed: missing

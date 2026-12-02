@@ -8,6 +8,9 @@
 # ephemeral VM per job). Pushes to `main`, the nightly and manual runs stay on the self-hosted MacBook
 # (self-hosted, macOS, ARM64, ryft-mac); a manual run takes `-f runner=avrea|mac` (default mac).
 # A manual run also takes `-f plans=full|pr` (default full).
+# The repository variable PR_POOL picks the pull requests' pool: `mac` sends them to the MacBook, anything else
+# (or unset) to Avrea. When Avrea is out: `gh variable set PR_POOL -R timkrebs/ryft-app -b mac`; back: `-b avrea`.
+# The fork check comes first in every runs-on, so a fork's pull request reaches neither pool whatever PR_POOL says.
 # Avrea's Xcode Compilation Cache stays off: it arrives through XCODE_XCCONFIG_FILE
 # (/etc/avrea-xcode.xcconfig), which every xcodebuild step unsets, and the build fails if the log still
 # shows it (run 46451566296 broke on `CAS error: Load: context deadline exceeded`).
@@ -96,7 +99,7 @@ jobs:
     name: Lint
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
@@ -128,16 +131,16 @@ jobs:
     name: Build, unit tests, UI smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 75
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
-      POOL: ${{ (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
-      # Counts are based on measurement (docs/CI.md).
-      UNIT_SHARDS: ${{ (github.event_name == 'pull_request' || inputs.runner == 'avrea') && '3' || '3' }}
-      UI_WORKERS: ${{ (github.event_name == 'pull_request' || inputs.runner == 'avrea') && '3' || '3' }}
+      POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
+      # Unit test processes and UI smoke clones, per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
+      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
+      UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:
@@ -324,7 +327,7 @@ jobs:
     name: Contract
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || (github.event_name == 'pull_request' || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
