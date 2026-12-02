@@ -54,3 +54,27 @@ this checkout, so text falls back to the system face. To recapture: `mkdir build
 
 ## Not run
 - performance-profiler: no sync, launch or chart change; the new list holds at most 30 rows.
+
+## Fix round 1 (Codex review of `ddbba71`; `fix-r1.md`)
+Each finding first reproduced by a test that failed on `ddbba71` (`RecoveryCheckinStoreFixTests`,
+`CheckinWakeDayTests`, `CheckinSheetAnalyticsTests`, `TodayNewestScoreRingTests`), then fixed.
+
+code-reviewer + security-privacy-reviewer on the round, in parallel:
+- **Blocking (privacy), fixed:** a `403 consent_required` or a consent-gate cancellation after staging left the answer
+  in the outbox, sent after re-consent.
+- **Should-fix, all fixed:**
+  - Queued drafts survived a hold turning `consent_required`.
+  - The invite gate staged a draft.
+  - Open erasures were wiped on sign-out. They are now kept per account in defaults, as dates only.
+  - A delete from Past check-ins skipped the server when a local draft existed.
+  - A delete during a drain showed "try again when you're online".
+  - Today and the widget could pick different scores.
+  - A traveller's reopened sheet reported "changed on another device".
+- **Re-verified:** both reviewers confirmed every fix. One new race was found and fixed: a failed save restored an
+  older draft for a day erased meanwhile (`aDayErasedWhileItsSaveIsOutKeepsNoOlderDraftAfterNewerElsewhere`).
+- **Accepted, open:**
+  - `.policyUnknown` still stages a draft. Consent to the last-known policy is confirmed; any refusal or withdrawal
+    outranks it.
+  - The Today card stays on the account's day after travel.
+  - ui-validator not run: the only visible change is the new inline validation line, with a `#Preview` of the refused
+    state.
