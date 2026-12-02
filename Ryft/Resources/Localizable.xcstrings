@@ -6646,6 +6646,17 @@
         }
       }
     },
+    "Check-ins are open for the last 14 days in your account's time zone." : {
+      "comment" : "Morning check-in validation: the phone's wake day is outside the account's check-in window (future or older than 14 days).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-ins sind für die letzten 14 Tage in der Zeitzone deines Kontos möglich."
+          }
+        }
+      }
+    },
     "Checked" : {
       "comment" : "Profile → Data → Devices & sync: a tracker row's status under its name, from the last Check sync: checked, with nothing to count (Other, or an Apple device RYFT can't tell apart).",
       "localizations" : {
@@ -15083,7 +15094,7 @@
       }
     },
     "RYFT needs your consent first." : {
-      "comment" : "Morning check-in saved locally while consent is required.",
+      "comment" : "Morning check-in not saved: consent is required first.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

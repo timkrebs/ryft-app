@@ -83,7 +83,6 @@ struct CheckinSheet: View {
         .presentationDetents([.large])
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("checkin.sheet")
-        .onAppear { model.opened() }
         .onChange(of: model.bed) { _, _ in model.clearError() }
         .onChange(of: model.wake) { _, _ in model.clearError() }
         .onChange(of: model.quality) { _, _ in model.clearError() }
@@ -113,4 +112,15 @@ struct CheckinSheet: View {
     CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true))
         .preferredColorScheme(.dark)
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+/// The phone (UTC+14) is always a day ahead of the account (UTC−11): its morning is the account's future, refused.
+#Preview("Morning check-in sheet · day not open yet") {
+    let store = RecoveryCheckinStore(env: .preview(flags: [.recoveryCheckin: true]),
+                                     accountClock: { AccountClock(accountTimeZone: "Pacific/Pago_Pago") })
+    let status = RecoveryStatus(date: store.today, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                                checkin: nil, suggestedBedtime: "22:10", suggestedWakeTime: "05:40", suggestionBasis: .checkins7d)
+    CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true,
+                                          timeZone: TimeZone(identifier: "Pacific/Kiritimati") ?? .gmt))
+        .preferredColorScheme(.dark)
 }

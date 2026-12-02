@@ -186,8 +186,9 @@ final class TodayViewModel {
         f.isDemo = state.isDemo
         f.syncs = !state.isDemo && env.auth.isSignedIn && env.settings.isConfigured && env.health.isAvailable
         f.status = state.syncStatus
-        // Detail score, else the history list's: the same reads as the widget (`Repository.widgetFacts`).
-        f.today = state.repository.score(todayKey)
+        // The day's newest score between the opened detail and the range row (#180 r1 T5): a list refresh after the
+        // detail, or a detail after the list, decides every tile and the recovery ring alike (wearable or estimate).
+        f.today = Self.newest(detail: state.repository.score(todayKey), row: state.repository.newestScore(todayKey))
         f.prior = history.filter { $0.day < todayKey }
         f.hasScoredDay = (history + [f.today].compactMap { $0 }).contains(where: TodayStates.isScored)
         f.lastUpdated = state.lastUpdated
@@ -221,6 +222,14 @@ final class TodayViewModel {
             f.sourceApps = sourceApps.apps
         }
         return f
+    }
+
+    /// `detail` is `Repository.score` (the opened detail's, else the row's), `row` `Repository.newestScore` (the row's,
+    /// else the detail's). The later `computedAt` wins; a tie or a missing time keeps the detail, as before.
+    static func newest(detail: DailyScore?, row: DailyScore?) -> DailyScore? {
+        guard let detail else { return row }
+        guard let row, let rowAt = row.computedAt, let detailAt = detail.computedAt, rowAt > detailAt else { return detail }
+        return row
     }
 
     /// The last names resolved (`facts`), and for which sources and catalog.
