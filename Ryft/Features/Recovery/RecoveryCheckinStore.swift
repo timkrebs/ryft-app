@@ -492,6 +492,13 @@ final class RecoveryCheckinStore {
         restored = true
         deletes = deletesStorageKey.flatMap { env.defaults.stringArray(forKey: $0) } ?? []
         erasures = erasuresStorageKey.flatMap { env.defaults.dictionary(forKey: $0) as? [String: String] } ?? [:]
+        // An erasure left open by a build before #180 r3 has no token yet: it gets one now, so an answer saved for its
+        // day from here on carries it and outlives the next relaunch.
+        let untokened = deletes.filter { erasures[$0] == nil }
+        if !untokened.isEmpty {
+            for day in untokened { erasures[day] = UUID().uuidString }
+            persistDeletes()
+        }
         guard let disk = env.accountDocuments else { return }
         status = disk.document(RecoveryStatus.self, key: Self.statusKey)
         pending = disk.document([Pending].self, key: Self.pendingKey) ?? []

@@ -110,6 +110,29 @@ struct RecoveryCheckinStoreFixR3Tests {
         #expect(try await rig.api.recoveryCheckin(date: day).perceivedSleepQuality == 4)
     }
 
+    /// An erasure the build before this one left open has no token: an answer saved for its day after the update is
+    /// the user's newer word too, and survives the next relaunch (code review of round 3).
+    @Test func anAnswerSavedAfterAnOlderBuildsErasureStillReplaysAfterARelaunch() async throws {
+        let rig = R3Rig()
+        await rig.store.load()
+        let day = rig.store.today
+        let account = try #require(rig.env.auth.accountID)
+        // The older build's record: the day's erasure open, dates only.
+        rig.env.defaults.set([day], forKey: RecoveryCheckinStore.deletesKey(account))
+
+        rig.online(false)
+        let updated = rig.relaunch()
+        #expect(try await updated.save(date: day, body: rig.answer(rating: 3), as: updated.owner) == .waiting)
+        try #require(rig.diskPending?.count == 1)
+
+        let relaunched = rig.relaunch()
+        rig.online(true)
+        await relaunched.load()
+        #expect(rig.deletes == 1 && rig.openErasures == nil)
+        #expect(rig.puts == 1)
+        #expect(try await rig.api.recoveryCheckin(date: day).perceivedSleepQuality == 3)
+    }
+
     /// The account's deletion takes the erasures' tokens with the erasures.
     @Test func anAccountDeletionTakesTheErasuresTokens() async throws {
         let harness = WipeHarness()
