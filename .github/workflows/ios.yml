@@ -7,6 +7,7 @@
 # Two macOS pools (docs/CI.md → Runners). Pull requests run on Avrea (`avrea-macos-27-8-vcpu`, an
 # ephemeral VM per job). Pushes to `main`, the nightly and manual runs stay on the self-hosted MacBook
 # (self-hosted, macOS, ARM64, ryft-mac); a manual run takes `-f runner=avrea|mac` (default mac).
+# A manual run also takes `-f plans=full|pr` (default full).
 # The repository variable PR_POOL picks the pull requests' pool: `mac` sends them to the MacBook, anything else
 # (or unset) to Avrea. When Avrea is out: `gh variable set PR_POOL -R timkrebs/ryft-app -b mac`; back: `-b avrea`.
 # The fork check comes first in every runs-on, so a fork's pull request reaches neither pool whatever PR_POOL says.
@@ -32,6 +33,11 @@ on:
         type: choice
         options: [mac, avrea]
         default: mac
+      plans:
+        description: "Choose full or pr (Unit + UISmoke, the pull request plans)"
+        type: choice
+        options: [full, pr]
+        default: full
 
 permissions:
   contents: read
@@ -132,8 +138,8 @@ jobs:
       RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
       POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
-      # Pull requests and main run Unit + UISmoke; the nightly and manual runs run Full.
-      FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
+      FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:
       - name: Nothing to build
         if: env.RUN != 'true' && env.FORK != 'true'
@@ -147,6 +153,11 @@ jobs:
         if: env.RUN == 'true'
         with:
           persist-credentials: false
+      - name: No earlier results
+        if: env.RUN == 'true'
+        # The Mac keeps its workspace: without this, the always() steps below could time and upload an earlier job's
+        # bundles when a step before the tests fails.
+        run: rm -rf build/*.xcresult build/test-times.json build/attachments
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
       - name: Package cache
@@ -248,6 +259,30 @@ jobs:
             -resultBundlePath build/Full.xcresult
           xcrun xccov view --report --json build/Full.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Test times
+        if: always() && env.RUN == 'true'
+        # Timing must never fail the job. The JSON supplies the shard weights.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          bundles=()
+          for bundle in build/Unit.xcresult build/UISmoke.xcresult build/Full.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then
+            echo "No test result bundles to time."
+            exit 0
+          fi
+          python3 scripts/ci-test-times.py --summary "$GITHUB_STEP_SUMMARY" --json build/test-times.json "${bundles[@]}"
+      - name: Test times artifact
+        if: always() && env.RUN == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-times-${{ github.run_attempt }}
+          path: build/test-times.json
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Failure attachments
         # The failed tests' screenshots and UI hierarchies as plain files (with manifest.json naming their tests), so
         # they can be read without Xcode: a bundle's own blobs are compressed.

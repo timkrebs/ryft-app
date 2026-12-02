@@ -80,6 +80,7 @@ lint: check-entitlements check-mark-svg
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
 	python3 scripts/testflight.py --self-test
+	python3 scripts/ci-test-times.py --self-test
 	python3 scripts/check-accent-use.py
 	python3 scripts/trackers.py --self-test
 	python3 scripts/trackers.py --check

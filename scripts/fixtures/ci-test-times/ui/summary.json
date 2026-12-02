@@ -1,0 +1,27 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "example",
+        "deviceId": "example",
+        "deviceName": "example",
+        "modelName": "example",
+        "osVersion": "example"
+      },
+      "expectedFailures": 0,
+      "failedTests": 1,
+      "passedTests": 2,
+      "skippedTests": 0,
+      "testPlanConfiguration": {"configurationId": "example", "configurationName": "example"}
+    }
+  ],
+  "expectedFailures": 0,
+  "failedTests": 1,
+  "finishTime": 1125.5,
+  "passedTests": 2,
+  "result": "Failed",
+  "skippedTests": 0,
+  "startTime": 1000,
+  "title": "UISmoke",
+  "totalTestCount": 3
+}
