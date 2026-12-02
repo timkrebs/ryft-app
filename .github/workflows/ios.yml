@@ -140,7 +140,9 @@ jobs:
       POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
       # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
       UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
-      UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
+      # The Mac: 2 UI shards. With 3 (six booted devices) a hosted unit test's layout went 45 s without a sample
+      # (run 46981918210), and the UI shards finished well before the slowest unit shard anyway.
+      UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
       UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.

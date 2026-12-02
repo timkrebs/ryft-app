@@ -48,6 +48,28 @@
   `AuthServiceTests.swift:511` (5 ms loop); env-gated shots: `LiveShellShotsTests.swift:124`,
   `ListSheetsShotsTests.swift:58`, `FocusedSessionShotsTests.swift:193` (0.6–1.5 s).
 
+## Run 46894197133 (2240728, Mac, 2026-12-02): why it failed
+- The test step ran 13:49:52–13:53:25 and ended with "Process completed with exit code 1". The step has no log
+  lines at all, and none of the steps after it ran or appear, not even the `always()` ones (results, test times,
+  simulator cleanup). There are no artifacts and no `::error` annotation from `ci-test.sh`. The runner then took no
+  job until 15:13, although #178's jobs were queued from 13:48 and the runner service had been up for four days
+  (`ps` etime).
+- That's the Mac's data volume filling up during the step (it filled twice that day; 382 old XCTestDevices clones
+  were cleared afterwards). The step's six booted devices plus the unit shards' parallel-testing clones came on top
+  of the piled-up clones. `ci-test.sh` read its process list with `read <<EOF`, and a here-document needs a
+  temporary file, so the script exited 1 under `set -e` without a word, and the runner couldn't write its own log.
+  The six devices of that job were left booted.
+- Fix (95ccdb2, 824b6d0): an "Earlier simulators" step deletes every other run's "RYFT CI <run>-<attempt>*" device
+  and clone whatever its age (one job at a time on the Mac); the end-of-job cleanup deletes the job's own; both log
+  each deletion and a closing count. `ci-test.sh devices` refuses to start below 30 GB free, the test step stops
+  its xcodebuilds below 5 GB, prints its numbers and exits, and no here-documents remain in either script. The
+  process table, peak memory and lowest free disk are printed to the log as well as the summary.
+- code-reviewer on 95ccdb2: nothing blocking. Four should-fixes, all taken in 824b6d0: the closing count was split
+  wrongly (IFS), at most 6 parallel shutdowns and only of booted devices, the disk floor only on the Mac, and a
+  cancel kills only processes still running. Nits taken: a report on abort, and the docs on local runs. Nit not
+  taken: the lint dry run of `ci-test.sh run` writes `build/logs`, `build/shards` and `build/unit.status` in the
+  checkout. "No earlier results" removes them in CI.
+
 ## Still to do once runs are possible
 1. First sharded run: check `-derivedDataPath` with `-xctestrun`, `-skip-testing` with the xctestrun's own skip list,
    `xcresulttool merge` with coverage, clone boot times.

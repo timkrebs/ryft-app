@@ -203,7 +203,8 @@ image's Xcodes; the three measures save hosted minutes too.
     (`make shard-weights TIMES="<test-times.json …>"` refreshes them). The last unit shard skips the others' suites
     rather than listing its own, so a new suite still runs. The unit bundles are merged into `build/Unit.xcresult`
     for coverage. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
-    3 + 3 on the Mac; the counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
+    3 unit + 2 UI on the Mac (with 3 UI, six booted devices starved a hosted unit test, run 46981918210), 3 + 3 on
+    Avrea (not measured yet); the counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
     (`UI_MODE=clones` runs UI smoke as one process on `UI_WORKERS` parallel-testing clones instead).
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
