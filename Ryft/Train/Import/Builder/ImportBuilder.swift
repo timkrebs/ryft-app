@@ -89,7 +89,7 @@ enum ImportBuilder {
                 }
                 totals.sessions += 1
                 totals.sets += session.setCount
-                totals.volumeKg += session.volumeKg
+                totals.volumeKg = totals.volumeKg.flatMap { sum in session.volumeKg.map { sum + $0 } }
                 totals.skippedSets += session.skippedSetCount
                 if session.clockChange != nil { totals.clockChanges += 1 }
             case .alreadyImported: totals.alreadyImported += 1

@@ -6,8 +6,8 @@ enum ImpactFormat {
     static func points(_ delta: Double) -> String {
         let magnitude = abs(delta)
         let digits = magnitude < 10 ? 1 : 0
-        let text = magnitude.formatted(.number.precision(.fractionLength(digits)))
-        if text == 0.0.formatted(.number.precision(.fractionLength(digits))) { return text }
+        let text = magnitude.formatted(.number.served(digits: digits))
+        if text == 0.0.formatted(.number.served(digits: digits)) { return text }
         return (delta < 0 ? "−" : "+") + text
     }
 

@@ -114,6 +114,8 @@ struct ImportExisting: Equatable, Sendable {
     /// Sessions logged in RYFT (not imports) on the import's days, for duplicates: on the platform, and finished on
     /// this iPhone but not uploaded yet.
     var logged: [LoggedSession]
+    /// Scored volume for the derived sessions already on the account.
+    var sessionVolumes: [UUID: Double] = [:]
 
     static let unchecked = ImportExisting(checked: false, plans: [:], sessionIDs: [], logged: [])
 }
@@ -258,8 +260,8 @@ struct ImportSessionPreview: Equatable, Sendable, Identifiable {
     let setCount: Int
     /// Sets with no weight and reps, or zero reps: counted, not sent.
     let skippedSetCount: Int
-    /// Σ weight × reps of the sent sets with a weight, in kg.
-    let volumeKg: Double
+    /// Moved weight × reps of working sets. Missing when a required input is unknown.
+    let volumeKg: Double?
     /// `.nonexistentLocalTime` or `.repeatedLocalTime` when a clock change moved its start; nil otherwise.
     let clockChange: ImportWarning.Kind?
 }
@@ -269,7 +271,7 @@ struct ImportTotals: Equatable, Sendable {
     var plans = 0
     var sessions = 0
     var sets = 0
-    var volumeKg = 0.0
+    var volumeKg: Double? = 0
     /// Skipped sets in the sessions that are on.
     var skippedSets = 0
     var customExercises = 0

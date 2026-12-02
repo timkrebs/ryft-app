@@ -156,7 +156,7 @@ struct TrainHistoryTests {
 
     @Test func aScoredSessionLightsTheNumeralAndListsItsSets() throws {
         let s = session()
-        let content = SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: english) { _ in "Bench press" }
+        let content = SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: english) { _ in MockTrain.bench }
         #expect(content.state == .loaded && content.title == "Upper A")
         #expect(plain(content.subtitle) == "Fri, Nov 13 · 55 min · 2 sets", "working sets only")
         #expect(content.spokenSubtitle == "Friday, November 13, 55 minutes, 2\u{00A0}sets")
@@ -290,7 +290,7 @@ struct TrainHistoryTests {
         let week = TrainHistoryViewModel.Week(start: friday, sessions: [a, b])
         #expect(plain(week.summary(locale: german)) == "2 sessions · 12,2 t · load 126")
         let s = session()
-        let content = SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: german) { _ in "Bench press" }
+        let content = SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: german) { _ in MockTrain.bench }
         #expect(content.tiles[0].value == "7.500" && content.tiles[1].value == "85,0")
         let lines = try #require(content.exercises.first?.sets)
         #expect(lines[1].rpe == "RPE 8,5" && lines[1].spokenValue == "5\u{00A0}reps at 80\u{00A0}kilograms, RPE 8,5")

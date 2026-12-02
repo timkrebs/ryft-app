@@ -77,9 +77,9 @@ struct SessionDetailContent: Equatable {
     ///   - summary: History's summary of the session (the list's, cached), for the first paint.
     ///   - session: the whole session, once read.
     ///   - loaded: the read is over (`session` nil then means it failed).
-    ///   - name: the exercise's name in the library.
+    ///   - exercise: the exercise in the library, for its name and any local volume.
     init(summary: SessionSummary?, session: TrainSession?, loaded: Bool, locale: Locale = .autoupdatingCurrent,
-         name: (UUID) -> String? = { _ in nil }) {
+         exercise: (UUID) -> Exercise? = { _ in nil }) {
         state = session != nil ? .loaded : (loaded ? .failed : .loading)
         let rawTitle = (session?.title ?? summary?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !rawTitle.isEmpty {
@@ -117,7 +117,9 @@ struct SessionDetailContent: Equatable {
         let known = session != nil || summary != nil
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: known ? Self.noStrainCaption : nil, locale: locale)
 
-        let volumeKg = session.map { $0.volumeKg ?? Volume.of($0.exercises.flatMap(\.sets)) } ?? summary?.volumeKg
+        // The session's volume once it is here (served, or SCORING.md's from its own body weight; `LocalSession.read` for
+        // one logged here), a dash when an input is missing; the summary's until then.
+        let volumeKg: Double? = if let session { Volume.of(session, exercise: exercise) } else { summary?.volumeKg }
         let volume = SessionSummaryContent.volumeParts(volumeKg, locale: locale)
         tiles = [
             WorkoutStat(id: "volume", label: String(localized: "Volume"), value: volume.value, unit: volume.unit),
@@ -127,7 +129,7 @@ struct SessionDetailContent: Equatable {
         let note = session?.notes.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         notes = note.isEmpty ? nil : note
         exercises = (session?.exercises ?? []).sorted { $0.position < $1.position }.map { e in
-            ExerciseBlock(id: e.id, exerciseID: e.exerciseId, name: name(e.exerciseId) ?? String(localized: "Exercise"),
+            ExerciseBlock(id: e.id, exerciseID: e.exerciseId, name: exercise(e.exerciseId)?.name ?? String(localized: "Exercise"),
                           sets: Self.lines(e.sets, locale: locale))
         }
     }
@@ -222,9 +224,7 @@ final class SessionDetailViewModel {
     }
 
     func content(locale: Locale = .autoupdatingCurrent) -> SessionDetailContent {
-        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale) { [library] in
-            library.exercise(id: $0)?.name
-        }
+        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale, exercise: library.exercise(id:))
     }
 
     /// Reads the whole session. Again on every appearance (back from the exercise page) and when the iPhone goes online: a
@@ -552,7 +552,7 @@ enum SessionDetailPreview {
 
     static func content(_ s: TrainSession) -> SessionDetailContent {
         SessionDetailContent(summary: SessionSummary(s), session: s, loaded: true, locale: Locale(identifier: "en_US")) { id in
-            MockTrain.exercises.first { $0.id == id }?.name
+            MockTrain.exercises.first { $0.id == id }
         }
     }
 }

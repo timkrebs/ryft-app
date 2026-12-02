@@ -260,7 +260,7 @@ struct OrbitGaugeBandTests {
     }
 
     @Test func theEndsShowAtMostOneDecimalAndFollowTheClamp() {
-        #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).hasSuffix("range \(upToOne(8.5)) to \(upToOne(12.25))"))
+        #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).hasSuffix("range \(upToOne(8.5)) to \(upToOne(12.3))")) // RFT-173 F-01
         #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).contains("12") && !OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).contains("12.25"))
         // As drawn: clamped to the scale.
         #expect(OrbitGauge.spokenStrain(9.6, band: -3...30).hasSuffix("range 0 to 21"))

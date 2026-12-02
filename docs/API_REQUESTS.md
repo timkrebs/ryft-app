@@ -778,3 +778,14 @@ platform's row is the root of it (`STATUS.md` → Incidents).
 - **"load" on the Today card:** `Session.strain` is "the muscular load alone on
   the strain scale". The card shows that ("Done · load 10.6"). The summary shows
   `muscular_trimp` as *Muscular load* and `strain` as *Strain*.
+
+## Sleep stage totals and unstaged sleep (RFT-173 F-44)
+
+Does the `stages` response omit minutes classified only as `asleep`? API.md:2665 describes named-stage percentages as a
+share of staged sleep. Please document whether named-stage minutes can sum to less than `total_min` and whether unstaged
+minutes are served separately. The app shows any positive remainder as Asleep.
+
+## Days without meals in the nutrition summary (RFT-173 F-46)
+
+For `GET /v1/nutrition/summary`, please document whether days without meals are omitted or returned with complete zero
+totals. The app shows an absent day as unknown and a served complete zero as zero.

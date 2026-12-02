@@ -152,7 +152,12 @@ enum ImportPreviewText {
     static func counts(_ preview: ImportSessionPreview) -> String {
         var parts = [String(localized: "\(preview.exerciseCount) exercises"),
                      String(localized: "\(preview.setCount)\u{00A0}sets", comment: "Training import: a count of sets.")]
-        if preview.volumeKg > 0 { parts.append(Fmt.volume(preview.volumeKg)) }
+        // A volume the phone can't know yet (F-02) shows "–", but only for a session with sets; none adds nothing.
+        switch preview.volumeKg {
+        case let kg? where kg > 0: parts.append(Fmt.volume(kg))
+        case nil where preview.setCount > 0: parts.append(Fmt.volume(nil))
+        default: break
+        }
         return parts.joined(separator: " · ")
     }
 

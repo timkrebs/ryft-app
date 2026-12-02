@@ -296,7 +296,7 @@ struct SleepRangeBoard: Equatable {
         let said = order.compactMap { stage -> String? in
             guard let part = parts.first(where: { $0.stage == stage }) else { return nil }
             let name = stage?.title ?? SleepRangeSummary.asleep
-            return "\(name) \(Fmt.spokenDuration(minutes: Int((part.hours * 60).rounded()), locale: locale))"
+            return "\(name) \(Fmt.spokenDuration(minutes: Int((part.hours * 60).rounded(Rounding.rule)), locale: locale))"
         }
         let date = night.date.formatted(Date.FormatStyle(locale: locale).weekday(.wide).day())
         return "\(date): \(said.joined(separator: ", "))"
@@ -634,7 +634,7 @@ struct SleepStageChart: View {
                       values: typeSize.isAccessibilitySize ? SleepModesLayout.everyOther(stages.yTicks) : stages.yTicks) { value in
                 AxisValueLabel {
                     if let hours = value.as(Double.self) {
-                        Text(hours.formatted(.number.precision(.fractionLength(0))))
+                        Text(hours.formatted(.number.served(digits: 0)))
                             .font(ChartStyle.axisFont)
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -903,7 +903,7 @@ struct SleepRangePreviewPage: View {
 
     /// `range` with only `days`, its bedtimes and averages theirs, as the platform computes them (`MockData.sleepRange`).
     static func nights(_ range: SleepRange, _ days: [SleepNight]) -> SleepRange {
-        func mean(_ xs: [Int]) -> Int? { xs.isEmpty ? nil : Int((Double(xs.reduce(0, +)) / Double(xs.count)).rounded()) }
+        func mean(_ xs: [Int]) -> Int? { xs.isEmpty ? nil : Int((Double(xs.reduce(0, +)) / Double(xs.count)).rounded(Rounding.rule)) }
         let kept = Set(days.map(\.day))
         return SleepRange(range: range.range, from: range.from, to: range.to, days: days,
                           avgTotalMin: mean(days.compactMap(\.totalMin)), avgQuality: mean(days.compactMap(\.quality)),

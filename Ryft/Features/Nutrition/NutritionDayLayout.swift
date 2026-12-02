@@ -97,8 +97,9 @@ enum NutritionDayLayout {
     }
 
     static func total(_ nutrient: NutritionNutrient, in day: NutritionDaily?) -> NutritionTotal? {
-        if let total = day.flatMap({ nutrient.total(in: $0.nutrients) }) { return total }
-        guard day == nil || day?.itemCount == 0 else { return nil }
+        guard let day else { return nil }
+        if let total = nutrient.total(in: day.nutrients) { return total }
+        guard day.itemCount == 0 else { return nil }
         return NutritionTotal(knownSubtotal: 0, unit: nutrient.unit, knownItems: 0, completeForLoggedItems: true)
     }
 }

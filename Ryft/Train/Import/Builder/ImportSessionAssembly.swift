@@ -44,10 +44,11 @@ enum ImportSessionAssembly {
             }
             refs[id] = ref
             func preview(_ verdict: ImportSessionPreview.Verdict, _ built: Built? = nil) -> ImportSessionPreview {
-                ImportSessionPreview(index: index, id: id, verdict: verdict, session: built?.session,
+                let served = verdict == .alreadyImported ? context.existing.sessionVolumes[id] : nil
+                return ImportSessionPreview(index: index, id: id, verdict: verdict, session: built?.session,
                                      startedAt: resolution.instant, day: day, exerciseCount: built?.session.exercises.count ?? 0,
                                      setCount: built?.setCount ?? 0, skippedSetCount: built?.skippedSets ?? 0,
-                                     volumeKg: built?.volumeKg ?? 0, clockChange: resolution.note)
+                                     volumeKg: served ?? built?.volumeKg, clockChange: resolution.note)
             }
             guard history.included else {
                 previews.append(preview(.historyOff))
@@ -92,7 +93,7 @@ enum ImportSessionAssembly {
         let setCount: Int
         /// Sets with no reps (or zero) of the exercises that are imported.
         let skippedSets: Int
-        let volumeKg: Double
+        let volumeKg: Double?
         /// `.durationAssumed`, `.assistedLoad`, `.overPlatformLimit`, each at most once.
         let notes: [ImportWarning.Kind]
     }
@@ -105,7 +106,7 @@ enum ImportSessionAssembly {
 
     private struct PendingExercise {
         let id: UUID
-        let exerciseID: UUID
+        let exercise: Exercise
         let planExerciseID: UUID?
         let sets: [PendingSet]
     }
@@ -179,31 +180,34 @@ enum ImportSessionAssembly {
             }
             let rowID = ImportIDs.sessionExercise(session: id, key: key, occurrence: occurrence)
             let planExercise = dayID.flatMap { link?.links.exercises[$0]?[key]?[occurrence] }
-            pending.append(PendingExercise(id: rowID, exerciseID: exercise.id, planExerciseID: planExercise, sets: sets))
+            pending.append(PendingExercise(id: rowID, exercise: exercise, planExerciseID: planExercise, sets: sets))
         }
         // The k-th of n performed sets (exercise, then row order) completes at start + duration × (k + 1) / n, in whole
         // seconds; `updated_at` is the same, so sending it again is identical (T10).
         let total = pending.reduce(0) { $0 + $1.sets.count }
         let seconds = minutes * 60
         var k = 0
-        var volume = 0.0
         var exercises: [SessionExercise] = []
         for (position, row) in pending.enumerated() {
             var sets: [SessionSet] = []
             for (index, set) in row.sets.enumerated() {
                 k += 1
                 let at = start.addingTimeInterval(TimeInterval(seconds * k / max(total, 1)))
-                if let kg = set.weightKg { volume += Double(set.reps) * kg }
                 sets.append(SessionSet(id: ImportIDs.set(exercise: row.id, ordinal: set.ordinal), setIndex: index,
                                        reps: set.reps, weightKg: set.weightKg, completedAt: at, updatedAt: at))
             }
-            exercises.append(SessionExercise(id: row.id, exerciseId: row.exerciseID, planExerciseId: row.planExerciseID,
+            exercises.append(SessionExercise(id: row.id, exerciseId: row.exercise.id, planExerciseId: row.planExerciseID,
                                              position: position, sets: sets))
         }
         let session = TrainSession(id: id, title: ImportText.title(file.title, max: ImportBuilder.maxTitleLength),
                                    startedAt: start, endedAt: start.addingTimeInterval(TimeInterval(seconds)),
                                    status: .completed, planDayId: dayID,
                                    bodyweightKg: PlusLoadSummary.mostCommon(bodyweights), exercises: exercises)
+        let lookup = Dictionary(pending.map { ($0.exercise.id, $0.exercise) }, uniquingKeysWith: { first, _ in first })
+        // The body weight the platform scores with: the session's own (the file's). Without it the platform takes the last
+        // earlier session's or 75 kg, which the preview can't know, so a body-weight exercise leaves the volume a dash
+        // (never the profile's weight, which the platform doesn't use). The payload is unchanged.
+        let volume = Volume.of(session) { lookup[$0] }
         return Built(session: session, setCount: total, skippedSets: skipped, volumeKg: volume, notes: notes)
     }
 

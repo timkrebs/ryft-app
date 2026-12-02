@@ -34,19 +34,21 @@ struct MetricSpec {
     var band: ((Double) -> (label: String, color: Color))? = nil
 
     /// The number alone, localised ("12,4" in German).
-    func number(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(fractionDigits)))
+    func number(_ v: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        Fmt.decimal(v, digits: fractionDigits, locale: locale)
     }
 
     /// Number and unit, e.g. "58 ms", "82%", "7h 48m".
-    func text(_ v: Double) -> String {
+    func text(_ v: Double) -> String { text(v, locale: .autoupdatingCurrent) }
+
+    func text(_ v: Double, locale: Locale) -> String {
         if let custom { return custom(v) }
-        if unit.isEmpty { return number(v) }
-        return unit == "%" ? "\(number(v))%" : "\(number(v)) \(unit)"
+        if unit.isEmpty { return number(v, locale: locale) }
+        return unit == "%" ? "\(number(v, locale: locale))%" : "\(number(v, locale: locale)) \(unit)"
     }
 
     func axis(_ v: Double) -> String {
-        axisLabel?(v) ?? v.formatted(.number.precision(.fractionLength(0...1)))
+        axisLabel?(v) ?? v.formatted(.number.servedPrecision(.fractionLength(0...1)))
     }
 
     var yAxisUnit: String { axisUnit ?? unit }
@@ -56,16 +58,17 @@ struct MetricSpec {
     var deltaShowsPercent: Bool { scale == nil && unit != "%" }
 
     /// The value as it would end a delta, e.g. "4 ms", "25m", "6".
-    func deltaMagnitude(_ v: Double) -> String {
+    func deltaMagnitude(_ v: Double, locale: Locale = .autoupdatingCurrent) -> String {
         if let custom { return custom(v) }
-        return unit.isEmpty || unit == "%" ? number(v) : "\(number(v)) \(unit)"
+        let number = number(v, locale: locale)
+        return unit.isEmpty || unit == "%" ? number : "\(number) \(unit)"
     }
 }
 
 extension MetricSpec {
     /// Recovery / readiness bands: ≥ 67 high, 34–66 moderate, < 34 low.
     static func scoreBand(_ v: Double) -> (label: String, color: Color) {
-        let score = Int(v.rounded())
+        let score = Int(v.rounded(Rounding.rule))
         let label: String
         switch score {
         case 67...: label = String(localized: "High")
@@ -102,8 +105,8 @@ extension MetricSpec {
     static let sleepMin = MetricSpec(title: String(localized: "Time asleep"), color: Theme.metricSleep,
                                      polarity: .higherIsBetter, tickUnit: 60, tickSteps: ChartStyle.hourSteps,
                                      axisUnit: "h",
-                                     custom: { Fmt.duration(minutes: Int($0.rounded())) },
-                                     axisLabel: { ($0 / 60).formatted(.number.precision(.fractionLength(0...1))) })
+                                     custom: { Fmt.duration(minutes: Int($0.rounded(Rounding.rule))) },
+                                     axisLabel: { ($0 / 60).formatted(.number.servedPrecision(.fractionLength(0...1))) })
     static let hrv = MetricSpec(title: String(localized: "HRV"), unit: "ms", color: Theme.recovery,
                                 polarity: .higherIsBetter)
     static let rhr = MetricSpec(title: String(localized: "Resting HR"), unit: "bpm", color: Theme.alert,
@@ -121,20 +124,20 @@ extension MetricSpec {
     static let sleepQuality = MetricSpec(title: String(localized: "Sleep quality"), color: Theme.metricSleep,
                                          polarity: .higherIsBetter, scale: 0...100, thresholds: [60, 80],
                                          scaleLabel: "/ 100",
-                                         band: { v in (SleepQualityLabel(quality: Int(v.rounded())).title, Theme.metricSleep) })
+                                         band: { v in (SleepQualityLabel(quality: Int(v.rounded(Rounding.rule))).title, Theme.metricSleep) })
     static let sleepConsistency = MetricSpec(title: String(localized: "Sleep consistency"), color: Theme.metricSleep,
                                              polarity: .higherIsBetter, scale: 0...100, thresholds: [60],
                                              scaleLabel: "/ 100")
     static let napMin = MetricSpec(title: String(localized: "Naps"), color: Theme.metricSleep,
-                                   tickUnit: 15, custom: { Fmt.duration(minutes: Int($0.rounded())) })
+                                   tickUnit: 15, custom: { Fmt.duration(minutes: Int($0.rounded(Rounding.rule))) })
     static let strengthMin = MetricSpec(title: String(localized: "Strength training"), color: Theme.metricStrain,
-                                        tickUnit: 15, custom: { Fmt.duration(minutes: Int($0.rounded())) })
+                                        tickUnit: 15, custom: { Fmt.duration(minutes: Int($0.rounded(Rounding.rule))) })
     static let volumeKg = MetricSpec(title: String(localized: "Training volume"), unit: "kg",
                                      color: Theme.metricStrain)
     /// Strain blue: a training metric (PR 6 B D6B-14), as strength minutes and volume are.
     static let e1rm = MetricSpec(title: String(localized: "Estimated 1RM"), unit: "kg", color: Theme.metricStrain,
                                  polarity: .higherIsBetter, fractionDigits: 1,
-                                 custom: { Fmt.kg($0) })
+                                 custom: { Fmt.kg(E1RM.rounded($0)) })
     static let heartRate = MetricSpec(title: String(localized: "Heart rate"), unit: "bpm", color: Theme.alert)
 }
 

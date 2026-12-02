@@ -84,9 +84,9 @@ final class StrainViewModel {
         guard let strain, let d = detail?.strain, let muscular = d.muscularTrimp, muscular > 0 else { return nil }
         let total = Double(d.trimp + muscular)
         guard total > 0 else { return nil }
-        let strength = (strain * Double(muscular) / total * 10).rounded() / 10
+        let strength = (strain * Double(muscular) / total * 10).rounded(Rounding.rule) / 10
         // The two parts add up to the shown strain (one decimal).
-        return (((strain - strength) * 10).rounded() / 10, strength)
+        return (((strain - strength) * 10).rounded(Rounding.rule) / 10, strength)
     }
 
     var strainSplitText: String? {
@@ -155,7 +155,7 @@ final class StrainViewModel {
     var activities: [ActivityItem] {
         let start = calendar.startOfDay(for: date)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        let local = store.completedSessions(from: start, to: end).map(\.summary)
+        let local = store.completedSessions(from: start, to: end).map { $0.summary(exercise: store.exercise(id:)) }
         let sessions = TrainLibrary.merged(local: local, remote: detail?.strain?.sessions ?? [])
         var linked = Set<UUID>()
         var items: [ActivityItem] = (detail?.workouts ?? []).map { w in

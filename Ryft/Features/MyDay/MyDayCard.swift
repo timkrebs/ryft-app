@@ -396,11 +396,11 @@ extension MyDayContent {
         guard !list.isEmpty else { return nil }
         var parts = [String(localized: "\(list.count) activities", comment: "My Day: how many workouts and activities a day has.")]
         let duration = list.map(\.duration).reduce(0, +)
-        if duration >= 60 { parts.append(Fmt.spokenDuration(minutes: Int((duration / 60).rounded()), locale: locale)) }
+        if duration >= 60 { parts.append(Fmt.spokenDuration(minutes: Int((duration / 60).rounded(Rounding.rule)), locale: locale)) }
         let distance = list.compactMap(\.distanceM).reduce(0, +)
         if distance > 0 {
             parts.append(Measurement(value: distance, unit: UnitLength.meters)
-                .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.precision(.fractionLength(1)))
+                .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.served(digits: 1))
                     .locale(locale)))
         }
         return parts.joined(separator: ", ")

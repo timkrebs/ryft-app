@@ -138,13 +138,17 @@ struct TodayTilesContent: Equatable {
 
     /// "HRV 66 milliseconds, lowest 51 and highest 66 over the last 7 days": only with the day's own value and a line to
     /// read (two values or more), the sparkline's pending look says nothing.
-    var hrvSentence: String? {
+    var hrvSentence: String? { hrvSentence(locale: .autoupdatingCurrent) }
+
+    func hrvSentence(locale: Locale) -> String? {
         let present = hrvWeek.compactMap { $0 }.filter(\.isFinite)
         guard !Sparkline.isPending(hrvWeek), let last = hrvWeek.last.flatMap({ $0 }), last.isFinite,
               let low = present.min(), let high = present.max() else { return nil }
-        let (today, lowest, highest) = (Int(last.rounded()), Int(low.rounded()), Int(high.rounded()))
+        let today = Int(last.rounded(Rounding.rule))
+        let lowest = Int(low.rounded(Rounding.rule))
+        let highest = Int(high.rounded(Rounding.rule))
         return String(localized: "HRV \(today)\u{00A0}milliseconds, lowest \(lowest) and highest \(highest) over the last 7\u{00A0}days",
-                      comment: "VoiceOver on Today's Recovery tile: the HRV sparkline, the shown day's value and the week's range.")
+                      locale: locale, comment: "VoiceOver on Today's Recovery tile: the HRV sparkline, the shown day's value and the week's range.")
     }
 
     /// "82 percent, High. HRV 66 milliseconds, …"; "75 percent, Yesterday, not today's score. …"; "No data, calibrating".
