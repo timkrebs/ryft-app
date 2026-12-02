@@ -14,6 +14,15 @@
   wind-down reminders firing in the account's zone and not re-scheduled on each launch), the bedtime strip and its
   VoiceOver on both clock-change nights, last night's card with a morning nap or overlapping Watch/iPhone records.
 - Open: the rounding lint does not catch `String(format: "%.1f")` or an explicit `.toNearestOrEven` (review note).
+- Architect's review, one fix round (tests in `RyftTests/AuditFixes/`, failing on fe7d1577 first): (1) wake alarms
+  ring at the planner's account-zone wakes (`BedtimePlanner.alarmPlan`): weekly on the phone's clock when the zones are
+  one, else the next 7 wakes as fixed instants (AlarmKit `.fixed`; one-off notifications below iOS 26), set again by every
+  pass (launch, background refresh, a sync) and on a change of either zone; with neither the app nor a background
+  refresh running for a week, the instants run out. (2) `LocalSession.read`: History,
+  the finish sheet, Strain and My Day show the served volume or SCORING.md's from the session's own body weight, never the
+  PUT estimate or the profile weight. (3) the raw night's blocks take awake segments, as the scorer's. (4) a cached plan
+  only for its own wake date and minute. (5) the import preview: the session's body weight or "–".
+  Device open: the alarm with a Berlin account on a New York phone (iOS 26 AlarmKit and below), and after a zone change.
 
 ## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
 
