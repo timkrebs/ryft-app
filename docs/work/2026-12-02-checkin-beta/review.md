@@ -26,13 +26,31 @@ committed draft (read-only). Fixes by ios-lead (small, targeted), re-verified by
   six tests' lookups, and the caption identifiers were never exposed. The tile keeps `today.tile.recovery`; the UI test
   checks its value.
 
+**Re-verified** by code-reviewer on the fix commit: all five correct, nothing new blocking.
+
 ## Open (nits, not in this PR)
+- An answer only in the outbox (saved with the flag off or before consent) isn't listed in Past check-ins, so it can't
+  be deleted there; it is sent once the flag is on again.
 - Delete needs a connection even for an answer only in the local outbox.
 - Edit-sheet delete during a background replay says "Try again when you're online".
 - If the status refresh after deleting today fails, the card stays hidden until the next scene change.
 - `offersHistory` decodes three documents per Profile render.
 - Demo data with the flag on drops today's wearable score before any check-in (testers only, intended for the demo).
 - Nutrition detail line repeats the first "Readiness context" row on a check-in drop.
+
+## UI (ui-validator + ios-lead)
+Captured from the Demo UI test (iOS 27.2 simulator, dark, default size; `shots/`). The licensed fonts are missing in
+this checkout, so text falls back to the system face. To recapture: `mkdir build/checkin-shots`, then run
+`RyftUITests/RecoveryCheckinUITests`.
+- `2-today-estimated`: dashed Recovery arc in the same colour, hollow centre, tile "77 % Estimated" + "From your
+  check-in", no band word, no sparkline. Matches D2/D3. The dashes read clearly at default size (the validator had
+  asked).
+- History rows, delete confirmation and empty state match D4. VoiceOver strings match D3 (read in code).
+- Open (nits): the readiness ruler highlights "high" and the headline says "in balance" with a hollow centre (demo
+  data; check on a real check-in day); Trends shows today's demo readiness; the history row surface is lighter than
+  Today's cards; the empty state could say what a check-in is; the alert has no message; `spokenValue` falls back to
+  "low" with no confidence (Today always passes one).
+- Not checked: AX3, the edit sheet with Delete, low vs medium on screen, the Profile entry, reduced motion.
 
 ## Not run
 - performance-profiler: no sync, launch or chart change; the new list holds at most 30 rows.

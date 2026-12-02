@@ -255,8 +255,18 @@
 
 ## 2026-12-02 · Morning check-in beta
 
-- **Done:** Today shows the check-in estimate in the Recovery arc and tile when wearable recovery is unavailable. Past check-ins can be viewed and deleted with the flag off, and recent answers can be edited with the flag on. New answers use the account’s time zone, and answers stay queued if the flag goes off during a save. Nutrition coaching uses the briefing's display readiness and identifies reported check-in context.
-- **Open:** choosing the second occurrence of a repeated hour on a daylight saving night. Simulator tests and preview rendering need a working CoreSimulator service.
+Behind `recovery.checkin`. Plan and review: `docs/work/2026-12-02-checkin-beta/`.
+
+- **Done:** Today shows the check-in estimate in the Recovery arc (dashed) and tile ("Estimated" + source) when there
+  is no wearable recovery for the day. Past check-ins (30 days) can be viewed and deleted with the flag off; answers
+  within 14 days can be edited with the flag on. New answers use the account's time zone (`AccountClock`, the rule
+  of #178, folded into its helper once #178 lands). An answer stays queued if the flag goes off during a save, and
+  nothing but reads and DELETE is sent with the flag off. Nutrition coaching uses `readiness_display`.
+- **Verified in the simulator only (iOS 27.2):** the check-in unit suites and the Demo UI test (save → Estimated →
+  Past check-ins → delete). The full unit plan locally: 15 layout failures, identical on main's code, because the
+  licensed fonts are missing from this checkout; CI has them. Nothing on a device yet.
+- **Open:** the second occurrence of a DST night's repeated hour (F-56); an answer only in the outbox isn't listed in
+  Past check-ins; the nits in `review.md`.
 
 ## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
 
