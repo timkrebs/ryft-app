@@ -49,8 +49,9 @@ final class RecoveryCheckinUITests: XCTestCase {
         delete.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        let identifiedConfirm = alert.buttons["checkin.delete.confirm"]
-        let confirm = identifiedConfirm.exists ? identifiedConfirm : alert.buttons["Delete"]
+        // One alert, one button; the system alert exposes the action more than once to XCUITest (as in AddActivityUITests).
+        let confirm = alert.buttons["checkin.delete.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         XCTAssertTrue(row.waitForNonExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["No past check-ins"].exists)
