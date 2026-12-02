@@ -15,6 +15,35 @@
   VoiceOver on both clock-change nights, last night's card with a morning nap or overlapping Watch/iPhone records.
 - Open: the rounding lint does not catch `String(format: "%.1f")` or an explicit `.toNearestOrEven` (review note).
 
+## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
+
+**Done**
+- VO₂ max: the measured reading and the expected value are checked against separate ranges. The expected value's range
+  comes from the FRIEND formula (RYFT_AGE.md §3) at the answer's or the week's calendar age, over every profile
+  `PATCH /v1/me` accepts (female or male, 25–350 kg). A valid value can be below 5 or below 0. An implausible value
+  becomes nil and its row keeps its years, so the rows still add up to the total. An impossible what-if, a week with an
+  impossible age, or a row with impossible years is left out (`RyftAgeBounds.sanitized`). Only a bad headline (age,
+  calendar age, delta, range, trend, window, progress) hides the screen.
+- Codex round (highs fixed): heart-zone minutes are never written to the day cache, so nothing on the iPhone keeps them
+  past a withdrawal. Withdraw consent waits while an export runs. Review record: `docs/work/2026-12-01-rft142-followup/review.md`.
+- Export: `GET /v1/age` is asked whatever the cached `age.enabled` says. When the weeks can't be included (`404`, `403`,
+  timeout, `5xx`, an answer the app can't read), the file says `ryft_age.status: not_included` with a `reason` and a
+  `note`. The share sheet, which "Export my data first" in the withdrawal confirmation also opens, says the same thing
+  before sharing: the weeks are missing, and withdrawing erases them. `status: none` when RYFT stores none (`unavailable`).
+- Export: every day carries `heart_zone_minutes` and `hr_minutes_awake` (D334, D336), `null` when RYFT holds none,
+  never `0`. This closes #171's open item.
+- Consent: a new point, "What RYFT calculates", names RYFT Age and heart-zone minutes (privacy 2026-12-01, D337),
+  in English and German.
+- Unit tests only (three classes run locally, CI runs the rest). Not captured: the consent screen's new point and the
+  export notice. Both use existing components (`OnboardingPoint`, the meal-diary notice).
+
+**Open**
+- The consent list number (`ConsentState.bodyDetailsList`) is unchanged: no gate depends on the new point.
+- From the review, not fixed: a `200` without `history` is exported as `included`. The consent point doesn't name
+  `hr_minutes_awake`, the double weighting, or that the minutes are kept whether or not RYFT Age is available. The
+  export note has one wording for every reason. `DataExportShareSheet` has no `#Preview`.
+- `POST /v1/recompute` after a grant (#171's open item) is still open.
+
 ## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook
 
 - `ios.yml`: PR jobs run on Avrea (`avrea-macos-27-8-vcpu`); pushes to `main`, the nightly and manual runs stay on the
@@ -65,8 +94,7 @@
 - Verified on the simulator only.
 
 **Open: must be done before RYFT Age is on for anyone**
-- The heart-zone minutes per day that a withdrawal strips are not in the export: `DailyScore` doesn't decode them.
-  The api-contract-keeper has to mirror the day key from API.md first.
+- ~~The heart-zone minutes per day that a withdrawal strips are not in the export.~~ Done in the RFT-142 follow-up above.
 - `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age. The app can't tell which version
   does; see `docs/API_REQUESTS.md`.
 - Device: the screen with the user's own data once the flag and the consent are on for his account.

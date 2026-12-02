@@ -34219,6 +34219,50 @@
           }
         }
       }
+    },
+    "RYFT Age history not included" : {
+      "comment" : "Data export, before sharing: the weekly RYFT Age history could not be fetched.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT-Age-Verlauf nicht enthalten"
+          }
+        }
+      }
+    },
+    "Your weekly RYFT Age history isn't in this file: RYFT couldn't provide it right now. If RYFT stores weekly RYFT Ages for you, withdrawing your consent deletes them permanently, and they can't be exported afterwards. Try the export again later, or contact support to receive them." : {
+      "comment" : "Data export: the RYFT Age weekly history could not be fetched. Written into the export file and shown before sharing it (also from the withdrawal confirmation's Export my data first).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der wöchentliche Verlauf deines RYFT Age ist nicht in dieser Datei: RYFT konnte ihn gerade nicht bereitstellen. Falls RYFT wöchentliche RYFT-Age-Werte für dich speichert, löscht ein Widerruf deiner Einwilligung sie endgültig, und sie lassen sich danach nicht mehr exportieren. Versuch den Export später noch einmal oder wende dich an den Support, um sie zu erhalten."
+          }
+        }
+      }
+    },
+    "What RYFT calculates" : {
+      "comment" : "Health data consent point about what RYFT derives from the data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was RYFT berechnet"
+          }
+        }
+      }
+    },
+    "Your scores and, from the year you turn 19, your RYFT Age: what your habits and fitness are worth in years. It uses resting heart rate, steps, sleep, VO₂ max and heart-zone minutes, the minutes each day your heart rate spends at moderate effort or above." : {
+      "comment" : "Health data consent: what RYFT calculates. RYFT Age is a product name; say years and habits, never risk, health outcomes or diagnosis.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Werte und, ab dem Jahr, in dem du 19 wirst, dein RYFT Age: was deine Gewohnheiten und deine Fitness in Jahren ausmachen. Es nutzt Ruhepuls, Schritte, Schlaf, VO₂max und Herzzonen-Minuten, also die Minuten pro Tag, in denen dein Puls bei mittlerer Anstrengung oder darüber liegt."
+          }
+        }
+      }
     }
   },
   "version" : "1.3"
