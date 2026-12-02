@@ -83,7 +83,15 @@ lint: check-entitlements check-mark-svg
 	python3 scripts/testflight.py --self-test
 	python3 scripts/ci-test-times.py --self-test
 	python3 scripts/ci-shards.py --self-test
+	sh -n scripts/ci-test.sh
+	sh -n scripts/ci-simulator-cleanup.sh
 	sh scripts/ci-simulator-cleanup.sh --self-test
+	CI_TEST_DRY_RUN=1 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+		sh scripts/ci-test.sh devices > /dev/null
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
+		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
+		status=$$?; rm -rf "$$products"; exit $$status
 	python3 scripts/check-accent-use.py
 	python3 scripts/check-rounding.py
 	python3 scripts/trackers.py --self-test

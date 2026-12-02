@@ -43,6 +43,34 @@ cpu_memory() {
   fi
 }
 
+# "name:pid:offset[:result:wall]" into those variables. Field splitting, not `read <<EOF`: a here-document needs a
+# temporary file, and on a full disk (2026-12-02, run 46894197133) the step then died without a word.
+parse_process() {
+  old_ifs=$IFS
+  IFS=:
+  set -f
+  set -- $1
+  set +f
+  IFS=$old_ifs
+  name=$1 pid=$2 offset=$3 result=${4:-} wall=${5:-}
+}
+
+# Free GB on the volume that holds the simulators and the workspace.
+disk_free_gb() {
+  df -g "$HOME" 2>/dev/null | awk 'NR == 2 {print $4}'
+}
+
+# The disk filled twice on 2026-12-02. Every simulator this job boots needs a few GB, so refuse to start below the
+# floor rather than fill the disk the runner itself writes its logs to.
+check_disk() {
+  free=$(disk_free_gb)
+  floor=${CI_MIN_FREE_GB:-30}
+  printf 'ci-test: %s GB free on the data volume (floor %s GB)\n' "${free:-?}" "$floor"
+  if [ -n "$free" ] && [ "$free" -lt "$floor" ]; then
+    fail "only $free GB free, below the $floor GB floor: free disk space on the runner (docs/CI.md → Runners)"
+  fi
+}
+
 boot_device() {
   # A reused local simulator may already be booted. Check readiness in either case.
   run_command xcrun simctl boot "$1" || true
@@ -61,6 +89,7 @@ create_shard_device() {
 
 devices() {
   printf 'ci-test: %s\n' "$(cpu_memory)"
+  if [ "$dry_run" != 1 ]; then check_disk; fi
   if [ -n "${GITHUB_RUN_ID:-}" ]; then
     main_name="RYFT CI $GITHUB_RUN_ID-${GITHUB_RUN_ATTEMPT:-1}"
   else
@@ -227,6 +256,19 @@ launch_ui_shard() {
 }
 
 sample_memory() {
+  disk=$(disk_free_gb)
+  if [ -n "$disk" ]; then
+    if [ "$disk_min" = "?" ] || [ "$disk" -lt "$disk_min" ]; then
+      disk_min=$disk
+      disk_min_at=$1
+    fi
+    # Stop before the disk is full, so the steps after this one (results, simulator cleanup) can still run.
+    if [ "$disk" -lt "${CI_ABORT_FREE_GB:-5}" ]; then
+      printf '::error::ci-test: %s GB free on the data volume; stopping the tests before the disk fills\n' "$disk"
+      cancel_tests 1
+    fi
+  fi
+
   free=$(LC_ALL=C memory_pressure -Q 2>/dev/null | awk '/System-wide memory free percentage/ {sub(/%$/, "", $NF); print $NF}')
   if [ -n "$free" ] && [ "$free" -lt "$min_free" ]; then
     min_free=$free
@@ -309,6 +351,10 @@ run_tests() {
   min_free_at=0
   max_swap_bytes=-1
   max_swap=unavailable
+  disk_start=$(disk_free_gb)
+  disk_start=${disk_start:-?}
+  disk_min='?'
+  disk_min_at=0
   # Keep launch order for the final log groups, even when jobs finish out of order.
   while :; do
     now=$(($(date +%s) - started_at))
@@ -316,9 +362,7 @@ run_tests() {
     pending=false
     updated=
     for process in $processes; do
-      IFS=: read -r name pid offset result wall <<EOF
-$process
-EOF
+      parse_process "$process"
       if [ -z "$result" ]; then
         # kill -0 also succeeds for an exited child the shell hasn't reaped yet (a zombie): ask ps for its state too.
         if [ "$pid" -ne 0 ] && kill -0 "$pid" 2>/dev/null \
@@ -351,9 +395,7 @@ EOF
   done
 
   for process in $processes; do
-    IFS=: read -r name pid offset result wall <<EOF
-$process
-EOF
+    parse_process "$process"
     printf '::group::%s — %s, %s\n' "$name" "$result" "$(elapsed "$wall")"
     cat "build/logs/$name.log"
     printf '\n::endgroup::\n'
@@ -364,27 +406,30 @@ EOF
   fi
   printf '%s\n' "$unit_status" > build/unit.status
 
+  # The same table in the log and the job summary: the log is what `gh run view --log` can read later.
+  report=$(
+    printf '\n### Test processes\n\n'
+    printf '| Process | Source devices / workers | Result | Start offset | Wall time |\n'
+    printf '| --- | --- | --- | ---: | ---: |\n'
+    for process in $processes; do
+      parse_process "$process"
+      workers=1
+      if [ "$name" = ui ]; then workers=$ui_workers; fi
+      printf '| %s | 1 / %s | %s | %s | %s |\n' \
+        "$name" "$workers" "$result" "$(elapsed "$offset")" "$(elapsed "$wall")"
+    done
+    if [ "$min_free" -le 100 ]; then
+      memory="$min_free % free at $(elapsed "$min_free_at")"
+    else
+      memory="free percentage unavailable"
+    fi
+    printf '\nPeak memory: %s, swap %s; %s\n' "$memory" "$max_swap" "$(cpu_memory)"
+    printf 'Disk: %s GB free at the start, %s GB at the lowest (%s)\n' \
+      "$disk_start" "$disk_min" "$(elapsed "$disk_min_at")"
+  )
+  printf '%s\n' "$report" | sed 's/^/ci-test: /'
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-    {
-      printf '\n### Test processes\n\n'
-      printf '| Process | Source devices / workers | Result | Start offset | Wall time |\n'
-      printf '| --- | --- | --- | ---: | ---: |\n'
-      for process in $processes; do
-        IFS=: read -r name pid offset result wall <<EOF
-$process
-EOF
-        workers=1
-        if [ "$name" = ui ]; then workers=$ui_workers; fi
-        printf '| %s | 1 / %s | %s | %s | %s |\n' \
-          "$name" "$workers" "$result" "$(elapsed "$offset")" "$(elapsed "$wall")"
-      done
-      if [ "$min_free" -le 100 ]; then
-        memory="$min_free % free at $(elapsed "$min_free_at")"
-      else
-        memory="free percentage unavailable"
-      fi
-      printf '\nPeak memory: %s, swap %s; %s\n' "$memory" "$max_swap" "$(cpu_memory)"
-    } >> "$GITHUB_STEP_SUMMARY"
+    printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
   fi
 
   [ "$unit_status" = passed ] && [ "$ui_status" = passed ] || exit 1

@@ -102,12 +102,23 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 - **Awake for the nightly.** The 00:30 UTC run waits until the Mac is awake.
 - **Its simulator.** `scripts/ci-simulator.sh` creates a device for every CI job, "RYFT CI <run
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
-  next ones (2026-10-30). `scripts/ci-simulator-cleanup.sh` (an `always()` step whenever the job builds) deletes it
-  and its parallel-testing clones (they live in `~/Library/Developer/XCTestDevices`, 277 had
-  piled up), and any device named like ours ("RYFT CI", "RYFT CI local", "RYFT CI <run>-<attempt>")
-  older than a day. The step has a 3-minute limit and can't fail the job. A local run (no
-  `GITHUB_RUN_ID`) reuses one "RYFT CI local" device, so parallel sessions don't delete each
-  other's booted simulator.
+  next ones (2026-10-30). The tests' shards add "RYFT CI <run>-<attempt> unit-<k>" and "… ui-<k>"
+  (Tests below). `scripts/ci-simulator-cleanup.sh` runs twice per job and never fails it:
+  - `--before`, in the Simulator step: every other run's "RYFT CI <run>-<attempt>*" device and its clones, whatever
+    their age. The Mac runs one job at a time, so such a device belongs to a job that died before its cleanup. On
+    2026-12-02 one did: run 46894197133 lost its test step on a full disk (382 old clones had piled up in
+    `~/Library/Developer/XCTestDevices`), and neither its results nor its cleanup ran.
+  - at the end (`always()`, 5-minute limit): the job's own devices and their parallel-testing clones, shut down in
+    parallel.
+  - both: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day.
+
+  Each call logs every device it deletes and ends with one line: `deleted N; left: <ours> "RYFT CI*" of <all>
+  devices, <ours> "RYFT CI*" of <all> XCTestDevices clones; <n> GB free`. After a green job "left" is 0 of ours.
+  A local run (no `GITHUB_RUN_ID`) reuses one "RYFT CI local" device and never removes another run's devices, so
+  parallel sessions don't delete each other's booted simulator.
+- **Disk.** `scripts/ci-test.sh devices` refuses to create devices below 30 GB free (`CI_MIN_FREE_GB`), and the
+  test step stops its own xcodebuilds below 5 GB (`CI_ABORT_FREE_GB`), so the steps after it (results, cleanup)
+  still run. A full disk took the step's log with it; the runner writes its logs to the same volume.
 - **Load.** Builds on the Mac compete with whatever else it is doing. The test time limits
   (60 s per unit test, 3 minutes per UI test) were set for GitHub's runners.
 
@@ -165,7 +176,7 @@ image's Xcodes; the three measures save hosted minutes too.
   | Plan | Runs | Settings |
   | --- | --- | --- |
   | `Unit` | PRs, `main`, manual `plans=pr` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
-  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. The step has 25 minutes. Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
+  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. It shares a 30-minute step with `Unit` (Shards below). Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
   | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests` |
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
@@ -182,6 +193,16 @@ image's Xcodes; the three measures save hosted minutes too.
     images without the watchOS runtime. It is booted before the tests start. CI runs only this newest runtime; the iOS 18.6 gate
     (ADR 0021) is a manual run outside CI, with the explicit destination
     `platform=iOS Simulator,OS=18.6,name=iPhone 16 Pro`, because `scripts/ci-simulator.sh` always takes the newest runtime.
+  - **Shards (PRs and `main`, not `Full`).** One step, "Unit tests and UI smoke", runs `scripts/ci-test.sh run`: the
+    `Unit` plan's suites in `UNIT_SHARDS` processes and the `UISmoke` tests by class in `UI_WORKERS` processes, all at
+    once, each `test-without-building -xctestrun` on a pre-booted device of its own (`ci-test.sh devices`). One
+    process can't do it: Swift Testing suites don't spread over parallel-testing workers (Xcode 27.2, run
+    46747067691). `scripts/ci-shards.py` splits the unit suites by the weights in `scripts/ci-shard-weights.json`
+    (`make shard-weights TIMES="<test-times.json …>"` refreshes them). The last unit shard skips the others' suites
+    rather than listing its own, so a new suite still runs. The unit bundles are merged into `build/Unit.xcresult`
+    for coverage. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
+    3 + 3 on the Mac; the counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
+    (`UI_MODE=clones` runs UI smoke as one process on `UI_WORKERS` parallel-testing clones instead).
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
   - **Test times** (job summary, every run that builds, can't fail the job) shows wall time, test counts and reported

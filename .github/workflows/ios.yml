@@ -176,7 +176,11 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Simulator
         if: env.RUN == 'true'
-        run: sh scripts/ci-test.sh devices
+        # On the Mac, first the devices an earlier job left behind (it died before its cleanup), then a disk floor,
+        # then this job's devices (docs/CI.md → Runners).
+        run: |
+          if [ "$POOL" = mac ]; then sh scripts/ci-simulator-cleanup.sh --before; fi
+          sh scripts/ci-test.sh devices
       - name: Build for testing
         if: env.RUN == 'true'
         # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
@@ -316,11 +320,11 @@ jobs:
             build/logs
           retention-days: 7
       - name: Delete the simulator
-        # The job's devices and their parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → Runners). Only on the Mac: an Avrea VM is gone after the job.
+        # The job's devices and their parallel-testing clones, plus any other run's "RYFT CI <run>-<attempt>*" device
+        # (docs/CI.md → Runners). Its last line counts what is left. Only on the Mac: an Avrea VM is gone after the job.
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
         if: always() && env.RUN == 'true' && env.POOL == 'mac'
-        timeout-minutes: 3
+        timeout-minutes: 5
         continue-on-error: true
         run: sh scripts/ci-simulator-cleanup.sh
 
