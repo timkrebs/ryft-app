@@ -259,6 +259,16 @@ final class AuthService {
     @ObservationIgnored private var endingReason: SignOutReason?
     /// Runs as an in-app account deletion starts, before the platform is asked: the account's uploads stop.
     @ObservationIgnored var onAccountDeletionStart: (@MainActor () -> Void)?
+    /// Runs synchronously as a user's sign-out or an in-app deletion starts, before `beforeSignOut` is awaited, with
+    /// `isLeaving` already true: usage analytics closes its gate and drops its queue here, not when the push
+    /// deregistration has answered.
+    @ObservationIgnored var onLeaveStart: (@MainActor () -> Void)?
+    /// User sign-outs and in-app deletions under way (several can overlap).
+    private var leavesPending = 0
+    /// A sign-out or an in-app deletion has started and not ended: what may only happen for an account staying
+    /// (usage analytics) waits. False again once it ended, also when it gave up (another account came meanwhile, a
+    /// deletion failed).
+    var isLeaving: Bool { leavesPending > 0 }
     /// The account `deleteAccount()` is deleting, while it runs. That account's session ending meanwhile (a
     /// concurrent final 401 or refresh failure) ends as the deletion: nothing of it is parked.
     private var deletingAccount: String?
@@ -748,7 +758,12 @@ final class AuthService {
     func signOut(reason: SignOutReason = .user) async {
         // Still authorised: let the app clean up remotely (the push registration).
         // An expired session can't; a deleted account took everything with it.
-        if reason == .user, isSignedIn {
+        // `isLeaving` from here until the session is gone (or this gives up), not only until the push deregistration
+        // answered.
+        let userLeaves = reason == .user && isSignedIn
+        if userLeaves { beginLeave() }
+        defer { if userLeaves { endLeave() } }
+        if userLeaves {
             let generation = accountChanges
             await beforeSignOut?()
             guard generation == accountChanges else { return }
@@ -774,6 +789,16 @@ final class AuthService {
         apply(nil, reason: reason)
     }
 
+    /// `isLeaving` turns true, then `onLeaveStart` runs, both before anything is awaited.
+    private func beginLeave() {
+        leavesPending += 1
+        onLeaveStart?()
+    }
+
+    private func endLeave() {
+        leavesPending -= 1
+    }
+
     /// `DELETE /v1/me` (data, then the Supabase user), then the same as log out.
     /// The platform answers 503 when nothing was deleted; APIClient retries
     /// that after `Retry-After`. On failure the account stays signed in.
@@ -785,6 +810,8 @@ final class AuthService {
         errorDetails = nil
         otherWork = true
         defer { otherWork = false }
+        beginLeave()
+        defer { endLeave() }
         await beforeSignOut?()
         guard accountChanges == changesAtStart else { return false }
         // From here this account's session ending for any reason ends as this deletion (no parking), and its uploads

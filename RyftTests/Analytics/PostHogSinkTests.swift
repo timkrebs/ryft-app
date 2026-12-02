@@ -249,9 +249,15 @@ struct PostHogConfigurationTests {
 /// answers `200 {}`, so nothing reaches the network.
 private final class BatchRecorder: URLProtocol {
     private static let seen = OSAllocatedUnfairLock<[String]>(initialState: [])
+    private static let sentEvents = OSAllocatedUnfairLock<[String]>(initialState: [])
 
     nonisolated static var paths: [String] { seen.withLock { $0 } }
-    nonisolated static func reset() { seen.withLock { $0 = [] } }
+    /// The `event` of every record in every batch answered, in order.
+    nonisolated static var events: [String] { sentEvents.withLock { $0 } }
+    nonisolated static func reset() {
+        seen.withLock { $0 = [] }
+        sentEvents.withLock { $0 = [] }
+    }
 
     override nonisolated class func canInit(with request: URLRequest) -> Bool { true }
     override nonisolated class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -264,18 +270,46 @@ private final class BatchRecorder: URLProtocol {
             return
         }
         Self.seen.withLock { $0.append(url.path) }
+        let names = Self.eventNames(in: request)
+        Self.sentEvents.withLock { $0.append(contentsOf: names) }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data("{}".utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 
     override nonisolated func stopLoading() {}
+
+    /// 3.98.2's `/batch` body: `{"batch": [{"event": …}, …], …}`, gzipped (zlib's gzip wrapper: a 10-byte header with
+    /// no name, an 8-byte trailer; what's between is raw DEFLATE, which `.zlib` inflates). An upload task's body
+    /// reaches a `URLProtocol` as a stream. Unreadable: `"<unreadable>"`, so a test never mistakes it for nothing sent.
+    nonisolated private static func eventNames(in request: URLRequest) -> [String] {
+        var body = request.httpBody ?? Data()
+        if body.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            defer { stream.close() }
+            var buffer = [UInt8](repeating: 0, count: 16_384)
+            while stream.hasBytesAvailable {
+                let read = stream.read(&buffer, maxLength: buffer.count)
+                guard read > 0 else { break }
+                body.append(buffer, count: read)
+            }
+        }
+        if request.value(forHTTPHeaderField: "Content-Encoding") == "gzip" {
+            guard body.count > 18,
+                  let inflated = try? (Data(body.dropFirst(10).dropLast(8)) as NSData).decompressed(using: .zlib)
+            else { return ["<unreadable>"] }
+            body = inflated as Data
+        }
+        guard let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+              let batch = json["batch"] as? [[String: Any]] else { return ["<unreadable>"] }
+        return batch.map { $0["event"] as? String ?? "<unnamed>" }
+    }
 }
 
 /// Everything that reads or writes `PostHogFence`'s one process-wide switch, or calls `stop()` (which closes it), runs
 /// here, one test at a time, and leaves it closed. Never a request to the real host: with the fence open, a request
 /// is either one the fence blocks or one `BatchRecorder` answers.
-@Suite("PostHog adapter: the fence and the files", .serialized)
+@Suite("PostHog adapter: the fence and the files", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PostHogFenceTests {
     init() { PostHogFence.open(false) }
@@ -598,7 +632,7 @@ struct PostHogFenceTests {
         let project = PostHogSink.defaultRoot.appending(path: AnalyticsFixture.key, directoryHint: .isDirectory)
         let files = FileManager.default
         try? files.removeItem(at: project)
-        let sink = PostHogSink()
+        let sink = PostHogSink(defaults: AnalyticsRig.freshDefaults())
         defer {
             sink.stop()
             PostHogFence.open(false)
@@ -641,6 +675,313 @@ struct PostHogFenceTests {
         sink.stop()
         #expect(queued(in: project).isEmpty, "stop() deletes what was queued")
         #expect(!PostHogFence.isOpen)
+    }
+
+    // MARK: nothing queued outlives the rules it was captured under (Codex review r1 on #179)
+
+    /// The SDK's folder for the test project, emptied, and a real sink on it with `BatchRecorder` behind the fence.
+    private func recordedSink(build: String, defaults: UserDefaults) -> PostHogSink {
+        BatchRecorder.reset()
+        return PostHogSink(defaults: defaults, build: build, behindFence: [BatchRecorder.self])
+    }
+
+    private var testProject: URL {
+        PostHogSink.defaultRoot.appending(path: AnalyticsFixture.key, directoryHint: .isDirectory)
+    }
+
+    /// What `BatchRecorder` answered. Expecting events: until the first batch (and 300 ms for a second one) or `limit`.
+    /// Expecting silence: the whole of `limit`, so a later batch isn't missed. Silence also holds offline (the SDK
+    /// pauses its queue without a network), which is why each negative test has a control in this serialized suite
+    /// (`withoutTheDropTheSDKSendsAStoredQueueAtSetup`, `withTheGateOpenTheQueuedEventsAreSent`) that fails then.
+    private func sentEvents(within limit: Duration, expectingSilence: Bool = false) async throws -> [String] {
+        if expectingSilence {
+            try await Task.sleep(for: limit)
+            return BatchRecorder.events
+        }
+        let deadline = ContinuousClock.now + limit
+        while BatchRecorder.paths.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        return BatchRecorder.events
+    }
+
+    /// An older build's queue, as the real SDK writes it: `screen_viewed` captured behind a closed fence, the files
+    /// kept aside, the sink stopped (which deletes them), and the files put back, as a kill would have left them. Under
+    /// new names: the stopped instance's own last flush runs later on its queue and would send files it knows by name,
+    /// which a killed process can't (3.98.2 indexes the folder by creation date, any name).
+    private func queueFromAnOlderBuild(_ destination: AnalyticsDestination, defaults: UserDefaults) async throws {
+        let older = recordedSink(build: "0.9 (1)", defaults: defaults)
+        older.start(destination, newID: false)
+        PostHogFence.open(false)
+        older.capture("screen_viewed", properties: ["screen": try #require(AnalyticsScreen.allCases.first).rawValue])
+        try killed { older.stop() }
+        #expect(queued(in: testProject).contains { $0.name == "screen_viewed" }, "the older build's queue is on disk")
+    }
+
+    /// The process ends without a word (`stop` stands for the instance going away): the queue on disk stays as it was.
+    private func killed(_ stop: () -> Void) throws {
+        let folder = testProject.appending(path: "posthog.queueFolder.uuid", directoryHint: .isDirectory)
+        let files = FileManager.default
+        let kept = try ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).map {
+            try Data(contentsOf: folder.appending(path: $0))
+        }
+        stop()
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        for data in kept { try data.write(to: folder.appending(path: "earlier-\(UUID().uuidString)")) }
+    }
+
+    /// Privacy review r2, blocking: what the queue may hold is kept in `defaults`, so a later process that starts under
+    /// narrower rules drops a queue an earlier one left on disk before the SDK reads it.
+    @Test func aQueueAnEarlierProcessLeftUnderWiderRulesNeverLeaves() async throws {
+        let defaults = AnalyticsRig.freshDefaults()
+        defaults.set(PostHogSink.currentBuild, forKey: PostHogSink.queueBuildKey)
+        try? FileManager.default.removeItem(at: testProject)
+        defer { try? FileManager.default.removeItem(at: testProject) }
+
+        let earlierSink = recordedSink(build: PostHogSink.currentBuild, defaults: defaults)
+        let earlier = liveAnalytics(earlierSink, defaults: defaults, signedIn: SignedInSwitch(), policy: PolicySwitch())
+        earlier.setOptIn(true)
+        PostHogFence.open(false)
+        earlier.track(.syncTriggered(.homescreenTopRight, previousState: .stale))
+        try killed { earlierSink.stop() }
+        #expect(queued(in: testProject).contains { $0.name == "sync_triggered" })
+
+        // The next launch: the consent no longer names the sync events.
+        let laterSink = recordedSink(build: PostHogSink.currentBuild, defaults: defaults)
+        let narrower = PolicySwitch()
+        narrower.standing.consented = nil
+        let later = liveAnalytics(laterSink, defaults: defaults, signedIn: SignedInSwitch(), policy: narrower)
+        defer { laterSink.stop() }
+        later.reevaluate()
+        #expect(later.running != nil)
+        #expect(!queued(in: testProject).contains { $0.name == "sync_triggered" }, "dropped before setup")
+        laterSink.flushForTesting()
+        let sent = try await sentEvents(within: .seconds(3), expectingSilence: true)
+        #expect(!sent.contains("sync_triggered"), "\(sent)")
+    }
+
+    /// The same with the gate closed in the later process (a withdrawal): nothing starts, and the queue goes anyway.
+    @Test func aQueueAnEarlierProcessLeftGoesWhileTheGateIsClosed() throws {
+        let defaults = AnalyticsRig.freshDefaults()
+        defaults.set(PostHogSink.currentBuild, forKey: PostHogSink.queueBuildKey)
+        try? FileManager.default.removeItem(at: testProject)
+        defer { try? FileManager.default.removeItem(at: testProject) }
+
+        let earlierSink = recordedSink(build: PostHogSink.currentBuild, defaults: defaults)
+        let earlier = liveAnalytics(earlierSink, defaults: defaults, signedIn: SignedInSwitch(), policy: PolicySwitch())
+        earlier.setOptIn(true)
+        PostHogFence.open(false)
+        earlier.track(.screenViewed(.today))
+        try killed { earlierSink.stop() }
+        #expect(queued(in: testProject).contains { $0.name == "screen_viewed" })
+
+        let withdrawn = PolicySwitch()
+        withdrawn.standing.consentWithdrawn = true
+        let later = liveAnalytics(recordedSink(build: PostHogSink.currentBuild, defaults: defaults), defaults: defaults,
+                                  signedIn: SignedInSwitch(), policy: withdrawn)
+        later.reevaluate()
+        #expect(later.running == nil)
+        #expect(queued(in: testProject).isEmpty)
+        #expect(!PostHogFence.isOpen)
+    }
+
+    /// Privacy review r2: a per-build drop that couldn't delete a queue file starts nothing, and isn't marked done.
+    @Test func aDropThatFailsStartsNothing() throws {
+        let fake = try Fake()
+        let project = try #require(fake.projects.first)
+        let files = FileManager.default
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: project.path)
+        defer {
+            try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: project.path)
+            fake.remove()
+        }
+        let defaults = AnalyticsRig.freshDefaults()
+        let sink = PostHogSink(root: fake.root, defaults: defaults, build: "1.0 (2)")
+        defer { sink.stop() }
+
+        sink.start(try #require(AnalyticsDestination(AnalyticsFixture.config)), newID: false)
+
+        #expect(sink.holdsQueues(), "the read-only folder kept its queue")
+        #expect(!PostHogFence.isOpen, "fails closed")
+        #expect(defaults.string(forKey: PostHogSink.queueBuildKey) == nil, "the next start tries again")
+    }
+
+    /// The control: a build that already dropped the older queue once (its marker stored) sets the SDK up with the
+    /// queue that is on disk, and the SDK sends it at once. So the recorder does see a queued event, and the next test's
+    /// silence means something.
+    @Test func withoutTheDropTheSDKSendsAStoredQueueAtSetup() async throws {
+        let destination = try #require(AnalyticsDestination(AnalyticsFixture.config))
+        let defaults = AnalyticsRig.freshDefaults()
+        try? FileManager.default.removeItem(at: testProject)
+        try await queueFromAnOlderBuild(destination, defaults: defaults)
+        defaults.set("1.0 (2)", forKey: PostHogSink.queueBuildKey)
+        let sink = recordedSink(build: "1.0 (2)", defaults: defaults)
+        defer {
+            sink.stop()
+            try? FileManager.default.removeItem(at: testProject)
+        }
+
+        sink.start(destination, newID: false)
+        sink.flushForTesting()
+
+        #expect(try await sentEvents(within: .seconds(5)).contains("screen_viewed"),
+                "a stored queue goes out unchecked: \(BatchRecorder.events)")
+    }
+
+    /// Finding 2a: the first start of a build drops what an older build queued, before the fence opens.
+    @Test func aQueueFromAnOlderBuildNeverReachesTheRecorder() async throws {
+        let destination = try #require(AnalyticsDestination(AnalyticsFixture.config))
+        let defaults = AnalyticsRig.freshDefaults()
+        try? FileManager.default.removeItem(at: testProject)
+        try await queueFromAnOlderBuild(destination, defaults: defaults)
+        let sink = recordedSink(build: "1.0 (2)", defaults: defaults)
+        defer {
+            sink.stop()
+            try? FileManager.default.removeItem(at: testProject)
+        }
+
+        sink.start(destination, newID: false)
+        #expect(!queued(in: testProject).contains { $0.name == "screen_viewed" }, "dropped before setup")
+        #expect(defaults.string(forKey: PostHogSink.queueBuildKey) == "1.0 (2)")
+        sink.flushForTesting()
+
+        let sent = try await sentEvents(within: .seconds(3), expectingSilence: true)
+        #expect(!sent.contains("screen_viewed"), "the older build's event left: \(sent)")
+        #expect(sent.allSatisfy(AnalyticsCatalog.sdkEventNames.contains), "only this setup's lifecycle events: \(sent)")
+    }
+
+    /// `Analytics` on the real sink, with switches for sign-in and the standing. Defaults of its own.
+    private func liveAnalytics(_ sink: PostHogSink, defaults: UserDefaults, signedIn: SignedInSwitch,
+                               policy: PolicySwitch) -> Analytics {
+        Analytics(sink: sink, flags: StaticFlags([.analyticsEnabled: true], analytics: AnalyticsFixture.config),
+                  defaults: defaults, isDemo: { false }, isSignedIn: { signedIn.on }, policy: { policy.standing },
+                  onRefused: { Issue.record("refused: \($0)") })
+    }
+
+    /// Opts in, queues two events (below `flushAt`, before the timer), then runs `closeAndReopen`; the gate opens again
+    /// and the SDK is flushed. Nothing captured before the close may reach the recorder.
+    private func capturedThenClosed(dropped: Bool = true,
+                                    _ closeAndReopen: (Analytics, SignedInSwitch, PolicySwitch) async throws -> Void)
+        async throws -> [String] {
+        let defaults = AnalyticsRig.freshDefaults()
+        defaults.set(PostHogSink.currentBuild, forKey: PostHogSink.queueBuildKey)
+        try? FileManager.default.removeItem(at: testProject)
+        let sink = recordedSink(build: PostHogSink.currentBuild, defaults: defaults)
+        let signedIn = SignedInSwitch()
+        let policy = PolicySwitch()
+        let analytics = liveAnalytics(sink, defaults: defaults, signedIn: signedIn, policy: policy)
+        defer {
+            sink.stop()
+            try? FileManager.default.removeItem(at: testProject)
+        }
+        analytics.setOptIn(true)
+        #expect(analytics.running != nil)
+        PostHogFence.open(false) // nothing leaves until the gate opens again
+        analytics.track(.screenViewed(.today))
+        analytics.track(.syncTriggered(.homescreenTopRight, previousState: .stale))
+        #expect(queued(in: testProject).contains { $0.name == "screen_viewed" })
+
+        try await closeAndReopen(analytics, signedIn, policy)
+
+        if dropped {
+            #expect(!queued(in: testProject).contains { $0.name == "screen_viewed" || $0.name == "sync_triggered" },
+                    "the queue went")
+        }
+        PostHogFence.open(analytics.running != nil)
+        BatchRecorder.reset()
+        sink.flushForTesting()
+        return try await sentEvents(within: .seconds(3), expectingSilence: dropped)
+    }
+
+    /// The control for the four below: with nothing closing the gate, the flush sends what was queued, so their
+    /// silence is the drop, not a flush that sends nothing.
+    @Test func withTheGateOpenTheQueuedEventsAreSent() async throws {
+        let sent = try await capturedThenClosed(dropped: false) { _, _, _ in }
+        #expect(sent.contains("screen_viewed") && sent.contains("sync_triggered"), "\(sent)")
+    }
+
+    /// Finding 2b: an opt-out drops what is queued; opting in again sends none of it.
+    @Test func anOptOutWithQueuedEventsSendsNothing() async throws {
+        let sent = try await capturedThenClosed { analytics, _, _ in
+            analytics.setOptIn(false)
+            #expect(analytics.running == nil)
+            analytics.setOptIn(true)
+        }
+        #expect(!sent.contains("screen_viewed") && !sent.contains("sync_triggered"), "\(sent)")
+    }
+
+    /// Finding 3: a withdrawal without an answer closes the gate for every event and drops the queue.
+    @Test func anUnresolvedWithdrawalSendsNothing() async throws {
+        let sent = try await capturedThenClosed { analytics, _, policy in
+            policy.standing.consentWithdrawn = true
+            analytics.reevaluate()
+            #expect(analytics.running == nil)
+            analytics.track(.screenViewed(.today))
+            policy.standing.consentWithdrawn = false
+            analytics.reevaluate()
+        }
+        #expect(!sent.contains("screen_viewed") && !sent.contains("sync_triggered"), "\(sent)")
+    }
+
+    /// Finding 2b: a standing that stops naming a queued event (a withdrawal on this phone voids the consent) drops
+    /// the queue; the sink keeps running for what is still allowed.
+    @Test func aStandingThatDropsAQueuedEventSendsNoneOfTheQueue() async throws {
+        let sent = try await capturedThenClosed { analytics, _, policy in
+            policy.standing.consented = nil
+            analytics.reevaluate()
+            #expect(analytics.running != nil)
+        }
+        #expect(!sent.contains("sync_triggered") && !sent.contains("screen_viewed"), "\(sent)")
+    }
+
+    /// Finding 4: a sign-out whose push deregistration stalls has closed the gate and dropped the queue before it is
+    /// awaited, and keeps it closed while it waits.
+    @Test func aStalledSignOutSendsNothing() async throws {
+        let auth = AnalyticsRig.signedInAuth()
+        let stall = Stall()
+        auth.beforeSignOut = { await stall.wait() }
+        // Released whatever happens, so a failure never leaves the sign-out parked for the rest of the suite.
+        defer { stall.release() }
+        var signOut: Task<Void, Never>?
+        let sent = try await capturedThenClosed { analytics, signedIn, _ in
+            auth.onLeaveStart = {
+                signedIn.on = !auth.isLeaving
+                analytics.reevaluate()
+            }
+            signOut = Task { await auth.signOut() }
+            for _ in 0..<1_000 where !stall.isWaiting { await Task.yield() }
+            try #require(stall.isWaiting && auth.isLeaving, "the sign-out never reached the push deregistration")
+            #expect(analytics.running == nil, "closed when the sign-out started")
+            analytics.track(.screenViewed(.today))
+            #expect(analytics.running == nil, "and stays closed while it waits")
+            // It gives up (another account came meanwhile in real life): the gate may open again, the queue stays gone.
+            signedIn.on = true
+            analytics.reevaluate()
+        }
+        stall.release()
+        await signOut?.value
+        #expect(!sent.contains("screen_viewed") && !sent.contains("sync_triggered"), "\(sent)")
+    }
+}
+
+/// A `beforeSignOut` that waits until the test releases it.
+@MainActor
+private final class Stall {
+    private var waiting: CheckedContinuation<Void, Never>?
+    private var released = false
+
+    var isWaiting: Bool { waiting != nil }
+
+    func wait() async {
+        guard !released else { return }
+        await withCheckedContinuation { waiting = $0 }
+    }
+
+    func release() {
+        released = true
+        waiting?.resume()
+        waiting = nil
     }
 }
 #endif

@@ -468,6 +468,8 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
+        // Usage analytics closes and drops its queue now, not a runloop later through observation.
+        env.analytics.reevaluate()
     }
 
     private func endWithdrawal() {
@@ -485,6 +487,8 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         env.defaults.set(since, forKey: Self.unresolvedWithdrawalKey(account))
         revision += 1
+        // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
+        env.analytics.reevaluate()
     }
 
     /// The unresolved withdrawal of `account` ends. For the current account (nil): it heard RYFT (`heard`), or a new

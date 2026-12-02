@@ -16,26 +16,62 @@ final class PostHogSink: AnalyticsSink {
                                                   directoryHint: .isDirectory)
     }
 
+    /// The build whose rules the SDK's queue on disk was written under, once this build has dropped an older one's.
+    nonisolated static let queueBuildKey = "analytics.queueBuild"
+
+    /// This app's version and build: a queue another build wrote is dropped before this one first sends.
+    nonisolated static var currentBuild: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
+    }
+
     private let root: URL
+    private let defaults: UserDefaults
+    private let build: String
+    /// Tests only: `URLProtocol`s right behind the fence (a recorder that answers what the fence let through).
+    private let behindFence: [AnyClass]
     /// nil while stopped.
     private var sdk: PostHogSDK?
 
     /// `start` and `stop` do their file work (the SDK's setup, our deletions) on the main actor, as `Analytics` calls
     /// them: a few small files, once per opt-in, opt-out or config change, never per event.
-    init(root: URL = PostHogSink.defaultRoot) {
+    init(root: URL = PostHogSink.defaultRoot, defaults: UserDefaults = .standard, build: String = PostHogSink.currentBuild,
+         behindFence: [AnyClass] = []) {
         self.root = root
+        self.defaults = defaults
+        self.build = build
+        self.behindFence = behindFence
     }
 
     var canSend: Bool { true }
 
+    /// Before the fence opens and before the SDK is set up (which reads its queue from disk and, online, sends it at
+    /// once), the first start of a build drops whatever an earlier build queued: posthog-ios runs `beforeSend` only at
+    /// capture and uploads a stored batch as it is, so those events passed rules this build doesn't ship.
     func start(_ destination: AnalyticsDestination, newID: Bool) {
         if sdk != nil { stop() }
         if newID { forgetFiles() }
+        if defaults.string(forKey: Self.queueBuildKey) != build {
+            deleteQueues()
+            // A queue that couldn't be deleted starts nothing (fails closed), and the next start tries again.
+            guard !holdsQueues() else { return }
+            defaults.set(build, forKey: Self.queueBuildKey)
+        }
         let config = Self.configuration(for: destination)
+        if !behindFence.isEmpty, let session = config.urlSessionConfiguration {
+            var classes = session.protocolClasses ?? []
+            classes.insert(contentsOf: behindFence, at: min(1, classes.count))
+            session.protocolClasses = classes
+        }
         // Release builds don't assert: a config that drifted from `.required` starts nothing (fails closed).
         guard AnalyticsSDKSettings(config) == .required else { return }
         PostHogFence.open(true)
         sdk = PostHogSDK.with(config)
+    }
+
+    /// Tests only: send what the SDK holds now (it would on its timer, at `flushAt` or in the background).
+    func flushForTesting() {
+        sdk?.flush()
     }
 
     func capture(_ name: String, properties: [String: String]) {
@@ -47,7 +83,8 @@ final class PostHogSink: AnalyticsSink {
     /// rest for the next setup, so on its own it would send after an opt-out. Its flush finds no files (missing ones
     /// are skipped) and is fenced anyway. The queues go once more after it, for a capture already handed to the SDK's
     /// own queue that wrote its file after the first deletion. A batch already on the wire can't be recalled; it was
-    /// captured while opted in.
+    /// captured while opted in. Nor can one the SDK's timer read from disk into memory just before: if a `start` reopens
+    /// the fence within those milliseconds (`Analytics` dropping the queue and starting again), it may pass.
     func stop() {
         PostHogFence.open(false)
         deleteQueues()
@@ -74,13 +111,23 @@ final class PostHogSink: AnalyticsSink {
     ]
 
     func deleteQueues() {
+        for url in queueURLs() {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Whether any queue file is still there (a deletion failed).
+    func holdsQueues() -> Bool {
+        queueURLs().contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    /// Every `queueFiles` name in `root` and in each project folder in it.
+    private func queueURLs() -> [URL] {
         let files = FileManager.default
         let projects = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
         let isFolder = { (url: URL) in (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
-        for folder in [root] + projects.filter(isFolder) {
-            for name in Self.queueFiles {
-                try? files.removeItem(at: folder.appending(path: name))
-            }
+        return ([root] + projects.filter(isFolder)).flatMap { folder in
+            Self.queueFiles.map { folder.appending(path: $0) }
         }
     }
 

@@ -566,6 +566,9 @@ final class AppState {
         }
         // Nothing more goes up for an account being deleted, and an answer in flight is dropped.
         auth.onAccountDeletionStart = { [weak self] in self?.env.uploader.accountChanged() }
+        // Usage analytics closes (`isLeaving` is already true) and drops its queue now, before the push
+        // deregistration is awaited; the wipe at the end forgets the id.
+        auth.onLeaveStart = { [weak self] in self?.env.analytics.reevaluate() }
         if let account = auth.accountID {
             env.activities.purge(notBelongingTo: account)
             env.activities.unpark(account: account)
