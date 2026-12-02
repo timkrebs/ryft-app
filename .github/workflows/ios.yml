@@ -139,7 +139,7 @@ jobs:
       # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
       POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
       # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
-      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '1' }}
+      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
       UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
       UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}
