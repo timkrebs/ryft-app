@@ -25,48 +25,65 @@ final class PostHogSink: AnalyticsSink {
         return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
     }
 
+    /// Set by `stop()` before anything else and removed only once its purge left nothing queued on disk: a purge that
+    /// failed (in this process, or in one killed before it finished) holds every `start` until a purge succeeds.
+    nonisolated static let purgeRequiredKey = "analytics.purgeRequired"
+
     private let root: URL
     private let defaults: UserDefaults
     private let build: String
     /// Tests only: `URLProtocol`s right behind the fence (a recorder that answers what the fence let through).
     private let behindFence: [AnyClass]
+    private let files: FileManager
     /// nil while stopped.
     private var sdk: PostHogSDK?
+    /// The running SDK's own fence class (`PostHogFence.makeSession`); nil while stopped.
+    private(set) var fenceSession: PostHogFence.Type?
 
     /// `start` and `stop` do their file work (the SDK's setup, our deletions) on the main actor, as `Analytics` calls
     /// them: a few small files, once per opt-in, opt-out or config change, never per event.
     init(root: URL = PostHogSink.defaultRoot, defaults: UserDefaults = .standard, build: String = PostHogSink.currentBuild,
-         behindFence: [AnyClass] = []) {
+         behindFence: [AnyClass] = [], files: FileManager = .default) {
         self.root = root
         self.defaults = defaults
         self.build = build
         self.behindFence = behindFence
+        self.files = files
     }
 
     var canSend: Bool { true }
 
-    /// Before the fence opens and before the SDK is set up (which reads its queue from disk and, online, sends it at
-    /// once), the first start of a build drops whatever an earlier build queued: posthog-ios runs `beforeSend` only at
-    /// capture and uploads a stored batch as it is, so those events passed rules this build doesn't ship.
-    func start(_ destination: AnalyticsDestination, newID: Bool) {
+    /// Before the SDK's session is authorized and before the SDK is set up (which reads its queue from disk and,
+    /// online, sends it at once), a purge a `stop()` couldn't finish is done first, and the first start of a build drops
+    /// whatever an earlier build queued: posthog-ios runs `beforeSend` only at capture and uploads a stored batch as it
+    /// is, so those events passed rules this build doesn't ship. Either purge failing starts nothing (fails closed; the
+    /// next start tries again), as does a config that drifted from `.required`. The session is authorized last, once
+    /// every check passed. True when the SDK is set up and sending.
+    @discardableResult
+    func start(_ destination: AnalyticsDestination, newID: Bool) -> Bool {
         if sdk != nil { stop() }
         if newID { forgetFiles() }
+        if defaults.bool(forKey: Self.purgeRequiredKey) {
+            guard purgeQueues() else { return false }
+            defaults.removeObject(forKey: Self.purgeRequiredKey)
+        }
         if defaults.string(forKey: Self.queueBuildKey) != build {
-            deleteQueues()
-            // A queue that couldn't be deleted starts nothing (fails closed), and the next start tries again.
-            guard !holdsQueues() else { return }
+            guard purgeQueues() else { return false }
             defaults.set(build, forKey: Self.queueBuildKey)
         }
-        let config = Self.configuration(for: destination)
-        if !behindFence.isEmpty, let session = config.urlSessionConfiguration {
-            var classes = session.protocolClasses ?? []
+        let session = PostHogFence.makeSession()
+        let config = Self.configuration(for: destination, fence: session)
+        if !behindFence.isEmpty, let urlSession = config.urlSessionConfiguration {
+            var classes = urlSession.protocolClasses ?? []
             classes.insert(contentsOf: behindFence, at: min(1, classes.count))
-            session.protocolClasses = classes
+            urlSession.protocolClasses = classes
         }
         // Release builds don't assert: a config that drifted from `.required` starts nothing (fails closed).
-        guard AnalyticsSDKSettings(config) == .required else { return }
-        PostHogFence.open(true)
+        guard AnalyticsSDKSettings(config) == .required else { return false }
+        PostHogFence.authorize(session)
+        fenceSession = session
         sdk = PostHogSDK.with(config)
+        return true
     }
 
     /// Tests only: send what the SDK holds now (it would on its timer, at `flushAt` or in the background).
@@ -78,19 +95,26 @@ final class PostHogSink: AnalyticsSink {
         sdk?.capture(name, properties: properties)
     }
 
-    /// The fence closes first, so nothing of the SDK's leaves from here; then the queues go from disk, also for a
-    /// project not set up in this process. Only then `close()`: in 3.98.2 it flushes one batch first and leaves the
-    /// rest for the next setup, so on its own it would send after an opt-out. Its flush finds no files (missing ones
-    /// are skipped) and is fenced anyway. The queues go once more after it, for a capture already handed to the SDK's
-    /// own queue that wrote its file after the first deletion. A batch already on the wire can't be recalled; it was
-    /// captured while opted in. Nor can one the SDK's timer read from disk into memory just before: if a `start` reopens
-    /// the fence within those milliseconds (`Analytics` dropping the queue and starting again), it may pass.
-    func stop() {
-        PostHogFence.open(false)
-        deleteQueues()
+    /// `purgeRequiredKey` is set first, so a purge that fails here, or never runs (a kill), holds the next `start`.
+    /// Then the SDK's session is revoked, so nothing of this SDK's leaves from here on: not `close()`'s flush, and not a
+    /// batch its timer read from disk into memory just before the purge and uploads after another SDK was authorized
+    /// (each SDK has its own session class, `PostHogFence`). Then the queues go from disk, also for a project not set up
+    /// in this process. Only then `close()`: in 3.98.2 it flushes one batch first and leaves the rest for the next
+    /// setup, so on its own it would send after an opt-out. Its flush finds no files (missing ones are skipped) and is
+    /// fenced anyway. The queues go once more after it, for a capture already handed to the SDK's own queue that wrote
+    /// its file after the first purge. A batch already on the wire can't be recalled; it was captured while opted in.
+    /// True when nothing queued is left on disk; only then the marker goes.
+    @discardableResult
+    func stop() -> Bool {
+        defaults.set(true, forKey: Self.purgeRequiredKey)
+        PostHogFence.revoke()
+        _ = purgeQueues()
         sdk?.close()
-        deleteQueues()
+        let purged = purgeQueues()
         sdk = nil
+        fenceSession = nil
+        if purged { defaults.removeObject(forKey: Self.purgeRequiredKey) }
+        return purged
     }
 
     /// The SDK's `reset()` keeps `$device_id` ("persists across identify() and reset()" in 3.98.2), so the id is
@@ -110,30 +134,58 @@ final class PostHogSink: AnalyticsSink {
         "posthog.logsFolder", "posthog.optOut",
     ]
 
+    /// Every queue file goes, and true only when it is known that none is left: `root` was listed (a missing `root`
+    /// holds nothing; one that can't be read may hold anything), every one that was there was removed without an error
+    /// (one already gone counts as removed), and none is there afterwards.
+    func purgeQueues() -> Bool {
+        guard let urls = queueURLs() else { return false }
+        var removed = true
+        for url in urls where files.fileExists(atPath: url.path) {
+            do {
+                try files.removeItem(at: url)
+            } catch {
+                if !Self.isMissing(error) { removed = false }
+            }
+        }
+        return removed && !urls.contains { files.fileExists(atPath: $0.path) }
+    }
+
     func deleteQueues() {
-        for url in queueURLs() {
-            try? FileManager.default.removeItem(at: url)
+        for url in queueURLs() ?? [] {
+            try? files.removeItem(at: url)
         }
     }
 
-    /// Whether any queue file is still there (a deletion failed).
+    /// Whether any queue file is still there (a deletion failed), or may be (`root` can't be listed).
     func holdsQueues() -> Bool {
-        queueURLs().contains { FileManager.default.fileExists(atPath: $0.path) }
+        guard let urls = queueURLs() else { return true }
+        return urls.contains { files.fileExists(atPath: $0.path) }
     }
 
-    /// Every `queueFiles` name in `root` and in each project folder in it.
-    private func queueURLs() -> [URL] {
-        let files = FileManager.default
-        let projects = (try? files.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? []
+    /// Every `queueFiles` name in `root` and in each project folder in it: none when `root` is missing, nil when it
+    /// can't be listed for any other reason.
+    private func queueURLs() -> [URL]? {
+        let projects: [URL]
+        do {
+            projects = try files.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])
+        } catch {
+            return Self.isMissing(error) ? [] : nil
+        }
         let isFolder = { (url: URL) in (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true }
         return ([root] + projects.filter(isFolder)).flatMap { folder in
             Self.queueFiles.map { folder.appending(path: $0) }
         }
     }
 
+    /// The file or folder an operation named isn't there.
+    private nonisolated static func isMissing(_ error: Error) -> Bool {
+        if let code = (error as? CocoaError)?.code, code == .fileNoSuchFile || code == .fileReadNoSuchFile { return true }
+        return (error as? POSIXError)?.code == .ENOENT
+    }
+
     /// Everything the SDK keeps: the next setup makes a new anonymous id and a new `$device_id`.
     func forgetFiles() {
-        try? FileManager.default.removeItem(at: root)
+        try? files.removeItem(at: root)
     }
 
     // MARK: configuration
@@ -142,8 +194,10 @@ final class PostHogSink: AnalyticsSink {
     /// more are turned off: screen views, rage clicks, push-token registration and push opens (which send the APNs
     /// token to PostHog), surveys, feature flags and their events, default person properties, swizzling. Autocapture,
     /// session replay and crash autocapture are off by default and stated anyway. Remote config is always fetched at
-    /// setup, from `eu-assets.i.posthog.com`; the fence refuses it.
-    nonisolated static func configuration(for destination: AnalyticsDestination) -> PostHogConfig {
+    /// setup, from `eu-assets.i.posthog.com`; the fence refuses it. `fence` is the SDK's own session class
+    /// (`PostHogFence.makeSession`); the base class blocks everything.
+    nonisolated static func configuration(for destination: AnalyticsDestination,
+                                          fence: PostHogFence.Type = PostHogFence.self) -> PostHogConfig {
         let config = PostHogConfig(projectToken: destination.projectKey, host: destination.host.absoluteString)
         config.captureScreenViews = false
         config.captureElementInteractions = false
@@ -168,7 +222,7 @@ final class PostHogSink: AnalyticsSink {
 
         // Ephemeral: no cookies, cache or credentials on disk. The fence goes first, so it sees every request.
         let session = URLSessionConfiguration.ephemeral
-        session.protocolClasses = [PostHogFence.self] + (session.protocolClasses ?? [])
+        session.protocolClasses = [fence as AnyClass] + (session.protocolClasses ?? [])
         config.urlSessionConfiguration = session
 
         config.setBeforeSend(PostHogSink.sanitize)

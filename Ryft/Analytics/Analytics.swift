@@ -89,7 +89,7 @@ final class Analytics {
     /// Bumped when what the prompt and the toggle read changed where observation can't see it (a pending config).
     private var inputsRevision = 0
     @ObservationIgnored private var lastInputs: Inputs?
-    /// What the sink was started with; nil while stopped.
+    /// What the sink was started with; nil while stopped, and while it refused to start.
     @ObservationIgnored private(set) var running: AnalyticsDestination?
     /// What the SDK's queue on disk may hold: nil once it was dropped (or never started); else the policy-named events
     /// the standing covered at any point since. In `defaults`, not in memory: the SDK keeps its queue across launches,
@@ -200,6 +200,10 @@ final class Analytics {
     /// may drop a queue a later start could have sent, the safe side). After every newest-config change
     /// (`FeatureFlagProvider.onNewest`), every change of what the gate reads (`observeInputs`), a sign-out's start
     /// (`AuthService.onLeaveStart`), a withdrawal (`ConsentState`), at launch and before every event.
+    ///
+    /// Running only once the sink says it started: a start it refused (a purge that failed, a config that drifted)
+    /// leaves nothing running, so events are dropped, and the queue's coverage and the owed reset as they were, so the
+    /// next reevaluation tries again with the same care.
     func reevaluate() {
         noteInputs()
         let standing = policy()
@@ -209,7 +213,10 @@ final class Analytics {
         if let running, next == running {
             if let held, !held.isSubset(of: covered) {
                 sink.stop()
-                sink.start(running, newID: false)
+                guard sink.start(running, newID: false) else {
+                    self.running = nil
+                    return
+                }
             }
             queueCovers = covered
             return
@@ -225,7 +232,7 @@ final class Analytics {
         }
         // A queue an earlier process left, captured under rules that named more: gone before the SDK reads it.
         if let held, !held.isSubset(of: covered) { sink.stop() }
-        sink.start(next, newID: resetOwed)
+        guard sink.start(next, newID: resetOwed) else { return }
         running = next
         queueCovers = covered
         if resetOwed { setResetOwed(false) }
@@ -330,11 +337,12 @@ final class Analytics {
         inputsRevision += 1
     }
 
-    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process.
+    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process. A purge that
+    /// failed keeps `queueCovers`, so the next reevaluation with the gate closed tries it again.
     private func stopNow() {
-        sink.stop()
+        let purged = sink.stop()
         running = nil
-        queueCovers = nil
+        if purged { queueCovers = nil }
     }
 
     /// An opt-out or a sign-out: stopped, and the stored id deleted now, not only at the next start (`resetOwed`
