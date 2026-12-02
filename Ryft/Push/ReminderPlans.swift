@@ -27,7 +27,7 @@ enum ReminderKind: String, CaseIterable, Sendable {
 }
 
 /// One request as RYFT wants it on iOS: pure and Equatable, so the scheduler's ledger compares these and tests assert them.
-/// `fire` carries a wall-clock minute. A bedtime reminder also carries the planning clock's time zone.
+/// `fire` is a floating local time (year…minute, no time zone): a one-shot calendar trigger at that wall-clock minute.
 struct LocalReminder: Equatable, Sendable {
     let id: String
     let kind: ReminderKind
@@ -46,13 +46,7 @@ struct LocalReminder: Equatable, Sendable {
          route: String?, day: String, account: String) {
         self.id = id
         self.kind = kind
-        var clock = Self.wallClock(fire)
-        if kind == .bedtime, let zone = fire.timeZone ?? fire.calendar?.timeZone {
-            // The zone only, and a fixed one: the ledger compares what iOS hands back with this, and a `Calendar` (locale,
-            // autoupdating) or `.autoupdatingCurrent` might not compare equal after the round trip (RFT-173 F-05).
-            clock.timeZone = TimeZone(identifier: zone.identifier) ?? zone
-        }
-        self.fire = clock
+        self.fire = Self.wallClock(fire)
         self.title = title
         self.body = body
         self.category = category
@@ -101,12 +95,10 @@ struct LocalReminder: Equatable, Sendable {
                                      trigger: UNCalendarNotificationTrigger(dateMatching: fire, repeats: false))
     }
 
-    /// When it fires, using `calendar` for a floating time.
+    /// When it fires in `calendar`'s time zone (nil for a request read back without a full date).
     func fireDate(in calendar: Calendar) -> Date? {
         guard fire.year != nil, fire.month != nil, fire.day != nil, fire.hour != nil, fire.minute != nil else { return nil }
-        var clock = fire.calendar ?? calendar
-        if let zone = fire.timeZone { clock.timeZone = zone }
-        return clock.date(from: fire)
+        return calendar.date(from: fire)
     }
 
     /// Year, month, day, hour and minute only: what iOS hands back compares equal to what was asked for.

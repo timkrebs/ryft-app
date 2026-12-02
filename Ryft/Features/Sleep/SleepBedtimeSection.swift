@@ -77,7 +77,6 @@ struct SleepBedtimeBoard: Equatable {
     let alarmProblem: String?
     /// Bedtime & wake's row value (`BedtimePlanner.summary`: "6:30 AM · weekend 8:00 AM", "Off").
     let summary: String
-    let calendar: Calendar
 
     var isOutline: Bool { look != .planned }
 
@@ -88,7 +87,6 @@ struct SleepBedtimeBoard: Equatable {
     init(plan: SleepPlan?, wake: Date, goal: SleepSchedule.Goal?, isLoading: Bool = false, failure: SleepLoadFailure? = nil,
          isOnline: Bool = true, asOf: Date? = nil, alarmProblem: String? = nil, summary: String = "",
          locale: Locale = .autoupdatingCurrent, calendar: Calendar = .current) {
-        self.calendar = calendar
         let timeZone = calendar.timeZone
         self.alarmProblem = alarmProblem
         self.summary = summary
@@ -467,8 +465,6 @@ struct SleepBedtimeSettings: View {
         GroupedCard {
             GroupedRow.custom(Text("Wake up at")) {
                 DatePicker(selection: $wake, displayedComponents: .hourAndMinute) { Text("Wake up at") }
-                    .environment(\.calendar, board.calendar)
-                    .environment(\.timeZone, board.calendar.timeZone)
                     .labelsHidden()
                     .datePickerStyle(.compact)
                     .accessibilityIdentifier("sleep.bedtime.wake")

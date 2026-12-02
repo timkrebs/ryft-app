@@ -424,14 +424,10 @@ struct SleepScheduleView: View {
     /// (`textPrimary`), as the switch above it.
     private func timeRow(_ title: Text, index: Int,
                          set: @escaping (inout SleepSchedule, String) -> Void) -> some View {
-        let calendar = planner.calendar
-        return ValueChipRow(title, role: .row) {
-            ValueChip(title, date: Binding(
-                get: { SleepSchedule.date(draft.wake[index], on: planner.clock.now(), calendar: calendar) },
-                set: { date in editor.edit { set(&$0, SleepPlannerViewModel.hhmm(date, calendar: calendar)) } }),
-                displayedComponents: .hourAndMinute)
-                .environment(\.calendar, calendar)
-                .environment(\.timeZone, calendar.timeZone)
+        ValueChipRow(title, role: .row) {
+            ValueChip(title, date: Binding(get: { SleepSchedule.date(draft.wake[index], on: .now) },
+                                           set: { date in editor.edit { set(&$0, SleepPlannerViewModel.hhmm(date)) } }),
+                      displayedComponents: .hourAndMinute)
         }
     }
 
@@ -764,7 +760,7 @@ private final class StuckWakeAlarms: WakeAlarms {
 
     func authorize() async -> Bool { true }
     func isAllowed() async -> Bool { true }
-    func schedule(_ plan: WakeAlarmPlan) async throws {}
+    func schedule(_ times: [String]) async throws {}
     func cancelAll() async {
         guard sticks else { return }
         await withCheckedContinuation { waiting.append($0) }

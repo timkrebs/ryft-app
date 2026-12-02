@@ -194,14 +194,9 @@ private final class HeldWakeAlarms: WakeAlarms {
 
     func authorize() async -> Bool { true }
     func isAllowed() async -> Bool { true }
-    func schedule(_ plan: WakeAlarmPlan) async throws {
+    func schedule(_ times: [String]) async throws {
         if holds { await withCheckedContinuation { held.append($0) } }
         if refuses { throw WakeAlarmError.notAllowed }
-        // No account zone in these tests: the phone's clock, weekly.
-        guard case .weekly(let times) = plan else {
-            Issue.record("expected weekly alarms, got \(plan)")
-            return
-        }
         scheduled.append(times)
         current = times
     }

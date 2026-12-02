@@ -52,66 +52,55 @@ struct SleepFixesTests {
         return (state, api, clock)
     }
 
-    @Test("F-05 the request and reply use the account's wake while the phone is in New York", arguments: [true, false])
+    /// RFT-173, the owner's decision: the planner, the wind-down reminder and the wake alarm all run on the phone's clock,
+    /// whatever the account's zone (the account-zone planner was reverted; see `docs/STATUS.md`). A Berlin account on a New
+    /// York phone asks for, shows, is reminded before and wakes at New York's 07:00, one instant for all of them.
+    @Test("A Berlin account on a New York phone gets planner, reminder and alarm on the phone's clock")
     @MainActor
-    func plannerUsesAccountClock(_ matches: Bool) async throws {
-        let berlin = try calendar()
+    func plannerAndAlarmShareThePhonesClock() async throws {
         let phone = try calendar("America/New_York")
-        let now = try date("2026-12-01", 18, calendar: berlin)
-        let picked = try date("2026-12-02", 7, calendar: berlin)
-        let response = plan(wake: picked.addingTimeInterval(matches ? 0 : 60))
-        let (state, api, clock) = plannerState(now: now, plan: response)
-        let planner = SleepPlannerViewModel(state: state, phoneCalendar: phone)
-        var schedule = SleepSchedule.default
-        schedule.setWeekdays(matches ? "06:30" : "07:00")
-        schedule.setWeekend(matches ? "06:30" : "07:00")
-        planner.follow(schedule)
-        if matches {
-            planner.setWake(picked)
-            #expect(await eventually { clock.pendingSleeps == 1 })
-            clock.advance(by: SleepPlannerViewModel.debounce)
-            await planner.settle()
-        } else {
-            await planner.load()
-        }
-        let board = SleepBedtimeBoard(plan: planner.plan, wake: planner.wake, goal: .peak, failure: planner.failure,
-                                      locale: english, calendar: planner.calendar)
-
-        #expect(planner.calendar.timeZone == berlin.timeZone)
-        #expect(SleepPlannerViewModel.hhmm(picked, calendar: phone) == "01:00")
-        #expect(api.planWakes == ["07:00"])
-        #expect(planner.wake == picked)
-        #expect(plain(board.wake) == "wake 7:00 AM")
-        if matches {
-            #expect(board.plan == response && board.look == .planned)
-        } else {
-            #expect(board.plan == nil && board.look == .failed)
-        }
-    }
-
-    @Test("F-05 reminders follow the account's calendar and carry its time zone")
-    @MainActor
-    func bedtimeRemindersUseAccountClock() async throws {
-        let berlin = try calendar()
-        let phone = try calendar("America/New_York")
-        let now = try date("2026-12-01", 17, calendar: berlin)
-        let response = try plan(wake: date("2026-12-02", 7, calendar: berlin))
+        let now = try date("2026-12-01", 17, calendar: phone)
+        let wake = try date("2026-12-02", 7, calendar: phone)
+        let response = plan(wake: wake)
         let (state, api, _) = plannerState(now: now, plan: response)
+        #expect(state.user?.tz == "Europe/Berlin")
         let notifier = try #require(state.env.notifier as? MockNotifier)
         notifier.status = .authorized
         var schedule = SleepSchedule.default
         schedule.setWeekdays("07:00")
+        schedule.setWeekend("07:00")
         schedule.reminderOn = true
-        let bedtime = BedtimePlanner(state: state, alarms: MockWakeAlarms(), phoneCalendar: phone)
+        schedule.alarmOn = true
+        let alarms = MockWakeAlarms()
+        let bedtime = BedtimePlanner(state: state, alarms: alarms, phoneCalendar: phone)
         await bedtime.update(schedule)
 
+        // Tonight: asked for 07:00, planned for New York's 07:00.
         #expect(api.planWakes == ["07:00"])
-        let request = try #require(notifier.requests.first { $0.identifier == "bedtime.2026-12-02" })
+        #expect(bedtime.plan == response)
+
+        // The alarm: weekly at each weekday's wall time, ringing at the planner's wake on the phone's clock.
+        let times = try #require(alarms.scheduled)
+        #expect(times == schedule.wake)
+        let rings = SleepSchedule.date(times[SleepSchedule.index(of: wake, calendar: phone)], on: wake, calendar: phone)
+        #expect(rings == wake && rings == bedtime.plan?.wake)
+
+        // The reminder: a floating wall-clock minute, 30 minutes before the 100 % bedtime (22:40 → 22:10).
+        let request = try #require(notifier.requests.filter { $0.identifier.hasPrefix(BedtimePlanner.reminderPrefix) }
+            .min { $0.identifier < $1.identifier })
         let fire = try #require((request.trigger as? UNCalendarNotificationTrigger)?.dateComponents)
-        #expect(fire.timeZone == berlin.timeZone)
-        #expect(fire.hour == 22 && fire.minute == 10)
-        let expected = response.bedtime100.addingTimeInterval(-30 * 60)
-        #expect(LocalReminder(request)?.fireDate(in: phone) == expected)
+        #expect(fire.timeZone == nil && fire.hour == 22 && fire.minute == 10)
+
+        // Sleep → Bedtime follows the same wake and shows it on the same clock.
+        let planner = SleepPlannerViewModel(state: state, phoneCalendar: phone)
+        planner.follow(schedule, tonight: bedtime.plan, tonightAsOf: bedtime.asOf, tonightFetchedAt: bedtime.planFetchedAt)
+        #expect(planner.wake == wake && planner.plan == response && planner.asOf == nil, "Tonight's plan, taken as it is")
+        await planner.load()
+        #expect(planner.wake == wake && planner.wakeText == "07:00" && planner.plan == response)
+        #expect(api.planWakes.allSatisfy { $0 == "07:00" })
+        let board = SleepBedtimeBoard(plan: planner.plan, wake: planner.wake, goal: .peak, locale: english,
+                                      calendar: planner.calendar)
+        #expect(plain(board.wake) == "wake 7:00 AM")
     }
 
     @Test("F-06 offline the picker drops the old plan and any shown cache keeps its original fetch time")
@@ -122,7 +111,7 @@ struct SleepFixesTests {
         let wake = try date("2026-12-02", 7, calendar: berlin)
         let response = plan(wake: wake)
         let (state, api, clock) = plannerState(now: fetchedAt, plan: response)
-        let planner = SleepPlannerViewModel(state: state, phoneCalendar: try calendar("America/New_York"))
+        let planner = SleepPlannerViewModel(state: state, phoneCalendar: berlin)
         await planner.load()
         #expect(planner.plan == response && planner.asOf == nil)
 
@@ -178,76 +167,6 @@ struct SleepFixesTests {
         await reopened.load()
         #expect(reopened.plan?.wake == wake.addingTimeInterval(86_400) && reopened.asOf == nil)
         #expect(api.planWakes == ["07:00", "07:00"])
-    }
-
-    /// When the wake alarms ring over the next week, as iOS reads what was set: weekly ones at each weekday's wall time on
-    /// the phone's clock (AlarmKit's relative schedule, the notification's weekday trigger), instants as they are.
-    @MainActor
-    private func rings(_ alarms: MockWakeAlarms, after now: Date, phone: Calendar) -> [Date] {
-        guard let plan = alarms.plan else { return [] }
-        guard case .weekly(let times) = plan else {
-            guard case .once(let wakes) = plan else { return [] }
-            return wakes
-        }
-        let all = (0..<8).map { d -> Date in
-            let day = DayFormat.shift(now, days: d, calendar: phone)
-            return SleepSchedule.date(times[SleepSchedule.index(of: day, calendar: phone)], on: day, calendar: phone)
-        }
-        return Array(all.filter { $0 > now }.prefix(7))
-    }
-
-    /// Review 1: a Berlin account on a New York phone in December. The planner plans for 07:00 Berlin; the alarm must
-    /// ring then (01:00 New York), not at 07:00 New York six hours later.
-    @Test("Review 1: the wake alarm rings at the account's wake while the phone is in New York")
-    @MainActor
-    func wakeAlarmUsesAccountClock() async throws {
-        let berlin = try calendar()
-        let phone = try calendar("America/New_York")
-        let now = try date("2026-12-01", 17, calendar: berlin)
-        let (state, _, clock) = plannerState(now: now, plan: plan(wake: try date("2026-12-02", 7, calendar: berlin)))
-        let alarms = MockWakeAlarms()
-        var schedule = SleepSchedule.default
-        schedule.setWeekdays("07:00")
-        schedule.setWeekend("07:00")
-        schedule.alarmOn = true
-        let bedtime = BedtimePlanner(state: state, alarms: alarms, phoneCalendar: phone)
-        await bedtime.update(schedule)
-
-        let wanted = try (2...8).map { try date(String(format: "2026-12-%02d", $0), 7, calendar: berlin) }
-        #expect(rings(alarms, after: now, phone: phone) == wanted)
-
-        // Before the next wake a pass sets nothing again.
-        let set = alarms.schedulings
-        await bedtime.refresh()
-        #expect(alarms.schedulings == set)
-
-        // 07:02 Berlin, the alarm ringing or snoozed, and a sync's pass: it isn't taken away (review of this round).
-        clock.advance(by: .seconds(14 * 3_600 + 120))
-        await bedtime.refresh()
-        #expect(alarms.schedulings == set && alarms.plan == .once(wanted))
-
-        // That evening the next pass sets the week from now (Thursday to Wednesday).
-        clock.advance(by: .seconds(10 * 3_600))
-        await bedtime.refresh()
-        #expect(rings(alarms, after: clock.now(), phone: phone) == Array(wanted.dropFirst()) + [wanted[6] + 86_400])
-
-        // The account moves to New York, the phone's zone: weekly again, on the phone's clock.
-        state.user = User(id: UUID(), name: "", tz: "America/New_York", maxHr: 190, sleepBaseMin: 450)
-        await bedtime.refresh()
-        #expect(alarms.plan == .weekly(schedule.wake))
-        let schedulings = alarms.schedulings
-        await bedtime.refresh()
-        #expect(alarms.schedulings == schedulings, "set once per change")
-
-        // Below iOS 26 the instants become one-off notifications carrying their zone, on the wake ids.
-        let requests = SystemWakeAlarms.requests(.once(wanted), account: "acct")
-        #expect(requests.map(\.identifier) == BedtimePlanner.wakeIDs)
-        #expect(requests.allSatisfy { ($0.trigger as? UNCalendarNotificationTrigger)?.repeats == false })
-        // iOS's own reading of the trigger, whatever the simulator's zone: a summer 07:00 Berlin still to come.
-        let summer = try date("2030-06-03", 7, calendar: berlin)
-        let trigger = try #require(SystemWakeAlarms.requests(.once([summer]), account: "acct").first?.trigger
-                                   as? UNCalendarNotificationTrigger)
-        #expect(trigger.nextTriggerDate() == summer)
     }
 
     /// Review 3: sleep 00:00–08:00, awake 08:00–09:15, sleep 09:15–10:30. The recorded awake interval keeps it one

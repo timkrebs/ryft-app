@@ -70,7 +70,6 @@ struct SleepView: View {
         // Bedtime follows Bedtime & wake: a new schedule loads again (tonight's bedtime, until the picker moves).
         .task(id: TaskKey(mode: model.mode, refreshed: state.lastUpdated,
                           schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
-                          planTimeZone: model.mode == .plan ? model.planner.calendar.timeZone : nil,
                           plannerOnline: model.mode == .plan ? model.isOnline : nil)) {
             await model.load(bedtime: screens.bedtime)
         }
@@ -86,7 +85,6 @@ struct SleepView: View {
         let mode: SleepMode
         let refreshed: Date?
         let schedule: SleepSchedule?
-        let planTimeZone: TimeZone?
         let plannerOnline: Bool?
     }
 

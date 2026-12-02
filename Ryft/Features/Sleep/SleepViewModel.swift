@@ -49,9 +49,7 @@ final class SleepViewModel {
     init(state: AppState) {
         self.state = state
         date = Calendar.current.startOfDay(for: state.env.clock.now())
-        planner = SleepPlannerViewModel(state: state, calendar: { [weak state] in
-            SleepSchedule.calendar(accountTimeZone: state?.user?.tz, phone: .autoupdatingCurrent)
-        })
+        planner = SleepPlannerViewModel(state: state)
     }
 
     /// The picker's modes: the planner only with `sleep.planner`.
