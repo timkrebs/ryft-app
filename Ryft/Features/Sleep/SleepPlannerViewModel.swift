@@ -94,11 +94,12 @@ final class SleepPlannerViewModel {
         return documents.document(Cached.self, key: Self.cacheKey)
     }
 
-    /// The last plan, when it was asked for the wake time shown (another one's bedtimes aren't this one's).
+    /// The last plan, when it was asked for the wake shown, its date and minute: another wake's bedtimes aren't this one's,
+    /// and yesterday's plan for the same time isn't tonight's (only a fresh answer is aligned to the next day, `fetch`).
     private func adoptCached() {
         guard let cached, cached.wake == wakeText,
-              let aligned = BedtimePlanner.align(cached.plan, to: wake, calendar: calendar) else { return }
-        plan = aligned
+              BedtimePlanner.matches(cached.plan, wake: wake, calendar: calendar) else { return }
+        plan = cached.plan
         planFetchedAt = cached.fetchedAt
         asOf = cached.fetchedAt
     }
@@ -466,8 +467,8 @@ final class BedtimePlanner {
     @ObservationIgnored private var needsTeardown = false
     /// Tonight's plan on its way: a change cancels it (its answer would be for the schedule before).
     @ObservationIgnored private var asking: Task<SleepPlan, Error>?
-    /// The alarm times as last set in this process; unknown at launch, so the first look sets them.
-    @ObservationIgnored private var alarmsSet: [String]?
+    /// The alarms as last set in this process; unknown at launch, so the first look sets them.
+    @ObservationIgnored private var alarmsSet: WakeAlarmPlan?
     @ObservationIgnored private var alarmsKnown = false
     /// Nothing of RYFT's is scheduled (after `teardown`); unknown at launch.
     @ObservationIgnored private var tornDown = false
@@ -1020,7 +1021,8 @@ final class BedtimePlanner {
     private func syncAlarms(gen: Int, owner: Owner) async {
         guard !env.isDemo else { return }
         func current() -> Bool { gen == generation && owner == self.owner }
-        let want = isEnabled && state.hasDataSource && schedule?.alarmOn == true ? schedule?.wake : nil
+        let want = isEnabled && state.hasDataSource && schedule?.alarmOn == true
+            ? schedule.map { Self.alarmPlan($0, now: now, account: calendar, phone: phoneCalendar) } : nil
         if alarmsKnown, alarmsSet == want { return }
         alarmsKnown = true
         alarmsSet = want
@@ -1052,6 +1054,27 @@ final class BedtimePlanner {
             schedule = off
             save(off)
         }
+    }
+
+    /// How many wakes ahead alarms set as instants reach (`WakeAlarmPlan.once`): a week, the notifications' seven ids.
+    static let alarmsAhead = wakeIDs.count
+
+    /// The wake alarms' one rule: they ring at the planner's wakes, on the account's clock (`account`, the one the plan
+    /// and the reminders use). When that is the phone's clock, each weekday's time repeats weekly (iOS keeps it through
+    /// DST). When it isn't (a Berlin account on a New York phone), iOS can't repeat an alarm on another zone's clock, so
+    /// the next `alarmsAhead` wakes are set as instants; every pass (launch, foreground, background refresh, a sync, a
+    /// change of either zone) compares and sets them again from now. Pure.
+    static func alarmPlan(_ schedule: SleepSchedule, now: Date, account: Calendar, phone: Calendar) -> WakeAlarmPlan {
+        guard account.timeZone.identifier != phone.timeZone.identifier else { return .weekly(schedule.wake) }
+        var wakes: [Date] = []
+        var after = now
+        while wakes.count < alarmsAhead {
+            let next = schedule.nextWake(after: after, calendar: account)
+            guard next > after else { break }
+            wakes.append(next)
+            after = next
+        }
+        return .once(wakes)
     }
 
     // MARK: planned vs actual
@@ -1421,6 +1444,14 @@ enum WakeAlarmError: Error {
 
 // MARK: - wake alarm
 
+/// What RYFT's wake alarms ring at (`BedtimePlanner.alarmPlan`).
+enum WakeAlarmPlan: Equatable, Sendable {
+    /// Each weekday's wake ("HH:MM", Monday first), repeating weekly on the phone's clock, which is the account's.
+    case weekly([String])
+    /// The next wakes as instants: the account's clock isn't the phone's, and iOS repeats an alarm only on the phone's.
+    case once([Date])
+}
+
 /// The wake alarm, behind a seam: AlarmKit on iOS 26+ (rings through Silent mode and Focus, Stop
 /// and Snooze), a notification at the wake time below (it doesn't ring like an alarm).
 @MainActor
@@ -1431,8 +1462,8 @@ protocol WakeAlarms: AnyObject {
     func authorize() async -> Bool
     /// Allowed already; never asks (launch, a restore).
     func isAllowed() async -> Bool
-    /// Replaces RYFT's wake alarms: one per weekday at `times` ("HH:MM", Monday first).
-    func schedule(_ times: [String]) async throws
+    /// Replaces RYFT's wake alarms with `plan`'s.
+    func schedule(_ plan: WakeAlarmPlan) async throws
     func cancelAll() async
 }
 
@@ -1481,20 +1512,38 @@ final class SystemWakeAlarms: WakeAlarms {
         return status == .authorized || status == .ephemeral
     }
 
-    func schedule(_ times: [String]) async throws {
+    func schedule(_ plan: WakeAlarmPlan) async throws {
         await cancelAll()
         #if canImport(AlarmKit)
         if #available(iOS 26.0, *) {
-            try await AlarmKitWake.schedule(times)
+            try await AlarmKitWake.schedule(plan)
             return
         }
         #endif
-        // Below iOS 26: a notification at each weekday's wake time (it won't ring like an alarm).
-        let account = account() ?? ""
-        for (i, hhmm) in times.enumerated() {
-            guard let request = Self.request(index: i, at: hhmm, account: account) else { continue }
+        // Below iOS 26: a notification at each wake (it won't ring like an alarm).
+        for request in Self.requests(plan, account: account() ?? "") {
             try await notifier.add(request)
         }
+    }
+
+    /// `plan`'s wake notifications below iOS 26: one per weekday repeating, or one per instant (at most `wakeIDs`'
+    /// seven, their fixed ids), each carrying its time zone.
+    static func requests(_ plan: WakeAlarmPlan, account: String) -> [UNNotificationRequest] {
+        switch plan {
+        case .weekly(let times):
+            return times.enumerated().compactMap { request(index: $0, at: $1, account: account) }
+        case .once(let wakes):
+            return wakes.prefix(BedtimePlanner.wakeIDs.count).enumerated().map { request(index: $0, at: $1, account: account) }
+        }
+    }
+
+    /// The `index`th wake notification at the instant `wake`, once (the account's clock isn't the phone's).
+    static func request(index: Int, at wake: Date, account: String) -> UNNotificationRequest {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts = utc.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: wake)
+        return UNNotificationRequest(identifier: BedtimePlanner.wakePrefix + "\(index)", content: content(account: account),
+                                     trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
     }
 
     /// Weekday `index`'s wake notification (Monday 0) at "HH:MM", below iOS 26; nil for a malformed time. Time Sensitive
@@ -1505,6 +1554,15 @@ final class SystemWakeAlarms: WakeAlarms {
     static func request(index: Int, at hhmm: String, account: String) -> UNNotificationRequest? {
         let parts = hhmm.split(separator: ":").compactMap { Int($0) }
         guard parts.count == 2 else { return nil }
+        // Calendar weekday: Sunday 1 … Saturday 7; index 0 is Monday.
+        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: parts[0], minute: parts[1],
+                                                                                 weekday: (index + 1) % 7 + 1),
+                                                    repeats: true)
+        return UNNotificationRequest(identifier: BedtimePlanner.wakePrefix + "\(index)", content: content(account: account),
+                                     trigger: trigger)
+    }
+
+    private static func content(account: String) -> UNNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Time to get up")
         content.body = String(localized: "Your wake time from Bedtime & wake.")
@@ -1513,11 +1571,7 @@ final class SystemWakeAlarms: WakeAlarms {
         content.categoryIdentifier = PushCategories.wake
         content.threadIdentifier = PushCategories.wake
         content.userInfo = ["ryft": ["category": PushCategories.wake, "day": "", "account": account]]
-        // Calendar weekday: Sunday 1 … Saturday 7; index 0 is Monday.
-        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: parts[0], minute: parts[1],
-                                                                                 weekday: (index + 1) % 7 + 1),
-                                                    repeats: true)
-        return UNNotificationRequest(identifier: BedtimePlanner.wakePrefix + "\(index)", content: content, trigger: trigger)
+        return content
     }
 
     /// The wake notifications have fixed ids (one per weekday): removed by name, without reading iOS's pending set.
@@ -1535,9 +1589,16 @@ final class MockWakeAlarms: WakeAlarms {
     /// What iOS answers when asked, and whether it was allowed already.
     var allows = true
     var allowed = true
-    private(set) var scheduled: [String]?
+    /// What is set now; nil after `cancelAll`.
+    private(set) var plan: WakeAlarmPlan?
     private(set) var schedulings = 0
     private(set) var cancellations = 0
+
+    /// The weekly wake times set now (nil when none, or when they're set as instants).
+    var scheduled: [String]? {
+        guard case .weekly(let times) = plan else { return nil }
+        return times
+    }
 
     func authorize() async -> Bool {
         allowed = allows
@@ -1546,14 +1607,14 @@ final class MockWakeAlarms: WakeAlarms {
 
     func isAllowed() async -> Bool { allowed }
 
-    func schedule(_ times: [String]) async throws {
+    func schedule(_ plan: WakeAlarmPlan) async throws {
         schedulings += 1
-        scheduled = times
+        self.plan = plan
     }
 
     func cancelAll() async {
         cancellations += 1
-        scheduled = nil
+        plan = nil
     }
 }
 
@@ -1563,8 +1624,8 @@ final class MockWakeAlarms: WakeAlarms {
 @available(iOS 26.0, *)
 struct WakeAlarmMetadata: AlarmMetadata {}
 
-/// The wake alarm with AlarmKit: one weekly alarm per wake time (weekdays sharing it), Stop and
-/// Snooze (9 minutes).
+/// The wake alarm with AlarmKit: one weekly alarm per wake time (weekdays sharing it), or one fixed alarm per wake
+/// instant (`WakeAlarmPlan.once`); Stop and Snooze (9 minutes).
 @available(iOS 26.0, *)
 @MainActor
 enum AlarmKitWake {
@@ -1587,13 +1648,24 @@ enum AlarmKitWake {
         }
     }
 
-    static func schedule(_ times: [String]) async throws {
-        let weekdays: [Locale.Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday]
-        for group in SystemWakeAlarms.groups(times) {
-            let parts = group.time.split(separator: ":").compactMap { Int($0) }
-            guard parts.count == 2 else { continue }
-            let schedule = Alarm.Schedule.relative(.init(time: .init(hour: parts[0], minute: parts[1]),
-                                                         repeats: .weekly(group.days.map { weekdays[$0] })))
+    /// `plan`'s AlarmKit schedules: relative weekly ones on the phone's clock, or fixed ones at the instants.
+    static func schedules(_ plan: WakeAlarmPlan) -> [Alarm.Schedule] {
+        switch plan {
+        case .weekly(let times):
+            let weekdays: [Locale.Weekday] = [.monday, .tuesday, .wednesday, .thursday, .friday, .saturday, .sunday]
+            return SystemWakeAlarms.groups(times).compactMap { group in
+                let parts = group.time.split(separator: ":").compactMap { Int($0) }
+                guard parts.count == 2 else { return nil }
+                return .relative(.init(time: .init(hour: parts[0], minute: parts[1]),
+                                       repeats: .weekly(group.days.map { weekdays[$0] })))
+            }
+        case .once(let wakes):
+            return wakes.map { .fixed($0) }
+        }
+    }
+
+    static func schedule(_ plan: WakeAlarmPlan) async throws {
+        for schedule in schedules(plan) {
             let snoozeButton = AlarmButton(text: LocalizedStringResource("Snooze"), textColor: snoozeText, systemImageName: "zzz")
             let alert: AlarmPresentation.Alert
             if #available(iOS 26.1, *) {

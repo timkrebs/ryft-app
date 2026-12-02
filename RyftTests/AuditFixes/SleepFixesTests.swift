@@ -180,11 +180,15 @@ struct SleepFixesTests {
         #expect(api.planWakes == ["07:00", "07:00"])
     }
 
-    /// When the wake alarms ring over the next week, as iOS reads what was set: each weekday's wall time on the phone's
-    /// clock.
+    /// When the wake alarms ring over the next week, as iOS reads what was set: weekly ones at each weekday's wall time on
+    /// the phone's clock (AlarmKit's relative schedule, the notification's weekday trigger), instants as they are.
     @MainActor
     private func rings(_ alarms: MockWakeAlarms, after now: Date, phone: Calendar) -> [Date] {
-        guard let times = alarms.scheduled else { return [] }
+        guard let plan = alarms.plan else { return [] }
+        guard case .weekly(let times) = plan else {
+            guard case .once(let wakes) = plan else { return [] }
+            return wakes
+        }
         let all = (0..<8).map { d -> Date in
             let day = DayFormat.shift(now, days: d, calendar: phone)
             return SleepSchedule.date(times[SleepSchedule.index(of: day, calendar: phone)], on: day, calendar: phone)
@@ -200,7 +204,7 @@ struct SleepFixesTests {
         let berlin = try calendar()
         let phone = try calendar("America/New_York")
         let now = try date("2026-12-01", 17, calendar: berlin)
-        let (state, _, _) = plannerState(now: now, plan: plan(wake: try date("2026-12-02", 7, calendar: berlin)))
+        let (state, _, clock) = plannerState(now: now, plan: plan(wake: try date("2026-12-02", 7, calendar: berlin)))
         let alarms = MockWakeAlarms()
         var schedule = SleepSchedule.default
         schedule.setWeekdays("07:00")
@@ -211,6 +215,26 @@ struct SleepFixesTests {
 
         let wanted = try (2...8).map { try date(String(format: "2026-12-%02d", $0), 7, calendar: berlin) }
         #expect(rings(alarms, after: now, phone: phone) == wanted)
+
+        // The first wake passed: the next pass sets the week from now (Thursday to Wednesday).
+        clock.advance(by: .seconds(86_400))
+        await bedtime.refresh()
+        #expect(rings(alarms, after: clock.now(), phone: phone) == Array(wanted.dropFirst()) + [wanted[6] + 86_400])
+
+        // The account moves to New York, the phone's zone: weekly again, on the phone's clock.
+        state.user = User(id: UUID(), name: "", tz: "America/New_York", maxHr: 190, sleepBaseMin: 450)
+        await bedtime.refresh()
+        #expect(alarms.plan == .weekly(schedule.wake))
+        let schedulings = alarms.schedulings
+        await bedtime.refresh()
+        #expect(alarms.schedulings == schedulings, "set once per change")
+
+        // Below iOS 26 the instants become one-off notifications carrying their zone, on the wake ids.
+        let requests = SystemWakeAlarms.requests(.once(wanted), account: "acct")
+        #expect(requests.map(\.identifier) == BedtimePlanner.wakeIDs)
+        let fire = try #require((requests.first?.trigger as? UNCalendarNotificationTrigger)?.dateComponents)
+        #expect(fire.calendar?.date(from: fire) == wanted[0])
+        #expect(requests.allSatisfy { ($0.trigger as? UNCalendarNotificationTrigger)?.repeats == false })
     }
 
     /// Review 3: sleep 00:00–08:00, awake 08:00–09:15, sleep 09:15–10:30. The recorded awake interval keeps it one

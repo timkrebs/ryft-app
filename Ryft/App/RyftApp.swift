@@ -300,6 +300,14 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+                // The account's or the phone's time zone changed: the wake alarms follow the account's wakes (weekly on
+                // the phone's clock when the two are one, else the next week's instants), so they're set again.
+                .onChange(of: state.user?.tz) { _, _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+                    Task(priority: .utility) { await screens.bedtime.refresh() }
+                }
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.
                 .task(priority: .utility) {

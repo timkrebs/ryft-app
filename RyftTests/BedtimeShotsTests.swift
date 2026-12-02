@@ -204,7 +204,7 @@ private final class StuckShotAlarms: WakeAlarms {
 
     func authorize() async -> Bool { true }
     func isAllowed() async -> Bool { true }
-    func schedule(_ times: [String]) async throws {}
+    func schedule(_ plan: WakeAlarmPlan) async throws {}
     func cancelAll() async {
         guard sticks else { return }
         await withCheckedContinuation { waiting.append($0) }

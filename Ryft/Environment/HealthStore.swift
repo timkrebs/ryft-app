@@ -60,14 +60,19 @@ struct RawNight: Equatable, Sendable {
     /// The source as the tracker catalog matches it (a night carries no device model).
     var ref: SourceRef { SourceRef(name: source, bundleID: bundleID, deviceModel: nil) }
 
+    /// Asleep and awake segments less than an hour apart. `start`/`end` are its sleep's (the first asleep start, the last
+    /// asleep end); `reach` is where the block's segments end, awake ones too, for joining the next.
     private struct Block {
-        let start: Date
-        var end: Date
+        var start: Date?
+        var end: Date?
+        var reach: Date
         var asleep: TimeInterval
     }
 
     /// The main night from the source with the most sleep. SCORING.md:666 keeps earlier dozing
-    /// with the night and treats other blocks ending at or after 10:00 as morning naps.
+    /// with the night and treats other blocks ending at or after 10:00 as morning naps. Blocks are built from the
+    /// segments the scorer builds them from, asleep and awake (a recorded awake hour doesn't split the night), and
+    /// their sleep is the union of the asleep intervals (awake time adds none).
     static func from(_ segments: [SleepSegment], before now: Date? = nil, calendar: Calendar = .current) -> RawNight? {
         let start = now.map { window(before: $0, calendar: calendar) } ?? .distantPast
         let end = now.map { windowEnd(before: $0, calendar: calendar) } ?? .distantFuture
@@ -75,25 +80,31 @@ struct RawNight: Equatable, Sendable {
         let sources = Dictionary(grouping: segments) { SourceRef(name: $0.source, bundleID: $0.sourceBundleId, deviceModel: nil) }
         let nights = sources.compactMap { source, list -> RawNight? in
             var blocks: [Block] = []
-            for segment in list.filter({ asleep.contains($0.stage) }).sorted(by: { $0.start < $1.start }) {
+            let blockStages = asleep.union([.awake])
+            for segment in list.filter({ blockStages.contains($0.stage) }).sorted(by: { $0.start < $1.start }) {
                 let lower = max(start, segment.start), upper = min(end, segment.end)
                 guard lower < upper else { continue }
-                if var block = blocks.last, lower.timeIntervalSince(block.end) < 60 * 60 {
-                    // Only the uncovered tail adds sleep. An interruption within a block adds no sleep.
-                    block.asleep += max(0, upper.timeIntervalSince(max(lower, block.end)))
-                    block.end = max(block.end, upper)
-                    blocks[blocks.count - 1] = block
-                } else {
-                    blocks.append(Block(start: lower, end: upper, asleep: upper.timeIntervalSince(lower)))
+                let joins = blocks.last.map { lower.timeIntervalSince($0.reach) < 60 * 60 } ?? false
+                var block = joins ? blocks[blocks.count - 1] : Block(start: nil, end: nil, reach: upper, asleep: 0)
+                block.reach = max(block.reach, upper)
+                if asleep.contains(segment.stage) {
+                    // Only the part past the sleep counted so far adds sleep (segments come in start order).
+                    block.asleep += max(0, upper.timeIntervalSince(max(lower, block.end ?? lower)))
+                    block.start = block.start ?? lower
+                    block.end = max(block.end ?? upper, upper)
                 }
+                if joins { blocks[blocks.count - 1] = block } else { blocks.append(block) }
             }
-            guard let main = blocks.max(by: { $0.asleep < $1.asleep }) else { return nil }
-            let wakeDay = now ?? main.end
+            blocks.removeAll { $0.start == nil }
+            guard let main = blocks.max(by: { $0.asleep < $1.asleep }), let mainEnd = main.end else { return nil }
+            let wakeDay = now ?? mainEnd
             let morning = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: wakeDay) ?? wakeDay
-            let night = blocks.filter { $0.start == main.start || $0.end < morning }
+            let night = blocks.filter { $0.start == main.start || ($0.end ?? morning) < morning }
             let minutes = night.reduce(0.0) { $0 + $1.asleep } / 60
             // A block after the main one that ends before 10:00 belongs to the night, so the wake is the night's last end.
-            guard minutes >= 1, let firstSleep = night.first?.start, let lastWake = night.map(\.end).max() else { return nil }
+            guard minutes >= 1, let firstSleep = night.first?.start, let lastWake = night.compactMap(\.end).max() else {
+                return nil
+            }
             let inBed = list.filter { $0.stage == .inBed && $0.start <= firstSleep && firstSleep <= $0.end }
             let bed = max(start, inBed.map(\.start).min() ?? firstSleep)
             // The wake mirrors the bedtime: the end of the time in bed around the last sleep, else the sleep's end.
