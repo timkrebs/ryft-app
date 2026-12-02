@@ -375,6 +375,26 @@ extension RecoveryCheckinStoreTests {
         #expect(try await relaunched.history().isEmpty)
     }
 
+    /// Privacy and data, flag off, no load today: deleting an older check-in also drops the cached status that carries it.
+    @Test func deletingAnOlderCheckinClearsTheCachedStatusThatHoldsIt() async throws {
+        let rig = RecoveryRig(flag: false)
+        let yesterday = AccountClock(accountTimeZone: nil).day(at: rig.store.now, shifting: -1)
+        let example = try Fixture.decode(RecoveryCheckin.self, "recovery_checkin")
+        let fixture = try #require(String(data: Fixture.data("recovery_checkin"), encoding: .utf8))
+        let checkin = try APIClient.jsonDecoder.decode(RecoveryCheckin.self, from: Data(
+            fixture.replacingOccurrences(of: example.date, with: yesterday).utf8
+        ))
+        let status = RecoveryStatus(date: yesterday, source: .checkin, confidence: checkin.confidence,
+                                    recoveryScore: checkin.recoveryScore, needsCheckin: false, checkin: checkin,
+                                    suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+        rig.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: rig.store.now)
+        rig.api.storeCheckin(checkin)
+        try await rig.store.delete(date: yesterday)
+        #expect(rig.api.count("deleteRecoveryCheckin") == 1)
+        #expect(rig.env.persistence.document(RecoveryStatus.self, key: RecoveryCheckinStore.statusKey) == nil)
+        #expect(rig.store.status == nil)
+    }
+
     @Test(arguments: ["Asia/Tokyo", "America/New_York"])
     func travelUsesTheAccountClock(_ phoneID: String) async throws {
         let phone = try #require(TimeZone(identifier: phoneID))
@@ -447,8 +467,9 @@ extension RecoveryCheckinStoreTests {
         #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
     }
 
-    @Test(arguments: [false, true])
-    func flagOffAtDispatchDoesNotCancelThePutOrReplayALandedAnswer(_ losesResponse: Bool) async throws {
+    /// The flag turns off before the PUT leaves (a token fetch, a 401 retry): the request is stopped at dispatch, the
+    /// server never gets the answer, and the staged answer is sent once the flag is on again.
+    @Test func flagOffAtDispatchStopsThePutAndKeepsTheAnswerForReplay() async throws {
         let rig = RecoveryRig()
         let flags = try #require(rig.env.flags as? StaticFlags)
         await rig.store.load()
@@ -458,11 +479,31 @@ extension RecoveryCheckinStoreTests {
                 flags.overrides[.recoveryCheckin] = false
             }
         }
+        #expect(try await rig.save() == .waiting)
+        #expect(rig.diskPending?.count == 1)
+        await #expect(throws: (any Error).self) { try await rig.api.recoveryCheckin(date: rig.store.today) }
+        rig.api.beforePutRecoveryCheckin = nil
+        flags.overrides[.recoveryCheckin] = true
+        await rig.store.load()
+        #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 7)
+        #expect(rig.diskPending == nil)
+    }
+
+    /// The flag turns off after the PUT left: it is never cancelled, the answer stays staged, and the replay finds it
+    /// landed (no second PUT), whether or not the response came back.
+    @Test(arguments: [false, true])
+    func flagOffAfterDispatchDoesNotCancelThePutOrReplayALandedAnswer(_ losesResponse: Bool) async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        rig.api.afterRecoveryCheckinDispatch = {
+            await MainActor.run { flags.overrides[.recoveryCheckin] = false }
+        }
         if losesResponse { rig.api.losesNextRecoveryCheckinAnswer = APIError.transport(URLError(.timedOut)) }
         #expect(try await rig.save() == .waiting)
         #expect(rig.diskPending?.count == 1)
         #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 7)
-        rig.api.beforePutRecoveryCheckin = nil
+        rig.api.afterRecoveryCheckinDispatch = nil
         flags.overrides[.recoveryCheckin] = true
         await rig.store.load()
         #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)

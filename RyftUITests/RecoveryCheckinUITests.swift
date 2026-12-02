@@ -31,9 +31,11 @@ final class RecoveryCheckinUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         XCTAssertEqual(done.label, "Checked in")
 
-        let estimated = app.buttons["today.tile.recovery.estimated"]
-        XCTAssertTrue(estimated.waitForExistence(timeout: 8))
-        XCTAssertTrue((estimated.value as? String)?.contains("estimated from your check-in") == true)
+        let tile = app.buttons["today.tile.recovery"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        let estimated = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS %@", "estimated from your check-in"), object: tile)
+        XCTAssertEqual(XCTWaiter.wait(for: [estimated], timeout: 8), .completed)
 
         let history = app.buttons["checkin.history.open"]
         app.reveal(history)

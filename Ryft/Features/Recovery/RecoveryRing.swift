@@ -5,11 +5,13 @@ enum RecoveryRing: Equatable, Sendable {
     case estimated(Int, RecoveryConfidence)
     case none
 
-    static func resolve(todayScore: DailyScore?, status: RecoveryStatus?, accountDay: String, flag: Bool) -> Self {
-        if let todayScore, todayScore.day == accountDay, let recovery = todayScore.recovery {
-            return .wearable(recovery)
-        }
-        guard flag, let status, status.date == accountDay, status.source == .checkin,
+    /// `shownDay` is the day Today's row is for (the phone's calendar); `accountDay` the check-in's wake day (the
+    /// account's). A wearable score on the row always wins; an estimate only fills a row for the same day, never a
+    /// neighbour's after travel.
+    static func resolve(todayScore: DailyScore?, status: RecoveryStatus?, accountDay: String, shownDay: String,
+                        flag: Bool) -> Self {
+        if let recovery = todayScore?.recovery { return .wearable(recovery) }
+        guard flag, shownDay == accountDay, let status, status.date == accountDay, status.source == .checkin,
               status.checkin?.superseded != true, let score = status.recoveryScore,
               let confidence = status.confidence else { return .none }
         return .estimated(score, confidence)

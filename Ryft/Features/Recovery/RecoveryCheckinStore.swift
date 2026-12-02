@@ -197,12 +197,15 @@ final class RecoveryCheckinStore {
         }
         guard owns(owner) else { throw CancellationError() }
         rejectedDates.removeAll { $0 == date }
-        guard date == wakeDay else { return }
-        if status?.checkin?.date == date {
+        // Erased means erased here too: a cached status carrying this check-in goes, whatever day it was cached for
+        // (with the flag off no load replaces it).
+        if status?.checkin?.date == date
+            || env.accountDocuments?.document(RecoveryStatus.self, key: Self.statusKey)?.checkin?.date == date {
             status = nil
             statusReadOnDay = nil
             env.accountDocuments?.removeDocument(key: Self.statusKey)
         }
+        guard date == wakeDay else { return }
         // Erasure works while disabled. Refresh the gated status only while it is available.
         guard enabled else { return }
         do {
@@ -455,7 +458,7 @@ final class RecoveryCheckinStore {
             // The body about to leave is on disk next to the draft until RYFT's answer says how it went: a lost
             // response then reads as this phone's own answer on the next replay, not another device's.
             guard stage(sending) else { throw RecoveryWriteError.notStored }
-            let answer = try await send(sending, owner: owner, api: api, finishingSave: true)
+            let answer = try await send(sending, owner: owner, api: api)
             guard owns(owner) else { throw CancellationError() }
             // Reconcile the staged answer once the route reopens. A confirmed match clears it without another PUT.
             guard enabled else { return .waiting }
@@ -552,7 +555,7 @@ final class RecoveryCheckinStore {
         return true
     }
 
-    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI, finishingSave: Bool = false) async throws -> RecoveryCheckin {
+    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI) async throws -> RecoveryCheckin {
         try await SettingsWrite.answer(in: env) {
             guard self.owns(owner), self.enabled else { throw CancellationError() }
             guard self.online else { throw SettingsWrite.NoAnswer() }
@@ -565,7 +568,9 @@ final class RecoveryCheckinStore {
             // And at dispatch, every attempt (a 401 refresh or App Attest retry included): the gate may close while
             // the token is fetched. Stopped there, the request is cancelled and the answer stays queued.
             return try await APIClient.$recoveryRequestAllowed.withValue({
-                self.owns(owner) && (finishingSave || self.enabled) && self.heldBy == nil
+                // The flag too: nothing but reads and DELETE leaves with it off (contract). A save stopped here is
+                // already staged and returns `.waiting`; the outbox sends it once the flag is on again (D6).
+                self.owns(owner) && self.enabled && self.heldBy == nil
             }) {
                 try await api.putRecoveryCheckin(date: entry.date, entry.body)
             }

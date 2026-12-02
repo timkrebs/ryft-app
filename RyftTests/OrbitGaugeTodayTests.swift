@@ -463,14 +463,30 @@ struct RecoveryRingTodayTests {
             fixture.replacingOccurrences(of: "\"superseded\": false", with: "\"superseded\": true").utf8
         ))
         try #require(superseded.superseded)
-        #expect(RecoveryRing.resolve(todayScore: nil, status: medium, accountDay: accountDay, flag: true) == .estimated(77, .medium))
-        #expect(RecoveryRing.resolve(todayScore: nil, status: low, accountDay: accountDay, flag: true) == .estimated(77, .low))
-        #expect(RecoveryRing.resolve(todayScore: wearable, status: medium, accountDay: accountDay, flag: true) == .wearable(93))
-        #expect(RecoveryRing.resolve(todayScore: nil, status: nil, accountDay: accountDay, flag: true) == .none)
-        #expect(RecoveryRing.resolve(todayScore: nil, status: medium, accountDay: accountDay, flag: false) == .none)
-        #expect(RecoveryRing.resolve(todayScore: nil, status: medium, accountDay: "2026-11-27", flag: true) == .none)
-        #expect(RecoveryRing.resolve(todayScore: nil, status: status(.low, checkin: superseded),
-                                     accountDay: accountDay, flag: true) == .none)
+        func ring(_ score: DailyScore?, _ status: RecoveryStatus?, account: String? = nil, shown: String? = nil,
+                  flag: Bool = true) -> RecoveryRing {
+            RecoveryRing.resolve(todayScore: score, status: status, accountDay: account ?? accountDay,
+                                 shownDay: shown ?? accountDay, flag: flag)
+        }
+        #expect(ring(nil, medium) == .estimated(77, .medium))
+        #expect(ring(nil, low) == .estimated(77, .low))
+        #expect(ring(wearable, medium) == .wearable(93))
+        #expect(ring(nil, nil) == .none)
+        #expect(ring(nil, medium, flag: false) == .none)
+        #expect(ring(nil, medium, account: "2026-11-27") == .none)
+        #expect(ring(nil, status(.low, checkin: superseded)) == .none)
+        // Travel: Today's row is the phone's day, the check-in the account's. The row's own wearable score wins, and
+        // an estimate never fills a neighbouring day's row.
+        let phoneDay = "2026-11-27"
+        #expect(ring(DailyScore(day: phoneDay, recovery: 82), medium, shown: phoneDay) == .wearable(82))
+        #expect(ring(nil, medium, shown: phoneDay) == .none)
+    }
+
+    @Test func rowCKeepsScoringYourNightWhileANightIsPending() {
+        let pending = facts(nil, state: .pending)
+        let presentation = TodayPresentation.decide(pending, recovery: .estimated(77, .medium))
+        #expect(presentation == TodayPresentation.decide(pending))
+        #expect(presentation.tiles.estimateConfidence == nil)
     }
 
     @Test func estimatesFollowThePresentationTable() {

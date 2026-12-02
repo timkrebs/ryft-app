@@ -236,7 +236,7 @@ final class TodayViewModel {
     func content(recovery: RecoveryCheckinStore?) -> TodayContent {
         let f = facts
         let ring = recovery.map {
-            RecoveryRing.resolve(todayScore: f.today, status: $0.status, accountDay: $0.ringDay,
+            RecoveryRing.resolve(todayScore: f.today, status: $0.status, accountDay: $0.ringDay, shownDay: f.scores.day,
                                  flag: $0.enabled && $0.availability != .notLive)
         } ?? .none
         let p = TodayPresentation.decide(f.scores, recovery: ring)
@@ -1324,7 +1324,9 @@ struct TodayPresentation: Equatable, Sendable {
         // One story (F3): no recovery percentage beside a counter that says readiness isn't there yet, on any path.
         if case .baselines = p.gauge { p.tiles.withholdsRecovery = true }
         // Only the app supplies a check-in estimate. C switches to the current day when status confirms the check-in path.
-        if case .estimated = recovery, p.row == .pending {
+        // Not while the platform is still scoring a night (`.pending`): that night may be a wearable one, and
+        // "Scoring your night" stays until it says otherwise (D1, no stale estimate).
+        if case .estimated = recovery, p.row == .pending, f.scoringState != .pending {
             p.row = .scored
             p.gauge = .readiness(f.today?.readiness)
             p.tiles = Tiles(source: f.today)

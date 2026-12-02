@@ -263,7 +263,7 @@ struct TodayTiles: View {
     private var recovery: some View {
         TodayTwoUpTile(metric: Theme.recovery, words: recoveryWords, partner: sleepWords, spoken: content.recoverySpoken,
                        hint: String(localized: "Opens Insights"),
-                       identifier: content.recoveryConfidence == nil ? "today.tile.recovery" : "today.tile.recovery.estimated",
+                       identifier: "today.tile.recovery",
                        reduceTransparency: reduceTransparency, action: { open(.insights) }) {
             if content.recoveryConfidence == nil { Sparkline(values: content.hrvWeek) }
         }
@@ -348,7 +348,6 @@ struct TodayTwoUpTile<Series: View>: View {
             TodayTwoUpValue(value: words.value, unit: words.unit)
             if let caption = words.caption {
                 Text(verbatim: caption)
-                    .accessibilityIdentifier(words.detail == nil ? "" : "today.tile.recovery.estimated")
                     .ryftGlowLabelStyle()
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -386,10 +385,7 @@ struct TodayTwoUpBoard<Series: View>: View {
             Spacer(minLength: TodayLayout.tileRowGap)
             TodayTwoUpValueRow {
                 TodayTwoUpValue(value: words.value, unit: words.unit)
-                if let caption = words.caption {
-                    Self.caption(caption)
-                        .accessibilityIdentifier(words.detail == nil ? "" : "today.tile.recovery.estimated")
-                }
+                if let caption = words.caption { Self.caption(caption) }
                 if let partner {
                     TodayTwoUpValue(value: partner.value, unit: partner.unit).partnerOnly()
                     if let caption = partner.caption { Self.caption(caption).partnerOnly() }
