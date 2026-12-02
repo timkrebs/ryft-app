@@ -253,6 +253,11 @@
 - **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
 - **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
 
+## 2026-12-02 · Morning check-in beta
+
+- **Done:** Today shows the check-in estimate in the Recovery arc and tile when wearable recovery is unavailable. Past check-ins can be viewed and deleted with the flag off, and recent answers can be edited with the flag on. New answers use the account’s time zone, and answers stay queued if the flag goes off during a save. Nutrition coaching uses the briefing's display readiness and identifies reported check-in context.
+- **Open:** choosing the second occurrence of a repeated hour on a daylight saving night. Simulator tests and preview rendering need a working CoreSimulator service.
+
 ## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
 
 Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
@@ -266,10 +271,6 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
   (tokens only), English and German.
 - **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
   the Demo UI test with the flag on. Nothing on a device yet.
-- **Open:** the Today ring's estimated fill from `RecoveryStatus.recovery_score`; `CoachingBriefing.recovery` /
-  `readiness_display`; history and delete UI; checking in while the phone's date differs from the account's (refused
-  with the reason since the review round, edits still work); choosing the second of a DST night's repeated hour; a flag
-  switched off mid-save ends that save.
 - **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
   the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
   endpoints keep their instants; a remote off closes what's open. Details: `review.md`.

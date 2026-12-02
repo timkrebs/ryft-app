@@ -123,7 +123,9 @@ final class AppEnvironment {
     static let live: AppEnvironment = {
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
-            demoAPI: MockPlatformAPI(activities: .demoSource()),
+            demoAPI: MockPlatformAPI(activities: .demoSource(), showsCheckinDemo: {
+                FlagStore.shared.isOn(.recoveryCheckin) && FlagStore.shared.newest(.recoveryCheckin)
+            }),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),

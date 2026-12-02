@@ -43,11 +43,13 @@ private struct ReviewRig {
     let env: AppEnvironment
     let store: RecoveryCheckinStore
 
-    init(online: Bool = true) {
+    init(online: Bool = true, accountTimeZone: String? = nil) {
         let date = Date(timeIntervalSince1970: 1_795_737_600)
         clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date)
         env = .test(api: api, clock: clock, flags: [.recoveryCheckin: true], online: online, persistence: disk)
-        store = RecoveryCheckinStore(env: env, apiStatus: apiStatus)
+        store = RecoveryCheckinStore(env: env, apiStatus: apiStatus, accountClock: {
+            AccountClock(accountTimeZone: accountTimeZone)
+        })
     }
 
     func answer(rating: Int = 7, hours: Int = 8) -> RecoveryCheckinPut {
@@ -232,25 +234,9 @@ struct RecoveryReviewRegressionTests {
 
     // MARK: F4 — one wake day and one clock
 
-    /// 10:00 on Nov 29 in Tokyo, the account still on Los Angeles' Nov 28. 0b489ea saved 07:00 as Nov 28 07:00 Tokyo,
-    /// 27 hours before this morning; now a new answer is refused with the reason, and nothing is queued for any day.
-    @Test func travellingNeverSavesANewAnswerOnAnotherNight() async throws {
-        let rig = ReviewRig(online: false)
-        rig.clock.set(try utc("2026-11-29T01:00:00Z"))
-        let model = CheckinSheetModel(store: rig.store, status: status("2026-11-28"), canSkip: true, timeZone: try zone("Asia/Tokyo"))
-        #expect(model.wakeDay == "2026-11-28" && model.otherDayNotice != nil)
-        model.bed = 23 * 60
-        model.wake = 7 * 60
-        model.quality = 7
-        model.freshness = 7
-        #expect(!model.canSave)
-        #expect(await model.save() == false)
-        #expect(rig.store.pendingAnswer(for: "2026-11-28") == nil && rig.store.pendingAnswer(for: "2026-11-29") == nil)
-    }
-
     /// An edit keeps its own instants and clock, so travelling doesn't block it.
     @Test func travellingStillEditsAStoredAnswer() async throws {
-        let rig = ReviewRig()
+        let rig = ReviewRig(accountTimeZone: "America/Los_Angeles")
         rig.clock.set(try utc("2026-11-29T01:00:00Z"))
         let queued = RecoveryCheckinPut(bedtime: try utc("2026-11-28T07:00:00Z"), wakeTime: try utc("2026-11-28T15:00:00Z"),
                                         tzOffsetSec: -8 * 3600, perceivedSleepQuality: 4, perceivedFreshness: 4, soreness: false)
@@ -263,7 +249,7 @@ struct RecoveryReviewRegressionTests {
         let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: false,
                                       timeZone: try zone("Asia/Tokyo"))
         #expect(model.wakeDay == "2026-11-28")
-        #expect(model.otherDayNotice == nil && model.quality == 4)
+        #expect(model.timeZoneName != nil && model.quality == 4)
         model.freshness = 8
         #expect(await model.save())
         let sent = try #require(rig.store.pendingAnswer(for: "2026-11-28"))
@@ -273,14 +259,14 @@ struct RecoveryReviewRegressionTests {
     @Test func theSameDayNeedsNoNotice() throws {
         let rig = ReviewRig()
         let model = CheckinSheetModel(store: rig.store, status: status(rig.store.today), canSkip: true)
-        #expect(model.wakeDay == rig.store.today && model.otherDayNotice == nil)
+        #expect(model.wakeDay == rig.store.today && model.timeZoneName == nil)
     }
 
     // MARK: F5 — DST nights
 
     /// Berlin, 2026-10-25: woke at the second 02:30 (CET). Moving only the bedtime keeps that instant.
     @Test func movingOneHandleKeepsTheOtherEndpointsInstant() async throws {
-        let rig = ReviewRig(online: false)
+        let rig = ReviewRig(online: false, accountTimeZone: "Europe/Berlin")
         rig.clock.set(try utc("2026-10-25T09:00:00Z"))
         let sample = try #require(try Fixture.decode(RecoveryStatus.self, "recovery_status_checkin").checkin)
         let bedtime = try utc("2026-10-24T20:00:00Z") // 22:00 CEST
@@ -307,7 +293,7 @@ struct RecoveryReviewRegressionTests {
 
     /// Berlin, 2026-03-29: 02:30 doesn't exist. Refused, never saved as 03:00.
     @Test func aSkippedTimeIsRefusedNotMoved() throws {
-        let rig = ReviewRig()
+        let rig = ReviewRig(accountTimeZone: "Europe/Berlin")
         rig.clock.set(try utc("2026-03-29T08:00:00Z"))
         let model = CheckinSheetModel(store: rig.store, status: status("2026-03-29"), canSkip: true,
                                       timeZone: try zone("Europe/Berlin"))

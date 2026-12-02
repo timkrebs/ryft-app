@@ -55,7 +55,8 @@ struct NutritionCoachingView: View {
 
     @ViewBuilder private func briefingCards(_ briefing: NutritionBriefing) -> some View {
         if let plan = briefing.plan {
-            NutritionTrainingPlanCard(plan: plan, load: briefing.trainingLoad, readiness: briefing.readiness, reasons: briefing.readinessReasons)
+            NutritionTrainingPlanCard(plan: plan, load: briefing.trainingLoad, readiness: briefing.displayedReadiness,
+                                      reasons: briefing.readinessReasons)
         } else {
             GroupedCard(Text("Daily plan")) {
                 NutritionRouteRow(Text("Set training goal"), icon: "target") {
@@ -314,11 +315,12 @@ struct NutritionTrainingPlanCard: View {
     var body: some View {
         VStack(spacing: GroupedListSpec.groupSpacing) {
             GroupedCard(Text("Daily training plan")) {
-                GroupedRowLabel(NutritionCoachingLabels.readinessTitle(readiness),
-                                detail: NutritionCoachingLabels.readinessDetail(readiness), icon: "heart.text.clipboard")
+                GroupedRowLabel(Text(verbatim: NutritionCoachingLabels.readinessTitle(readiness, reasons: reasons)),
+                                detail: NutritionCoachingLabels.readinessDetail(readiness, reasons: reasons).map { Text(verbatim: $0) },
+                                icon: "heart.text.clipboard")
                     .groupedRowHairline()
                 ForEach(reasons, id: \.self) { reason in
-                    GroupedRow.value(Text("Readiness context"), value: NutritionCoachingLabels.reason(reason))
+                    GroupedRow.value(Text("Readiness context"), value: Text(verbatim: NutritionCoachingLabels.reason(reason)))
                 }
                 GroupedRow.value(Text("Session"), value: Text(verbatim: NutritionCoachingLabels.words(plan.sessionClass)))
                 row(Text("Energy target"), plan.energyTargetKcal, "kcal")
@@ -373,36 +375,70 @@ struct NutritionTrainingPlanCard: View {
 enum NutritionCoachingLabels {
     static func words(_ key: String) -> String { key.replacingOccurrences(of: "_", with: " ").lowercased().capitalized }
 
-    static func readinessTitle(_ key: String) -> Text {
+    private static let belowUsual = "checkin_below_usual"
+    private static let lowRatings = "checkin_low_quality_and_freshness"
+
+    static func readinessTitle(_ key: String, reasons: [String] = []) -> String {
         switch key {
-        case "ACUTE_LIFESTYLE_SUPPRESSION": Text("Evening factors may play a role")
-        case "AUTONOMIC_FATIGUE": Text("Signs of fatigue")
-        case "LEA_GUARDRAIL_ACTIVE": Text("Fueling guardrail active")
-        case "OPTIMAL": Text("Within your usual range")
-        default: Text("More data needed")
+        case "ACUTE_LIFESTYLE_SUPPRESSION" where reasons.contains(belowUsual) || reasons.contains(lowRatings),
+             "LOW_RECOVERY_UNEXPLAINED":
+            String(localized: "Lower recovery", comment: "Coaching readiness title for a lower recovery reading or lower check-in ratings.")
+        case "ACUTE_LIFESTYLE_SUPPRESSION": String(localized: "Evening factors may play a role")
+        case "AUTONOMIC_FATIGUE": String(localized: "Signs of fatigue")
+        case "LEA_GUARDRAIL_ACTIVE": String(localized: "Fueling guardrail active")
+        case "OPTIMAL": String(localized: "Within your usual range")
+        default: String(localized: "More data needed")
         }
     }
 
-    static func readinessDetail(_ key: String) -> Text? {
+    static func readinessDetail(_ key: String, reasons: [String] = []) -> String? {
         switch key {
-        case "ACUTE_LIFESTYLE_SUPPRESSION":
-            Text("HRV fell and became more variable. Yesterday’s log contains evening factors that may help explain the pattern.")
+        case "ACUTE_LIFESTYLE_SUPPRESSION", "LOW_RECOVERY_UNEXPLAINED":
+            if reasons.contains(belowUsual) { return reason(belowUsual) }
+            if reasons.contains(lowRatings) { return reason(lowRatings) }
+            if key == "LOW_RECOVERY_UNEXPLAINED" {
+                return String(localized: "Your recovery was below your usual range.",
+                              comment: "Coaching detail for a lower recovery reading without a check-in drop reason.")
+            }
+            return String(localized:
+                "HRV fell and became more variable. Yesterday’s log contains evening factors that may help explain the pattern.")
         case "AUTONOMIC_FATIGUE":
-            Text("HRV fell and became more variable. Coaching takes this pattern into account when setting today’s fueling targets.")
+            return String(localized:
+                "HRV fell and became more variable. Coaching takes this pattern into account when setting today’s fueling targets.")
         case "LEA_GUARDRAIL_ACTIVE":
-            Text("The intake and training trend triggered the fueling guardrail. Check the energy availability section for the reason.")
-        default: nil
+            return String(localized: "The intake and training trend triggered the fueling guardrail. Check the energy availability section for the reason.")
+        default: return nil
         }
     }
 
-    static func reason(_ key: String) -> Text {
+    static func reason(_ key: String) -> String {
         switch key {
-        case "alcohol_above_035gkg": Text("Alcohol in yesterday’s log")
-        case "caffeine_bed_high": Text("Estimated caffeine at bedtime")
-        case "late_satfat_meal": Text("Late meal high in saturated fat")
-        case "lnrmssd_below_swc": Text("HRV below your recent baseline")
-        case "lnrmssd_cv_rising": Text("HRV has varied more recently")
-        default: Text(verbatim: words(key))
+        case belowUsual:
+            String(localized: "You rated your sleep and freshness lower than usual.",
+                   comment: "Coaching context for a check-in below the user's usual ratings.")
+        case lowRatings:
+            String(localized: "You rated both your sleep and freshness low.",
+                   comment: "Coaching context for a check-in with low ratings for sleep and freshness.")
+        case "soreness_reported":
+            String(localized: "You reported sore muscles.", comment: "Coaching context from the morning check-in.")
+        case "journal_alcohol":
+            String(localized: "You logged alcohol yesterday.", comment: "Coaching context from yesterday's journal.")
+        case "journal_late_caffeine":
+            String(localized: "You logged caffeine late in the day.", comment: "Coaching context from yesterday's journal.")
+        case "journal_late_meal":
+            String(localized: "You logged a late meal.", comment: "Coaching context from yesterday's journal.")
+        case "journal_sick":
+            String(localized: "You noted feeling sick.", comment: "Coaching context from yesterday's journal.")
+        case "journal_travel":
+            String(localized: "You noted travelling.", comment: "Coaching context from yesterday's journal.")
+        case "journal_work_stress":
+            String(localized: "You noted stress at work.", comment: "Coaching context from yesterday's journal.")
+        case "alcohol_above_035gkg": String(localized: "Alcohol in yesterday’s log")
+        case "caffeine_bed_high": String(localized: "Estimated caffeine at bedtime")
+        case "late_satfat_meal": String(localized: "Late meal high in saturated fat")
+        case "lnrmssd_below_swc": String(localized: "HRV below your recent baseline")
+        case "lnrmssd_cv_rising": String(localized: "HRV has varied more recently")
+        default: words(key)
         }
     }
 

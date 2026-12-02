@@ -55,7 +55,10 @@ final class RecoveryCheckinStore {
     static let pendingKey = "recovery.pending"
     private static let skippedKey = "recovery.skipped"
 
+    private static let historyKey = "recovery.hasHistory"
+
     private let env: AppEnvironment
+    private let accountClock: () -> AccountClock
     private let apiStatus: APIStatus
     private var generation = 0
     private var restored = false
@@ -63,6 +66,7 @@ final class RecoveryCheckinStore {
     /// A load asked for while one ran (a gate opening, a reconnect): the running pass may have passed the queue by.
     @ObservationIgnored private var loadAgain = false
     private var writes = 0
+    private var knowsHistory = false
     private var skippedDate: String?
     private var statusReadOnDay: String?
     private(set) var status: RecoveryStatus?
@@ -73,13 +77,18 @@ final class RecoveryCheckinStore {
     private(set) var isSending = false
     var isPresentingSheet = false
 
-    init(env: AppEnvironment, apiStatus: APIStatus? = nil) {
+    init(env: AppEnvironment, apiStatus: APIStatus? = nil, accountClock: @escaping () -> AccountClock = {
+        AccountClock(accountTimeZone: nil)
+    }) {
         self.env = env
+        self.accountClock = accountClock
         self.apiStatus = apiStatus ?? .shared
     }
 
     convenience init(state: AppState, apiStatus: APIStatus) {
-        self.init(env: state.env, apiStatus: apiStatus)
+        self.init(env: state.env, apiStatus: apiStatus, accountClock: { [weak state] in
+            AccountClock(accountTimeZone: state?.user?.tz)
+        })
         state.forgetsAccountState { [weak self] in self?.accountChanged() }
     }
 
@@ -87,7 +96,9 @@ final class RecoveryCheckinStore {
     func owns(_ owner: Owner) -> Bool { owner == self.owner }
 
     var now: Date { env.clock.now() }
-    var today: String { DayFormat.string(from: now) }
+    var timeZone: TimeZone { accountClock().timeZone }
+    var today: String { accountClock().day(at: now) }
+    var ringDay: String { wakeDay }
     private var online: Bool { env.isDemo || env.connectivity.isOnline }
 
     var enabled: Bool { env.recoveryCheckinEnabled }
@@ -114,8 +125,105 @@ final class RecoveryCheckinStore {
         return heldBy
     }
 
-    /// A fresh status names the account's wake day. Restored status is usable only on the device's current day.
+    /// A fresh status names the account's wake day. Restored status is usable on the account clock's current day.
     private var wakeDay: String { online && statusReadOnDay == today ? status?.date ?? today : today }
+
+    var offersHistory: Bool {
+        guard env.isDemo || env.auth.isSignedIn else { return false }
+        let disk = env.accountDocuments
+        return enabled || knowsHistory || status?.checkin != nil || !pending.isEmpty
+            || disk?.document(Bool.self, key: Self.historyKey) == true
+            || disk?.document(RecoveryStatus.self, key: Self.statusKey)?.checkin != nil
+            || disk?.document([Pending].self, key: Self.pendingKey)?.isEmpty == false
+    }
+
+    func canEdit(_ checkin: RecoveryCheckin) -> Bool {
+        enabled && availability != .notLive && !checkin.superseded
+            && checkin.date <= wakeDay && checkin.date >= firstEditableDay(from: wakeDay)
+            && (checkin.date != wakeDay || offersSheet)
+    }
+
+    private func firstEditableDay(from day: String) -> String {
+        // Shift the wake date as a calendar day, including across daylight saving changes.
+        let clock = accountClock()
+        guard let noon = SleepDialMath.compose(wakeDay: day, bed: 720, wake: 720, timeZone: clock.timeZone)?.wakeTime
+        else { return day }
+        return clock.day(at: noon, shifting: -14)
+    }
+
+    func history() async throws -> [RecoveryCheckin] {
+        let owner = self.owner
+        guard env.isDemo || env.auth.isSignedIn else { throw CancellationError() }
+        guard online else { throw URLError(.notConnectedToInternet) }
+        let clock = accountClock()
+        let now = now
+        let answers = try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) }) {
+            try await env.api.recoveryCheckins(from: clock.day(at: now, shifting: -29), to: clock.day(at: now))
+        }
+        guard owns(owner) else { throw CancellationError() }
+        if !answers.isEmpty { rememberHistory() }
+        return answers.sorted { $0.date > $1.date }
+    }
+
+    func delete(date: String) async throws {
+        let owner = self.owner
+        guard env.isDemo || env.auth.isSignedIn else { throw CancellationError() }
+        guard online, !isSending else { throw SettingsWrite.NoAnswer() }
+        restore()
+        isSending = true
+        writes += 1
+        defer { if owns(owner) { isSending = false; writes += 1 } }
+
+        let previous = pending.first { $0.date == date }
+        if previous != nil {
+            pending.removeAll { $0.date == date }
+            guard persistPending() else {
+                unstage(date, restoring: previous)
+                throw RecoveryWriteError.notStored
+            }
+        }
+        let api = env.api
+        do {
+            try await SettingsWrite.answer(in: env) {
+                guard self.owns(owner), self.online else { throw CancellationError() }
+                try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) }) {
+                    try await api.deleteRecoveryCheckin(date: date)
+                }
+            }
+        } catch {
+            guard owns(owner) else { throw CancellationError() }
+            if previous != nil { unstage(date, restoring: previous) }
+            throw error
+        }
+        guard owns(owner) else { throw CancellationError() }
+        rejectedDates.removeAll { $0 == date }
+        guard date == wakeDay else { return }
+        if status?.checkin?.date == date {
+            status = nil
+            statusReadOnDay = nil
+            env.accountDocuments?.removeDocument(key: Self.statusKey)
+        }
+        // Erasure works while disabled. Refresh the gated status only while it is available.
+        guard enabled else { return }
+        do {
+            let fresh = try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) && self.enabled }) {
+                try await api.recoveryStatus()
+            }
+            guard owns(owner), enabled else { return }
+            availability = .live
+            cache(fresh)
+        } catch where error.isEndpointMissing {
+            if owns(owner), enabled { availability = .notLive }
+        } catch {
+            // The erasure succeeded. A later load can refresh the status.
+        }
+    }
+
+    private func rememberHistory() {
+        guard !knowsHistory else { return }
+        knowsHistory = true
+        env.accountDocuments?.saveDocument(true, key: Self.historyKey, at: now)
+    }
 
     var offersSheet: Bool {
         enabled && availability != .notLive && (status?.date != wakeDay
@@ -181,6 +289,7 @@ final class RecoveryCheckinStore {
         isPresentingSheet = false
         status = nil
         statusReadOnDay = nil
+        knowsHistory = false
         availability = .unknown
         pending = []
         skippedDate = nil
@@ -296,34 +405,40 @@ final class RecoveryCheckinStore {
         // goes only while RYFT has one of them (`reconcile`).
         let entry = Pending(date: date, body: body, basis: origin.revision,
                             dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])))
-        let hold = await currentHold()
-        guard owns(owner), enabled, !isSending else { throw CancellationError() }
         if interactive, sheetStatus?.date != date { throw RecoveryWriteError.dayChanged }
-        if let held = hold {
-            try keep(entry, replacing: previous)
-            return held == .gate(.consentRequired) ? .consentRequired : .waiting
+
+        isSending = true
+        writes += 1
+        defer { if owns(owner) { isSending = false; writes += 1 } }
+        // Save is durable before revalidation or reconcile can observe a flag change.
+        guard stage(entry) else {
+            unstage(date, restoring: previous)
+            throw RecoveryWriteError.notStored
+        }
+        let hold = await currentHold()
+        guard owns(owner) else { throw CancellationError() }
+        guard enabled else { return .waiting }
+        if interactive, sheetStatus?.date != date {
+            unstage(date, restoring: previous)
+            throw RecoveryWriteError.dayChanged
+        }
+        if let hold {
+            env.analytics.track(.recoveryCheckin(.saved))
+            return hold == .gate(.consentRequired) ? .consentRequired : .waiting
         }
         guard online else {
-            try keep(entry, replacing: previous)
+            env.analytics.track(.recoveryCheckin(.saved))
             return .waiting
         }
 
         let api = env.api
-        isSending = true
-        writes += 1
-        defer { if owns(owner) { isSending = false; writes += 1 } }
-        // On disk before the first byte leaves: an app quit mid-request keeps the answer, sent again on the next load.
-        // It leaves the outbox only with RYFT's answer or a rejection the draft shows.
-        // No commit, no PUT: a request whose answer the outbox can't hold would leave the queue and the server
-        // disagreeing after a quit. Memory goes back to what the disk has, and the draft stays open with the error.
-        if !env.isDemo, !stage(entry) {
-            unstage(entry.date, restoring: previous)
-            throw RecoveryWriteError.notStored
-        }
         do {
             var sending = entry
             if checks {
-                switch try await reconcile(entry, owner: owner, api: api) {
+                let replay = try await reconcile(entry, owner: owner, api: api)
+                guard owns(owner) else { throw CancellationError() }
+                guard enabled else { return .waiting }
+                switch replay {
                 case .landed(let answer):
                     guard owns(owner) else { throw CancellationError() }
                     accept(answer, for: date)
@@ -334,28 +449,30 @@ final class RecoveryCheckinStore {
                 case .send(let revision):
                     sending = Self.confirmed(entry, revision: revision)
                 }
-                guard owns(owner), enabled else { throw CancellationError() }
             } else {
                 sending.dispatched = Self.unconfirmed((entry.dispatched ?? []) + [body])
             }
             // The body about to leave is on disk next to the draft until RYFT's answer says how it went: a lost
             // response then reads as this phone's own answer on the next replay, not another device's.
-            if !env.isDemo, !stage(sending) { throw RecoveryWriteError.notStored }
-            let answer = try await send(sending, owner: owner, api: api)
+            guard stage(sending) else { throw RecoveryWriteError.notStored }
+            let answer = try await send(sending, owner: owner, api: api, finishingSave: true)
             guard owns(owner) else { throw CancellationError() }
+            // Reconcile the staged answer once the route reopens. A confirmed match clears it without another PUT.
+            guard enabled else { return .waiting }
             accept(answer, for: date)
-            if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
+            env.analytics.track(.recoveryCheckin(.saved))
             return .saved
         } catch {
             guard owns(owner) else { throw CancellationError() }
+            guard enabled else { return .waiting }
             if error is Superseded || error is RecoveryWriteError {
                 // Nothing went over RYFT's answer: the outbox has what it had, the draft stays open with the notice.
-                if !env.isDemo { unstage(entry.date, restoring: previous) }
+                unstage(entry.date, restoring: previous)
                 throw error is Superseded ? RecoveryWriteError.newerElsewhere : error
             }
             if error.isCancellation {
                 // Stopped at dispatch by a gate that closed meanwhile: nothing left, and the staged answer waits.
-                guard enabled, !env.isDemo, let held = heldBy else { throw CancellationError() }
+                guard let held = heldBy else { throw CancellationError() }
                 if enabled { env.analytics.track(.recoveryCheckin(.saved)) }
                 return held == .gate(.consentRequired) ? .consentRequired : .waiting
             }
@@ -374,7 +491,7 @@ final class RecoveryCheckinStore {
                 return .waiting
             }
             // A rejection the draft shows: the draft keeps the answer, the outbox what it had before.
-            if !env.isDemo { unstage(entry.date, restoring: previous) }
+            unstage(entry.date, restoring: previous)
             if (error as? APIError)?.isFieldError == true {
                 let fallback = String(localized: "Check the times and try again.",
                                       comment: "Morning check-in: the server rejected the values without field details.")
@@ -394,7 +511,9 @@ final class RecoveryCheckinStore {
         for entry in pending.sorted(by: { $0.date < $1.date }) {
             guard owns(owner), enabled, online, heldBy == nil, !Task.isCancelled else { return false }
             do {
-                switch try await reconcile(entry, owner: owner, api: api) {
+                let replay = try await reconcile(entry, owner: owner, api: api)
+                guard owns(owner), enabled else { return false }
+                switch replay {
                 case .landed(let answer):
                     accept(answer, for: entry.date)
                     continue
@@ -433,7 +552,7 @@ final class RecoveryCheckinStore {
         return true
     }
 
-    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI) async throws -> RecoveryCheckin {
+    private func send(_ entry: Pending, owner: Owner, api: PlatformAPI, finishingSave: Bool = false) async throws -> RecoveryCheckin {
         try await SettingsWrite.answer(in: env) {
             guard self.owns(owner), self.enabled else { throw CancellationError() }
             guard self.online else { throw SettingsWrite.NoAnswer() }
@@ -446,7 +565,7 @@ final class RecoveryCheckinStore {
             // And at dispatch, every attempt (a 401 refresh or App Attest retry included): the gate may close while
             // the token is fetched. Stopped there, the request is cancelled and the answer stays queued.
             return try await APIClient.$recoveryRequestAllowed.withValue({
-                self.owns(owner) && self.enabled && self.heldBy == nil
+                self.owns(owner) && (finishingSave || self.enabled) && self.heldBy == nil
             }) {
                 try await api.putRecoveryCheckin(date: entry.date, entry.body)
             }
@@ -470,6 +589,7 @@ final class RecoveryCheckinStore {
             return entry.basis == nil ? .send(nil) : .superseded
         }
         if Self.matches(server, entry.body) { return .landed(server) }
+        guard !server.superseded else { return .superseded }
         // A body this phone sent whose response never came: RYFT's copy of it is the basis now.
         if entry.dispatched?.contains(where: { Self.matches(server, $0) }) == true { return .send(server.updatedAt) }
         // `basis` went through the outbox's encoder: a second's rounding is the same answer, not a newer one.
@@ -498,16 +618,6 @@ final class RecoveryCheckinStore {
         if let status = (error as? APIError)?.status, (500...599).contains(status) { return true }
         let kind = FailureKind.of(error)
         return kind == .transient || kind == .signedOut || error is SettingsWrite.NoAnswer
-    }
-
-    /// Into the outbox, committed: a store that refuses the commit (a full disk) throws, so the draft stays open
-    /// instead of saying "saved on your iPhone" about an answer a quit would lose.
-    private func keep(_ entry: Pending, replacing previous: Pending?, tracks: Bool = true) throws {
-        guard stage(entry) else {
-            unstage(entry.date, restoring: previous)
-            throw RecoveryWriteError.notStored
-        }
-        if tracks, enabled { env.analytics.track(.recoveryCheckin(.saved)) }
     }
 
     /// `entry` replaces its day's answer in the outbox; true once that is on disk (demo data: in memory, by design).
@@ -546,8 +656,7 @@ final class RecoveryCheckinStore {
     /// with a notice each. Never on this phone's date alone: after a flight it can be a day off the account's, and an
     /// answer the server would still take stays (a `422` on replay remains the definitive rejection).
     private func discardExpired(accountDay: String) {
-        guard let day = DayFormat.date(from: accountDay) else { return }
-        let firstDay = DayFormat.string(from: DayFormat.shift(day, days: -14))
+        let firstDay = firstEditableDay(from: accountDay)
         let expired = pending.filter { $0.date < firstDay }.map(\.date).sorted()
         guard !expired.isEmpty else { return }
         pending.removeAll { $0.date < firstDay }
@@ -557,6 +666,7 @@ final class RecoveryCheckinStore {
 
     private func accept(_ answer: RecoveryCheckin, for date: String) {
         removePending(date: date)
+        rememberHistory()
         guard answer.date == wakeDay, status?.source != .wearable || status?.date != wakeDay else { return }
         availability = .live
         let previous = status?.date == date ? status : nil
@@ -568,6 +678,7 @@ final class RecoveryCheckinStore {
 
     private func cache(_ status: RecoveryStatus) {
         self.status = status
+        if status.checkin != nil { rememberHistory() }
         statusReadOnDay = today
         env.accountDocuments?.saveDocument(status, key: Self.statusKey, at: now)
     }
@@ -605,5 +716,12 @@ struct RecoveryWriteError: LocalizedError {
             return Self(message: message, details: error.diagnosticDetails)
         }
         return Self(message: fallback, details: error.diagnosticDetails)
+    }
+}
+
+extension RecoveryWriteError {
+    static var couldNotDeleteCheckin: Self {
+        Self(message: String(localized: "Couldn’t delete the check-in. Try again when you’re online.",
+                             comment: "An attempt to erase a morning check-in failed."), details: nil)
     }
 }

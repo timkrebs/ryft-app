@@ -30,5 +30,27 @@ final class RecoveryCheckinUITests: XCTestCase {
         let done = app.staticTexts["checkin.done"]
         XCTAssertTrue(done.waitForExistence(timeout: 8))
         XCTAssertEqual(done.label, "Checked in")
+
+        let estimated = app.buttons["today.tile.recovery.estimated"]
+        XCTAssertTrue(estimated.waitForExistence(timeout: 8))
+        XCTAssertTrue((estimated.value as? String)?.contains("estimated from your check-in") == true)
+
+        let history = app.buttons["checkin.history.open"]
+        app.reveal(history)
+        history.tap()
+        let date = dayString(daysBack: 0)
+        let row = app.descendants(matching: .any)["checkin.history.\(date)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.swipeLeft()
+        let delete = app.buttons["checkin.history.delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        let identifiedConfirm = alert.buttons["checkin.delete.confirm"]
+        let confirm = identifiedConfirm.exists ? identifiedConfirm : alert.buttons["Delete"]
+        confirm.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["No past check-ins"].exists)
     }
 }

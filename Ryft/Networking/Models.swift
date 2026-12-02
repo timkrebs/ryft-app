@@ -3907,6 +3907,9 @@ struct NutritionBriefing: Decodable, Sendable {
     let localDate: String
     let plan: NutritionCoachingPlan?
     let readiness: String
+    let readinessDisplay: String?
+    let recovery: RecoveryStatus?
+    var displayedReadiness: String { readinessDisplay ?? readiness }
     let readinessReasons: [String]
     let trainingLoad: NutritionTrainingLoad
     let n2r: NutritionRecoveryScore?
@@ -3915,7 +3918,7 @@ struct NutritionBriefing: Decodable, Sendable {
     let cards: [NutritionGuidanceCard]
 
     private enum CodingKeys: String, CodingKey {
-        case localDate, plan, readiness, readinessReasons, trainingLoad, n2r, morningBiometrics, cards
+        case localDate, plan, readiness, readinessDisplay, recovery, readinessReasons, trainingLoad, n2r, morningBiometrics, cards
         case yesterdayN2r = "yesterdayN2R"
     }
 }

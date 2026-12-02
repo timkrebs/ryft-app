@@ -7362,6 +7362,17 @@
         }
       }
     },
+    "Couldn’t delete the check-in. Try again when you’re online." : {
+      "comment" : "An attempt to erase a morning check-in failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Check-in konnte nicht gelöscht werden. Versuch es noch einmal, wenn du online bist."
+          }
+        }
+      }
+    },
     "Couldn't load My Day." : {
       "comment" : "My Day: nothing cached and the read failed.",
       "localizations" : {
@@ -7380,6 +7391,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dieser Tag konnte nicht geladen werden."
+          }
+        }
+      }
+    },
+    "Couldn’t load your check-ins. Try again when you’re online." : {
+      "comment" : "The morning check-in history failed to load.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Check-ins konnten nicht geladen werden. Versuch es noch einmal, wenn du online bist."
           }
         }
       }
@@ -7810,6 +7832,17 @@
         }
       }
     },
+    "Delete check-in" : {
+      "comment" : "Action to delete a saved morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in löschen"
+          }
+        }
+      }
+    },
     "Delete from this iPhone" : {
       "comment" : "Welcome: delete the unsent activities and nights without logging in.",
       "localizations" : {
@@ -7859,6 +7892,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Aktivität löschen?"
+          }
+        }
+      }
+    },
+    "Delete this check-in?" : {
+      "comment" : "Confirmation before erasing a morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Check-in löschen?"
           }
         }
       }
@@ -8825,6 +8869,17 @@
         }
       }
     },
+    "Estimated" : {
+      "comment" : "Marker beside a recovery score estimated from a morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt"
+          }
+        }
+      }
+    },
     "Estimated 10RM" : {
       "comment" : "VoiceOver: what the set table's column shows in a workout.",
       "localizations" : {
@@ -9591,6 +9646,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ab dem Zeitpunkt der Verbindung"
+          }
+        }
+      }
+    },
+    "From your check-in" : {
+      "comment" : "Source of a low-confidence recovery estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Check-in"
+          }
+        }
+      }
+    },
+    "From your check-in and daytime heart rate" : {
+      "comment" : "Source of a medium-confidence recovery estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus deinem Check-in und deiner Herzfrequenz tagsüber"
           }
         }
       }
@@ -11944,6 +12021,17 @@
         }
       }
     },
+    "Lower recovery" : {
+      "comment" : "Coaching readiness title for a lower recovery reading or lower check-in ratings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niedrigere Erholung"
+          }
+        }
+      }
+    },
     "Lunch" : {
       "localizations" : {
         "de" : {
@@ -12659,6 +12747,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine ältere Nacht verfügbar"
+          }
+        }
+      }
+    },
+    "No past check-ins" : {
+      "comment" : "Empty state for morning check-in history.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine früheren Check-ins"
           }
         }
       }
@@ -13523,6 +13622,17 @@
         }
       }
     },
+    "Past check-ins" : {
+      "comment" : "Title and entry point for morning check-in history.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühere Check-ins"
+          }
+        }
+      }
+    },
     "Peak rise" : {
       "localizations" : {
         "de" : {
@@ -14127,6 +14237,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "In Erholung"
+          }
+        }
+      }
+    },
+    "Recovery %lld percent, estimated from your check-in" : {
+      "comment" : "VoiceOver value of a low-confidence recovery estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung %lld Prozent, geschätzt anhand deines Check-ins"
+          }
+        }
+      }
+    },
+    "Recovery %lld percent, estimated from your check-in and daytime heart rate" : {
+      "comment" : "VoiceOver value of a medium-confidence recovery estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung %lld Prozent, geschätzt anhand deines Check-ins und deiner Herzfrequenz tagsüber"
           }
         }
       }
@@ -22446,6 +22578,17 @@
         }
       }
     },
+    "Times in %@" : {
+      "comment" : "The time zone used by the morning check-in's bedtime and wake time dial.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiten in %@"
+          }
+        }
+      }
+    },
     "Tired" : {
       "comment" : "Morning check-in freshness 3–4.",
       "localizations" : {
@@ -24480,6 +24623,39 @@
         }
       }
     },
+    "You logged a late meal." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast eine späte Mahlzeit eingetragen."
+          }
+        }
+      }
+    },
+    "You logged alcohol yesterday." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast gestern Alkohol eingetragen."
+          }
+        }
+      }
+    },
+    "You logged caffeine late in the day." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast spät am Tag Koffein eingetragen."
+          }
+        }
+      }
+    },
     "You must be at least 16 to use RYFT." : {
       "comment" : "Consent screen: the minimum age (Art. 8 GDPR, Germany).",
       "localizations" : {
@@ -24487,6 +24663,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du musst mindestens 16 Jahre alt sein, um RYFT zu nutzen."
+          }
+        }
+      }
+    },
+    "You noted feeling sick." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast angegeben, dass du dich krank gefühlt hast."
+          }
+        }
+      }
+    },
+    "You noted stress at work." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast Stress bei der Arbeit angegeben."
+          }
+        }
+      }
+    },
+    "You noted travelling." : {
+      "comment" : "Coaching context from yesterday's journal.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast angegeben, dass du unterwegs warst."
+          }
+        }
+      }
+    },
+    "You rated both your sleep and freshness low." : {
+      "comment" : "Coaching context for a check-in with low ratings for sleep and freshness.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast deinen Schlaf und deine Frische niedrig bewertet."
+          }
+        }
+      }
+    },
+    "You rated your sleep and freshness lower than usual." : {
+      "comment" : "Coaching context for a check-in below the user's usual ratings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast deinen Schlaf und deine Frische niedriger bewertet als sonst."
+          }
+        }
+      }
+    },
+    "You reported sore muscles." : {
+      "comment" : "Coaching context from the morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast Muskelkater angegeben."
           }
         }
       }
@@ -25018,17 +25260,6 @@
         }
       }
     },
-    "Your iPhone's date (%@) isn't your account's, so RYFT can't tell which night this is. Try again once they match." : {
-      "comment" : "Morning check-in while travelling: the phone's date differs from the account's, so a new check-in can't be saved. The date is the phone's.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein iPhone zeigt ein anderes Datum (%@) als dein Konto, daher weiß RYFT nicht, welche Nacht das ist. Versuch es noch einmal, sobald beide übereinstimmen."
-          }
-        }
-      }
-    },
     "Your last 7 days against your weekly average of the last 28. The optimal band is a training guide." : {
       "comment" : "Explains the training-load comparison and what the band represents.",
       "localizations" : {
@@ -25168,6 +25399,17 @@
         }
       }
     },
+    "Your recovery was below your usual range." : {
+      "comment" : "Coaching detail for a lower recovery reading without a check-in drop reason.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung lag unter deinem üblichen Bereich."
+          }
+        }
+      }
+    },
     "Your scores for that night are recalculated." : {
       "comment" : "Delete a night the user added: what happens.",
       "localizations" : {
@@ -25269,6 +25511,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Uhr hat für diesen Tag keine Herzfrequenzzonen aufgezeichnet."
+          }
+        }
+      }
+    },
+    "Your watch’s night was used" : {
+      "comment" : "History note when wearable data superseded a morning check-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachtaufzeichnung deiner Uhr wurde verwendet"
           }
         }
       }

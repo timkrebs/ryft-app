@@ -38,7 +38,7 @@ enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
     // Since P1: the rows that open a page, Rate RYFT, Account's Log out and Your data's Export. `devices` is the top
     // "Devices and sync" row and `reportProblem` the "Help and feedback" row: the pre-P1 rows, their identifiers kept.
     case bodyAndBaselines, account, display, training, privacyAndData, whatsNew, rateApp, logOutRow
-    case export
+    case export, checkinHistory
 
     var id: String { rawValue }
 
@@ -78,6 +78,7 @@ struct ProfileRowFacts: Equatable, Sendable {
     /// The account has an email to show on its own page.
     var showsEmail = false
     var canExport = true
+    var showsCheckinHistory = false
     /// Nutrition (diary or full) is available for the account: Privacy gets its Nutrition privacy row.
     var nutritionAvailable = false
     var servesBodyFields = false
@@ -166,7 +167,8 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
                 .init(.consent, consentRows(f)),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
                 .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo && f.nutritionAvailable ? [.nutritionPrivacy] : []),
-                .init(.yourData, (f.canExport ? [.export] : []) + (f.isSignedIn ? [.deleteAccount] : [])),
+                .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
+                    + (f.isSignedIn ? [.deleteAccount] : [])),
             ].filter { !$0.rows.isEmpty }
         case .whatsNew:
             return [.init(.version, [.version])]

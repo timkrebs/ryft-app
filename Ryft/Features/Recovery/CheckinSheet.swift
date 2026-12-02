@@ -3,6 +3,7 @@ import SwiftUI
 struct CheckinSheet: View {
     @Bindable var model: CheckinSheetModel
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmsDelete = false
 
     var body: some View {
         SheetFrame(Text("Morning check-in", comment: "Title of the morning check-in sheet."), closeLabel: Text("Cancel")) {
@@ -22,8 +23,6 @@ struct CheckinSheet: View {
             } else if let error = model.error {
                 InlineMessage(message: error.message, systemImage: "exclamationmark.circle", details: error.details,
                               identifier: "checkin.error")
-            } else if let notice = model.otherDayNotice {
-                InlineMessage(message: notice, systemImage: "globe", identifier: "checkin.otherDay")
             } else if let validation = model.validation {
                 InlineMessage(message: validation.message, systemImage: "clock", identifier: "checkin.validation", announces: false)
             }
@@ -31,6 +30,11 @@ struct CheckinSheet: View {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
                 SleepDial(bed: $model.bed, wake: $model.wake, duration: model.duration)
                     .frame(maxWidth: .infinity)
+                if let zone = model.timeZoneName {
+                    Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial.")
+                        .font(.ryft(.callout))
+                        .foregroundStyle(Theme.textSecondary)
+                }
                 rating(Text("How well did you sleep?", comment: "Morning check-in sleep quality question."),
                        value: $model.quality, word: CheckinSheetModel.qualityWord, identifier: "checkin.quality")
                 rating(Text("How recovered do you feel?", comment: "Morning check-in freshness question."),
@@ -55,11 +59,27 @@ struct CheckinSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("checkin.skip")
+                if model.canDelete {
+                    Button(role: .destructive) { confirmsDelete = true } label: {
+                        Text("Delete check-in", comment: "Action to delete a saved morning check-in.")
+                            .frame(minHeight: Theme.Metrics.minHitTarget)
+                    }
+                    .accessibilityIdentifier("checkin.edit.delete")
+                }
             }
-            .disabled(model.saving || model.consentNotice != nil)
+            .disabled(model.isWorking || model.consentNotice != nil)
         }
-        .closeDisabled(model.saving)
-        .interactiveDismissDisabled(model.saving)
+        .closeDisabled(model.isWorking)
+        .interactiveDismissDisabled(model.isWorking)
+        .alert(Text("Delete this check-in?", comment: "Confirmation before erasing a morning check-in."), isPresented: $confirmsDelete) {
+            Button(role: .destructive) {
+                Task { if await model.delete() { dismiss() } }
+            } label: {
+                Text("Delete")
+            }
+            .accessibilityIdentifier("checkin.delete.confirm")
+            Button("Cancel", role: .cancel) {}
+        }
         .presentationDetents([.large])
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("checkin.sheet")

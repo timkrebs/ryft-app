@@ -2,6 +2,8 @@ import SwiftUI
 
 struct CheckinCard: View {
     let state: RecoveryCheckinStore.CardState
+    var showHistory: (() -> Void)?
+    var accountTimeZone = TimeZone.autoupdatingCurrent
     let open: () -> Void
 
     @Environment(\.locale) private var locale
@@ -28,6 +30,15 @@ struct CheckinCard: View {
                     detail(Text("Saved on this iPhone. It will be sent once you've agreed to the privacy policy.",
                                 comment: "Today's morning check-in is waiting for the health data consent."))
                 }
+                if let showHistory, state != .waiting, state != .waitingForConsent {
+                    Button(action: showHistory) {
+                        CheckinHistoryView.title
+                            .font(.ryft(.button))
+                            .frame(minHeight: Theme.Metrics.minHitTarget)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("checkin.history.open")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -41,7 +52,7 @@ struct CheckinCard: View {
     }
 
     private func summary(_ checkin: RecoveryCheckin) -> some View {
-        let offset = SleepDialMath.clock(ofCheckinOffset: checkin.tzOffsetSec, wakeTime: checkin.wakeTime, current: .current)
+        let offset = SleepDialMath.clock(ofCheckinOffset: checkin.tzOffsetSec, wakeTime: checkin.wakeTime, current: accountTimeZone)
         let bed = clock(checkin.bedtime, offset: offset)
         let wake = clock(checkin.wakeTime, offset: offset)
         return VStack(alignment: .leading, spacing: Theme.Metrics.hairline) {

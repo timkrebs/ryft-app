@@ -10,10 +10,13 @@ final class CheckinSheetModel: Identifiable {
     /// The `{date}` the answer is saved for: the account's wake day (the status's), the one day the store, the card and
     /// the outbox know.
     let wakeDay: String
-    /// A new answer while this iPhone's date isn't that day (travel): its times on this clock would name another night
-    /// (07:00 on the account's Nov 28, read in Tokyo, is 27 hours before a Nov 29 morning there). Saving is refused with
-    /// this sentence, never moved to another date; the draft stays open.
-    let otherDayNotice: String?
+    private let explicitCheckin: RecoveryCheckin?
+    let canDelete: Bool
+    var timeZoneName: String? {
+        guard timeZone.identifier != phoneTimeZone.identifier else { return nil }
+        return timeZone.localizedName(for: .generic, locale: .current) ?? timeZone.identifier
+    }
+    private let phoneTimeZone: TimeZone
     let canSkip: Bool
     private let timeZone: TimeZone
     /// What the sheet edits: the queued answer for the day (newer than RYFT's copy), else the stored check-in.
@@ -35,15 +38,28 @@ final class CheckinSheetModel: Identifiable {
     var freshness: Int?
     var soreness: Bool
     private(set) var saving = false
+    private(set) var deleting = false
+    var isWorking: Bool { saving || deleting }
     private(set) var error: RecoveryWriteError?
     private(set) var consentNotice: String?
 
-    init(store: RecoveryCheckinStore, status: RecoveryStatus, canSkip: Bool, timeZone: TimeZone = .current) {
+    convenience init(store: RecoveryCheckinStore, checkin: RecoveryCheckin) {
+        let status = RecoveryStatus(date: checkin.date, source: .checkin, confidence: checkin.confidence,
+                                    recoveryScore: checkin.recoveryScore, needsCheckin: false, checkin: checkin,
+                                    suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+        self.init(store: store, status: status, canSkip: false, explicitCheckin: checkin)
+    }
+
+    init(store: RecoveryCheckinStore, status: RecoveryStatus, canSkip: Bool,
+         timeZone phoneTimeZone: TimeZone = .autoupdatingCurrent, explicitCheckin: RecoveryCheckin? = nil) {
         self.store = store
         owner = store.owner
         self.canSkip = canSkip
+        self.explicitCheckin = explicitCheckin
+        self.phoneTimeZone = phoneTimeZone
+        canDelete = status.checkin != nil
         let now = store.now
-        let phoneDay = SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now))
+        let accountZone = store.timeZone
         // An answer still queued for the day is newer than RYFT's copy: the sheet edits that one, so changing one field
         // never sends the server's older times or ratings with it.
         wakeDay = status.date
@@ -56,18 +72,12 @@ final class CheckinSheetModel: Identifiable {
         let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
             ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
         original = stored
-        // An edit keeps its own instants and clock; only a new answer needs this clock to be on the day.
-        otherDayNotice = stored != nil || phoneDay == status.date ? nil : DayFormat.date(from: phoneDay).map {
-            String(localized: "Your iPhone's date (\(Fmt.date($0))) isn't your account's, so RYFT can't tell which night this is. Try again once they match.",
-                   comment: "Morning check-in while travelling: the phone's date differs from the account's, so a new check-in can't be saved. The date is the phone's.")
-        }
-        // An edit is shown, composed and sent on the answer's own clock (`SleepDialMath.clock`): editing in another
-        // time zone never moves the times to this one's.
+        // A stored answer keeps its own clock and any endpoint the user leaves alone.
         let offset = queued?.tzOffsetSec ?? checkin?.tzOffsetSec
         if let offset, let stored {
-            self.timeZone = SleepDialMath.clock(ofCheckinOffset: offset, wakeTime: stored.wakeTime, current: timeZone)
+            self.timeZone = SleepDialMath.clock(ofCheckinOffset: offset, wakeTime: stored.wakeTime, current: accountZone)
         } else {
-            self.timeZone = timeZone
+            self.timeZone = accountZone
         }
         if let stored {
             let clock = self.timeZone
@@ -76,7 +86,7 @@ final class CheckinSheetModel: Identifiable {
         } else {
             initialBed = status.suggestedBedtime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultBed
             initialWake = Self.prefilledWake(status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake,
-                                             wakeDay: wakeDay, now: now, timeZone: timeZone)
+                                             wakeDay: wakeDay, now: now, timeZone: accountZone)
         }
         bed = initialBed
         wake = initialWake
@@ -131,8 +141,8 @@ final class CheckinSheetModel: Identifiable {
     }
 
     var canSave: Bool {
-        !saving && !store.isSending && consentNotice == nil && otherDayNotice == nil && validation == nil && body != nil
-            && store.owns(owner)
+        !isWorking && !store.isSending && store.enabled && consentNotice == nil && validation == nil && body != nil
+            && store.owns(owner) && (explicitCheckin.map { store.canEdit($0) } ?? true)
     }
 
     func opened() { store.opened(as: owner) }
@@ -149,7 +159,7 @@ final class CheckinSheetModel: Identifiable {
         error = nil
         defer { saving = false }
         do {
-            if try await store.save(date: wakeDay, body: body, as: owner, from: origin, interactive: true) == .consentRequired {
+            if try await store.save(date: wakeDay, body: body, as: owner, from: origin, interactive: explicitCheckin == nil) == .consentRequired {
                 consentNotice = String(localized: "RYFT needs your consent first.",
                                        comment: "Morning check-in saved locally while consent is required.")
             }
@@ -159,6 +169,22 @@ final class CheckinSheetModel: Identifiable {
         } catch {
             self.error = error as? RecoveryWriteError ?? RecoveryWriteError(message: error.localizedDescription,
                                                                            details: error.diagnosticDetails)
+            return false
+        }
+    }
+
+    func delete() async -> Bool {
+        guard canDelete, !isWorking, store.owns(owner) else { return false }
+        deleting = true
+        error = nil
+        defer { deleting = false }
+        do {
+            try await store.delete(date: wakeDay)
+            return true
+        } catch where error.isCancellation {
+            return !store.owns(owner)
+        } catch {
+            self.error = .couldNotDeleteCheckin
             return false
         }
     }
