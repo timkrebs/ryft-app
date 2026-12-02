@@ -104,21 +104,23 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
   next ones (2026-10-30). The tests' shards add "RYFT CI <run>-<attempt> unit-<k>" and "… ui-<k>"
   (Tests below). `scripts/ci-simulator-cleanup.sh` runs twice per job and never fails it:
-  - `--before`, in the Simulator step: every other run's "RYFT CI <run>-<attempt>*" device and its clones, whatever
+  - `--before`, in the step "Earlier simulators" (5 minutes, can't fail the job): every other run's "RYFT CI <run>-<attempt>*" device and its clones, whatever
     their age. The Mac runs one job at a time, so such a device belongs to a job that died before its cleanup. On
     2026-12-02 one did: run 46894197133 lost its test step on a full disk (382 old clones had piled up in
     `~/Library/Developer/XCTestDevices`), and neither its results nor its cleanup ran.
-  - at the end (`always()`, 5-minute limit): the job's own devices and their parallel-testing clones, shut down in
-    parallel.
-  - both: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day.
+  - at the end (`always()`, 5-minute limit): the job's own devices and their parallel-testing clones. Booted ones
+    are shut down in parallel, at most 6 at a time.
+  - both, in CI: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day. Run
+    locally without `CI_SIM_NAME`, the script's own name is "RYFT CI local", so it deletes every "RYFT CI local*"
+    device at once, booted or not: don't run it while another session tests.
 
   Each call logs every device it deletes and ends with one line: `deleted N; left: <ours> "RYFT CI*" of <all>
   devices, <ours> "RYFT CI*" of <all> XCTestDevices clones; <n> GB free`. After a green job "left" is 0 of ours.
   A local run (no `GITHUB_RUN_ID`) reuses one "RYFT CI local" device and never removes another run's devices, so
   parallel sessions don't delete each other's booted simulator.
-- **Disk.** `scripts/ci-test.sh devices` refuses to create devices below 30 GB free (`CI_MIN_FREE_GB`), and the
-  test step stops its own xcodebuilds below 5 GB (`CI_ABORT_FREE_GB`), so the steps after it (results, cleanup)
-  still run. A full disk took the step's log with it; the runner writes its logs to the same volume.
+- **Disk (the Mac only).** `scripts/ci-test.sh devices` refuses to create devices below 30 GB free
+  (`CI_MIN_FREE_GB`), and the test step stops its own xcodebuilds below 5 GB (`CI_ABORT_FREE_GB`), prints its
+  numbers so far, and exits, so the steps after it (results, cleanup) still run. A full disk took the step's log with it; the runner writes its logs to the same volume.
 - **Load.** Builds on the Mac compete with whatever else it is doing. The test time limits
   (60 s per unit test, 3 minutes per UI test) were set for GitHub's runners.
 

@@ -174,13 +174,17 @@ jobs:
         with:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Earlier simulators
+        # The devices an earlier job on the Mac left behind when it died before its cleanup (docs/CI.md → Runners).
+        # A wedged CoreSimulator can block simctl; the Simulator step after it then fails on its own if it must.
+        if: env.RUN == 'true' && env.POOL == 'mac'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: sh scripts/ci-simulator-cleanup.sh --before
       - name: Simulator
         if: env.RUN == 'true'
-        # On the Mac, first the devices an earlier job left behind (it died before its cleanup), then a disk floor,
-        # then this job's devices (docs/CI.md → Runners).
-        run: |
-          if [ "$POOL" = mac ]; then sh scripts/ci-simulator-cleanup.sh --before; fi
-          sh scripts/ci-test.sh devices
+        # A disk floor on the Mac, then this job's devices, booted before the tests (docs/CI.md → Runners).
+        run: sh scripts/ci-test.sh devices
       - name: Build for testing
         if: env.RUN == 'true'
         # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets

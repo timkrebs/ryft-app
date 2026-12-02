@@ -89,7 +89,8 @@ create_shard_device() {
 
 devices() {
   printf 'ci-test: %s\n' "$(cpu_memory)"
-  if [ "$dry_run" != 1 ]; then check_disk; fi
+  # Only on the Mac (and locally): an Avrea VM is thrown away after the job, and its disk isn't ours to free.
+  if [ "$dry_run" != 1 ] && [ "${POOL:-mac}" = mac ]; then check_disk; fi
   if [ -n "${GITHUB_RUN_ID:-}" ]; then
     main_name="RYFT CI $GITHUB_RUN_ID-${GITHUB_RUN_ATTEMPT:-1}"
   else
@@ -174,16 +175,19 @@ find_xctestrun() {
 }
 
 elapsed() {
+  # A process cancelled while running has no wall time yet.
+  case "$1" in ''|*[!0-9]*) printf 'running'; return ;; esac
   printf '%d:%02d' "$(($1 / 60))" "$(($1 % 60))"
 }
 
 cancel_tests() {
   trap '' INT TERM
   # Only the processes this script started belong to this step (never pkill: other jobs and agents share the Mac).
+  # Only those still running: a reaped shard's PID may belong to someone else's process by now.
   pids=
   for process in $processes; do
-    pid=$(printf '%s' "$process" | cut -d: -f2)
-    [ "$pid" -ne 0 ] 2>/dev/null && pids="$pids $pid"
+    parse_process "$process"
+    if [ -z "$result" ] && [ "$pid" -ne 0 ] 2>/dev/null; then pids="$pids $pid"; fi
   done
   if [ -n "$pids" ]; then
     kill -TERM $pids 2>/dev/null || true
@@ -201,6 +205,8 @@ cancel_tests() {
     tail -n 200 "$log"
     printf '\n::endgroup::\n'
   done
+  # Once the tests started, the numbers up to here (an abort on disk space should still show the lowest free disk).
+  if [ -n "${disk_start:-}" ]; then print_report; fi
   exit "$1"
 }
 
@@ -263,7 +269,7 @@ sample_memory() {
       disk_min_at=$1
     fi
     # Stop before the disk is full, so the steps after this one (results, simulator cleanup) can still run.
-    if [ "$disk" -lt "${CI_ABORT_FREE_GB:-5}" ]; then
+    if [ "$dry_run" != 1 ] && [ "${POOL:-mac}" = mac ] && [ "$disk" -lt "${CI_ABORT_FREE_GB:-5}" ]; then
       printf '::error::ci-test: %s GB free on the data volume; stopping the tests before the disk fills\n' "$disk"
       cancel_tests 1
     fi
@@ -406,7 +412,13 @@ run_tests() {
   fi
   printf '%s\n' "$unit_status" > build/unit.status
 
-  # The same table in the log and the job summary: the log is what `gh run view --log` can read later.
+  print_report
+
+  [ "$unit_status" = passed ] && [ "$ui_status" = passed ] || exit 1
+}
+
+# The same table in the log and the job summary: the log is what `gh run view --log` can read later.
+print_report() {
   report=$(
     printf '\n### Test processes\n\n'
     printf '| Process | Source devices / workers | Result | Start offset | Wall time |\n'
@@ -431,8 +443,6 @@ run_tests() {
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     printf '%s\n' "$report" >> "$GITHUB_STEP_SUMMARY"
   fi
-
-  [ "$unit_status" = passed ] && [ "$ui_status" = passed ] || exit 1
 }
 
 for count in "$unit_shards" "$ui_workers"; do

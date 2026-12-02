@@ -98,7 +98,7 @@ for devices in json.load(sys.stdin)["devices"].values():
         except OSError:
             age = max_age + 1   # no data directory: broken, remove
         if doomed(ownership, mode, other_runs, age, max_age):
-            print(d["udid"], set_path, n, sep="\t")
+            print(d["udid"], set_path, n, d.get("state", "?"), sep="\t")
 ' "$@"
 }
 
@@ -136,15 +136,27 @@ deleted=0
 # Field splitting, not `read <<EOF`: a here-document needs a temporary file, and this must work on a full disk.
 set -f
 if [ -n "$list" ]; then
-  # Shut down in parallel: one after another, six booted devices take most of the step's limit.
+  # Shut down the booted ones in parallel, at most 6 at a time: one after another, a job's six booted devices take
+  # most of the step's limit, and hundreds at once would flood the CoreSimulatorService the agents share.
   pids=
+  running=0
   IFS=$newline
   for line in $list; do
     IFS=$tab
     set -- $line
-    echo "ci-simulator-cleanup ($mode): deleting $3 ($1)"
-    xcrun simctl --set "$2" shutdown "$1" >/dev/null 2>&1 &
-    pids="$pids $!"
+    echo "ci-simulator-cleanup ($mode): deleting $3 ($1, $4)"
+    if [ "$4" = Booted ]; then
+      xcrun simctl --set "$2" shutdown "$1" >/dev/null 2>&1 &
+      pids="$pids $!"
+      running=$((running + 1))
+      if [ "$running" -ge 6 ]; then
+        IFS=' '
+        for pid in $pids; do wait "$pid" || true; done
+        pids=
+        running=0
+      fi
+    fi
+    IFS=$newline
   done
   IFS=' '
   for pid in $pids; do wait "$pid" || true; done
@@ -153,10 +165,10 @@ if [ -n "$list" ]; then
     IFS=$tab
     set -- $line
     if xcrun simctl --set "$2" delete "$1"; then deleted=$((deleted + 1)); fi
+    IFS=$newline
   done
 fi
-IFS='
-'
+unset IFS   # default splitting for "<ours> <total>" below
 set +f
 set -- $(count "$HOME/Library/Developer/CoreSimulator/Devices")
 devices_ours=${1:-?} devices_all=${2:-?}
