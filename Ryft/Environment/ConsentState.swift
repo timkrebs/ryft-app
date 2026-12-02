@@ -171,6 +171,10 @@ final class ConsentState {
     @ObservationIgnored private var lastFailure: (binding: AccountBinding, at: Date, error: Error)?
     /// Told when `heard` settles this phone's agreement (the agree line's `confirmed`, `OnboardingCoordinator`).
     @ObservationIgnored var agreementSettled: (@MainActor () -> Void)?
+    /// Told, in the same step, when a withdrawal is recorded: its hold (`withdrawalUnresolved`, before the `DELETE`
+    /// leaves) or the withdrawal itself (`withdrew`, `heard`). Outboxes that keep nothing without consent empty then,
+    /// whether or not a view saw the gate close (`ScreenModels`).
+    @ObservationIgnored var withdrawalRecorded: (@MainActor () -> Void)?
     /// Whether the store can be read (before the first unlock after a reboot it can't, and reads come back empty).
     @ObservationIgnored var isProtectedDataAvailable: @MainActor () -> Bool = {
         UIApplication.shared.isProtectedDataAvailable
@@ -468,6 +472,7 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
+        withdrawalRecorded?()
     }
 
     private func endWithdrawal() {
@@ -485,6 +490,7 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         env.defaults.set(since, forKey: Self.unresolvedWithdrawalKey(account))
         revision += 1
+        withdrawalRecorded?()
     }
 
     /// The unresolved withdrawal of `account` ends. For the current account (nil): it heard RYFT (`heard`), or a new

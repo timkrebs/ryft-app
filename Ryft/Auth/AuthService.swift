@@ -1041,6 +1041,7 @@ final class AuthService {
         // expiry: that account sends them when it's back (`RecoveryCheckinStore.deletesKey`). Its deletion erased them.
         if let account = wipe.account, wipe.reason?.isDeletion == true {
             defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
+            defaults.removeObject(forKey: RecoveryCheckinStore.erasuresKey(account))
         }
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)

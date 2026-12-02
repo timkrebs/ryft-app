@@ -19,6 +19,9 @@ final class RecoveryCheckinStore {
         /// Bodies this phone sent (or queued) for the day whose outcome RYFT hasn't confirmed, newest last: a PUT whose
         /// response was lost may have landed. RYFT holding one of them is this phone's own answer, not a newer one.
         var dispatched: [RecoveryCheckinPut]? = nil
+        /// The token of the day's open erasure this was staged after (`erasures`); nil when none was open (and in
+        /// outboxes written before #180 r3). A relaunch keeps a draft for a day being erased only when it matches.
+        var erasure: String? = nil
 
         var origin: Origin { Origin(revision: basis, ours: [body] + (dispatched ?? [])) }
     }
@@ -58,6 +61,8 @@ final class RecoveryCheckinStore {
     /// as the consent withdrawal's record (`ConsentState.withdrawalKey`). They outlive a sign-out and a session expiry and
     /// go when that account is signed in again; the account's deletion takes them (`AuthService`'s wipe). Dates only.
     nonisolated static func deletesKey(_ account: String) -> String { "recovery.deletes.\(account)" }
+    /// Beside `deletesKey`: each open erasure's token, by day (`erasures`). Kept and wiped with it.
+    nonisolated static func erasuresKey(_ account: String) -> String { "recovery.deletes.tokens.\(account)" }
     private static let skippedKey = "recovery.skipped"
 
     private let env: AppEnvironment
@@ -72,6 +77,10 @@ final class RecoveryCheckinStore {
     /// The days whose erasure RYFT hasn't confirmed, oldest first (`deletesKey`). No PUT for such a day leaves
     /// until a DELETE for it answers `204`/`404`: a DELETE whose response was lost may have landed, or not.
     private var deletes: [String] = []
+    /// A new token for every erasure asked for, by day, while it is open (`erasuresKey`). The outbox is written after
+    /// the erasure: an app that ends in between leaves a draft the erasure should have taken, and only the token tells
+    /// it from one saved after the erasure (`Pending.erasure`, `restore`).
+    private var erasures: [String: String] = [:]
     /// Status reads started so far, and how many had started when RYFT last confirmed an erasure: a read started
     /// before that may carry the erased check-in, so its answer is never cached (`isCurrent`).
     @ObservationIgnored private var readsStarted = 0
@@ -224,12 +233,14 @@ final class RecoveryCheckinStore {
             return
         }
 
-        let queued = (pending, deletes)
+        let queued = (pending, deletes, erasures)
         pending.removeAll { $0.date == date }
         if !deletes.contains(date) { deletes.append(date) }
+        // A new token even while the day's erasure is open: a draft saved after the last one goes with this one too.
+        erasures[date] = UUID().uuidString
         persistDeletes()
         guard persistPending() else {
-            (pending, deletes) = queued
+            (pending, deletes, erasures) = queued
             persistDeletes()
             persistPending()
             throw RecoveryWriteError.notStored
@@ -290,6 +301,7 @@ final class RecoveryCheckinStore {
             if error.isCancellation { throw error }
             guard Self.refusesErasure(error) else { return .open }
             deletes.removeAll { $0 == date }
+            erasures[date] = nil
             persistDeletes()
             throw error
         }
@@ -297,6 +309,7 @@ final class RecoveryCheckinStore {
         // Every status read started so far may predate the erasure.
         readsBeforeErasure = readsStarted
         deletes.removeAll { $0 == date }
+        erasures[date] = nil
         persistDeletes()
         return .confirmed
     }
@@ -346,6 +359,13 @@ final class RecoveryCheckinStore {
     /// sends nothing the user didn't save again. An answer RYFT already holds stays there, and so do open erasures.
     private func discardHeldDrafts() {
         if !enabled || consentBlocked { dropDrafts() }
+    }
+
+    /// The consent gate closed (`ScreenModels`: a withdrawal recorded on this iPhone, the gate's closing edge): the queued
+    /// drafts go now, on disk too (D8), so a replay once consent is given again sends none of them. Open erasures stay.
+    func consentClosed() {
+        restore()
+        dropDrafts()
     }
 
     private func dropDrafts() {
@@ -450,6 +470,7 @@ final class RecoveryCheckinStore {
         pending = []
         accepted = [:]
         deletes = []
+        erasures = [:]
         skippedDate = nil
         rejectedDates = []
     }
@@ -460,14 +481,28 @@ final class RecoveryCheckinStore {
         return Self.deletesKey(account)
     }
 
+    /// Where their tokens are kept (`erasuresKey`); nil for demo data.
+    private var erasuresStorageKey: String? {
+        guard !env.isDemo, let account = env.auth.accountID else { return nil }
+        return Self.erasuresKey(account)
+    }
+
     private func restore() {
         guard !restored else { return }
         restored = true
         deletes = deletesStorageKey.flatMap { env.defaults.stringArray(forKey: $0) } ?? []
+        erasures = erasuresStorageKey.flatMap { env.defaults.dictionary(forKey: $0) as? [String: String] } ?? [:]
         guard let disk = env.accountDocuments else { return }
         status = disk.document(RecoveryStatus.self, key: Self.statusKey)
         pending = disk.document([Pending].self, key: Self.pendingKey) ?? []
         skippedDate = disk.document(String.self, key: Self.skippedKey)
+        // A draft for a day being erased stays only when it was staged after that very erasure. Any other is one the
+        // erasure took, on disk still because the app ended between the two writes (`delete`): it goes now, before
+        // the erasure can be confirmed and its day replayed. A draft from before #180 r3 has no token and goes too.
+        let erased = pending.filter { deletes.contains($0.date) && ($0.erasure == nil || $0.erasure != erasures[$0.date]) }
+        guard !erased.isEmpty else { return }
+        pending.removeAll { erased.contains($0) }
+        persistPending()
     }
 
     func load(userInitiated: Bool = false) async {
@@ -586,8 +621,10 @@ final class RecoveryCheckinStore {
         let origin = origin ?? self.origin(for: date)
         // The answer this edit replaces on RYFT, and the ones of this phone's own it may hold since: a replay later
         // goes only while RYFT has one of them (`reconcile`).
+        // Staged after the day's open erasure, if any: a relaunch keeps it (`restore`).
         let entry = Pending(date: date, body: body, basis: origin.revision,
-                            dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])))
+                            dispatched: Self.unconfirmed(origin.ours + (previous?.dispatched ?? [])),
+                            erasure: erasures[date])
         guard stage(entry) else {
             unstage(date, restoring: previous)
             throw RecoveryWriteError.notStored
@@ -804,7 +841,7 @@ final class RecoveryCheckinStore {
     /// `entry` once a read confirmed RYFT holds its basis (or one of this phone's bodies) at `revision`: that is the
     /// basis now, and only this body's outcome is open.
     private static func confirmed(_ entry: Pending, revision: Date?) -> Pending {
-        Pending(date: entry.date, body: entry.body, basis: revision, dispatched: [entry.body])
+        Pending(date: entry.date, body: entry.body, basis: revision, dispatched: [entry.body], erasure: entry.erasure)
     }
 
     private static func matches(_ server: RecoveryCheckin, _ body: RecoveryCheckinPut) -> Bool {
@@ -860,7 +897,13 @@ final class RecoveryCheckinStore {
     /// Writes the open erasures for the signed-in account (`deletesKey`; demo data keeps them in memory). The defaults
     /// take the write at once and persist it themselves, so a delete writes it before the outbox.
     private func persistDeletes() {
-        guard let key = deletesStorageKey else { return }
+        guard let key = deletesStorageKey, let tokens = erasuresStorageKey else { return }
+        // The tokens first: an erasure kept without its token takes every draft of its day on the next launch.
+        if erasures.isEmpty {
+            env.defaults.removeObject(forKey: tokens)
+        } else {
+            env.defaults.set(erasures, forKey: tokens)
+        }
         if deletes.isEmpty {
             env.defaults.removeObject(forKey: key)
         } else {
