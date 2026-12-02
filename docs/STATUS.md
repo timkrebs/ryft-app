@@ -1,4 +1,19 @@
-# Status — 2026-12-01
+# Status — 2026-12-02
+
+## 2026-12-02 · Metrics audit fixes A1: one rounding rule, and the numbers shown wrong (RFT-173)
+
+- Done: F-01/F-33 one rule (half away from zero, API.md:2981 / SCORING.md:551) in `App/Rounding.swift`, used by `Fmt`,
+  `MetricSpec` and every display of a served number; `scripts/check-rounding.py` in `make lint`. F-02 volume as SCORING.md
+  (body weight × factor − assistance, unilateral × 2), "–" when unknown; the session PUT's `volume_kg` is unchanged. F-03,
+  F-11 (e1RM 0.1 kg), F-13 (RPE ≥ 1), F-36 (served day). F-04 bedtime strip on wall clock; F-05/F-06 planner on the
+  account's zone, fetch time kept, no plan for another wake. F-07 raw night 20:00–13:00, main block, overlaps once. F-44
+  unstaged minutes in the stack; F-46 missing summary days unknown. F-16 is #176's. Two contract questions in
+  `docs/API_REQUESTS.md` (F-44, F-46). Each finding has a test that fails on the old code (`RyftTests/AuditFixes/`); the
+  AuditD pins that moved: `halfKiloRounding` (tenths), `rawNightWindowStartsAt20…`, the volume tests take the exercise.
+- Simulator only (unit tests). Device open: a Berlin account on a New York phone (planner picker, offline wake change,
+  wind-down reminders firing in the account's zone and not re-scheduled on each launch), the bedtime strip and its
+  VoiceOver on both clock-change nights, last night's card with a morning nap or overlapping Watch/iPhone records.
+- Open: the rounding lint does not catch `String(format: "%.1f")` or an explicit `.toNearestOrEven` (review note).
 
 ## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook
 

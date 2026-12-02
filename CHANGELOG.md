@@ -195,6 +195,10 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.
+- Workout volume before RYFT scores a session counts body weight and both sides of one-arm or one-leg exercises; when RYFT can't know it yet, it shows "–" instead of a wrong number. Recent Sets' best counts only the sets you ticked off, the live estimated 1RM shows tenths of a kilo like History, a set's RPE can't be set below 1, and each set shows the day of its workout.
+- Sleep: the bedtime chart places nights on clock-change weekends at the right hour; the bedtime planner uses your account's time zone and never shows a plan for another wake time or an old one as new; last night's sleep before scoring leaves out a late-morning nap and counts overlapping records once; the week and month stack includes sleep without stages.
+- Nutrition's week no longer shows a day RYFT has no summary for as 0 kcal.
 - Train sends workouts that an older version left unsent. It sends them only to the account or Demo data they belong to, and re-creates a custom exercise for them only when your exercise library doesn't have it. Until RYFT has read your library and found the exercise there, the workout waits on your iPhone, and Sync details says so.
 - Train waits longer after each failed upload before trying again. When the server asks it to wait, an edit, restarting the app or changing the clock no longer sends sooner.
 - After an upload times out, Train tries again by itself; it no longer waits for the network to change.

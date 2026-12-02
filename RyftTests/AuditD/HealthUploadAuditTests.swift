@@ -254,19 +254,20 @@ struct HealthUploadAuditTests {
         #expect(RawNight.from([seg(0, 0.5, .core)]) == nil)
     }
 
-    @Test func rawNightWindowStartsAt18OnTheEveningBefore() throws {
+    /// RFT-173 F-07: SCORING.md:666's night window opens at 20:00 the evening before (it was 18:00).
+    @Test func rawNightWindowStartsAt20OnTheEveningBefore() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
-        // Typical: 08:00 on 2026-03-28 → 18:00 CET on 03-27 = 17:00Z.
+        // Typical: 08:00 on 2026-03-28 → 20:00 CET on 03-27 = 19:00Z.
         let morning = try berlin(2026, 3, 28, 8, 0)
-        let evening = try berlin(2026, 3, 27, 18, 0)
+        let evening = try berlin(2026, 3, 27, 20, 0)
         #expect(RawNight.window(before: morning, calendar: calendar) == evening)
-        #expect(wire(evening) == #""2026-03-27T17:00:00Z""#)
-        // The DST morning: 08:00 CEST on 03-29 → 18:00 CET on 03-28 (17:00Z).
+        #expect(wire(evening) == #""2026-03-27T19:00:00Z""#)
+        // The DST morning: 08:00 CEST on 03-29 → 20:00 CET on 03-28 (19:00Z).
         let dstMorning = try berlin(2026, 3, 29, 8, 0)
-        #expect(wire(RawNight.window(before: dstMorning, calendar: calendar)) == #""2026-03-28T17:00:00Z""#)
-        // The night after it: 01:00 CEST on 03-30 → 18:00 CEST on 03-29 (16:00Z).
+        #expect(wire(RawNight.window(before: dstMorning, calendar: calendar)) == #""2026-03-28T19:00:00Z""#)
+        // The night after it: 01:00 CEST on 03-30 → 20:00 CEST on 03-29 (18:00Z).
         let afterDST = try berlin(2026, 3, 30, 1, 0)
-        #expect(wire(RawNight.window(before: afterDST, calendar: calendar)) == #""2026-03-29T16:00:00Z""#)
+        #expect(wire(RawNight.window(before: afterDST, calendar: calendar)) == #""2026-03-29T18:00:00Z""#)
     }
 }

@@ -96,7 +96,10 @@ struct RawNight: Equatable, Sendable {
             guard minutes >= 1, let firstSleep = night.first?.start, let lastWake = night.map(\.end).max() else { return nil }
             let inBed = list.filter { $0.stage == .inBed && $0.start <= firstSleep && firstSleep <= $0.end }
             let bed = max(start, inBed.map(\.start).min() ?? firstSleep)
-            return RawNight(asleepMin: Int(minutes.rounded(Rounding.rule)), bedtime: bed, wake: lastWake, source: source.name,
+            // The wake mirrors the bedtime: the end of the time in bed around the last sleep, else the sleep's end.
+            let outOfBed = list.filter { $0.stage == .inBed && $0.start <= lastWake && lastWake <= $0.end }
+            let wake = min(end, max(lastWake, outOfBed.map(\.end).max() ?? lastWake))
+            return RawNight(asleepMin: Int(minutes.rounded(Rounding.rule)), bedtime: bed, wake: wake, source: source.name,
                             bundleID: source.bundleID)
         }
         return nights.max { ($0.asleepMin, $0.source, $0.bundleID ?? "") < ($1.asleepMin, $1.source, $1.bundleID ?? "") }
