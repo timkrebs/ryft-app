@@ -139,6 +139,56 @@ struct TrainFixesTests {
         #expect(rows(entry, exerciseID: UUID(), calendar: calendar).first?.date == "Dec 1")
     }
 
+    /// Review 5: no session body weight in the file. The platform scores with the last earlier session's weight or
+    /// 75 kg, not the profile's, so the preview can't know the volume: a dash, not 2,400 kg from a 100 kg profile.
+    @Test("Review 5: the import preview doesn't use the profile weight the platform won't score")
+    func importPreviewIgnoresProfileWeight() throws {
+        let bundle = ImportBuildFixture.bundle([
+            ImportBuildFixture.session(exercises: [("Pull-Ups", [(nil, 8), (nil, 8), (nil, 8)])]),
+        ])
+        var decisions = ImportBuildFixture.decisions()
+        decisions.profileWeightKg = 100
+        let built = try ImportBuildFixture.build(bundle, decisions)
+        let preview = try #require(built.sessions.first)
+        #expect(preview.volumeKg == nil)
+        #expect(ImportPreviewText.counts(preview).hasSuffix(Fmt.placeholder))
+    }
+
+    /// Review 2: three sets of eight unloaded pull-ups, 80 kg body weight, finished offline (waiting for `…/complete`).
+    /// History's row and its detail show SCORING.md's 1,920 kg, as the finish sheet does, not the PUT's 0 kg estimate;
+    /// without a body weight the tile shows a dash and the row no volume.
+    @Test("Review 2: offline History shows the corrected volume, a dash when an input is missing", arguments: [80.0, nil])
+    @MainActor
+    func offlineHistoryVolume(_ bodyweight: Double?) {
+        let store = TrainStore(inMemory: true)
+        let workout = LocalSession(title: "Pull")
+        store.insert(workout)
+        for set in SessionFactory.add(MockTrain.pullUp, to: workout, sets: 3, in: store).orderedSets {
+            set.reps = 8
+            set.weightKg = nil
+            set.completedAt = start
+        }
+        workout.endedAt = start.addingTimeInterval(1_800)
+        workout.status = .completed
+        workout.pendingCompletion = true
+        workout.bodyweightKg = bodyweight
+        let lookup = { (id: UUID) in MockTrain.exercises.first { $0.id == id } }
+
+        let summary = workout.summary
+        let row = TrainHistoryRows.row(summary, locale: english)
+        let detail = SessionDetailContent(summary: summary, session: workout.wire, loaded: true, locale: english,
+                                          exercise: lookup)
+        let tile = detail.tiles.first { $0.id == "volume" }?.value
+        if bodyweight != nil {
+            #expect(row.meta?.contains("1,920") == true)
+            #expect(tile == "1,920")
+        } else {
+            #expect(!(row.meta ?? "").contains("kg"))
+            #expect(tile == Fmt.placeholder)
+        }
+        #expect(workout.wire.volumeKg == 0, "the PUT body keeps its estimate")
+    }
+
     /// F-02 changes what the screens show, not the PUT: a session finished on the phone and waiting for `…/complete`
     /// still sends Σ reps × kg of its completed working sets as `volume_kg`, as before; an open one sends none.
     @Test("F-02 the PUT body's volume_kg is unchanged")

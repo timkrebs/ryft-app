@@ -147,13 +147,95 @@ struct SleepFixesTests {
         await planner.settle()
         #expect(planner.plan == response && planner.asOf == fetchedAt)
 
-        clock.advance(by: .seconds(86_400))
-        await planner.load()
-        #expect(planner.plan?.wake == wake.addingTimeInterval(86_400) && planner.asOf == fetchedAt)
+        // A day later, still offline: yesterday's plan isn't tonight's (review 4: no next-day shift for a cached plan).
         clock.advance(by: .seconds(86_400))
         await planner.load()
         #expect(planner.plan == nil && planner.asOf == nil)
         #expect(api.planWakes == ["07:00"])
+    }
+
+    /// Review 4: the cached plan for Wednesday 07:00 is shown again only for Wednesday 07:00. Thursday 07:00 (the same
+    /// wall time, a day later) shows no plan offline; asked online, the API's answer is still aligned to the next day.
+    @Test("Review 4: a cached plan shows only for its own wake date and minute")
+    @MainActor
+    func cachedPlanOnlyForItsWake() async throws {
+        let berlin = try calendar()
+        let fetchedAt = try date("2026-12-01", 18, calendar: berlin)
+        let wake = try date("2026-12-02", 7, calendar: berlin)
+        let (state, api, clock) = plannerState(now: fetchedAt, plan: plan(wake: wake))
+        let planner = SleepPlannerViewModel(state: state, phoneCalendar: berlin)
+        await planner.load()
+        #expect(planner.plan?.wake == wake)
+
+        clock.advance(by: .seconds(86_400))
+        state.env.connectivityMonitor.update(false)
+        let reopened = SleepPlannerViewModel(state: state, phoneCalendar: berlin)
+        #expect(reopened.wake == wake.addingTimeInterval(86_400))
+        #expect(reopened.plan == nil && reopened.asOf == nil)
+
+        // Online, the API answers for its next 07:00, today's; aligned to tomorrow's for a fresh answer only.
+        state.env.connectivityMonitor.update(true)
+        await reopened.load()
+        #expect(reopened.plan?.wake == wake.addingTimeInterval(86_400) && reopened.asOf == nil)
+        #expect(api.planWakes == ["07:00", "07:00"])
+    }
+
+    /// When the wake alarms ring over the next week, as iOS reads what was set: each weekday's wall time on the phone's
+    /// clock.
+    @MainActor
+    private func rings(_ alarms: MockWakeAlarms, after now: Date, phone: Calendar) -> [Date] {
+        guard let times = alarms.scheduled else { return [] }
+        let all = (0..<8).map { d -> Date in
+            let day = DayFormat.shift(now, days: d, calendar: phone)
+            return SleepSchedule.date(times[SleepSchedule.index(of: day, calendar: phone)], on: day, calendar: phone)
+        }
+        return Array(all.filter { $0 > now }.prefix(7))
+    }
+
+    /// Review 1: a Berlin account on a New York phone in December. The planner plans for 07:00 Berlin; the alarm must
+    /// ring then (01:00 New York), not at 07:00 New York six hours later.
+    @Test("Review 1: the wake alarm rings at the account's wake while the phone is in New York")
+    @MainActor
+    func wakeAlarmUsesAccountClock() async throws {
+        let berlin = try calendar()
+        let phone = try calendar("America/New_York")
+        let now = try date("2026-12-01", 17, calendar: berlin)
+        let (state, _, _) = plannerState(now: now, plan: plan(wake: try date("2026-12-02", 7, calendar: berlin)))
+        let alarms = MockWakeAlarms()
+        var schedule = SleepSchedule.default
+        schedule.setWeekdays("07:00")
+        schedule.setWeekend("07:00")
+        schedule.alarmOn = true
+        let bedtime = BedtimePlanner(state: state, alarms: alarms, phoneCalendar: phone)
+        await bedtime.update(schedule)
+
+        let wanted = try (2...8).map { try date(String(format: "2026-12-%02d", $0), 7, calendar: berlin) }
+        #expect(rings(alarms, after: now, phone: phone) == wanted)
+    }
+
+    /// Review 3: sleep 00:00–08:00, awake 08:00–09:15, sleep 09:15–10:30. The recorded awake interval keeps it one
+    /// night, as the scorer counts it: 9 h 15 min asleep, waking at 10:30 (not 8 h, waking at 08:00, with a "nap").
+    @Test("Review 3: a recorded awake interval keeps the night together")
+    func awakeIntervalKeepsTheNight() throws {
+        let calendar = try calendar()
+        let bed = try date("2026-12-02", 0, calendar: calendar)
+        let eight = try date("2026-12-02", 8, calendar: calendar)
+        let back = try date("2026-12-02", 9, 15, calendar: calendar)
+        let wake = try date("2026-12-02", 10, 30, calendar: calendar)
+        let segments = [SleepSegment(start: bed, end: eight, stage: .asleep, source: "Watch"),
+                        SleepSegment(start: eight, end: back, stage: .awake, source: "Watch"),
+                        SleepSegment(start: back, end: wake, stage: .asleep, source: "Watch")]
+        let night = try #require(RawNight.from(segments, before: try date("2026-12-02", 12, calendar: calendar),
+                                               calendar: calendar))
+        #expect(night.asleepMin == 555 && night.bedtime == bed && night.wake == wake)
+
+        // Awake time adds no sleep, and an awake segment alone makes no night.
+        let lying = [SleepSegment(start: bed, end: eight, stage: .awake, source: "Phone")]
+        let noisy = segments + [SleepSegment(start: bed.addingTimeInterval(3_600), end: bed.addingTimeInterval(5_400),
+                                             stage: .awake, source: "Watch")]
+        #expect(try #require(RawNight.from(noisy, before: try date("2026-12-02", 12, calendar: calendar),
+                                          calendar: calendar)).asleepMin == 555)
+        #expect(RawNight.from(lying, before: try date("2026-12-02", 12, calendar: calendar), calendar: calendar) == nil)
     }
 
     @Test("F-07 the raw night excludes the evening and morning naps")
