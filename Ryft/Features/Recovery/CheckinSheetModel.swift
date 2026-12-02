@@ -69,8 +69,11 @@ final class CheckinSheetModel: Identifiable {
         // never sends the server's older times or ratings with it.
         let queued = store.pendingAnswer(for: day)
         let ownStatus = status.date == day
-        let checkin = queued == nil && ownStatus ? status.checkin : nil
-        canDelete = ownStatus && status.checkin != nil
+        // RYFT's answer for the day: the status's when it names the day, else one saved for it in this session (after
+        // travel the phone's day isn't the one the card shows, D7).
+        let answer = ownStatus ? status.checkin : store.storedAnswer(for: day)
+        let checkin = queued == nil ? answer : nil
+        canDelete = answer != nil
         var origin = store.origin(for: day)
         // The status the sheet shows is the one it edits, even if the store's copy differs.
         if queued == nil, ownStatus { origin.revision = status.checkin?.updatedAt }
@@ -188,7 +191,8 @@ final class CheckinSheetModel: Identifiable {
         error = nil
         defer { deleting = false }
         do {
-            try await store.delete(date: wakeDay)
+            // Opened on a stored check-in (`canDelete`): erased on RYFT too, whatever draft this iPhone holds for the day.
+            try await store.delete(date: wakeDay, scope: .everywhere)
             return true
         } catch where error.isCancellation {
             return !store.owns(owner)

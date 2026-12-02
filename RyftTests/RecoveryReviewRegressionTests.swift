@@ -339,9 +339,9 @@ private func day(_ date: Date, plus days: Int) -> String { DayFormat.string(from
 struct RecoveryReviewRound3Tests {
     // MARK: R1: the gate at dispatch
 
-    /// The gate closes after the pre-send check (a token refresh, an App Attest wait): the PUT never leaves, the
-    /// answer stays queued, and it goes once the gate opens.
-    @Test func aGateClosingAtDispatchKeepsTheCheckinQueued() async throws {
+    /// The gate closes after the pre-send check (a token refresh, an App Attest wait): the PUT never leaves, and
+    /// (#180 r2, D8) nothing stays queued without consent, so nothing goes once the gate opens.
+    @Test func aConsentGateClosingAtDispatchKeepsNothing() async throws {
         let rig = ReviewRig()
         await rig.store.load()
         let box = GateBox()
@@ -349,13 +349,13 @@ struct RecoveryReviewRound3Tests {
         rig.api.beforePutRecoveryCheckin = { await MainActor.run { box.gate = .gate(.consentRequired) } }
         #expect(try await rig.save(rig.answer(rating: 4)) == .consentRequired)
         #expect((try? await rig.api.recoveryCheckin(date: rig.store.today)) == nil)
-        #expect(rig.store.pendingAnswer(for: rig.store.today)?.perceivedSleepQuality == 4)
+        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil && rig.store.pending.isEmpty)
+        #expect(rig.disk.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey) == nil)
 
         rig.api.beforePutRecoveryCheckin = nil
         box.gate = nil
         await rig.store.load()
-        #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 4)
-        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil)
+        #expect((try? await rig.api.recoveryCheckin(date: rig.store.today)) == nil && rig.puts == 1)
     }
 
     @Test func sessionEffortChecksTheGateAtDispatch() async throws {

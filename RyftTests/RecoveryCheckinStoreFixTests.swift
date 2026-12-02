@@ -42,7 +42,10 @@ private struct FixRig {
         env.persistence.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey)
     }
 
-    var diskDeletes: [String]? { env.persistence.document([String].self, key: RecoveryCheckinStore.deletesKey) }
+    /// The account's open erasures (`env.defaults` per account since #180 r2: they outlive the store's wipe).
+    var diskDeletes: [String]? {
+        env.auth.accountID.flatMap { env.defaults.stringArray(forKey: RecoveryCheckinStore.deletesKey($0)) }
+    }
     var diskStatus: RecoveryStatus? { env.persistence.document(RecoveryStatus.self, key: RecoveryCheckinStore.statusKey) }
     var puts: Int { api.count("putRecoveryCheckin") }
     var deletes: Int { api.count("deleteRecoveryCheckin") }
@@ -118,7 +121,7 @@ struct RecoveryCheckinStoreFixTests {
         try await rig.landWithLostAnswer()
 
         rig.api.losesNextRecoveryDeleteAnswer = APIError.transport(URLError(.timedOut))
-        try await rig.store.delete(date: day)
+        try await rig.store.delete(date: day, scope: .everywhere)
         #expect(await rig.serverHas(day) == false)
         #expect(rig.diskDeletes == [day] && rig.diskPending == nil && rig.store.pending.isEmpty)
         #expect(rig.store.status?.checkin == nil && rig.diskStatus?.checkin == nil)
@@ -149,7 +152,7 @@ struct RecoveryCheckinStoreFixTests {
         let day = rig.store.today
         try await rig.landWithLostAnswer()
         rig.api.losesNextRecoveryDeleteAnswer = APIError.transport(URLError(.timedOut))
-        try await rig.store.delete(date: day)
+        try await rig.store.delete(date: day, scope: .everywhere)
         try #require(rig.diskDeletes == [day])
 
         rig.api.failNext = APIError.http(503, "")
@@ -174,7 +177,7 @@ struct RecoveryCheckinStoreFixTests {
         await rig.store.load()
         #expect(try await rig.save(rig.answer()) == .saved)
         rig.api.failNext = APIError.http(400, "")
-        await #expect(throws: APIError.self) { try await rig.store.delete(date: rig.store.today) }
+        await #expect(throws: APIError.self) { try await rig.store.delete(date: rig.store.today, scope: .everywhere) }
         #expect(rig.diskDeletes == nil && rig.deletes == 1)
         await rig.store.load()
         #expect(rig.deletes == 1)
@@ -224,7 +227,7 @@ struct RecoveryCheckinStoreFixTests {
         #expect(try await rig.save(rig.answer()) == .waiting)
         try #require(rig.diskPending?.count == 1)
         try rig.setFlag(flagOn)
-        try await rig.store.delete(date: day)
+        try await rig.store.delete(date: day, scope: .draftOnlyHere)
         #expect(rig.diskPending == nil && rig.store.pending.isEmpty)
         #expect(rig.deletes == 0 && rig.diskDeletes == nil)
     }
@@ -236,7 +239,8 @@ struct RecoveryCheckinStoreFixTests {
         let day = rig.store.today
         try await rig.landWithLostAnswer()
         rig.env.connectivityMonitor.update(false)
-        try await rig.store.delete(date: day)
+        // Asked as a local draft's discard, it is erased everywhere: the store knows RYFT may have it.
+        try await rig.store.delete(date: day, scope: .draftOnlyHere)
         #expect(rig.diskPending == nil && rig.diskDeletes == [day] && rig.deletes == 0)
         rig.env.connectivityMonitor.update(true)
         await rig.store.load()
@@ -286,7 +290,7 @@ struct RecoveryCheckinStoreFixTests {
                 api.recoveryStatusOverride = nil
             }
         }
-        let deleting = Task { try await rig.store.delete(date: day) }
+        let deleting = Task { try await rig.store.delete(date: day, scope: .everywhere) }
         await until { rig.deletes == 1 }
         try #require(rig.deletes == 1)
         let statusReads = rig.api.count("recoveryStatus")
@@ -314,5 +318,47 @@ struct RecoveryCheckinStoreFixTests {
         #expect(rig.env.auth.isSignedIn && !rig.store.enabled)
         #expect(rig.env.persistence.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey) == nil)
         #expect(rig.store.offersHistory)
+    }
+}
+
+// MARK: An erasure while a save is out never brings the older draft back
+
+extension RecoveryCheckinStoreFixTests {
+    /// An older draft is queued for the day; a save for it reads RYFT's answer first (`reconcile`) and is held there;
+    /// the user erases the day from Past check-ins meanwhile (queued: the save holds the write slot). RYFT then holds a
+    /// newer answer from another device, so the save fails with "newer elsewhere" and unstages. The older draft must
+    /// not return to the outbox: once the DELETE is confirmed nothing is left to PUT.
+    @Test func aDayErasedWhileItsSaveIsOutKeepsNoOlderDraftAfterNewerElsewhere() async throws {
+        let rig = FixRig()
+        await rig.store.load()
+        let day = rig.store.today
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save(rig.answer(rating: 7)) == .waiting)
+        try #require(rig.diskPending?.count == 1)
+        rig.env.connectivityMonitor.update(true)
+        // Another device answered the day since.
+        _ = try await rig.api.putRecoveryCheckin(date: day, rig.answer(rating: 3))
+        let putsBefore = rig.puts
+
+        let hold = RequestHold()
+        rig.api.beforeRecoveryCheckin = { await hold.wait() }
+        let origin = rig.store.origin(for: day)
+        let saving = Task { try await rig.save(rig.answer(rating: 9), from: origin) }
+        await until { hold.waiting == 1 }
+        try #require(hold.waiting == 1)
+
+        try await rig.store.delete(date: day, scope: .everywhere)
+        try #require(rig.diskDeletes == [day] && rig.deletes == 0 && rig.store.pending.isEmpty)
+
+        rig.api.beforeRecoveryCheckin = nil
+        hold.release()
+        await #expect(throws: RecoveryWriteError.self) { try await saving.value }
+        // The older draft stays gone, in memory and on disk, and the erasure stays queued.
+        #expect(rig.store.pending.isEmpty && rig.diskPending == nil && rig.diskDeletes == [day])
+
+        await rig.store.load()
+        #expect(rig.deletes == 1 && rig.diskDeletes == nil)
+        #expect(rig.puts == putsBefore && rig.store.pending.isEmpty && rig.diskPending == nil)
+        #expect(await rig.serverHas(day) == false)
     }
 }

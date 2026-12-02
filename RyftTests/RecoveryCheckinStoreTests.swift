@@ -34,6 +34,11 @@ private struct RecoveryRig {
     var diskPending: [RecoveryCheckinStore.Pending]? {
         env.persistence.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey)
     }
+
+    /// The account's open erasures (`env.defaults` per account since #180 r2).
+    var openErasures: [String]? {
+        env.auth.accountID.flatMap { env.defaults.stringArray(forKey: RecoveryCheckinStore.deletesKey($0)) }
+    }
 }
 
 @Suite("Morning check-in store")
@@ -236,19 +241,20 @@ struct RecoveryCheckinStoreTests {
         #expect(rig.diskPending == pending && rig.api.calls == ["recoveryStatus", "recoveryStatus"])
     }
 
-    @Test func consentRefusalKeepsTheAnswerUntilTheGateOpens() async throws {
+    /// #180 r2 (D8): a `403 consent_required` keeps nothing on this iPhone; the user saves again after consenting.
+    @Test func consentRefusalKeepsNothingAndSendsNothingAfterTheGateOpens() async throws {
         let rig = RecoveryRig()
         await rig.store.load()
         rig.api.failNext = APIError.http(403, "", code: .consentRequired)
         #expect(try await rig.save() == .consentRequired)
-        #expect(rig.diskPending?.count == 1 && rig.apiStatus.gates.contains(.consentRequired))
-        // Online, so not "when you're online": it waits for the consent.
-        #expect(rig.store.card == .waitingForConsent)
+        #expect(rig.diskPending == nil && rig.store.pending.isEmpty && rig.apiStatus.gates.contains(.consentRequired))
+        // Nothing waits: the card asks again.
+        #expect(rig.store.card == .due)
         await rig.store.load()
         #expect(rig.api.count("putRecoveryCheckin") == 1)
         rig.apiStatus.resolved(.consentRequired)
         await rig.store.load()
-        #expect(rig.api.count("putRecoveryCheckin") == 2 && rig.diskPending == nil)
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
     }
 
     @Test func theNextAccountNeverShowsOrSendsThePriorAnswers() async throws {
@@ -360,7 +366,7 @@ extension RecoveryCheckinStoreTests {
         await history.delete(checkin)
         #expect(history.error == nil && history.rows.isEmpty && rig.store.status?.checkin == nil)
         #expect(rig.diskPending == nil && rig.api.count("deleteRecoveryCheckin") == 0)
-        #expect(rig.env.persistence.document([String].self, key: RecoveryCheckinStore.deletesKey) == [date])
+        #expect(rig.openErasures == [date])
         rig.env.connectivityMonitor.update(true)
         rig.env.recoveryGate = { _ in .gate(.consentRequired) }
         flags.overrides[.recoveryCheckin] = flag
@@ -374,7 +380,7 @@ extension RecoveryCheckinStoreTests {
         rig.api.beforeDeleteRecoveryCheckin = nil
         #expect(history.error == nil && history.rows.isEmpty && rig.store.status?.checkin == nil)
         #expect(rig.api.count("deleteRecoveryCheckin") == 1 && rig.api.count("putRecoveryCheckin") == 1)
-        #expect(rig.env.persistence.document([String].self, key: RecoveryCheckinStore.deletesKey) == nil)
+        #expect(rig.openErasures == nil)
         #expect(rig.api.count("recoveryStatus") == readsBefore + (flag ? 1 : 0))
         let relaunched = RecoveryCheckinStore(env: rig.env)
         #expect(relaunched.offersHistory)
@@ -395,7 +401,7 @@ extension RecoveryCheckinStoreTests {
                                     suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
         rig.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: rig.store.now)
         rig.api.storeCheckin(checkin)
-        try await rig.store.delete(date: yesterday)
+        try await rig.store.delete(date: yesterday, scope: .everywhere)
         #expect(rig.api.count("deleteRecoveryCheckin") == 1)
         #expect(rig.env.persistence.document(RecoveryStatus.self, key: RecoveryCheckinStore.statusKey) == nil)
         #expect(rig.store.status == nil)

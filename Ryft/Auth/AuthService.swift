@@ -1037,6 +1037,11 @@ final class AuthService {
         // this iPhone, by sign-out too, including a wipe a launch resumed before the coordinator ran (security review round 4;
         // `ConsentState.withdrawalUnresolvedSince`). Not `withdrawnAt`: the same account signing in again hasn't agreed since.
         if let account = wipe.account { defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account)) }
+        // The check-in erasures this iPhone still owes RYFT are kept per account, beside it, through a sign-out and an
+        // expiry: that account sends them when it's back (`RecoveryCheckinStore.deletesKey`). Its deletion erased them.
+        if let account = wipe.account, wipe.reason?.isDeletion == true {
+            defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
+        }
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)
         return wiped

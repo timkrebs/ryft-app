@@ -43,7 +43,8 @@ final class CheckinHistoryModel {
         error = nil
         defer { deleting = false }
         do {
-            try await store.delete(date: checkin.date)
+            // A row is RYFT's answer (possibly another device's): erased there, whatever draft this iPhone holds.
+            try await store.delete(date: checkin.date, scope: .everywhere)
             guard store.owns(owner) else { return }
             rows.removeAll { $0.date == checkin.date }
         } catch where error.isCancellation {
