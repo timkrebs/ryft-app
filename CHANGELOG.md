@@ -195,7 +195,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
-- If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off until the policy names them again.
+- If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - RYFT Age still shows when one VO₂ max value, what-if or past week is out of range; only that part is left out. A low expected VO₂ max is no longer treated as a bad value.
 - Export my data says so, in the file and before you share it, when your RYFT Age history couldn't be included, and that withdrawing your consent erases it. Every day in the export carries its heart-zone minutes, empty when RYFT has none.
 - The consent screen names RYFT Age and heart-zone minutes in what RYFT calculates.
