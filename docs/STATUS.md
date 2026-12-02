@@ -22,7 +22,13 @@
   the finish sheet, Strain and My Day show the served volume or SCORING.md's from the session's own body weight, never the
   PUT estimate or the profile weight. (3) the raw night's blocks take awake segments, as the scorer's. (4) a cached plan
   only for its own wake date and minute. (5) the import preview: the session's body weight or "–".
-  Device open: the alarm with a Berlin account on a New York phone (iOS 26 AlarmKit and below), and after a zone change.
+  A pass within an hour after a wake keeps the instants (the alarm may be ringing or snoozed; code review of the round).
+  Device open: the alarm with a Berlin account on a New York phone (iOS 26 AlarmKit and below), snoozed while a sync
+  runs, and after a zone change.
+  Open for the owner: (a) whether SCORING.md also bridges a nap through an awake segment (asleep 01:00–09:00, awake
+  09:00–09:20, asleep 10:10–10:40 is now one night ending 10:40); not checked against the platform's doc (outside this
+  session's reach). (b) Strain and My Day look exercises up in the store, History in the library: an exercise only in one
+  shows "–" in one place. (c) Bedtime says "alarm on" even when the week's instants ran out.
 
 ## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
 
