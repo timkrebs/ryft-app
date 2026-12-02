@@ -505,7 +505,7 @@ enum ImportResultText {
 
     /// "67 percent, 8 of 12 workouts".
     static func progressValue(_ job: ImportJobStatus) -> String {
-        let percent = Int((job.progress * 100).rounded())
+        let percent = Int((job.progress * 100).rounded(Rounding.rule))
         let workouts = String(localized: "\(job.sessions.done) of \(job.sessions.total) workouts", comment: "Training import I2: progress.")
         return String(localized: "\(percent)\u{00A0}percent, \(workouts)", comment: "Training import, VoiceOver: the progress value.")
     }

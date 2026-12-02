@@ -261,9 +261,9 @@ private struct WorkoutHeartRateChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, spacing: 4,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
-                        ScrubReadout(value: "\(Int(s.bpm)) bpm", date: Fmt.time(s.t),
+                        ScrubReadout(value: "\(Int(s.bpm.rounded(Rounding.rule))) bpm", date: Fmt.time(s.t),
                                      delta: plot.average.map { avg in
-                                         let d = Int((s.bpm - avg).rounded())
+                                         let d = Int((s.bpm - avg).rounded(Rounding.rule))
                                          return String(localized: "\(d >= 0 ? "+" : "−")\(abs(d)) vs average")
                                      })
                     }
@@ -293,7 +293,7 @@ private struct WorkoutHeartRateChart: View {
                     .foregroundStyle(Theme.textPrimary.opacity(StrainLayout.chartGridOpacity))
                 AxisValueLabel {
                     if let v = value.as(Double.self) {
-                        Text(verbatim: String(Int(v.rounded())))
+                        Text(verbatim: String(Int(v.rounded(Rounding.rule))))
                             .font(ChartStyle.axisFont)
                             .foregroundStyle(Theme.textTertiary)
                     }
@@ -307,7 +307,7 @@ private struct WorkoutHeartRateChart: View {
         .accessibilityValue(Text(verbatim: plot.spokenValue))
         .accessibilityChartDescriptor(SeriesChartDescriptor(title: String(localized: "Heart rate"), valueName: "bpm",
                                                             points: plot.points.map { ($0.t, $0.bpm) },
-                                                            valueText: { "\(Int($0)) bpm" }))
+                                                            valueText: { "\(Int($0.rounded(Rounding.rule))) bpm" }))
         .accessibilityIdentifier("workout.chart")
     }
 }

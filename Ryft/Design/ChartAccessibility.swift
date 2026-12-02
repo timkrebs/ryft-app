@@ -8,7 +8,7 @@ struct SeriesChartDescriptor: AXChartDescriptorRepresentable {
     /// Unit or series name for the y axis, e.g. "bpm".
     let valueName: String
     let points: [(date: Date, value: Double)]
-    var valueText: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...1))) }
+    var valueText: (Double) -> String = { $0.formatted(.number.servedPrecision(.fractionLength(0...1))) }
 
     func makeChartDescriptor() -> AXChartDescriptor {
         let dates = points.map(\.date)

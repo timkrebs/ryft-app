@@ -37,10 +37,10 @@ struct SplitsTable: View {
             switch paceStyle {
             case .pace:
                 // Fewer seconds is faster: negated, so the largest wins either way. Past an hour per km it isn't shown.
-                let seconds = (s.durationSec / (s.distanceM / 1_000)).rounded()
+                let seconds = (s.durationSec / (s.distanceM / 1_000)).rounded(Rounding.rule)
                 return seconds < 3_600 ? -seconds : nil
             case .speed:
-                return (s.distanceM / s.durationSec * 36).rounded()
+                return (s.distanceM / s.durationSec * 36).rounded(Rounding.rule)
             }
         }
         let read = splits.compactMap { s in shown(s).map { (index: s.index, value: $0) } }

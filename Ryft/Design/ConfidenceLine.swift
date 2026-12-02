@@ -136,7 +136,7 @@ struct ConfidenceLine: View {
     private func mark(_ kind: ConfidenceKind, _ words: String, _ count: Int) -> some View {
         HStack(spacing: 4) {
             ConfidenceMark(kind)
-            Text(verbatim: style == .standard ? words : count.formatted(.number.locale(locale)))
+            Text(verbatim: style == .standard ? words : count.formatted(IntegerFormatStyle<Int>.number.locale(locale)))
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textSecondary)
         }

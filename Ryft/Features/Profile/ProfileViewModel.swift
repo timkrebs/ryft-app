@@ -1945,10 +1945,11 @@ enum TrackerCheckRules {
     /// What the probe asks HealthKit about (stages come with sleep).
     static var streams: [HealthStream] { TrackerSignal.allCases.compactMap(\.stream) }
 
-    /// When last night began: 18:00 the evening before (`RawNight.window`); from midnight until 08:00, the evening
+    /// When last night began: 18:00 the evening before; from midnight until 08:00, the evening
     /// before that, since tonight isn't over yet.
     static func lastNightStart(before now: Date, calendar: Calendar = .current) -> Date {
-        let start = RawNight.window(before: now, calendar: calendar)
+        let yesterday = DayFormat.shift(now, days: -1, calendar: calendar)
+        let start = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: yesterday) ?? yesterday
         guard calendar.component(.hour, from: now) < wakeHour else { return start }
         return calendar.date(byAdding: .day, value: -1, to: start) ?? start
     }

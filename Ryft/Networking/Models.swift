@@ -2819,7 +2819,7 @@ struct SessionSummary: Codable, Hashable, Identifiable {
         status = s.status
         planDayId = s.planDayId
         workoutId = s.workoutId
-        durationMin = s.endedAt.map { Int(($0.timeIntervalSince(s.startedAt) / 60).rounded()) }
+        durationMin = s.endedAt.map { Int(($0.timeIntervalSince(s.startedAt) / 60).rounded(Rounding.rule)) }
         exerciseCount = s.exercises.count
         setCount = s.exercises.flatMap(\.sets).filter { !$0.isWarmup && $0.completedAt != nil }.count
         volumeKg = s.volumeKg

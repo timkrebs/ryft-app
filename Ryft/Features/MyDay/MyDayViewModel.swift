@@ -413,7 +413,7 @@ extension MyDayInput {
         let onDay = Set(local.map(\.id))
         local += activities.snapshots(ids: server.map(\.id).filter { !onDay.contains($0) })
         let sleep = includingSleep ? activities.manualSleep(onDay: key) : nil
-        let sessions = store.completedSessions(from: start, to: end).map(\.summary)
+        let sessions = store.completedSessions(from: start, to: end).map { $0.summary(exercise: store.exercise(id:)) }
         let missing = includingSleep && sleep == nil && detail.map(MyDayAssembler.mayMissNight) == true
         // The uploader knows more than the rows: offline, retrying, gated, failed, not available yet.
         let uploader = state.env.uploader

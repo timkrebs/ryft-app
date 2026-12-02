@@ -18,21 +18,54 @@ enum E1RM {
         estimate(weightKg: weightKg, reps: reps).map { $0 * 30 / 40 }
     }
 
-    /// Best estimate over the working sets (warm-ups don't count).
+    /// Only completed working sets contribute to the history estimate.
     static func best(of sets: [SessionSet]) -> Double? {
-        sets.filter { !$0.isWarmup }.compactMap { estimate(weightKg: $0.weightKg, reps: $0.reps) }.max()
+        sets.filter { !$0.isWarmup && $0.completedAt != nil }
+            .compactMap { estimate(weightKg: $0.weightKg, reps: $0.reps) }.max()
     }
 
-    /// Rounded to the nearest 0.5 kg for display.
-    static func rounded(_ v: Double) -> Double { (v * 2).rounded() / 2 }
+    /// The API displays e1RM to the tenth of a kilogram.
+    static func rounded(_ v: Double) -> Double { v.servedRounded(toPlaces: 1) }
 }
 
 enum Volume {
-    /// Σ reps × kg over completed working sets.
-    static func of(_ sets: [SessionSet]) -> Double {
-        sets.filter { !$0.isWarmup && $0.completedAt != nil }
-            .reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
+    /// Use the scored volume when it exists. Otherwise all counted exercises must be known.
+    static func of(_ session: TrainSession, bodyweightKg: Double? = nil, exercise: (UUID) -> Exercise?) -> Double? {
+        if let served = session.volumeKg { return served }
+        var total = 0.0
+        for row in session.exercises {
+            guard row.sets.contains(where: isWorking) else { continue }
+            guard let exercise = exercise(row.exerciseId),
+                  let volume = of(row.sets, exercise: exercise, bodyweightKg: session.bodyweightKg ?? bodyweightKg) else {
+                return nil
+            }
+            total += volume
+        }
+        return total
     }
+
+    /// SCORING.md: completed working sets, minus support for bodyweight sets, counting both sides when unilateral.
+    static func of(_ sets: [SessionSet], exercise: Exercise, bodyweightKg: Double? = nil) -> Double? {
+        let working = sets.filter(isWorking)
+        guard !working.isEmpty else { return 0 }
+        let bodyLoad: Double
+        switch exercise.loadType {
+        case .bodyweight where exercise.bodyweightFactor != 0:
+            guard let bodyweightKg else { return nil }
+            bodyLoad = bodyweightKg * exercise.bodyweightFactor
+        case .bodyweight, .weight:
+            bodyLoad = 0
+        case .time, .distance:
+            return 0
+        }
+        let volume = working.reduce(0.0) { total, set in
+            let support = exercise.loadType == .bodyweight ? set.assistKg ?? 0 : 0
+            return total + Double(set.reps ?? 0) * max(0, bodyLoad + (set.weightKg ?? 0) - support)
+        }
+        return exercise.isUnilateral ? volume * 2 : volume
+    }
+
+    private static func isWorking(_ set: SessionSet) -> Bool { !set.isWarmup && set.completedAt != nil }
 }
 
 extension Fmt {
@@ -45,7 +78,7 @@ extension Fmt {
     /// `kgNumber(_:)` in `locale` ("82,5" in German).
     static func kgNumber(_ kg: Double?, locale: Locale) -> String {
         guard let kg else { return placeholder }
-        return kg.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+        return kg.formatted(.number.servedPrecision(.fractionLength(0...2)).locale(locale))
     }
 
     /// "82.5 kg".
@@ -58,10 +91,10 @@ extension Fmt {
     static func volume(_ kg: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let kg else { return placeholder }
         if kg >= 10_000 {
-            return String(localized: "\((kg / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale)))\u{00A0}t",
+            return String(localized: "\((kg / 1000).formatted(.number.served(digits: 1).locale(locale)))\u{00A0}t",
                           comment: "Training volume in tonnes, e.g. 12.4 t.")
         }
-        return String(localized: "\(kg.formatted(.number.precision(.fractionLength(0)).locale(locale)))\u{00A0}kg",
+        return String(localized: "\(kg.formatted(.number.served(digits: 0).locale(locale)))\u{00A0}kg",
                       comment: "Training volume in kilograms, e.g. 4,250 kg.")
     }
 
@@ -116,6 +149,6 @@ enum SessionEstimate {
 
     static func minutes(for exercises: [PlanExercise]) -> Int {
         let seconds = exercises.reduce(0.0) { $0 + Double($1.sets) * (secondsPerSet + Double($1.restSec)) }
-        return Int((seconds / 60 / 5).rounded()) * 5 // to the nearest 5 min, like "~55 min"
+        return Int((seconds / 60 / 5).rounded(Rounding.rule)) * 5 // to the nearest 5 min, like "~55 min"
     }
 }

@@ -275,7 +275,7 @@ struct TrainOpOwnerTests {
         rig.switchTo(SideSwitch.alex)
         outbox.demoModeChanged(false)
         // The account's history, read since this launch, lists it.
-        if listed { rig.store.saveDocument([session.summary], key: TrainLibrary.sessionsKey) }
+        if listed { rig.store.saveDocument([session.summary(exercise: rig.store.exercise(id:))], key: TrainLibrary.sessionsKey) }
         await outbox.flush()
         await outbox.flush()
 

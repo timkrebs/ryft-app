@@ -461,7 +461,7 @@ final class TrainLibrary {
 
     /// Sessions already known for instant paint.
     func cachedSessions() -> [SessionSummary] {
-        Self.merged(local: store.completedSessions().map(\.summary), remote: storedSessions())
+        Self.merged(local: store.completedSessions().map { $0.summary(exercise: exercise(id:)) }, remote: storedSessions())
     }
 
     /// The demo's discard (ADR 0019, `TrainCoordinator.discardDemoWorkouts`): these sessions leave what Train shows
@@ -507,7 +507,9 @@ final class TrainLibrary {
     /// `session(id:)`, saying whether the platform answered and why not (the session detail's failure and its Details).
     /// Nil when the caller was cancelled.
     func sessionRead(id: UUID, userInitiated: Bool = false) async -> TrainRead<TrainSession?>? {
-        if let local = store.session(id: id) { return TrainRead(value: local.wire, fresh: true, fetchedAt: nil) }
+        if let local = store.session(id: id) {
+            return TrainRead(value: local.read(exercise: exercise(id:)), fresh: true, fetchedAt: nil)
+        }
         let fetched = await fetch("session/\(id.uuidString)", from: client(), userInitiated: userInitiated) {
             try await $0.session(id: id)
         }
@@ -847,7 +849,8 @@ extension TrainLibrary {
         var fresh = false
         if case .answer = fetched { fresh = true }
         let fetchedAt = serves(document: Self.sessionsKey) ? store.documentFetchedAt(key: Self.sessionsKey) : nil
-        return TrainRead(value: Self.merged(local: store.completedSessions(from: from).map(\.summary), remote: remoteList),
+        let local = store.completedSessions(from: from).map { $0.summary(exercise: exercise(id:)) }
+        return TrainRead(value: Self.merged(local: local, remote: remoteList),
                          fresh: fresh, fetchedAt: fetchedAt,
                          failure: fetched.details, offline: fetched.offline, heldBack: fetched.heldBack)
     }

@@ -168,6 +168,7 @@ final class TrainImportUploader {
                 plans[id] = .some(try? await api.plan(id: id))
             }
             var existingSessions = Set<UUID>()
+            var sessionVolumes: [UUID: Double] = [:]
             var logged: [LoggedSession] = []
             if let range = query.range {
                 let derived = Set(query.sessionIDs)
@@ -184,6 +185,7 @@ final class TrainImportUploader {
                     for summary in try await api.sessions(from: from, to: to) {
                         if derived.contains(summary.id) {
                             existingSessions.insert(summary.id)
+                            if let volume = summary.volumeKg { sessionVolumes[summary.id] = volume }
                             continue
                         }
                         guard summary.status == .completed, let key = dayKey(summary.startedAt),
@@ -209,7 +211,8 @@ final class TrainImportUploader {
             Import check: \(plans.count, privacy: .public) plans and \(existingSessions.count, privacy: .public) \
             sessions exist, \(logged.count, privacy: .public) logged on those days
             """)
-            return ImportExisting(checked: true, plans: plans, sessionIDs: existingSessions, logged: logged)
+            return ImportExisting(checked: true, plans: plans, sessionIDs: existingSessions, logged: logged,
+                                  sessionVolumes: sessionVolumes)
         } catch {
             ImportLog.logger.info("Import check failed: \(FailureKind.of(error).rawValue, privacy: .public)")
             return .unchecked

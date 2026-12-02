@@ -109,7 +109,7 @@ final class CheckinSheetModel: Identifiable {
 
     var duration: Int {
         guard let times else { return SleepDialMath.duration(bed: bed, wake: wake) }
-        return Int((times.wakeTime.timeIntervalSince(times.bedtime) / 60).rounded())
+        return Int((times.wakeTime.timeIntervalSince(times.bedtime) / 60).rounded(Rounding.rule))
     }
 
     var validation: SleepDialMath.Validation? {

@@ -106,23 +106,25 @@ struct WorkoutBoard: Equatable {
     }
 
     /// Two columns of neutral tiles: Duration, TRIMP, Average and Max heart rate, Energy, and Distance with one.
-    var stats: [WorkoutStat] {
+    var stats: [WorkoutStat] { stats(locale: .autoupdatingCurrent) }
+
+    func stats(locale: Locale) -> [WorkoutStat] {
         let minutes = StrainFormat.minutes(workout.duration)
         let duration = StrainFormat.duration(minutes: minutes)
         var out = [
             WorkoutStat(id: "duration", label: String(localized: "Duration"), value: duration.value, unit: duration.unit,
-                        spoken: Fmt.spokenDuration(minutes: minutes)),
-            WorkoutStat(id: "trimp", label: String(localized: "TRIMP"), value: Fmt.integer(detail?.trimp)),
+                        spoken: Fmt.spokenDuration(minutes: minutes, locale: locale)),
+            WorkoutStat(id: "trimp", label: String(localized: "TRIMP"), value: Fmt.integer(detail?.trimp, locale: locale)),
             WorkoutStat(id: "averageHR",
                         label: String(localized: "Average heart rate", comment: "A workout's tile: the mean heart rate."),
-                        value: Fmt.integer(workout.avgHr), unit: workout.avgHr == nil ? nil : StrainFormat.bpmUnit),
+                        value: Fmt.integer(workout.avgHr, locale: locale), unit: workout.avgHr == nil ? nil : StrainFormat.bpmUnit),
             WorkoutStat(id: "maxHR", label: String(localized: "Max heart rate", comment: "A workout's tile: the highest heart rate."),
-                        value: Fmt.integer(workout.maxHr), unit: workout.maxHr == nil ? nil : StrainFormat.bpmUnit),
+                        value: Fmt.integer(workout.maxHr, locale: locale), unit: workout.maxHr == nil ? nil : StrainFormat.bpmUnit),
             WorkoutStat(id: "energy", label: String(localized: "Energy", comment: "A workout's tile: the active energy it burned."),
-                        value: Fmt.integer(workout.energyKcal), unit: workout.energyKcal == nil ? nil : StrainFormat.kcalUnit),
+                        value: Fmt.integer(workout.energyKcal, locale: locale), unit: workout.energyKcal == nil ? nil : StrainFormat.kcalUnit),
         ]
         if let meters = workout.distanceM, meters > 0 {
-            out.append(WorkoutStat(id: "distance", label: String(localized: "Distance"), value: Fmt.distance(meters: meters)))
+            out.append(WorkoutStat(id: "distance", label: String(localized: "Distance"), value: Fmt.distance(meters: meters, locale: locale)))
         }
         return out
     }
@@ -142,7 +144,11 @@ struct WorkoutBoard: Equatable {
     var plot: HeartRatePlot? { detail.flatMap { HeartRatePlot(points: $0.hr, average: workout.avgHr) } }
 
     /// "avg 148 bpm" at the card's head.
-    var averageText: String? { workout.avgHr.map { String(localized: "avg \(Int($0.rounded()))\u{00A0}bpm") } }
+    var averageText: String? { averageText(locale: .autoupdatingCurrent) }
+
+    func averageText(locale: Locale) -> String? {
+        workout.avgHr.map { String(localized: "avg \(Int($0.rounded(Rounding.rule)))\u{00A0}bpm", locale: locale) }
+    }
 
     /// "Recorded by Garmin Connect".
     var sourceText: String {
@@ -221,14 +227,14 @@ struct HeartRatePlot: Equatable {
     }
 
     /// "peak 159": over the peak's dot, or (from AX1) after the average in the card's head.
-    var peakText: String { String(localized: "peak \(Int(peak.bpm.rounded()))") }
+    var peakText: String { String(localized: "peak \(Int(peak.bpm.rounded(Rounding.rule)))") }
 
     /// "Average 148 beats per minute, peak 159"; "Peak 159 bpm" without an average.
     var spokenValue: String {
-        let peak = Int(peak.bpm.rounded())
+        let peak = Int(peak.bpm.rounded(Rounding.rule))
         guard let average else { return String(localized: "Peak \(peak)\u{00A0}bpm") }
         let format = String(localized: "Average %1$lld beats per minute, peak %2$lld",
                             comment: "VoiceOver value of a workout's heart-rate chart: the mean and the highest heart rate.")
-        return String(format: format, Int(average.rounded()), peak)
+        return String(format: format, Int(average.rounded(Rounding.rule)), peak)
     }
 }
