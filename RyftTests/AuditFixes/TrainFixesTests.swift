@@ -138,4 +138,25 @@ struct TrainFixesTests {
         let entry = ExerciseHistorySession(sessionId: UUID(), date: "2026-12-01", startedAt: timestamp, sets: [])
         #expect(rows(entry, exerciseID: UUID(), calendar: calendar).first?.date == "Dec 1")
     }
+
+    /// F-02 changes what the screens show, not the PUT: a session finished on the phone and waiting for `…/complete`
+    /// still sends Σ reps × kg of its completed working sets as `volume_kg`, as before; an open one sends none.
+    @Test("F-02 the PUT body's volume_kg is unchanged")
+    @MainActor func wireVolumeUnchanged() {
+        let store = TrainStore(inMemory: true)
+        let workout = LocalSession(title: "Upper")
+        store.insert(workout)
+        let sets = SessionFactory.add(MockTrain.bench, to: workout, sets: 3, in: store).orderedSets
+        for (index, set) in sets.enumerated() {
+            set.reps = 5
+            set.weightKg = 100
+            set.completedAt = index < 2 ? start : nil
+        }
+        #expect(workout.wire.volumeKg == nil, "an open session sends no volume")
+        workout.status = .completed
+        workout.pendingCompletion = true
+        #expect(workout.wire.volumeKg == 1_000)
+        workout.volumeKg = 1_234
+        #expect(workout.wire.volumeKg == 1_234, "the platform's volume once it answered")
+    }
 }

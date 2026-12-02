@@ -47,9 +47,10 @@ struct LocalReminder: Equatable, Sendable {
         self.id = id
         self.kind = kind
         var clock = Self.wallClock(fire)
-        if kind == .bedtime {
-            clock.calendar = fire.calendar
-            clock.timeZone = fire.timeZone
+        if kind == .bedtime, let zone = fire.timeZone ?? fire.calendar?.timeZone {
+            // The zone only, and a fixed one: the ledger compares what iOS hands back with this, and a `Calendar` (locale,
+            // autoupdating) or `.autoupdatingCurrent` might not compare equal after the round trip (RFT-173 F-05).
+            clock.timeZone = TimeZone(identifier: zone.identifier) ?? zone
         }
         self.fire = clock
         self.title = title

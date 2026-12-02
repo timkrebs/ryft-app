@@ -64,7 +64,14 @@ struct SessionSummaryContent: Equatable {
         let strain = session?.strain
         strainState = strain != nil ? .scored : .pending
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: Self.missingCaption(strainState), locale: locale)
-        tiles = Self.tiles(session, locale: locale, bodyweightKg: bodyweightKg, exercise: exercise)
+        // Until `…/complete` answers, a `volume_kg` on the local document is the phone's old estimate (a session
+        // finished offline before RFT-173 stored one), not the platform's: show SCORING.md's volume instead (F-02).
+        let shown = answered ? session : session.map { local -> TrainSession in
+            var local = local
+            local.volumeKg = nil
+            return local
+        }
+        tiles = Self.tiles(shown, locale: locale, bodyweightKg: bodyweightKg, exercise: exercise)
         showsWillSync = !answered && pendingCompletion
     }
 

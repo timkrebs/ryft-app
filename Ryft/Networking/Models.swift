@@ -836,7 +836,7 @@ struct SleepDetail: Codable, Hashable {
     /// In-bed minutes from the server, else derived from start/end.
     var timeInBedMin: Int? {
         if let inBedMin, inBedMin > 0 { return inBedMin }
-        if let start, let end { return Int((end.timeIntervalSince(start) / 60).rounded(Rounding.rule)) }
+        if let start, let end { return Int(end.timeIntervalSince(start) / 60) }
         return nil
     }
 

@@ -92,10 +92,11 @@ struct RawNight: Equatable, Sendable {
             let morning = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: wakeDay) ?? wakeDay
             let night = blocks.filter { $0.start == main.start || $0.end < morning }
             let minutes = night.reduce(0.0) { $0 + $1.asleep } / 60
-            guard minutes >= 1, let firstSleep = night.first?.start else { return nil }
+            // A block after the main one that ends before 10:00 belongs to the night, so the wake is the night's last end.
+            guard minutes >= 1, let firstSleep = night.first?.start, let lastWake = night.map(\.end).max() else { return nil }
             let inBed = list.filter { $0.stage == .inBed && $0.start <= firstSleep && firstSleep <= $0.end }
             let bed = max(start, inBed.map(\.start).min() ?? firstSleep)
-            return RawNight(asleepMin: Int(minutes.rounded(Rounding.rule)), bedtime: bed, wake: main.end, source: source.name,
+            return RawNight(asleepMin: Int(minutes.rounded(Rounding.rule)), bedtime: bed, wake: lastWake, source: source.name,
                             bundleID: source.bundleID)
         }
         return nights.max { ($0.asleepMin, $0.source, $0.bundleID ?? "") < ($1.asleepMin, $1.source, $1.bundleID ?? "") }

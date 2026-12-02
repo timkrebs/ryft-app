@@ -122,6 +122,7 @@ enum ActivityFormat {
     static func input(fromMeters meters: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let meters, meters > 0 else { return "" }
         let value = Measurement(value: meters, unit: UnitLength.meters).converted(to: distanceUnit(locale)).value
-        return value.formatted(.number.servedPrecision(.fractionLength(0...2)).locale(locale).grouping(.never))
+        // A field the user edits and saves, not a served number: its rounding stays as it was (RFT-173 review).
+        return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale).grouping(.never)) // rounding: not a served value
     }
 }

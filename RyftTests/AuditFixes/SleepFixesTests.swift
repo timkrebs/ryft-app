@@ -190,6 +190,22 @@ struct SleepFixesTests {
         #expect(night.asleepMin == 600 && night.bedtime == sofa && night.wake == wake)
     }
 
+    /// 23:00–04:00, 90 minutes awake, 05:30–08:00: the later block ends before 10:00, so it is the night's and the
+    /// wake is 08:00, not the main block's 04:00 (review of the draft).
+    @Test("F-07 a block after the main one that ends before 10:00 moves the wake")
+    func laterNightBlockMovesTheWake() throws {
+        let calendar = try calendar()
+        let bed = try date("2026-12-01", 23, calendar: calendar)
+        let four = try date("2026-12-02", 4, calendar: calendar)
+        let back = try date("2026-12-02", 5, 30, calendar: calendar)
+        let wake = try date("2026-12-02", 8, calendar: calendar)
+        let segments = [SleepSegment(start: bed, end: four, stage: .core, source: "Watch"),
+                        SleepSegment(start: back, end: wake, stage: .core, source: "Watch")]
+        let night = try #require(RawNight.from(segments, before: try date("2026-12-02", 9, calendar: calendar),
+                                               calendar: calendar))
+        #expect(night.asleepMin == 450 && night.bedtime == bed && night.wake == wake)
+    }
+
     @Test("F-07 one source's overlapping asleep segments count once")
     func overlappingSleepCountsOnce() throws {
         let calendar = try calendar()
