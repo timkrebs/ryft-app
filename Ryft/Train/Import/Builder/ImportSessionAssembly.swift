@@ -204,7 +204,10 @@ enum ImportSessionAssembly {
                                    status: .completed, planDayId: dayID,
                                    bodyweightKg: PlusLoadSummary.mostCommon(bodyweights), exercises: exercises)
         let lookup = Dictionary(pending.map { ($0.exercise.id, $0.exercise) }, uniquingKeysWith: { first, _ in first })
-        let volume = Volume.of(session, bodyweightKg: context.decisions.profileWeightKg) { lookup[$0] }
+        // The body weight the platform scores with: the session's own (the file's). Without it the platform takes the last
+        // earlier session's or 75 kg, which the preview can't know, so a body-weight exercise leaves the volume a dash
+        // (never the profile's weight, which the platform doesn't use). The payload is unchanged.
+        let volume = Volume.of(session) { lookup[$0] }
         return Built(session: session, setCount: total, skippedSets: skipped, volumeKg: volume, notes: notes)
     }
 

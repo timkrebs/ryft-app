@@ -22,7 +22,6 @@ struct ImportDecisions: Equatable, Sendable {
     var history: ImportHistoryChoice
     /// "Make this my active plan": the bundle index of the plan to enrol in (week 1, day 0, once it's uploaded).
     var enrolPlanIndex: Int?
-    var profileWeightKg: Double?
 
     init(account: String, zone: TimeZone, exercises: [SourceExerciseKey: ImportExerciseChoice] = [:],
          plans: [ImportPlanChoice] = [], history: ImportHistoryChoice = ImportHistoryChoice(), enrolPlanIndex: Int? = nil) {

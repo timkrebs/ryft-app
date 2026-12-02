@@ -82,19 +82,19 @@ struct TrainPlansSummaryTests {
         var local = MockTrain.completed
         local.strain = nil
         local.muscularTrimp = nil
-        // RFT-173 F-02: the volume is SCORING.md's from the logged sets, so the summary needs the exercises; a local
-        // `volume_kg` (the phone's old estimate) is not shown before `…/complete` answers.
-        local.volumeKg = 123_456
+        // RFT-173 F-02: the volume is SCORING.md's from the logged sets and the session's body weight, so the summary
+        // needs the exercises (`LocalSession.read` hands it no PUT estimate: `TrainFixesTests.offlineHistoryVolume`).
+        local.volumeKg = nil
+        local.bodyweightKg = 80
         let exercises = Dictionary(uniqueKeysWithValues: MockTrain.exercises.map { ($0.id, $0) })
         let content = SessionSummaryContent(session: local, answered: false, pendingCompletion: true, locale: english,
-                                            bodyweightKg: 80, exercise: { exercises[$0] })
+                                            exercise: { exercises[$0] })
         #expect(content.strainState == .pending)
         #expect(content.hero.strain == nil && content.hero.numeral == nil)
         #expect(content.hero.caption == "Strain · arrives once your workout is scored")
         #expect(content.showsWillSync)
         #expect(content.tiles[2].value == Fmt.placeholder)
         #expect(content.tiles[1].value != Fmt.placeholder, "the volume is the logged sets'")
-        #expect(!content.tiles[1].value.contains("123"), "the local estimate is not the platform's volume")
     }
 
     /// `…/complete` always brings a strain (the muscular load on the strain scale), so an answer without one is a session

@@ -112,7 +112,21 @@ final class LocalSession {
         status == .completed && pendingCompletion ? .inProgress : status
     }
 
-    var summary: SessionSummary { SessionSummary(wire) }
+    /// What the screens read of a session logged here (History's rows and detail, the finish sheet, Strain, My Day): the
+    /// PUT document without its volume estimate. The volume is the platform's `volume_kg` once `…/complete` answered;
+    /// until then SCORING.md's (`Volume.of`) from the logged sets and the session's own body weight (the one the
+    /// platform scores with), nil (a dash) when an input is missing: an exercise `exercise` doesn't know, or a
+    /// body-weight exercise without a body weight. A pending session's stored `volume_kg` is never shown: one finished
+    /// offline before RFT-173 kept the phone's old estimate there.
+    func read(exercise: (UUID) -> Exercise?) -> TrainSession {
+        var doc = wire
+        doc.volumeKg = pendingCompletion ? nil : volumeKg
+        if doc.volumeKg == nil { doc.volumeKg = Volume.of(doc, exercise: exercise) }
+        return doc
+    }
+
+    /// `read`'s summary (History's rows).
+    func summary(exercise: (UUID) -> Exercise?) -> SessionSummary { SessionSummary(read(exercise: exercise)) }
 
     /// Takes a server document into the local copy. Sets and exercises are
     /// upserted by id and never removed: anything logged locally while the

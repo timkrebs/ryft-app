@@ -42,11 +42,12 @@ struct SessionSummaryContent: Equatable {
     let showsWillSync: Bool
 
     /// - Parameters:
-    ///   - session: the platform's answer, else the local document.
+    ///   - session: the platform's answer, else the local session as the screens read it (`LocalSession.read`: its
+    ///     volume SCORING.md's until `…/complete` answers, never the PUT's estimate).
     ///   - answered: `…/complete` answered (the session's scores are the platform's).
     ///   - pendingCompletion: the local session waits for `…/complete` (offline).
     init(session: TrainSession?, answered: Bool, pendingCompletion: Bool, locale: Locale = .autoupdatingCurrent,
-         bodyweightKg: Double? = nil, exercise: (UUID) -> Exercise? = { _ in nil }) {
+         exercise: (UUID) -> Exercise? = { _ in nil }) {
         let title = session?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? String(localized: "Workout") : title
         let date = session.map { $0.endedAt ?? $0.startedAt }
@@ -64,14 +65,7 @@ struct SessionSummaryContent: Equatable {
         let strain = session?.strain
         strainState = strain != nil ? .scored : .pending
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: Self.missingCaption(strainState), locale: locale)
-        // Until `…/complete` answers, a `volume_kg` on the local document is the phone's old estimate (a session
-        // finished offline before RFT-173 stored one), not the platform's: show SCORING.md's volume instead (F-02).
-        let shown = answered ? session : session.map { local -> TrainSession in
-            var local = local
-            local.volumeKg = nil
-            return local
-        }
-        tiles = Self.tiles(shown, locale: locale, bodyweightKg: bodyweightKg, exercise: exercise)
+        tiles = Self.tiles(session, locale: locale, exercise: exercise)
         showsWillSync = !answered && pendingCompletion
     }
 
@@ -87,7 +81,7 @@ struct SessionSummaryContent: Equatable {
     }
 
     /// Duration, Volume, Muscular load, Sets (strain is the hero).
-    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent, bodyweightKg: Double? = nil,
+    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent,
                       exercise: (UUID) -> Exercise? = { _ in nil }) -> [WorkoutStat] {
         let sets = session?.exercises.flatMap(\.sets) ?? []
         var duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: Fmt.placeholder)
@@ -97,7 +91,7 @@ struct SessionSummaryContent: Equatable {
             duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: shown.value, unit: shown.unit,
                                    spoken: Fmt.spokenDuration(minutes: minutes, locale: locale))
         }
-        let volume = volumeParts(session.flatMap { Volume.of($0, bodyweightKg: bodyweightKg, exercise: exercise) }, locale: locale)
+        let volume = volumeParts(session.flatMap { Volume.of($0, exercise: exercise) }, locale: locale)
         let completed = sets.filter { $0.completedAt != nil }.count
         return [
             duration,
@@ -168,9 +162,9 @@ struct SessionSummarySheet: View {
     }
 
     var body: some View {
-        let content = SessionSummaryContent(session: completed ?? session?.wire, answered: completed != nil,
-                                            pendingCompletion: session?.pendingCompletion == true, locale: locale,
-                                            bodyweightKg: state.user?.weightKg, exercise: library.exercise(id:))
+        let content = SessionSummaryContent(session: completed ?? session?.read(exercise: library.exercise(id:)),
+                                            answered: completed != nil, pendingCompletion: session?.pendingCompletion == true,
+                                            locale: locale, exercise: library.exercise(id:))
         let prs = completed?.prs ?? session?.prs ?? []
         ScrollView {
             VStack(spacing: 0) {

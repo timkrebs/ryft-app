@@ -155,7 +155,7 @@ final class StrainViewModel {
     var activities: [ActivityItem] {
         let start = calendar.startOfDay(for: date)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        let local = store.completedSessions(from: start, to: end).map(\.summary)
+        let local = store.completedSessions(from: start, to: end).map { $0.summary(exercise: store.exercise(id:)) }
         let sessions = TrainLibrary.merged(local: local, remote: detail?.strain?.sessions ?? [])
         var linked = Set<UUID>()
         var items: [ActivityItem] = (detail?.workouts ?? []).map { w in

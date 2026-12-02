@@ -24,8 +24,13 @@ struct TrainFixesTests {
         #expect(Volume.of(workout, bodyweightKg: 80, exercise: { _ in nil }) == nil)
         let summary = SessionSummaryContent(session: workout, answered: false, pendingCompletion: true, locale: english, exercise: lookup)
         #expect(summary.tiles.first { $0.id == "volume" }?.value == Fmt.placeholder)
-        let detail = SessionDetailContent(summary: nil, session: workout, loaded: true, locale: english, bodyweightKg: 80, exercise: lookup)
-        #expect(detail.tiles.first { $0.id == "volume" }?.value == "1,920")
+        // Never the profile's weight: the platform scores with the session's (review 5).
+        let detail = SessionDetailContent(summary: nil, session: workout, loaded: true, locale: english, exercise: lookup)
+        #expect(detail.tiles.first { $0.id == "volume" }?.value == Fmt.placeholder)
+        var weighed = workout
+        weighed.bodyweightKg = 80
+        let known = SessionDetailContent(summary: nil, session: weighed, loaded: true, locale: english, exercise: lookup)
+        #expect(known.tiles.first { $0.id == "volume" }?.value == "1,920")
 
         var served = workout
         served.volumeKg = 2_000
@@ -55,21 +60,21 @@ struct TrainFixesTests {
         #expect(Volume.of(workout, bodyweightKg: 100) { _ in exercise } == 1_600)
     }
 
-    @Test("F-02 import preview with missing body weight cannot give a complete volume")
+    /// Review 5: with no session body weight in the file the platform scores with the last earlier session's weight or
+    /// 75 kg, never the profile's (the builder no longer takes it), so the preview can't know the volume: a dash, not
+    /// 2,400 kg from a 100 kg profile. The payload carries no body weight either.
+    @Test("F-02 / review 5: import preview with no session body weight shows a dash, not a profile-weight volume")
     func importPreviewVolume() throws {
         let bundle = ImportBuildFixture.bundle([
             ImportBuildFixture.session(exercises: [("Pull-Ups", [(nil, 8), (nil, 8), (nil, 8)])]),
         ])
-        var decisions = ImportBuildFixture.decisions()
+        let decisions = ImportBuildFixture.decisions()
         let unknown = try ImportBuildFixture.build(bundle, decisions)
         let preview = try #require(unknown.sessions.first)
         #expect(preview.volumeKg == nil)
+        #expect(preview.session?.bodyweightKg == nil)
         #expect(ImportBuilder.totals(of: unknown, including: [preview.id]).volumeKg == nil)
         #expect(ImportPreviewText.counts(preview).hasSuffix(Fmt.placeholder))
-        decisions.profileWeightKg = 80
-        let known = try ImportBuildFixture.build(bundle, decisions)
-        #expect(known.sessions.first?.volumeKg == 1_920)
-        #expect(known.sessions.first?.session?.bodyweightKg == nil)
 
         let existing = ImportExisting(checked: true, plans: [:], sessionIDs: [preview.id], logged: [],
                                       sessionVolumes: [preview.id: 2_000])
@@ -139,21 +144,6 @@ struct TrainFixesTests {
         #expect(rows(entry, exerciseID: UUID(), calendar: calendar).first?.date == "Dec 1")
     }
 
-    /// Review 5: no session body weight in the file. The platform scores with the last earlier session's weight or
-    /// 75 kg, not the profile's, so the preview can't know the volume: a dash, not 2,400 kg from a 100 kg profile.
-    @Test("Review 5: the import preview doesn't use the profile weight the platform won't score")
-    func importPreviewIgnoresProfileWeight() throws {
-        let bundle = ImportBuildFixture.bundle([
-            ImportBuildFixture.session(exercises: [("Pull-Ups", [(nil, 8), (nil, 8), (nil, 8)])]),
-        ])
-        var decisions = ImportBuildFixture.decisions()
-        decisions.profileWeightKg = 100
-        let built = try ImportBuildFixture.build(bundle, decisions)
-        let preview = try #require(built.sessions.first)
-        #expect(preview.volumeKg == nil)
-        #expect(ImportPreviewText.counts(preview).hasSuffix(Fmt.placeholder))
-    }
-
     /// Review 2: three sets of eight unloaded pull-ups, 80 kg body weight, finished offline (waiting for `…/complete`).
     /// History's row and its detail show SCORING.md's 1,920 kg, as the finish sheet does, not the PUT's 0 kg estimate;
     /// without a body weight the tile shows a dash and the row no volume.
@@ -174,19 +164,30 @@ struct TrainFixesTests {
         workout.bodyweightKg = bodyweight
         let lookup = { (id: UUID) in MockTrain.exercises.first { $0.id == id } }
 
-        let summary = workout.summary
+        // A `volume_kg` stored on a pending session (the old estimate, finished offline before RFT-173) isn't shown.
+        workout.volumeKg = 123_456
+
+        // History's row (`TrainLibrary.cachedSessions`/`sessionsRead`), its detail (`sessionRead`) and the finish sheet
+        // all read `LocalSession.read`.
+        let summary = workout.summary(exercise: lookup)
         let row = TrainHistoryRows.row(summary, locale: english)
-        let detail = SessionDetailContent(summary: summary, session: workout.wire, loaded: true, locale: english,
-                                          exercise: lookup)
-        let tile = detail.tiles.first { $0.id == "volume" }?.value
+        let detail = SessionDetailContent(summary: summary, session: workout.read(exercise: lookup), loaded: true,
+                                          locale: english, exercise: lookup)
+        let sheet = SessionSummaryContent(session: workout.read(exercise: lookup), answered: false, pendingCompletion: true,
+                                          locale: english, exercise: lookup)
+        let tiles = [detail.tiles, sheet.tiles].map { $0.first { $0.id == "volume" }?.value }
         if bodyweight != nil {
             #expect(row.meta?.contains("1,920") == true)
-            #expect(tile == "1,920")
+            #expect(tiles == ["1,920", "1,920"])
         } else {
             #expect(!(row.meta ?? "").contains("kg"))
-            #expect(tile == Fmt.placeholder)
+            #expect(tiles == [Fmt.placeholder, Fmt.placeholder])
         }
+        workout.volumeKg = nil
         #expect(workout.wire.volumeKg == 0, "the PUT body keeps its estimate")
+        workout.pendingCompletion = false
+        workout.volumeKg = 2_000
+        #expect(workout.read(exercise: lookup).volumeKg == 2_000, "the platform's once `…/complete` answered")
     }
 
     /// F-02 changes what the screens show, not the PUT: a session finished on the phone and waiting for `…/complete`

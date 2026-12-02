@@ -135,22 +135,20 @@ final class ScreenModels {
         // So is the range Insights loaded: the next side's cards wait for their own read (outlines).
         state.forgetsAccountState { [weak insights] in insights?.forget() }
         router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights, onboarding: onboarding)
-        let importer = ImportCoordinator(env: state.env, library: library, uploader: trainImport,
-                                         pendingGate: { [onboarding] in onboarding.pendingGate },
-                                         awaitsConfirmation: { [onboarding] in onboarding.awaitsConfirmation },
-                                         // An import started in Profile → Data ends on Fitness: the Profile sheet
-                                         // (`app.structure_v2`) closes, so the plan isn't pushed behind it.
-                                         showStrain: { [state] in
-                                             state.showsProfile = false
-                                             state.selectedTab = .strain
-                                         },
-                                         openRoute: { [state, strain] route in
-                                             state.showsProfile = false
-                                             strain.requestedRoute = route
-                                             state.selectedTab = .strain
-                                         })
-        importer.profileWeightKg = { [weak state] in state?.user?.weightKg }
-        self.importer = importer
+        importer = ImportCoordinator(env: state.env, library: library, uploader: trainImport,
+                                     pendingGate: { [onboarding] in onboarding.pendingGate },
+                                     awaitsConfirmation: { [onboarding] in onboarding.awaitsConfirmation },
+                                     // An import started in Profile → Data ends on Fitness: the Profile sheet
+                                     // (`app.structure_v2`) closes, so the plan isn't pushed behind it.
+                                     showStrain: { [state] in
+                                         state.showsProfile = false
+                                         state.selectedTab = .strain
+                                     },
+                                     openRoute: { [state, strain] route in
+                                         state.showsProfile = false
+                                         strain.requestedRoute = route
+                                         state.selectedTab = .strain
+                                     })
         let env = state.env
         featureFlags = (env.flags as? FlagStore).map { store in
             FeatureFlags(flags: store, clock: env.clock) {

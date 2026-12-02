@@ -79,7 +79,7 @@ struct SessionDetailContent: Equatable {
     ///   - loaded: the read is over (`session` nil then means it failed).
     ///   - exercise: the exercise in the library, for its name and any local volume.
     init(summary: SessionSummary?, session: TrainSession?, loaded: Bool, locale: Locale = .autoupdatingCurrent,
-         bodyweightKg: Double? = nil, exercise: (UUID) -> Exercise? = { _ in nil }) {
+         exercise: (UUID) -> Exercise? = { _ in nil }) {
         state = session != nil ? .loaded : (loaded ? .failed : .loading)
         let rawTitle = (session?.title ?? summary?.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if !rawTitle.isEmpty {
@@ -117,8 +117,9 @@ struct SessionDetailContent: Equatable {
         let known = session != nil || summary != nil
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: known ? Self.noStrainCaption : nil, locale: locale)
 
-        let volumeKg = session?.volumeKg ?? summary?.volumeKg
-            ?? session.flatMap { Volume.of($0, bodyweightKg: bodyweightKg, exercise: exercise) }
+        // The session's volume once it is here (served, or SCORING.md's from its own body weight; `LocalSession.read` for
+        // one logged here), a dash when an input is missing; the summary's until then.
+        let volumeKg: Double? = if let session { Volume.of(session, exercise: exercise) } else { summary?.volumeKg }
         let volume = SessionSummaryContent.volumeParts(volumeKg, locale: locale)
         tiles = [
             WorkoutStat(id: "volume", label: String(localized: "Volume"), value: volume.value, unit: volume.unit),
@@ -222,9 +223,8 @@ final class SessionDetailViewModel {
         return found
     }
 
-    func content(locale: Locale = .autoupdatingCurrent, bodyweightKg: Double? = nil) -> SessionDetailContent {
-        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale,
-                             bodyweightKg: bodyweightKg, exercise: library.exercise(id:))
+    func content(locale: Locale = .autoupdatingCurrent) -> SessionDetailContent {
+        SessionDetailContent(summary: summary, session: session, loaded: loaded, locale: locale, exercise: library.exercise(id:))
     }
 
     /// Reads the whole session. Again on every appearance (back from the exercise page) and when the iPhone goes online: a
@@ -262,12 +262,11 @@ struct SessionDetailView: View {
 /// Wiring; the first model handed in is kept for the screen's lifetime.
 private struct SessionDetailScreen: View {
     @State var model: SessionDetailViewModel
-    @Environment(AppState.self) private var state: AppState?
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
 
     var body: some View {
-        SessionDetailPage(content: model.content(locale: locale, bodyweightKg: state?.user?.weightKg), key: model.sessionID.uuidString,
+        SessionDetailPage(content: model.content(locale: locale), key: model.sessionID.uuidString,
                           numeralStyle: env.settings.heroNumerals.style, failureDetails: model.failureDetails,
                           failureText: model.failureText, retry: { await model.load(userInitiated: true) })
             .task(id: env.connectivity.isOnline) { await model.load() }
