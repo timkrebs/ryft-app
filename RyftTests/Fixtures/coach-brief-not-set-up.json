@@ -1,0 +1,19 @@
+{
+  "day": "2027-01-18",
+  "as_of": "2027-01-18T06:50:12Z",
+  "stale": false,
+  "setup": { "state": "not_started", "missing": ["goal", "height", "weight"] },
+  "stance": "hold",
+  "train": { "strain_target": { "min": 9.5, "max": 13.5 }, "shift": [] },
+  "fuel": null,
+  "recover": { "bedtime_from": "21:45", "bedtime_to": "22:15", "wake": "07:00", "need_min": 495 },
+  "reasons": [
+    { "code": "recovery_medium", "pillar": "recovery", "value": 55, "usual": null, "unit": "score", "days": null, "quality": "measured" }
+  ],
+  "confidence": { "overall": "medium", "training": "measured", "recovery": "measured", "fuel": "missing" },
+  "calibration": null,
+  "guardrails": [],
+  "yesterday": { "strain": 8.6, "strain_target": { "min": 9.2, "max": 13.2 }, "energy_kcal": null, "energy_target_kcal": null,
+                 "stance": "hold", "effect": [] },
+  "levers": [ { "code": "sleep_window", "days": null } ]
+}

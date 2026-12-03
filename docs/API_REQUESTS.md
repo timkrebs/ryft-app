@@ -3,6 +3,27 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Coach brief (RFT-171, 2026-12-03)
+
+From mirroring `GET /v1/coach/brief` (API.md 2026-12-03, D358-D361) for the brief card and the Why sheet. The contract
+carries yesterday's effect (`yesterday.effect`, `fuel.delta.reason`), the calibration progress (`calibration`) and the
+two levers; those are not gaps. Strain so far is not a gap either (it comes from today's score read).
+
+1. **CB1: the recovery reason's `usual` (P2).**
+   - **Motivation.** The Why sheet shows, per reason, the value, the account's usual and a small ruler between them
+     (the coach plan's reason rows). In every recovery example (`recovery_high`, `recovery_medium`, `recovery_low`) and
+     in `fuel_low`, `availability_*` and `underfueled_yesterday`, `usual` is `null`; only `load_above_usual` and
+     `load_below_usual` carry one. The recovery row, the first one on the sheet, would have a value and no ruler.
+   - **Desired shape.** `reasons[].usual` for `recovery_*` = the account's recovery baseline in the same `unit`
+     (`score`, 0-100), `null` while the baseline calibrates (`calibration.nights < nights_needed`). The ruler stays
+     out of the contract: the app draws it from `value` and `usual` and never computes a figure.
+   - **Screens.** Today -> the brief's Why sheet, Recovery section. Until it is served, the row shows the value alone.
+2. **CB2: is `usual` for `fuel_low` meant to stay `null`? (question)** API.md says "the mean daily energy balance
+   against the rule-independent plan, negative below it", so zero is the usual. The app will show no ruler for it and
+   needs no change; a line in API.md that `null` is intended would settle it.
+
+Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
 ## RYFT Age presentation (open, 2026-12-01)
 
 - Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.
