@@ -325,11 +325,15 @@ start_enumeration() {
   rm -f "$out/shards/$listing_kind.timedout"
   "$@" > "$out/logs/enumerate-$listing_kind.log" 2>&1 &
   listing_pid=$!
-  # Its own sleep goes with it when wait_enumerations stops it. When the time is up it records the timeout before it
-  # stops the listing: a stopped listing can still exit 0 (and write a list), and is red all the same.
+  # Its own sleep goes with it when wait_enumerations stops it. When the time is up and the listing hasn't written its
+  # list (it may have finished while wait_enumerations still waits for the other one), it records the timeout before
+  # it stops the listing: a stopped listing can still exit 0 (and write a list), and is red all the same.
   ( trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
     sleep "${CI_ENUMERATE_TIMEOUT:-300}" & sleeper=$!
-    wait "$sleeper" && : > "$out/shards/$listing_kind.timedout" && kill -TERM "$listing_pid" 2>/dev/null
+    wait "$sleeper" || exit 0
+    [ -s "$out/shards/$listing_kind-plan.json" ] && exit 0
+    : > "$out/shards/$listing_kind.timedout" || true
+    kill -TERM "$listing_pid" 2>/dev/null
   ) > /dev/null 2>&1 &
   enumerate_jobs="$enumerate_jobs $listing_kind:$listing_pid:$!"
   enumerate_pids="$enumerate_pids $listing_pid $!"

@@ -16,6 +16,7 @@ FAKE_XCODEBUILD_ENUMERATE (the first listing of each plan):
     hang-once           silent until the watchdog stops it
     hang-startup-once   the simulator-start words, then silent until the watchdog stops it
     hang-exit0-once     silent; the watchdog's TERM makes it write the full list and exit 0
+    (FAKE_XCODEBUILD_ENUMERATE_PLAN=Unit or UISmoke limits it to that plan's listing.)
 FAKE_XCODEBUILD_FIRST (the first start of each bundle; FAKE_XCODEBUILD_DIR keeps one marker per bundle):
     unstarted   "Failed to install or launch the test runner", a bundle without tests: the one case to start again
     started     the same, after a test started (in the log and the bundle): a host crash, a test failure
@@ -89,6 +90,8 @@ def write_list():
 
 if "-enumerate-tests" in args:
     once = os.environ.get("FAKE_XCODEBUILD_ENUMERATE")
+    if os.environ.get("FAKE_XCODEBUILD_ENUMERATE_PLAN", "Ryft_") not in Path(value("-xctestrun")).name:
+        once = None
     marker = Path(os.environ["FAKE_XCODEBUILD_DIR"]) / ("enumerated-" + Path(value("-xctestrun")).name)
     if once and not marker.exists():
         marker.touch()

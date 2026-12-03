@@ -94,6 +94,13 @@ run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=clones UNIT_DEVICES=u1 UI_DEVICE=m 
   FAKE_XCODEBUILD_ENUMERATE=hang-startup-once CI_ENUMERATE_TIMEOUT=2
 [ "$status" -eq 0 ] && [ "$(listing_retries)" = 2 ] && grep -q 'timed out after 2 s' "$dir/out.txt" && r=ok || r=bad
 check "a listing that hangs after a failed simulator start: stopped, tried once more" "$r"
+# Two devices: the UI listing finishes at once, the unit one hangs; the UI watchdog expires while the unit one is
+# still waited for, and must not mark the finished listing as timed out.
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" \
+  FAKE_XCODEBUILD_ENUMERATE=hang-startup-once FAKE_XCODEBUILD_ENUMERATE_PLAN=Unit CI_ENUMERATE_TIMEOUT=2
+[ "$status" -eq 0 ] && [ "$(listing_retries)" = 1 ] && grep -q 'listing the unit plan timed out' "$dir/out.txt" \
+  && ! grep -q 'listing the ui plan' "$dir/out.txt" && r=ok || r=bad
+check "one listing hangs after a failed simulator start, the other finished: only the hung one is tried again" "$r"
 run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" \
   FAKE_XCODEBUILD_ENUMERATE=hang-exit0-once CI_ENUMERATE_TIMEOUT=2
 [ "$status" -ne 0 ] && grep -q 'listing the unit plan timed out after 2 s (stopped by its watchdog, exit 0)' \
