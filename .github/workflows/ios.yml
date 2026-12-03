@@ -139,9 +139,10 @@ jobs:
       # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
       POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
       # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
-      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '3' }}
-      # The Mac: 2 UI shards. With 3 (six booted devices) a hosted unit test's layout went 45 s without a sample
-      # (run 46981918210), and the UI shards finished well before the slowest unit shard anyway.
+      # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
+      # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
+      # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet.
+      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
       UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
       UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}

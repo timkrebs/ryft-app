@@ -70,6 +70,25 @@
   taken: the lint dry run of `ci-test.sh run` writes `build/logs`, `build/shards` and `build/unit.status` in the
   checkout. "No earlier results" removes them in CI.
 
+## Mac runs after the fix (2026-12-02/03)
+| Run | Head | Shards (unit + UI) | Build job | Tests step | Slowest process | Result |
+| --- | --- | --- | ---: | ---: | --- | --- |
+| 46949019289 | `main` b923f16 | 1 + 1, one after the other | 40:03 | 36:18 (Unit 19:01, UI 17:15) | – | green |
+| 46981918210 | 824b6d0 | 3 + 3 | 20:27 | 13:35 | unit-2 13:32 | red: `ProfileDataTests/hostedTap` (6 s on main) got 1 layout sample in 45 s; memory 29 % free, swap 32 GB |
+| 46994888445 | b8173ba | 3 + 2 | – | 11:16 | ui-1 11:16 | red: `BodySettingsWaitTests/offlineMidSaveThenRefresh`, a race in the test (fixed in aadcbf7) |
+| 47003421938 | aadcbf7 | 3 + 2 | 17:02 | 11:52 | ui-1 11:49 | green; memory 31 % free, swap 23.7 GB; disk 113 → 99 GB |
+
+- Cases, 47003421938 vs 46949019289: Unit 5,835 functions, 9,134 results (9,130 passed, 4 skipped) on both; UISmoke
+  64 (63 passed, 1 skipped) on both.
+- Coverage is **not** equal yet: Ryft 75.2 / Networking 90.4 / Sync 93.2 / Persistence 96.4 / View models 94.3
+  (sharded, merged bundle) vs 75.8 / 87.5 / 92.1 / 95.7 / 92.9 (main). Main is stable (75.7–75.8 over three runs),
+  the one-process run from the `.xctestrun` (46875626968) matched main, and both sharded runs give the same shifted
+  numbers. 257 of 443 files differ, some down (ProfileView 55 → 44 %), most a little up. The shards' own reports
+  are in the Test times artifact from 5b1af80 to decide between a lossy `xcresulttool merge` and a split that
+  changes what runs.
+- Cleanup, every run: "Earlier simulators" deleted 0 (nothing left over); the end deleted 6 (3 + 3) or 5 (3 + 2),
+  left 0 "RYFT CI*" devices and 0 "RYFT CI*" clones.
+
 ## Still to do once runs are possible
 1. First sharded run: check `-derivedDataPath` with `-xctestrun`, `-skip-testing` with the xctestrun's own skip list,
    `xcresulttool merge` with coverage, clone boot times.
