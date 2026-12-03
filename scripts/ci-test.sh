@@ -11,6 +11,9 @@ dry_run=${CI_TEST_DRY_RUN:-0}
 # Overridden only by `make lint` ("sh scripts/ci-test-fake-xcodebuild.sh", split into words where it's used) to test
 # the retry of a shard that couldn't start.
 xcodebuild=${CI_TEST_XCODEBUILD:-xcodebuild}
+# Where the logs, shard lists, result bundles and unit.status go. ios.yml's later steps read them from build/; only
+# `make lint` points it elsewhere, so its runs never touch a checkout's own results.
+out=${CI_TEST_OUT:-build}
 
 fail() {
   printf '::error::ci-test: %s\n' "$*" >&2
@@ -202,7 +205,7 @@ cancel_tests() {
   fi
   # A timed-out step would otherwise show no test output at all: the tail of every log (the whole logs are in the
   # Results artifact).
-  for log in build/logs/*.log; do
+  for log in "$out"/logs/*.log; do
     [ -f "$log" ] || continue
     printf '::group::%s (cancelled, last 200 lines)\n' "$(basename "$log" .log)"
     tail -n 200 "$log"
@@ -216,7 +219,7 @@ cancel_tests() {
 launch() {
   name=$1
   shift
-  log="build/logs/$name.log"
+  log="$out/logs/$name.log"
   offset=$(($(date +%s) - started_at))
   if [ "$dry_run" = 1 ]; then
     print_command "$@"
@@ -239,26 +242,29 @@ nth() {
 
 # A process that couldn't even start its tests is started once more on the same device: run 47016968544's unit-2
 # stopped after 34 s with "Failed to install or launch the test runner" (CoreSimulator couldn't create the widget's
-# placeholder) while three other devices installed the app at the same moment. Test failures are never retried here.
+# placeholder) while three other devices installed the app at the same moment. Only when no test started: a test
+# that crashes the host can end with the same words when the runner's restart fails, and that is a test failure.
 retryable() {
   case " $retried " in *" $1 "*) return 1 ;; esac
-  grep -q "Failed to install or launch the test runner" "build/logs/$1.log" 2>/dev/null
+  log="$out/logs/$1.log"
+  grep -q "Failed to install or launch the test runner" "$log" 2>/dev/null || return 1
+  ! grep -qE "Test (Case|case|Suite) '|◇ Test|✔ Test|✘ Test" "$log"
 }
 
 relaunch() {
-  mv "build/logs/$1.log" "build/logs/$1-try1.log"
+  mv "$out/logs/$1.log" "$out/logs/$1-try1.log"
   retried="$retried $1"
   case "$1" in
     unit-*)
       k=${1#unit-}
-      if [ "$unit_shards" -eq 1 ]; then rm -rf build/Unit.xcresult; else rm -rf "build/Unit-$k.xcresult"; fi
+      if [ "$unit_shards" -eq 1 ]; then rm -rf "$out/Unit.xcresult"; else rm -rf "$out/Unit-$k.xcresult"; fi
       launch_unit "$k" "$(nth "$k" $UNIT_DEVICES)" ;;
     ui-*)
       k=${1#ui-}
-      rm -rf "build/UISmoke-$k.xcresult"
+      rm -rf "$out/UISmoke-$k.xcresult"
       launch_ui_shard "$k" "$(nth "$k" $UI_DEVICES)" ;;
     ui)
-      rm -rf build/UISmoke.xcresult
+      rm -rf "$out/UISmoke.xcresult"
       launch_ui ;;
   esac
 }
@@ -266,20 +272,20 @@ relaunch() {
 launch_unit() {
   shard=$1
   udid=$2
-  bundle="build/Unit-$shard.xcresult"
-  if [ "$unit_shards" -eq 1 ]; then bundle=build/Unit.xcresult; fi
+  bundle="$out/Unit-$shard.xcresult"
+  if [ "$unit_shards" -eq 1 ]; then bundle="$out/Unit.xcresult"; fi
   set -- $xcodebuild test-without-building -xctestrun "$unit_plan" -destination "platform=iOS Simulator,id=$udid" \
-    -derivedDataPath "build/DD-unit-$shard" -collect-test-diagnostics never \
+    -derivedDataPath "$out/DD-unit-$shard" -collect-test-diagnostics never \
     -parallel-testing-worker-count 1 -resultBundlePath "$bundle"
   while IFS= read -r arg; do
     set -- "$@" "$arg"
-  done < "build/shards/unit-$shard.args"
+  done < "$out/shards/unit-$shard.args"
   launch "unit-$shard" "$@"
 }
 
 launch_ui() {
   set -- $xcodebuild test-without-building -xctestrun "$ui_plan" -destination "platform=iOS Simulator,id=$UI_DEVICE" \
-    -derivedDataPath build/DD-ui -collect-test-diagnostics never -resultBundlePath build/UISmoke.xcresult
+    -derivedDataPath "$out/DD-ui" -collect-test-diagnostics never -resultBundlePath "$out/UISmoke.xcresult"
   if [ "$ui_workers" -gt 1 ]; then
     set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$ui_workers"
   fi
@@ -290,11 +296,11 @@ launch_ui_shard() {
   shard=$1
   udid=$2
   set -- $xcodebuild test-without-building -xctestrun "$ui_plan" -destination "id=$udid" \
-    -derivedDataPath "build/DD-ui-$shard" -collect-test-diagnostics never \
-    -parallel-testing-enabled NO -resultBundlePath "build/UISmoke-$shard.xcresult"
+    -derivedDataPath "$out/DD-ui-$shard" -collect-test-diagnostics never \
+    -parallel-testing-enabled NO -resultBundlePath "$out/UISmoke-$shard.xcresult"
   while IFS= read -r arg; do
     set -- "$@" "$arg"
-  done < "build/shards/ui-$shard.args"
+  done < "$out/shards/ui-$shard.args"
   launch "ui-$shard" "$@"
 }
 
@@ -337,17 +343,17 @@ merge_units() {
     set --
     shard=1
     while [ "$shard" -le "$unit_shards" ]; do
-      set -- "$@" "build/Unit-$shard.xcresult"
+      set -- "$@" "$out/Unit-$shard.xcresult"
       shard=$((shard + 1))
     done
   else
-    set -- build/Unit-*.xcresult
+    set -- "$out"/Unit-*.xcresult
   fi
-  run_command xcrun xcresulttool merge --output-path build/Unit.xcresult "$@"
+  run_command xcrun xcresulttool merge --output-path "$out/Unit.xcresult" "$@"
 }
 
 run_tests() {
-  products=${CI_TEST_PRODUCTS:-build/DerivedData/Build/Products}
+  products=${CI_TEST_PRODUCTS:-$out/DerivedData/Build/Products}
   unit_plan=$(find_xctestrun Unit)
   ui_plan=$(find_xctestrun UISmoke)
   if [ "$ui_mode" = shards ]; then
@@ -360,13 +366,13 @@ run_tests() {
   [ "$#" -eq "$unit_shards" ] || fail "expected $unit_shards UDIDs in UNIT_DEVICES, got $#"
 
   if [ "$dry_run" != 1 ]; then
-    rm -rf build/Unit.xcresult build/Unit-*.xcresult build/UISmoke.xcresult build/UISmoke-*.xcresult \
-      build/DD-* build/unit.status
+    rm -rf "$out/Unit.xcresult" "$out"/Unit-*.xcresult "$out/UISmoke.xcresult" "$out"/UISmoke-*.xcresult \
+      "$out"/DD-* "$out/unit.status"
   fi
-  mkdir -p build/logs
-  python3 scripts/ci-shards.py --weights scripts/ci-shard-weights.json --shards "$unit_shards" --out build/shards
+  mkdir -p "$out/logs"
+  python3 scripts/ci-shards.py --weights scripts/ci-shard-weights.json --shards "$unit_shards" --out "$out/shards"
   if [ "$ui_mode" = shards ]; then
-    python3 scripts/ci-shards.py --ui-plan TestPlans/UISmoke.xctestplan --ui-shards "$ui_workers" --out build/shards
+    python3 scripts/ci-shards.py --ui-plan TestPlans/UISmoke.xctestplan --ui-shards "$ui_workers" --out "$out/shards"
   fi
 
   trap 'cancel_tests 130' INT
@@ -450,20 +456,20 @@ run_tests() {
 
   for process in $processes; do
     parse_process "$process"
-    if [ -f "build/logs/$name-try1.log" ]; then
+    if [ -f "$out/logs/$name-try1.log" ]; then
       printf '::group::%s — first try, could not start (last 50 lines)\n' "$name"
-      tail -n 50 "build/logs/$name-try1.log"
+      tail -n 50 "$out/logs/$name-try1.log"
       printf '\n::endgroup::\n'
     fi
     printf '::group::%s — %s, %s\n' "$name" "$result" "$(elapsed "$wall")"
-    cat "build/logs/$name.log"
+    cat "$out/logs/$name.log"
     printf '\n::endgroup::\n'
   done
   if [ "$unit_shards" -gt 1 ] && ! merge_units; then
     printf '::error::ci-test: could not merge unit result bundles\n'
     unit_status=failed
   fi
-  printf '%s\n' "$unit_status" > build/unit.status
+  printf '%s\n' "$unit_status" > "$out/unit.status"
 
   print_report
 
