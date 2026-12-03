@@ -3,6 +3,39 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Coach brief (RFT-171, 2026-12-03)
+
+From mirroring `GET /v1/coach/brief` (API.md 2026-12-03, D358-D361) for the brief card and the Why sheet. The contract
+carries yesterday's effect (`yesterday.effect`, `fuel.delta.reason`), the calibration progress (`calibration`) and the
+two levers; those are not gaps. Strain so far is not a gap either (it comes from today's score read).
+
+1. **CB1: the recovery reason's `usual` (P2).**
+   - **Motivation.** The Why sheet shows, per reason, the value, the account's usual and a small ruler between them
+     (the coach plan's reason rows). In every recovery example (`recovery_high`, `recovery_medium`, `recovery_low`) and
+     in `fuel_low`, `availability_*` and `underfueled_yesterday`, `usual` is `null`; only `load_above_usual` and
+     `load_below_usual` carry one. The recovery row, the first one on the sheet, would have a value and no ruler.
+   - **Desired shape.** `reasons[].usual` for `recovery_*` = the account's recovery baseline in the same `unit`
+     (`score`, 0-100), `null` while the baseline calibrates (`calibration.nights < nights_needed`). The ruler stays
+     out of the contract: the app draws it from `value` and `usual` and never computes a figure.
+   - **Screens.** Today -> the brief's Why sheet, Recovery section. Until it is served, the row shows the value alone.
+2. **CB2: is `usual` for `fuel_low` meant to stay `null`? (question)** API.md says "the mean daily energy balance
+   against the rule-independent plan, negative below it", so zero is the usual. The app will show no ruler for it and
+   needs no change; a line in API.md that `null` is intended would settle it.
+3. **CB3: why a recovery is `estimated` (P3).** `quality` `estimated` has two causes, a morning check-in and a short
+   baseline (`short_history`). The card's "estimated" sentence ("from your check-in" vs "while your baseline builds")
+   needs to know which; the app now guesses from `calibration.nights`, which is wrong on a day that has both.
+   Desired: `reasons[].source` (open: `checkin`, `short_history`, `wearable`), or `null`.
+4. **CB4: the usual as a band (P3).** `usual` is one number, so the reason row's ruler draws the usual as a single
+   tick, not the "usual range" band the design shows. Desired: `usual_low` / `usual_high` next to `usual` (additive).
+5. **CB5: why the fuel pillar is `missing` (P3).** `confidence.fuel` `missing` means either nothing was logged or
+   fewer than 2 credible, complete days of the last 3. The design says "No food logged yesterday" only when that is
+   true. Desired: `fuel_days` / `fuel_days_needed` (like `calibration`), or a reason code per cause.
+6. **CB6: the sleep window's time zone (question).** `recover.bedtime_from/to` and `wake` are local `HH:MM` with no
+   offset. The app formats them as given; confirm they are in the account's time zone and that the app needs no
+   conversion when the phone is in another zone (travel).
+
+Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
 ## RYFT Age presentation (open, 2026-12-01)
 
 - Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.

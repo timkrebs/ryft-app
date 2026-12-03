@@ -1,0 +1,56 @@
+# Review: Coach A4 steps 1–2 (RFT-171)
+
+## PR 1 `feat/coach-components`, round 1 (read-only, 2026-12-03)
+
+### code-reviewer: no blockers
+
+| # | Finding | Severity | Resolution |
+|---|---|---|---|
+| 1 | Wire models decoded required fields; API.md's A4 note says "decode every field as optional"; a `null` list would hide the card | should fix | b401e156: tolerant `init(from:)`, lists `?? []`, test with null lists and missing keys |
+| 2 | Strain so far compared unrounded vs the shown one decimal (15.24 vs 15.2 read "above") | should fix | b401e156: compared at one decimal, edge test |
+| 3 | Times placed on the account day: a DST night shifts "02:15" | should fix | b401e156: one `HH:MM` formatter on a fixed GMT calendar; two-digit hours in 24 h locales |
+| 4 | `Bundle+Strings` duplicated `TrackerCheckText.init` with a different check | should fix | b401e156: one shared helper (prefix check kept: the stricter one missed `en-GB`), resolved once per mapper |
+| 5 | `withKnownIssue` locked in spec/code disagreements | nit | b401e156: fixed in code, wrappers removed |
+| 6 | The conventions skill still says English only | nit | open: fleet docs, not this PR |
+| 7 | Snapshot marker file runs AX3 boards locally if left behind | nit | kept: env vars can't reach the test here; the marker is git-ignored and removed after each run |
+
+### ui-validator: no blockers (43 PNGs, re-rendered; German shows German)
+
+| # | Finding | Severity | Resolution |
+|---|---|---|---|
+| 1 | Wake "6:45" / axis "0:00" vs "22:00" | should fix | b401e156 (as code-review 3) |
+| 2 | `PillarConfidenceLine` one-line branch never fits in English | nit | kept: stacking is the designed fallback |
+| 3 | Paused line repeated the title | nit | b401e156: "Rest up. Targets are off until you say so." |
+| 4 | AX3 confidence marks touch their text; tag tight | nit | b401e156: spacing, tag padding |
+| 5 | 44 pt Check-in link leaves a tall gap | nit | b401e156: hit area via content shape |
+| 6 | Chip paragraph line spacing looser than plain paragraph | nit | open (Plus, phase 2) |
+| 7 | Stance "Recover" and row "Recover" on one card (spec D8) | owner | open: owner decides |
+
+### test-engineer
+- Wake leading zero and confidence sentence case: fixed in b401e156.
+- "Plus" in the spoken delta: the copy is now "250 kilocalories more than yesterday's plan".
+
+## Codex r1 (architect, both PRs against `main`), fix round 1 of 2
+
+### Verified (before fixing)
+
+Each test was written first and run on the head before the fix (#183 `a05ded32`, #184 `7077bf96`, iPhone 18 Pro simulator,
+iOS 27.2). "Fails" means a red test on that head. A fix goes in the PR that owns the code.
+
+| # | Finding | Holds? | Test (fails on the old head) | Fix | PR |
+|---|---|---|---|---|---|
+| 1 | [high] Cache and in-flight brief bound only to this phone's withdrawal marker | yes | `aRemoteWithdrawalHidesAndDeletesTheBrief`, `aBriefInFlightAcrossARemoteWithdrawalIsDropped` | see #184 | #184 |
+| 2 | Needle compares the phone's day score with the account's day brief | yes | #184: model test; #183: `aScoreFromAnotherDayShowsTheRangeOnly` (new mapper input) | #183: `scoreIsOtherDay` gives range only, no needle; #184: score's day travels with its strain | #183 + #184 |
+| 3 | A newer trigger joins the old flight and keeps the pre-update brief | yes | `aTriggerDuringAFlightGetsAFollowUp` | see #184 | #184 |
+| 4 | Stale Why sheet calls Jan 16 "Yesterday" | yes (code read; the sheet uses a fixed word) | `staleYesterdayTitleIsTheDate` (en_GB, de_DE), `freshYesterdayTitle` (new title field) | #183: `Yesterday.title` = the short date of brief day − 1 unless that day is yesterday; #184: sheet uses it | #183 + #184 |
+| 5 | `deficit_reason` `availability` claims under-plan intake | yes | `availabilityDeficitMakesNoIntakeClaim` (fails); `unknownDeficitReasonIsNeutral` (passes: lock-in) | `availability` falls to the neutral paused/halved sentence; `coach.deficit.availability` removed | #183 |
+| 6 | Paused line says all targets are off while fuel and sleep show | yes | `pausedFixtureSaysRangeOnlyAndKeepsFuelAndWindow` | `coach.line.paused`, `coach.why.status`: training range only (EN, DE) | #183 |
+| 7 | Rest-day delta ignores macro deltas; omitted protein decodes as 0 | yes | `deltaOmittedMacroDecodesNil`, `restDeltaNamesCarbAndProtein`, `restDeltaZeroEnergy`, `restDeltaPositiveFallsBack` (3 cases); `nonRestSessionClassDeltaStaysNeutral` (passes: lock-in) | `CoachFuelDelta` macros `Int?`; REST + `session_class` + carb < 0 → "less carbohydrate on a rest day", "protein unchanged" only for a served 0; an increase gets the plain line | #183 |
+
+Not in this round: the push strings for `MORNING_SCORE_BODY_BRIEF` and `COACH_GUARDRAIL` (waiting for #324's keys). The
+German stance words wait for the owner. Follow-up: a stale brief's "vs yesterday's plan" delta line has the same
+relative-day issue as finding 4.
+
+### Lead
+- German "weil %@" with main-clause fragments → "denn %@" (c27614c7); `coach.delta.reason.sessionClass` German to main-clause order.
+- Contract gaps CB1–CB6 filed in `docs/API_REQUESTS.md`.

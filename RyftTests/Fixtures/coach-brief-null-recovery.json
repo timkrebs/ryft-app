@@ -1,0 +1,20 @@
+{
+  "day": "2027-01-18",
+  "as_of": "2027-01-18T06:20:31Z",
+  "stale": false,
+  "setup": { "state": "ready", "missing": [] },
+  "stance": "hold",
+  "train": { "strain_target": null, "shift": [] },
+  "fuel": { "energy_kcal": 2215, "protein_g": 125, "carb_g": 260, "fat_g": 75,
+            "deficit": "active", "deficit_reason": null, "deficit_signals": [],
+            "session_class": "REST", "session_class_source": "none",
+            "delta": { "energy_kcal": -240, "protein_g": 0, "carb_g": -60, "fat_g": 0, "reason": "deficit_resumed" } },
+  "recover": { "bedtime_from": "22:00", "bedtime_to": "22:30", "wake": "07:00", "need_min": 480 },
+  "reasons": [],
+  "confidence": { "overall": "low", "training": "measured", "recovery": "missing", "fuel": "measured" },
+  "calibration": null,
+  "guardrails": [],
+  "yesterday": { "strain": 9.9, "strain_target": { "min": 9.8, "max": 13.8 }, "energy_kcal": 2390, "energy_target_kcal": 2455,
+                 "stance": "hold", "effect": [] },
+  "levers": [ { "code": "check_in", "days": null } ]
+}

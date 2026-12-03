@@ -9,6 +9,14 @@
 - Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
 - Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
 
+## Contract
+
+- Last API.md changelog entry mirrored: **2026-12-03, the coach's daily brief (D358-D361, RFT-171)**.
+  `GET /v1/coach/brief` and `GET /v1/coach/decisions` are in `Networking/Models+Coach.swift` (wire models only: no
+  networking call, no flag, no UI yet), with ten fixtures `RyftTests/Fixtures/coach-*.json` copied verbatim from API.md
+  and `CoachBriefDecodingTests`. Requests CB1 and CB2: `docs/API_REQUESTS.md` -> Coach brief.
+  Run `make check-swift` in `../plattform` to compare the mirror.
+
 ## 2026-12-02 · Analytics: the fence let no batch through
 
 **Done**
