@@ -81,6 +81,13 @@
 | 47022324669 | 86fe882 | 2 + 2 | 16:38 | 11:33 | unit-2 11:30 | green; memory 31 % free, swap 23.8 GB; disk 109 → 98 GB |
 | 47025737306 | 01af744 | 2 + 2 | 19:06 | 13:50 | unit-2 13:50 | red: the hosted Profile tests again (1 layout sample in 53.7 s, two 60 s limits); memory 31 % free, swap 21.1 GB |
 | 47028975814 | 389765d | 2 unit, then 2 UI | 25:10 | 20:04 (unit 9:33 / 11:05, then UI 8:56 / 7:24) | unit-2 11:05 | green; memory 32 % free, swap 23.0 GB; disk 109 → 99 GB |
+| 47032440659 | ebbfd2d | 2 unit, then 2 UI | 25:30 | 20:05 (unit 9:32 / 10:54, then UI 9:08 / 7:31) | unit-2 10:54 | red: `NocturneStructuresTests` "Spec 14: aligned" found no ink pixel for column 74 (76 and 90 passed, 7 s, no timeout); memory 32 % free, swap 25.6 GB; cleanup deleted 4, left 0 |
+
+- 47032440659's failure is a render check, not a stall: `TickRow`'s ticks are `Theme.textPrimary`, an asset colour
+  resolved by the traits current at render time, and the other two arguments of the same test passed in the same
+  process. That reads as order-dependent interference between tests (random order, in-process parallelism), which
+  main has as well (its own flakes: 46978618735 AppAttest, 46862701842 a 60 s allowance). Not fixed here; a
+  follow-up for test-engineer (render tests that depend on the current traits).
 
 - The hosted Profile tests (`ProfileDataTests`: hostedTap, the Hero numbers row, the top page's identifiers) took
   6 s on main, 28–74 s in the green 2 + 2 runs and timed out in 47025737306: the main actor they share with the
