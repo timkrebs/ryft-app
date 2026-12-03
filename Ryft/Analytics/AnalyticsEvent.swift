@@ -18,6 +18,7 @@ enum AnalyticsEvent: Hashable, Sendable {
     case featureUsed(AnalyticsFeature)
     case recoveryCheckin(AnalyticsRecoveryCheckinAction)
     case errorShown(AnalyticsErrorStatus, AnalyticsErrorCode)
+    case plus(AnalyticsPlusAction)
     /// A food search's first page, or a barcode's result, arrived (a failure and Load more aren't one). Only the
     /// query's length bucket, never the query.
     case nutritionSearchCompleted(lookup: AnalyticsSearchLookup, queryLength: AnalyticsQueryLength,
@@ -43,6 +44,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .featureUsed: return "feature_used"
         case .recoveryCheckin: return "recovery_checkin"
         case .errorShown: return "error_shown"
+        case .plus: return "plus"
         case .nutritionSearchCompleted: return "nutrition_search_completed"
         case .nutritionFoodOpened: return "nutrition_food_opened"
         case .nutritionFoodLogged: return "nutrition_food_logged"
@@ -60,6 +62,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .quickLogAction(let action): return ["action": action.rawValue]
         case .featureUsed(let feature): return ["feature": feature.rawValue]
         case .recoveryCheckin(let action): return ["action": action.rawValue]
+        case .plus(let action): return action.properties
         case .errorShown(let status, let code): return ["status": status.rawValue, "code": code.rawValue]
         case .nutritionSearchCompleted(let lookup, let queryLength, let results, let latency):
             // `has_results` comes from the bucket, so the two can't disagree (plan, decision 5).
@@ -143,6 +146,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         }
         let quickLog = AnalyticsQuickLogAction.allCases.map(AnalyticsEvent.quickLogAction)
         return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog
+            + AnalyticsPlusAction.everyCase.map(AnalyticsEvent.plus)
     }
 
     /// An error card's failure (`RefreshIssueCard`): its status bucket and code, nothing else of it.
@@ -290,6 +294,10 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
     case appAttestChallengeInvalid = "app_attest_challenge_invalid"
     case appAttestInvalid = "app_attest_invalid"
     case appAttestKeyUnknown = "app_attest_key_unknown"
+    case plusRequired = "plus_required"
+    case plusOtherAccount = "plus_other_account"
+    case plusUnlinked = "plus_unlinked"
+    case plusPurchaseNotFound = "plus_purchase_not_found"
 
     /// Maps API errors to the established set of analytics tokens.
     init(_ raw: String?) {
@@ -310,7 +318,69 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
         case .appAttestChallengeInvalid: self = .appAttestChallengeInvalid
         case .appAttestInvalid: self = .appAttestInvalid
         case .appAttestKeyUnknown: self = .appAttestKeyUnknown
+        case .plusRequired: self = .plusRequired
+        case .plusOtherAccount: self = .plusOtherAccount
+        case .plusUnlinked: self = .plusUnlinked
+        case .plusPurchaseNotFound: self = .plusPurchaseNotFound
         case .unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired: self = .unknown
+        }
+    }
+}
+
+enum AnalyticsPlusAction: Hashable, Sendable {
+    enum Kind: String, AnalyticsToken {
+        case offerViewed = "offer_viewed"
+        case purchaseStarted = "purchase_started"
+        case pending, cancelled, activated
+        case activationFailed = "activation_failed"
+        case restoreStarted = "restore_started"
+        case restoreFinished = "restore_finished"
+    }
+
+    case offerViewed, purchaseStarted, pending, cancelled, activated, restoreStarted, restoreFinished
+    case activationFailed(AnalyticsPlusFailure)
+
+    static var everyCase: [Self] {
+        [.offerViewed, .purchaseStarted, .pending, .cancelled, .activated, .restoreStarted, .restoreFinished]
+            + AnalyticsPlusFailure.allCases.filter { $0 != .none }.map(Self.activationFailed)
+    }
+
+    var properties: [String: String] {
+        let kind: Kind
+        switch self {
+        case .offerViewed: kind = .offerViewed
+        case .purchaseStarted: kind = .purchaseStarted
+        case .pending: kind = .pending
+        case .cancelled: kind = .cancelled
+        case .activated: kind = .activated
+        case .restoreStarted: kind = .restoreStarted
+        case .restoreFinished: kind = .restoreFinished
+        case .activationFailed(let failure):
+            return ["action": Kind.activationFailed.rawValue, "failure": failure.rawValue]
+        }
+        // The catalogue wants every key on every event: `none` outside a failure.
+        return ["action": kind.rawValue, "failure": AnalyticsPlusFailure.none.rawValue]
+    }
+}
+
+enum AnalyticsPlusFailure: String, AnalyticsToken {
+    /// Not a failure: the `failure` key of every other Plus action.
+    case none
+    case couldNotActivate = "could_not_activate"
+    case notConfirmed = "not_confirmed"
+    case otherAccount = "other_account"
+    case unlinked, unavailable, unverified
+    case storeUnavailable = "store_unavailable"
+
+    init(_ failure: PlusFailure) {
+        switch failure {
+        case .couldNotActivate: self = .couldNotActivate
+        case .notConfirmed: self = .notConfirmed
+        case .otherAccount: self = .otherAccount
+        case .unlinked: self = .unlinked
+        case .unavailable: self = .unavailable
+        case .unverified: self = .unverified
+        case .storeUnavailable: self = .storeUnavailable
         }
     }
 }

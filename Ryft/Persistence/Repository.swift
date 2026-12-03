@@ -838,9 +838,25 @@ final class Repository {
         }
         // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
         var user = user
-        user.servesBodyFields = self.user()?.servesBodyFields == true
+        let cached = self.user()
+        user.servesBodyFields = cached?.servesBodyFields == true
+        user.plus = user.plus ?? cached?.plus
         noteUserChange()
         userOutdated.remove(change.store)
+        writtenThroughUser = (change.store, user)
+        forget([.user])
+        return submit(.user(user), at: change.epoch)
+    }
+
+    /// Stores the server's entitlement on the current user, preserving other fields changed during the POST.
+    /// Drop any running GET's store even when both operations have the same timestamp.
+    func store(plus: Plus, asOf change: UserChange) -> WriteTicket {
+        guard isCurrent(change) else { return .dropped }
+        env.reads.supersede(ReadKey(.me))
+        noteUserChange()
+        guard var user = user(), change.binding.account == "apikey" || user.id.uuidString == change.binding.account
+        else { return .dropped }
+        user.plus = plus
         writtenThroughUser = (change.store, user)
         forget([.user])
         return submit(.user(user), at: change.epoch)
@@ -1343,6 +1359,7 @@ final class ReadScheduler {
         var task: Task<Void, Never>?
         /// Run once on success, whoever started or joined the flight (the first store given wins).
         var store: Store?
+        var superseded = false
         /// One shared rerun for `.changed` callers that need data newer than this flight, and its store.
         var followUp: Outcome?
         var followUpStore: Store?
@@ -1475,13 +1492,25 @@ final class ReadScheduler {
         return nil
     }
 
+    /// A confirmed write superseded this read. Let its callers finish and give new callers a fresh read.
+    func supersede(_ key: ReadKey) {
+        flights[key]?.superseded = true
+        flights[key]?.store = nil
+    }
+
     /// The outcome to wait on: the flight for `key` (joined), its follow-up, or a new flight; nil
     /// when nothing is sent (offline, signed out, held back: `hold`). No await: two callers can't both start one.
     private func enter<T: Sendable>(_ key: ReadKey, mode: ReadMode, userInitiated: Bool, store: Store?,
                                     _ fetch: @escaping @MainActor () async throws -> T) -> Outcome? {
         guard hold(key, userInitiated: userInitiated) == nil else { return nil }
         if let flight = flights[key] {
-            if case .changed(let since) = mode, flight.started < since {
+            let needsFollowUp: Bool
+            if case .changed(let since) = mode {
+                needsFollowUp = flight.started < since
+            } else {
+                needsFollowUp = false
+            }
+            if flight.superseded || needsFollowUp {
                 if flight.followUpStore == nil { flight.followUpStore = store }
                 return flight.followUp ?? followUp(after: flight, key, userInitiated: userInitiated, fetch)
             }

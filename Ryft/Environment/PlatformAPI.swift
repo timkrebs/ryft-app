@@ -15,6 +15,8 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// `GET /v1/me/nutrition-export`. Each page contains only the account's saved meal snapshots.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage
     /// `GET /v1/config`: feature flags evaluated for the caller.
+    func plusToken() async throws -> PlusToken
+    func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus
     func config() async throws -> RemoteConfig
     /// `POST /v1/devices/{id}/push`.
     func registerPush(deviceID: UUID, _ registration: PushRegistration) async throws
@@ -390,6 +392,41 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
     }
 
+    var beforePlusToken: (@Sendable () async -> Void)?
+    var beforePostPlusTransaction: (@Sendable (PlusTransactionPost) async -> Void)?
+    var plusTokenAnswers: [Result<PlusToken, Error>] {
+        get { lock.withLock { scriptedPlusTokens } }
+        set { lock.withLock { scriptedPlusTokens = newValue } }
+    }
+    var plusTransactionAnswers: [Result<Plus, Error>] {
+        get { lock.withLock { scriptedPlusTransactions } }
+        set { lock.withLock { scriptedPlusTransactions = newValue } }
+    }
+    var plusPosts: [PlusTransactionPost] { lock.withLock { receivedPlusPosts } }
+
+    private var scriptedPlusTokens: [Result<PlusToken, Error>] = []
+    private var scriptedPlusTransactions: [Result<Plus, Error>] = []
+    private var receivedPlusPosts: [PlusTransactionPost] = []
+
+    func plusToken() async throws -> PlusToken {
+        try enter("plusToken")
+        let answer: Result<PlusToken, Error> = lock.withLock {
+            scriptedPlusTokens.isEmpty ? .failure(APIError.http(404, "")) : scriptedPlusTokens.removeFirst()
+        }
+        await beforePlusToken?()
+        return try answer.get()
+    }
+
+    func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus {
+        lock.withLock { receivedPlusPosts.append(post) }
+        try enter("postPlusTransaction")
+        let answer: Result<Plus, Error> = lock.withLock {
+            scriptedPlusTransactions.isEmpty ? .failure(APIError.http(404, "")) : scriptedPlusTransactions.removeFirst()
+        }
+        await beforePostPlusTransaction?(post)
+        return try answer.get()
+    }
+
     func config() async throws -> RemoteConfig {
         try enter("config")
         await beforeConfig?()
@@ -633,6 +670,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     // MARK: screens
 
+    var meAnswer: User? {
+        get { lock.withLock { scriptedMe } }
+        set { lock.withLock { scriptedMe = newValue } }
+    }
+    private var scriptedMe: User?
+
     /// Runs before `me()` answers (tests hold an export's archive open with it, or a read answered before a change).
     var beforeMe: (@Sendable () async -> Void)?
 
@@ -648,8 +691,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         // Read when the request arrives, as the platform reads it: an answer held on its way back is from then.
         let user: User
-        if let patched = lock.withLock({ patchedUser }) {
-            user = withAccount(patched)
+        if let stored = lock.withLock({ scriptedMe ?? patchedUser }) {
+            user = withAccount(stored)
         } else {
             user = withAccount(try await screens.me())
         }

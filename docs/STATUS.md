@@ -1,4 +1,11 @@
-# Status — 2026-12-03
+# Status — 2026-12-04
+
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Implemented the StoreKit 2 transaction pipeline, server entitlement cache, feature access check, and disabled-by-default
+  purchase flag. The introduction and Profile UI remain in steps 2 and 3.
+- Added contract fixtures, mock-driven Swift Testing coverage, and a serialized local StoreKit suite. Simulator execution
+  is pending because this workspace cannot connect to CoreSimulator. See [CODEX_NOTES.md](../CODEX_NOTES.md).
 
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 

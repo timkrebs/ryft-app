@@ -21,12 +21,13 @@ struct AnalyticsPolicyGateTests {
         .syncCompleted(.profileButton, status: .success, duration: .under1000, connectedProviders: .none),
         .quickLogAction(.logMeal),
         .recoveryCheckin(.opened),
+        .plus(.offerViewed),
     ]
 
     /// An event every version in force names.
     private let ungated = AnalyticsEvent.screenViewed(.today)
 
-    @Test func thePolicyNamedEventsAreTheSyncQuickLogAndCheckinEvents() {
+    @Test func thePolicyNamedEventsMatchTheCatalog() {
         #expect(AnalyticsCatalog.policyNamedEvents == Set(gated.map(\.name)))
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
     }
@@ -39,11 +40,13 @@ struct AnalyticsPolicyGateTests {
             "sync_completed": [Self.named, Self.current],
             "quick_log_action": [Self.named, Self.current],
             "recovery_checkin": [],
+            "plus": [],
         ])
     }
 
-    /// The events a version names: all but the check-in.
-    private var namedByCurrent: [AnalyticsEvent] { gated.filter { $0.name != "recovery_checkin" } }
+    private var namedByCurrent: [AnalyticsEvent] {
+        gated.filter { AnalyticsCatalog.namingPolicyVersions[$0.name]?.contains(Self.current) == true }
+    }
 
     /// Every version there is or was, a later one, and odd values: the check-in goes under none of them.
     @Test(arguments: [nil, "2026-11-20", "2026-11-26", named, current, "2026-12-15", "2027-01-01", "", " 2026-11-28"])

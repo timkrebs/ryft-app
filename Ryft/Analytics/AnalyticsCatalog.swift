@@ -18,6 +18,7 @@ enum AnalyticsCatalog {
         "quick_log_action": ["action": values(AnalyticsQuickLogAction.self)],
         "feature_used": ["feature": values(AnalyticsFeature.self)],
         "recovery_checkin": ["action": values(AnalyticsRecoveryCheckinAction.self)],
+        "plus": ["action": values(AnalyticsPlusAction.Kind.self), "failure": values(AnalyticsPlusFailure.self)],
         "error_shown": ["status": values(AnalyticsErrorStatus.self), "code": values(AnalyticsErrorCode.self)],
         "nutrition_search_completed": [
             "lookup": values(AnalyticsSearchLookup.self),
@@ -63,6 +64,7 @@ enum AnalyticsCatalog {
         "sync_completed": ["2026-11-28", "2026-12-01"],
         "quick_log_action": ["2026-11-28", "2026-12-01"],
         "recovery_checkin": [],
+        "plus": [],
     ]
 
     /// The events `namingPolicyVersions` gates.

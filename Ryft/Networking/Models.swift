@@ -1397,13 +1397,14 @@ struct User: Codable, Hashable {
     var weightKg: Double? = nil
     var weightSource: WeightSource? = nil
     var weightMeasuredAt: Date? = nil
+    var plus: Plus? = nil
     // The presence of "goal", including an explicit null, is the server capability.
     var servesBodyFields = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
         case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
-        case goal, sex, weightKg, weightSource, weightMeasuredAt
+        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus
     }
 
     init(id: UUID, name: String, email: String? = nil, provider: String? = nil, tz: String, maxHr: Int,
@@ -1412,7 +1413,8 @@ struct User: Codable, Hashable {
          consent: Consent? = nil, birthYear: Int? = nil, maxHrSource: MaxHRSource = .default,
          sources: [UserSource] = [], accountHint: AccountHint? = nil,
          goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
-         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false) {
+         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil) {
+        self.plus = plus
         self.goal = goal
         self.sex = sex
         self.weightKg = weightKg
@@ -1463,6 +1465,7 @@ struct User: Codable, Hashable {
         weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
         weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
         weightMeasuredAt = try c.decodeIfPresent(Date.self, forKey: .weightMeasuredAt)
+        plus = try? c.decodeIfPresent(Plus.self, forKey: .plus)
         servesBodyFields = c.contains(.goal)
     }
 
@@ -1490,6 +1493,7 @@ struct User: Codable, Hashable {
         try c.encodeIfPresent(weightKg, forKey: .weightKg)
         try c.encodeIfPresent(weightSource, forKey: .weightSource)
         try c.encodeIfPresent(weightMeasuredAt, forKey: .weightMeasuredAt)
+        try c.encodeIfPresent(plus, forKey: .plus)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).
@@ -1893,8 +1897,61 @@ struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     /// API.md → `app_attest` (AA2, D247): "off" | "warn" | "on", absent before D247. A string, so an unknown
     /// value can't fail the whole config; read it through `appAttestMode`.
     var appAttest: String? = nil
+    var plus: PlusConfig? = nil
 
     var appAttestMode: AppAttestMode? { appAttest.flatMap(AppAttestMode.init(rawValue:)) }
+}
+
+extension RemoteConfig {
+    private enum CodingKeys: String, CodingKey {
+        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        flags = try c.decode([String: Bool].self, forKey: .flags)
+        evaluatedAt = try c.decode(Date.self, forKey: .evaluatedAt)
+        ttlSec = try c.decode(Int.self, forKey: .ttlSec)
+        privacyPolicyVersion = try c.decodeIfPresent(String.self, forKey: .privacyPolicyVersion)
+        privacyPolicyUrl = try c.decodeIfPresent(String.self, forKey: .privacyPolicyUrl)
+        analytics = try c.decodeIfPresent(AnalyticsConfig.self, forKey: .analytics)
+        appAttest = try c.decodeIfPresent(String.self, forKey: .appAttest)
+        plus = try? c.decodeIfPresent(PlusConfig.self, forKey: .plus)
+    }
+}
+
+enum PlusSource: String, Codable, Hashable, Sendable {
+    case appStore = "app_store", grant
+}
+
+enum PlusEnvironment: String, Codable, Hashable, Sendable {
+    case production, sandbox
+}
+
+/// The platform's entitlement, from the user or a confirmed transaction submission.
+struct Plus: Codable, Hashable, Sendable {
+    let active: Bool
+    let source: PlusSource?
+    let product: String?
+    let expiresAt: Date?
+    let willRenew: Bool
+    let inGrace: Bool
+    let environment: PlusEnvironment?
+}
+
+struct PlusConfig: Codable, Hashable, Sendable {
+    let productIds: [String]
+    let subscriptionGroupId: String?
+    let features: [String: Bool]
+}
+
+struct PlusToken: Codable, Hashable, Sendable {
+    let appAccountToken: UUID
+}
+
+struct PlusTransactionPost: Encodable, Hashable, Sendable {
+    let signedTransaction: String
+    var signedRenewalInfo: String? = nil
 }
 
 /// The server's App Attest mode (`RemoteConfig.app_attest`). Closed, exact match: "OFF" is unknown, read as absent.
@@ -2010,6 +2067,10 @@ enum APIErrorCode: String, Codable, CaseIterable, Sendable {
     case connectionLimit = "connection_limit"
     case connectTicketInvalid = "connect_ticket_invalid"
     case connectExpired = "connect_expired"
+    case plusRequired = "plus_required"
+    case plusOtherAccount = "plus_other_account"
+    case plusUnlinked = "plus_unlinked"
+    case plusPurchaseNotFound = "plus_purchase_not_found"
 
     /// The two beta gates (`X-RYFT-Gate`, `SyncStatus.gate`, the onboarding screens). The import and App Attest codes
     /// are not gates.
@@ -2021,8 +2082,11 @@ struct APIErrorBody: Codable {
     let error: String
     /// Closed enum; a code this build doesn't know decodes as `nil`.
     var code: APIErrorCode? = nil
+    var rawCode: String? = nil
     /// Same as the `X-Request-ID` header; optional because a proxy may answer on its own.
     var requestId: String? = nil
+
+    private enum CodingKeys: String, CodingKey { case error, code, requestId }
 
     init(error: String, code: APIErrorCode? = nil, requestId: String? = nil) {
         self.error = error
@@ -2033,7 +2097,8 @@ struct APIErrorBody: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         error = try c.decode(String.self, forKey: .error)
-        code = try? c.decodeIfPresent(APIErrorCode.self, forKey: .code)
+        rawCode = try? c.decodeIfPresent(String.self, forKey: .code)
+        code = rawCode.flatMap(APIErrorCode.init(rawValue:))
         requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
     }
 }

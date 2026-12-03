@@ -1,0 +1,9 @@
+{
+  "active": false,
+  "source": null,
+  "product": null,
+  "expires_at": null,
+  "will_renew": false,
+  "in_grace": false,
+  "environment": null
+}

@@ -61,6 +61,7 @@ struct AnalyticsNameRow: Sendable, CustomTestStringConvertible {
         AnalyticsNameRow(event: .quickLogAction(.logMeal), name: "quick_log_action"),
         AnalyticsNameRow(event: .featureUsed(.dataExported), name: "feature_used"),
         AnalyticsNameRow(event: .recoveryCheckin(.opened), name: "recovery_checkin"),
+        AnalyticsNameRow(event: .plus(.offerViewed), name: "plus"),
         AnalyticsNameRow(event: .errorShown(.s500, .none), name: "error_shown"),
         AnalyticsNameRow(event: AnalyticsEventFixture.searchCompleted, name: "nutrition_search_completed"),
         AnalyticsNameRow(event: AnalyticsEventFixture.foodOpened, name: "nutrition_food_opened"),
@@ -89,7 +90,7 @@ struct AnalyticsEventTests {
         #expect(Set(AnalyticsEvent.everyCase.map(\.name)) == [
             "onboarding_step", "health_access_requested", "first_sync_completed", "screen_viewed", "feature_used", "error_shown",
             "nutrition_search_completed", "nutrition_food_opened", "nutrition_food_logged", "nutrition_diary_reopened",
-            "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action",
+            "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action", "plus",
         ])
     }
 
@@ -112,6 +113,7 @@ struct AnalyticsEventTests {
         #expect(raw(AnalyticsErrorCode.self) == [
             "none", "unknown", "invite_required", "consent_required", "import_in_progress", "import_not_enabled",
             "app_attest_required", "app_attest_challenge_invalid", "app_attest_invalid", "app_attest_key_unknown",
+            "plus_required", "plus_other_account", "plus_unlinked", "plus_purchase_not_found",
         ])
         #expect(raw(AnalyticsSearchLookup.self) == ["name", "barcode"])
         #expect(raw(AnalyticsQueryLength.self) == ["1_2", "3_5", "6_10", "11_20", "21+"])
@@ -131,6 +133,25 @@ struct AnalyticsEventTests {
         #expect(raw(AnalyticsSyncDuration.self) == ["lt_1000", "1000_4999", "5000_14999", "15000_59999", "60000+"])
     }
 
+    @Test func plusEventsCarryOnlyTheActionAndFailureTokens() {
+        #expect(raw(AnalyticsPlusAction.Kind.self) == [
+            "offer_viewed", "purchase_started", "pending", "cancelled", "activated", "activation_failed",
+            "restore_started", "restore_finished",
+        ])
+        #expect(raw(AnalyticsPlusFailure.self) == [
+            "none", "could_not_activate", "not_confirmed", "other_account", "unlinked", "unavailable", "unverified",
+            "store_unavailable",
+        ])
+        let failure = AnalyticsPlusFailure(.couldNotActivate(requestID: "example-request"))
+        #expect(AnalyticsEvent.plus(.activationFailed(failure)).properties ==
+            ["action": "activation_failed", "failure": "could_not_activate"])
+        // The catalogue wants every key on every event (a missing one stops Debug).
+        #expect(AnalyticsEvent.plus(.offerViewed).properties == ["action": "offer_viewed", "failure": "none"])
+        for event in AnalyticsPlusAction.everyCase.map(AnalyticsEvent.plus) {
+            #expect(AnalyticsCatalog.check(name: event.name, properties: event.properties) == nil)
+        }
+    }
+
     @Test func aFinishedSessionIsNotAnEventBecauseStartPlusFinishIsADuration() {
         #expect(!raw(AnalyticsFeature.self).contains("train_session_finished"))
     }
@@ -144,6 +165,7 @@ struct AnalyticsEventTests {
             .union(raw(AnalyticsSyncTrigger.self)).union(raw(AnalyticsSyncStatus.self))
             .union(raw(AnalyticsSyncDuration.self))
             .union(raw(AnalyticsQuickLogAction.self))
+            .union(raw(AnalyticsPlusAction.Kind.self)).union(raw(AnalyticsPlusFailure.self))
         for value in all {
             #expect(value.range(of: "^[a-z0-9_+]{1,40}$", options: .regularExpression) != nil, "\(value)")
             #expect(!AnalyticsCatalog.isUnsafeValue(value), "\(value)")
@@ -162,7 +184,7 @@ struct AnalyticsEventTests {
         let expected = OnboardingStepName.allCases.count + 2 + AnalyticsScreen.allCases.count + AnalyticsFeature.allCases.count
             + AnalyticsErrorStatus.allCases.count * AnalyticsErrorCode.allCases.count
             + searches + opens + logs + bools + syncs + AnalyticsRecoveryCheckinAction.allCases.count
-            + AnalyticsQuickLogAction.allCases.count
+            + AnalyticsQuickLogAction.allCases.count + 7 + AnalyticsPlusFailure.allCases.count
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -180,6 +202,8 @@ struct AnalyticsEventTests {
         case .quickLogAction: return ["action": raw(AnalyticsQuickLogAction.self)]
         case .featureUsed: return ["feature": raw(AnalyticsFeature.self)]
         case .recoveryCheckin: return ["action": raw(AnalyticsRecoveryCheckinAction.self)]
+        case .plus(.activationFailed): return ["action": ["activation_failed"], "failure": raw(AnalyticsPlusFailure.self)]
+        case .plus: return ["action": raw(AnalyticsPlusAction.Kind.self).subtracting(["activation_failed"])]
         case .errorShown: return ["status": raw(AnalyticsErrorStatus.self), "code": raw(AnalyticsErrorCode.self)]
         case .nutritionSearchCompleted:
             return [

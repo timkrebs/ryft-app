@@ -86,6 +86,7 @@ struct RyftApp: App {
         // Activities: another account's rows go and the upload stops inside the sign-in, sign-out or wipe itself,
         // before anything reads (design.md §8.4).
         state.bindAccountHooks(.shared)
+        screens.plus.start(launchedInBackground: launchedInBackground)
         // A build without its platform values stops here (Debug) or shows only the
         // misconfigured-build screen (Release, RootView). Never a fallback host.
         PlatformConfig.checkAtLaunch()
@@ -224,7 +225,12 @@ struct RyftApp: App {
                     // Flags are per account: that account's cached answer, then a fresh one.
                     (env.flags as? FlagStore)?.switchAccount(new)
                     guard new != nil else { return }
-                    Task { await screens.featureFlags?.refresh(force: true) }
+                    let binding = AccountBinding(env)
+                    Task {
+                        await screens.featureFlags?.refresh(force: true)
+                        guard binding.isCurrent(in: env) else { return }
+                        await screens.plus.sweepUnfinished()
+                    }
                     // This account's activities and nights waiting on this iPhone (a sign-in after an expiry).
                     Task { await env.uploader.flush() }
                     // And an import it saved here.
@@ -365,6 +371,7 @@ struct RyftApp: App {
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
+                Task { await screens.plus.revalidateIfStale() }
                 Task {
                     // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
                     // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
