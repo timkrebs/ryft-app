@@ -17,7 +17,7 @@ struct CoachRowContent: Equatable, Sendable {
     /// Nutrition: the three macros on one wrapping line.
     let macros: [MacroContent]
     let tag: String?
-    /// "Need 8:15 · wake 06:30", or the slice's empty line(s).
+    /// "Sleep need 8:15 · wake 06:30", or the slice's empty line(s).
     let captions: [String]
     /// "Today's brief, Ease. Strain range 6.7 to 10.7 of 21."
     let accessibilityLabel: String

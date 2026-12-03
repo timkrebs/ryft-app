@@ -183,7 +183,7 @@ extension CoachBriefPresentation {
                      comment: "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).")
     }
 
-    /// "Plan +250 kcal on yesterday's, because your deficit is halved."; `nil` without a delta or at 0 kcal.
+    /// "+250 kcal vs yesterday's plan, because your deficit is halved."; `nil` without a delta or at 0 kcal.
     func deltaLine(_ fuel: CoachFuel) -> String? {
         guard let d = fuel.delta, d.energyKcal != 0 else { return nil }
         let signed = signedInteger(Double(d.energyKcal))
@@ -207,10 +207,10 @@ extension CoachBriefPresentation {
             nil
         }
         if let reason {
-            return String(localized: "coach.delta.line", defaultValue: "Plan \(signed) kcal on yesterday's, because \(reason).",
+            return String(localized: "coach.delta.line", defaultValue: "\(signed) kcal vs yesterday's plan, because \(reason).",
                           bundle: bundle, locale: locale, comment: "Coach Why sheet, Fuel: today's plan against yesterday's (signed kcal) and why.")
         }
-        return String(localized: "coach.delta.line.plain", defaultValue: "Plan \(signed) kcal on yesterday's.", bundle: bundle, locale: locale,
+        return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle, locale: locale,
                       comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
     }
 
@@ -330,7 +330,7 @@ extension CoachBriefPresentation {
         guard let y = brief.yesterday else { return nil }
         var target: [String] = []
         if let stance = y.stance {
-            let word = Self.stanceWord(stance, locale: locale)
+            let word = stanceWord(stance)
             target.append(String(localized: "coach.why.yesterday.stance", defaultValue: "It said \(word)", bundle: bundle, locale: locale,
                                  comment: "Coach Why sheet, Yesterday: the stance yesterday's brief gave, e.g. It said Hold."))
         }

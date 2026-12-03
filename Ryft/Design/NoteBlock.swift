@@ -55,11 +55,12 @@ struct NoteBlock: View {
     }
 
     var body: some View {
+        let words = Words(locale: locale, kind: content.kind)
         switch content.kind {
         case .consentOff:
             if let consent {
                 Toggle(isOn: consent) {
-                    Text(verbatim: consentLine)
+                    Text(verbatim: words.consentLine)
                         .font(.ryft(.callout))
                         .foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -67,16 +68,16 @@ struct NoteBlock: View {
                 .toggleStyle(.ryft)
             }
         default:
-            note
+            note(words)
         }
     }
 
-    private var note: some View {
+    private func note(_ words: Words) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle()
                 .fill(Theme.textTertiary)
                 .frame(width: Self.ruleWidth, height: Theme.Metrics.hairline)
-            Text(verbatim: label)
+            Text(verbatim: words.label)
                 .font(.ryft(.label))
                 .foregroundStyle(Theme.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -87,8 +88,8 @@ struct NoteBlock: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spokenLabel + " " + content.paragraph))
-        .accessibilityAction(named: Text(verbatim: showSources), onShowSources)
+        .accessibilityLabel(Text(verbatim: words.spokenLabel + " " + content.paragraph))
+        .accessibilityAction(named: Text(verbatim: words.showSources), onShowSources)
     }
 
     /// The words and the chips flowing as one paragraph; without numbers, plain text.
@@ -148,39 +149,42 @@ struct NoteBlock: View {
     /// A word line is as tall as a chip, so chips and words share a baseline row.
     @ScaledMetric(relativeTo: .callout) private var chipHeightFloor: CGFloat = 24
 
-    private var label: String {
-        switch content.kind {
-        case .fromDay(let day):
-            String(localized: "coach.note.label.dated", defaultValue: "Written by AI from your numbers · \(day)", bundle: .strings(for: locale), locale: locale,
-                   comment: "Coach note (Plus): the label over a note written on an earlier day; the day, e.g. Sun 17 Jan.")
-        case .standardAnswer:
-            String(localized: "coach.note.standard", defaultValue: "RYFT's standard answer · not written by AI", bundle: .strings(for: locale), locale: locale,
-                   comment: "Coach note (Plus): the label over RYFT's fixed answer, which no AI wrote.")
-        default:
-            String(localized: "coach.note.label", defaultValue: "Written by AI from your numbers", bundle: .strings(for: locale), locale: locale,
-                   comment: "Coach note (Plus): the label over a note an AI wrote from the account's numbers.")
+    /// The block's words, from one bundle lookup per body; only the ones `kind` shows.
+    private struct Words {
+        var label = "", spokenLabel = "", showSources = "", consentLine = ""
+
+        init(locale: Locale, kind: NoteBlockContent.Kind) {
+            let bundle = Bundle.strings(for: locale)
+            if case .consentOff = kind {
+                consentLine = String(localized: "coach.note.consent", defaultValue: "Add a short note written by AI from your numbers",
+                                     bundle: bundle, locale: locale,
+                                     comment: "Coach (Plus): the switch that allows a short note written by AI from the account's numbers.")
+                return
+            }
+            switch kind {
+            case .fromDay(let day):
+                label = String(localized: "coach.note.label.dated", defaultValue: "Written by AI from your numbers · \(day)", bundle: bundle,
+                               locale: locale,
+                               comment: "Coach note (Plus): the label over a note written on an earlier day; the day, e.g. Sun 17 Jan.")
+            case .standardAnswer:
+                label = String(localized: "coach.note.standard", defaultValue: "RYFT's standard answer · not written by AI", bundle: bundle,
+                               locale: locale, comment: "Coach note (Plus): the label over RYFT's fixed answer, which no AI wrote.")
+            default:
+                label = String(localized: "coach.note.label", defaultValue: "Written by AI from your numbers", bundle: bundle, locale: locale,
+                               comment: "Coach note (Plus): the label over a note an AI wrote from the account's numbers.")
+            }
+            switch kind {
+            case .standardAnswer:
+                spokenLabel = String(localized: "coach.note.standard.a11y", defaultValue: "RYFT's standard answer, not written by AI.",
+                                     bundle: bundle, locale: locale, comment: "VoiceOver, coach note (Plus): said before RYFT's fixed answer.")
+            default:
+                spokenLabel = String(localized: "coach.note.label.a11y", defaultValue: "Written by AI from your numbers.", bundle: bundle,
+                                     locale: locale, comment: "VoiceOver, coach note (Plus): said before a note an AI wrote.")
+            }
+            showSources = String(localized: "coach.note.chipAction", defaultValue: "Show where the numbers come from", bundle: bundle,
+                                 locale: locale,
+                                 comment: "VoiceOver action on a coach note (Plus): opens the sheet that shows where its numbers come from.")
         }
-    }
-
-    private var spokenLabel: String {
-        switch content.kind {
-        case .standardAnswer:
-            String(localized: "coach.note.standard.a11y", defaultValue: "RYFT's standard answer, not written by AI.", bundle: .strings(for: locale), locale: locale,
-                   comment: "VoiceOver, coach note (Plus): said before RYFT's fixed answer.")
-        default:
-            String(localized: "coach.note.label.a11y", defaultValue: "Written by AI from your numbers.", bundle: .strings(for: locale), locale: locale,
-                   comment: "VoiceOver, coach note (Plus): said before a note an AI wrote.")
-        }
-    }
-
-    private var showSources: String {
-        String(localized: "coach.note.chipAction", defaultValue: "Show where the numbers come from", bundle: .strings(for: locale), locale: locale,
-               comment: "VoiceOver action on a coach note (Plus): opens the sheet that shows where its numbers come from.")
-    }
-
-    private var consentLine: String {
-        String(localized: "coach.note.consent", defaultValue: "Add a short note written by AI from your numbers", bundle: .strings(for: locale), locale: locale,
-               comment: "Coach (Plus): the switch that allows a short note written by AI from the account's numbers.")
     }
 }
 

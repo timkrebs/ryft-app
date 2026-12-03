@@ -32,6 +32,8 @@ struct PillarConfidenceLine: View {
     private let content: PillarConfidenceContent
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Mark to words: 4 at the default size, growing with the caption so the marks never touch their text at AX sizes.
+    @ScaledMetric(relativeTo: .caption) private var markGap: CGFloat = 4
 
     init(_ content: PillarConfidenceContent) { self.content = content }
 
@@ -66,7 +68,7 @@ struct PillarConfidenceLine: View {
 
     @ViewBuilder private var items: some View {
         ForEach(Array(content.items.enumerated()), id: \.offset) { _, item in
-            HStack(spacing: 4) {
+            HStack(spacing: markGap) {
                 ConfidenceMark(item.kind)
                 Text(verbatim: item.text)
                     .font(.ryft(.caption))

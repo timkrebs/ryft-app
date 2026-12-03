@@ -3,7 +3,10 @@
 // (`APIClient.jsonDecoder`: snake_case keys, RFC3339 dates).
 //
 // The brief carries codes and numbers, never display text: the app writes every sentence. Every field is always on
-// the wire (a nullable one is `null`, a list is `[]`), so the lists here are not optional. Every string enum is OPEN:
+// the wire (a nullable one is `null`, a list is `[]`), but the app decodes tolerantly (API.md, note for the app, A4:
+// "decode every field as optional … never fail the screen on an unknown value"; the `init(from:)`s at the end): a
+// missing or `null` list is `[]`, a missing code its neutral value, a malformed part `nil` or skipped, so the lists
+// here are still not optional. Every string enum is OPEN:
 // each is a struct that keeps the raw value, so a value a later server adds still decodes and the screen shows it
 // like the nearest known one (the `RyftAgeStatus` pattern in `Models.swift`, written once in `CoachOpenCode`).
 // Fractions are `Double`: a `6` decodes where the server wrote `6.0`. The phone never computes or rounds a figure.
@@ -388,8 +391,8 @@ struct CoachYesterday: Codable, Equatable, Sendable {
 struct CoachBrief: Codable, Equatable, Sendable {
     /// The brief's local day, YYYY-MM-DD.
     let day: String
-    /// When the server computed it.
-    let asOf: Date
+    /// When the server computed it; `nil` when missing or malformed.
+    let asOf: Date?
     /// `day` is before the account's local today: show it as yesterday's.
     let stale: Bool
     let setup: CoachSetup
@@ -415,7 +418,7 @@ struct CoachOutcome: Codable, Equatable, Sendable {
     let energyTargetKcal: Int?
     /// OPEN; `nil` for normal.
     let athleteStatus: String?
-    let finalAt: Date
+    let finalAt: Date?
 }
 
 /// One row of `GET /v1/coach/decisions?from&to` (oldest day first; also the data export).
@@ -425,7 +428,227 @@ struct CoachDecision: Codable, Equatable, Sendable {
     let brief: CoachBrief
     let modelVersion: String
     let coachingVersion: String
-    let writtenAt: Date
+    let writtenAt: Date?
     /// `nil` until the day is over.
     let outcome: CoachOutcome?
+}
+
+// MARK: - Tolerant decoding (API.md, note for the app, A4)
+//
+// Every field may be missing or `null`. A list is then `[]` and loses only the entries that fail; a code takes its
+// neutral value (stance `hold`, setup `incomplete`, deficit `none`, a pillar's confidence `missing`); a nested object
+// that can't be read is `nil` (fuel, recover, a range, the calibration, yesterday). An object whose identity is missing
+// (a reason or a lever without a `code`, a fuel plan without its kcal) fails only itself: the list or the field drops it.
+// Extensions, so the memberwise initialisers stay (previews and tests build values with them).
+
+private extension KeyedDecodingContainer {
+    /// A list that is `[]` when missing, `null` or malformed, and skips the entries that fail.
+    func tolerantList<T: Decodable>(_ type: T.Type, _ key: Key) -> [T] {
+        decodeLossyArray(type, key) ?? []
+    }
+
+    /// A nested value that is `nil` when missing, `null` or malformed.
+    func tolerant<T: Decodable>(_ type: T.Type, _ key: Key) -> T? {
+        (try? decodeIfPresent(type, forKey: key)) ?? nil
+    }
+
+    /// A whole number sent as `6` or `6.0`; `nil` when missing or malformed.
+    func tolerantInt(_ key: Key) -> Int? {
+        (try? decodeLenientInt(key)) ?? nil
+    }
+}
+
+extension CoachSetup {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        state = c.tolerant(CoachSetupState.self, .state) ?? .incomplete
+        missing = c.tolerantList(CoachSetupNeed.self, .missing)
+    }
+}
+
+extension CoachRange {
+    init(from decoder: Decoder) throws {
+        // A range needs both bounds; the field holding it is `nil` otherwise.
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        min = try c.decode(Double.self, forKey: .min)
+        max = try c.decode(Double.self, forKey: .max)
+    }
+}
+
+extension CoachTrain {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        strainTarget = c.tolerant(CoachRange.self, .strainTarget)
+        shift = c.tolerantList(CoachShift.self, .shift)
+    }
+}
+
+extension CoachFuelDelta {
+    init(from decoder: Decoder) throws {
+        // The kcal is the delta; without it there is none (`fuel.delta` is `nil`).
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let kcal = c.tolerantInt(.energyKcal) else {
+            throw DecodingError.keyNotFound(CodingKeys.energyKcal, .init(codingPath: c.codingPath, debugDescription: "no kcal"))
+        }
+        energyKcal = kcal
+        proteinG = c.tolerantInt(.proteinG) ?? 0
+        carbG = c.tolerantInt(.carbG) ?? 0
+        fatG = c.tolerantInt(.fatG) ?? 0
+        reason = c.tolerant(CoachFuelDeltaReason.self, .reason) ?? .other
+    }
+}
+
+extension CoachFuel {
+    init(from decoder: Decoder) throws {
+        // A plan is its four numbers; without them there is no plan (`fuel` is `nil`).
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let kcal = c.tolerantInt(.energyKcal), let protein = c.tolerantInt(.proteinG), let carb = c.tolerantInt(.carbG),
+              let fat = c.tolerantInt(.fatG) else {
+            throw DecodingError.keyNotFound(CodingKeys.energyKcal, .init(codingPath: c.codingPath, debugDescription: "no plan"))
+        }
+        energyKcal = kcal
+        proteinG = protein
+        carbG = carb
+        fatG = fat
+        deficit = c.tolerant(CoachDeficit.self, .deficit) ?? .noDeficit
+        deficitReason = c.tolerant(CoachDeficitReason.self, .deficitReason)
+        deficitSignals = c.tolerantList(CoachDeficitSignal.self, .deficitSignals)
+        sessionClass = c.tolerant(CoachSessionClass.self, .sessionClass) ?? CoachSessionClass(rawValue: "")
+        sessionClassSource = c.tolerant(CoachSessionClassSource.self, .sessionClassSource) ?? .noSource
+        delta = c.tolerant(CoachFuelDelta.self, .delta)
+    }
+}
+
+extension CoachRecover {
+    init(from decoder: Decoder) throws {
+        // A window is its times and the need; without them there is none (`recover` is `nil`).
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let from = c.tolerant(String.self, .bedtimeFrom), let to = c.tolerant(String.self, .bedtimeTo),
+              let wake = c.tolerant(String.self, .wake), let need = c.tolerantInt(.needMin) else {
+            throw DecodingError.keyNotFound(CodingKeys.bedtimeFrom, .init(codingPath: c.codingPath, debugDescription: "no window"))
+        }
+        bedtimeFrom = from
+        bedtimeTo = to
+        self.wake = wake
+        needMin = need
+    }
+}
+
+extension CoachReason {
+    init(from decoder: Decoder) throws {
+        // A reason is its code; without one the list drops it.
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(CoachReasonCode.self, forKey: .code)
+        pillar = c.tolerant(CoachPillar.self, .pillar)
+        value = c.tolerant(Double.self, .value)
+        usual = c.tolerant(Double.self, .usual)
+        unit = c.tolerant(CoachReasonUnit.self, .unit)
+        days = c.tolerantInt(.days)
+        // Unknown and missing read as estimated (design-spec §13.2).
+        quality = c.tolerant(CoachQuality.self, .quality) ?? .estimated
+    }
+}
+
+extension CoachConfidence {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        overall = c.tolerant(CoachOverallConfidence.self, .overall) ?? .low
+        training = c.tolerant(CoachQuality.self, .training) ?? .missing
+        recovery = c.tolerant(CoachQuality.self, .recovery) ?? .missing
+        fuel = c.tolerant(CoachQuality.self, .fuel) ?? .missing
+    }
+
+    /// Nothing known: every pillar missing, overall low.
+    static let unknown = CoachConfidence(overall: .low, training: .missing, recovery: .missing, fuel: .missing)
+}
+
+extension CoachCalibration {
+    init(from decoder: Decoder) throws {
+        // Progress needs all four counts; without them `calibration` is `nil`.
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        guard let loadDays = c.tolerantInt(.loadDays), let loadNeeded = c.tolerantInt(.loadDaysNeeded),
+              let nights = c.tolerantInt(.nights), let nightsNeeded = c.tolerantInt(.nightsNeeded) else {
+            throw DecodingError.keyNotFound(CodingKeys.loadDays, .init(codingPath: c.codingPath, debugDescription: "no counts"))
+        }
+        self.loadDays = loadDays
+        loadDaysNeeded = loadNeeded
+        self.nights = nights
+        self.nightsNeeded = nightsNeeded
+    }
+}
+
+extension CoachStep {
+    init(from decoder: Decoder) throws {
+        // A lever is its code; without one the list drops it.
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = try c.decode(CoachStepCode.self, forKey: .code)
+        days = c.tolerantInt(.days)
+    }
+}
+
+extension CoachGuardrail {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        code = c.tolerant(CoachGuardrailCode.self, .code) ?? CoachGuardrailCode(rawValue: "")
+        since = c.tolerant(String.self, .since) ?? ""
+        changed = c.tolerantList(CoachGuardrailChange.self, .changed)
+        // An unreadable lever is an unknown one: the panel leaves "What brings it back" out.
+        clearsWhen = c.tolerant(CoachStep.self, .clearsWhen) ?? CoachStep(code: CoachStepCode(rawValue: ""), days: nil)
+    }
+}
+
+extension CoachYesterday {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        strain = c.tolerant(Double.self, .strain)
+        strainTarget = c.tolerant(CoachRange.self, .strainTarget)
+        energyKcal = c.tolerantInt(.energyKcal)
+        energyTargetKcal = c.tolerantInt(.energyTargetKcal)
+        stance = c.tolerant(CoachStance.self, .stance)
+        effect = c.tolerantList(CoachEffect.self, .effect)
+    }
+}
+
+extension CoachBrief {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = c.tolerant(String.self, .day) ?? ""
+        asOf = c.tolerant(Date.self, .asOf)
+        stale = c.tolerant(Bool.self, .stale) ?? false
+        setup = c.tolerant(CoachSetup.self, .setup) ?? CoachSetup(state: .incomplete, missing: [])
+        stance = c.tolerant(CoachStance.self, .stance) ?? .hold
+        train = c.tolerant(CoachTrain.self, .train) ?? CoachTrain(strainTarget: nil, shift: [])
+        fuel = c.tolerant(CoachFuel.self, .fuel)
+        recover = c.tolerant(CoachRecover.self, .recover)
+        reasons = c.tolerantList(CoachReason.self, .reasons)
+        confidence = c.tolerant(CoachConfidence.self, .confidence) ?? .unknown
+        calibration = c.tolerant(CoachCalibration.self, .calibration)
+        guardrails = c.tolerantList(CoachGuardrail.self, .guardrails)
+        yesterday = c.tolerant(CoachYesterday.self, .yesterday)
+        levers = c.tolerantList(CoachStep.self, .levers)
+    }
+}
+
+extension CoachOutcome {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        strain = c.tolerant(Double.self, .strain)
+        energyKcal = c.tolerantInt(.energyKcal)
+        energyTargetKcal = c.tolerantInt(.energyTargetKcal)
+        athleteStatus = c.tolerant(String.self, .athleteStatus)
+        finalAt = c.tolerant(Date.self, .finalAt)
+    }
+}
+
+extension CoachDecision {
+    init(from decoder: Decoder) throws {
+        // A row is its brief; without one the list drops it.
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        brief = try c.decode(CoachBrief.self, forKey: .brief)
+        day = c.tolerant(String.self, .day) ?? brief.day
+        modelVersion = c.tolerant(String.self, .modelVersion) ?? ""
+        coachingVersion = c.tolerant(String.self, .coachingVersion) ?? ""
+        writtenAt = c.tolerant(Date.self, .writtenAt)
+        outcome = c.tolerant(CoachOutcome.self, .outcome)
+    }
 }
