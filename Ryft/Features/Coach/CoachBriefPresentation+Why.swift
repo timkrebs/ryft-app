@@ -186,17 +186,15 @@ extension CoachBriefPresentation {
     }
 
     /// "+250 kcal vs yesterday's plan, because your deficit is halved."; `nil` without a delta or at 0 kcal (a rest day with
-    /// less carbohydrate still says so at 0 kcal).
+    /// less carbohydrate still says so at 0 kcal). A brief that is not today's names the day before it instead: "+250 kcal vs
+    /// the plan for Sat 16 Jan, because …".
     func deltaLine(_ fuel: CoachFuel) -> String? {
         guard let d = fuel.delta else { return nil }
         if d.reason == .sessionClass, fuel.sessionClass == .rest, let rest = restDeltaLine(d) { return rest }
         guard d.energyKcal != 0 else { return nil }
         let signed = signedInteger(Double(d.energyKcal))
         // A rest day explains only a lower plan: an increase on one gets the plain line, never "because you rest".
-        if d.reason == .sessionClass, fuel.sessionClass == .rest {
-            return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle,
-                          locale: locale, comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
-        }
+        if d.reason == .sessionClass, fuel.sessionClass == .rest { return plainDeltaLine(signed) }
         let reason: String? = switch d.reason {
         case .deficitPaused:
             String(localized: "coach.delta.reason.deficitPaused", defaultValue: "your deficit is paused", bundle: bundle, locale: locale,
@@ -208,20 +206,37 @@ extension CoachBriefPresentation {
             String(localized: "coach.delta.reason.deficitResumed", defaultValue: "your deficit is back", bundle: bundle, locale: locale,
                    comment: "Coach Why sheet, after because: why today's plan differs from yesterday's.")
         case .sessionClass:
-            String(localized: "coach.delta.reason.sessionClass", defaultValue: "today's session or range sets the carbohydrate",
-                   bundle: bundle, locale: locale, comment: "Coach Why sheet, after because: why today's plan differs from yesterday's.")
+            datedDays == nil
+                ? String(localized: "coach.delta.reason.sessionClass", defaultValue: "today's session or range sets the carbohydrate",
+                         bundle: bundle, locale: locale, comment: "Coach Why sheet, after because: why today's plan differs from yesterday's.")
+                : String(localized: "coach.delta.reason.sessionClass.dated", defaultValue: "the day's session or range sets the carbohydrate",
+                         bundle: bundle, locale: locale,
+                         comment: "Coach Why sheet, after because: why an earlier brief's plan differs from the day before's (the brief is not today's).")
         case .raceWindow:
             String(localized: "coach.delta.reason.raceWindow", defaultValue: "your race is close", bundle: bundle, locale: locale,
                    comment: "Coach Why sheet, after because: why today's plan differs from yesterday's.")
         default:
             nil
         }
-        if let reason {
+        guard let reason else { return plainDeltaLine(signed) }
+        guard let before = datedDays.map({ shortDate($0.before) }) else {
             return String(localized: "coach.delta.line", defaultValue: "\(signed) kcal vs yesterday's plan, because \(reason).",
                           bundle: bundle, locale: locale, comment: "Coach Why sheet, Fuel: today's plan against yesterday's (signed kcal) and why.")
         }
-        return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle, locale: locale,
-                      comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
+        return String(localized: "coach.delta.line.dated", defaultValue: "\(signed) kcal vs the plan for \(before), because \(reason).",
+                      bundle: bundle, locale: locale,
+                      comment: "Coach Why sheet, Fuel: an earlier brief's plan against the day before's (signed kcal; that day's short date, e.g. Sat 16 Jan) and why.")
+    }
+
+    /// "+80 kcal vs yesterday's plan."; dated when the brief is not today's.
+    private func plainDeltaLine(_ signed: String) -> String {
+        guard let before = datedDays.map({ shortDate($0.before) }) else {
+            return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle,
+                          locale: locale, comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
+        }
+        return String(localized: "coach.delta.line.plain.dated", defaultValue: "\(signed) kcal vs the plan for \(before).", bundle: bundle,
+                      locale: locale,
+                      comment: "Coach Why sheet, Fuel: an earlier brief's plan against the day before's, signed kcal; that day's short date, e.g. Sat 16 Jan.")
     }
 
     /// A REST plan's `session_class` delta in words, from the served macro deltas only: less carbohydrate when the carb delta
@@ -230,6 +245,9 @@ extension CoachBriefPresentation {
     private func restDeltaLine(_ d: CoachFuelDelta) -> String? {
         guard d.energyKcal <= 0, let carb = d.carbG, carb < 0 else { return nil }
         let proteinSame = d.proteinG == 0
+        if let before = datedDays.map({ shortDate($0.before) }) {
+            return datedRestDeltaLine(d, before: before, proteinSame: proteinSame)
+        }
         if d.energyKcal == 0 {
             return proteinSame
                 ? String(localized: "coach.delta.rest.sameEnergy.proteinSame",
@@ -249,6 +267,29 @@ extension CoachBriefPresentation {
             : String(localized: "coach.delta.rest", defaultValue: "\(signed) kcal vs yesterday's plan: less carbohydrate on a rest day.",
                      bundle: bundle, locale: locale,
                      comment: "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate.")
+    }
+
+    /// `restDeltaLine` for a brief that is not today's: the day before it by its short date (`before`).
+    private func datedRestDeltaLine(_ d: CoachFuelDelta, before: String, proteinSame: Bool) -> String {
+        if d.energyKcal == 0 {
+            return proteinSame
+                ? String(localized: "coach.delta.rest.sameEnergy.proteinSame.dated",
+                         defaultValue: "Same kcal as the plan for \(before), with less carbohydrate on a rest day and protein unchanged.",
+                         bundle: bundle, locale: locale,
+                         comment: "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan), less carbohydrate, the same protein.")
+                : String(localized: "coach.delta.rest.sameEnergy.dated",
+                         defaultValue: "Same kcal as the plan for \(before), with less carbohydrate on a rest day.", bundle: bundle, locale: locale,
+                         comment: "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan) and less carbohydrate.")
+        }
+        let signed = signedInteger(Double(d.energyKcal))
+        return proteinSame
+            ? String(localized: "coach.delta.rest.proteinSame.dated",
+                     defaultValue: "\(signed) kcal vs the plan for \(before): less carbohydrate on a rest day, protein unchanged.",
+                     bundle: bundle, locale: locale,
+                     comment: "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate, the same protein.")
+            : String(localized: "coach.delta.rest.dated", defaultValue: "\(signed) kcal vs the plan for \(before): less carbohydrate on a rest day.",
+                     bundle: bundle, locale: locale,
+                     comment: "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate.")
     }
 
     // MARK: reason rows (design-spec §9)
@@ -399,8 +440,9 @@ extension CoachBriefPresentation {
         case (nil, nil):
             break
         }
-        let changed: [String] = y.effect.compactMap { effect in
-            switch effect {
+        let changed: [String] = y.effect.compactMap { effect -> String? in
+            if let day = datedDays.map({ shortDate($0.day) }) { return datedEffectLine(effect, day: day) }
+            return switch effect {
             case .targetLowered:
                 String(localized: "coach.effect.targetLowered", defaultValue: "Today's range is lower.", bundle: bundle, locale: locale,
                        comment: "Coach Why sheet, Yesterday: what yesterday changed today.")
@@ -423,12 +465,44 @@ extension CoachBriefPresentation {
         return .init(title: yesterdayTitle, target: target, happened: happened, changed: changed)
     }
 
+    /// What the day before changed on a brief that is not today's, on that brief's day by its short date (`day`).
+    private func datedEffectLine(_ effect: CoachEffect, day: String) -> String? {
+        switch effect {
+        case .targetLowered:
+            String(localized: "coach.effect.targetLowered.dated", defaultValue: "The range on \(day) is lower.", bundle: bundle, locale: locale,
+                   comment: "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).")
+        case .targetRaised:
+            String(localized: "coach.effect.targetRaised.dated", defaultValue: "The range on \(day) is higher.", bundle: bundle, locale: locale,
+                   comment: "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).")
+        case .deficitPaused:
+            String(localized: "coach.effect.deficitPaused.dated", defaultValue: "The deficit on \(day) is paused.", bundle: bundle, locale: locale,
+                   comment: "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).")
+        case .deficitLoosened:
+            String(localized: "coach.effect.deficitLoosened.dated", defaultValue: "The deficit on \(day) is halved.", bundle: bundle, locale: locale,
+                   comment: "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).")
+        case .carbsRaised:
+            String(localized: "coach.effect.carbsRaised.dated", defaultValue: "The plan for \(day) has more carbohydrate.", bundle: bundle,
+                   locale: locale,
+                   comment: "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).")
+        default:
+            nil
+        }
+    }
+
+    /// The brief's served day and the day before it, when that is not the reader's today and yesterday (account calendar):
+    /// a stale or offline copy. `nil` for today's brief and for a day that does not parse, whose lines keep "today" and
+    /// "yesterday". Both days come from the served `day`; `now` only decides whether to date them.
+    private var datedDays: (day: Date, before: Date)? {
+        guard let day = dayDate, let before = calendar.date(byAdding: .day, value: -1, to: day), !isYesterday(before) else {
+            return nil
+        }
+        return (day, before)
+    }
+
     /// "Yesterday" when the brief's day before is the day before `now` (account calendar); else that day's short date, the
     /// stale kicker's form. "Yesterday" too when the brief's day does not parse.
     private var yesterdayTitle: String {
-        if let day = dayDate, let before = calendar.date(byAdding: .day, value: -1, to: day), !isYesterday(before) {
-            return shortDate(before)
-        }
+        if let before = datedDays?.before { return shortDate(before) }
         return String(localized: "coach.why.yesterday.title", defaultValue: "Yesterday", bundle: bundle, locale: locale,
                       comment: "Coach Why sheet: the title of the block on yesterday's day (the day before today).")
     }

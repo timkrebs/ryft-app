@@ -264,6 +264,80 @@ struct CoachBriefWhyPresentationTests {
         #expect(try Support.presentation(.mara, locale: Locale(identifier: identifier)).why.yesterday?.title == title)
     }
 
+    // MARK: PR #183, Codex r2 finding 6: a brief that is not today's compares its own day with the day before it
+
+    /// Words that place a line on the reader's today or yesterday; a stale brief's lines must not use them.
+    private static let readerDayWords = ["yesterday", "today", "gestern", "gestrig", "heute"]
+
+    /// `fixture` with its plan's delta replaced (`protein_g` 0) and yesterday's effects set.
+    private func withDelta(_ fixture: String, sessionClass: String, energy: Int, carb: Int, reason: String,
+                           effect: [String] = ["target_lowered"]) throws -> CoachBrief {
+        try Support.edited(fixture) {
+            Support.update(&$0, "fuel") {
+                $0["session_class"] = sessionClass
+                $0["session_class_source"] = sessionClass == "REST" ? "none" : "session"
+                $0["delta"] = ["energy_kcal": energy, "carb_g": carb, "protein_g": 0, "fat_g": 0, "reason": reason] as [String: Any]
+            }
+            Support.update(&$0, "yesterday") { $0["effect"] = effect }
+        }
+    }
+
+    /// A non-rest reason, the session-class reason, and the rest day's lower, same-kcal and higher (plain) lines.
+    static let deltaCases: [(sessionClass: String, energy: Int, carb: Int, reason: String)] = [
+        ("MODERATE", 250, 40, "deficit_loosened"),
+        ("MODERATE", -150, -40, "session_class"),
+        ("REST", -288, -68, "session_class"),
+        ("REST", 0, -68, "session_class"),
+        ("REST", 120, 30, "session_class"),
+    ]
+
+    @Test("a stale brief's delta line names the day before the brief", arguments: ["en_GB", "de_DE"], deltaCases.indices)
+    func staleDeltaLineIsDated(identifier: String, index: Int) throws {
+        // Fixture 8: the brief is Jan 17, read on Jan 18; its plan is compared with Jan 16's.
+        let c = Self.deltaCases[index]
+        let brief = try withDelta("coach-brief-stale", sessionClass: c.sessionClass, energy: c.energy, carb: c.carb, reason: c.reason)
+        let p = Support.presentation(brief, locale: Locale(identifier: identifier))
+        let line = try #require(p.why.sections[2].lines.first { $0.contains("kcal") }, "\(p.why.sections[2].lines)")
+        #expect(line.contains(p.shortDate(Support.date(year: 2027, month: 1, day: 16))), "\(line)")
+        #expect(!Self.readerDayWords.contains { line.localizedCaseInsensitiveContains($0) }, "\(line)")
+    }
+
+    @Test func staleDeltaLineReadsAsTheSpecWrites() throws {
+        let brief = try withDelta("coach-brief-stale", sessionClass: "MODERATE", energy: 250, carb: 40, reason: "deficit_loosened")
+        let line = try #require(Support.presentation(brief).why.sections[2].lines.first)
+        #expect(Support.plain(line) == "+250 kcal vs the plan for Sat 16 Jan, because your deficit is halved.")
+    }
+
+    @Test("a stale brief's effect lines name the brief's day", arguments: ["en_GB", "de_DE"])
+    func staleEffectLinesAreDated(identifier: String) throws {
+        let effects = ["target_lowered", "target_raised", "deficit_paused", "deficit_loosened", "carbs_raised"]
+        let brief = try withDelta("coach-brief-stale", sessionClass: "MODERATE", energy: 250, carb: 40, reason: "deficit_loosened",
+                                  effect: effects)
+        let p = Support.presentation(brief, locale: Locale(identifier: identifier))
+        let changed = try #require(p.why.yesterday).changed
+        #expect(changed.count == effects.count, "\(changed)")
+        let day = p.shortDate(Support.date(year: 2027, month: 1, day: 17))
+        for line in changed {
+            #expect(line.contains(day), "\(line)")
+            #expect(!Self.readerDayWords.contains { line.localizedCaseInsensitiveContains($0) }, "\(line)")
+        }
+        if identifier == "en_GB" { #expect(Support.plain(changed[0]) == "The range on Sun 17 Jan is lower.") }
+    }
+
+    @Test("a fresh brief keeps yesterday's plan and today's range", arguments: [
+        ("en_GB", "+250 kcal vs yesterday's plan, because your deficit is halved.", "Today's range is lower."),
+        ("de_DE", "+250 kcal gegenüber dem gestrigen Plan, denn dein Defizit ist halbiert.", "Der Bereich heute ist niedriger."),
+    ])
+    func freshDeltaAndEffectKeepTheirWords(identifier: String, delta: String, effect: String) throws {
+        let brief = try withDelta("coach-brief-mara-build", sessionClass: "MODERATE", energy: 250, carb: 40, reason: "deficit_loosened")
+        let why = Support.presentation(brief, locale: Locale(identifier: identifier)).why
+        #expect(why.sections[2].lines.contains(delta), "\(why.sections[2].lines)")
+        #expect(why.yesterday?.changed == [effect])
+        let rest = try withDelta("coach-brief-mara-build", sessionClass: "REST", energy: -288, carb: -68, reason: "session_class")
+        let restLine = try #require(Support.presentation(rest, locale: Locale(identifier: identifier)).why.sections[2].lines.first { $0.contains("kcal") })
+        #expect(restLine.contains(identifier == "de_DE" ? "gestrigen Plan" : "yesterday's plan"), "\(restLine)")
+    }
+
     @Test func aNullPartIsOmittedNeverZero() throws {
         // Fixture 3: strain only (no range, no energy, no stance).
         let yesterday = try #require(try Support.presentation(.calibrating).why.yesterday)

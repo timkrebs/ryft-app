@@ -7496,6 +7496,24 @@
         }
       }
     },
+    "coach.delta.line.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's plan against the day before's (signed kcal; that day's short date, e.g. Sat 16 Jan) and why.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@, because %3$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@, denn %3$@."
+          }
+        }
+      }
+    },
     "coach.delta.line.plain" : {
       "comment" : "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.",
       "extractionState" : "extracted_with_value",
@@ -7510,6 +7528,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kcal gegenüber dem gestrigen Plan."
+          }
+        }
+      }
+    },
+    "coach.delta.line.plain.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's plan against the day before's, signed kcal; that day's short date, e.g. Sat 16 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@."
           }
         }
       }
@@ -7604,6 +7640,24 @@
         }
       }
     },
+    "coach.delta.reason.sessionClass.dated" : {
+      "comment" : "Coach Why sheet, after because: why an earlier brief's plan differs from the day before's (the brief is not today's).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the day's session or range sets the carbohydrate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Einheit oder Spanne des Tages setzt den Kohlenhydratbedarf"
+          }
+        }
+      }
+    },
     "coach.delta.rest" : {
       "comment" : "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate.",
       "extractionState" : "extracted_with_value",
@@ -7618,6 +7672,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ kcal gegenüber dem gestrigen Plan: weniger Kohlenhydrate am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@: less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@: weniger Kohlenhydrate am Ruhetag."
           }
         }
       }
@@ -7640,6 +7712,24 @@
         }
       }
     },
+    "coach.delta.rest.proteinSame.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@: less carbohydrate on a rest day, protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@: weniger Kohlenhydrate am Ruhetag, Protein unverändert."
+          }
+        }
+      }
+    },
     "coach.delta.rest.sameEnergy" : {
       "comment" : "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's and less carbohydrate.",
       "extractionState" : "extracted_with_value",
@@ -7654,6 +7744,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gleiche kcal wie im gestrigen Plan, mit weniger Kohlenhydraten am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan) and less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as the plan for %@, with less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im Plan vom %@, mit weniger Kohlenhydraten am Ruhetag."
           }
         }
       }
@@ -7676,6 +7784,24 @@
         }
       }
     },
+    "coach.delta.rest.sameEnergy.proteinSame.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan), less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as the plan for %@, with less carbohydrate on a rest day and protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im Plan vom %@, mit weniger Kohlenhydraten am Ruhetag und unverändertem Protein."
+          }
+        }
+      }
+    },
     "coach.effect.carbsRaised" : {
       "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
       "extractionState" : "extracted_with_value",
@@ -7690,6 +7816,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heute gibt es mehr Kohlenhydrate."
+          }
+        }
+      }
+    },
+    "coach.effect.carbsRaised.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The plan for %@ has more carbohydrate."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan vom %@ hat mehr Kohlenhydrate."
           }
         }
       }
@@ -7712,6 +7856,24 @@
         }
       }
     },
+    "coach.effect.deficitLoosened.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The deficit on %@ is halved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist am %@ halbiert."
+          }
+        }
+      }
+    },
     "coach.effect.deficitPaused" : {
       "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
       "extractionState" : "extracted_with_value",
@@ -7726,6 +7888,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Defizit ist heute pausiert."
+          }
+        }
+      }
+    },
+    "coach.effect.deficitPaused.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The deficit on %@ is paused."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist am %@ pausiert."
           }
         }
       }
@@ -7748,6 +7928,24 @@
         }
       }
     },
+    "coach.effect.targetLowered.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The range on %@ is lower."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich am %@ ist niedriger."
+          }
+        }
+      }
+    },
     "coach.effect.targetRaised" : {
       "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
       "extractionState" : "extracted_with_value",
@@ -7762,6 +7960,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Bereich heute ist höher."
+          }
+        }
+      }
+    },
+    "coach.effect.targetRaised.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The range on %@ is higher."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich am %@ ist höher."
           }
         }
       }
