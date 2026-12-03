@@ -144,6 +144,31 @@ struct NotificationPrimerTests {
         #expect(model.progress(for: .trackerSetup) == FirstRunProgress(step: 6, count: 6))
     }
 
+    /// Codex r3: `push.enabled` turns on while tracker setup shows unanswered as Step 5 of 5. The primer waits behind it
+    /// (routing and the count share the order), so the numbers on screen go 5, then 6, never back to 5.
+    @Test func aPrimerDueLateWaitsBehindTheUnansweredScreen() async throws {
+        let (model, env, flags, _) = try await firstRun(push: false)
+        walkToHealth(model)
+        model.firstRunScreenShown(model.firstRunScreen)
+        HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
+        #expect(model.firstRunScreen == .trackerSetup)
+        model.firstRunScreenShown(model.firstRunScreen) // RootView's onChange
+        var shown = [try #require(model.progress(for: .trackerSetup))]
+
+        flags.overrides[.pushEnabled] = true
+        #expect(!model.showsNotificationsStep, "the primer doesn't take the screen from the unanswered setup")
+        #expect(model.firstRunScreen == .trackerSetup)
+        shown.append(try #require(model.progress(for: .trackerSetup)))
+
+        model.finishTrackerSetup(later: false)
+        #expect(model.firstRunScreen == .notifications && model.showsNotificationsStep)
+        model.firstRunScreenShown(model.firstRunScreen)
+        shown.append(try #require(model.progress(for: .notifications)))
+
+        #expect(shown.map(\.step) == [5, 5, 6], "the step on screen never goes back")
+        #expect(shown.last == FirstRunProgress(step: 6, count: 6))
+    }
+
     @Test func aPrimerNoLongerDueBeforeItsScreenLeavesTheCount() async throws {
         let (model, _, flags, _) = try await firstRun(push: true)
         walkToHealth(model)

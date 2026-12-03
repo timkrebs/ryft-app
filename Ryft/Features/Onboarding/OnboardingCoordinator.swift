@@ -422,7 +422,7 @@ final class OnboardingCoordinator {
 
     var showsNotificationsStep: Bool {
         phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep
-            && !isDue(.health) && isDue(.notifications)
+            && !isDue(.health) && isDue(.notifications) && mayRoute(.notifications)
     }
 
     /// Over the tabs: a gate that appeared after the first run.
