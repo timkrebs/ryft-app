@@ -35,6 +35,7 @@ run_tests() {
 }
 
 retries() { grep -c 'starting it once more' "$dir/out.txt"; }
+listing_retries() { grep -c 'trying once more' "$dir/out.txt"; }
 
 # 1. Every assigned test must run: a zero exit with a test missing from the bundle, or without a bundle, is red.
 run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2"
@@ -51,6 +52,24 @@ check "exit 0 with an assigned test missing from the bundle: red" "$r"
 run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_RESULT=nobundle
 [ "$status" -ne 0 ] && grep -q 'no result bundle' "$dir/out.txt" && r=ok || r=bad
 check "exit 0 without a result bundle: red" "$r"
+# Equal counts must not hide a missing test: matched by target-qualified identifier.
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_RESULT=swap
+[ "$status" -ne 0 ] && grep -q 'Unit-1.xcresult: missing RyftTests/' "$dir/out.txt" \
+  && grep -q 'Unit-1.xcresult: unexpected RyftTests/NotAssigned/test' "$dir/out.txt" && r=ok || r=bad
+check "exit 0, as many test cases as assigned, one of them not assigned: red" "$r"
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_RESULT=duplicate
+[ "$status" -ne 0 ] && grep -q 'UISmoke-1.xcresult: RyftUITests/[^ ]* 2 times' "$dir/out.txt" \
+  && grep -q 'UISmoke-1.xcresult: missing RyftUITests/' "$dir/out.txt" && r=ok || r=bad
+check "exit 0, as many test cases as assigned, one test twice and one missing: red" "$r"
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_RESULT=nested
+[ "$status" -eq 0 ] && grep -q 'Unit-2.xcresult: [0-9]* of [0-9]* assigned tests ran, each once' "$dir/out.txt" \
+  && r=ok || r=bad
+check "parameterisations and repetitions count under their test: green" "$r"
+# Evidence without the fields the check reads is unknown, not "nothing ran".
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_RESULT=noids
+[ "$status" -ne 0 ] && grep -q 'unknown xcresulttool schema (a test case in RyftTests without nodeIdentifier)' \
+  "$dir/out.txt" && r=ok || r=bad
+check "exit 0, test cases without identifiers: unknown, red" "$r"
 # Weights with a suite nested in another: with three shards its tests land in two of them.
 dir=$(mktemp -d "$root/weights.XXXXXX")
 printf '{"suites": {"RyftTests/A": 2, "RyftTests/A/Inner": 1}}\n' > "$dir/weights.json"
@@ -60,12 +79,26 @@ run_tests UNIT_SHARDS=3 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2 u3" UI_D
   && ! grep -q 'passed after' "$dir/out.txt" && r=ok || r=bad
 check "a test in two shards: red before any test runs" "$r"
 run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_ENUMERATE=fail-once
-[ "$status" -eq 0 ] && [ "$(grep -c 'plan failed; trying once more' "$dir/out.txt")" = 2 ] && r=ok || r=bad
-check "a listing that fails once is tried once more" "$r"
+[ "$status" -eq 0 ] && [ "$(listing_retries)" = 2 ] && r=ok || r=bad
+check "a listing whose simulator start fails is tried once more" "$r"
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_ENUMERATE=crash-once
+[ "$status" -ne 0 ] && [ "$(listing_retries)" = 0 ] && grep -q 'without a simulator-start error; not tried again' \
+  "$dir/out.txt" && ! grep -q 'passed after' "$dir/out.txt" && r=ok || r=bad
+check "a listing that crashes in discovery: red, not tried again" "$r"
 run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=clones UNIT_DEVICES=u1 UI_DEVICE=m FAKE_XCODEBUILD_ENUMERATE=hang-once \
   CI_ENUMERATE_TIMEOUT=2
-[ "$status" -eq 0 ] && [ "$(grep -c 'plan failed; trying once more' "$dir/out.txt")" = 2 ] && r=ok || r=bad
-check "a listing that hangs is stopped by its watchdog and tried once more (one device)" "$r"
+[ "$status" -ne 0 ] && [ "$(listing_retries)" = 0 ] && grep -q 'listing the unit plan timed out after 2 s' "$dir/out.txt" \
+  && r=ok || r=bad
+check "a listing that hangs silently is stopped by its watchdog: red, not tried again (one device)" "$r"
+run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=clones UNIT_DEVICES=u1 UI_DEVICE=m \
+  FAKE_XCODEBUILD_ENUMERATE=hang-startup-once CI_ENUMERATE_TIMEOUT=2
+[ "$status" -eq 0 ] && [ "$(listing_retries)" = 2 ] && grep -q 'timed out after 2 s' "$dir/out.txt" && r=ok || r=bad
+check "a listing that hangs after a failed simulator start: stopped, tried once more" "$r"
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" \
+  FAKE_XCODEBUILD_ENUMERATE=hang-exit0-once CI_ENUMERATE_TIMEOUT=2
+[ "$status" -ne 0 ] && grep -q 'listing the unit plan timed out after 2 s (stopped by its watchdog, exit 0)' \
+  "$dir/out.txt" && ! grep -q 'passed after' "$dir/out.txt" && r=ok || r=bad
+check "a timed-out listing that exits 0 with a list: red" "$r"
 
 # 3. A retry only for a start without any test, by log and bundle; the first attempt's bundle stays.
 run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" FAKE_XCODEBUILD_FIRST=unstarted
@@ -81,6 +114,10 @@ check "a failed test in the bundle, none in the log: red, no retry, bundle kept"
 run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" FAKE_XCODEBUILD_FIRST=nobundle
 [ "$status" -ne 0 ] && [ "$(retries)" = 0 ] && r=ok || r=bad
 check "no bundle after a failed start (can't show no test ran): red, no retry" "$r"
+run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" FAKE_XCODEBUILD_FIRST=unknown
+[ "$status" -ne 0 ] && [ "$(retries)" = 0 ] && grep -q "unknown xcresulttool schema (no testNodes); can't show no test ran" \
+  "$dir/out.txt" && r=ok || r=bad
+check "a bundle without the expected fields after a failed start: unknown, red, no retry" "$r"
 
 # 2. The cleanup deletes exactly its own job's devices at the end, and before, only runs without a live lock.
 cleanup_world() {

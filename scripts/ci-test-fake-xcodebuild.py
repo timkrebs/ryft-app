@@ -7,19 +7,30 @@ TestPlans/UISmoke.xctestplan's selection (with "()", as the enumeration lists XC
 
     -enumerate-tests …            writes those tests as `-test-enumeration-format json` does
     test-without-building …       applies -only-testing/-skip-testing and writes a result bundle that
-                                  scripts/ci-fake-xcrun.sh reads (tests.json, summary.json)
+                                  scripts/ci-fake-xcrun.sh reads (tests.json, summary.json), its nodes shaped as
+                                  `xcresulttool get test-results tests` writes them (bundle node named after the target)
 
+FAKE_XCODEBUILD_ENUMERATE (the first listing of each plan):
+    fail-once           exit 65 with "Failed to install or launch the test runner", no list: a simulator start
+    crash-once          exit 65 with a test crash during discovery, no list: not a simulator start
+    hang-once           silent until the watchdog stops it
+    hang-startup-once   the simulator-start words, then silent until the watchdog stops it
+    hang-exit0-once     silent; the watchdog's TERM makes it write the full list and exit 0
 FAKE_XCODEBUILD_FIRST (the first start of each bundle; FAKE_XCODEBUILD_DIR keeps one marker per bundle):
     unstarted   "Failed to install or launch the test runner", a bundle without tests: the one case to start again
     started     the same, after a test started (in the log and the bundle): a host crash, a test failure
     ran         the same words, no test in the log, but the bundle has a failed test
     nobundle    the same words and no bundle at all
+    unknown     the same words, a bundle whose tests and summary lack the fields ci-shard-check.py reads
 FAKE_XCODEBUILD_RESULT (every other start): all (default), drop (one assigned test missing from the bundle),
-nobundle (exit 0 without a bundle).
+nobundle (exit 0 without a bundle), swap (the last assigned test replaced by an unassigned one: equal counts),
+duplicate (the last assigned test replaced by the first one again: equal counts), noids (no test case identifiers),
+nested (every test case with Arguments and Repetition children: still one test each).
 """
 import json
 import os
 from pathlib import Path
+import signal
 import sys
 
 args = sys.argv[1:]
@@ -48,13 +59,22 @@ def plan_tests(ui):
     return [f"{s}/test()" for s in sorted(suites)] + ["RyftTests/SuiteTheWeightsDontKnow/test()"]
 
 
-def write_bundle(bundle, tests, result="Passed"):
+def write_bundle(bundle, tests, result="Passed", shape="ids"):
     bundle.mkdir(parents=True, exist_ok=True)
-    nodes = [{"name": t.rsplit("/", 1)[-1], "nodeIdentifier": t.split("/", 1)[1], "nodeType": "Test Case",
-              "result": result} for t in tests]
+    target = tests[0].split("/", 1)[0] if tests else "RyftTests"
+    nodes = []
+    for t in tests:
+        node = {"name": t.rsplit("/", 1)[-1], "nodeType": "Test Case", "result": result}
+        if shape != "noids":
+            node["nodeIdentifier"] = t.split("/", 1)[1]
+        if shape == "nested":
+            node["children"] = [{"name": f".{n}", "nodeType": "Arguments", "result": result} for n in (1, 2)] + \
+                [{"name": f"Run {n}", "nodeType": "Repetition", "result": result} for n in (1, 2)]
+        nodes.append(node)
+    kind = "UI test bundle" if target.endswith("UITests") else "Unit test bundle"
     (bundle / "tests.json").write_text(json.dumps(
         {"testNodes": [{"name": "Fake", "nodeType": "Test Plan", "children": [
-            {"name": "Ryft", "nodeType": "Unit test bundle", "children": nodes}]}]}))
+            {"name": target, "nodeType": kind, "children": nodes}]}]}))
     failed = len(tests) if result == "Failed" else 0
     (bundle / "summary.json").write_text(json.dumps(
         {"result": "Failed" if failed or not tests else "Passed", "totalTestCount": len(tests), "failedTests": failed,
@@ -62,19 +82,30 @@ def write_bundle(bundle, tests, result="Passed"):
 
 
 tests = plan_tests("UISmoke" in Path(value("-xctestrun") or "").name)
+def write_list():
+    Path(value("-test-enumeration-output-path")).write_text(json.dumps(
+        {"errors": [], "values": [{"disabledTests": [], "enabledTests": [{"identifier": t} for t in tests]}]}))
+
+
 if "-enumerate-tests" in args:
-    # FAKE_XCODEBUILD_ENUMERATE: fail-once (exit 65, no list) or hang-once (until the watchdog stops it), per plan.
     once = os.environ.get("FAKE_XCODEBUILD_ENUMERATE")
     marker = Path(os.environ["FAKE_XCODEBUILD_DIR"]) / ("enumerated-" + Path(value("-xctestrun")).name)
     if once and not marker.exists():
         marker.touch()
-        if once == "hang-once":
+        startup = "Ryft encountered an error (Failed to install or launch the test runner. (Underlying Error: fake))"
+        if once == "hang-exit0-once":
+            signal.signal(signal.SIGTERM, lambda *_: (write_list(), sys.exit(0)))
+        if once == "hang-startup-once":
+            print(startup, flush=True)
+        if once.startswith("hang-"):
             import time
             time.sleep(60)
-        print("Ryft encountered an error (Failed to install or launch the test runner. (Underlying Error: fake))")
+        if once == "crash-once":
+            print("RyftTests encountered an error (Crash: xctest (4242) SIGABRT during test discovery)")
+        else:
+            print(startup)
         sys.exit(65)
-    Path(value("-test-enumeration-output-path")).write_text(json.dumps(
-        {"errors": [], "values": [{"disabledTests": [], "enabledTests": [{"identifier": t} for t in tests]}]}))
+    write_list()
     print("** TEST EXECUTE SUCCEEDED **")
     sys.exit(0)
 
@@ -92,12 +123,22 @@ if first and not marker.exists():
         write_bundle(bundle, [])
     elif first in ("started", "ran"):
         write_bundle(bundle, selected[:1], "Failed")
+    elif first == "unknown":
+        bundle.mkdir(parents=True, exist_ok=True)
+        (bundle / "tests.json").write_text(json.dumps({"devices": []}))
+        (bundle / "summary.json").write_text(json.dumps({"result": "Failed"}))
     print("Ryft encountered an error (Failed to install or launch the test runner. (Underlying Error: fake))")
     sys.exit(65)
 
 outcome = os.environ.get("FAKE_XCODEBUILD_RESULT", "all")
 if outcome == "drop":
     write_bundle(bundle, selected[:-1])
+elif outcome == "swap":
+    write_bundle(bundle, selected[:-1] + [selected[0].split("/", 1)[0] + "/NotAssigned/test()"])
+elif outcome == "duplicate":
+    write_bundle(bundle, selected[:-1] + selected[:1])
+elif outcome in ("noids", "nested"):
+    write_bundle(bundle, selected, shape=outcome)
 elif outcome != "nobundle":
     write_bundle(bundle, selected)
 print("** TEST EXECUTE SUCCEEDED **")

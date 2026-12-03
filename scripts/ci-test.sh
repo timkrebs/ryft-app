@@ -322,29 +322,48 @@ start_enumeration() {
     print_command "$@"
     return
   fi
+  rm -f "$out/shards/$listing_kind.timedout"
   "$@" > "$out/logs/enumerate-$listing_kind.log" 2>&1 &
   listing_pid=$!
-  # Its own sleep goes with it when wait_enumerations stops it.
+  # Its own sleep goes with it when wait_enumerations stops it. When the time is up it records the timeout before it
+  # stops the listing: a stopped listing can still exit 0 (and write a list), and is red all the same.
   ( trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
     sleep "${CI_ENUMERATE_TIMEOUT:-300}" & sleeper=$!
-    wait "$sleeper" && kill -TERM "$listing_pid" 2>/dev/null ) > /dev/null 2>&1 &
+    wait "$sleeper" && : > "$out/shards/$listing_kind.timedout" && kill -TERM "$listing_pid" 2>/dev/null
+  ) > /dev/null 2>&1 &
   enumerate_jobs="$enumerate_jobs $listing_kind:$listing_pid:$!"
   enumerate_pids="$enumerate_pids $listing_pid $!"
 }
 
-# Waits for the listings started so far; a failed or stopped one leaves no list behind.
+# Waits for the listings started so far; a failed, timed-out or stopped one leaves no list behind.
 wait_enumerations() {
   for listing_job in $enumerate_jobs; do
     listing_kind=${listing_job%%:*}
     listing_pid=${listing_job#*:}
     listing_watchdog=${listing_pid#*:}
     listing_pid=${listing_pid%%:*}
-    wait "$listing_pid" || rm -f "$out/shards/$listing_kind-plan.json"
+    listing_status=0
+    wait "$listing_pid" || listing_status=$?
     kill "$listing_watchdog" 2>/dev/null || true
     wait "$listing_watchdog" 2>/dev/null || true
+    if [ -e "$out/shards/$listing_kind.timedout" ]; then
+      printf '::error::ci-test: listing the %s plan timed out after %s s (stopped by its watchdog, exit %s)\n' \
+        "$listing_kind" "${CI_ENUMERATE_TIMEOUT:-300}" "$listing_status"
+      rm -f "$out/shards/$listing_kind-plan.json"
+    elif [ "$listing_status" -ne 0 ]; then
+      printf 'ci-test: listing the %s plan failed (exit %s)\n' "$listing_kind" "$listing_status"
+      rm -f "$out/shards/$listing_kind-plan.json"
+    fi
   done
   enumerate_jobs=
   enumerate_pids=
+}
+
+# A listing that failed is tried once more only when its log shows the simulator couldn't start the test runner (the
+# words a test process's retry looks for, run 47016968544). A crash during discovery, a timeout without those words
+# or anything else unclassified stays red: a retry must not turn a discovery failure green.
+listing_retryable() {
+  grep -q "Failed to install or launch the test runner" "$out/logs/enumerate-$1.log" 2>/dev/null
 }
 
 # The unsharded plans' tests as xcodebuild selects them (-enumerate-tests; about 30-55 s, both plans at once on two
@@ -360,14 +379,18 @@ enumerate_plans() {
     ui_udid=$(nth "$#" "$@")
   fi
   # Listing launches the test runner, so it can hit the same launch flakes as a test process: each listing gets
-  # CI_ENUMERATE_TIMEOUT seconds (default 300; it takes 30-55) and one more try. It changes nothing, so a retry is
-  # always safe.
+  # CI_ENUMERATE_TIMEOUT seconds (default 300; it takes 30-55), and one more try only for a simulator start that
+  # failed (listing_retryable).
   for attempt in 1 2; do
     for kind in unit ui; do
       [ -s "$out/shards/$kind-plan.json" ] && continue
       if [ "$attempt" = 2 ]; then
+        if ! listing_retryable "$kind"; then
+          printf 'ci-test: listing the %s plan failed without a simulator-start error; not tried again\n' "$kind"
+          continue
+        fi
         mv "$out/logs/enumerate-$kind.log" "$out/logs/enumerate-$kind-try1.log" 2>/dev/null || true
-        printf 'ci-test: listing the %s plan failed; trying once more\n' "$kind"
+        printf 'ci-test: listing the %s plan could not start the test runner; trying once more\n' "$kind"
       fi
       # One device: one listing after the other.
       if [ "$kind" = ui ] && [ "$ui_udid" = "$unit_udid" ]; then wait_enumerations; fi
@@ -380,7 +403,7 @@ enumerate_plans() {
   for kind in unit ui; do
     if [ ! -s "$out/shards/$kind-plan.json" ]; then
       tail -n 30 "$out/logs/enumerate-$kind.log" 2>/dev/null || true
-      fail "could not list the $kind plan's tests twice (xcodebuild -enumerate-tests, log above)"
+      fail "could not list the $kind plan's tests (xcodebuild -enumerate-tests, log above)"
     fi
   done
   set --

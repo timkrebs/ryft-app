@@ -212,12 +212,16 @@ image's Xcodes; the three measures save hosted minutes too.
     **A process is green only when every test assigned to it ran.** Before any test starts, `ci-test.sh` lists both
     unsharded plans as xcodebuild selects them (`-enumerate-tests -test-enumeration-style flat`, both at once on two
     devices, about 30-55 s; it launches the test runner, so each listing has a 300 s watchdog,
-    `CI_ENUMERATE_TIMEOUT`, and one more try), and `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
+    `CI_ENUMERATE_TIMEOUT`). A listing the watchdog stopped is red even if it exits 0. A failed listing is tried once
+    more only when its log says "Failed to install or launch the test runner"; a crash in discovery, a silent timeout
+    or anything else unclassified stays red. `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
     `-skip-testing` arguments to that list: unless every enabled test lands in exactly one process, the step fails
-    there. After a process exits 0, `ci-shard-check.py verify` reads its bundle: it passes only when the bundle is
-    readable and holds as many test cases as the process was assigned; a missing or unreadable bundle is red. A test
-    case counts once whatever its result (a parameterised test or a retried UI test is one case, as it is one
-    enumerated test); a skipped test counts, since the skip is the test's own and the same on main. Checked on run
+    there. After a process exits 0, `ci-shard-check.py verify` reads its bundle: it passes only when the bundle's test
+    cases, as "<test bundle>/<nodeIdentifier>", are exactly the tests the process was assigned, each once (a missing,
+    an unexpected or a duplicated test is red, whatever the counts); a missing or unreadable bundle, or one without
+    the fields the check reads, is red. A test case counts once whatever its result (a parameterised test's arguments
+    and a retried UI test's repetitions count under it, as it is one enumerated test); a skipped test counts, since
+    the skip is the test's own and the same on main. Checked on run
     47035947610: its unit bundles held 2,491 + 3,344 test cases, its UI bundles 31 + 33, exactly the split of the
     5,835 and 64 enumerated tests. That measurement is the evidence that the filter model matches xcodebuild; the
     `make lint` cases (`scripts/ci-lint-cases.sh`) use a fake xcodebuild with its own copy of that model, so they
@@ -225,8 +229,9 @@ image's Xcodes; the three measures save hosted minutes too.
     for the failure annotations and Test times. A process whose log says "Failed to install or launch the test
     runner" may have run no test; it is started once more on the same device (run 47016968544: CoreSimulator couldn't create
     the widget's placeholder while four devices installed the app at once) only when its log shows no test start and
-    its bundle is readable with no test case and no failure (`ci-shard-check.py unstarted`). Anything else, a missing
-    bundle included, stays red. The first attempt's log stays as `build/logs/<process>-try1.log` and its bundle as
+    its bundle is readable with no test case and no failure (`ci-shard-check.py unstarted`; a summary without
+    `totalTestCount`, `failedTests` or `testFailures` is unknown, not "nothing ran"). Anything else, a missing bundle
+    included, stays red. The first attempt's log stays as `build/logs/<process>-try1.log` and its bundle as
     `build/retries/<process>-try1.xcresult`, outside the globs the later steps read, in the Results artifact. A
     test failure is never retried there. The merged bundle is **not** used for coverage: `xcresulttool merge` loses covered lines
     (run 47014194292: ProfileView.swift 253 lines where the shards alone had 317 and 312; 121,041 executable lines
