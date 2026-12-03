@@ -256,6 +256,11 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// server without the key omits it: the compiled default, off. `404` without a `code` on the route also means off.
     case ageEnabled = "age.enabled"
 
+    /// The coach's daily brief on Today (`GET /v1/coach/brief`): the brief card and its Why sheet. Dark until the platform
+    /// serves the brief (A2) and the January privacy version names it. A remote off hides the card at once (`newest`);
+    /// `404` without a `code` on the route also hides it.
+    case todayRecommendation = "today.recommendation"
+
     var id: String { rawValue }
 
     /// Compiled in, used until (and whenever) the platform's answer is missing.
@@ -265,7 +270,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
         case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2,
-             .recoveryCheckin, .ageEnabled: return false
+             .recoveryCheckin, .ageEnabled, .todayRecommendation: return false
         }
     }
 }

@@ -92,6 +92,11 @@ final class AppEnvironment {
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
     }
+    /// The coach brief on Today (`today.recommendation`): the shown flag, so it appears on the next appearance and never
+    /// mid-scroll, and the newest answer, so a remote off hides it at once (the kill switch). Off, nothing is requested.
+    var coachBriefEnabled: Bool {
+        flags.isOn(.todayRecommendation) && flags.newest(.todayRecommendation) && (isDemo || auth.isSignedIn)
+    }
     /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
     /// once RYFT's word is stored, like every other upload. Closed until wired.

@@ -307,6 +307,10 @@ final class Repository {
     nonisolated static func activitiesKey(_ day: String) -> String { "\(activitiesPrefix)\(day)" }
     nonisolated static let activitiesPrefix = "activities."
 
+    /// `CachedDocument` key of the account's last coach brief (`env.accountDocuments`; Demo writes none). Like every
+    /// `CachedDocument`, `TrainStore.wipe` deletes it at sign-out, account switch and deletion.
+    nonisolated static let coachBriefKey = "coach.brief"
+
     private func activitiesDocument(_ day: String) -> CachedDocument? {
         let key = Self.activitiesKey(day)
         var d = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
@@ -1116,6 +1120,7 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
                       // history; one key per owner (`TrainLibrary.readKey`), one record (and `Retry-After` hold) for all
     case sleepRange   // GET /v1/sleep
     case activities   // GET /v1/activities?from&to, one local day (My Day)
+    case coachBrief   // GET /v1/coach/brief (Today's brief card, behind today.recommendation); one key per owner
 
     var priority: RequestBudget.Priority { self == .today || self == .syncStatus ? .high : .normal }
 
@@ -1132,6 +1137,8 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
         case .config: return String(localized: "Remote settings")
         case .train: return String(localized: "Train")
         case .activities: return String(localized: "Activities")
+        case .coachBrief: return String(localized: "sync.resource.coach_brief", defaultValue: "Coach brief",
+                                        comment: "Profile → Sync details → Loaded data: the coach's daily brief on Today.")
         case .day, .sleepRange, .recovery: return nil
         }
     }

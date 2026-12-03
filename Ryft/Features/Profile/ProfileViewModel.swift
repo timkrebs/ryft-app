@@ -1014,6 +1014,8 @@ final class SyncDetailsModel {
         return ReadResource.allCases.compactMap { r in
             // My Day's read is listed once My Day shows.
             guard r != .activities || env.flags.isOn(.todayMyDay) else { return nil }
+            // And the coach brief's while the brief can show.
+            guard r != .coachBrief || env.coachBriefEnabled else { return nil }
             return r.displayName.map { ResourceRow(resource: r, name: $0, state: states[r] ?? ResourceState()) }
         }
     }
