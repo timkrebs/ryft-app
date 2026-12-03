@@ -149,6 +149,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private let lock = NSLock()
     private let screens: RyftDataSource
     private let train: TrainDataSource
+    private let showsCheckinDemo: @MainActor @Sendable () -> Bool
 
     var failure: Error?
     /// Thrown once by the next call.
@@ -198,9 +199,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var sessionWorkouts: [UUID: Workout] = [:]
     /// Tests can supply wearable or unavailable status; demo data uses its own answers.
     var recoveryStatusOverride: RecoveryStatus?
+    var recoveryTimeZone: String?
     #if DEBUG
     /// Runs as `GET /v1/recovery/status` arrives, before it answers (tests hold a load open with it).
     var beforeRecoveryStatus: (@Sendable () async -> Void)?
+    var beforeRecoveryCheckin: (@Sendable () async -> Void)?
+    var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
+    var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
     /// Runs as each `PUT /v1/recovery/checkins/{day}` arrives, before APIClient's dispatch check (tests close a gate
     /// in that window with it).
     var beforePutRecoveryCheckin: (@Sendable () async -> Void)?
@@ -210,6 +215,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         set { lock.withLock { lostCheckinAnswer = newValue } }
     }
     private var lostCheckinAnswer: Error?
+    /// The next `DELETE /v1/recovery/checkins/{day}` erases, then answers with this error: a response lost on the way.
+    var losesNextRecoveryDeleteAnswer: Error? {
+        get { lock.withLock { lostDeleteAnswer } }
+        set { lock.withLock { lostDeleteAnswer = newValue } }
+    }
+    private var lostDeleteAnswer: Error?
     /// Sets an answer as another device would (tests).
     func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
     #endif
@@ -241,8 +252,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private(set) var appleCodes: [String] = []
 
     init(screens: RyftDataSource = MockDataSource.shared, train: TrainDataSource = MockTrainSource.shared,
-         activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil) {
+         activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil,
+         showsCheckinDemo: @escaping @MainActor @Sendable () -> Bool = { false }) {
         self.screens = screens
+        self.showsCheckinDemo = showsCheckinDemo
         self.train = train
         activitySource = activities
         trainImportSource = trainImport ?? MockTrainImportSource()
@@ -678,9 +691,28 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return u
     }
     func days(from: Date, to: Date) async throws -> [DailyScore] {
-        try enter("days"); return try await screens.days(from: from, to: to)
+        try enter("days")
+        let days = try await screens.days(from: from, to: to)
+        guard await showsCheckinDemo() else { return days }
+        let today = recoveryClock.day(at: now())
+        return days.map { $0.day == today ? withoutWearableRecovery($0) : $0 }
     }
-    func day(_ date: Date) async throws -> DayDetail { try enter("day"); return try await screens.day(date) }
+
+    func day(_ date: Date) async throws -> DayDetail {
+        try enter("day")
+        var detail = try await screens.day(date)
+        if await showsCheckinDemo(), detail.score.day == recoveryClock.day(at: now()) {
+            detail.score = withoutWearableRecovery(detail.score)
+        }
+        return detail
+    }
+
+    private func withoutWearableRecovery(_ score: DailyScore) -> DailyScore {
+        var score = score
+        score.readiness = nil
+        score.recovery = nil
+        return score
+    }
     func sleep(range: SleepRangeKind) async throws -> SleepRange {
         try enter("sleep"); return try await screens.sleep(range: range)
     }
@@ -781,6 +813,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
     }
 
+    private var recoveryClock: AccountClock {
+        AccountClock(accountTimeZone: recoveryTimeZone ?? lock.withLock { patchedUser?.tz })
+    }
+
     func recoveryStatus() async throws -> RecoveryStatus {
         try enter("recoveryStatus")
         #if DEBUG
@@ -788,7 +824,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         if let recoveryStatusOverride { return recoveryStatusOverride }
         let now = now()
-        let date = SleepDialMath.pathDate(now, tzOffsetSec: TimeZone.current.secondsFromGMT(for: now))
+        let date = recoveryClock.day(at: now)
         let checkin = lock.withLock { checkins[date] }
         return RecoveryStatus(date: date, source: checkin == nil ? .none : .checkin, confidence: checkin?.confidence,
                               recoveryScore: checkin?.recoveryScore, needsCheckin: checkin == nil, checkin: checkin,
@@ -797,12 +833,17 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func recoveryCheckin(date: String) async throws -> RecoveryCheckin {
         try enter("recoveryCheckin")
+        #if DEBUG
+        await beforeRecoveryCheckin?()
+        #endif
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         guard let checkin = lock.withLock({ checkins[date] }) else { throw APIError.http(404, "not found") }
         return checkin
     }
 
     func recoveryCheckins(from: String, to: String) async throws -> [RecoveryCheckin] {
         try enter("recoveryCheckins")
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         return lock.withLock { checkins.values.filter { from <= $0.date && $0.date <= to }.sorted { $0.date < $1.date } }
     }
 
@@ -813,9 +854,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         // APIClient's last check before the request leaves (`recoveryRequestAllowed`), mirrored so tests see it.
         if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
+        #if DEBUG
+        try await afterRecoveryCheckinDispatch?()
+        #endif
         let now = now()
-        let firstDay = DayFormat.string(from: DayFormat.shift(now, days: -14))
-        guard (firstDay...DayFormat.string(from: now)).contains(date),
+        let clock = recoveryClock
+        let firstDay = clock.day(at: now, shifting: -14)
+        guard (firstDay...clock.day(at: now)).contains(date),
               (-50_400...50_400).contains(body.tzOffsetSec), body.tzOffsetSec.isMultiple(of: 60),
               SleepDialMath.pathDate(body.wakeTime, tzOffsetSec: body.tzOffsetSec) == date,
               (1...10).contains(body.perceivedSleepQuality), (1...10).contains(body.perceivedFreshness),
@@ -853,7 +898,14 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func deleteRecoveryCheckin(date: String) async throws {
         try enter("deleteRecoveryCheckin")
+        #if DEBUG
+        await beforeDeleteRecoveryCheckin?()
+        #endif
+        if let allowed = APIClient.recoveryRequestAllowed, !(await allowed()) { throw CancellationError() }
         lock.withLock { checkins[date] = nil }
+        #if DEBUG
+        if let lost = lock.withLock({ () -> Error? in defer { lostDeleteAnswer = nil }; return lostDeleteAnswer }) { throw lost }
+        #endif
     }
 
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout {

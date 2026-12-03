@@ -109,6 +109,9 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
+        // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
+        // to see the gate close, and a replay once consent is back can't come first.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin] in recoveryCheckin?.consentClosed() }
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)
         today = TodayViewModel(state: state, sync: sync, coordinator: coordinator, push: push,
@@ -182,6 +185,9 @@ final class ScreenModels {
     /// an extra HealthKit pass at every launch. In the background there's no view: each run asks the gate (and the
     /// policy) at its own start.
     func gateChanged(_ path: UploadPath, to gate: UploadGate?) {
+        // The check-in keeps nothing behind the consent gate (D8): closed for any reason (a refusal, a new policy), its
+        // queued answers go now. A withdrawal took them already (`ConsentState.withdrawalRecorded`).
+        if path == .recovery, gate == .gate(.consentRequired) { recoveryCheckin.consentClosed() }
         guard gate == nil else { return }
         switch path {
         case .healthKit:

@@ -214,6 +214,23 @@ final class Repository {
         }
     }
 
+    /// The day's score Today and the widget show (#180 r1 T5, r2): the newer by `computedAt` of the opened detail's and
+    /// the range row's, so a list refresh after the detail, or a detail after the list, decides every tile, the recovery
+    /// ring (wearable or estimate) and the widget alike. The detail's when either lacks a `computedAt`, or on a tie.
+    func latestScore(_ key: String) -> DailyScore? {
+        memoized(.days, "latestScore.\(key)") {
+            let row = dayRow(key)
+            return Self.newest(detail: WireCoding.decode(DayDetail.self, row?.detailData)?.score,
+                               row: WireCoding.decode(DailyScore.self, row?.scoreData))
+        }
+    }
+
+    nonisolated static func newest(detail: DailyScore?, row: DailyScore?) -> DailyScore? {
+        guard let detail else { return row }
+        guard let row, let rowAt = row.computedAt, let detailAt = detail.computedAt, rowAt > detailAt else { return detail }
+        return row
+    }
+
     /// Scored days in `[from, to]`, oldest first.
     func history(from: Date, to: Date) -> [DailyScore] {
         let lo = calendar.startOfDay(for: from), hi = calendar.startOfDay(for: to)
@@ -736,7 +753,8 @@ final class Repository {
     /// calibration note may name it, the tracker setup (a counter on the widget only where Today has one, F3).
     var widgetFacts: TodayScoreFacts {
         let key = DayFormat.string(from: now)
-        let today = score(key)
+        // The day's newest score, as Today reads it: the widget never shows another number.
+        let today = latestScore(key)
         var facts = TodayScoreFacts(day: key, today: today,
                                     scoringState: ScoringWord.state(day: key, word: scoringLedger()[key], status: todayStatus,
                                                                     row: today),

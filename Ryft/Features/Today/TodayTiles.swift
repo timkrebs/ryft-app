@@ -120,6 +120,9 @@ struct TodayTilesContent: Equatable {
     var strain: Double?
     /// The tiles show an earlier day than today (the night is being scored, row D): said, never dimmed.
     var isEarlierDay: Bool
+    var recoveryConfidence: RecoveryConfidence?
+
+    var recoverySource: String? { recoveryConfidence.map(RecoveryRing.source) }
 
     var recoveryText: String { recovery.map(String.init) ?? Fmt.placeholder }
     var sleepText: String { Fmt.clock(minutes: sleepMinutes) }
@@ -153,6 +156,9 @@ struct TodayTilesContent: Equatable {
 
     /// "82 percent, High. HRV 66 milliseconds, …"; "75 percent, Yesterday, not today's score. …"; "No data, calibrating".
     var recoverySpoken: String {
+        if let recovery, let recoveryConfidence {
+            return RecoveryRing.spokenEstimate(recovery, confidence: recoveryConfidence)
+        }
         let main: String
         if let recovery {
             let percent = String(localized: "\(recovery)\u{00A0}percent")
@@ -214,7 +220,7 @@ extension TodayTilesContent {
     init(_ day: TodayContent) {
         self.init(recovery: day.recovery, recoveryCaption: day.recoveryCaption, hrvWeek: day.hrvWeek,
                   sleepMinutes: day.sleepMinutes, caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
-                  isEarlierDay: day.tilesDimmed)
+                  isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence)
     }
 }
 
@@ -250,7 +256,7 @@ struct TodayTiles: View {
 
     private var recoveryWords: TodayTwoUpWords {
         TodayTwoUpWords(title: String(localized: "Recovery"), value: content.recoveryText,
-                        unit: content.recovery == nil ? nil : "%", caption: content.recoveryCaption)
+                        unit: content.recovery == nil ? nil : "%", caption: content.recoveryCaption, detail: content.recoverySource)
     }
 
     private var sleepWords: TodayTwoUpWords {
@@ -260,9 +266,10 @@ struct TodayTiles: View {
 
     private var recovery: some View {
         TodayTwoUpTile(metric: Theme.recovery, words: recoveryWords, partner: sleepWords, spoken: content.recoverySpoken,
-                       hint: String(localized: "Opens Insights"), identifier: "today.tile.recovery",
+                       hint: String(localized: "Opens Insights"),
+                       identifier: "today.tile.recovery",
                        reduceTransparency: reduceTransparency, action: { open(.insights) }) {
-            Sparkline(values: content.hrvWeek)
+            if content.recoveryConfidence == nil { Sparkline(values: content.hrvWeek) }
         }
     }
 
@@ -282,6 +289,16 @@ struct TodayTwoUpWords: Equatable, Sendable {
     let value: String
     var unit: String?
     var caption: String?
+    var detail: String?
+
+    @ViewBuilder var sourceLine: some View {
+        if let detail {
+            Text(verbatim: detail)
+                .font(.ryft(.callout))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 }
 
 /// A 2-up glow tile (§P4-1 row 11): the label top-leading with its series trailing on the label's baseline, the value
@@ -338,6 +355,7 @@ struct TodayTwoUpTile<Series: View>: View {
                     .ryftGlowLabelStyle()
                     .fixedSize(horizontal: false, vertical: true)
             }
+            words.sourceLine
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -367,6 +385,7 @@ struct TodayTwoUpBoard<Series: View>: View {
                         .partnerOnly()
                 }
             }
+            words.sourceLine.padding(.top, words.detail == nil ? 0 : TodayLayout.tileRowGap)
             Spacer(minLength: TodayLayout.tileRowGap)
             TodayTwoUpValueRow {
                 TodayTwoUpValue(value: words.value, unit: words.unit)

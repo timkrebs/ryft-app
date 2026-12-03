@@ -186,8 +186,8 @@ final class TodayViewModel {
         f.isDemo = state.isDemo
         f.syncs = !state.isDemo && env.auth.isSignedIn && env.settings.isConfigured && env.health.isAvailable
         f.status = state.syncStatus
-        // Detail score, else the history list's: the same reads as the widget (`Repository.widgetFacts`).
-        f.today = state.repository.score(todayKey)
+        // The day's newest score between the opened detail and the range row, the one the widget shows too.
+        f.today = state.repository.latestScore(todayKey)
         f.prior = history.filter { $0.day < todayKey }
         f.hasScoredDay = (history + [f.today].compactMap { $0 }).contains(where: TodayStates.isScored)
         f.lastUpdated = state.lastUpdated
@@ -231,9 +231,15 @@ final class TodayViewModel {
     var presentation: TodayPresentation { TodayPresentation.decide(facts.scores) }
     /// Everything Today shows about the day from one `facts` build and one `decide`: `TodayView`
     /// takes it once per body (each accessor above builds both again).
-    var content: TodayContent {
+    var content: TodayContent { content(recovery: nil) }
+
+    func content(recovery: RecoveryCheckinStore?) -> TodayContent {
         let f = facts
-        let p = TodayPresentation.decide(f.scores)
+        let ring = recovery.map {
+            RecoveryRing.resolve(todayScore: f.today, status: $0.status, accountDay: $0.ringDay, shownDay: f.scores.day,
+                                 flag: $0.enabled && $0.availability != .notLive)
+        } ?? .none
+        let p = TodayPresentation.decide(f.scores, recovery: ring)
         // The opened detail's night belongs to its own row: only the day the detail was opened for, and never under a
         // demo scenario, whose row stands for the whole day (a row without a night shows "–", not demo data's night).
         let ownDetail = state.todayScenario == nil && state.today?.score.day == f.today?.day
@@ -469,11 +475,12 @@ struct TodayContent {
     var sleepText: String { Fmt.clock(minutes: sleepMinutes) }
     /// Not beside the baselines counter (`Tiles.withholdsRecovery`): "—" there.
     var recovery: Int? { tiles.recovery }
+    var recoveryConfidence: RecoveryConfidence? { tiles.estimateConfidence }
     var recoveryText: String { Fmt.percent(recovery) }
     /// The band word: only for today's score, not for a dimmed or calibrating one. It stays under a calibration
     /// note (S2, N1): the tile's tint shows the band anyway, and a Garmin account would otherwise never see it.
     var recoveryBand: String? {
-        guard !tiles.isEarlierDay, !tiles.calibrating else { return nil }
+        guard tiles.estimateConfidence == nil, !tiles.isEarlierDay, !tiles.calibrating else { return nil }
         return recovery.map { MetricSpec.scoreBand(Double($0)).label }
     }
     var strainText: String { Fmt.strain(tiles.source?.strain) }
@@ -489,7 +496,8 @@ struct TodayContent {
     /// Recovery's caption: the day or "calibrating" when there is one, else the band word; "calibrating" beside
     /// the counter, where the tile shows "—" (F3).
     var recoveryCaption: String? {
-        tileCaption ?? (tiles.withholdsRecovery && tiles.source != nil ? Self.calibratingCaption : recoveryBand)
+        if recoveryConfidence != nil { return RecoveryRing.estimatedCaption }
+        return tileCaption ?? (tiles.withholdsRecovery && tiles.source != nil ? Self.calibratingCaption : recoveryBand)
     }
 
     private static var calibratingCaption: String {
@@ -1254,8 +1262,18 @@ struct TodayPresentation: Equatable, Sendable {
         /// Beside the baselines counter: Recovery shows "—" and "calibrating", never the row's percentage (F3).
         var withholdsRecovery = false
 
-        /// What the Recovery tile shows of `source`.
-        var recovery: Int? { withholdsRecovery ? nil : source?.recovery }
+        var recoveryRing: RecoveryRing = .none
+
+        var estimateConfidence: RecoveryConfidence? {
+            guard case .estimated(_, let confidence) = recoveryRing else { return nil }
+            return confidence
+        }
+
+        var recovery: Int? {
+            guard !withholdsRecovery else { return nil }
+            if case .estimated(let score, _) = recoveryRing { return score }
+            return source?.recovery
+        }
     }
 
     /// The line under the gauge (`GaugeNote`), with its reason.
@@ -1298,13 +1316,25 @@ struct TodayPresentation: Equatable, Sendable {
     /// 1 (E) nothing scored, no night being scored · 2 (C) no readiness for today yet · 5 (A) not
     /// calibrating, whatever the reason says · then by `calibrating_reason` (§7 rev. 2 §1): none (L) runs
     /// 3 (D) the history has the nights, 4 (B) calibrating; `short_history` is S1 / S2; `no_*` is N1 / N2.
-    static func decide(_ f: TodayScoreFacts) -> TodayPresentation {
+    static func decide(_ f: TodayScoreFacts, recovery: RecoveryRing = .none) -> TodayPresentation {
         let prior = f.prior.filter { $0.day < f.day && $0.standing != .unscored }
         let latestPrior = prior.last { $0.readiness != nil }
         var p = pick(f, prior: prior, latestPrior: latestPrior)
         p.previousReadiness = latestPrior?.readiness
         // One story (F3): no recovery percentage beside a counter that says readiness isn't there yet, on any path.
         if case .baselines = p.gauge { p.tiles.withholdsRecovery = true }
+        // Only the app supplies a check-in estimate. C switches to the current day when status confirms the check-in path.
+        // Not while the platform is still scoring a night (`.pending`): that night may be a wearable one, and
+        // "Scoring your night" stays until it says otherwise (D1, no stale estimate).
+        if case .estimated = recovery, p.row == .pending, f.scoringState != .pending {
+            p.row = .scored
+            p.gauge = .readiness(f.today?.readiness)
+            p.tiles = Tiles(source: f.today)
+            p.rawNight = nil
+        }
+        if case .estimated = recovery, case .readiness = p.gauge, !p.tiles.isEarlierDay {
+            p.tiles.recoveryRing = recovery
+        }
         return p
     }
 

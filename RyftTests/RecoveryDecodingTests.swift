@@ -57,3 +57,55 @@ struct RecoveryDecodingTests {
         try #require(JSONSerialization.jsonObject(with: APIClient.jsonEncoder.encode(value)) as? [String: Any])
     }
 }
+
+extension RecoveryDecodingTests {
+    @Test func historyDecodesTheContractList() throws {
+        // The range example contains the same check-in as the PUT response fixture.
+        let checkinJSON = try Fixture.data("recovery_checkin")
+        let list = try APIClient.jsonDecoder.decode([RecoveryCheckin].self, from: Data("[".utf8) + checkinJSON + Data("]".utf8))
+        #expect(list.count == 1 && list.first?.date == "2026-11-26" && list.first?.recoveryScore == 77)
+    }
+
+    @Test func briefingReadsRecoveryAndUsesTheDisplayName() throws {
+        let briefing = try Fixture.decode(NutritionBriefing.self, "nutrition_briefing_checkin")
+        #expect(briefing.readinessDisplay == "LOW_RECOVERY_UNEXPLAINED")
+        #expect(briefing.recovery?.source == .checkin && briefing.recovery?.recoveryScore == 31)
+        #expect(briefing.recovery?.checkin?.perceivedFreshness == 4)
+        #expect(NutritionCoachingLabels.readinessDetail(briefing.displayedReadiness, reasons: briefing.readinessReasons)
+                == "You rated both your sleep and freshness low.")
+
+        let original = try JSONSerialization.jsonObject(with: Fixture.data("nutrition_briefing_checkin"))
+        var fields = try #require(original as? [String: Any])
+        fields["readiness"] = "AUTONOMIC_FATIGUE"
+        func decode(_ fields: [String: Any]) throws -> NutritionBriefing {
+            try APIClient.jsonDecoder.decode(NutritionBriefing.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        #expect(try decode(fields).displayedReadiness == "LOW_RECOVERY_UNEXPLAINED")
+        fields["readiness_display"] = nil
+        fields["recovery"] = nil
+        let older = try decode(fields)
+        #expect(older.displayedReadiness == "AUTONOMIC_FATIGUE" && older.recovery == nil)
+        fields["readiness_display"] = "SOME_FUTURE_VALUE"
+        let future = try decode(fields)
+        #expect(NutritionCoachingLabels.readinessTitle(future.displayedReadiness) == NutritionCoachingLabels.readinessTitle("UNKNOWN"))
+        #expect(NutritionCoachingLabels.readinessDetail(future.displayedReadiness) == nil)
+    }
+
+    @Test func checkinReadinessDescribesTheReportedInputs() {
+        let context = [
+            ("checkin_below_usual", "You rated your sleep and freshness lower than usual."),
+            ("checkin_low_quality_and_freshness", "You rated both your sleep and freshness low."),
+            ("soreness_reported", "You reported sore muscles."),
+            ("journal_alcohol", "You logged alcohol yesterday."),
+            ("journal_late_caffeine", "You logged caffeine late in the day."),
+            ("journal_late_meal", "You logged a late meal."),
+            ("journal_sick", "You noted feeling sick."),
+            ("journal_travel", "You noted travelling."),
+            ("journal_work_stress", "You noted stress at work.")
+        ]
+        for (reason, copy) in context { #expect(NutritionCoachingLabels.reason(reason) == copy) }
+        let reasons = ["journal_sick", "checkin_below_usual"]
+        #expect(NutritionCoachingLabels.readinessTitle("ACUTE_LIFESTYLE_SUPPRESSION", reasons: reasons) == "Lower recovery")
+        #expect(NutritionCoachingLabels.readinessDetail("ACUTE_LIFESTYLE_SUPPRESSION", reasons: reasons) == context[0].1)
+    }
+}

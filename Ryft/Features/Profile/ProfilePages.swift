@@ -7,9 +7,15 @@ struct ProfilePageView: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(\.appEnvironment) private var env
 
-    var body: some View {
-        let facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
+    private var rowFacts: ProfileRowFacts {
+        var facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     showsAnalytics: env.analytics.showsToggle)
+        facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
+        return facts
+    }
+
+    var body: some View {
+        let facts = rowFacts
         SubpageScaffold(page.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 ForEach(ProfilePage.sections(page, facts)) { section in

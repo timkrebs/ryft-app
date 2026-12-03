@@ -32,6 +32,7 @@ struct TodayView: View {
     @State private var showsJournal = false
     @State private var showsBodyDetails = false
     @State private var checkinSheet: CheckinSheetModel?
+    @State private var showsCheckinHistory = false
     @State private var recoveryClockChanges = 0
     @State private var nutritionOpening: NutritionOpening?
     @State private var showsQuickLog = false
@@ -43,6 +44,7 @@ struct TodayView: View {
     private struct RecoveryLoadKey: Equatable {
         let owner: RecoveryCheckinStore.Owner
         let enabled: Bool
+        let accountDay: String
         let clockChanges: Int
         let lastUpdated: Date?
     }
@@ -50,8 +52,8 @@ struct TodayView: View {
     private var recovery: RecoveryCheckinStore { screens.recoveryCheckin }
 
     private var recoveryLoadKey: RecoveryLoadKey {
-        RecoveryLoadKey(owner: recovery.owner, enabled: recovery.enabled, clockChanges: recoveryClockChanges,
-                        lastUpdated: model.lastUpdated)
+        RecoveryLoadKey(owner: recovery.owner, enabled: recovery.enabled, accountDay: recovery.today,
+                        clockChanges: recoveryClockChanges, lastUpdated: model.lastUpdated)
     }
 
     private var structureV2: Bool { env.flags.isOn(.structureV2) }
@@ -117,7 +119,7 @@ struct TodayView: View {
 
     var body: some View {
         // The day's facts and decision, read once for the whole body.
-        let day = model.content
+        let day = model.content(recovery: recovery)
         let actions = structureV2 ? [] : quickLogActions
         NavigationStack {
             ScrollViewReader { proxy in
@@ -182,19 +184,27 @@ struct TodayView: View {
                 .sheet(item: $checkinSheet, onDismiss: { recovery.isPresentingSheet = false }) {
                     CheckinSheet(model: $0).presentedRoot()
                 }
-                .onChange(of: recovery.owner) { _, _ in checkinSheet = nil }
-                .onChange(of: recovery.offersSheet) { _, offered in if !offered { checkinSheet = nil } }
+                .sheet(isPresented: $showsCheckinHistory) {
+                    CheckinHistoryView(store: recovery).presentedRoot()
+                }
+                .onChange(of: recovery.owner) { _, _ in
+                    checkinSheet = nil
+                    showsCheckinHistory = false
+                }
+                .onChange(of: recovery.offersSheet) { _, offered in
+                    if !offered, checkinSheet?.isWorking != true { checkinSheet = nil }
+                }
                 // A sheet edits one wake day: when the eligible day moves on (a fresh status, midnight), it closes,
                 // as Quick log's does (RootTabs). The save path checks it too (`save(interactive:)`).
                 .onChange(of: recovery.sheetStatus?.date) { _, day in
-                    if let sheet = checkinSheet, sheet.wakeDay != day { checkinSheet = nil }
+                    if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
                 }
                 .task(id: recoveryLoadKey) { await recovery.load() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-                    checkinSheet = nil
+                    if checkinSheet?.isWorking != true { checkinSheet = nil }
                     recoveryClockChanges += 1
                 }
                 // The journal reminder's tap (`/journal/<day>`), also one that launched the app.
@@ -304,7 +314,7 @@ struct TodayView: View {
                 // While scoring, asked again every 15 s, like the line: slow scoring stops the breathing.
                 let ticking = day.facts.scoringSince != nil
                 TimelineView(.periodic(from: .now, by: ticking ? 15 : 3_600)) { _ in
-                    pendingHero(ticking ? model.content : day)
+                    pendingHero(ticking ? model.content(recovery: recovery) : day)
                 }
             case .calibrating:
                 VStack(spacing: 0) {
@@ -384,7 +394,7 @@ struct TodayView: View {
                    caption: OrbitGauge.Caption(title: String(localized: "Overall readiness"), delta: day.readinessDelta,
                                                showsBand: day.showsReadinessBand),
                    showsCaption: false, accessibilityNote: day.gaugeSpokenNote, identifier: "today.readinessGauge",
-                   numeral: numeral, entrance: gaugeEntrance(day.orbit))
+                   numeral: numeral, entrance: gaugeEntrance(day.orbit), recoveryConfidence: day.recoveryConfidence)
             .modifier(gaugeEntranceConsumer(day.orbit))
     }
 
@@ -557,7 +567,9 @@ struct TodayView: View {
                 }
             }
             if let state = recovery.card {
-                CheckinCard(state: state) {
+                CheckinCard(state: state, showHistory: {
+                    showsCheckinHistory = true
+                }, accountTimeZone: recovery.timeZone) {
                     guard let status = recovery.sheetStatus else { return }
                     recovery.isPresentingSheet = true
                     checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: state == .due)

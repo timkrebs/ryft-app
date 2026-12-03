@@ -43,11 +43,13 @@ private struct ReviewRig {
     let env: AppEnvironment
     let store: RecoveryCheckinStore
 
-    init(online: Bool = true) {
+    init(online: Bool = true, accountTimeZone: String? = nil) {
         let date = Date(timeIntervalSince1970: 1_795_737_600)
         clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date)
         env = .test(api: api, clock: clock, flags: [.recoveryCheckin: true], online: online, persistence: disk)
-        store = RecoveryCheckinStore(env: env, apiStatus: apiStatus)
+        store = RecoveryCheckinStore(env: env, apiStatus: apiStatus, accountClock: {
+            AccountClock(accountTimeZone: accountTimeZone)
+        })
     }
 
     func answer(rating: Int = 7, hours: Int = 8) -> RecoveryCheckinPut {
@@ -232,38 +234,25 @@ struct RecoveryReviewRegressionTests {
 
     // MARK: F4 — one wake day and one clock
 
-    /// 10:00 on Nov 29 in Tokyo, the account still on Los Angeles' Nov 28. 0b489ea saved 07:00 as Nov 28 07:00 Tokyo,
-    /// 27 hours before this morning; now a new answer is refused with the reason, and nothing is queued for any day.
-    @Test func travellingNeverSavesANewAnswerOnAnotherNight() async throws {
-        let rig = ReviewRig(online: false)
-        rig.clock.set(try utc("2026-11-29T01:00:00Z"))
-        let model = CheckinSheetModel(store: rig.store, status: status("2026-11-28"), canSkip: true, timeZone: try zone("Asia/Tokyo"))
-        #expect(model.wakeDay == "2026-11-28" && model.otherDayNotice != nil)
-        model.bed = 23 * 60
-        model.wake = 7 * 60
-        model.quality = 7
-        model.freshness = 7
-        #expect(!model.canSave)
-        #expect(await model.save() == false)
-        #expect(rig.store.pendingAnswer(for: "2026-11-28") == nil && rig.store.pendingAnswer(for: "2026-11-29") == nil)
-    }
-
-    /// An edit keeps its own instants and clock, so travelling doesn't block it.
+    /// An edit keeps its own instants and clock, so travelling doesn't block it. The phone is in Honolulu (still 28 Nov,
+    /// UTC−10): since D7 (#180 r1) the sheet opens on the phone's day, and a phone a day ahead (Tokyo) would open on a
+    /// new 29 Nov check-in instead, refused as beyond the account's today (`CheckinWakeDayTests`).
     @Test func travellingStillEditsAStoredAnswer() async throws {
-        let rig = ReviewRig()
+        let rig = ReviewRig(accountTimeZone: "America/Los_Angeles")
         rig.clock.set(try utc("2026-11-29T01:00:00Z"))
         let queued = RecoveryCheckinPut(bedtime: try utc("2026-11-28T07:00:00Z"), wakeTime: try utc("2026-11-28T15:00:00Z"),
                                         tzOffsetSec: -8 * 3600, perceivedSleepQuality: 4, perceivedFreshness: 4, soreness: false)
         rig.env.persistence.saveDocument([RecoveryCheckinStore.Pending(date: "2026-11-28", body: queued)],
                                          key: RecoveryCheckinStore.pendingKey, at: rig.store.now)
-        // The account's day (Los Angeles' Nov 28) from a fresh status; consent held, so the edit queues.
+        // The account's day (Los Angeles' Nov 28) from a fresh status; the policy in force unknown, so the edit queues
+        // (a consent gate would keep nothing on this iPhone since #180 r1, T3).
         rig.api.recoveryStatusOverride = status("2026-11-28")
-        rig.env.recoveryGate = { _ in .gate(.consentRequired) }
+        rig.env.recoveryGate = { _ in .policyUnknown }
         await rig.store.load()
         let model = CheckinSheetModel(store: rig.store, status: try #require(rig.store.sheetStatus), canSkip: false,
-                                      timeZone: try zone("Asia/Tokyo"))
+                                      timeZone: try zone("Pacific/Honolulu"))
         #expect(model.wakeDay == "2026-11-28")
-        #expect(model.otherDayNotice == nil && model.quality == 4)
+        #expect(model.timeZoneName != nil && model.quality == 4)
         model.freshness = 8
         #expect(await model.save())
         let sent = try #require(rig.store.pendingAnswer(for: "2026-11-28"))
@@ -273,14 +262,14 @@ struct RecoveryReviewRegressionTests {
     @Test func theSameDayNeedsNoNotice() throws {
         let rig = ReviewRig()
         let model = CheckinSheetModel(store: rig.store, status: status(rig.store.today), canSkip: true)
-        #expect(model.wakeDay == rig.store.today && model.otherDayNotice == nil)
+        #expect(model.wakeDay == rig.store.today && model.timeZoneName == nil)
     }
 
     // MARK: F5 — DST nights
 
     /// Berlin, 2026-10-25: woke at the second 02:30 (CET). Moving only the bedtime keeps that instant.
     @Test func movingOneHandleKeepsTheOtherEndpointsInstant() async throws {
-        let rig = ReviewRig(online: false)
+        let rig = ReviewRig(online: false, accountTimeZone: "Europe/Berlin")
         rig.clock.set(try utc("2026-10-25T09:00:00Z"))
         let sample = try #require(try Fixture.decode(RecoveryStatus.self, "recovery_status_checkin").checkin)
         let bedtime = try utc("2026-10-24T20:00:00Z") // 22:00 CEST
@@ -307,7 +296,7 @@ struct RecoveryReviewRegressionTests {
 
     /// Berlin, 2026-03-29: 02:30 doesn't exist. Refused, never saved as 03:00.
     @Test func aSkippedTimeIsRefusedNotMoved() throws {
-        let rig = ReviewRig()
+        let rig = ReviewRig(accountTimeZone: "Europe/Berlin")
         rig.clock.set(try utc("2026-03-29T08:00:00Z"))
         let model = CheckinSheetModel(store: rig.store, status: status("2026-03-29"), canSkip: true,
                                       timeZone: try zone("Europe/Berlin"))
@@ -350,9 +339,9 @@ private func day(_ date: Date, plus days: Int) -> String { DayFormat.string(from
 struct RecoveryReviewRound3Tests {
     // MARK: R1: the gate at dispatch
 
-    /// The gate closes after the pre-send check (a token refresh, an App Attest wait): the PUT never leaves, the
-    /// answer stays queued, and it goes once the gate opens.
-    @Test func aGateClosingAtDispatchKeepsTheCheckinQueued() async throws {
+    /// The gate closes after the pre-send check (a token refresh, an App Attest wait): the PUT never leaves, and
+    /// (#180 r2, D8) nothing stays queued without consent, so nothing goes once the gate opens.
+    @Test func aConsentGateClosingAtDispatchKeepsNothing() async throws {
         let rig = ReviewRig()
         await rig.store.load()
         let box = GateBox()
@@ -360,13 +349,13 @@ struct RecoveryReviewRound3Tests {
         rig.api.beforePutRecoveryCheckin = { await MainActor.run { box.gate = .gate(.consentRequired) } }
         #expect(try await rig.save(rig.answer(rating: 4)) == .consentRequired)
         #expect((try? await rig.api.recoveryCheckin(date: rig.store.today)) == nil)
-        #expect(rig.store.pendingAnswer(for: rig.store.today)?.perceivedSleepQuality == 4)
+        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil && rig.store.pending.isEmpty)
+        #expect(rig.disk.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey) == nil)
 
         rig.api.beforePutRecoveryCheckin = nil
         box.gate = nil
         await rig.store.load()
-        #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 4)
-        #expect(rig.store.pendingAnswer(for: rig.store.today) == nil)
+        #expect((try? await rig.api.recoveryCheckin(date: rig.store.today)) == nil && rig.puts == 1)
     }
 
     @Test func sessionEffortChecksTheGateAtDispatch() async throws {
@@ -458,7 +447,9 @@ struct RecoveryReviewRound3Tests {
 
     // MARK: R4: an open sheet saves only its own wake day
 
-    /// The account's wake day moves on while the sheet is open (a fresh status): the save refuses, nothing is sent.
+    /// The account's wake day moves on while the sheet is open (a fresh status): the save goes to the sheet's own day,
+    /// never the status's new one. Since #180 r1 (D7 and `isEditableDay`) the sheet's day is the wake's own date and the
+    /// store takes any day in the account's window, so it is no longer refused as `dayChanged`.
     @Test func anOpenSheetNeverSavesAPreviousWakeDay() async throws {
         let rig = ReviewRig()
         await rig.store.load()
@@ -466,13 +457,15 @@ struct RecoveryReviewRound3Tests {
         model.quality = 6
         model.freshness = 6
         #expect(model.canSave)
-        rig.api.recoveryStatusOverride = status(day(rig.store.now, plus: 1))
+        let moved = day(rig.store.now, plus: 1)
+        rig.api.recoveryStatusOverride = status(moved)
         await rig.store.load()
         #expect(rig.store.sheetStatus?.date != model.wakeDay)
 
-        #expect(await model.save() == false)
-        #expect(model.error?.message == RecoveryWriteError.dayChanged.message)
-        #expect(rig.puts == 0 && rig.store.pendingAnswer(for: model.wakeDay) == nil)
+        #expect(await model.save())
+        let saved = try? await rig.api.recoveryCheckin(date: model.wakeDay)
+        let onMoved = try? await rig.api.recoveryCheckin(date: moved)
+        #expect(rig.puts == 1 && saved != nil && onMoved == nil)
     }
 
     // MARK: R5: a trigger during a load isn't lost
@@ -483,9 +476,11 @@ struct RecoveryReviewRound3Tests {
         let rig = ReviewRig()
         await rig.store.load()
         let box = GateBox()
-        box.gate = .gate(.consentRequired)
+        // A held policy check queues the answer (a consent gate keeps nothing on this iPhone since #180 r1, T3).
+        box.gate = .policyUnknown
         rig.env.recoveryGate = { _ in box.gate }
-        #expect(try await rig.save(rig.answer()) == .consentRequired)
+        #expect(try await rig.save(rig.answer()) == .waiting)
+        try #require(rig.store.pendingAnswer(for: rig.store.today) != nil)
 
         let hold = RequestHold()
         rig.api.beforeRecoveryStatus = { await hold.wait() }
