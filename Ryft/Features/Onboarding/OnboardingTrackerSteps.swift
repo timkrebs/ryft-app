@@ -101,7 +101,6 @@ struct TrackerSetupStepView: View {
     @State private var check: TrackerCheckModel?
     /// Open from the start (previews, and a `-RyftSyncCheck` run's screenshots).
     private let checkOpen: Bool
-    @Environment(\.appEnvironment) private var env
 
     init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil,
          progress: FirstRunProgress? = nil) {
@@ -155,15 +154,19 @@ struct TrackerSetupStepView: View {
     /// The check on the chosen trackers, made once.
     private func openCheck() {
         guard check == nil else { return }
-        check = .make(env: env, trackers: model.devices.trackers)
+        check = model.setupCheck()
     }
 }
 
 /// "What do you wear?" or the setup screen after Apple Health, on the bundled catalog. Dark only (NOCTURNE_STYLE §1).
 @MainActor
 private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size: DynamicTypeSize = .large,
-                                checkOpen: Bool = false) -> some View {
-    let state = AppState.preview()
+                                checkOpen: Bool = false, healthDeclined: Bool = false) -> some View {
+    // "Not now" on Apple Health is an install's record outside demo data: its own defaults, so nothing else sees it.
+    let state = healthDeclined
+        ? AppState.preview(defaults: UserDefaults(suiteName: "preview.trackerSetup.healthDeclined"), demo: false)
+        : AppState.preview()
+    if healthDeclined { state.env.settings.healthIntroDeclined = true }
     let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
     model.devices.stage(picked)
     return Group {
@@ -186,3 +189,6 @@ private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size
 #Preview("Tracker setup · Garmin and Oura") { trackerStepPreview(setup: true, picked: ["garmin", "oura"]) }
 #Preview("Tracker setup · AX3") { trackerStepPreview(setup: true, picked: ["fitbit"], size: .accessibility3) }
 #Preview("Tracker setup · check open") { trackerStepPreview(setup: true, picked: ["garmin"], checkOpen: true) }
+#Preview("Tracker setup · check after Not now on Apple Health") {
+    trackerStepPreview(setup: true, picked: ["garmin"], checkOpen: true, healthDeclined: true)
+}

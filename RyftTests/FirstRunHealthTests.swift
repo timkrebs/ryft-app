@@ -48,6 +48,48 @@ struct FirstRunHealthTests {
         #expect(!health.limits.isEmpty, "cleared: the next sync reads Apple Health")
     }
 
+    /// Codex r1, finding 2: Garmin picked, Apple Health put off with Not now, then tracker setup's Check sync. The check
+    /// must not reopen Apple Health: no probe of iOS's answer, no read, no request, and no Allow access; it points to Today.
+    @Test(.timeLimit(.minutes(1)))
+    func garminSetupAfterNotNowNeverReopensAppleHealth() async {
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let env = AppEnvironment.test(health: health, flags: [.devicesSetup: true], online: false)
+        let state = AppState(env: env)
+        state.user = MockData.user
+        let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        await model.check()
+        while let step = model.flowStep, step != .wear { model.later(step) }
+        #expect(model.flowStep == .wear)
+
+        model.answerWear(["garmin"])
+        #expect(model.flowStep == nil && !model.showsAnalyticsStep)
+        #expect(HealthBootstrap.needsIntro(in: env))
+        HealthOnboardingViewModel(env: env).notNow()
+        #expect(!HealthBootstrap.needsIntro(in: env) && env.settings.healthIntroDeclined)
+        #expect(model.showsTrackerSetup)
+        let probesBefore = health.accessStatusReads
+
+        let check = model.setupCheck()
+        await check.start(stagger: false)
+        #expect(CheckSyncPrimary.decide(check.phase) != .allowAccess, "no button that asks iOS")
+        #expect(check.phase == .healthDeferred, "the 'connect on Today' state")
+        await check.run() // Check again
+        await check.requestAccess() // even if something called it
+
+        #expect(health.authorizationRequests == 0, "no iOS sheet from the setup step")
+        #expect(health.accessStatusReads == probesBefore, "no probe of iOS's answer")
+        #expect(health.probeReads == 0 && health.limits.isEmpty, "no Apple Health read")
+        #expect(env.settings.healthIntroDeclined, "Not now stands")
+        #expect(check.phase == .healthDeferred && CheckSyncPrimary.decide(check.phase) == CheckSyncPrimary.none)
+
+        // Profile's own Check sync keeps its explicit Allow access (plan D1): asking there clears the record.
+        let profile = TrackerCheckModel.make(env: env, trackers: model.devices.trackers)
+        await profile.start(stagger: false)
+        #expect(profile.phase == .notAsked && CheckSyncPrimary.decide(profile.phase) == .allowAccess)
+        #expect(health.authorizationRequests == 0)
+    }
+
     @Test func bootstrapNeedsAnAnsweredIntroAndAvailableHealthKit() {
         #expect(!HealthBootstrap.shouldRequest(introDone: false, declined: false, available: true))
         #expect(!HealthBootstrap.shouldRequest(introDone: true, declined: true, available: true))
