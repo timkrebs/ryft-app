@@ -106,7 +106,8 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
   (Tests below). `scripts/ci-simulator-cleanup.sh` owns who may delete what, and never fails the job:
   - `--lock`, from `ci-test.sh devices` before it creates a device: the run's lock, a directory
     `~/Library/Caches/ryft-ci-simulator-locks/<run>-<attempt>` (machine-wide, so every runner on the Mac sees it)
-    holding the PID and start time of the job's `Runner.Worker`, the process that lives exactly as long as the job.
+    holding the PID and start time of the job's `Runner.Worker`, the process that lives exactly as long as the job
+    (`ps -o lstart=` under `LC_ALL=C TZ=UTC0`, so runner services with other locales read it the same).
     `ci-test.sh devices` records every device it creates (UDID and name) in `build/simulators.tsv` as it goes.
   - `--before`, in the step "Earlier simulators" (5 minutes, can't fail the job): another run's "RYFT CI
     <run>-<attempt>*" devices and their clones only when that run's lock is gone or stale (its worker PID dead, or
@@ -210,14 +211,17 @@ image's Xcodes; the three measures save hosted minutes too.
     rather than listing its own, so a new suite still runs.
     **A process is green only when every test assigned to it ran.** Before any test starts, `ci-test.sh` lists both
     unsharded plans as xcodebuild selects them (`-enumerate-tests -test-enumeration-style flat`, both at once on two
-    devices, about 30-55 s), and `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
+    devices, about 30-55 s; it launches the test runner, so each listing has a 300 s watchdog,
+    `CI_ENUMERATE_TIMEOUT`, and one more try), and `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
     `-skip-testing` arguments to that list: unless every enabled test lands in exactly one process, the step fails
     there. After a process exits 0, `ci-shard-check.py verify` reads its bundle: it passes only when the bundle is
     readable and holds as many test cases as the process was assigned; a missing or unreadable bundle is red. A test
     case counts once whatever its result (a parameterised test or a retried UI test is one case, as it is one
     enumerated test); a skipped test counts, since the skip is the test's own and the same on main. Checked on run
     47035947610: its unit bundles held 2,491 + 3,344 test cases, its UI bundles 31 + 33, exactly the split of the
-    5,835 and 64 enumerated tests. The unit bundles are merged into `build/Unit.xcresult`
+    5,835 and 64 enumerated tests. That measurement is the evidence that the filter model matches xcodebuild; the
+    `make lint` cases (`scripts/ci-lint-cases.sh`) use a fake xcodebuild with its own copy of that model, so they
+    test the checks and the retry, not xcodebuild. The unit bundles are merged into `build/Unit.xcresult`
     for the failure annotations and Test times. A process whose log says "Failed to install or launch the test
     runner" may have run no test; it is started once more on the same device (run 47016968544: CoreSimulator couldn't create
     the widget's placeholder while four devices installed the app at once) only when its log shows no test start and

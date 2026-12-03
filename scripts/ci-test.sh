@@ -207,7 +207,8 @@ cancel_tests() {
   trap '' INT TERM
   # Only the processes this script started belong to this step (never pkill: other jobs and agents share the Mac).
   # Only those still running: a reaped shard's PID may belong to someone else's process by now.
-  pids=
+  # The plans' listings too, if the step ends while they run.
+  pids=${enumerate_pids:-}
   for process in $processes; do
     parse_process "$process"
     if [ -z "$result" ] && [ "$pid" -ne 0 ] 2>/dev/null; then pids="$pids $pid"; fi
@@ -307,6 +308,45 @@ relaunch() {
   esac
 }
 
+# One listing in the background, with a watchdog that stops it after CI_ENUMERATE_TIMEOUT seconds. Its PID goes into
+# enumerate_pids (which cancel_tests stops too), "kind:pid:watchdog" into enumerate_jobs.
+start_enumeration() {
+  if [ "$1" = unit ]; then plan=$unit_plan udid=$unit_udid; else plan=$ui_plan udid=$ui_udid; fi
+  # Variables of its own (listing_*): the caller loops over "kind".
+  listing_kind=$1
+  shift
+  set -- $xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$udid" \
+    -derivedDataPath "$out/DD-enumerate-$listing_kind" -enumerate-tests -test-enumeration-style flat \
+    -test-enumeration-format json -test-enumeration-output-path "$out/shards/$listing_kind-plan.json"
+  if [ "$dry_run" = 1 ]; then
+    print_command "$@"
+    return
+  fi
+  "$@" > "$out/logs/enumerate-$listing_kind.log" 2>&1 &
+  listing_pid=$!
+  # Its own sleep goes with it when wait_enumerations stops it.
+  ( trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
+    sleep "${CI_ENUMERATE_TIMEOUT:-300}" & sleeper=$!
+    wait "$sleeper" && kill -TERM "$listing_pid" 2>/dev/null ) > /dev/null 2>&1 &
+  enumerate_jobs="$enumerate_jobs $listing_kind:$listing_pid:$!"
+  enumerate_pids="$enumerate_pids $listing_pid $!"
+}
+
+# Waits for the listings started so far; a failed or stopped one leaves no list behind.
+wait_enumerations() {
+  for listing_job in $enumerate_jobs; do
+    listing_kind=${listing_job%%:*}
+    listing_pid=${listing_job#*:}
+    listing_watchdog=${listing_pid#*:}
+    listing_pid=${listing_pid%%:*}
+    wait "$listing_pid" || rm -f "$out/shards/$listing_kind-plan.json"
+    kill "$listing_watchdog" 2>/dev/null || true
+    wait "$listing_watchdog" 2>/dev/null || true
+  done
+  enumerate_jobs=
+  enumerate_pids=
+}
+
 # The unsharded plans' tests as xcodebuild selects them (-enumerate-tests; about 30-55 s, both plans at once on two
 # devices), then each process's share by its arguments (scripts/ci-shard-check.py assign). Nothing starts unless
 # every test is in exactly one process; the shares are what each process's bundle is checked against.
@@ -319,30 +359,28 @@ enumerate_plans() {
     set -- $UNIT_DEVICES
     ui_udid=$(nth "$#" "$@")
   fi
-  pids=
-  for kind in unit ui; do
-    if [ "$kind" = unit ]; then plan=$unit_plan udid=$unit_udid; else plan=$ui_plan udid=$ui_udid; fi
-    set -- $xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$udid" \
-      -derivedDataPath "$out/DD-enumerate-$kind" -enumerate-tests -test-enumeration-style flat \
-      -test-enumeration-format json -test-enumeration-output-path "$out/shards/$kind-plan.json"
-    if [ "$dry_run" = 1 ]; then
-      print_command "$@"
-    elif [ "$kind" = ui ] && [ "$udid" = "$unit_udid" ]; then
-      # One device: one enumeration after the other.
-      for pid in $pids; do wait "$pid" || enumerate_failed=unit; done
-      pids=
-      "$@" > "$out/logs/enumerate-$kind.log" 2>&1 || enumerate_failed=ui
-    else
-      "$@" > "$out/logs/enumerate-$kind.log" 2>&1 &
-      pids="$pids $!"
-    fi
+  # Listing launches the test runner, so it can hit the same launch flakes as a test process: each listing gets
+  # CI_ENUMERATE_TIMEOUT seconds (default 300; it takes 30-55) and one more try. It changes nothing, so a retry is
+  # always safe.
+  for attempt in 1 2; do
+    for kind in unit ui; do
+      [ -s "$out/shards/$kind-plan.json" ] && continue
+      if [ "$attempt" = 2 ]; then
+        mv "$out/logs/enumerate-$kind.log" "$out/logs/enumerate-$kind-try1.log" 2>/dev/null || true
+        printf 'ci-test: listing the %s plan failed; trying once more\n' "$kind"
+      fi
+      # One device: one listing after the other.
+      if [ "$kind" = ui ] && [ "$ui_udid" = "$unit_udid" ]; then wait_enumerations; fi
+      start_enumeration "$kind"
+    done
+    wait_enumerations
+    [ "$dry_run" = 1 ] && return 0
+    [ -s "$out/shards/unit-plan.json" ] && [ -s "$out/shards/ui-plan.json" ] && break
   done
-  for pid in $pids; do wait "$pid" || enumerate_failed=enumeration; done
-  [ "$dry_run" = 1 ] && return 0
   for kind in unit ui; do
-    if [ -n "$enumerate_failed" ] || [ ! -s "$out/shards/$kind-plan.json" ]; then
+    if [ ! -s "$out/shards/$kind-plan.json" ]; then
       tail -n 30 "$out/logs/enumerate-$kind.log" 2>/dev/null || true
-      fail "could not list the plans' tests (xcodebuild -enumerate-tests, $kind log above)"
+      fail "could not list the $kind plan's tests twice (xcodebuild -enumerate-tests, log above)"
     fi
   done
   set --
@@ -485,12 +523,13 @@ run_tests() {
   if [ "$ui_mode" = shards ]; then
     python3 scripts/ci-shards.py --ui-plan TestPlans/UISmoke.xctestplan --ui-shards "$ui_workers" --out "$out/shards"
   fi
-  enumerate_failed=
-  enumerate_plans
-
   trap 'cancel_tests 130' INT
   trap 'cancel_tests 143' TERM
   processes=
+  enumerate_jobs=
+  enumerate_pids=
+  enumerate_plans
+
   started_at=$(date +%s)
   shard=1
   for udid do

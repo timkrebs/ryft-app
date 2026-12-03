@@ -33,7 +33,6 @@ elif [ -n "${GITHUB_RUN_ID:-}" ]; then name="RYFT CI ${GITHUB_RUN_ID}-${GITHUB_R
 else name="RYFT CI local"; fi
 prefix="RYFT CI"
 max_age_days="${CI_SIM_MAX_AGE_DAYS:-1}"
-sets="$HOME/Library/Developer/CoreSimulator/Devices $HOME/Library/Developer/XCTestDevices"
 record="${CI_TEST_OUT:-build}/simulators.tsv"
 lock_root="${CI_SIM_LOCK_DIR:-$HOME/Library/Caches/ryft-ci-simulator-locks}"
 run_key=
@@ -147,6 +146,12 @@ worker_pid() {
   return 1
 }
 
+# A process's start time in one fixed form: ps formats it by locale and time zone, which two runner services on the
+# Mac needn't share.
+started_at() {
+  LC_ALL=C TZ=UTC0 ps -o lstart= -p "$1" 2>/dev/null
+}
+
 take_lock() {
   if [ -z "$run_key" ]; then
     echo "ci-simulator-cleanup (lock): not in CI, no lock"
@@ -154,7 +159,7 @@ take_lock() {
   fi
   mkdir -p "$lock_root" && mkdir -p "$lock_root/$run_key" || { echo "::warning::ci-simulator-cleanup: no lock for $run_key"; return; }
   if pid=$(worker_pid); then
-    started=$(ps -o lstart= -p "$pid" 2>/dev/null)
+    started=$(started_at "$pid")
     printf '%s\t%s\n' "$pid" "$started" > "$lock_root/$run_key/owner"
     echo "ci-simulator-cleanup (lock): $run_key held by Runner.Worker $pid"
   else
@@ -175,7 +180,7 @@ active_runs() {
       started=${owner#*"$tab"}
       case "$pid" in
         ''|*[!0-9]*) ;;
-        *) if [ -n "$started" ] && [ "$(ps -o lstart= -p "$pid" 2>/dev/null)" = "$started" ]; then live=true; fi ;;
+        *) if [ -n "$started" ] && [ "$(started_at "$pid")" = "$started" ]; then live=true; fi ;;
       esac
     elif [ -n "$(find "$lock" -maxdepth 0 -mmin -180 2>/dev/null)" ]; then
       live=true
@@ -197,17 +202,28 @@ if [ "$mode" = lock ]; then
   exit 0
 fi
 
+# Devices first, locks second: a job takes its lock before it creates a device, so a listed device whose run has no
+# live lock afterwards was left behind (read the other way round, a job starting in between would lose its device).
+sims_set="$HOME/Library/Developer/CoreSimulator/Devices"
+clones_set="$HOME/Library/Developer/XCTestDevices"
+sims_json=
+clones_json=
+if [ -d "$sims_set" ]; then sims_json=$(xcrun simctl --set "$sims_set" list -j devices); fi
+if [ -d "$clones_set" ]; then clones_json=$(xcrun simctl --set "$clones_set" list -j devices); fi
 active=
 if [ "$mode" = before ]; then
   active="$(active_runs) $run_key"
   echo "ci-simulator-cleanup (before): runs with a live lock: ${active:-none}"
 fi
 list=
-for set in $sets; do
-  [ -d "$set" ] || continue
-  found=$(xcrun simctl --set "$set" list -j devices | scan_devices "$set" "$max_age_days" "$mode" "$record" "$active")
+if [ -n "$sims_json" ]; then
+  found=$(printf '%s' "$sims_json" | scan_devices "$sims_set" "$max_age_days" "$mode" "$record" "$active")
   list="$list${found:+$found$newline}"
-done
+fi
+if [ -n "$clones_json" ]; then
+  found=$(printf '%s' "$clones_json" | scan_devices "$clones_set" "$max_age_days" "$mode" "$record" "$active")
+  list="$list${found:+$found$newline}"
+fi
 deleted=0
 # Field splitting, not `read <<EOF`: a here-document needs a temporary file, and this must work on a full disk.
 set -f

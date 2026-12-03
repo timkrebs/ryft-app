@@ -59,6 +59,13 @@ run_tests UNIT_SHARDS=3 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2 u3" UI_D
 [ "$status" -ne 0 ] && grep -q 'RyftTests/A/Inner/test() is in unit-1 and unit-2' "$dir/out.txt" \
   && ! grep -q 'passed after' "$dir/out.txt" && r=ok || r=bad
 check "a test in two shards: red before any test runs" "$r"
+run_tests UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" FAKE_XCODEBUILD_ENUMERATE=fail-once
+[ "$status" -eq 0 ] && [ "$(grep -c 'plan failed; trying once more' "$dir/out.txt")" = 2 ] && r=ok || r=bad
+check "a listing that fails once is tried once more" "$r"
+run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=clones UNIT_DEVICES=u1 UI_DEVICE=m FAKE_XCODEBUILD_ENUMERATE=hang-once \
+  CI_ENUMERATE_TIMEOUT=2
+[ "$status" -eq 0 ] && [ "$(grep -c 'plan failed; trying once more' "$dir/out.txt")" = 2 ] && r=ok || r=bad
+check "a listing that hangs is stopped by its watchdog and tried once more (one device)" "$r"
 
 # 3. A retry only for a start without any test, by log and bundle; the first attempt's bundle stays.
 run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" FAKE_XCODEBUILD_FIRST=unstarted
@@ -80,25 +87,28 @@ cleanup_world() {
   dir=$(mktemp -d "$root/cleanup.XXXXXX")
   sims="$dir/home/Library/Developer/CoreSimulator/Devices"
   clones="$dir/home/Library/Developer/XCTestDevices"
-  mkdir -p "$sims" "$clones" "$dir/build" "$dir/locks/12-1" "$dir/locks/50-1" "$dir/locks/30-1"
+  mkdir -p "$sims" "$clones" "$dir/build" "$dir/locks/12-1" "$dir/locks/50-1" "$dir/locks/30-1" "$dir/locks/20-1"
   device() { printf '{"udid": "%s", "name": "%s", "state": "%s"}' "$1" "$2" "$3"; }
-  printf '{"devices": {"iOS-27-2": [%s, %s, %s, %s, %s, %s, %s]}}\n' \
+  printf '{"devices": {"iOS-27-2": [%s, %s, %s, %s, %s, %s, %s, %s]}}\n' \
     "$(device M1 'RYFT CI 12-1' Booted)" "$(device M2 'RYFT CI 12-1 unit-1' Shutdown)" \
     "$(device L1 'RYFT CI 50-1 unit-1' Booted)" "$(device S1 'RYFT CI 40-1' Booted)" \
     "$(device S2 'RYFT CI 30-1 ui-2' Shutdown)" "$(device N1 'iPhone 17 Pro' Booted)" \
-    "$(device N2 'RYFT CIX' Shutdown)" > "$sims/devices.json"
+    "$(device N2 'RYFT CIX' Shutdown)" "$(device W1 'RYFT CI 20-1' Booted)" > "$sims/devices.json"
   printf '{"devices": {"iOS-27-2": [%s, %s, %s, %s]}}\n' \
     "$(device C1 'Clone 1 of RYFT CI 12-1 unit-1' Shutdown)" "$(device C2 'Clone 1 of RYFT CI 50-1 unit-1' Shutdown)" \
     "$(device C3 'Clone 2 of RYFT CI 40-1' Shutdown)" "$(device C4 'Clone 1 of iPhone 17 Pro' Shutdown)" \
     > "$clones/devices.json"
-  for udid in M1 M2 L1 S1 S2 N1 N2; do mkdir "$sims/$udid"; done
+  for udid in M1 M2 L1 S1 S2 N1 N2 W1; do mkdir "$sims/$udid"; done
   for udid in C1 C2 C3 C4; do mkdir "$clones/$udid"; done
   printf 'M1\tRYFT CI 12-1\nM2\tRYFT CI 12-1 unit-1\n' > "$dir/build/simulators.tsv"
   # 12-1 and 50-1 are held by this shell (alive); 30-1's PID is alive but started at another time: reused, stale.
-  printf '%s\t%s\n' "$$" "$(ps -o lstart= -p $$)" > "$dir/locks/12-1/owner"
+  # 20-1 has no owner (no Runner.Worker found) and is fresh: live for 3 hours.
+  printf '%s\t%s\n' "$$" "$(started)" > "$dir/locks/12-1/owner"
   cp "$dir/locks/12-1/owner" "$dir/locks/50-1/owner"
   printf '1\tThu Jan  1 00:00:00 1970\n' > "$dir/locks/30-1/owner"
 }
+
+started() { LC_ALL=C TZ=UTC0 ps -o lstart= -p $$; }
 
 cleanup() {
   env HOME="$dir/home" CI_TEST_OUT="$dir/build" CI_SIM_LOCK_DIR="$dir/locks" FAKE_XCRUN_LOG="$dir/simctl.log" \
@@ -114,12 +124,13 @@ echo "deleted: $(deleted)" >> "$dir/out.txt"
 check "end of job: exactly its recorded devices and their clones, then its lock goes" "$r"
 cleanup_world
 mode=--before cleanup GITHUB_RUN_ID=60
-[ "$(deleted)" = "C3 S1 S2 " ] && [ ! -d "$dir/locks/30-1" ] && [ -d "$dir/locks/12-1" ] && r=ok || r=bad
+[ "$(deleted)" = "C3 S1 S2 " ] && [ ! -d "$dir/locks/30-1" ] && [ -d "$dir/locks/12-1" ] && [ -d "$dir/locks/20-1" ] \
+  && r=ok || r=bad
 echo "deleted: $(deleted)" >> "$dir/out.txt"
 check "start of job: only runs without a live lock, never another name" "$r"
 cleanup_world
 mode=--lock cleanup GITHUB_RUN_ID=70 CI_SIM_LOCK_PID=$$
-[ "$(cat "$dir/locks/70-1/owner" 2>/dev/null)" = "$$$tab$(ps -o lstart= -p $$)" ] && r=ok || r=bad
+[ "$(cat "$dir/locks/70-1/owner" 2>/dev/null)" = "$$$tab$(started)" ] && r=ok || r=bad
 check "--lock records the job's worker PID and start time" "$r"
 
 exit "$failed"

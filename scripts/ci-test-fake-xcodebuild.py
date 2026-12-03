@@ -63,6 +63,16 @@ def write_bundle(bundle, tests, result="Passed"):
 
 tests = plan_tests("UISmoke" in Path(value("-xctestrun") or "").name)
 if "-enumerate-tests" in args:
+    # FAKE_XCODEBUILD_ENUMERATE: fail-once (exit 65, no list) or hang-once (until the watchdog stops it), per plan.
+    once = os.environ.get("FAKE_XCODEBUILD_ENUMERATE")
+    marker = Path(os.environ["FAKE_XCODEBUILD_DIR"]) / ("enumerated-" + Path(value("-xctestrun")).name)
+    if once and not marker.exists():
+        marker.touch()
+        if once == "hang-once":
+            import time
+            time.sleep(60)
+        print("Ryft encountered an error (Failed to install or launch the test runner. (Underlying Error: fake))")
+        sys.exit(65)
     Path(value("-test-enumeration-output-path")).write_text(json.dumps(
         {"errors": [], "values": [{"disabledTests": [], "enabledTests": [{"identifier": t} for t in tests]}]}))
     print("** TEST EXECUTE SUCCEEDED **")
