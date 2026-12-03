@@ -202,7 +202,10 @@ image's Xcodes; the three measures save hosted minutes too.
     46747067691). `scripts/ci-shards.py` splits the unit suites by the weights in `scripts/ci-shard-weights.json`
     (`make shard-weights TIMES="<test-times.json …>"` refreshes them). The last unit shard skips the others' suites
     rather than listing its own, so a new suite still runs. The unit bundles are merged into `build/Unit.xcresult`
-    for coverage. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
+    for the failure annotations and Test times, but **not** for coverage: `xcresulttool merge` loses covered lines
+    (run 47014194292: ProfileView.swift 253 lines where the shards alone had 317 and 312; 121,041 executable lines
+    for a binary with 120,490). Coverage is the line-by-line union of the shards' `xccov view --archive`
+    (`scripts/coverage-union.py`), after each shard's archive reproduced its own report file by file. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
     2 unit + 2 UI on the Mac: with 3 + 3 and 3 + 2 the app's main thread stalled for 30 s and more (a hosted unit
     test's layout, a UI test's "Unable to perform work on main"; runs 46981918210, 47011302482), and both tests pass
     on main. 3 + 3 on Avrea (not measured yet). The counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
