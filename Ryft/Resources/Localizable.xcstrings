@@ -14701,6 +14701,17 @@
         }
       }
     },
+    "RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile." : {
+      "comment" : "First-run notification step: the lead under the title, before iOS asks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT kann dir sagen, wann deine Morgenwerte da sind und wann deine Daten nicht mehr synchronisiert werden. Welche Meldungen du erhältst, wählst du im Profil."
+          }
+        }
+      }
+    },
     "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
       "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
       "localizations" : {

@@ -55,7 +55,7 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 | event | properties | fires when |
 |---|---|---|
 | `onboarding_step` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup, done | an onboarding step shows (after the yes) |
-| `onboarding_step_result` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup · `result`: continued, skipped, allowed, not_allowed | a step is answered or deferred. Only notifications use allowed and not_allowed, from iOS status. Apple Health records continued or skipped. The event stays out of the sink until a policy version names it. |
+| `onboarding_step_result` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup · `result`: continued, skipped, allowed, not_allowed | a first-run step is answered or deferred. Only notifications use allowed and not_allowed, from iOS status. Apple Health records continued or skipped. The event stays out of the sink until a policy version names it. |
 | `health_access_requested` | none | the Apple Health permission sheet is asked for (not what was granted) |
 | `first_sync_completed` | none | the first sync of the install finishes (no counts) |
 | `screen_viewed` | `screen`: the tabs (including `nutrition`), `quick_log`, `profile_sheet`, and 14 other screens (`AnalyticsScreen`) | a screen or sheet appears |
@@ -73,8 +73,10 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 
 `onboarding_step_result` has an empty list in `namingPolicyVersions`. Published §7 (2026-11-28 and 2026-12-01)
 covers which step shows. The answers and the notification permission result require a policy version that names them.
-A notification grant during the first run uses this event. `feature_used.notifications_allowed` still covers grants
-from Today or Profile.
+It is tracked during the first run only (not for a gate shown again later as a sheet). A notification grant during the
+first run is tracked as `onboarding_step_result` (held back by the gate) **and** as `feature_used.notifications_allowed`
+(sent, as for grants from Today or Profile; the published §7 names it). Note for the next §7 revision: with
+`onboarding_step` = `notifications` sent, a missing `notifications_allowed` afterwards hints at a first-run decline.
 
 **The privacy-version gate (platform D322).** `quick_log_action`, `sync_triggered` and `sync_completed` are new in
 privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)

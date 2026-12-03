@@ -385,10 +385,7 @@ final class OnboardingCoordinator {
         }
         set {
             // Swiped away: "not now" for this session (the invite gate can't be, see `canDefer`).
-            if newValue == nil, let shown = sheetStep, canDefer(shown) {
-                deferred.insert(shown)
-                env.analytics.track(.onboardingStepResult(OnboardingStepName(shown), .skipped))
-            }
+            if newValue == nil, let shown = sheetStep, canDefer(shown) { deferred.insert(shown) }
         }
     }
 
@@ -462,18 +459,25 @@ final class OnboardingCoordinator {
         case .wear: finishWear()
         case .invite, .consent: deferred.insert(step)
         }
-        env.analytics.track(.onboardingStepResult(OnboardingStepName(step), .skipped))
+        trackFirstRunResult(OnboardingStepName(step), .skipped)
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou(result: OnboardingStepResult = .continued) {
-        guard !aboutYouDone else { return }
+        let answersNow = !aboutYouDone
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
         aboutYouDone = true
         defaults.set(true, forKey: key("aboutYouDone"))
-        env.analytics.track(.onboardingStepResult(.aboutYou, result))
+        if answersNow { trackFirstRunResult(.aboutYou, result) }
+    }
+
+    /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
+    /// invite) isn't part of the new-account funnel (review round 1).
+    private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
+        guard isFirstRun, !env.isDemo else { return }
+        env.analytics.track(.onboardingStepResult(step, result))
     }
 
     /// Shows a gate again that was put off ("Action needed" on Today, Profile → Privacy).
@@ -726,7 +730,7 @@ final class OnboardingCoordinator {
             try self.answered(sent)
             self.apiStatus.resolved(.inviteRequired)
             self.inviteCode = ""
-            self.env.analytics.track(.onboardingStepResult(.invite, .continued))
+            self.trackFirstRunResult(.invite, .continued)
             await self.check(force: true)
         } message: { error in
             switch (error as? APIError)?.status {
@@ -825,7 +829,7 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()
-            self.env.analytics.track(.onboardingStepResult(.consent, .continued))
+            self.trackFirstRunResult(.consent, .continued)
             agreedAt = at
         } message: { error in
             if error is Unanswered { return Self.consentUnansweredMessage }
@@ -1285,7 +1289,7 @@ extension OnboardingCoordinator {
         devices.set(ids)
         if trackerSetupDue { firstRunPlan = firstRunPlan?.including(.trackerSetup) }
         finishWear()
-        env.analytics.track(.onboardingStepResult(.wear, .continued))
+        trackFirstRunResult(.wear, .continued)
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
@@ -1330,9 +1334,7 @@ extension OnboardingCoordinator {
                 devices.markSetUp(tracker.id)
             }
         }
-        if isFirstRun, !trackerSetupDone {
-            env.analytics.track(.onboardingStepResult(.trackerSetup, later ? .skipped : .continued))
-        }
+        if !trackerSetupDone { trackFirstRunResult(.trackerSetup, later ? .skipped : .continued) }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))
     }
