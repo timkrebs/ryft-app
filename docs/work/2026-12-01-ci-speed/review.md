@@ -77,24 +77,38 @@
 | 46981918210 | 824b6d0 | 3 + 3 | 20:27 | 13:35 | unit-2 13:32 | red: `ProfileDataTests/hostedTap` (6 s on main) got 1 layout sample in 45 s; memory 29 % free, swap 32 GB |
 | 46994888445 | b8173ba | 3 + 2 | – | 11:16 | ui-1 11:16 | red: `BodySettingsWaitTests/offlineMidSaveThenRefresh`, a race in the test (fixed in aadcbf7) |
 | 47003421938 | aadcbf7 | 3 + 2 | 17:02 | 11:52 | ui-1 11:49 | green; memory 31 % free, swap 23.7 GB; disk 113 → 99 GB |
+| 47014194292 | c1d8782 | 2 + 2 | 17:21 | 12:29 | unit-2 12:25 | green (coverage from the lossy merge) |
+| 47022324669 | 86fe882 | 2 + 2 | 16:38 | 11:33 | unit-2 11:30 | green; memory 31 % free, swap 23.8 GB; disk 109 → 98 GB |
+| 47025737306 | 01af744 | 2 + 2 | 19:06 | 13:50 | unit-2 13:50 | red: the hosted Profile tests again (1 layout sample in 53.7 s, two 60 s limits); memory 31 % free, swap 21.1 GB |
+| 47028975814 | 389765d | 2 unit, then 2 UI | 25:10 | 20:04 (unit 9:33 / 11:05, then UI 8:56 / 7:24) | unit-2 11:05 | green; memory 32 % free, swap 23.0 GB; disk 109 → 99 GB |
 
-- Cases, 47003421938 vs 46949019289: Unit 5,835 functions, 9,134 results (9,130 passed, 4 skipped) on both; UISmoke
-  64 (63 passed, 1 skipped) on both.
-- Coverage is **not** equal yet: Ryft 75.2 / Networking 90.4 / Sync 93.2 / Persistence 96.4 / View models 94.3
-  (sharded, merged bundle) vs 75.8 / 87.5 / 92.1 / 95.7 / 92.9 (main). Main is stable (75.7–75.8 over three runs),
-  the one-process run from the `.xctestrun` (46875626968) matched main, and both sharded runs give the same shifted
-  numbers. 257 of 443 files differ, some down (ProfileView 55 → 44 %), most a little up. The shards' own reports
-  are in the Test times artifact from 5b1af80 to decide between a lossy `xcresulttool merge` and a split that
-  changes what runs.
-- Cleanup, every run: "Earlier simulators" deleted 0 (nothing left over); the end deleted 6 (3 + 3) or 5 (3 + 2),
-  left 0 "RYFT CI*" devices and 0 "RYFT CI*" clones.
+- The hosted Profile tests (`ProfileDataTests`: hostedTap, the Hero numbers row, the top page's identifiers) took
+  6 s on main, 28–74 s in the green 2 + 2 runs and timed out in 47025737306: the main actor they share with the
+  render suites ("Profile layout" 229 s, "Profile, shots" 197 s in the same process) gets far less CPU with four
+  simulators busy. `HostedSettling` already counts samples rather than time, but one sample in 54 s is past every
+  limit. Decision: on the Mac the UI shards start when both unit shards are done (`UI_START=after-unit`), the way
+  `Unit` runs without UI smoke on main. It costs about 8 minutes against 2 + 2 at once (25 vs 17 min) and is still
+  15 minutes under main. Not chosen: retrying unit tests (hides real flakes), raising the 60 s allowance (doesn't
+  help a 54 s stall), pinning suites to shards (brittle).
+- Cases, 47028975814 (and 47022324669, 47003421938) vs 46949019289: Unit 5,835 functions (2,491 + 3,344), 9,134
+  results (3,901 + 5,233; 9,130 passed, 4 skipped); UISmoke 64 (31 + 33; 63 passed, 1 skipped). Equal.
+- Coverage: the merged bundle loses lines (75.1 / 90.4 / 93.1 / 96.4 / 94.3, printed as "not used"), so the gate
+  reads `scripts/coverage-union.py`'s function-level union of the shards' own reports: 75.7 / 87.3 / 92.0 / 95.7 /
+  92.8 in 47028975814 (at least 91,205 of 120,490 lines; at most 76.62 %), 75.7 / 87.3 / 92.0 / 95.7 / 92.7 in
+  47022324669, against main's 75.8 / 87.5 / 92.1 / 95.7 / 92.9 (75.7–75.8, 86.9–87.5, 92.1–92.2, 95.7, 93.0 over
+  three main runs). Every area within main's own spread or 0.2 points.
+- Cleanup, every run: "Earlier simulators" deleted 0 (nothing left over); the end deleted 6 (3 + 3), 5 (3 + 2) or
+  4 (2 + 2), left 0 "RYFT CI*" devices and 0 "RYFT CI*" clones, red runs included (47025737306: deleted 4, left 0).
+- code-reviewer on 86fe882: nothing blocking. Should-fixes taken in 01af744: the start retry only when no test
+  started (a host crash can end with the same install message; `make lint` checks that case), and `CI_TEST_OUT` so
+  `make lint`'s runs use a temp dir instead of the checkout's `build/`. Nits taken: the coverage union groups the
+  functions at one name and line (their order can differ between shards) and fails on a missing target or a
+  different function list.
 
-## Still to do once runs are possible
-1. First sharded run: check `-derivedDataPath` with `-xctestrun`, `-skip-testing` with the xctestrun's own skip list,
-   `xcresulttool merge` with coverage, clone boot times.
-2. Proof: `UNIT_SHARDS=1` vs 3 on the same tests: case count and the four coverage areas within 0.2 points.
-3. Counts: 2/3/4 shards and 2/3 UI workers per pool; the smallest after which the gain flattens; peak memory
-   (`memory_pressure`) on the Mac.
-4. Three green runs in a row per pool, step limit ≈ 2× measured, `docs/CI.md` and the `ios.yml` header.
-5. `Full` in shards would take: running the same script with the `Full` xctestrun, `PerformanceTests` as a process of
+## Still to do (Avrea, follow-ups)
+1. Avrea (when it is back): 3 + 3 at once, two green runs, its before/after numbers; `UI_START=after-unit` there too
+   if the hosted tests starve.
+2. The Mac: the second run of the final settings is this file's own commit (its CI is in #175); the step limit
+   (40 min) is 2× measured.
+3. `Full` in shards would take: running the same script with the `Full` xctestrun, `PerformanceTests` as a process of
    its own after the shards (never next to other tests), and #149's unit/UI split folded in.
