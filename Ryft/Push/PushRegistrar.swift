@@ -5,9 +5,8 @@ import UserNotifications
 
 /// APNs registration with the platform (`POST` / `DELETE /v1/devices/{id}/push`).
 ///
-/// - After this account's first successful sync, Today asks in one sentence
-///   ("Get your recovery each morning", Allow / Not now). "Not now" is
-///   remembered per user; the question comes back once, 14 days later.
+/// - The first run explains notifications before iOS asks. Today can offer the same primer after the first sync.
+///   "Not now" is remembered per user, with one more chance on Today after 14 days.
 /// - Once allowed, the app registers with APNs on every launch. The token,
 ///   environment and language go to the platform only when one of them (or the
 ///   account) changed since the last accepted registration, which is kept in
@@ -23,6 +22,7 @@ final class PushRegistrar {
     static let firstSyncKey = "push.firstSyncDone"
     static let dismissedAtKey = "push.prePromptDismissedAt"
     static let dismissCountKey = "push.prePromptDismissals"
+    static let primerAnsweredKey = "push.primerAnswered"
     static let recordKey = "push.registration"
     static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "push")
     /// "Not now" brings the question back after this long, once.
@@ -37,6 +37,7 @@ final class PushRegistrar {
     }
 
     private(set) var status: UNAuthorizationStatus = .notDetermined
+    private var hasReadAuthorization = false
     /// The current APNs token (in memory; APNs hands it over on every launch).
     private(set) var token: String?
     private(set) var lastError: String?
@@ -58,20 +59,48 @@ final class PushRegistrar {
     private var account: String? { env.auth.accountID }
     private func key(_ base: String) -> String { "\(base).\(account ?? "signed-out")" }
     private var isEnabled: Bool { env.flags.isOn(.pushEnabled) && !env.isDemo }
-    var isAllowed: Bool { status == .authorized || status == .provisional || status == .ephemeral }
+    var isAllowed: Bool { Self.allowsNotifications(status) }
+
+    static func allowsNotifications(_ status: UNAuthorizationStatus) -> Bool {
+        status == .authorized || status == .provisional || status == .ephemeral
+    }
 
     var hasSynced: Bool {
         _ = revision
         return defaults.bool(forKey: key(Self.firstSyncKey))
     }
 
+    private var primerAnswered: Bool {
+        _ = revision
+        return defaults.bool(forKey: key(Self.primerAnsweredKey))
+    }
+
+    var primerDue: Bool {
+        isEnabled && env.auth.isSignedIn && hasReadAuthorization && status == .notDetermined && !primerAnswered
+    }
+
+    var showsPrimer: Bool { primerDue && !isInviteBlocked }
+
+    func markPrimerAnswered() {
+        guard account != nil else { return }
+        defaults.set(true, forKey: key(Self.primerAnsweredKey))
+        revision += 1
+    }
+
+    static func forgetAnswers(for account: String, in defaults: UserDefaults) {
+        for base in [firstSyncKey, dismissedAtKey, dismissCountKey, primerAnsweredKey] {
+            defaults.removeObject(forKey: "\(base).\(account)")
+        }
+    }
+
     /// Today's question: after a sync, before iOS was asked; after "Not now"
     /// only once more, 14 days later.
     var showsPrePrompt: Bool {
         _ = revision
-        guard isEnabled, env.auth.isSignedIn, hasSynced, status == .notDetermined else { return false }
+        guard isEnabled, env.auth.isSignedIn, !isInviteBlocked, hasSynced, hasReadAuthorization,
+              status == .notDetermined else { return false }
         switch defaults.integer(forKey: key(Self.dismissCountKey)) {
-        case 0: return true
+        case 0: return !primerAnswered
         case 1:
             let at = defaults.object(forKey: key(Self.dismissedAtKey)) as? Date ?? .distantFuture
             return env.clock.now().timeIntervalSince(at) >= Self.askAgainAfter
@@ -79,21 +108,18 @@ final class PushRegistrar {
         }
     }
 
-    /// The first import's question ("Tell me when my first scores are ready"): before the
-    /// first sync has finished, while iOS hasn't asked and it wasn't dismissed yet.
-    var showsImportPrompt: Bool {
-        _ = revision
-        guard isEnabled, env.auth.isSignedIn, status == .notDetermined else { return false }
-        return defaults.integer(forKey: key(Self.dismissCountKey)) == 0
-    }
-
     // MARK: lifecycle
+
+    func readAuthorizationStatus() async {
+        status = await env.notifier.authorizationStatus()
+        hasReadAuthorization = true
+    }
 
     /// At launch, on every return to the app and after sign-in: picks up a change
     /// in Settings and re-registers, so a new token or language reaches the platform.
     /// Not behind the invite gate, where the platform refuses the `POST` (review S-1).
     func refresh() async {
-        status = await env.notifier.authorizationStatus()
+        await readAuthorizationStatus()
         env.notifier.setCategories(PushCategories.all)
         guard isEnabled, env.auth.isSignedIn, isAllowed, !isInviteBlocked else { return }
         env.notifier.registerForRemoteNotifications()
@@ -117,11 +143,19 @@ final class PushRegistrar {
 
     // MARK: pre-prompt
 
-    /// "Allow": the system prompt, then APNs, behind the same checks as `refresh` (rollout, account, invite gate).
-    func accept() async {
-        let granted = await requestPermission()
-        guard granted, isEnabled, env.auth.isSignedIn, !isInviteBlocked else { return }
-        env.notifier.registerForRemoteNotifications()
+    /// The system prompt, then APNs if eligible. The primer uses the post-prompt iOS status for its result.
+    @discardableResult
+    func accept() async -> UNAuthorizationStatus? {
+        guard !env.isDemo, env.auth.isSignedIn, !isInviteBlocked else { return nil }
+        let binding = AccountBinding(env)
+        // `feature_used.notifications_allowed` as before (named by the published policy); the first run's answer also
+        // goes to `onboarding_step_result`, which its own policy entry gates.
+        await requestPermission()
+        guard binding.isCurrent(in: env) else { return nil }
+        if isAllowed, isEnabled, !isInviteBlocked {
+            env.notifier.registerForRemoteNotifications()
+        }
+        return status
     }
 
     /// The system prompt only, for local notifications (the journal reminder): no APNs registration, which stays behind
@@ -130,9 +164,12 @@ final class PushRegistrar {
     @discardableResult
     func requestPermission() async -> Bool {
         guard !env.isDemo else { return false }
+        let binding = AccountBinding(env)
         let granted = (try? await env.notifier.requestAuthorization()) ?? false
-        status = await env.notifier.authorizationStatus()
-        if granted { env.analytics.track(.featureUsed(.notificationsAllowed)) }
+        await readAuthorizationStatus()
+        if granted, binding.isCurrent(in: env) {
+            env.analytics.track(.featureUsed(.notificationsAllowed))
+        }
         revision += 1
         return granted
     }
@@ -157,7 +194,7 @@ final class PushRegistrar {
 
     /// `POST /v1/devices/{id}/push`, unless the platform already has exactly this.
     func send() async {
-        guard isEnabled, let token, let account else { return }
+        guard isEnabled, env.auth.isSignedIn, !isInviteBlocked, let token, let account else { return }
         let record = Record(account: account, token: token, env: PushEnvironment.current(), locale: Self.locale())
         guard env.persistence.document(Record.self, key: Self.recordKey) != record else { return }
         do {

@@ -352,14 +352,6 @@ final class TodayViewModel {
 
     /// After the first sync, before iOS asked; never on top of the coach marks.
     var showsPushPrompt: Bool { (push?.showsPrePrompt ?? false) && !showsCoachMarks }
-    /// The import card's question: "Tell me when my first scores are ready".
-    var showsImportPushPrompt: Bool {
-        if state.todayScenario == .importing { return true }
-        return push?.showsImportPrompt ?? false
-    }
-
-    func enablePush() async { await push?.accept() }
-    func dismissPushPrompt() { push?.dismissPrompt() }
 }
 
 /// What Today shows about the day, from one read of its facts and one decision. A value: `TodayView`

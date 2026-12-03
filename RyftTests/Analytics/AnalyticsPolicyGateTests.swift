@@ -21,12 +21,13 @@ struct AnalyticsPolicyGateTests {
         .syncCompleted(.profileButton, status: .success, duration: .under1000, connectedProviders: .none),
         .quickLogAction(.logMeal),
         .recoveryCheckin(.opened),
+        .onboardingStepResult(.notifications, .allowed),
     ]
 
     /// An event every version in force names.
     private let ungated = AnalyticsEvent.screenViewed(.today)
 
-    @Test func thePolicyNamedEventsAreTheSyncQuickLogAndCheckinEvents() {
+    @Test func thePolicyNamedEventsMatchTheCatalog() {
         #expect(AnalyticsCatalog.policyNamedEvents == Set(gated.map(\.name)))
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
     }
@@ -39,17 +40,18 @@ struct AnalyticsPolicyGateTests {
             "sync_completed": [Self.named, Self.current],
             "quick_log_action": [Self.named, Self.current],
             "recovery_checkin": [],
+            "onboarding_step_result": [],
         ])
     }
 
-    /// The events a version names: all but the check-in.
-    private var namedByCurrent: [AnalyticsEvent] { gated.filter { $0.name != "recovery_checkin" } }
+    private var namedByCurrent: [AnalyticsEvent] { gated.filter { $0.name != "recovery_checkin" && $0.name != "onboarding_step_result" } }
 
     /// Every version there is or was, a later one, and odd values: the check-in goes under none of them.
     @Test(arguments: [nil, "2026-11-20", "2026-11-26", named, current, "2026-12-15", "2027-01-01", "", " 2026-11-28"])
-    func theCheckinIsDroppedUnderEveryVersion(version: String?) {
+    func checkinAndStepResultsAreDroppedUnderEveryVersion(version: String?) {
         for inForce in [nil, "2026-11-26", Self.named, Self.current, version] {
             #expect(!Analytics.policyCovers("recovery_checkin", .init(consented: version, inForce: inForce)))
+            #expect(!Analytics.policyCovers("onboarding_step_result", .init(consented: version, inForce: inForce)))
         }
         let rig = AnalyticsRig()
         rig.policy.standing = .init(consented: version, inForce: version)
@@ -57,6 +59,8 @@ struct AnalyticsPolicyGateTests {
         rig.analytics.track(.recoveryCheckin(.opened))
         rig.analytics.track(.recoveryCheckin(.saved))
         rig.analytics.track(.recoveryCheckin(.skipped))
+        rig.analytics.track(.onboardingStepResult(.health, .skipped))
+        rig.analytics.track(.onboardingStepResult(.notifications, .notAllowed))
         rig.analytics.track(ungated)
         #expect(rig.sink.captures.map(\.name) == [ungated.name])
         #expect(rig.refusals.isEmpty)
@@ -67,7 +71,7 @@ struct AnalyticsPolicyGateTests {
         Analytics.PolicyStanding(consented: named, inForce: current),   // consented to 2026-11-28, 2026-12-01 in force
         Analytics.PolicyStanding(consented: current, inForce: named),
     ])
-    func underEitherVersionTheSyncAndQuickLogGoButNotTheCheckin(standing: Analytics.PolicyStanding) {
+    func underEitherVersionOnlySyncAndQuickLogGo(standing: Analytics.PolicyStanding) {
         let rig = AnalyticsRig()
         rig.policy.standing = standing
         rig.optIn()

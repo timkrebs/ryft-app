@@ -11,6 +11,7 @@ protocol AnalyticsToken: RawRepresentable, CaseIterable, Sendable where RawValue
 /// with `AnalyticsCatalog.events`.
 enum AnalyticsEvent: Hashable, Sendable {
     case onboardingStep(OnboardingStepName)
+    case onboardingStepResult(OnboardingStepName, OnboardingStepResult)
     case healthAccessRequested
     case firstSyncCompleted
     case screenViewed(AnalyticsScreen)
@@ -36,6 +37,7 @@ enum AnalyticsEvent: Hashable, Sendable {
     var name: String {
         switch self {
         case .onboardingStep: return "onboarding_step"
+        case .onboardingStepResult: return "onboarding_step_result"
         case .healthAccessRequested: return "health_access_requested"
         case .firstSyncCompleted: return "first_sync_completed"
         case .screenViewed: return "screen_viewed"
@@ -55,6 +57,7 @@ enum AnalyticsEvent: Hashable, Sendable {
     var properties: [String: String] {
         switch self {
         case .onboardingStep(let step): return ["step": step.rawValue]
+        case .onboardingStepResult(let step, let result): return ["step": step.rawValue, "result": result.rawValue]
         case .healthAccessRequested, .firstSyncCompleted: return [:]
         case .screenViewed(let screen): return ["screen": screen.rawValue]
         case .quickLogAction(let action): return ["action": action.rawValue]
@@ -142,7 +145,10 @@ enum AnalyticsEvent: Hashable, Sendable {
             }
         }
         let quickLog = AnalyticsQuickLogAction.allCases.map(AnalyticsEvent.quickLogAction)
-        return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog
+        let stepResults = OnboardingStepName.resultSteps.flatMap { step in
+            OnboardingStepResult.allCases.filter { $0.applies(to: step) }.map { AnalyticsEvent.onboardingStepResult(step, $0) }
+        }
+        return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog + stepResults
     }
 
     /// An error card's failure (`RefreshIssueCard`): its status bucket and code, nothing else of it.
@@ -166,9 +172,11 @@ enum AnalyticsEvent: Hashable, Sendable {
 enum OnboardingStepName: String, AnalyticsToken {
     case invite, consent
     case aboutYou = "about_you"
-    case wear, health
+    case wear, health, notifications
     case trackerSetup = "tracker_setup"
     case done
+
+    static var resultSteps: [Self] { allCases.filter { $0 != .done } }
 
     init(_ step: OnboardingCoordinator.Step) {
         switch step {
@@ -176,6 +184,19 @@ enum OnboardingStepName: String, AnalyticsToken {
         case .consent: self = .consent
         case .aboutYou: self = .aboutYou
         case .wear: self = .wear
+        }
+    }
+}
+
+/// `onboarding_step_result` → `result`. Only notifications report iOS permission.
+enum OnboardingStepResult: String, AnalyticsToken {
+    case continued, skipped, allowed
+    case notAllowed = "not_allowed"
+
+    func applies(to step: OnboardingStepName) -> Bool {
+        switch self {
+        case .continued, .skipped: return step != .done
+        case .allowed, .notAllowed: return step == .notifications
         }
     }
 }

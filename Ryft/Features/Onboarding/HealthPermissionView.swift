@@ -41,6 +41,7 @@ final class HealthOnboardingViewModel {
     /// The system sheet. HealthKit never says what was allowed for reading, only that it was answered.
     func connect() async {
         guard machine.enter(.requesting) else { return }
+        env.analytics.track(.onboardingStepResult(.health, .continued))
         do {
             env.analytics.track(.healthAccessRequested)
             try await env.health.requestAuthorization()
@@ -54,6 +55,7 @@ final class HealthOnboardingViewModel {
 
     func notNow() {
         guard phase == .explain else { return }
+        env.analytics.track(.onboardingStepResult(.health, .skipped))
         env.settings.healthIntroDeclined = true
         machine.enter(.denied)
     }

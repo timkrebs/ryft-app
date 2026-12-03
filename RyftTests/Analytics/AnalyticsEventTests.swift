@@ -55,6 +55,7 @@ struct AnalyticsNameRow: Sendable, CustomTestStringConvertible {
 
     static let all: [AnalyticsNameRow] = [
         AnalyticsNameRow(event: .onboardingStep(.invite), name: "onboarding_step"),
+        AnalyticsNameRow(event: .onboardingStepResult(.notifications, .allowed), name: "onboarding_step_result"),
         AnalyticsNameRow(event: .healthAccessRequested, name: "health_access_requested"),
         AnalyticsNameRow(event: .firstSyncCompleted, name: "first_sync_completed"),
         AnalyticsNameRow(event: .screenViewed(.today), name: "screen_viewed"),
@@ -89,12 +90,13 @@ struct AnalyticsEventTests {
         #expect(Set(AnalyticsEvent.everyCase.map(\.name)) == [
             "onboarding_step", "health_access_requested", "first_sync_completed", "screen_viewed", "feature_used", "error_shown",
             "nutrition_search_completed", "nutrition_food_opened", "nutrition_food_logged", "nutrition_diary_reopened",
-            "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action",
+            "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action", "onboarding_step_result",
         ])
     }
 
     @Test func theTokensAreExactlyTheDesignsLists() {
-        #expect(raw(OnboardingStepName.self) == ["invite", "consent", "about_you", "wear", "health", "tracker_setup", "done"])
+        #expect(raw(OnboardingStepName.self) == ["invite", "consent", "about_you", "wear", "health", "notifications", "tracker_setup", "done"])
+        #expect(raw(OnboardingStepResult.self) == ["continued", "skipped", "allowed", "not_allowed"])
         #expect(raw(AnalyticsScreen.self) == [
             "today", "sleep", "strain", "insights", "profile", "my_day", "sleep_schedule", "workout_detail", "activity_detail",
             "train_session", "train_history", "train_plans", "plan_builder", "train_import", "journal", "notification_settings",
@@ -162,7 +164,7 @@ struct AnalyticsEventTests {
         let expected = OnboardingStepName.allCases.count + 2 + AnalyticsScreen.allCases.count + AnalyticsFeature.allCases.count
             + AnalyticsErrorStatus.allCases.count * AnalyticsErrorCode.allCases.count
             + searches + opens + logs + bools + syncs + AnalyticsRecoveryCheckinAction.allCases.count
-            + AnalyticsQuickLogAction.allCases.count
+            + AnalyticsQuickLogAction.allCases.count + 16
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -175,6 +177,8 @@ struct AnalyticsEventTests {
     private func allowed(_ event: AnalyticsEvent) -> [String: Set<String>] {
         switch event {
         case .onboardingStep: return ["step": raw(OnboardingStepName.self)]
+        case .onboardingStepResult:
+            return ["step": raw(OnboardingStepName.self).subtracting(["done"]), "result": raw(OnboardingStepResult.self)]
         case .healthAccessRequested, .firstSyncCompleted: return [:]
         case .screenViewed: return ["screen": raw(AnalyticsScreen.self)]
         case .quickLogAction: return ["action": raw(AnalyticsQuickLogAction.self)]

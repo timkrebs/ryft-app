@@ -179,16 +179,18 @@ final class OnboardingCoordinator {
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
     private(set) var firstRunPlan: FirstRunPlan?
+    private let push: PushRegistrar?
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
     var isPresentingBodyDetails = false
 
-    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil,
+    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil, push: PushRegistrar? = nil,
          startSync: @escaping @MainActor () async -> Void) {
         self.state = state
         self.apiStatus = apiStatus
         self.startSync = startSync
+        self.push = push
         bodySettings = BodySettingsEditor(state: state)
         self.devices = devices ?? TrackerSelectionStore(env: state.env)
         bodySettings.offerBodyDetailsConsent = { [weak self] in self?.show(.consent) }
@@ -352,6 +354,7 @@ final class OnboardingCoordinator {
         guard firstRunPlan == nil, isFirstRun, facts.userKnown else { return }
         let plan = FirstRunPlan.make(facts, .init(analyticsStep: env.analytics.showsPrompt,
                                                   healthIntro: HealthBootstrap.needsIntro(in: env),
+                                                  notificationsPrimer: push?.primerDue == true,
                                                   trackerSetup: trackerSetupDue))
         firstRunPlan = bodySettings.needsBodyDetailsConsent ? plan.including(.consent) : plan
     }
@@ -368,6 +371,11 @@ final class OnboardingCoordinator {
             && env.analytics.showsPrompt
     }
 
+    var showsNotificationsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep
+            && !HealthBootstrap.needsIntro(in: env) && push?.showsPrimer == true
+    }
+
     /// Over the tabs: a gate that appeared after the first run.
     var sheetStep: Step? {
         get {
@@ -376,7 +384,10 @@ final class OnboardingCoordinator {
         }
         set {
             // Swiped away: "not now" for this session (the invite gate can't be, see `canDefer`).
-            if newValue == nil, let shown = sheetStep, canDefer(shown) { deferred.insert(shown) }
+            if newValue == nil, let shown = sheetStep, canDefer(shown) {
+                deferred.insert(shown)
+                env.analytics.track(.onboardingStepResult(OnboardingStepName(shown), .skipped))
+            }
         }
     }
 
@@ -443,20 +454,25 @@ final class OnboardingCoordinator {
         guard canDefer(step) else { return }
         clearError()
         switch step {
-        case .aboutYou: finishAboutYou()
+        case .aboutYou:
+            finishAboutYou(result: .skipped)
+            return
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
         case .wear: finishWear()
         case .invite, .consent: deferred.insert(step)
         }
+        env.analytics.track(.onboardingStepResult(OnboardingStepName(step), .skipped))
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
-    func finishAboutYou() {
+    func finishAboutYou(result: OnboardingStepResult = .continued) {
+        guard !aboutYouDone else { return }
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
         aboutYouDone = true
         defaults.set(true, forKey: key("aboutYouDone"))
+        env.analytics.track(.onboardingStepResult(.aboutYou, result))
     }
 
     /// Shows a gate again that was put off ("Action needed" on Today, Profile → Privacy).
@@ -518,6 +534,10 @@ final class OnboardingCoordinator {
             if access == .asked, !env.settings.healthIntroDeclined {
                 env.settings.healthIntroDone = true
             }
+        }
+        if isFirstRun, firstRunPlan == nil {
+            await push?.readAuthorizationStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
         }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
@@ -705,6 +725,7 @@ final class OnboardingCoordinator {
             try self.answered(sent)
             self.apiStatus.resolved(.inviteRequired)
             self.inviteCode = ""
+            self.env.analytics.track(.onboardingStepResult(.invite, .continued))
             await self.check(force: true)
         } message: { error in
             switch (error as? APIError)?.status {
@@ -803,6 +824,7 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()
+            self.env.analytics.track(.onboardingStepResult(.consent, .continued))
             agreedAt = at
         } message: { error in
             if error is Unanswered { return Self.consentUnansweredMessage }
@@ -1262,6 +1284,7 @@ extension OnboardingCoordinator {
         devices.set(ids)
         if trackerSetupDue { firstRunPlan = firstRunPlan?.including(.trackerSetup) }
         finishWear()
+        env.analytics.track(.onboardingStepResult(.wear, .continued))
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
@@ -1285,6 +1308,11 @@ extension OnboardingCoordinator {
         env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
     }
 
+    var canStartFirstSync: Bool {
+        isFirstRun && env.auth.isSignedIn && env.connectivity.isOnline && HealthBootstrap.isEligible(in: env)
+            && uploadGate(for: .healthKit) == nil
+    }
+
     /// A deleted account's answers to "What do you wear?" and the setup screen leave this phone too.
     func forgetTrackerSteps(of account: String) {
         defaults.removeObject(forKey: Self.key("wearAsked", account))
@@ -1300,6 +1328,9 @@ extension OnboardingCoordinator {
             } else if !devices.isLater(tracker.id) {
                 devices.markSetUp(tracker.id)
             }
+        }
+        if isFirstRun, !trackerSetupDone {
+            env.analytics.track(.onboardingStepResult(.trackerSetup, later ? .skipped : .continued))
         }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))

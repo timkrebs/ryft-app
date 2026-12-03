@@ -17,6 +17,7 @@ Store "What's New".
 
 ### Added
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
 - RYFT Age on Insights (behind `age.enabled`, adults only): an age in years next to the calendar age, its range and confidence, the years each habit is worth, up to three what-ifs, and the last 12 weeks.
 - Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
