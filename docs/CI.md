@@ -102,12 +102,32 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 - **Awake for the nightly.** The 00:30 UTC run waits until the Mac is awake.
 - **Its simulator.** `scripts/ci-simulator.sh` creates a device for every CI job, "RYFT CI <run
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
-  next ones (2026-10-30). `scripts/ci-simulator-cleanup.sh` (an `always()` step whenever the job builds) deletes it
-  and its parallel-testing clones (they live in `~/Library/Developer/XCTestDevices`, 277 had
-  piled up), and any device named like ours ("RYFT CI", "RYFT CI local", "RYFT CI <run>-<attempt>")
-  older than a day. The step has a 3-minute limit and can't fail the job. A local run (no
-  `GITHUB_RUN_ID`) reuses one "RYFT CI local" device, so parallel sessions don't delete each
-  other's booted simulator.
+  next ones (2026-10-30). The tests' shards add "RYFT CI <run>-<attempt> unit-<k>" and "… ui-<k>"
+  (Tests below). `scripts/ci-simulator-cleanup.sh` owns who may delete what, and never fails the job:
+  - `--lock`, from `ci-test.sh devices` before it creates a device: the run's lock, a directory
+    `~/Library/Caches/ryft-ci-simulator-locks/<run>-<attempt>` (machine-wide, so every runner on the Mac sees it)
+    holding the PID and start time of the job's `Runner.Worker`, the process that lives exactly as long as the job
+    (`ps -o lstart=` under `LC_ALL=C TZ=UTC0`, so runner services with other locales read it the same).
+    `ci-test.sh devices` records every device it creates (UDID and name) in `build/simulators.tsv` as it goes.
+  - `--before`, in the step "Earlier simulators" (5 minutes, can't fail the job): another run's "RYFT CI
+    <run>-<attempt>*" devices and their clones only when that run's lock is gone or stale (its worker PID dead, or
+    alive with another start time; a lock without an owner counts as live for 3 hours). A live job's devices stay,
+    whatever runner it is on. On 2026-12-02 a job died before its cleanup: run 46894197133 lost its test step on a
+    full disk (382 old clones had piled up in `~/Library/Developer/XCTestDevices`), and six booted devices stayed.
+  - at the end (`always()`, 5-minute limit): exactly the devices in `build/simulators.tsv` (UDID and name must
+    still match) and the clones XCTest made of them ("Clone <n> of <recorded name>"; the names carry the run id),
+    then the lock goes. Never another run's device. Booted ones are shut down in parallel, at most 6 at a time.
+  - `--before` also: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day.
+  - never a device whose name, or whose clone's source name, doesn't start with "RYFT CI". `make lint` runs every
+    rule against a fake `simctl` (`scripts/ci-lint-cases.sh`).
+
+  Each call logs every device it deletes and ends with one line: `deleted N; left: <ours> "RYFT CI*" of <all>
+  devices, <ours> "RYFT CI*" of <all> XCTestDevices clones; <n> GB free`. After a green job "left" is 0 of ours.
+  A local run (no `GITHUB_RUN_ID`) reuses one "RYFT CI local" device and takes no lock; its end-of-run cleanup
+  deletes what its own `build/simulators.tsv` lists, that reused device included.
+- **Disk (the Mac only).** `scripts/ci-test.sh devices` refuses to create devices below 30 GB free
+  (`CI_MIN_FREE_GB`), and the test step stops its own xcodebuilds below 5 GB (`CI_ABORT_FREE_GB`), prints its
+  numbers so far, and exits, so the steps after it (results, cleanup) still run. A full disk took the step's log with it; the runner writes its logs to the same volume.
 - **Load.** Builds on the Mac compete with whatever else it is doing. The test time limits
   (60 s per unit test, 3 minutes per UI test) were set for GitHub's runners.
 
@@ -165,7 +185,7 @@ image's Xcodes; the three measures save hosted minutes too.
   | Plan | Runs | Settings |
   | --- | --- | --- |
   | `Unit` | PRs, `main`, manual `plans=pr` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
-  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. The step has 25 minutes. Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
+  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. It shares a 40-minute step with `Unit` (Shards below). Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
   | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests` |
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
@@ -182,6 +202,53 @@ image's Xcodes; the three measures save hosted minutes too.
     images without the watchOS runtime. It is booted before the tests start. CI runs only this newest runtime; the iOS 18.6 gate
     (ADR 0021) is a manual run outside CI, with the explicit destination
     `platform=iOS Simulator,OS=18.6,name=iPhone 16 Pro`, because `scripts/ci-simulator.sh` always takes the newest runtime.
+  - **Shards (PRs and `main`, not `Full`).** One step, "Unit tests and UI smoke", runs `scripts/ci-test.sh run`: the
+    `Unit` plan's suites in `UNIT_SHARDS` processes and the `UISmoke` tests by class in `UI_WORKERS` processes, all at
+    once, each `test-without-building -xctestrun` on a pre-booted device of its own (`ci-test.sh devices`). One
+    process can't do it: Swift Testing suites don't spread over parallel-testing workers (Xcode 27.2, run
+    46747067691). `scripts/ci-shards.py` splits the unit suites by the weights in `scripts/ci-shard-weights.json`
+    (`make shard-weights TIMES="<test-times.json …>"` refreshes them). The last unit shard skips the others' suites
+    rather than listing its own, so a new suite still runs.
+    **A process is green only when every test assigned to it ran.** Before any test starts, `ci-test.sh` lists both
+    unsharded plans as xcodebuild selects them (`-enumerate-tests -test-enumeration-style flat`, both at once on two
+    devices, about 30-55 s; it launches the test runner, so each listing has a 300 s watchdog,
+    `CI_ENUMERATE_TIMEOUT`). A listing the watchdog stopped is red even if it exits 0. A failed listing is tried once
+    more only when its log says "Failed to install or launch the test runner"; a crash in discovery, a silent timeout
+    or anything else unclassified stays red. `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
+    `-skip-testing` arguments to that list: unless every enabled test lands in exactly one process, the step fails
+    there. After a process exits 0, `ci-shard-check.py verify` reads its bundle: it passes only when the bundle's test
+    cases, as "<test bundle>/<nodeIdentifier>", are exactly the tests the process was assigned, each once (a missing,
+    an unexpected or a duplicated test is red, whatever the counts); a missing or unreadable bundle, or one without
+    the fields the check reads, is red. A test case counts once whatever its result (a parameterised test's arguments
+    and a retried UI test's repetitions count under it, as it is one enumerated test); a skipped test counts, since
+    the skip is the test's own and the same on main. Checked on run
+    47035947610: its unit bundles held 2,491 + 3,344 test cases, its UI bundles 31 + 33, exactly the split of the
+    5,835 and 64 enumerated tests. That measurement is the evidence that the filter model matches xcodebuild; the
+    `make lint` cases (`scripts/ci-lint-cases.sh`) use a fake xcodebuild with its own copy of that model, so they
+    test the checks and the retry, not xcodebuild. The unit bundles are merged into `build/Unit.xcresult`
+    for the failure annotations and Test times. A process whose log says "Failed to install or launch the test
+    runner" may have run no test; it is started once more on the same device (run 47016968544: CoreSimulator couldn't create
+    the widget's placeholder while four devices installed the app at once) only when its log shows no test start and
+    its bundle is readable with no test case and no failure (`ci-shard-check.py unstarted`; a summary without
+    `totalTestCount`, `failedTests` or `testFailures` is unknown, not "nothing ran"). Anything else, a missing bundle
+    included, stays red. The first attempt's log stays as `build/logs/<process>-try1.log` and its bundle as
+    `build/retries/<process>-try1.xcresult`, outside the globs the later steps read, in the Results artifact. A
+    test failure is never retried there. The merged bundle is **not** used for coverage: `xcresulttool merge` loses covered lines
+    (run 47014194292: ProfileView.swift 253 lines where the shards alone had 317 and 312; 121,041 executable lines
+    for a binary with 120,490). `scripts/coverage-union.py` combines the shards' own `xccov` reports per
+    function instead (the report counts lines per function, and a file is the sum of its functions; xccov's line
+    archive counts each line once and doesn't match it). A function's union lies between its best shard and all
+    shards together; the gate uses the lower number and the log prints both. **Known limit:** where shards cover
+    different lines of one function, the lower number undercounts the true union, which can only turn the gate red,
+    never green. No cheap exact union is known: `xcresulttool merge` loses lines (above), and `xccov merge` takes
+    `.xccovreport`/`.xccovarchive` pairs, not result bundles; extracting those per shard hasn't been tried. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
+    2 unit + 2 UI on the Mac: with 3 + 3 and 3 + 2 the app's main thread stalled for 30 s and more (a hosted unit
+    test's layout, a UI test's "Unable to perform work on main"; runs 46981918210, 47011302482), and both tests pass
+    on main. Even 2 + 2 at once starved the hosted Profile tests once in three runs (1 layout sample in 54 s, run
+    47025737306), so on the Mac the UI shards start when both unit shards are done (`UI_START=after-unit`), the way
+    `Unit` runs alone on main. 3 + 3 at once on Avrea (not measured yet). The settings per pool are `UNIT_SHARDS`,
+    `UI_WORKERS`, `UI_MODE` and `UI_START` in `ios.yml` (`UI_MODE=clones` runs UI smoke as one process on
+    `UI_WORKERS` parallel-testing clones instead).
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
   - **Test times** (job summary, every run that builds, can't fail the job) shows wall time, test counts and reported
