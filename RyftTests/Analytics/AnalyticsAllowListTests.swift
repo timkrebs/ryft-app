@@ -134,7 +134,10 @@ struct AnalyticsAllowListTests {
             rig.analytics.track(event)
         }
         #expect(rig.refusals.isEmpty)
-        #expect(rig.sink.captures.count == AnalyticsEvent.everyCase.count)
+        // Every event the policy names: the check-in is named by no version (`namingPolicyVersions`), so it never goes.
+        let covered = AnalyticsEvent.everyCase.filter { Analytics.policyCovers($0.name, rig.policy.standing) }
+        #expect(!covered.contains { $0.name == "recovery_checkin" })
+        #expect(rig.sink.captures.map(\.name) == covered.map(\.name))
     }
 
     // MARK: A1: a denied key never reaches the sink, even on a listed event

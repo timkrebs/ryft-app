@@ -161,6 +161,8 @@ final class ScreenModels {
         }
         // Analytics' gate reads the newest config, pending or shown: a kill switch acts now, not on the next screen.
         env.flags.onNewest = { [weak env] in env?.analytics.reevaluate() }
+        // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
+        env.analytics.observeInputs()
         profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding,
                                    devices: devices, train: train, homeSync: homeSync)
         state.onForgetAccountState = { [profile] in profile.forgetExport() }

@@ -1,5 +1,43 @@
 # Status — 2026-12-02
 
+## 2026-12-02 · Analytics: the fence let no batch through
+
+**Done**
+- Cause, proved by a test that fails on `main`: posthog-ios 3.98.2 builds the batch URL with `URLComponents` and an
+  empty `queryItems` list, so it sends `https://eu.i.posthog.com/batch?`. `PostHogFence.blocks` wanted `query == nil`
+  and cancelled every batch, the lifecycle events included. Debug logging is off, so no log said so. Fix: an empty query
+  counts as none, and any query with something in it is still blocked. `PostHogFenceTests` builds the URL as the SDK
+  does. It also runs the real SDK end to end, with a recorder right behind the fence, so nothing reaches the network.
+- Ruled out: the `.required` read-back (the test passes against the real 3.98.2 config), `beforeSend` and the
+  catalogue (an existing test queues `screen_viewed` through the real SDK), the start trigger (`setOptIn` starts the
+  sink in the same launch), and the flush (the SDK's queue timer doesn't need swizzling).
+- The privacy-version gate is now per event (`AnalyticsCatalog.namingPolicyVersions`). The sync events and Quick log
+  are covered by 2026-11-28 and 2026-12-01. `recovery_checkin` by none: neither §7 names the check-in, so its set is
+  empty and it never leaves (it stays listed, since an unlisted event passes).
+- Codex review r1 (privacy), nothing queued outlives the rules it was captured under. posthog-ios 3.98.2 runs
+  `beforeSend` only at capture, uploads a stored batch as it is, and keeps a batch the fence cancelled for the next
+  flush, so the queue has to go:
+  - The first start of each build drops the SDK's stored queue before the fence opens (`PostHogSink.queueBuildKey`).
+  - The queue goes when eligibility shrinks: opt-out, sign-out, demo, a closed flag, and a policy or consent change
+    that stops naming an event already covered (`Analytics.reevaluate`, stop and start again with the same id). What
+    the queue may hold is kept in `defaults` (`analytics.queueCovers`), so a later launch under narrower rules, or with
+    the gate closed, drops a queue an earlier process left. `observeInputs()` re-runs the gate when sign-in, demo or
+    the consent standing change, not only at the next event; a withdrawal calls it directly.
+  - A withdrawal, unanswered (`withdrawalUnresolvedSince`) or answered (`withdrawnAt`), closes analytics for every
+    event, across relaunches.
+  - A per-build drop that can't delete a queue file starts nothing (fails closed) and tries again at the next start.
+  - Reviews (code-reviewer, security-privacy-reviewer, round 2 on the fix): the persisted coverage, the answered
+    withdrawal, the fail-closed drop, the observation test and the bounded test waits came from them. Accepted as
+    documented: a batch the SDK's timer already read into memory may pass if a restart reopens the fence within those
+    milliseconds, like a batch already on the wire.
+  - Sign-out and in-app deletion close the gate and drop the queue synchronously as they start
+    (`AuthService.onLeaveStart`, `isLeaving`), before the push deregistration is awaited, until they end.
+  - Real-SDK tests (`PostHogFenceTests`): a control shows a stored queue is sent at setup unless dropped; with the
+    drop, an older build's queue, an opt-out, an unresolved withdrawal, a narrowed standing and a stalled sign-out
+    send none of what was queued.
+
+**Open (user):** a device run to see events arrive in PostHog (the PR has the steps). Verified only in the simulator so far.
+
 ## 2026-12-02 · Metrics audit fixes A1: one rounding rule, and the numbers shown wrong (RFT-173)
 
 - Done: F-01/F-33 one rule (half away from zero, API.md:2981 / SCORING.md:551) in `App/Rounding.swift`, used by `Fmt`,

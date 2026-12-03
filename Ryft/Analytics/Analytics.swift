@@ -44,10 +44,12 @@ struct AnalyticsDestination: Hashable, Sendable, CustomStringConvertible, Custom
 /// Opt-in, anonymous product analytics (design.md "Product analytics, phase 1"): the one owner of the answer, the
 /// running destination and the owed reset. Events are sent only while three facts hold, read from the newest config
 /// (`FeatureFlagProvider.newest`): `analytics.enabled` is on, the config has a valid `analytics`, and the user opted
-/// in; never in demo mode. When any stops holding, the sink stops and drops its queue at once. An event while the
-/// gate is closed is dropped, never kept for later: that would be collecting before consent. The events a newer privacy
-/// version added (`AnalyticsCatalog.policyNamedEvents`) also need the consent and the policy in force to name them
-/// (`policyCovers`); otherwise they are dropped and the sink keeps running for the rest.
+/// in; never in demo mode, while a sign-out is under way, or while a withdrawal of consent is unresolved. When any stops
+/// holding, the sink stops and drops its queue at once. An event while the gate is closed is dropped, never kept for
+/// later: that would be collecting before consent. The events a newer privacy version added
+/// (`AnalyticsCatalog.policyNamedEvents`) also need the consent and the policy in force to name them (`policyCovers`);
+/// otherwise they are dropped and the sink keeps running for the rest, after dropping its queue if it may hold one of
+/// them (`reevaluate`).
 ///
 /// The answer is per install, in `defaults` (`analytics.optIn`: absent, "in" or "out"; `analytics.resetOwed`), never
 /// next to an account id. A sign-out (`accountLeft()`) forgets it, so whoever signs in next is asked.
@@ -62,25 +64,46 @@ final class Analytics {
     /// What the privacy-version gate reads (platform D322), besides the flag, the config and the opt-in.
     struct PolicyStanding: Equatable, Sendable {
         /// The version the account's current consent is to: the stored `GET /v1/me` → `consent.policy_version`; nil with
-        /// none, signed out, or after a withdrawal on this phone (`ConsentState.withdrawnAt`).
+        /// none, signed out, or after a withdrawal on this phone, answered or not (`consentWithdrawn`).
         var consented: String?
         /// The version in force as last heard: `GET /v1/config` → `privacy_policy_version` (`ConsentState
         /// .latestPolicyVersion`), so a server rollback to an older text stops the events at the next config fetch.
         var inForce: String?
+        /// Consent was withdrawn on this phone (`ConsentState.withdrawnAt`), or a withdrawal was sent with no answer yet
+        /// (`withdrawalUnresolvedSince`), which may have been recorded: consent counts as absent for every event, not
+        /// only the policy-named ones. The gate stays closed until a new agreement or RYFT's word ends it, across
+        /// relaunches (both are kept in `defaults`).
+        var consentWithdrawn = false
 
         static let unknown = PolicyStanding(consented: nil, inForce: nil)
     }
 
     nonisolated static let optInKey = "analytics.optIn"
     nonisolated static let resetOwedKey = "analytics.resetOwed"
+    /// The policy-named events covered at any point since the SDK's queue was last dropped (sorted names), kept across
+    /// launches; absent once it was dropped. `queueCovers`.
+    nonisolated static let queueCoversKey = "analytics.queueCovers"
 
     /// nil: not asked (or asked before the last sign-out).
     private(set) var optIn: OptIn?
     /// Bumped when what the prompt and the toggle read changed where observation can't see it (a pending config).
     private var inputsRevision = 0
     @ObservationIgnored private var lastInputs: Inputs?
-    /// What the sink was started with; nil while stopped.
+    /// What the sink was started with; nil while stopped, and while it refused to start.
     @ObservationIgnored private(set) var running: AnalyticsDestination?
+    /// What the SDK's queue on disk may hold: nil once it was dropped (or never started); else the policy-named events
+    /// the standing covered at any point since. In `defaults`, not in memory: the SDK keeps its queue across launches,
+    /// so a later process that starts under narrower rules, or doesn't start at all, must still know to drop it.
+    private var queueCovers: Set<String>? {
+        get { (defaults.array(forKey: Self.queueCoversKey) as? [String]).map(Set.init) }
+        set {
+            if let newValue {
+                defaults.set(newValue.sorted(), forKey: Self.queueCoversKey)
+            } else {
+                defaults.removeObject(forKey: Self.queueCoversKey)
+            }
+        }
+    }
     /// The next start forgets the anonymous id first (an opt-out or sign-out while not started in this process).
     @ObservationIgnored private(set) var resetOwed: Bool
 
@@ -90,7 +113,8 @@ final class Analytics {
     private let defaults: UserDefaults
     private let isDemo: @MainActor () -> Bool
     /// Closed while nobody is signed in: an owed wipe at launch (which forgets the last account's answer) runs while
-    /// signed out, so a stale answer never opens the gate before it.
+    /// signed out, so a stale answer never opens the gate before it. The live graph also answers false while a
+    /// sign-out is under way (`AuthService.isLeaving`).
     private let isSignedIn: @MainActor () -> Bool
     /// An event `AnalyticsCatalog` refused (a call-site bug, never the user's): Debug stops at it, Release drops the
     /// event and goes on. Tests count the calls.
@@ -123,19 +147,25 @@ final class Analytics {
     }
 
     /// The privacy-version gate (platform D322, the same exact match as the server's): an event in
-    /// `AnalyticsCatalog.policyNamedEvents` goes only while both the account's current consent and the policy in force
-    /// are versions that name it (`namingPolicyVersions`). An older consent, an older text in force, or either unknown
-    /// drops it. Every other event passes.
+    /// `AnalyticsCatalog.namingPolicyVersions` goes only while both the account's current consent and the policy in force
+    /// are versions that name that event. A version that doesn't name it (older or newer), or either unknown, drops it.
+    /// Every other event passes.
     nonisolated static func policyCovers(_ name: String, _ standing: PolicyStanding) -> Bool {
-        guard AnalyticsCatalog.policyNamedEvents.contains(name) else { return true }
-        let named = AnalyticsCatalog.namingPolicyVersions
+        guard let named = AnalyticsCatalog.namingPolicyVersions[name] else { return true }
         guard let consented = standing.consented, named.contains(consented),
               let inForce = standing.inForce, named.contains(inForce) else { return false }
         return true
     }
 
-    private var gate: AnalyticsDestination? {
-        guard isSignedIn() else { return nil }
+    /// The policy-named events `standing` covers.
+    nonisolated static func coveredEvents(_ standing: PolicyStanding) -> Set<String> {
+        AnalyticsCatalog.policyNamedEvents.filter { policyCovers($0, standing) }
+    }
+
+    /// Closed while nobody is signed in or a sign-out is under way (`isSignedIn`), and after a withdrawal of consent,
+    /// answered or not.
+    private func gate(_ standing: PolicyStanding) -> AnalyticsDestination? {
+        guard isSignedIn(), !standing.consentWithdrawn else { return nil }
         return Self.destination(flag: flags.newest(.analyticsEnabled), config: flags.newestAnalytics, optIn: optIn,
                                 demo: isDemo())
     }
@@ -162,20 +192,74 @@ final class Analytics {
     }
 
     /// The gate again: closed → stop (the queue goes); another destination → stop, then start with it; the same →
-    /// nothing. After every newest-config change (`FeatureFlagProvider.onNewest`) and at launch.
+    /// nothing, unless the standing stopped covering a policy-named event it covered since the queue was last dropped
+    /// (`queueCovers`): then the queue goes (stop, start again with the same id). The SDK runs `beforeSend` only at
+    /// capture and uploads a stored batch as it is (posthog-ios 3.98.2), so dropping the queue is the only way an event
+    /// the rules no longer allow never leaves. The same holds for a queue an earlier process left on disk: dropped before
+    /// a start under narrower rules, and dropped while the gate is closed even if nothing runs in this process (that
+    /// may drop a queue a later start could have sent, the safe side). After every newest-config change
+    /// (`FeatureFlagProvider.onNewest`), every change of what the gate reads (`observeInputs`), a sign-out's start
+    /// (`AuthService.onLeaveStart`), a withdrawal (`ConsentState`), at launch and before every event.
+    ///
+    /// Running only once the sink says it started: a start it refused (a purge that failed, a config that drifted)
+    /// leaves nothing running, so events are dropped, and the queue's coverage and the owed reset as they were, so the
+    /// next reevaluation tries again with the same care.
     func reevaluate() {
         noteInputs()
-        let next = gate
-        guard next != running else { return }
+        let standing = policy()
+        let next = gate(standing)
+        let covered = Self.coveredEvents(standing)
+        var held = queueCovers
+        if let running, next == running {
+            if let held, !held.isSubset(of: covered) {
+                sink.stop()
+                guard sink.start(running, newID: false) else {
+                    self.running = nil
+                    return
+                }
+            }
+            queueCovers = covered
+            return
+        }
         if running != nil {
             // The old project's queue goes; it never reaches the new one.
-            sink.stop()
-            running = nil
+            stopNow()
+            held = nil
         }
-        guard let next else { return }
-        sink.start(next, newID: resetOwed)
+        guard let next else {
+            if held != nil { stopNow() }
+            return
+        }
+        // A queue an earlier process left, captured under rules that named more: gone before the SDK reads it.
+        if let held, !held.isSubset(of: covered) { sink.stop() }
+        guard sink.start(next, newID: resetOwed) else { return }
         running = next
+        queueCovers = covered
         if resetOwed { setResetOwed(false) }
+    }
+
+    /// Runs `reevaluate()` whenever something the gate reads changes and can be observed (the sign-in and a sign-out
+    /// under way, demo data, the consent standing), not only at the next event: a closing gate drops the queue before
+    /// the SDK's next flush. By the live graph (`ScreenModels`); it renews itself, and a second call does nothing.
+    func observeInputs() {
+        guard !observing else { return }
+        observing = true
+        armObservation()
+    }
+
+    @ObservationIgnored private var observing = false
+
+    private func armObservation() {
+        withObservationTracking {
+            _ = isSignedIn()
+            _ = isDemo()
+            _ = policy()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.reevaluate()
+                self?.armObservation()
+            }
+        }
     }
 
     /// The onboarding step's two buttons ("Not now" is `false`) and Profile → Privacy's switch. Off: the queue goes now, and the
@@ -253,10 +337,12 @@ final class Analytics {
         inputsRevision += 1
     }
 
-    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process.
+    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process. A purge that
+    /// failed keeps `queueCovers`, so the next reevaluation with the gate closed tries it again.
     private func stopNow() {
-        sink.stop()
+        let purged = sink.stop()
         running = nil
+        if purged { queueCovers = nil }
     }
 
     /// An opt-out or a sign-out: stopped, and the stored id deleted now, not only at the next start (`resetOwed`

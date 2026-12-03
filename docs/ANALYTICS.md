@@ -60,7 +60,7 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 | `screen_viewed` | `screen`: the tabs (including `nutrition`), `quick_log`, `profile_sheet`, and 14 other screens (`AnalyticsScreen`) | a screen or sheet appears |
 | `quick_log_action` | `action`: log_meal, scan_barcode, start_workout, add_activity, journal, add_sleep | a row is chosen in the header's Quick log sheet (`add_sleep` also when it opens the morning check-in) |
 | `feature_used` | `feature`: train_session_started, activity_added, sleep_added, journal_saved, session_rpe_saved, sleep_schedule_saved, train_import_finished, data_exported, problem_reported, notifications_allowed, full_resync | the action succeeded (only a session's start: start plus finish would give a workout's duration) |
-| `recovery_checkin` | `action`: opened, saved, skipped | the morning check-in opens, a save succeeds or is queued, or you tap Skip |
+| `recovery_checkin` | `action`: opened, saved, skipped | tracked when the morning check-in opens, a save succeeds or is queued, or you tap Skip, but **never sent**: no privacy version names it (see the gate below) |
 | `error_shown` | `status`: a status bucket · `code`: the platform's error code token | an error card or inline failure shows (never its message or request id) |
 | `nutrition_search_completed` | `lookup`: name, barcode · `query_length`: 1_2, 3_5, 6_10, 11_20, 21+ · `results_count`: 0, 1, 2_5, 6_10, 11_20, 21+ · `has_results` · `latency_ms`: lt_250, 250_499, 500_999, 1000_1999, 2000_4999, 5000+ | a food search or barcode lookup returns its first page: once per search, not again when the page reappears, not for a failure or "Load more". Pages and barcode results hold at most 20, so `11_20` includes a full page |
 | `nutrition_food_opened` | `rank_position`: 1 … 10, 10+ · `is_canonical_staple` (the catalogue's generic food, not branded or private) · `has_default_portion` · `has_last_used_portion` | a search result opens the food's detail |
@@ -74,11 +74,21 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)
 and the policy in force (`GET /v1/config` → `privacy_policy_version`) are both in
 `AnalyticsCatalog.namingPolicyVersions`, an exact list like the server's. This is in addition to the flag, the config
-and the opt-in. An older consent, a withdrawal on this phone, an older text in force (a server rollback) or either
-version unknown drops them before the sink, and the rest keeps flowing. A later policy that still names them adds its
+and the opt-in. An older consent, an older text in force (a server rollback) or either version unknown drops them before
+the sink, and the rest keeps flowing. A withdrawal of consent on this phone, answered or still unanswered, closes the
+gate for every event. A later policy that still names them adds its
 version to the list in its app PR. A new event that a policy has not named yet goes into `policyNamedEvents`.
-`recovery_checkin` (#153) is gated the same way. Whether privacy 2026-11-28 §7 names the morning check-in is still open
-for legal (#252). If it doesn't, the version that does replaces 2026-11-28 for it.
+`recovery_checkin` (#153) is gated the same way, with an empty list: the published §7 of 2026-11-28 and of 2026-12-01
+lists onboarding, screens, the first sync, features, errors, food search, Quick log, the per-sync events and the
+lifecycle events, not the check-in (the proposed text below, which does, wasn't published that way). It stays listed,
+since an event missing from the list passes; the version that names it adds itself in its app PR.
+
+**Nothing queued outlives its rules.** posthog-ios 3.98.2 runs `beforeSend` only at capture and uploads a stored batch
+as it is, so the app drops the SDK's queue instead: at the first start of every build (`PostHogSink.queueBuildKey`,
+before the fence opens; a queue that can't be deleted starts nothing), when the gate closes (opt-out, sign-out from its
+start, demo data, the flag, a withdrawal of consent answered or not), and when the standing stops naming an event that
+was covered since the queue was last dropped (`Analytics.queueCovers`, kept across launches). A batch already on the
+wire can't be recalled.
 
 Checked against rule 3 on 2026-11-27: no existing event carries a health value, a name or free text. `sleep_added` and
 `health_access_requested` record that something was done, not what. Recovery events record interactions without answers, sleep times, scores or ratings.

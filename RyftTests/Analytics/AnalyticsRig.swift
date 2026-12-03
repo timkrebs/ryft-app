@@ -39,6 +39,16 @@ final class AnalyticsRig {
         UserDefaults(suiteName: "ryft.test.analytics.\(UUID().uuidString)") ?? .standard
     }
 
+    /// A signed-in `AuthService` whose sign-out and deletion touch nothing shared: defaults and settings of its own, a
+    /// wipe that only answers, a deletion the "platform" confirms.
+    static func signedInAuth() -> AuthService {
+        let defaults = freshDefaults()
+        return AuthService(client: MockAuthClient(session: .preview(id: UUID())), settings: Settings(defaults: defaults),
+                           defaults: defaults, wipeLocalData: { _ in true },
+                           deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                           postAppleAuthorization: { _ in })
+    }
+
     let sink: FakeAnalyticsSink
     let flags: FeatureFlagProvider
     let defaults: UserDefaults
