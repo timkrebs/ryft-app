@@ -59,7 +59,11 @@ final class AppEnvironment {
                                        return auth.isSignedIn && !auth.isLeaving
                                    },
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
-    /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
+    /// The stored `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included):
+    /// set by `AppState`, which owns the `Repository`. Nil (none known) until then. Observable through the Repository's
+    /// user revision, so a watch on it sees a new answer.
+    var confirmedConsent: @MainActor () -> Consent? = { nil }
+    /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState` from `confirmedConsent`. Nil (none
     /// known) until then, which drops the policy-named events.
     var consentedPolicyVersion: @MainActor () -> String? = { nil }
 

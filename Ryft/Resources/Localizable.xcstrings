@@ -10373,24 +10373,6 @@
         }
       }
     },
-    "coach.why.section.yesterday" : {
-      "comment" : "Coach Why sheet: the Yesterday section's title.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Yesterday"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gestern"
-          }
-        }
-      }
-    },
     "coach.why.status" : {
       "comment" : "Coach Why sheet: the first line while a status is set (it pauses the training range only).",
       "extractionState" : "extracted_with_value",

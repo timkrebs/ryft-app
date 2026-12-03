@@ -44,7 +44,8 @@ backoff is the pattern **not** to copy.
 | Memory only (RyftAge) | nothing on disk | a cold start offline or before the read shows no card, and the card jumps in on every launch. Offline-first fails |
 | **`CachedDocument` "coach.brief" via `env.accountDocuments`** | offline-first ("the network only revalidates"). The same path, store and wipe as `recovery.status`. Demo writes nothing (`accountDocuments` is nil in Demo) | derived health data on disk |
 
-**Choice: cache it.** Store `Cached { brief: CoachBrief; fetchedAt: Date; withdrawnAt: Date? }` per account.
+**Choice: cache it.** Store `Cached { account: String?; brief: CoachBrief; fetchedAt: Date; grant: Consent? }` per
+account.
 - **What is shown is derived, not stored.** It shows when `enabled && availability != .notLive && brief.day >=
   accountToday − 1`. It is dated (the "From yesterday · Sun 17 Jan" line, **not greyed**) when `brief.day <
   accountToday`. That covers both `stale: true` and an offline copy from yesterday. Older copies are hidden.
@@ -53,10 +54,19 @@ backoff is the pattern **not** to copy.
   grams, the status stance). It sits in the same SwiftData store with the same protection as `CachedDay` (the
   recovery and HRV values) and `recovery.status`, which are already on disk, so the class of data on the phone is
   not new. It goes in every `Persistence.wipe` (sign-out, account switch, deletion).
-- **Consent.** `withdrawnAt` is the `env.consent.withdrawnAt` that was in force at the read. A copy whose value
-  differs from the current one is not shown. That keeps a brief with a fuel pillar from before a withdrawal off the
-  screen. `ConsentState.withdrawalRecorded` is already taken by the check-in store, so this compare replaces a
-  second hook.
+- **Consent (review round 2, 1).** `grant` is the account's consent as RYFT confirmed it when the read was asked:
+  `env.confirmedConsent()`, the stored `GET /v1/me` → `consent` (`AppState` wires it from the `Repository`;
+  `consentedPolicyVersion` reads the same closure). This phone's `withdrawnAt` alone isn't enough: a withdrawal on
+  another device leaves it nil, and only `GET /v1/me` → `consent: null` says so.
+  - **Shown** (signed in) only while `sameGrant(cached.grant, confirmedConsent())` (both known, the same
+    `policy_version`, `granted_at` under a second apart: `ConsentState.sameGrant`), `withdrawnAt == nil` and no
+    withdrawal is on its way. No stored user shows nothing. Demo has no grant and skips the check (it writes nothing).
+  - **Kept:** `load()` captures the grant before the read and keeps the answer only when the task isn't cancelled, a
+    grant exists and it is still the account's.
+  - **Deleted:** a consent `ObservationWatch` on `confirmedConsent()` and `withdrawnAt` calls `consentWithdrawn()`
+    (the document and memory go, a read in flight is dropped) once the cached grant no longer stands; `restore()` and
+    the start of `load()` run the same check. An agreement again the same day is a new `granted_at`, so the old copy
+    never matches again. A copy from before `grant` existed decodes without one and is deleted.
 - **No brief value goes into analytics events, `os_log`, Sync details or Copy diagnostics.** Only the resource name,
   status and request ID go there (API.md "What the app does", the privacy note in §10).
 
@@ -93,11 +103,18 @@ model.lastUpdated, isOnline)`.
 | Midnight or a time-zone change | `accountToday` |
 | Coming back online | `isOnline` |
 
-Overlapping triggers join one flight (`ReadScheduler` coalescing). There is no extra timer.
+Every trigger passes `scoresUpdatedAt: model.lastUpdated`, and `load()` reads with
+`ReadMode.changed(since: max(scoresUpdatedAt, the account's midnight))` (review round 2, 3). A trigger joins a flight
+in flight only when that flight was asked at or after `since`; one asked before it (yesterday's brief out when the
+morning's scores land, or a read from before midnight) gets one shared follow-up read, so its answer is never the
+pre-update brief. There is no extra timer.
 
-**Strain so far** (the Train needle) is not in the brief. TodayView passes Today's own value: add `strainSoFar:
-Double?` to `TodayContent` from `tiles.source?.strain`. When the brief is **dated**, the needle gets `nil`: today's
-strain against yesterday's range would be a false comparison.
+**Strain so far** (the Train needle) is not in the brief. TodayView passes Today's own value with its day:
+`TodayContent.strainSoFar: CoachBriefModel.DayStrain?` (`day`, `value`) from `tiles.source`'s `day` and `strain`
+(review round 2, 2). The model draws the needle only when the brief isn't dated and `strainSoFar.day == brief.day`.
+A strain of another day (the tiles still on an earlier score, or already on a later one) goes to the mapper as
+`scoreIsOtherDay`: no needle, the range-only caption. A dated brief gets no strain at all: today's strain against
+yesterday's range would be a false comparison.
 
 ## 4. The Why sheet
 

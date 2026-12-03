@@ -158,8 +158,10 @@ final class AppState {
     init(env: AppEnvironment, repository: Repository? = nil) {
         self.env = env
         self.repository = repository ?? Repository(env: env)
-        // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
-        env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
+        // The account's consent as RYFT last answered it, from the stored user: analytics' privacy-version gate (platform
+        // D322) and the coach brief's binding to the grant it was read under read it from this one place.
+        env.confirmedConsent = { [weak repository = self.repository] in repository?.user()?.consent }
+        env.consentedPolicyVersion = { [weak env] in env?.confirmedConsent()?.policyVersion }
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
         let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
         tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))

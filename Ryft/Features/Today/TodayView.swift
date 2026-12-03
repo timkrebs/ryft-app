@@ -219,8 +219,9 @@ struct TodayView: View {
                     if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
                 }
                 .task(id: recoveryLoadKey) { await recovery.load() }
-                // The coach brief (`today.recommendation`): nothing is sent while the gate is off.
-                .task(id: coachBriefLoadKey) { await coachBrief.load() }
+                // The coach brief (`today.recommendation`): nothing is sent while the gate is off. A read out from before
+                // Today's data last changed doesn't answer this trigger: it gets a read of its own after it.
+                .task(id: coachBriefLoadKey) { await coachBrief.load(scoresUpdatedAt: model.lastUpdated) }
                 .coachWhySheet($whyOpening, model: coachBrief)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }

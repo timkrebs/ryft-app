@@ -42,7 +42,6 @@ struct CoachWhySheet: View {
 struct CoachWhyWords {
     let title: String
     let close: String
-    let yesterday: String
     let levers: String
     let target: String
     let happened: String
@@ -60,8 +59,6 @@ struct CoachWhyWords {
                        comment: "Coach Why sheet: the title.")
         close = String(localized: "coach.why.close", defaultValue: "Close", bundle: bundle, locale: locale,
                        comment: "Coach Why sheet: the close button's label.")
-        yesterday = String(localized: "coach.why.section.yesterday", defaultValue: "Yesterday", bundle: bundle, locale: locale,
-                           comment: "Coach Why sheet: the Yesterday section's title.")
         levers = String(localized: "coach.why.section.levers", defaultValue: "What could change this", bundle: bundle,
                         locale: locale, comment: "Coach Why sheet: the title over the levers (what the account can do).")
         target = String(localized: "coach.why.yesterday.target", defaultValue: "Target", bundle: bundle, locale: locale,
@@ -117,7 +114,8 @@ private struct CoachWhyBody: View {
                     .id(CoachWhySection(section.id))
             }
             if let yesterday = why.yesterday, !(yesterday.target + yesterday.happened + yesterday.changed).isEmpty {
-                CoachWhyGroup(title: words.yesterday, trailing: nil, identifier: "coach.why.section.yesterday") {
+                // "Yesterday", or the day before the brief's own day when that isn't yesterday (a stale brief's).
+                CoachWhyGroup(title: yesterday.title, trailing: nil, identifier: "coach.why.section.yesterday") {
                     VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
                         block(words.target, yesterday.target)
                         block(words.happened, yesterday.happened)
