@@ -1159,20 +1159,22 @@ actor SyncEngine {
     /// The body, gzipped when asked; a refusal of gzip (`400`, `415`) sends it again as
     /// plain JSON and keeps it plain for the rest of the run. `sent`: the bytes of the
     /// body that was accepted, as it went over the wire.
-    /// Declined Apple Health is asked right before each request, after the encoding and compression awaits.
+    /// Declined Apple Health is asked right before each request, after the encoding and compression awaits, and the
+    /// client asks it again right before every attempt it makes (its auth wait, a `429`/`503` retry's wait).
     private func send(_ body: Data, gzip: Bool) async throws -> (response: SyncResponse, sent: Int) {
+        let declined = declined
         guard gzip else {
             try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: body, contentEncoding: nil), body.count)
+            return (try await api.sync(encoded: body, contentEncoding: nil, declined: declined), body.count)
         }
         do {
             let zipped = try await Self.compress(body)
             try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: zipped, contentEncoding: "gzip"), zipped.count)
+            return (try await api.sync(encoded: zipped, contentEncoding: "gzip", declined: declined), zipped.count)
         } catch let error as APIError where error.status == 415 || error.status == 400 {
             gzipRefused = true
             try await Self.stopIfDeclined(declined)
-            return (try await api.sync(encoded: body, contentEncoding: nil), body.count)
+            return (try await api.sync(encoded: body, contentEncoding: nil, declined: declined), body.count)
         }
     }
 
