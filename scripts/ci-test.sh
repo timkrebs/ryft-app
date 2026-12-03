@@ -8,6 +8,9 @@ unit_shards=${UNIT_SHARDS:-1}
 ui_workers=${UI_WORKERS:-1}
 ui_mode=${UI_MODE:-clones}
 dry_run=${CI_TEST_DRY_RUN:-0}
+# Overridden only by `make lint` ("sh scripts/ci-test-fake-xcodebuild.sh", split into words where it's used) to test
+# the retry of a shard that couldn't start.
+xcodebuild=${CI_TEST_XCODEBUILD:-xcodebuild}
 
 fail() {
   printf '::error::ci-test: %s\n' "$*" >&2
@@ -223,7 +226,41 @@ launch() {
     "$@" > "$log" 2>&1 &
     pid=$!
   fi
-  processes="$processes $name:$pid:$offset"
+  launched="$name:$pid:$offset"
+  processes="$processes $launched"
+}
+
+# The Nth word of a list ("nth 2 a b c" → b), without touching the caller's positional parameters.
+nth() {
+  index=$1
+  shift
+  eval "printf '%s' \"\${$index}\""
+}
+
+# A process that couldn't even start its tests is started once more on the same device: run 47016968544's unit-2
+# stopped after 34 s with "Failed to install or launch the test runner" (CoreSimulator couldn't create the widget's
+# placeholder) while three other devices installed the app at the same moment. Test failures are never retried here.
+retryable() {
+  case " $retried " in *" $1 "*) return 1 ;; esac
+  grep -q "Failed to install or launch the test runner" "build/logs/$1.log" 2>/dev/null
+}
+
+relaunch() {
+  mv "build/logs/$1.log" "build/logs/$1-try1.log"
+  retried="$retried $1"
+  case "$1" in
+    unit-*)
+      k=${1#unit-}
+      if [ "$unit_shards" -eq 1 ]; then rm -rf build/Unit.xcresult; else rm -rf "build/Unit-$k.xcresult"; fi
+      launch_unit "$k" "$(nth "$k" $UNIT_DEVICES)" ;;
+    ui-*)
+      k=${1#ui-}
+      rm -rf "build/UISmoke-$k.xcresult"
+      launch_ui_shard "$k" "$(nth "$k" $UI_DEVICES)" ;;
+    ui)
+      rm -rf build/UISmoke.xcresult
+      launch_ui ;;
+  esac
 }
 
 launch_unit() {
@@ -231,7 +268,7 @@ launch_unit() {
   udid=$2
   bundle="build/Unit-$shard.xcresult"
   if [ "$unit_shards" -eq 1 ]; then bundle=build/Unit.xcresult; fi
-  set -- xcodebuild test-without-building -xctestrun "$unit_plan" -destination "platform=iOS Simulator,id=$udid" \
+  set -- $xcodebuild test-without-building -xctestrun "$unit_plan" -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "build/DD-unit-$shard" -collect-test-diagnostics never \
     -parallel-testing-worker-count 1 -resultBundlePath "$bundle"
   while IFS= read -r arg; do
@@ -241,7 +278,7 @@ launch_unit() {
 }
 
 launch_ui() {
-  set -- xcodebuild test-without-building -xctestrun "$ui_plan" -destination "platform=iOS Simulator,id=$UI_DEVICE" \
+  set -- $xcodebuild test-without-building -xctestrun "$ui_plan" -destination "platform=iOS Simulator,id=$UI_DEVICE" \
     -derivedDataPath build/DD-ui -collect-test-diagnostics never -resultBundlePath build/UISmoke.xcresult
   if [ "$ui_workers" -gt 1 ]; then
     set -- "$@" -parallel-testing-enabled YES -parallel-testing-worker-count "$ui_workers"
@@ -252,7 +289,7 @@ launch_ui() {
 launch_ui_shard() {
   shard=$1
   udid=$2
-  set -- xcodebuild test-without-building -xctestrun "$ui_plan" -destination "id=$udid" \
+  set -- $xcodebuild test-without-building -xctestrun "$ui_plan" -destination "id=$udid" \
     -derivedDataPath "build/DD-ui-$shard" -collect-test-diagnostics never \
     -parallel-testing-enabled NO -resultBundlePath "build/UISmoke-$shard.xcresult"
   while IFS= read -r arg; do
@@ -351,6 +388,7 @@ run_tests() {
     launch_ui
   fi
 
+  retried=
   unit_status=passed
   ui_status=passed
   min_free=101
@@ -376,11 +414,21 @@ run_tests() {
           pending=true
         else
           wall=$((now - offset))
-          if [ "$pid" -eq 0 ] || wait "$pid"; then
+          status=0
+          if [ "$pid" -ne 0 ]; then
+            wait "$pid" && status=0 || status=$?
+          fi
+          if [ "$status" -eq 0 ]; then
             result=passed
             printf 'ci-test: %s passed after %s\n' "$name" "$(elapsed "$wall")"
+          elif retryable "$name"; then
+            printf 'ci-test: %s could not install or launch the test runner after %s; starting it once more\n' \
+              "$name" "$(elapsed "$wall")"
+            relaunch "$name"
+            updated="$updated $launched"
+            pending=true
+            continue
           else
-            status=$?
             result=FAILED
             printf 'ci-test: %s FAILED (exit %s) after %s\n' "$name" "$status" "$(elapsed "$wall")"
             case "$name" in
@@ -402,6 +450,11 @@ run_tests() {
 
   for process in $processes; do
     parse_process "$process"
+    if [ -f "build/logs/$name-try1.log" ]; then
+      printf '::group::%s — first try, could not start (last 50 lines)\n' "$name"
+      tail -n 50 "build/logs/$name-try1.log"
+      printf '\n::endgroup::\n'
+    fi
     printf '::group::%s — %s, %s\n' "$name" "$result" "$(elapsed "$wall")"
     cat "build/logs/$name.log"
     printf '\n::endgroup::\n'

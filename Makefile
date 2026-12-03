@@ -93,6 +93,14 @@ lint: check-entitlements check-mark-svg
 		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
 		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
 		status=$$?; rm -rf "$$products"; exit $$status
+	sh -n scripts/ci-test-fake-xcodebuild.sh
+	fake=$$(mktemp -d) && touch "$$fake/Ryft_Unit_x.xctestrun" "$$fake/Ryft_UISmoke_x.xctestrun" && \
+		FAKE_XCODEBUILD_DIR="$$fake" CI_TEST_XCODEBUILD="sh scripts/ci-test-fake-xcodebuild.sh" CI_TEST_PRODUCTS="$$fake" \
+		UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= POOL=lint \
+		sh scripts/ci-test.sh run > "$$fake/out.txt"; status=$$?; \
+		if [ $$status -eq 0 ] && [ "$$(grep -c 'starting it once more' "$$fake/out.txt")" = 3 ] && \
+			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$fake/out.txt"; then status=0; else cat "$$fake/out.txt"; status=1; fi; \
+		rm -rf "$$fake"; exit $$status
 	python3 scripts/check-accent-use.py
 	python3 scripts/check-rounding.py
 	python3 scripts/trackers.py --self-test
