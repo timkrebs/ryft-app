@@ -3,6 +3,25 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Muscle map (open, 2026-12-03)
+
+From the Figma hand-over (`docs/work/2026-12-03-figma-handover/muscle-map/ui.md`). The map can be built on
+`DayDetail.muscles` as it is; MM1 is a question, MM2 to MM4 are optional and each has a fallback in the spec.
+
+- **MM1. Is `muscles` served?** API.md says both "served in D309" (under `DayDetail.muscles`) and "Muscle freshness is
+  not served yet" (under Fitness fields). Which is true on production, and from which date.
+- **MM2. Time until fresh.** The frames show "fresh in N h" per muscle and for all muscles. Wanted: an estimate per
+  entry (e.g. `fresh_at`, the time freshness reaches 80), or the statement that it will not be served. Fallback: the
+  app shows `last_trained_at` and `sets_7d` and no forecast.
+- **MM3. A longer window for how often a muscle was trained.** The frames scale a muscle's colour by sessions in 4
+  weeks. Fallback: `sets_7d`.
+- **MM4. A fourth state.** The frames have four states, the contract three (`fresh`, `recovering`, `fatigued`). The
+  spec proposes to stay with three; a fourth would have to be served, the app does not split a state by its own
+  thresholds.
+
+Not requested here, because each needs a platform design first: the photo food log (frames `n3` to `n11`), "Coach
+fragen" (`c1`), the weekly review (`i5`), an expected VO₂ max band (`f6`).
+
 ## RYFT Age presentation (open, 2026-12-01)
 
 - Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.

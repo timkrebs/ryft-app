@@ -1,5 +1,17 @@
 # Status — 2026-12-03
 
+## 2026-12-03 · Figma hand-over: frame index, tokens, first audit, muscle map spec
+
+- Done (docs only, no code): `docs/work/2026-12-03-figma-handover/` with the 61 frames and their node links, Figma's
+  variables and text styles against `Theme` and `Typography`, a first audit of each frame against the app, the muscle
+  map's spec with its figures as path data (`muscle-map/muscle-map.json`), and the brief for the implementing and the
+  reviewing agent. Four questions for the platform in `API_REQUESTS.md` → Muscle map.
+- Found: the prototype was drawn without the app's code. Eight topics where the frames move, not the app
+  (`audit.md` §1): first-run steps, the training load's two parts, the 18 muscles and three states of
+  `DayDetail.muscles`, the language, text contrast, hit targets, the tab bar's two forms, served figures only.
+- Open: the audit was made from the source at `8c6eebf`, not on a simulator; step 1 of the brief repeats it with
+  captures. Eight decisions for the owner in `muscle-map/ui.md` §7. The frames that have to change in Figma.
+
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 
 - Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers
