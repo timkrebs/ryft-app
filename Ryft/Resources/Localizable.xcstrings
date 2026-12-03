@@ -7352,24 +7352,6 @@
         }
       }
     },
-    "coach.deficit.availability" : {
-      "comment" : "Coach Why sheet, Fuel: the deficit is paused because fuel ran under the plan.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Your deficit is paused because your fuel has run under your plan."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Defizit ist pausiert, weil deine Energiezufuhr unter dem Plan lag."
-          }
-        }
-      }
-    },
     "coach.deficit.halved" : {
       "comment" : "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).",
       "extractionState" : "extracted_with_value",
@@ -7618,6 +7600,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "die Einheit oder Spanne von heute setzt den Kohlenhydratbedarf"
+          }
+        }
+      }
+    },
+    "coach.delta.rest" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan: less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan: weniger Kohlenhydrate am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.proteinSame" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan: less carbohydrate on a rest day, protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan: weniger Kohlenhydrate am Ruhetag, Protein unverändert."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's and less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as yesterday's plan, with less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im gestrigen Plan, mit weniger Kohlenhydraten am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy.proteinSame" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's, less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as yesterday's plan, with less carbohydrate on a rest day and protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im gestrigen Plan, mit weniger Kohlenhydraten am Ruhetag und unverändertem Protein."
           }
         }
       }
@@ -8461,19 +8515,19 @@
       }
     },
     "coach.line.paused" : {
-      "comment" : "Coach card line: the plan is paused while the account has a status set.",
+      "comment" : "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay).",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Rest up. Targets are off until you say so."
+            "value" : "Rest up. Your training range is paused until you change your status."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ruhe dich aus. Ziele sind pausiert, bis du sie wieder einschaltest."
+            "value" : "Ruhe dich aus. Dein Trainingsbereich ist pausiert, bis du deinen Status änderst."
           }
         }
       }
@@ -10140,7 +10194,7 @@
       }
     },
     "coach.train.rangeOnly" : {
-      "comment" : "Coach Train row caption: a stale brief's range, without today's strain.",
+      "comment" : "Coach Train row caption: the range alone, without today's strain (a stale brief, or a score from another day).",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -10338,19 +10392,19 @@
       }
     },
     "coach.why.status" : {
-      "comment" : "Coach Why sheet: the first line while a status is set.",
+      "comment" : "Coach Why sheet: the first line while a status is set (it pauses the training range only).",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your status is set, so today is paused."
+            "value" : "Your status is set, so today's training range is paused."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Status ist gesetzt, deshalb ist heute pausiert."
+            "value" : "Dein Status ist gesetzt, deshalb ist dein Trainingsbereich heute pausiert."
           }
         }
       }
@@ -10531,6 +10585,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ziel"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.title" : {
+      "comment" : "Coach Why sheet: the title of the block on yesterday's day (the day before today).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Yesterday"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern"
           }
         }
       }

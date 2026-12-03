@@ -290,9 +290,10 @@ struct CoachTrain: Codable, Equatable, Sendable {
 /// `CoachFuel.delta`: today's plan minus yesterday's plan as the server serves it now. Signed.
 struct CoachFuelDelta: Codable, Equatable, Sendable {
     let energyKcal: Int
-    let proteinG: Int
-    let carbG: Int
-    let fatG: Int
+    /// The macro deltas: `nil` when missing or `null` (unknown, never "unchanged"); a served `0` is unchanged.
+    let proteinG: Int?
+    let carbG: Int?
+    let fatG: Int?
     let reason: CoachFuelDeltaReason
 }
 
@@ -491,9 +492,9 @@ extension CoachFuelDelta {
             throw DecodingError.keyNotFound(CodingKeys.energyKcal, .init(codingPath: c.codingPath, debugDescription: "no kcal"))
         }
         energyKcal = kcal
-        proteinG = c.tolerantInt(.proteinG) ?? 0
-        carbG = c.tolerantInt(.carbG) ?? 0
-        fatG = c.tolerantInt(.fatG) ?? 0
+        proteinG = c.tolerantInt(.proteinG)
+        carbG = c.tolerantInt(.carbG)
+        fatG = c.tolerantInt(.fatG)
         reason = c.tolerant(CoachFuelDeltaReason.self, .reason) ?? .other
     }
 }

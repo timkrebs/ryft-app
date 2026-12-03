@@ -53,3 +53,24 @@ shows the cache again (low risk: the user's own data).
 ### Lead (PR 1)
 - German "weil %@" with main-clause fragments → "denn %@" (c27614c7); `coach.delta.reason.sessionClass` German to main-clause order.
 - Contract gaps CB1–CB6 filed in `docs/API_REQUESTS.md`.
+
+## Codex r1 (architect, both PRs against `main`), fix round 1 of 2
+
+### Verified (before fixing)
+
+Each test was written first and run on the head before the fix (#183 `a05ded32`, #184 `7077bf96`, iPhone 18 Pro simulator,
+iOS 27.2). "Fails" means a red test on that head. A fix goes in the PR that owns the code.
+
+| # | Finding | Holds? | Test (fails on the old head) | Fix | PR |
+|---|---|---|---|---|---|
+| 1 | [high] Cache and in-flight brief bound only to this phone's withdrawal marker | yes | `aRemoteWithdrawalHidesAndDeletesTheBrief`, `aBriefInFlightAcrossARemoteWithdrawalIsDropped` | see #184 | #184 |
+| 2 | Needle compares the phone's day score with the account's day brief | yes | #184: model test; #183: `aScoreFromAnotherDayShowsTheRangeOnly` (new mapper input) | #183: `scoreIsOtherDay` gives range only, no needle; #184: score's day travels with its strain | #183 + #184 |
+| 3 | A newer trigger joins the old flight and keeps the pre-update brief | yes | `aTriggerDuringAFlightGetsAFollowUp` | see #184 | #184 |
+| 4 | Stale Why sheet calls Jan 16 "Yesterday" | yes (code read; the sheet uses a fixed word) | `staleYesterdayTitleIsTheDate` (en_GB, de_DE), `freshYesterdayTitle` (new title field) | #183: `Yesterday.title` = the short date of brief day − 1 unless that day is yesterday; #184: sheet uses it | #183 + #184 |
+| 5 | `deficit_reason` `availability` claims under-plan intake | yes | `availabilityDeficitMakesNoIntakeClaim` (fails); `unknownDeficitReasonIsNeutral` (passes: lock-in) | `availability` falls to the neutral paused/halved sentence; `coach.deficit.availability` removed | #183 |
+| 6 | Paused line says all targets are off while fuel and sleep show | yes | `pausedFixtureSaysRangeOnlyAndKeepsFuelAndWindow` | `coach.line.paused`, `coach.why.status`: training range only (EN, DE) | #183 |
+| 7 | Rest-day delta ignores macro deltas; omitted protein decodes as 0 | yes | `deltaOmittedMacroDecodesNil`, `restDeltaNamesCarbAndProtein`, `restDeltaZeroEnergy`, `restDeltaPositiveFallsBack` (3 cases); `nonRestSessionClassDeltaStaysNeutral` (passes: lock-in) | `CoachFuelDelta` macros `Int?`; REST + `session_class` + carb < 0 → "less carbohydrate on a rest day", "protein unchanged" only for a served 0; an increase gets the plain line | #183 |
+
+Not in this round: the push strings for `MORNING_SCORE_BODY_BRIEF` and `COACH_GUARDRAIL` (waiting for #324's keys). The
+German stance words wait for the owner. Follow-up: a stale brief's "vs yesterday's plan" delta line has the same
+relative-day issue as finding 4.

@@ -19,10 +19,15 @@ struct CoachBriefPresentation: Sendable {
     let bundle: Bundle
     /// The times of day (`Clock`).
     let clock: Clock
+    /// Today's score read belongs to another day than today: the Train row shows the range only, with no needle and no
+    /// "not scored yet" (PR #184, finding 2).
+    let scoreIsOtherDay: Bool
 
-    init(_ brief: CoachBrief, strainSoFar: Double?, now: Date, calendar: Calendar = .current, locale: Locale = .current) {
+    init(_ brief: CoachBrief, strainSoFar: Double?, now: Date, calendar: Calendar = .current, locale: Locale = .current,
+         scoreIsOtherDay: Bool = false) {
         self.brief = brief
         self.strainSoFar = strainSoFar
+        self.scoreIsOtherDay = scoreIsOtherDay
         self.now = now
         self.calendar = calendar
         self.locale = locale
@@ -187,8 +192,9 @@ struct CoachBriefPresentation: Sendable {
     }
 
     private var pausedLine: String {
-        String(localized: "coach.line.paused", defaultValue: "Rest up. Targets are off until you say so.", bundle: bundle, locale: locale,
-               comment: "Coach card line under the stance word Paused: a status is set, so there are no targets until the account changes it.")
+        String(localized: "coach.line.paused", defaultValue: "Rest up. Your training range is paused until you change your status.",
+               bundle: bundle, locale: locale,
+               comment: "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay).")
     }
 
     private var calibratingLine: String {
@@ -231,10 +237,10 @@ struct CoachBriefPresentation: Sendable {
         let caption: String
         let spoken: [String]
         var needle: Double?
-        if brief.stale {
+        if brief.stale || scoreIsOtherDay {
             caption = String(localized: "coach.train.rangeOnly", defaultValue: "Suggested range", bundle: bundle, locale: locale,
-                             comment: "Coach Train row caption: a stale brief's range, without today's strain.")
-            if let day = dayDate {
+                             comment: "Coach Train row caption: the range alone, without today's strain (a stale brief, or a score from another day).")
+            if brief.stale, let day = dayDate {
                 let date = longDate(day)
                 spoken = [String(localized: "coach.train.a11y.rangeFrom", defaultValue: "Strain target \(lo) to \(hi) of 21, from \(date)",
                                  bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: a stale brief's range and its long date.")]
@@ -809,7 +815,8 @@ struct CoachBriefPresentation: Sendable {
 
     var dayDate: Date? { DayFormat.date(from: brief.day, calendar: calendar) }
 
-    private func isYesterday(_ day: Date) -> Bool {
+    /// Whether `day` is the day before `now` in the account calendar.
+    func isYesterday(_ day: Date) -> Bool {
         guard let yesterday = calendar.date(byAdding: .day, value: -1, to: now) else { return false }
         return calendar.isDate(day, inSameDayAs: yesterday)
     }
