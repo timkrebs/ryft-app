@@ -16,6 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
 - RYFT Age on Insights (behind `age.enabled`, adults only): an age in years next to the calendar age, its range and confidence, the years each habit is worth, up to three what-ifs, and the last 12 weeks.
 - Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
@@ -195,6 +196,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.
 - Workout volume before RYFT scores a session counts body weight and both sides of one-arm or one-leg exercises; when RYFT can't know it yet, it shows "–" instead of a wrong number, in History and the import preview too. Recent Sets' best counts only the sets you ticked off, the live estimated 1RM shows tenths of a kilo like History, a set's RPE can't be set below 1, and each set shows the day of its workout.

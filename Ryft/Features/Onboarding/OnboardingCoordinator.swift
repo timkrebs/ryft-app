@@ -178,6 +178,7 @@ final class OnboardingCoordinator {
     /// This account reached the tabs on this phone once (`reachedTabs()`); per account, so
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
+    private(set) var firstRunPlan: FirstRunPlan?
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
@@ -269,7 +270,7 @@ final class OnboardingCoordinator {
 
     /// RootView showed the tabs: from now on a gate is a sheet over them.
     func reachedTabs() {
-        guard !firstRunDone, let account = env.auth.accountID else { return }
+        guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         firstRunDone = true
         defaults.set(true, forKey: Self.key("firstRunDone", account))
         env.analytics.track(.onboardingStep(.done))
@@ -338,6 +339,21 @@ final class OnboardingCoordinator {
     var flowStep: Step? {
         guard phase == .ready, isFirstRun else { return nil }
         return missing.first { !deferred.contains($0) }
+    }
+
+    func progress(for step: FirstRunStep) -> FirstRunProgress? {
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        return firstRunPlan?.progress(at: step)
+    }
+
+    private func takeFirstRunPlan() {
+        let facts = facts
+        // Without /me, a cached or timed-out check cannot tell whether About you and Wear are due.
+        guard firstRunPlan == nil, isFirstRun, facts.userKnown else { return }
+        let plan = FirstRunPlan.make(facts, .init(analyticsStep: env.analytics.showsPrompt,
+                                                  healthIntro: HealthBootstrap.needsIntro(in: env),
+                                                  trackerSetup: trackerSetupDue))
+        firstRunPlan = bodySettings.needsBodyDetailsConsent ? plan.including(.consent) : plan
     }
 
     /// The usage analytics question, full screen, on the first run only (decision B, analytics-sdk plan.md): after the
@@ -494,8 +510,18 @@ final class OnboardingCoordinator {
         let unresolved = consent.withdrawalUnresolvedSince
         if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
+        let binding = AccountBinding(env)
+        // An earlier installation may already have answered Apple's prompt. Resolve it before counting the intro.
+        if HealthBootstrap.needsIntro(in: env) {
+            let access = await env.health.accessStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            if access == .asked, !env.settings.healthIntroDeclined {
+                env.settings.healthIntroDone = true
+            }
+        }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
+            takeFirstRunPlan()
             phase = .ready
             return nil
         }
@@ -503,7 +529,7 @@ final class OnboardingCoordinator {
         let since = changedSince ?? [unsettled?.at, unresolved].compactMap { $0 }.max()
         let answer = await fetchWithTimeout(changedSince: since, userInitiated: userInitiated)
         // Signed out or another account meanwhile: that answer isn't theirs.
-        guard env.auth.accountID == account else { return nil }
+        guard binding.isCurrent(in: env) else { return nil }
         // Written through inside its read (and the time zone's PATCH): the gates below decide from it in this step
         // (ADR 0008, 0018). The Repository's, not the answer: one asked for before this phone changed the user (a
         // withdrawal) was dropped there, and its consent mustn't clear a gate here either.
@@ -548,6 +574,7 @@ final class OnboardingCoordinator {
             consent.cleared(.inviteRequired)
         }
         lastCheck = env.clock.now()
+        takeFirstRunPlan()
         phase = .ready
         return answer.meFailure
     }
@@ -644,6 +671,7 @@ final class OnboardingCoordinator {
             resumeWaiting()
         }
         self.account = account
+        firstRunPlan = nil
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil
@@ -1232,6 +1260,7 @@ extension OnboardingCoordinator {
     /// Continue on "What do you wear?": the choice, saved for this account (Skip is `later(.wear)`).
     func answerWear(_ ids: [String]) {
         devices.set(ids)
+        if trackerSetupDue { firstRunPlan = firstRunPlan?.including(.trackerSetup) }
         finishWear()
     }
 
@@ -1249,8 +1278,11 @@ extension OnboardingCoordinator {
 
     /// After Apple Health access, once per account (design.md §8): the cards of the trackers to set up.
     var showsTrackerSetup: Bool {
-        phase == .ready && env.flags.isOn(.devicesSetup) && isFirstRun && !trackerSetupDone && !env.isDemo
-            && env.auth.isSignedIn && !setupTrackers.isEmpty
+        phase == .ready && isFirstRun && !env.isDemo && env.auth.isSignedIn && trackerSetupDue
+    }
+
+    private var trackerSetupDue: Bool {
+        env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
     }
 
     /// A deleted account's answers to "What do you wear?" and the setup screen leave this phone too.

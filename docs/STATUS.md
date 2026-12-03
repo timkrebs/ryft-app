@@ -1,4 +1,13 @@
-# Status — 2026-12-02
+# Status — 2026-12-03
+
+## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
+
+- Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers
+  and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
+  requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
+  first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
+- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
+- Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 

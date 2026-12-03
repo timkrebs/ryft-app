@@ -4,6 +4,7 @@ import SwiftUI
 /// choice for this account; Skip saves nothing and doesn't ask again. Profile → Devices & sync changes it later.
 struct TrackerPickerView: View {
     let model: OnboardingCoordinator
+    let progress: FirstRunProgress?
     @State private var picked: [String]
     @State private var showsDirectConnection = false
     @Environment(\.appEnvironment) private var env
@@ -12,8 +13,9 @@ struct TrackerPickerView: View {
     #endif
 
     /// `picked`: previews start with a choice.
-    init(model: OnboardingCoordinator, picked: [String] = []) {
+    init(model: OnboardingCoordinator, picked: [String] = [], progress: FirstRunProgress? = nil) {
         self.model = model
+        self.progress = progress
         _picked = State(initialValue: picked)
     }
 
@@ -21,7 +23,7 @@ struct TrackerPickerView: View {
         Group {
             if showsDirectConnection, let api = directAPI, let account = directAccount {
                 TrackerDirectConnectionStep(providers: directProviders, account: account, api: api, browser: browser,
-                                            showsLockup: model.isFirstRun, back: { showsDirectConnection = false }) {
+                                            showsLockup: model.isFirstRun, progress: progress, back: { showsDirectConnection = false }) {
                     showsDirectConnection = false
                     model.answerWear(picked)
                 }
@@ -62,7 +64,7 @@ struct TrackerPickerView: View {
     private var picker: some View {
         OnboardingScreen(title: Text("What do you wear?"),
                          lead: Text("Pick your watch, tracker or ring to see the available ways to sync."),
-                         showsLockup: model.isFirstRun) {
+                         showsLockup: model.isFirstRun, progress: progress) {
             TrackerPickerGrid(catalog: env.trackerCatalog, picked: $picked)
             Text("You can manage your trackers and connected accounts in Profile → Devices & sync.")
                 .font(.ryft(.caption))
@@ -92,6 +94,7 @@ struct TrackerPickerView: View {
 /// sync already runs.
 struct TrackerSetupStepView: View {
     let model: OnboardingCoordinator
+    let progress: FirstRunProgress?
     /// The open card in a list of several.
     @State private var open: String?
     /// Check sync was tapped: its model, made once on the tap; the result opens below the cards.
@@ -100,8 +103,10 @@ struct TrackerSetupStepView: View {
     private let checkOpen: Bool
     @Environment(\.appEnvironment) private var env
 
-    init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil) {
+    init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil,
+         progress: FirstRunProgress? = nil) {
         self.model = model
+        self.progress = progress
         self.checkOpen = checkOpen
     }
 
@@ -109,7 +114,7 @@ struct TrackerSetupStepView: View {
         let trackers = model.setupTrackers
         OnboardingScreen(title: trackers.count > 1 ? Text("Set up your trackers") : Text("Set up your tracker"),
                          lead: Text("A few minutes now saves a silent week of missing data."),
-                         showsLockup: true) {
+                         showsLockup: true, progress: progress) {
             VStack(spacing: OnboardingSpec.actionGap) {
                 ForEach(trackers) { tracker in
                     if trackers.count == 1 {
@@ -163,9 +168,9 @@ private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size
     model.devices.stage(picked)
     return Group {
         if setup {
-            TrackerSetupStepView(model: model, checkOpen: checkOpen)
+            TrackerSetupStepView(model: model, checkOpen: checkOpen, progress: FirstRunProgress(step: 7, count: 7))
         } else {
-            TrackerPickerView(model: model, picked: picked)
+            TrackerPickerView(model: model, picked: picked, progress: FirstRunProgress(step: 4, count: 6))
         }
     }
     .previewEnvironment(state)

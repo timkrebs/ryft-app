@@ -519,7 +519,7 @@ struct TodayView: View {
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
     private func cardsBelow(_ day: TodayContent) -> some View {
         VStack(spacing: TodayLayout.cardGap) {
-            if model.showsHealthHint { HealthAccessHint() }
+            if model.showsHealthHint { HealthAccessHint(offersConnection: true) }
             if model.showsPushPrompt {
                 PushPrePromptCard {
                     Task { await model.enablePush() }

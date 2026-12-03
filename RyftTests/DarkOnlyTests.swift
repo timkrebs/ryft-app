@@ -54,6 +54,8 @@ struct DarkOnlyTests {
         settings.sessionLayout = .list
         settings.lastSync = .now
         settings.healthIntroDone = true
+        settings.healthIntroDeclined = true
+        #expect(Settings(defaults: d).healthIntroDeclined)
         let device = settings.deviceId
         settings.clearPerUserState()
         #expect(settings.demoMode)
@@ -62,8 +64,10 @@ struct DarkOnlyTests {
         #expect(settings.deviceId == device)
         #expect(settings.lastSync == nil)
         #expect(settings.healthIntroDone == false)
+        #expect(settings.healthIntroDeclined == false)
         let reloaded = Settings(defaults: d)
         #expect(reloaded.demoMode && reloaded.jumpToNextExercise == false && reloaded.sessionLayout == .list)
+        #expect(!reloaded.healthIntroDeclined)
         #expect(reloaded.deviceId == device)
     }
 }

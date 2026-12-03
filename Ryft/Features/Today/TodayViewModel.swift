@@ -65,7 +65,11 @@ final class TodayViewModel {
     /// Says what the gauge shows, about the same day (ui.md §1.5).
     var sentence: String { content.sentence }
     var isOffline: Bool { !env.connectivity.isOnline }
-    var showsHealthHint: Bool { state.hasNoHealthData }
+    /// "No Health data yet", or, after "Not now" on Connect Apple Health, the way back (its "connect" variant).
+    var showsHealthHint: Bool {
+        if !env.isDemo, env.settings.healthIntroDeclined { return true }
+        return state.hasNoHealthData
+    }
 
     /// The gauge's number: the readiness of the day it shows (rows A and D), else nil.
     var readiness: Double? { content.readiness }
