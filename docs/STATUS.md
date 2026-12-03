@@ -1,5 +1,14 @@
 # Status — 2026-12-03
 
+## 2026-12-03 · RFT-195 the Release build signs in with Apple and Google
+
+- Done: `Config/Release.xcconfig.example` sets `RYFT_AUTH_ENTRY = social`, so CI's TestFlight archive offers Continue
+  with Apple and Continue with Google only. Create account, Log in and password recovery are not reachable. Debug and the
+  tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests per entry, and a `Welcome · social` preview.
+- Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
+- Open (owner): the reviewer's way in. The repo records Supabase email sign-in as off, so the quiet "Log in" link of the
+  2026-12-02 answer isn't built (`docs/TESTFLIGHT.md` → Review Notes). Hosted checks: `docs/AUTH_ROLLOUT.md`.
+
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 
 - Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers

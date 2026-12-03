@@ -2,6 +2,23 @@
 
 `RYFT_AUTH_ENTRY` is a build setting. Set it in the isolated candidate's Debug or Release xcconfig for validation.
 
+## Builds
+
+Since RFT-195 the Release configuration is `social`: CI's TestFlight archive copies
+`Config/Release.xcconfig.example` (`make config`), which sets it. Welcome offers Continue with Apple and Continue with
+Google; Create account, Log in and password recovery are not reachable. Debug, the simulator and all tests (the scheme's
+Test action is Debug) stay `legacy`. A local `Config/Release.xcconfig` copied before RFT-195 has no setting and archives
+`legacy`; copy the example again before a local archive.
+
+The owner decided on 2026-12-02 to go straight to `social`, without a `transition` build. Existing email accounts
+(testers, the smoke account, the demo account) were to sign in through a quiet email "Log in" link. The repo records
+Supabase email sign-in as off (`docs/work/2026-11-27-profile-groups/plan.md`), so the `social` build has no such link
+and the reviewer's way in is an open owner question (`docs/TESTFLIGHT.md` → Review Notes).
+
+**An email account that is still signed in** keeps its session through the update (Keychain). Before signing out or
+deleting the app, it adds a provider under **Profile → Account → Sign-in methods**: Apple in any build, Google in the
+`social` build. An email account that is signed out has no way in from a `social` build.
+
 | Setting | Welcome and account access |
 | --- | --- |
 | `legacy`, unset, or unrecognized | Existing Sign in with Apple and email access. Google stays hidden. |

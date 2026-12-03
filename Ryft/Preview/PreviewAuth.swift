@@ -190,13 +190,14 @@ extension Session {
 }
 
 extension AuthService {
-    /// Signed in with a fake session (or signed out, for onboarding previews).
-    static func preview(signedIn: Bool = true, provider: String = "apple") -> AuthService {
+    /// Signed in with a fake session (or signed out, for onboarding previews). `authEntry` defaults to the build's.
+    static func preview(signedIn: Bool = true, provider: String = "apple",
+                        authEntry: AuthEntry = SupabaseConfig.entry) -> AuthService {
         AuthService(client: MockAuthClient(session: signedIn ? .preview(provider: provider) : nil),
                     defaults: UserDefaults(suiteName: "ryft.preview.auth") ?? .standard,
                     wipeLocalData: { _ in true },
                     deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
-                    postAppleAuthorization: { _ in })
+                    postAppleAuthorization: { _ in }, authEntry: authEntry)
     }
 
     /// A sign-in held over an owed wipe (design.md §4, At sign-in), reached the way a launch reaches it: another

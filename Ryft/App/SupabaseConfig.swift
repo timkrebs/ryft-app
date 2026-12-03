@@ -51,6 +51,9 @@ struct SupabaseConfig: Equatable {
     }
 }
 
+/// The ways in Welcome shows, in order.
+enum WelcomeOption: Equatable { case apple, google, createAccount, logIn }
+
 enum AuthEntry: String {
     case legacy, transition, social
 
@@ -60,6 +63,13 @@ enum AuthEntry: String {
 
     var googleEnabled: Bool { self != .legacy }
     var emailEnabled: Bool { self != .social }
+
+    var welcomeOptions: [WelcomeOption] {
+        var options: [WelcomeOption] = [.apple]
+        if googleEnabled { options.append(.google) }
+        if emailEnabled { options.append(contentsOf: [.createAccount, .logIn]) }
+        return options
+    }
 }
 
 enum GoogleOAuth {

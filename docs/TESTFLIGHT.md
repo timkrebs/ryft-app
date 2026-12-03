@@ -92,7 +92,7 @@ so no question appears.
 | Feedback Email | the address you read (e.g. `support@ryftlab.de`) |
 | Marketing URL | `https://ryftlab.de` |
 | Privacy Policy URL | `https://ryftlab.de/privacy` |
-| Sign-in required | **yes**: user name `review@ryftlab.de`, password from Vault (`seed_demo.sh`). Enter it **only here**, never in the repo. Run `seed_demo.sh` before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force (it consents to the current version and sets birth year 1990). Run it again after a new policy version goes live. |
+| Sign-in required | **yes**: user name `review@ryftlab.de`, password from Vault (`seed_demo.sh`). Enter it **only here**, never in the repo. **Open (owner, RFT-195):** this is an email account, and builds from `Config/Release.xcconfig.example` (`social`) have no email sign-in, so the reviewer can't use it as it stands. See the note above Review Notes. Run `seed_demo.sh` before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force (it consents to the current version and sets birth year 1990). Run it again after a new policy version goes live. |
 | Review Notes | see below |
 | What to Test | from `docs/TESTFLIGHT_NOTES.md`, for the build |
 
@@ -107,6 +107,13 @@ so no question appears.
 
 ### Review Notes (en)
 
+**Open (owner, RFT-195), before the next external submission.** The Release build offers Continue with Apple and
+Continue with Google only (`docs/AUTH_ROLLOUT.md`). The owner's 2026-12-02 answer was a quiet email "Log in" link for the
+reviewer, but the repo records email sign-in as off in the hosted Supabase project, so the build has no such link. Pick
+one: (a) a demo account that signs in with Apple or Google, seeded like `review@ryftlab.de`, with its details in the
+Sign-in required field; or (b) email sign-in back on in Supabase plus the quiet link (a follow-up app PR). Then replace
+the bracketed paragraph below.
+
 > RYFT is a wellness app for people aged 16 and over. It reads heart rate, HRV, resting
 > heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and
 > workouts from Apple Health. It writes to Apple Health only if the user
@@ -116,18 +123,18 @@ so no question appears.
 > Full scores need a watch or ring that writes heart rate and sleep to Apple Health. With
 > an iPhone alone, the app shows steps and explains what is missing.
 >
-> **Demo account:** use the sign-in details above (email). The account already has 60
-> days of data, so Today, Sleep, Strain, Train and Insights all show scores. It has beta
-> access, consent to the current privacy policy and a birth year on file, so the invite
-> code, consent and About you steps do not appear for it. The app may ask "What do you
-> wear?" once; choose any device or tap Skip. Then allow Apple Health access (an empty
-> Health store is fine).
+> **Demo account:** [how the reviewer signs in: open, see above]. The account already has 60 days of data, so Today, Sleep, Strain, Train and Insights
+> all show scores. It has beta access, consent to the current privacy policy and a birth
+> year on file, so the invite code, consent and About you steps do not appear for it.
+> The app may ask "What do you wear?" once; choose any device or tap Skip. Then allow
+> Apple Health access (an empty Health store is fine).
 >
 > **New accounts** see: invite code → consent to health-data processing (it states the
 > minimum age of 16) → About you (birth year, 1920 to this year − 16; optional) → What do
 > you wear? (if shown) → Apple Health.
 >
-> Sign in with Apple and email/password both work.
+> Sign-in is Sign in with Apple or Continue with Google. There is no email sign-up or
+> password sign-in in this build.
 >
 > **Account deletion:** Profile → Delete account. It erases all data on the platform and
 > the sign-in, and revokes the Apple grant.

@@ -1,8 +1,10 @@
-// Release builds use the committed production values. Point the Release
-// configuration straight at Config/Production.xcconfig in Xcode (Project → Info →
-// Configurations) and this file isn't needed. Until then, copy it to
-// Config/Release.xcconfig (git-ignored):
+// Release needs this file for the auth entry, which Production.xcconfig lacks.
+// Copy it to Config/Release.xcconfig (git-ignored):
 //
 //   cp Config/Release.xcconfig.example Config/Release.xcconfig
 
 #include "Production.xcconfig"
+
+// Release and TestFlight offer Apple and Google sign-in only.
+// See docs/AUTH_ROLLOUT.md.
+RYFT_AUTH_ENTRY = social

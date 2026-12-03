@@ -170,6 +170,30 @@ struct AuthServiceTests {
         #expect(AuthEntry.social.googleEnabled && !AuthEntry.social.emailEnabled)
     }
 
+    @Test func welcomeOffersFollowTheAuthEntry() {
+        #expect(AuthEntry.legacy.welcomeOptions == [.apple, .createAccount, .logIn])
+        #expect(AuthEntry.transition.welcomeOptions == [.apple, .google, .createAccount, .logIn])
+        let socialOptions = AuthEntry.social.welcomeOptions
+        #expect(socialOptions == [.apple, .google])
+        #expect(!socialOptions.contains(.createAccount))
+        #expect(!socialOptions.contains(.logIn))
+    }
+
+    @Test func socialIgnoresEmailConfirmationAndRecoveryLinks() async {
+        let client = MockAuthClient()
+        let auth = make(client, authEntry: .social)
+        #expect(await auth.handle(URL(string: "ryft://auth/callback?code=xyz")!))
+        #expect(await auth.handle(URL(string: "https://ryftlab.de/auth/callback?code=1&type=recovery")!))
+        #expect(client.openedLinks.isEmpty)
+        #expect(!auth.isSignedIn)
+        #expect(!auth.needsNewPassword)
+    }
+
+    /// The test host is a Debug build, whose xcconfig doesn't set `RYFT_AUTH_ENTRY` (Release does: social).
+    @Test func debugBuildsStayLegacy() {
+        #expect(SupabaseConfig.entry == .legacy)
+    }
+
     @Test func googleOnlyExchangesTheActivePKCECallback() async {
         let client = MockAuthClient(signInSession: .preview(provider: "google"))
         let auth = make(client, authEntry: .social)
