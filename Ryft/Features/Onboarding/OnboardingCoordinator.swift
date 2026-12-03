@@ -937,6 +937,12 @@ final class OnboardingCoordinator {
             let account = self.env.auth.accountID
             let earlier = self.consent.withdrawalUnresolvedSince
             self.consent.withdrawalUnresolved(since: self.env.clock.now())
+            // Usage analytics counts the attempt as a withdrawal until its outcome is recorded on this phone, whatever a
+            // `GET /v1/me` stored meanwhile shows (it may end the hold above). Ended at each outcome below, once recorded,
+            // and on every other way out (a cancellation, another account) by the `defer`.
+            var requestOut = true
+            self.consent.withdrawalRequestStarted()
+            defer { if requestOut { self.consent.withdrawalRequestEnded() } }
             do {
                 try await self.failingFast(gatewayIsNoAnswer: true) { try await self.api.revokeConsent() }
             } catch is Unanswered {
@@ -949,6 +955,9 @@ final class OnboardingCoordinator {
                 // `isWithdrawing` ends, so the hold never lapses in between.
                 let cancelledAt = self.env.clock.now()
                 self.consent.withdrawalUnresolved(since: cancelledAt)
+                // Recorded: the hold above keeps analytics closed until RYFT is heard from after it.
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
                 // The consent sheet waits, and stays deferred however the re-read ends (code review round 3, 3).
                 self.deferred.insert(.consent)
                 // Asked for after the attempt ended: one asked earlier may be from before RYFT recorded the DELETE. Its
@@ -982,6 +991,8 @@ final class OnboardingCoordinator {
                 } else if let account {
                     self.consent.endUnresolvedWithdrawal(of: account)
                 }
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
                 throw error
             }
             // A's withdrawal answered after a sign-out: never recorded as B's.
@@ -990,6 +1001,11 @@ final class OnboardingCoordinator {
             // Withdrawn now, whatever the re-check below manages: sync stops at once. Kept outside the store too, so a
             // save the store refuses, or a launch that never checks, can't open the gate again (`ConsentState`).
             self.consent.withdrew(at: revokedAt)
+            // Recorded (a re-read that showed the consent gone ended the flight already, at the hold).
+            if requestOut {
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
+            }
             // Written through: every upload gate is closed from this step on, before the commit (ADR 0008, 0018), and a
             // `/v1/me` or `PATCH /v1/me` begun before now can't bring the consent back.
             self.state.repository.storeConsentWithdrawn(asOf: change)

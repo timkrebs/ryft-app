@@ -164,6 +164,15 @@ final class ConsentState {
     /// Bumped by every write: whoever reads the record reads again.
     private(set) var revision = 0
 
+    /// A withdrawal's `DELETE` is out and its outcome isn't recorded on this phone yet (`withdrawalRequestStarted`,
+    /// `withdrawalRequestEnded`): usage analytics counts it as withdrawn meanwhile (`AppEnvironment.analyticsPolicy`),
+    /// whatever a `GET /v1/me` stored during the flight shows (`heard` may end `withdrawalUnresolvedSince` then). In
+    /// memory only: a relaunch while it's out forgets it, and `withdrawalUnresolvedSince` holds the uploads alone.
+    /// Counted, not a flag: an earlier account's attempt that ends late (after a sign-out and another withdrawal) never
+    /// ends a later one's.
+    var withdrawalInFlight: Bool { withdrawalsInFlight > 0 }
+    private var withdrawalsInFlight = 0
+
     @ObservationIgnored private weak var env: AppEnvironment?
     /// The record as read for a binding (nil: none stored).
     @ObservationIgnored private var memo: (binding: AccountBinding, record: Record?)?
@@ -473,6 +482,8 @@ final class ConsentState {
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
         withdrawalRecorded?()
+        // Usage analytics closes and drops its queue now, not a runloop later through observation.
+        env.analytics.reevaluate()
     }
 
     private func endWithdrawal() {
@@ -491,6 +502,26 @@ final class ConsentState {
         env.defaults.set(since, forKey: Self.unresolvedWithdrawalKey(account))
         revision += 1
         withdrawalRecorded?()
+        // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
+        env.analytics.reevaluate()
+    }
+
+    /// A withdrawal's `DELETE` is about to leave (`OnboardingCoordinator.withdrawConsent`): analytics closes and drops
+    /// its queue now, and stays closed until `withdrawalRequestEnded`. Each call is ended exactly once by its attempt.
+    func withdrawalRequestStarted() {
+        withdrawalsInFlight += 1
+        revision += 1
+        env?.analytics.reevaluate()
+    }
+
+    /// That `DELETE`'s outcome is recorded on this phone (a withdrawal, a hold moved on, a refusal undone), or the
+    /// attempt ended without one: once no other attempt is out, analytics decides from the record again. Nothing
+    /// changes when none was in flight.
+    func withdrawalRequestEnded() {
+        guard withdrawalsInFlight > 0 else { return }
+        withdrawalsInFlight -= 1
+        revision += 1
+        env?.analytics.reevaluate()
     }
 
     /// The unresolved withdrawal of `account` ends. For the current account (nil): it heard RYFT (`heard`), or a new

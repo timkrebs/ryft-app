@@ -74,14 +74,14 @@ struct TrainNutritionAuditTests {
         #expect(E1RMChange.number(1_234.5, locale: german) == "1.234,5")
     }
 
-    // MARK: - Display rounding of a set's estimate (live column): nearest 0.5 kg
+    // MARK: - Display rounding of a set's estimate (live column): 0.1 kg, as API.md:3550 and history (RFT-173 F-11)
 
-    @Test("Half-kilo rounding: typical, edge 0, boundary .25 goes up")
+    @Test("Tenth-of-a-kilo rounding: typical, edge 0, boundary .05 goes up")
     func halfKiloRounding() {
-        #expect(E1RM.rounded(3500.0 / 30) == 116.5) // 116.67 → 116.5
+        #expect(E1RM.rounded(3500.0 / 30) == 116.7) // 116.67 → 116.7 (was 116.5 at 0.5 kg)
         #expect(E1RM.rounded(0) == 0)
-        #expect(E1RM.rounded(93.25) == 93.5) // 186.5 → 187, half away from zero
-        #expect(E1RM.rounded(93.2499) == 93)
+        #expect(E1RM.rounded(93.25) == 93.3) // a tie, half away from zero (was 93.5)
+        #expect(E1RM.rounded(93.2499) == 93.2) // (was 93)
     }
 
     // MARK: - Volume (SCORING.md: Σ reps × weight of the completed working sets) for `weight` exercises
@@ -90,23 +90,23 @@ struct TrainNutritionAuditTests {
     func volumeTypical() {
         let done = Date(timeIntervalSince1970: 1_800_000_000)
         let sets = (0..<3).map { SessionSet(setIndex: $0, reps: 5, weightKg: 100, completedAt: done) }
-        #expect(Volume.of(sets) == 1_500)
+        #expect(Volume.of(sets, exercise: MockTrain.bench) == 1_500) // RFT-173 F-02: the exercise's load type counts
     }
 
     @Test("Volume, edge: no sets 0; an unchecked set, a warm-up and a set without reps add nothing")
     func volumeEdge() {
         let done = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(Volume.of([]) == 0)
+        #expect(Volume.of([], exercise: MockTrain.bench) == 0)
         let sets = [SessionSet(setIndex: 0, reps: 5, weightKg: 100),
                     SessionSet(setIndex: 1, reps: 10, weightKg: 60, isWarmup: true, completedAt: done),
                     SessionSet(setIndex: 2, reps: nil, weightKg: 100, completedAt: done)]
-        #expect(Volume.of(sets) == 0)
+        #expect(Volume.of(sets, exercise: MockTrain.bench) == 0)
     }
 
     @Test("Volume, boundary: 1 rep at 0.5 kg is 0.5 kg")
     func volumeBoundary() {
         let done = Date(timeIntervalSince1970: 1_800_000_000)
-        #expect(Volume.of([SessionSet(setIndex: 0, reps: 1, weightKg: 0.5, completedAt: done)]) == 0.5)
+        #expect(Volume.of([SessionSet(setIndex: 0, reps: 1, weightKg: 0.5, completedAt: done)], exercise: MockTrain.bench) == 0.5)
     }
 
     @Test("Volume tile: whole kg below 10 t, tonnes to one decimal from 10 t, missing is the placeholder")

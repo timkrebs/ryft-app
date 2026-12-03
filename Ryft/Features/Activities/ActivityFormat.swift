@@ -22,7 +22,7 @@ enum ActivityFormat {
                      inKilometres: Bool = false) -> String? {
         guard let distanceM, distanceM > 0, movingSec > 0 else { return nil }
         let miles = usesMiles(locale) && !inKilometres
-        let seconds = (movingSec / (distanceM / (miles ? 1_609.344 : 1_000))).rounded()
+        let seconds = (movingSec / (distanceM / (miles ? 1_609.344 : 1_000))).rounded(Rounding.rule)
         guard seconds.isFinite, seconds < 3_600 else { return nil }
         let whole = Int(seconds)
         return "\(whole / 60):\(String(format: "%02d", whole % 60))\u{00A0}/\(miles ? "mi" : "km")"
@@ -37,7 +37,7 @@ enum ActivityFormat {
         let unit: UnitSpeed = miles ? .milesPerHour : .kilometersPerHour
         return Measurement(value: perHour, unit: unit)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                                    numberFormatStyle: .number.precision(.fractionLength(1))).locale(locale))
+                                    numberFormatStyle: .number.served(digits: 1)).locale(locale))
     }
 
     /// "84 m" or "276 ft"; nil without a value. `inMetres`: metres whatever the locale (the splits table).
@@ -46,7 +46,7 @@ enum ActivityFormat {
         let value = Measurement(value: meters, unit: UnitLength.meters)
             .converted(to: usesMiles(locale) && !inMetres ? .feet : .meters)
         return value.formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                                            numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
+                                            numberFormatStyle: .number.served(digits: 0)).locale(locale))
     }
 
     /// A split's label: its number, or the partial last split's distance in kilometres ("0.42 km": splits are per
@@ -55,7 +55,7 @@ enum ActivityFormat {
         guard split.distanceM < 999 else { return "\(split.index)" }
         return Measurement(value: split.distanceM / 1_000, unit: UnitLength.kilometers)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided,
-                                    numberFormatStyle: .number.precision(.fractionLength(2))).locale(locale))
+                                    numberFormatStyle: .number.served(digits: 2)).locale(locale))
     }
 
     // MARK: VoiceOver
@@ -67,7 +67,7 @@ enum ActivityFormat {
         }
         return Measurement(value: split.distanceM / 1_000, unit: UnitLength.kilometers)
             .formatted(.measurement(width: .wide, usage: .asProvided,
-                                    numberFormatStyle: .number.precision(.fractionLength(2))).locale(locale))
+                                    numberFormatStyle: .number.served(digits: 2)).locale(locale))
     }
 
     /// "5 minutes, 34 seconds per kilometre" (or mile); nil as `pace` is.
@@ -75,7 +75,7 @@ enum ActivityFormat {
                            inKilometres: Bool = false) -> String? {
         guard let distanceM, distanceM > 0, movingSec > 0 else { return nil }
         let miles = usesMiles(locale) && !inKilometres
-        let seconds = (movingSec / (distanceM / (miles ? 1_609.344 : 1_000))).rounded()
+        let seconds = (movingSec / (distanceM / (miles ? 1_609.344 : 1_000))).rounded(Rounding.rule)
         guard seconds.isFinite, seconds < 3_600 else { return nil }
         let time = Duration.seconds(Int(seconds)).formatted(.units(allowed: [.minutes, .seconds], width: .wide).locale(locale))
         return miles
@@ -92,7 +92,7 @@ enum ActivityFormat {
         let unit: UnitSpeed = miles ? .milesPerHour : .kilometersPerHour
         return Measurement(value: perHour, unit: unit)
             .formatted(.measurement(width: .wide, usage: .asProvided,
-                                    numberFormatStyle: .number.precision(.fractionLength(1))).locale(locale))
+                                    numberFormatStyle: .number.served(digits: 1)).locale(locale))
     }
 
     /// "plus 8 metres" (or feet); nil without a value. `inMetres` as for `elevation`.
@@ -101,7 +101,7 @@ enum ActivityFormat {
         let value = Measurement(value: meters, unit: UnitLength.meters)
             .converted(to: usesMiles(locale) && !inMetres ? .feet : .meters)
             .formatted(.measurement(width: .wide, usage: .asProvided,
-                                    numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
+                                    numberFormatStyle: .number.served(digits: 0)).locale(locale))
         return String(localized: "plus \(value)", comment: "VoiceOver: a split's climb, e.g. “plus 8 metres”.")
     }
 
@@ -122,6 +122,7 @@ enum ActivityFormat {
     static func input(fromMeters meters: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let meters, meters > 0 else { return "" }
         let value = Measurement(value: meters, unit: UnitLength.meters).converted(to: distanceUnit(locale)).value
-        return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale).grouping(.never))
+        // A field the user edits and saves, not a served number: its rounding stays as it was (RFT-173 review).
+        return value.formatted(.number.precision(.fractionLength(0...2)).locale(locale).grouping(.never)) // rounding: not a served value
     }
 }

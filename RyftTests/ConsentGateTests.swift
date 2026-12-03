@@ -858,6 +858,8 @@ struct ConsentSyncTests {
         let h = ConsentHarness(health: health)
         try await h.cachedUser()
         h.consent.isProtectedDataAvailable = { false }
+        // Forget what the harness read while unlocked (its `reachedTabs` runs analytics' gate, which reads the policy).
+        h.consent.reload()
         let sync = h.sync()
         #expect(try await sync.upload() == [])
         #expect(sync.pausedFor == .policyUnknown && h.api.count("config") == 0 && health.pageReads == 0)

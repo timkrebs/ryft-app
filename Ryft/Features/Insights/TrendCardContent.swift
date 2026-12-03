@@ -182,17 +182,17 @@ struct TrendCardContent: Identifiable, Equatable {
     // MARK: value text
 
     /// The number and its unit as the card sets them: "7:48" "h", "66" "ms", "82" "%", "9,412" none.
-    static func valueParts(_ metric: TrendMetric, _ v: Double) -> (number: String, unit: String?) {
+    static func valueParts(_ metric: TrendMetric, _ v: Double,
+                           locale: Locale = .autoupdatingCurrent) -> (number: String, unit: String?) {
         let spec = metric.spec
-        if metric.isDuration { return (Fmt.clock(minutes: Int(v.rounded())), "h") }
-        if spec.unit.isEmpty { return (spec.number(v), nil) }
-        return (spec.number(v), spec.unit)
+        if metric.isDuration { return (Fmt.clock(minutes: Int(v.rounded(Rounding.rule))), "h") }
+        return (spec.number(v, locale: locale), spec.unit.isEmpty ? nil : spec.unit)
     }
 
     /// "7:31 h", "66 ms", "78 %", "12.4"; a no-break space before the unit, so a note never ends a line on "Avg 68" with the
     /// "%" on the next (as `DeltaLabel` holds a number to its unit).
-    static func valueText(_ metric: TrendMetric, _ v: Double) -> String {
-        let parts = valueParts(metric, v)
+    static func valueText(_ metric: TrendMetric, _ v: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        let parts = valueParts(metric, v, locale: locale)
         return parts.unit.map { "\(parts.number)\u{00A0}\($0)" } ?? parts.number
     }
 

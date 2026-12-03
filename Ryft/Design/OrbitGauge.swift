@@ -476,15 +476,15 @@ struct OrbitGauge: View {
     }
 
     private static func bandText(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(0...1)))
+        v.formatted(.number.servedPrecision(.fractionLength(0...1)))
     }
 
     private static func percent(_ fraction: Double) -> String {
-        Int((fraction * 100).rounded()).formatted()
+        Int((fraction * 100).rounded(Rounding.rule)).formatted()
     }
 
     private static func strainText(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(1)))
+        v.formatted(.number.served(digits: 1))
     }
 }
 

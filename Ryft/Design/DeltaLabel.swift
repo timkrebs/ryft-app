@@ -90,13 +90,14 @@ struct DeltaLabel: View {
         d.isFlat || spec.deltaMagnitude(abs(d.value)) == spec.deltaMagnitude(0)
     }
 
-    static func text(_ d: MetricDelta, spec: MetricSpec) -> String {
+    static func text(_ d: MetricDelta, spec: MetricSpec, locale: Locale = .autoupdatingCurrent) -> String {
         if isFlat(d, spec: spec) { return String(localized: "Steady", comment: "A change under 2 %, before \"vs 7 d\".") }
         let up = d.value > 0
-        let size = spec.deltaMagnitude(abs(d.value)).replacingOccurrences(of: " ", with: noBreakSpace)
+        let magnitude = spec.deltaMagnitude(abs(d.value), locale: locale)
+        let size = magnitude.replacingOccurrences(of: " ", with: noBreakSpace)
         var s = (up ? "▲" : "▼") + noBreakSpace + (up ? "+" : "−") + size
         if spec.deltaShowsPercent, let p = d.percent {
-            s += " · \(up ? "+" : "−")\(Int(abs(p).rounded()))\(noBreakSpace)%"
+            s += " · \(up ? "+" : "−")\(Int(abs(p).rounded(Rounding.rule)))\(noBreakSpace)%"
         }
         return s
     }
@@ -125,7 +126,7 @@ struct DeltaLabel: View {
             let magnitude = spec.deltaMagnitude(abs(d.value))
             s = d.value > 0 ? String(localized: "Up \(magnitude)") : String(localized: "Down \(magnitude)")
             if spec.deltaShowsPercent, let p = d.percent {
-                s += ", " + String(localized: "\(Int(abs(p).rounded()))\u{00A0}percent")
+                s += ", " + String(localized: "\(Int(abs(p).rounded(Rounding.rule)))\u{00A0}percent")
             }
         }
         if let reference { s += " " + spokenReference(reference) }

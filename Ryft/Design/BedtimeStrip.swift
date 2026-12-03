@@ -100,17 +100,25 @@ struct BedtimeLayout: Equatable {
     let meanWake: Double?
     let domain: ClosedRange<Double>
     let ticks: [Double]
+    private let calendar: Calendar
 
     /// 20:00 → 10:00.
     static let defaultDomain: ClosedRange<Double> = 0...840
 
     init(_ bedtimes: [SleepBedtime], calendar: Calendar = .current) {
-        nights = bedtimes.map { b in
-            let wakeDay = calendar.startOfDay(for: b.wake)
-            let origin = wakeDay.addingTimeInterval(-4 * 3600)   // 20:00 the evening before
-            let label = (DayFormat.date(from: b.day) ?? b.wake).formatted(.dateTime.weekday(.abbreviated).day())
-            return Night(day: b.day, label: label, bed: b.bed.timeIntervalSince(origin) / 60,
-                         wake: b.wake.timeIntervalSince(origin) / 60)
+        self.calendar = calendar
+        let labelStyle = Date.FormatStyle(calendar: calendar, timeZone: calendar.timeZone).weekday(.abbreviated).day()
+        nights = bedtimes.map { night in
+            let wakeDay = calendar.startOfDay(for: night.wake)
+            let origin = DayFormat.shift(wakeDay, days: -1, calendar: calendar)
+            func minutes(_ date: Date) -> Double {
+                let day = calendar.startOfDay(for: date)
+                let offset = calendar.dateComponents([.day], from: origin, to: day).day ?? 0
+                let clock = calendar.dateComponents([.hour, .minute], from: date)
+                return Double(offset * 1_440 + (clock.hour ?? 0) * 60 + (clock.minute ?? 0) - 20 * 60)
+            }
+            let label = (DayFormat.date(from: night.day, calendar: calendar) ?? night.wake).formatted(labelStyle)
+            return Night(day: night.day, label: label, bed: minutes(night.bed), wake: minutes(night.wake))
         }
         func mean(_ xs: [Double]) -> Double? { xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count) }
         meanBed = mean(nights.map(\.bed))
@@ -142,10 +150,11 @@ struct BedtimeLayout: Equatable {
     /// "Mean bedtime 10:48 PM, mean wake time 6:41 AM" ("22:48", "06:41" on a 24-hour clock).
     var spoken: String { spoken(locale: .autoupdatingCurrent) }
 
-    func spoken(locale: Locale, calendar: Calendar = .current) -> String {
+    func spoken(locale: Locale, calendar: Calendar? = nil) -> String {
+        let calendar = calendar ?? self.calendar
         func time(_ m: Double?) -> String {
             guard let m else { return Fmt.placeholder }
-            let total = ((20 * 60 + Int(m.rounded())) % (24 * 60) + 24 * 60) % (24 * 60)
+            let total = ((20 * 60 + Int(m.rounded(Rounding.rule))) % (24 * 60) + 24 * 60) % (24 * 60)
             return Fmt.time(hour: total / 60, minute: total % 60, locale: locale, calendar: calendar)
         }
         return String(localized: "Mean bedtime \(time(meanBed)), mean wake time \(time(meanWake))")

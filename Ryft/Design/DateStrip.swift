@@ -16,7 +16,7 @@ struct DateStrip: View {
         var id: Date { date }
         var initial: String { date.formatted(.dateTime.weekday(.narrow)) }
         var name: String { date.formatted(.dateTime.weekday(.wide)) }
-        var shortValue: String { strain.map { String(Int($0.rounded())) } ?? Fmt.placeholder }
+        var shortValue: String { strain.map { String(Int($0.rounded(Rounding.rule))) } ?? Fmt.placeholder }
         /// "Strain 15", then "Today" and "not scored yet" when they apply; VoiceOver reads it after the weekday, and "selected"
         /// from the trait.
         var spokenValue: String {

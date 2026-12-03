@@ -92,7 +92,8 @@ struct EffortScale: View {
     private var rating: (number: String, word: String)? {
         if let value { return ("\(value)", word(value)) }
         guard let fraction else { return nil }
-        let number = fraction.formatted(.number.precision(.fractionLength(1)).locale(locale))
+        let number = fraction.formatted(.number.served(digits: 1).locale(locale))
+        // The description enters a new effort band at its whole-number threshold.
         return (number, word(Int(fraction)))
     }
 

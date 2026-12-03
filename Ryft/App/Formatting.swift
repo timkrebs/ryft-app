@@ -4,22 +4,35 @@ import Foundation
 
 /// `YYYY-MM-DD` day strings in the device's current time zone.
 enum DayFormat {
-    private static let formatter: DateFormatter = {
+    private static let formatter = formatter(timeZone: .autoupdatingCurrent)
+
+    private static func formatter(timeZone: TimeZone) -> DateFormatter {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .autoupdatingCurrent
+        f.timeZone = timeZone
         f.dateFormat = "yyyy-MM-dd"
         return f
-    }()
+    }
 
     static func string(from date: Date) -> String {
         formatter.string(from: date)
     }
 
+    static func string(from date: Date, calendar: Calendar) -> String {
+        formatter(timeZone: calendar.timeZone).string(from: date)
+    }
+
     /// Start of the given day (local), or nil for malformed input.
     static func date(from day: String) -> Date? {
         formatter.date(from: day)
+    }
+
+    /// Resolve a served Gregorian day on the caller's clock.
+    static func date(from day: String, calendar: Calendar) -> Date? {
+        let f = formatter(timeZone: calendar.timeZone)
+        guard let date = f.date(from: day), f.string(from: date) == day else { return nil }
+        return date
     }
 
     /// `count` consecutive day strings ending with (and including) `end`, oldest first.
@@ -47,7 +60,7 @@ enum Fmt {
     }
 
     static func duration(seconds: TimeInterval) -> String {
-        duration(minutes: Int((seconds / 60).rounded()))
+        duration(minutes: Int((seconds / 60).rounded(Rounding.rule)))
     }
 
     /// A duration as a clock, hours and two-digit minutes (Nocturne's numerals and totals, design.md §P4-4): 468 →
@@ -73,7 +86,7 @@ enum Fmt {
     /// Strain: one decimal ("12.4"; "12,4" in German). The default is the user's own locale; a view passes its environment's.
     static func strain(_ v: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let v else { return placeholder }
-        return v.formatted(.number.precision(.fractionLength(1)).locale(locale))
+        return v.formatted(.number.served(digits: 1).locale(locale))
     }
 
     static func percent(_ v: Int?) -> String {
@@ -82,17 +95,17 @@ enum Fmt {
     }
 
     static func percent(_ v: Double?) -> String {
-        percent(v.map { Int($0.rounded()) })
+        percent(v.map { Int($0.rounded(Rounding.rule)) })
     }
 
-    static func integer(_ v: Double?) -> String {
+    static func integer(_ v: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let v else { return placeholder }
-        return v.formatted(.number.precision(.fractionLength(0)))
+        return v.formatted(.number.served(digits: 0).locale(locale))
     }
 
-    static func decimal(_ v: Double?, digits: Int = 1) -> String {
+    static func decimal(_ v: Double?, digits: Int = 1, locale: Locale = .autoupdatingCurrent) -> String {
         guard let v else { return placeholder }
-        return v.formatted(.number.precision(.fractionLength(digits)))
+        return v.formatted(.number.served(digits: digits).locale(locale))
     }
 
     /// "23:17" in German, "11:17 PM" in US English: the locale's short time. The default is the
@@ -113,13 +126,13 @@ enum Fmt {
     static func distance(meters: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let meters, meters > 0 else { return placeholder }
         let m = Measurement(value: meters, unit: UnitLength.meters)
-        return m.formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(1)))
+        return m.formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.served(digits: 1))
             .locale(locale))
     }
 
     static func kcal(_ v: Double?) -> String {
         guard let v else { return placeholder }
-        return "\(Int(v.rounded())) kcal"
+        return "\(Int(v.rounded(Rounding.rule))) kcal"
     }
 
     /// "Fri, 17 Oct"-style day title; "Today" / "Yesterday" where it applies.

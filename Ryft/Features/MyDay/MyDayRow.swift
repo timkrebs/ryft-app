@@ -48,7 +48,7 @@ struct MyDayRow: View {
                                            spoken: spoken(item, locale: locale), showsValue: false)
         }
         let mark = ActivityStateMark.State(item)
-        let asleep = item.kind.isSleep && item.duration >= 60 ? Fmt.clock(minutes: Int((item.duration / 60).rounded())) : nil
+        let asleep = item.kind.isSleep && item.duration >= 60 ? Fmt.clock(minutes: Int((item.duration / 60).rounded(Rounding.rule))) : nil
         var content = ActivityListRow.Content(systemImage: item.symbol, title: item.title, meta: detail(item, locale: locale),
                                               value: asleep, spoken: spoken(item, locale: locale),
                                               showsValue: asleep != nil || mark != .none)
@@ -91,7 +91,7 @@ struct MyDayRow: View {
         if item.duration >= 60 { parts.append(spokenDuration(item.duration)) }
         if let m = item.distanceM, m > 0 {
             parts.append(Measurement(value: m, unit: UnitLength.meters)
-                .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.precision(.fractionLength(1)))
+                .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.served(digits: 1))
                     .locale(locale)))
         }
         if let word = ActivityStateMark.State(item).spoken { parts.append(word) }
@@ -106,7 +106,7 @@ struct MyDayRow: View {
         let f = DateComponentsFormatter()
         f.unitsStyle = .full
         f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
-        return f.string(from: (seconds / 60).rounded() * 60) ?? Fmt.duration(seconds: seconds)
+        return f.string(from: (seconds / 60).rounded(Rounding.rule) * 60) ?? Fmt.duration(seconds: seconds)
     }
 }
 

@@ -541,7 +541,7 @@ struct TodayContent {
             return String(localized: "No readiness yet, on a scale from 0 to 100",
                           comment: "VoiceOver value of Today's readiness ruler while there is no readiness (pending, calibrating, nothing scored).")
         }
-        let value = Int(readiness.rounded())
+        let value = Int(readiness.rounded(Rounding.rule))
         guard rulerZone != nil else {
             return String(localized: "\(value), on a scale from 0 to 100",
                           comment: "VoiceOver value of Today's readiness ruler when the number is not placed in a band (calibrating).")
@@ -555,7 +555,7 @@ struct TodayContent {
     enum Band: Equatable { case low, moderate, high }
 
     static func band(_ readiness: Double) -> Band {
-        switch Int(readiness.rounded()) {
+        switch Int(readiness.rounded(Rounding.rule)) {
         case 67...: return .high
         case 34...: return .moderate
         default: return .low

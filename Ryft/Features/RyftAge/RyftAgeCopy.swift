@@ -27,10 +27,10 @@ struct RyftAgeCopy {
         "RYFT Age compares your habits with what is typical, in years. It is for adults."
 
     func decimal(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(1)).locale(locale))
+        value.formatted(.number.served(digits: 1).locale(locale))
     }
 
-    func integer(_ value: Int) -> String { value.formatted(.number.locale(locale)) }
+    func integer(_ value: Int) -> String { value.formatted(IntegerFormatStyle<Int>.number.locale(locale)) }
 
     func years(_ value: Double, spoken: Bool = false) -> String {
         if value == 0 {
@@ -180,7 +180,7 @@ struct RyftAgeCopy {
     }
 
     func value(_ value: Double, for input: RyftAgeInput, expected: Double? = nil, spoken: Bool = false) -> String? {
-        let whole = value.formatted(.number.precision(.fractionLength(0)).locale(locale))
+        let whole = value.formatted(.number.served(digits: 0).locale(locale))
         let exact = decimal(value)
         switch input {
         case .restingHr:
@@ -213,7 +213,7 @@ struct RyftAgeCopy {
     }
 
     private func spokenNumber(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        value.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 
     /// Whole minutes, or nil when `minutes` isn't a duration a day can hold (NaN, infinite, negative, more than a week):
@@ -309,7 +309,7 @@ struct RyftAgeCopy {
     }
 
     func target(_ option: RyftAgeOption, spoken: Bool = false) -> String? {
-        let number = option.target.formatted(.number.precision(.fractionLength(0)).locale(locale))
+        let number = option.target.formatted(.number.served(digits: 0).locale(locale))
         switch option.input {
         case .steps: return String(localized: "\(number) steps a day", locale: locale)
         case .sleepDuration:

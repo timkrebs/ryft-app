@@ -75,10 +75,10 @@ extension PRKind {
         let key: String
         let argument: String
         switch self {
-        case .e1rm: key = "PR_BODY_E1RM"; argument = value.formatted(.number.precision(.fractionLength(0...1)))
-        case .maxWeight: key = "PR_BODY_MAX_WEIGHT"; argument = value.formatted(.number.precision(.fractionLength(0...1)))
-        case .maxReps: key = "PR_BODY_MAX_REPS"; argument = "\(Int(value.rounded()))"
-        case .maxVolume: key = "PR_BODY_MAX_VOLUME"; argument = value.formatted(.number.precision(.fractionLength(0)))
+        case .e1rm: key = "PR_BODY_E1RM"; argument = value.formatted(.number.servedPrecision(.fractionLength(0...1)))
+        case .maxWeight: key = "PR_BODY_MAX_WEIGHT"; argument = value.formatted(.number.servedPrecision(.fractionLength(0...1)))
+        case .maxReps: key = "PR_BODY_MAX_REPS"; argument = "\(Int(value.rounded(Rounding.rule)))"
+        case .maxVolume: key = "PR_BODY_MAX_VOLUME"; argument = value.formatted(.number.served(digits: 0))
         }
         return String(format: Bundle.main.localizedString(forKey: key, value: nil, table: nil), argument)
     }

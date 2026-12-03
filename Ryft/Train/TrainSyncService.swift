@@ -290,7 +290,6 @@ final class TrainSyncService {
         s.status = .completed
         s.endedAt = now
         s.updatedAt = now
-        s.volumeKg = s.liveVolumeKg
         if let bodyweightKg { s.bodyweightKg = bodyweightKg }
         s.pendingCompletion = true
         s.restEndsAt = nil

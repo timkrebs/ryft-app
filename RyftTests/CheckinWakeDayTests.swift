@@ -107,7 +107,7 @@ struct CheckinWakeDayTests {
 @Suite("#180 r1 T1: the check-in sheet is not measured")
 @MainActor
 struct CheckinSheetAnalyticsTests {
-    /// Opted in, under a policy that names `recovery_checkin`: opening the sheet still sends nothing.
+    /// Opted in, under a policy in force: opening the sheet still sends nothing.
     @Test func openingTheSheetRecordsNoEvent() async throws {
         let sink = FakeAnalyticsSink()
         let rig = WakeDayRig(now: try utc("2026-11-30T09:00:00Z"), account: nil, analyticsSink: sink)

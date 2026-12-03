@@ -79,7 +79,7 @@ private final class CallCounter: @unchecked Sendable {
 struct RecoveryCheckinStoreFixTests {
     // MARK: T1 — the check-in is not measured
 
-    /// Opted in, under a policy that names `recovery_checkin`: skip and every save outcome send nothing.
+    /// Opted in, under a policy in force: skip and every save outcome send nothing.
     @Test func skipAndEverySaveOutcomeRecordNoEvent() async throws {
         let rig = FixRig()
         let flags = try #require(rig.env.flags as? StaticFlags)
@@ -107,8 +107,11 @@ struct RecoveryCheckinStoreFixTests {
         #expect(try await rig.save(rig.answer(rating: 9), from: rig.store.origin(for: rig.store.today)) == .saved)
         #expect(rig.sink.captures.isEmpty)
 
-        // The spy records what reaches it: the same event, tracked directly, arrives.
+        // No privacy version names `recovery_checkin` (#179): tracked directly, it doesn't arrive either.
         rig.env.analytics.track(.recoveryCheckin(.saved))
+        #expect(rig.sink.captures.isEmpty)
+        // The spy records what reaches it: an event the policy names arrives.
+        rig.env.analytics.track(.quickLogAction(.addSleep))
         #expect(rig.sink.captures.count == 1)
     }
 

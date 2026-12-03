@@ -554,7 +554,8 @@ struct AnalyticsGateTests {
         #expect("\(String(describing: destination))".contains("<redacted>"))
     }
 
-    @Test func onlyTheOptInAndTheOwedResetAreStoredAndNeverTheKey() {
+    /// Besides the answer and the owed reset: what the SDK's queue may hold, as policy-named event names (never a value).
+    @Test func onlyTheOptInTheOwedResetAndTheQueuesRulesAreStoredAndNeverTheKey() {
         let rig = AnalyticsRig()
         rig.optIn()
         rig.analytics.track(.screenViewed(.today))
@@ -564,8 +565,12 @@ struct AnalyticsGateTests {
         rig.optIn()
 
         let stored = rig.defaults.dictionaryRepresentation()
-        #expect(Set(stored.keys.filter { $0.hasPrefix("analytics.") }).isSubset(of: ["analytics.optIn", "analytics.resetOwed"]))
-        #expect(Analytics.optInKey == "analytics.optIn" && Analytics.resetOwedKey == "analytics.resetOwed")
+        #expect(Set(stored.keys.filter { $0.hasPrefix("analytics.") })
+            .isSubset(of: ["analytics.optIn", "analytics.resetOwed", "analytics.queueCovers"]))
+        #expect(Analytics.optInKey == "analytics.optIn" && Analytics.resetOwedKey == "analytics.resetOwed"
+            && Analytics.queueCoversKey == "analytics.queueCovers")
+        let covers = stored[Analytics.queueCoversKey] as? [String] ?? []
+        #expect(Set(covers).isSubset(of: AnalyticsCatalog.policyNamedEvents))
         #expect(stored[Analytics.optInKey] as? String == "in")
         for (key, value) in stored where key.hasPrefix("analytics.") {
             #expect(!"\(value)".contains("phc_"), "\(key)")
