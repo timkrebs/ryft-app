@@ -110,6 +110,7 @@ struct TrackerSetupStepView: View {
     private let previewSyncRuns: Bool?
     /// Open from the start (previews, and a `-RyftSyncCheck` run's screenshots).
     private let checkOpen: Bool
+    @Environment(\.appEnvironment) private var env
 
     init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil,
          progress: FirstRunProgress? = nil, previewSyncRuns: Bool? = nil) {

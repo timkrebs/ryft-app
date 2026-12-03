@@ -42,3 +42,11 @@ PR 1 = `feat/first-run-beta` (gaps 1, 2, 3, 8). PR 2 = `feat/first-run-beta-2` (
 | U5 | – | 2 | The lock-screen mock's own text (`String(localized:)`) stayed English in the hosted German render | device check in German |
 
 Shots (local, not committed, 76 MB): `build/rft192-shots/` in the worktree.
+
+## Codex adversarial review r1 (2026-12-03)
+| # | Severity | PR | Finding | Status |
+|---|---|---|---|---|
+| X1 | high | 1 | An in-flight sync could read and upload after Not now on Apple Health | fixed: the decline is rechecked after the policy read, before every HealthKit read and right before every send; unsent anchors stay (`DeclinedMidRunSyncTests`) |
+| X2 | medium | 1 | Check sync in Garmin setup offered Allow access after Not now | fixed: while declined it reads and asks nothing and points to Today (`garminSetupAfterNotNowNeverReopensAppleHealth`). Profile's Check sync keeps its explicit Allow access |
+| X3 | medium | 1+2 | The step count used a snapshot while routing read live flags | fixed: `OnboardingCoordinator.isDue` decides both; shown steps keep their slot; ui.md §1.4 updated (FirstRunPlanTests, NotificationPrimerTests) |
+| X4 | medium | 2 | Health intro answers recorded first-run results for returning accounts | fixed: both actions go through `healthIntroAnswered`, which has the first-run guard (`theHealthIntroRecordsAResultOnlyOnTheFirstRun`) |

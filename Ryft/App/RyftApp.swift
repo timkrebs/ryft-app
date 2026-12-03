@@ -593,7 +593,8 @@ struct RootView: View {
                     AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics))
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where needsHealthIntro:
-                    HealthPermissionView(progress: onboarding.progress(for: .health))
+                    HealthPermissionView(progress: onboarding.progress(for: .health),
+                                         answered: { onboarding.healthIntroAnswered($0) })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where onboarding.showsNotificationsStep:
                     NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications))

@@ -106,6 +106,12 @@ final class Analytics {
     }
     /// The next start forgets the anonymous id first (an opt-out or sign-out while not started in this process).
     @ObservationIgnored private(set) var resetOwed: Bool
+    /// Tests only: every event a call site asked for, before the catalogue and the gates, so a suite can tell "tracked"
+    /// from "delivered" (an event no published policy names is tracked and never delivered). Nil in the app; not in a
+    /// release build, so nothing can watch events before the opt-in there.
+    #if DEBUG
+    @ObservationIgnored var onTrack: (@MainActor (AnalyticsEvent) -> Void)?
+    #endif
 
     /// Private: this owner is the only door, so nothing skips the gate or the token types.
     private let sink: AnalyticsSink
@@ -175,6 +181,9 @@ final class Analytics {
     /// One event, if the catalogue lists it and the gate is open now (it is asked again first, so an event never rides
     /// on a stale answer).
     func track(_ event: AnalyticsEvent) {
+        #if DEBUG
+        onTrack?(event)
+        #endif
         deliver(event.name, properties: event.properties)
     }
 

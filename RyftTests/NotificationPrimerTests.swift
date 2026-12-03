@@ -92,6 +92,98 @@ struct NotificationPrimerTests {
         }
     }
 
+    // MARK: the step's slot when `push.enabled` changes mid-run (Codex r1, finding 3)
+
+    /// A first run with consent, About you, Wear and Apple Health due, iOS never asked about notifications, `push.enabled`
+    /// as given. The flags are the environment's own, so a test can turn one as the flags' refresh would.
+    private func firstRun(push enabled: Bool, user known: Bool = true)
+        async throws -> (OnboardingCoordinator, AppEnvironment, StaticFlags, MockNotifier) {
+        let notifier = MockNotifier()
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let env = AppEnvironment.test(health: health, notifier: notifier,
+                                      flags: [.pushEnabled: enabled, .devicesSetup: true], online: false)
+        let flags = try #require(env.flags as? StaticFlags)
+        let state = AppState(env: env)
+        if known {
+            var user = MockData.user
+            user.birthYear = nil
+            user.consent = nil
+            state.user = user
+        }
+        let apiStatus = APIStatus()
+        let push = PushRegistrar(env: env, apiStatus: apiStatus)
+        let onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, push: push) {}
+        await onboarding.check()
+        return (onboarding, env, flags, notifier)
+    }
+
+    /// Consent and About you put off, Garmin picked: the run up to Apple Health, as RootView shows it.
+    private func walkToHealth(_ model: OnboardingCoordinator) {
+        model.firstRunScreenShown(model.firstRunScreen)
+        model.later(.consent)
+        model.firstRunScreenShown(model.firstRunScreen)
+        model.later(.aboutYou)
+        model.firstRunScreenShown(model.firstRunScreen)
+        model.answerWear(["garmin"])
+    }
+
+    @Test func aPrimerDueLateGetsItsNumberInScreenOrder() async throws {
+        let (model, env, flags, _) = try await firstRun(push: false)
+        walkToHealth(model)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .trackerSetup])
+
+        // `push.enabled` turns on after /me: the primer is counted between Apple Health and tracker setup.
+        flags.overrides[.pushEnabled] = true
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .notifications, .trackerSetup])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 6))
+        model.firstRunScreenShown(model.firstRunScreen)
+        HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
+        #expect(model.firstRunScreen == .notifications && model.showsNotificationsStep)
+        #expect(model.progress(for: .notifications) == FirstRunProgress(step: 5, count: 6))
+        #expect(model.progress(for: .trackerSetup) == FirstRunProgress(step: 6, count: 6))
+    }
+
+    @Test func aPrimerNoLongerDueBeforeItsScreenLeavesTheCount() async throws {
+        let (model, _, flags, _) = try await firstRun(push: true)
+        walkToHealth(model)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .notifications, .trackerSetup])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 6))
+
+        flags.overrides[.pushEnabled] = false
+        #expect(!model.showsNotificationsStep)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .trackerSetup])
+        #expect(model.progress(for: .trackerSetup) == FirstRunProgress(step: 5, count: 5))
+    }
+
+    @Test func aPrimerAlreadyShownKeepsItsSlot() async throws {
+        let (model, env, flags, _) = try await firstRun(push: true)
+        walkToHealth(model)
+        model.firstRunScreenShown(model.firstRunScreen)
+        HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
+        #expect(model.firstRunScreen == .notifications)
+        model.firstRunScreenShown(model.firstRunScreen) // RootView's onChange
+        #expect(model.progress(for: .notifications) == FirstRunProgress(step: 5, count: 6))
+
+        // Off while the primer is on screen: the route moves on, the primer keeps the number it showed.
+        flags.overrides[.pushEnabled] = false
+        #expect(model.firstRunScreen == .trackerSetup)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .notifications, .trackerSetup])
+        #expect(model.progress(for: .trackerSetup) == FirstRunProgress(step: 6, count: 6))
+    }
+
+    /// iOS's notification status is read once for the run, before the count needs it, not on every check: also while
+    /// no /me is known yet (the count waits for it).
+    @Test(arguments: [true, false])
+    func theFirstRunReadsTheNotificationStatusOnce(userKnown: Bool) async throws {
+        let (model, _, _, notifier) = try await firstRun(push: true, user: userKnown)
+        #expect(notifier.statusReads == 1)
+        await model.check(force: true)
+        await model.check(force: true)
+        #expect(notifier.statusReads == 1, "not on every check")
+        #expect(model.isDue(.notifications), "read before the count needs it")
+    }
+
     @Test func theMorningExampleContainsNoNumbers() {
         let hasDigit = { (text: String) in text.contains { $0.isNumber } }
         #expect(!hasDigit(NotificationPrimerExample.title))

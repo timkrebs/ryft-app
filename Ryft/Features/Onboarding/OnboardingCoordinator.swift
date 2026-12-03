@@ -182,6 +182,8 @@ final class OnboardingCoordinator {
     /// memory: a relaunch counts again from what is still due.
     private(set) var firstRunShown: [FirstRunStep] = []
     private let push: PushRegistrar?
+    /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
+    @ObservationIgnored private var pushStatusRead = false
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
@@ -503,6 +505,14 @@ final class OnboardingCoordinator {
         if answersNow { trackFirstRunResult(.aboutYou, result) }
     }
 
+    /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
+    /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
+    /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
+    func healthIntroAnswered(_ result: OnboardingStepResult) {
+        firstRunScreenShown(.health)
+        trackFirstRunResult(.health, result)
+    }
+
     /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
     /// invite) isn't part of the new-account funnel (review round 1).
     private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
@@ -570,9 +580,13 @@ final class OnboardingCoordinator {
                 env.settings.healthIntroDone = true
             }
         }
-        if isFirstRun, firstRunPlan == nil {
-            await push?.readAuthorizationStatus()
+        // iOS's notification status, once per account's first run and before the run is ready: the notification step's
+        // `isDue` needs it, the count with it. Not on every check (`firstRunPlan` is computed now, so "no plan yet" would
+        // read again whenever /me isn't known).
+        if isFirstRun, !pushStatusRead, let push {
+            await push.readAuthorizationStatus()
             guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            pushStatusRead = true
         }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
@@ -725,6 +739,7 @@ final class OnboardingCoordinator {
         }
         self.account = account
         firstRunShown = []
+        pushStatusRead = false
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil

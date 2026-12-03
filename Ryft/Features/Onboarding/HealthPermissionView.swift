@@ -12,9 +12,13 @@ struct HealthPermissionView: View {
     /// Previews and tests: the busy state, which the model only enters while the system sheet is up.
     var showsBusy = false
     var progress: FirstRunProgress?
+    /// Continue or Not now, for the coordinator (`OnboardingCoordinator.healthIntroAnswered`: the first run's result and
+    /// slot). RootView passes it; previews and screenshots answer nobody.
+    var answered: @MainActor (OnboardingStepResult) -> Void = { _ in }
 
     var body: some View {
-        HealthPermissionScreen(model: HealthOnboardingViewModel(env: env), showsBusy: showsBusy, progress: progress)
+        HealthPermissionScreen(model: HealthOnboardingViewModel(env: env, answered: answered), showsBusy: showsBusy,
+                               progress: progress)
     }
 }
 
@@ -27,9 +31,11 @@ final class HealthOnboardingViewModel {
     private let env: AppEnvironment
     private(set) var phase: HealthOnboardingPhase = .explain
     @ObservationIgnored private var machine: GKTableMachine<HealthOnboardingPhase>!
+    @ObservationIgnored private let answered: @MainActor (OnboardingStepResult) -> Void
 
-    init(env: AppEnvironment) {
+    init(env: AppEnvironment, answered: @escaping @MainActor (OnboardingStepResult) -> Void) {
         self.env = env
+        self.answered = answered
         machine = HealthOnboardingMachine.make { [weak self] to, _ in
             self?.phase = to
             if to == .denied || to == .firstSync { self?.env.settings.healthIntroDone = true }
@@ -41,7 +47,8 @@ final class HealthOnboardingViewModel {
     /// The system sheet. HealthKit never says what was allowed for reading, only that it was answered.
     func connect() async {
         guard machine.enter(.requesting) else { return }
-        env.analytics.track(.onboardingStepResult(.health, .continued))
+        // The step's result goes through the coordinator: only a first run's answer is one (Codex r1, finding 4).
+        answered(.continued)
         do {
             env.analytics.track(.healthAccessRequested)
             try await env.health.requestAuthorization()
@@ -55,7 +62,7 @@ final class HealthOnboardingViewModel {
 
     func notNow() {
         guard phase == .explain else { return }
-        env.analytics.track(.onboardingStepResult(.health, .skipped))
+        answered(.skipped)
         env.settings.healthIntroDeclined = true
         machine.enter(.denied)
     }
