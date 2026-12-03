@@ -30,6 +30,26 @@
 - Wake leading zero and confidence sentence case: fixed in b401e156.
 - "Plus" in the spoken delta: the copy is now "250 kilocalories more than yesterday's plan".
 
-### Lead
+## PR 2 `feat/coach-brief-card`, round 1 (read-only, 2026-12-03)
+
+No blockers from code-reviewer, security-privacy-reviewer or ui-validator. Fixed in 9060838d:
+
+| Finding | From | Resolution |
+|---|---|---|
+| Post-await guard untested (late answer after `forget()` / flag off) | code-reviewer | `beforeCoachBrief` hold in the mock, two tests |
+| Cached brief shown during an unanswered withdrawal | code-reviewer, security | hidden while `withdrawalUnresolvedSince` / `withdrawalInFlight` |
+| Withdrawal only hid the cache; re-consent offline could show it again | security | the doc is deleted when a withdrawal is recorded (the hook chained, not replaced) |
+| Not-served state reset only via Today's task | code-reviewer | resets on any `enabled` change |
+| Mapper ran on every Today redraw | code-reviewer | memo on (brief, strain so far, locale, day) |
+| CHANGELOG line for a dark feature | code-reviewer | added, behind the flag |
+| `OutlineTag` capsule broke at AX3 | ui-validator | rounded rectangle and padding at accessibility sizes |
+| German times in 12-hour format | ui-validator | the simulator forced 12-hour time; a `de_DE` test pins 21:15–21:45 and 06:30 |
+| Why-sheet section titles on `textTertiary` | ui-validator | `textSecondary` |
+
+Follow-ups, not fixed: the export of `GET /v1/coach/decisions` before the January privacy version (security);
+an answer applied after its caller is cancelled; a UI check of open-at-section (step 4); a 403 followed by offline
+shows the cache again (low risk: the user's own data).
+
+### Lead (PR 1)
 - German "weil %@" with main-clause fragments → "denn %@" (c27614c7); `coach.delta.reason.sessionClass` German to main-clause order.
 - Contract gaps CB1–CB6 filed in `docs/API_REQUESTS.md`.
