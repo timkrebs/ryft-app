@@ -43,13 +43,13 @@ struct TodayView: View {
 
     private enum NutritionOpening: Hashable { case diary, meal }
 
-    /// When the brief is read (design note §3): Today appears, the binding or the gate changes, midnight, a refresh or a
-    /// landed sync (`lastUpdated`), coming back online. Overlapping triggers join one flight (`ReadScheduler`).
+    /// When the brief is read (design note §3): Today appears, the binding or the gate changes, midnight, today's score
+    /// written by its detail or a history read (`scoresUpdatedAt`, Codex r2, 5), coming back online. Overlapping triggers join one flight (`ReadScheduler`).
     private struct CoachBriefLoadKey: Equatable {
         let owner: CoachBriefModel.Owner
         let enabled: Bool
         let accountDay: String
-        let lastUpdated: Date?
+        let scoresUpdatedAt: Date?
         let online: Bool
     }
 
@@ -57,7 +57,7 @@ struct TodayView: View {
 
     private var coachBriefLoadKey: CoachBriefLoadKey {
         CoachBriefLoadKey(owner: coachBrief.owner, enabled: coachBrief.enabled, accountDay: coachBrief.accountToday,
-                          lastUpdated: model.lastUpdated, online: env.connectivity.isOnline)
+                          scoresUpdatedAt: model.scoresUpdatedAt, online: env.connectivity.isOnline)
     }
 
     private struct RecoveryLoadKey: Equatable {
@@ -221,7 +221,7 @@ struct TodayView: View {
                 .task(id: recoveryLoadKey) { await recovery.load() }
                 // The coach brief (`today.recommendation`): nothing is sent while the gate is off. A read out from before
                 // Today's data last changed doesn't answer this trigger: it gets a read of its own after it.
-                .task(id: coachBriefLoadKey) { await coachBrief.load(scoresUpdatedAt: model.lastUpdated) }
+                .task(id: coachBriefLoadKey) { await coachBrief.load(scoresUpdatedAt: model.scoresUpdatedAt) }
                 .coachWhySheet($whyOpening, model: coachBrief)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }

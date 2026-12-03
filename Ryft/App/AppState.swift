@@ -158,10 +158,10 @@ final class AppState {
     init(env: AppEnvironment, repository: Repository? = nil) {
         self.env = env
         self.repository = repository ?? Repository(env: env)
-        // The account's consent as RYFT last answered it, from the stored user: analytics' privacy-version gate (platform
-        // D322) and the coach brief's binding to the grant it was read under read it from this one place.
-        env.confirmedConsent = { [weak repository = self.repository] in repository?.user()?.consent }
-        env.consentedPolicyVersion = { [weak env] in env?.confirmedConsent()?.policyVersion }
+        // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
+        env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
+        // The coach brief binds to the grant the latest `GET /v1/me` showed, never to a `PATCH /v1/me` answer's (Codex r2, 1).
+        env.confirmedConsent = { [weak repository = self.repository] in repository?.confirmedConsent() }
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
         let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
         tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))
@@ -253,6 +253,14 @@ final class AppState {
 
     /// When today was last fetched ("Updated 07:15"); survives relaunches.
     var lastUpdated: Date? { repository.detailFetchedAt(todayKey) }
+
+    /// When today's score was last written, by its detail or a history read (`GET /v1/days`), whichever Today's tiles
+    /// then show (`Repository.latestScore`): what the coach brief's trigger and freshness follow (`TodayView`, Codex r2, 5).
+    var scoresUpdatedAt: Date? {
+        let detail = repository.detailFetchedAt(todayKey), score = repository.scoreFetchedAt(todayKey)
+        guard let detail, let score else { return detail ?? score }
+        return max(detail, score)
+    }
 
     // MARK: source
 

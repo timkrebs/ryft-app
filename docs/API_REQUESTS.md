@@ -33,6 +33,15 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
 6. **CB6: the sleep window's time zone (question).** `recover.bedtime_from/to` and `wake` are local `HH:MM` with no
    offset. The app formats them as given; confirm they are in the account's time zone and that the app needs no
    conversion when the phone is in another zone (travel).
+7. **CB7: a grant ID on `GET /v1/me` → `consent` (P2).**
+   - **Motivation.** The brief on disk is bound to the consent grant it was read under, and is dropped when the account's
+     grant changes. A withdrawal and a new agreement to the same policy version can follow within a second. Without an
+     ID, the app tells grants apart by `granted_at` exactly as served (microseconds included, kept as text in the store:
+     `Consent.grant`, Codex r2 on #184). That holds only while the platform writes `granted_at` the same way in every
+     answer.
+   - **Desired shape.** `consent.grant_id` (opaque string, a new value per grant row), additive. The app would compare it
+     in place of `granted_at`.
+   - **Screens.** None directly: Today's brief card and Why sheet, after a withdrawal and a new agreement.
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
 

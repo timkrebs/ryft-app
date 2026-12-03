@@ -111,23 +111,29 @@ final class CoachBriefModel {
         return cached.brief
     }
 
-    /// The account's consent as RYFT last confirmed it (`env.confirmedConsent`, the stored `GET /v1/me`); nil in Demo.
+    /// The account's consent as RYFT last confirmed it (`env.confirmedConsent`, the latest `GET /v1/me`); nil in Demo.
     private var confirmedGrant: Consent? { env.isDemo ? nil : env.confirmedConsent() }
 
     /// A brief read under `grant` may be shown and kept. Signed in: only while `grant` is the account's confirmed one
-    /// (the same policy version and `granted_at`) and no withdrawal is recorded on this phone. No stored user, or one
-    /// without consent (a withdrawal on another device: `GET /v1/me` answers `consent: null`), stands for nothing. Demo
-    /// has no account consent and never reaches the disk: always.
+    /// (the same policy version and `granted_at`, exactly) and no withdrawal is recorded on this phone. No `GET /v1/me`
+    /// stored, or one without consent (a withdrawal on another device: `consent: null`), stands for nothing. Demo has no
+    /// account consent and never reaches the disk: always.
     private func grantStands(_ grant: Consent?) -> Bool {
         if env.isDemo { return true }
         return env.consent.withdrawnAt == nil && Self.sameGrant(grant, env.confirmedConsent())
     }
 
-    /// The same server grant: both known, the same policy version, `granted_at` less than a second apart (the stored user
-    /// and the document keep dates without fractions, the platform sends them with: `ConsentState.sameGrant`).
+    /// A request may leave under `grant`: it still stands and no withdrawal is on its way. Asked right before every HTTP
+    /// attempt, retries included (Codex r2, 2).
+    private func mayAsk(under grant: Consent?) -> Bool {
+        env.isDemo || (grant != nil && !isWithdrawing && grantStands(grant))
+    }
+
+    /// The same server grant: both known, the same policy version and `granted_at` exactly as served (`Consent.grant`; no
+    /// tolerance: a same-version grant after a withdrawal can follow within a second, Codex r2, 3).
     nonisolated static func sameGrant(_ a: Consent?, _ b: Consent?) -> Bool {
         guard let a, let b else { return false }
-        return a.policyVersion == b.policyVersion && ConsentState.sameGrant(a.grantedAt, b.grantedAt)
+        return a == b
     }
 
     var isShown: Bool { brief != nil }
@@ -174,7 +180,8 @@ final class CoachBriefModel {
     /// this binding sends nothing, offline the scheduler sends nothing and the cached brief stays. `userInitiated` (pull
     /// to refresh, Try again) goes past a `Retry-After` hold.
     ///
-    /// `scoresUpdatedAt`: when Today's data last changed (`TodayViewModel.lastUpdated`). A read already out that was
+    /// `scoresUpdatedAt`: when today's score was last written, by its detail or a history read
+    /// (`AppState.scoresUpdatedAt`). A read already out that was
     /// asked before it, or before the account's midnight, doesn't answer this trigger: it gets one shared follow-up
     /// (`ReadMode.changed`), so the brief after a new score is never the one asked for before it.
     func load(userInitiated: Bool = false, scoresUpdatedAt: Date? = nil) async {
@@ -196,7 +203,8 @@ final class CoachBriefModel {
             let read = try await env.reads.run(ReadKey(.coachBrief, id: String(owner.generation)),
                                                mode: .changed(since: since),
                                                userInitiated: userInitiated) { () async throws -> Read in
-                guard self.owns(owner), self.enabled else { throw ReadScheduler.NotSent() }
+                // Every attempt: the owner, the gate and the consent it was asked under.
+                guard self.owns(owner), self.enabled, self.mayAsk(under: grant) else { throw ReadScheduler.NotSent() }
                 do {
                     return .brief(try await api.coachBrief(day: nil))
                 } catch where Self.isNotServed(error) {
@@ -207,8 +215,7 @@ final class CoachBriefModel {
             // The answer is taken only by the owner that asked, with the gate still open and the grant it was asked
             // under still the account's: anything else drops it, unsaved (a withdrawal also bumps the owner,
             // `consentWithdrawn`). Signed in, a read asked with no confirmed grant is never kept.
-            guard !Task.isCancelled, owns(owner), enabled, !isWithdrawing, env.isDemo || grant != nil,
-                  grantStands(grant), let read else { return }
+            guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant), let read else { return }
             switch read {
             case .brief(let brief):
                 availability = .live
@@ -302,12 +309,13 @@ final class CoachBriefModel {
         env.isDemo || env.consent.withdrawnAt != nil ? nil : env.confirmedConsent()
     }
 
-    /// The consent watch (any stored user or withdrawal marker change). Only a change of the standing grant acts:
+    /// The consent watch (any stored `GET /v1/me` or withdrawal marker change). Only a change of the standing grant acts:
     /// - a brief under another grant goes (`dropIfGrantChanged`);
     /// - nothing in memory (the gate off, no load since launch): a copy on disk under a grant that no longer stands goes
     ///   too, so nothing read under a withdrawn consent is kept;
-    /// - a grant now stands while no brief is kept (the first `GET /v1/me`, a re-grant elsewhere, a read dropped because
-    ///   the grant moved while it ran): the owner moves, so Today's load key asks again.
+    /// - the owner moves, cache or not: a read out under the old grant is dropped when it lands and its retries never
+    ///   leave (Codex r2, 2), and Today's load key asks again once a grant stands;
+    /// - the old grant's verdict on the route goes (`notLive`, `gated`): a new grant asks again (Codex r2, 4).
     private func consentChanged() {
         dropIfGrantChanged()
         let grant = standingGrant
@@ -318,7 +326,8 @@ final class CoachBriefModel {
            !grantStands(disk.grant) {
             env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
         }
-        if grant != nil, cached == nil { generation += 1 }
+        generation += 1
+        availability = .unknown
     }
 
     private func store(_ value: Cached) {

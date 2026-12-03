@@ -381,10 +381,17 @@ struct CoachBriefModelTests {
         #expect(rig.model.brief == nil)
         #expect(rig.document == nil)
 
-        // Fractional seconds apart (the store keeps none): the same grant.
-        let same = Rig(online: false)
-        same.seed(day: same.day(), grant: Consent(policyVersion: Rig.grant.policyVersion,
+        // 400 ms apart: another grant too (no tolerance, Codex r2, 3).
+        let near = Rig(online: false)
+        near.seed(day: near.day(), grant: Consent(policyVersion: Rig.grant.policyVersion,
                                                   grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.4)))
+        await near.model.load()
+        #expect(near.model.brief == nil)
+        #expect(near.document == nil)
+
+        // The very grant, through the store: shown.
+        let same = Rig(online: false)
+        same.seed(day: same.day(), grant: Rig.grant)
         await same.model.load()
         #expect(same.model.brief != nil)
     }
@@ -736,5 +743,172 @@ struct CoachBriefModelTests {
         await second.value
         #expect(rig.calls == 1)
         #expect(rig.model.brief?.day == rig.day())
+    }
+
+    // MARK: Codex r2
+
+    /// r2-1: a `PATCH /v1/me` under grant A is out when `GET /v1/me` stores `consent: null` (a withdrawal elsewhere). Its
+    /// late answer, read by the platform before the withdrawal, writes the profile, never the coach's consent.
+    @Test(.timeLimit(.minutes(1)))
+    func aLatePatchAnswerNeverRestoresAWithdrawnGrant() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        let patch = state.repository.userChange()
+        var patched = try Fixture.decode(User.self, "me")
+        patched.consent = rig.consentA
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: nil)
+        rig.clock.advance(by: .seconds(1))
+        _ = await state.repository.store(user: patched, asOf: patch).committed()
+
+        await model.load()
+        #expect(rig.calls == 0, "the latest GET says no consent: nothing is asked")
+        #expect(model.brief == nil && rig.document == nil, "and nothing kept")
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-2: the first read (nothing cached) gets a `503`; the consent is withdrawn (elsewhere: `consent: null`; here: the
+    /// `DELETE` is out) during the backoff. Exactly one HTTP attempt: the retry never leaves.
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func aWithdrawalDuringA503BackoffSendsNoRetry(_ remote: Bool) async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.api.failNext = APIError.http(503, "", retryAfter: 1)
+        let loading = Task { await model.load() }
+        #expect(await eventually { rig.clock.pendingSleeps > 0 }, "the first attempt failed; its retry waits")
+        try #require(rig.calls == 1)
+
+        if remote {
+            try await rig.storeMe(state, consent: nil)
+        } else {
+            rig.env.consent.withdrawalRequestStarted()
+        }
+        rig.clock.advance(by: .seconds(2))
+        await loading.value
+        #expect(rig.calls == 1, "no attempt after the withdrawal")
+        #expect(model.brief == nil && rig.document == nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// Grant A and a same-version grant B 550 ms later (a withdrawal and a new agreement, no `consent: null` read between).
+    private static let grantA = Consent(policyVersion: Rig.grant.policyVersion, grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.100))
+    private static let grantB = Consent(policyVersion: Rig.grant.policyVersion, grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.650))
+
+    /// r2-3: B replaces A directly: A's brief goes from memory and disk.
+    @Test(.timeLimit(.minutes(1)))
+    func aSameVersionRegrantWithinASecondDiscardsTheOldBrief() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        await model.load()
+        try #require(model.brief != nil && rig.document != nil, "read and kept under A")
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        #expect(await eventually { rig.document == nil }, "A's copy isn't kept under B")
+        #expect(model.brief == nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-3: a read asked under A is out when B is stored: its answer is dropped.
+    @Test(.timeLimit(.minutes(1)))
+    func aResponseHeldAcrossASameVersionRegrantIsDropped() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read under A is out")
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        hold.release()
+        await loading.value
+        #expect(model.cached == nil && rig.document == nil, "asked under A: not kept under B")
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-3: the grant's identity is its `granted_at` as served, microseconds included, through the store as well.
+    @Test func theGrantsIdentityIsItsServedTimeExactly() throws {
+        func consent(_ at: String) throws -> Consent {
+            try APIClient.jsonDecoder.decode(Consent.self, from: Data(#"{"policy_version":"2026-12-01","granted_at":"\#(at)"}"#.utf8))
+        }
+        let a = try consent("2026-12-01T09:00:00.100123Z")
+        let b = try consent("2026-12-01T09:00:00.100456Z")
+        let stored = try #require(WireCoding.decode(Consent.self, WireCoding.encode(a)))
+        #expect(CoachBriefModel.sameGrant(a, a))
+        #expect(CoachBriefModel.sameGrant(stored, a), "the store keeps it losslessly")
+        #expect(!CoachBriefModel.sameGrant(a, b), "333 µs apart: another grant")
+        #expect(!CoachBriefModel.sameGrant(stored, b))
+    }
+
+    /// r2-4: a bare `404` under A, then `consent: null`, then a same-version grant B while the route now answers `200`:
+    /// the next load asks and shows the brief.
+    @Test(.timeLimit(.minutes(1)))
+    func aNewGrantClearsAnOld404Verdict() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.api.coachBriefLive = false
+        await model.load()
+        try #require(model.availability == .notLive)
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: nil)
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        rig.api.coachBriefLive = true
+        _ = await eventually { model.availability != .notLive }
+        await model.load()
+        #expect(rig.calls == 2, "asked again under B")
+        #expect(model.brief != nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-5: the coach read is out before the morning's score; `GET /v1/days` then writes today's newer score (no detail
+    /// write). Today's coach trigger (`AppState.scoresUpdatedAt`) moves, and its load gets a follow-up after the flight.
+    @Test(.timeLimit(.minutes(1)))
+    func aHistoryScoreWriteQueuesAFollowUp() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            let call = api.count("coachBrief")
+            if call == 1 { await hold.wait() }
+            api.coachBriefScenario = call == 1 ? .stale : .jonas
+        }
+        let before = state.scoresUpdatedAt
+        let first = Task { await model.load(scoresUpdatedAt: before) }
+        #expect(await eventually { hold.waiting == 1 }, "asked before the morning's score")
+
+        rig.clock.advance(by: .seconds(60))
+        await state.repository.store(scores: [DailyScore(day: DayFormat.string(from: rig.clock.now()), strain: 4)]).committed()
+        let after = state.scoresUpdatedAt
+        #expect(after != before, "a history write moves Today's coach trigger")
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await model.load(scoresUpdatedAt: after)
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 2, "the trigger asked after the flight it found")
+        #expect(model.brief?.stale == false)
+        withExtendedLifetime(state) {}
     }
 }

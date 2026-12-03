@@ -162,6 +162,8 @@ final class TodayViewModel {
     }
 
     var lastUpdated: Date? { state.lastUpdated }
+    /// When today's score was last written, by its detail or a history read (`AppState.scoresUpdatedAt`).
+    var scoresUpdatedAt: Date? { state.scoresUpdatedAt }
     var isRefreshing: Bool { state.isLoading || sync.isSyncing }
     var isDemo: Bool { state.isDemo }
     var scoredAt: Date? { score?.computedAt }

@@ -59,6 +59,8 @@ final class Repository {
     /// The last user submitted (`store(user:)`, `seed`) and the store it went to, until `invalidate()`: the upload gate
     /// reads it back in the same step. Only reads of that store return it.
     @ObservationIgnored private var writtenThroughUser: (store: StoreID, user: User)?
+    /// The last consent record written (`confirm`) and its store, until `invalidate()`.
+    @ObservationIgnored private var writtenConsent: (store: StoreID, record: ConfirmedConsent)?
     /// When this phone last changed the user (`store(user:asOf:)`: a `PATCH /v1/me` answer, the withdrawal). A
     /// `GET /v1/me` asked for before it may answer with the user from before the change (`store(fetchedUser:askedAt:)`).
     @ObservationIgnored private var lastUserChange: Date?
@@ -273,6 +275,40 @@ final class Repository {
         }
     }
 
+    /// The account's consent as the latest `GET /v1/me` answered it (nil: none, or this phone's withdrawal since), kept
+    /// apart from the cached user: a `PATCH /v1/me` answer writes the profile, and one the platform read before a
+    /// withdrawal elsewhere would bring the old grant back with it (Codex r2, 1). What the coach brief binds to
+    /// (`env.confirmedConsent`). Nil until a `GET /v1/me` is stored in this store.
+    func confirmedConsent() -> Consent? { confirmedConsentRecord()?.consent }
+
+    /// `confirmedConsent()` and when its answer was asked for. Stored as a `CachedDocument`, so a sign-out wipes it.
+    struct ConfirmedConsent: Codable, Equatable, Sendable {
+        let consent: Consent?
+        let askedAt: Date
+    }
+
+    nonisolated static let confirmedConsentKey = "me.consent"
+
+    private func confirmedConsentRecord() -> ConfirmedConsent? {
+        if let written = writtenConsent, written.store == store.epoch.store {
+            touch(.user)
+            return written.record
+        }
+        return memoized(.user, "confirmedConsent") {
+            store.document(ConfirmedConsent.self, key: Self.confirmedConsentKey)
+        }
+    }
+
+    /// A `GET /v1/me` answer asked for at `askedAt`, or this phone's withdrawal (`consent` nil, now): kept unless an
+    /// answer asked for later is already kept.
+    private func confirm(_ consent: Consent?, askedAt: Date) {
+        if let kept = confirmedConsentRecord(), askedAt < kept.askedAt { return }
+        let record = ConfirmedConsent(consent: consent, askedAt: askedAt)
+        writtenConsent = (store.epoch.store, record)
+        store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
+        forget([.user])
+    }
+
     func sleepRange(_ kind: SleepRangeKind) -> SleepRange? {
         let k = kind.rawValue
         return memoized(.sleep, k) {
@@ -322,6 +358,12 @@ final class Repository {
     /// (`AppState.lastUpdated`): one SwiftData fetch per change of the days, not one per read.
     func detailFetchedAt(_ key: String) -> Date? {
         memoized(.days, "fetchedAt.\(key)", decoded: false) { dayRow(key)?.detailFetchedAt }
+    }
+
+    /// When the day's score was last written, by its detail or a history read (`GET /v1/days`): the score Today shows
+    /// (`latestScore`) is never newer than this.
+    func scoreFetchedAt(_ key: String) -> Date? {
+        memoized(.days, "scoreFetchedAt.\(key)", decoded: false) { dayRow(key)?.scoreFetchedAt }
     }
 
     /// When the newest past day's score in the store was fetched: the history's age, also for a
@@ -875,6 +917,7 @@ final class Repository {
     func storeConsentWithdrawn(asOf change: UserChange) -> WriteTicket {
         guard isCurrent(change) else { return .dropped }
         noteUserChange()
+        confirm(nil, askedAt: now)
         guard var user = user() else { return .dropped }
         user.consent = nil
         writtenThroughUser = (change.store, user)
@@ -891,6 +934,7 @@ final class Repository {
         if !user.servesBodyFields { loseBodyFields() }
         if let changed = lastUserChange, askedAt < changed { return .dropped }
         if user.servesBodyFields, bodyFieldsLostAt.map({ askedAt >= $0 }) ?? true { bodyFieldsHeard = store.epoch.store }
+        confirm(user.consent, askedAt: askedAt)
         let ticket = store(user: user)
         env.consent.heard(user, askedAt: askedAt, settles: settles)
         return ticket
@@ -973,6 +1017,7 @@ final class Repository {
         accountGeneration += 1
         readContexts = [:]
         writtenThroughUser = nil
+        writtenConsent = nil
         lastUserChange = nil
         bodyFieldsHeard = nil
         resubmittedUser = false
