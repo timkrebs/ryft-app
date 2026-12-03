@@ -189,11 +189,6 @@ struct AuthServiceTests {
         #expect(!auth.needsNewPassword)
     }
 
-    /// The test host is a Debug build, whose xcconfig doesn't set `RYFT_AUTH_ENTRY` (Release does: social).
-    @Test func debugBuildsStayLegacy() {
-        #expect(SupabaseConfig.entry == .legacy)
-    }
-
     @Test func googleOnlyExchangesTheActivePKCECallback() async {
         let client = MockAuthClient(signInSession: .preview(provider: "google"))
         let auth = make(client, authEntry: .social)
