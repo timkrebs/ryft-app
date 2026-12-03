@@ -10175,6 +10175,42 @@
         }
       }
     },
+    "coach.why.close" : {
+      "comment" : "Coach Why sheet: the button that dismisses the sheet.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        }
+      }
+    },
+    "coach.why.link" : {
+      "comment" : "Coach Why sheet: the link to how RYFT scores.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How RYFT scores"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So bewertet RYFT"
+          }
+        }
+      }
+    },
     "coach.why.missing.recovery" : {
       "comment" : "Coach Why sheet, Recovery: there is no recovery today yet.",
       "extractionState" : "extracted_with_value",
@@ -10193,6 +10229,24 @@
         }
       }
     },
+    "coach.why.range.a11y" : {
+      "comment" : "VoiceOver, coach Why sheet, Training: the suggested strain range on the 0 to 21 scale. The arguments are the low and high ends.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suggested range %1$@ to %2$@ of 21"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagener Bereich %1$@ bis %2$@ von 21"
+          }
+        }
+      }
+    },
     "coach.why.section.fuel" : {
       "comment" : "Coach Why sheet: the Fuel section's title.",
       "extractionState" : "extracted_with_value",
@@ -10207,6 +10261,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Energie"
+          }
+        }
+      }
+    },
+    "coach.why.section.levers" : {
+      "comment" : "Coach Why sheet: the heading over the levers the user can pull to change today's plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What could change this"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was dies ändern könnte"
           }
         }
       }
@@ -10247,6 +10319,24 @@
         }
       }
     },
+    "coach.why.section.yesterday" : {
+      "comment" : "Coach Why sheet: the Yesterday section's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Yesterday"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern"
+          }
+        }
+      }
+    },
     "coach.why.status" : {
       "comment" : "Coach Why sheet: the first line while a status is set.",
       "extractionState" : "extracted_with_value",
@@ -10261,6 +10351,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Status ist gesetzt, deshalb ist heute pausiert."
+          }
+        }
+      }
+    },
+    "coach.why.title" : {
+      "comment" : "Coach Why sheet: the sheet's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How today was decided"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So wurde heute entschieden"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.changed" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with what yesterday changed in today's brief.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What that changed today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was das heute verändert hat"
           }
         }
       }
@@ -10319,6 +10445,24 @@
         }
       }
     },
+    "coach.why.yesterday.happened" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with what was logged or measured yesterday.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What happened"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was passiert ist"
+          }
+        }
+      }
+    },
     "coach.why.yesterday.stance" : {
       "comment" : "Coach Why sheet, Yesterday: the stance yesterday's brief gave, e.g. It said Hold.",
       "extractionState" : "extracted_with_value",
@@ -10369,6 +10513,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Belastung %@"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.target" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with yesterday's target.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Target"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel"
           }
         }
       }
@@ -19635,6 +19797,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync-Problem"
+          }
+        }
+      }
+    },
+    "sync.resource.coach_brief" : {
+      "comment" : "Sync details: the name of the coach brief's row under the resources that sync.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Coach brief"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coach-Brief"
           }
         }
       }
