@@ -79,16 +79,16 @@ iOS's own sheets are not steps. Today is the destination, not a step.
 
 ### 1.4 When M grows (a Garmin pick)
 
-The plan is a snapshot taken once when the first run begins (`FirstRunPlan.make`). It only grows, by insertion in screen
-order, never shrinks, and an answered or skipped step keeps its place. Picking a tracker with its own app in "What do you
-wear?" and tapping Continue inserts `trackerSetup` at the end.
+The plan is computed from the same rules that route the screens (`OnboardingCoordinator.isDue`, Codex r1 finding 3).
+A step whose screen was shown or answered keeps its slot. Steps not reached yet come and go with their rules: a rollout
+flag that turns on adds its step in screen order, and one that turns off before its screen removes it. Picking a tracker
+with its own app in "What do you wear?" and tapping Continue adds `trackerSetup` at the end.
 
 - The next screen simply reads the new count: "Step 5 of 8" where it would have read "Step 5 of 7". One more segment
   appears at the right end, drawn at once with the screen. No "one more step" note, no animation, no announcement: the
   label on each screen is true when it shows. Screens already passed are not revisited.
-- If tracker setup then does not show (the catalog changed, or it was already done), the run ends on "Step 7 of 8" and
-  Today follows. Rare, accepted, and tested.
-- A relaunch mid-run takes a new snapshot of what is still missing and counts from 1 again, of what remains.
+- If tracker setup then stops being due before it shows, it leaves the count, so the last screen shown is "Step 7 of 7".
+- A relaunch mid-run starts with nothing shown: it counts what is still missing and counts from 1 again, of what remains.
 - The direct-connection sub-screen of "What do you wear?" keeps the wear step's own n and m.
 
 ### 1.5 VoiceOver, Dynamic Type, identifiers

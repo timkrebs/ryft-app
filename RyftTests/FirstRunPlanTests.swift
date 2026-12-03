@@ -4,25 +4,32 @@ import Testing
 @Suite("First run steps")
 @MainActor
 struct FirstRunPlanTests {
-    private func facts(invited: Bool, devicesSetup: Bool = true) -> OnboardingCoordinator.Facts {
-        .init(userKnown: true, betaAccess: false, policyVersion: "1",
-              serverGate: invited ? .inviteRequired : nil, devicesSetup: devicesSetup)
-    }
-
     @Test(arguments: [false, true], [[], ["apple_watch"], ["garmin"]])
-    func aTrackerChoiceAddsOnlyTheSetupItNeeds(invited: Bool, trackers: [String]) {
-        let facts = facts(invited: invited)
-        let start = FirstRunPlan.make(facts, .init(analyticsStep: true, healthIntro: true))
+    func aTrackerChoiceAddsOnlyTheSetupItNeeds(invited: Bool, trackers: [String]) throws {
         let needsSetup = trackers.compactMap(TrackerCatalog.bundled.tracker).contains(where: TrackerSelectionStore.needsSetup)
-        let afterWear = needsSetup ? start.including(.trackerSetup) : start
+        let steps: [FirstRunStep] = (invited ? [.invite] : []) + [.consent, .aboutYou, .wear, .analytics, .health]
+        let start = FirstRunPlan.make(shown: []) { steps.contains($0) }
+        // Wear answered: it and the steps before it are shown, and no longer due; setup is due only for its own app.
+        let wear = try #require(steps.firstIndex(of: .wear))
+        let afterWear = FirstRunPlan.make(shown: Array(steps[...wear])) {
+            $0 == .analytics || $0 == .health || (needsSetup && $0 == .trackerSetup)
+        }
 
-        let steps: [FirstRunStep] = invited ? [.invite, .consent, .aboutYou, .wear, .analytics, .health]
-            : [.consent, .aboutYou, .wear, .analytics, .health]
         #expect(start.steps == steps)
         #expect(afterWear.steps == steps + (trackers == ["garmin"] ? [.trackerSetup] : []))
         #expect(afterWear.steps.starts(with: start.steps))
         #expect(afterWear.progress(at: .health)?.step == start.progress(at: .health)?.step)
-        #expect(afterWear.including(.trackerSetup).including(.trackerSetup).steps.count == steps.count + 1)
+    }
+
+    @Test func shownStepsKeepTheirSlotsAndOnlyUnreachedOnesMove() {
+        // Wear due late, after Apple Health was shown: it goes after the shown ones, never before a number already seen.
+        let late = FirstRunPlan.make(shown: [.consent, .aboutYou, .health, .consent]) { $0 == .wear || $0 == .trackerSetup }
+        #expect(late.steps == [.consent, .aboutYou, .health, .wear, .trackerSetup])
+        // Shown, then no longer due: kept. Not shown and no longer due: gone.
+        let kept = FirstRunPlan.make(shown: [.consent, .wear]) { $0 == .health }
+        #expect(kept.steps == [.consent, .wear, .health])
+        #expect(kept.progress(at: .wear) == FirstRunProgress(step: 2, count: 3))
+        #expect(kept.progress(at: .trackerSetup) == nil)
     }
 
     /// The coordinator's own count for an Apple Watch, a Garmin and no device (Skip), with the invite gate on and off.
@@ -45,6 +52,13 @@ struct FirstRunPlanTests {
         let before: [FirstRunStep] = (invited ? [.invite] : []) + [.consent, .aboutYou, .wear, .health]
         #expect(model.firstRunPlan?.steps == before)
         #expect(model.progress(for: .wear)?.count == before.count)
+        // The route as RootView walks it: each screen shown, then put off, up to "What do you wear?".
+        while let step = model.flowStep, step != .wear {
+            model.firstRunScreenShown(model.firstRunScreen)
+            model.later(step)
+        }
+        #expect(model.firstRunScreen == .wear)
+        model.firstRunScreenShown(model.firstRunScreen)
         if device == "none" { model.later(.wear) } else { model.answerWear([device]) }
 
         let after = before + (device == "garmin" ? [.trackerSetup] : [])
@@ -55,23 +69,26 @@ struct FirstRunPlanTests {
     }
 
     @Test func onlyDueStepsAreCounted() {
-        var facts = facts(invited: false, devicesSetup: false)
-        facts.consentVersion = "1"
-        facts.birthYear = 1990
-        #expect(FirstRunPlan.make(facts, .init()).steps.isEmpty)
+        #expect(FirstRunPlan.make(shown: []) { _ in false }.steps.isEmpty)
 
-        let one = FirstRunPlan.make(facts, .init(healthIntro: true))
+        let one = FirstRunPlan.make(shown: []) { $0 == .health }
         #expect(one.steps == [.health])
-        #expect(one.progress(at: .health) == nil)
+        #expect(one.progress(at: .health) == nil, "FirstRunStepRuleSpec.minimumCount")
 
-        let two = FirstRunPlan.make(facts, .init(analyticsStep: true, healthIntro: true))
+        let two = FirstRunPlan.make(shown: []) { $0 == .analytics || $0 == .health }
         #expect(two.progress(at: .health) == FirstRunProgress(step: 2, count: 2))
         #expect(two.progress(at: .wear) == nil)
-        facts.demo = true
-        #expect(FirstRunPlan.make(facts, .init(analyticsStep: true, healthIntro: true)).steps.isEmpty)
     }
 
-    @Test func theSnapshotKeepsAnsweredAndDeferredSteps() async {
+    @Test func demoDataHasNoFirstRunCount() async {
+        let model = OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {}
+        await model.check()
+        model.firstRunScreenShown(.health)
+        #expect(model.firstRunPlan == nil && model.progress(for: .health) == nil && model.firstRunScreen == nil)
+        #expect(model.firstRunShown.isEmpty)
+    }
+
+    @Test func answeredAndDeferredStepsKeepTheirSlots() async {
         let health = MockHealthStore()
         health.access = .notAsked
         let env = AppEnvironment.test(health: health, flags: [.devicesSetup: true], online: false)
@@ -93,6 +110,135 @@ struct FirstRunPlanTests {
         #expect(!model.showsTrackerSetup && model.progress(for: .health)?.count == 5)
         model.reachedTabs()
         #expect(model.progress(for: .health) == nil)
+    }
+
+    // MARK: eligibility changing mid-run (Codex r1, finding 3)
+
+    /// A first run with consent and About you still due and Apple Health not asked; `devices.setup` as given. The flags
+    /// are the environment's own, so a test can turn one on or off as the flags' refresh would.
+    private func firstRun(devicesSetup: Bool) async throws -> (OnboardingCoordinator, AppEnvironment, StaticFlags) {
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let env = AppEnvironment.test(health: health, flags: [.devicesSetup: devicesSetup], online: false)
+        let flags = try #require(env.flags as? StaticFlags)
+        let state = AppState(env: env)
+        var user = MockData.user
+        user.birthYear = nil
+        user.consent = nil
+        state.user = user
+        let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        await model.check()
+        return (model, env, flags)
+    }
+
+    @Test func aLateDevicesSetupNumbersWearAndTrackerSetup() async throws {
+        let (model, _, flags) = try await firstRun(devicesSetup: false)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .health])
+        model.later(.consent)
+        model.later(.aboutYou)
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 3, count: 3))
+
+        // The flags' refresh turns `devices.setup` on after the run began: Wear is routed next, and counted.
+        flags.overrides[.devicesSetup] = true
+        #expect(model.flowStep == .wear)
+        #expect(model.progress(for: .wear) == FirstRunProgress(step: 3, count: 4))
+        model.answerWear(["garmin"])
+        #expect(model.showsTrackerSetup)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .trackerSetup])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 5))
+        #expect(model.progress(for: .trackerSetup) == FirstRunProgress(step: 5, count: 5))
+    }
+
+    @Test func aStepTurnedOffBeforeItsScreenLeavesTheCount() async throws {
+        let (model, env, flags) = try await firstRun(devicesSetup: true)
+        model.later(.consent)
+        model.later(.aboutYou)
+        model.answerWear(["garmin"])
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health, .trackerSetup])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 5))
+
+        // Off before tracker setup is reached: the routing drops it, and so does the count. Wear was answered: it stays.
+        flags.overrides[.devicesSetup] = false
+        #expect(!model.showsTrackerSetup)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 4))
+
+        // Apple Health's intro answered elsewhere before its screen (iOS asked for another account): gone as well.
+        env.settings.healthIntroDone = true
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear])
+    }
+
+    @Test func aShownStepKeepsItsSlotWhenItsFlagGoes() async throws {
+        let (model, env, flags) = try await firstRun(devicesSetup: true)
+        model.later(.consent)
+        model.later(.aboutYou)
+        #expect(model.firstRunScreen == .wear)
+        model.firstRunScreenShown(model.firstRunScreen) // RootView's onChange
+        #expect(model.progress(for: .wear) == FirstRunProgress(step: 3, count: 4))
+
+        // Off while "What do you wear?" is on screen: the route moves on, Wear keeps the number it showed.
+        flags.overrides[.devicesSetup] = false
+        #expect(model.flowStep == nil && model.firstRunScreen == .health)
+        model.firstRunScreenShown(model.firstRunScreen)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 4))
+
+        // Apple Health's screen was shown: its intro answered elsewhere doesn't take its slot either.
+        env.settings.healthIntroDone = true
+        #expect(model.firstRunScreen == nil)
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health])
+    }
+
+    /// Every counted screen the route shows has a number, and the numbers only go up (one predicate for both).
+    @Test(arguments: ["apple_watch", "garmin", "none"])
+    func everyRoutedScreenIsCountedInOrder(device: String) async throws {
+        let (model, env, flags) = try await firstRun(devicesSetup: false)
+        var seen: [FirstRunProgress] = []
+        var turnedOn = false
+        while let screen = model.firstRunScreen {
+            model.firstRunScreenShown(screen)
+            let progress = try #require(model.progress(for: screen), "\(screen) routed but not counted")
+            #expect(progress.step > (seen.last?.step ?? 0), "\(screen) numbered before an earlier screen")
+            seen.append(progress)
+            switch screen {
+            case .consent, .invite:
+                model.later(try #require(screen.flowStep))
+            case .aboutYou:
+                model.later(.aboutYou)
+                // The flags' refresh lands mid-run.
+                flags.overrides[.devicesSetup] = true
+                turnedOn = true
+            case .wear:
+                if device == "none" { model.later(.wear) } else { model.answerWear([device]) }
+            case .health:
+                HealthOnboardingViewModel(env: env).notNow()
+            case .trackerSetup:
+                model.finishTrackerSetup(later: false)
+            case .analytics, .notifications:
+                Issue.record("\(screen) isn't due in this environment")
+                return
+            }
+        }
+        #expect(turnedOn)
+        #expect(seen.map(\.step) == Array(1...seen.count))
+        #expect(seen.last?.count == seen.count, "the run ends on its last number")
+    }
+
+    @Test func aRelaunchCountsWhatIsStillDue() async throws {
+        let (model, env, _) = try await firstRun(devicesSetup: true)
+        model.later(.consent)
+        model.later(.aboutYou)
+        model.answerWear(["garmin"])
+        #expect(model.progress(for: .health) == FirstRunProgress(step: 4, count: 5))
+
+        // A new launch: a new coordinator over the same install. Consent's "Later" was for that session only.
+        let state = AppState(env: env)
+        state.user = model.user
+        let relaunched = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        await relaunched.check()
+        #expect(relaunched.firstRunShown.isEmpty)
+        #expect(relaunched.firstRunPlan?.steps == [.consent, .health, .trackerSetup])
+        #expect(relaunched.progress(for: .health) == FirstRunProgress(step: 2, count: 3))
     }
 
     @Test func splashCaptionTiming() {

@@ -14,6 +14,17 @@ enum FirstRunStep: String, CaseIterable, Sendable {
         case .wear: self = .wear
         }
     }
+
+    /// The coordinator's own step (`OnboardingCoordinator.missing`) for the four it decides; nil for the screens after.
+    var flowStep: OnboardingCoordinator.Step? {
+        switch self {
+        case .invite: .invite
+        case .consent: .consent
+        case .aboutYou: .aboutYou
+        case .wear: .wear
+        case .analytics, .health, .notifications, .trackerSetup: nil
+        }
+    }
 }
 
 /// "Step 3 of 7": where a first-run screen is in its run, for `FirstRunStepRule`. Never for a sheet.
@@ -22,35 +33,18 @@ struct FirstRunProgress: Equatable, Sendable {
     let count: Int
 }
 
-/// A snapshot of the steps still due when the run starts. Answers keep their slots.
-/// A tracker selection can add setup in screen order. A relaunch makes a new snapshot.
+/// The run's steps, derived each time from what was already shown and what the routing would still show
+/// (`OnboardingCoordinator.isDue`): no copy of the inputs. A shown or answered step keeps its slot, in the order it was
+/// shown, so a number already seen never moves; the steps not reached yet follow in screen order, and only they come
+/// and go as eligibility changes (a late `devices.setup`, a flag turned off). A relaunch starts with nothing shown.
 struct FirstRunPlan: Equatable, Sendable {
-    /// What the app knows beyond `OnboardingCoordinator.Facts` when the run starts.
-    struct Inputs: Equatable, Sendable {
-        var analyticsStep = false
-        /// Apple Health's explanation is still to come (`health.isAvailable && !healthIntroDone`).
-        var healthIntro = false
-        var notificationsPrimer = false
-        var trackerSetup = false
-    }
-
     let steps: [FirstRunStep]
 
-    /// The plan for `facts` (the four the coordinator decides, with its invite and `devices.setup` rules) and `inputs`. Demo
-    /// data has no first run.
-    static func make(_ facts: OnboardingCoordinator.Facts, _ inputs: Inputs) -> FirstRunPlan {
-        guard !facts.demo else { return FirstRunPlan(steps: []) }
-        var steps = OnboardingCoordinator.missing(facts).map(FirstRunStep.init)
-        if inputs.analyticsStep { steps.append(.analytics) }
-        if inputs.healthIntro { steps.append(.health) }
-        if inputs.notificationsPrimer { steps.append(.notifications) }
-        if facts.devicesSetup, inputs.trackerSetup { steps.append(.trackerSetup) }
-        return FirstRunPlan(steps: steps)
-    }
-
-    func including(_ step: FirstRunStep) -> FirstRunPlan {
-        guard !steps.contains(step) else { return self }
-        return FirstRunPlan(steps: FirstRunStep.allCases.filter { $0 == step || steps.contains($0) })
+    /// `shown`: in the order the screens were shown or answered. `due`: the routing's own predicate per step.
+    static func make(shown: [FirstRunStep], due: (FirstRunStep) -> Bool) -> FirstRunPlan {
+        var seen = Set<FirstRunStep>()
+        let kept = shown.filter { seen.insert($0).inserted }
+        return FirstRunPlan(steps: kept + FirstRunStep.allCases.filter { !seen.contains($0) && due($0) })
     }
 
     /// `step` as "n of m", 1-based; nil when it isn't in the plan, or the plan has fewer than

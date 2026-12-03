@@ -615,6 +615,8 @@ struct RootView: View {
         .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
         .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
+        // The first run's counted screen on show keeps its slot ("Step n of m" never moves back), never from a body.
+        .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
             AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
@@ -633,9 +635,9 @@ struct RootView: View {
     /// One screen of the root replacing another (PR 6 A G10): `quick`, or none under Reduce Motion.
     private var rootFade: Animation? { Theme.Motion.respecting(reduceMotion, Theme.Motion.quick) }
 
-    /// After sign-in, explain Apple Health before iOS asks.
+    /// After sign-in, explain Apple Health before iOS asks. The first run's count reads the same predicate.
     private var needsHealthIntro: Bool {
-        HealthBootstrap.needsIntro(in: env)
+        onboarding.isDue(.health)
     }
 
     private var onboarding: OnboardingCoordinator { screens.onboarding }

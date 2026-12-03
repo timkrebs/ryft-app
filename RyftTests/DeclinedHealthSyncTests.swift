@@ -130,3 +130,160 @@ struct DeclinedHealthSyncTests {
         #expect(home.state == .error(.healthAccess), "never asked, not declined: access is needed")
     }
 }
+
+/// Not now tapped while a run is already past the run-start check (Codex review r1 on PR #181, finding 1): the Health
+/// intro can still be on screen while consent confirmation or a reconnect syncs. The decline is asked again after the
+/// policy read, before every HealthKit read and right before every send; a decline seen mid-run stops the run like the
+/// run-start case (no error, no gate), keeping the anchors of the pages the platform accepted and nothing more.
+@Suite("Declined Apple Health: a decline mid-run stops the sync")
+@MainActor
+struct DeclinedMidRunSyncTests {
+    private static let t = Date(timeIntervalSince1970: 1_792_300_000)
+
+    private static func page(_ value: Double) -> HealthDelta {
+        HealthDelta(samples: [Sample(type: .heartRate, start: t, end: t, value: value, unit: "bpm", source: "Watch")])
+    }
+
+    private struct Graph {
+        let health: MockHealthStore
+        let api: MockPlatformAPI
+        let clock: TestClock
+        let env: AppEnvironment
+        let sync: SyncService
+    }
+
+    /// A granted install whose heart rate comes in `pages` pages, not declined yet.
+    private func granted(pages: Int) -> Graph {
+        let health = MockHealthStore(streams: [.quantity(.heartRate)],
+                                     pages: [.quantity(.heartRate): (0..<pages).map { Self.page(Double(60 + $0)) }])
+        let api = MockPlatformAPI()
+        api.syncResponse = SyncResponse(samples: 1, sleep: 0, workouts: 0, daysTouched: ["2026-10-19"])
+        let clock = TestClock()
+        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        env.settings.healthIntroDone = true
+        let sync = SyncService.ungated(env: env)
+        return Graph(health: health, api: api, clock: clock, env: env, sync: sync)
+    }
+
+    /// Ended like the run-start case: no error, not "access denied", not failed, held at no gate. `phase`: `.idle` when
+    /// nothing was accepted; after an accepted page it stays where the upload left it, so the coordinator's scoring
+    /// wait for that page can still begin (`idle → awaitingScores` isn't an edge).
+    private func expectQuietStop(_ g: Graph, phase: SyncPhase, sourceLocation: SourceLocation = #_sourceLocation) {
+        #expect(!g.sync.healthAccessDenied && g.sync.lastError == nil, sourceLocation: sourceLocation)
+        #expect(g.sync.phase == phase, sourceLocation: sourceLocation)
+        #expect(!g.sync.isPostingPage && g.sync.activity == nil, sourceLocation: sourceLocation)
+        #expect(g.sync.pausedFor == nil, sourceLocation: sourceLocation)
+        #expect(g.sync.engineState.lastError == nil, sourceLocation: sourceLocation)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDeclineDuringThePolicyReadReadsAndSendsNothing() async throws {
+        let g = granted(pages: 1)
+        g.env.consent.isProtectedDataAvailable = { true }
+        // The policy isn't known: the run asks `/v1/config` first, then the gate again.
+        var asked = 0
+        g.sync.gate = {
+            asked += 1
+            return asked == 1 ? .policyUnknown : nil
+        }
+        let settings = g.env.settings
+        g.api.beforeConfig = { @MainActor in settings.healthIntroDeclined = true }
+
+        let touched = try await g.sync.upload()
+
+        #expect(g.api.count("config") == 1, "the run did wait on the policy read")
+        #expect(touched.isEmpty)
+        #expect(g.health.limits.isEmpty, "no HealthKit query after the decline")
+        #expect(g.health.committed.isEmpty, "the anchors stay")
+        #expect(g.api.count("sync") == 0)
+        #expect(g.env.settings.lastSync == nil)
+        expectQuietStop(g, phase: .idle)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDeclineWhileAPageUploadsSendsNoFurtherPage() async throws {
+        let g = granted(pages: 3)
+        let settings = g.env.settings
+        // Not now lands while the first page is on its way: that page is the platform's (its anchor commits).
+        g.api.beforeSync = { @MainActor in settings.healthIntroDeclined = true }
+        // Time moves once the accepted page is committed: a pass that still counted as a sync would show it.
+        let clock = g.clock
+        g.health.onCommit = { _ in clock.advance(by: .seconds(60)) }
+
+        let touched = try await g.sync.upload()
+
+        #expect(g.api.count("sync") == 1, "the next page isn't sent")
+        #expect(g.health.committed == [.quantity(.heartRate)], "only the accepted page's anchor is committed")
+        #expect(g.health.pageReads <= 2, "nothing read after the page read ahead: the third page stays unread")
+        // The empty first-score window, the first page, and at most the page read ahead beside its upload.
+        #expect(g.health.limits.count <= 3)
+        #expect(touched == ["2026-10-19"], "the accepted page's days are being scored")
+        #expect(g.env.settings.lastSync == TestClock().now(), "moved by the accepted page, not by a finished pass")
+        #expect(!g.sync.hasBacklog)
+        expectQuietStop(g, phase: .uploading)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDeclineAtAPagesGateKeepsThatPageAfterItsEncoding() async throws {
+        let g = granted(pages: 2)
+        let settings = g.env.settings
+        // The run-start gate passes; Not now lands while the first page is screened at its own gate (the encoding
+        // comes after it): the send itself asks again.
+        var asked = 0
+        g.sync.gate = {
+            asked += 1
+            if asked == 2 { settings.healthIntroDeclined = true }
+            return nil
+        }
+
+        let touched = try await g.sync.upload()
+
+        #expect(asked == 2)
+        #expect(g.api.count("sync") == 0, "the encoded page isn't sent")
+        #expect(g.health.committed.isEmpty, "its anchor stays")
+        #expect(touched.isEmpty)
+        #expect(g.env.settings.lastSync == nil)
+        expectQuietStop(g, phase: .idle)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDeclineDuringTheFirstScoreWindowReadsNoBackfill() async throws {
+        let g = granted(pages: 2)
+        // A first sync: the window goes first; with nothing to score it the backfill would follow in the same run.
+        g.health.recent = [.quantity(.heartRate): [Self.page(58)]]
+        g.api.syncResponse = SyncResponse(samples: 1, sleep: 0, workouts: 0, daysTouched: [])
+        let settings = g.env.settings
+        g.api.beforeSync = { @MainActor in settings.healthIntroDeclined = true }
+
+        let touched = try await g.sync.upload()
+
+        #expect(g.health.recentReads == 1 && g.api.count("sync") == 1)
+        #expect(g.health.pageReads == 0, "the backfill's first read isn't made")
+        #expect(g.health.limits.count == 1)
+        #expect(g.health.committed.isEmpty)
+        #expect(touched.isEmpty)
+        expectQuietStop(g, phase: .idle)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aDeclineDuringAFailingPolicyReadIsNoError() async throws {
+        let g = granted(pages: 1)
+        g.env.consent.isProtectedDataAvailable = { true }
+        g.api.faults["config"] = .init(.status(404, retryAfter: nil))
+        let settings = g.env.settings
+        // Not now lands while the policy is asked for, and that read fails.
+        var asked = 0
+        g.sync.gate = {
+            asked += 1
+            if asked == 1 { settings.healthIntroDeclined = true }
+            return asked == 1 ? .policyUnknown : nil
+        }
+
+        let touched = try await g.sync.upload()
+
+        #expect(g.api.count("config") >= 1, "the run did ask for the policy")
+        #expect(touched.isEmpty && g.health.limits.isEmpty && g.api.count("sync") == 0)
+        #expect(g.sync.lastErrorDetails == nil)
+        expectQuietStop(g, phase: .idle)
+    }
+}

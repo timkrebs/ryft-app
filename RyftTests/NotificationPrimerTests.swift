@@ -71,9 +71,17 @@ struct NotificationPrimerTests {
                                                 serverGate: invite ? .inviteRequired : nil, devicesSetup: true)
         for analytics in [false, true] {
             for push in [false, true] {
-                let plan = FirstRunPlan.make(facts, .init(analyticsStep: analytics, healthIntro: true,
-                                                          notificationsPrimer: push))
-                let selected = trackers == ["garmin"] ? plan.including(.trackerSetup) : plan
+                // The coordinator's `isDue`, per step: its four from the facts, then the prompts and the setup.
+                let flow = Set(OnboardingCoordinator.missing(facts).map(FirstRunStep.init))
+                let selected = FirstRunPlan.make(shown: []) { step in
+                    switch step {
+                    case .invite, .consent, .aboutYou, .wear: flow.contains(step)
+                    case .analytics: analytics
+                    case .health: true
+                    case .notifications: push
+                    case .trackerSetup: trackers == ["garmin"]
+                    }
+                }
                 let baseCount = invite ? 5 : 4
                 #expect(selected.steps.count == baseCount + (analytics ? 1 : 0) + (push ? 1 : 0) + (trackers == ["garmin"] ? 1 : 0))
                 #expect(selected.steps.contains(.notifications) == push)

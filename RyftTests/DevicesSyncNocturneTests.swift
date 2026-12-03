@@ -30,6 +30,7 @@ struct DevicesSyncNocturneTests {
         #expect(CheckSyncPrimary.decide(.notAsked) == .allowAccess)
         #expect(CheckSyncPrimary.decide(.running) == .checkAgain(busy: true, enabled: true))
         #expect(CheckSyncPrimary.decide(.unavailable) == .checkAgain(busy: false, enabled: false))
+        #expect(CheckSyncPrimary.decide(.healthDeferred) == CheckSyncPrimary.none, "tracker setup after Not now: Today asks")
         for phase: TrackerCheckModel.Phase in [.idle, .done, .locked, .failed] {
             #expect(CheckSyncPrimary.decide(phase) == .checkAgain(busy: false, enabled: true), "\(phase)")
         }

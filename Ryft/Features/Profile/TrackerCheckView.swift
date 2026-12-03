@@ -64,6 +64,10 @@ struct TrackerCheckView: View {
             case .notAsked:
                 // D2 K9: not an error; the pinned pill is Allow access.
                 notice(String(localized: "RYFT hasn't asked for Health access yet."), systemImage: "lock")
+            case .healthDeferred:
+                // "Not now" on Apple Health holds here: no button that asks iOS, Today's card does (RFT-192 D2).
+                notice(Self.healthDeferred, systemImage: "heart")
+                    .accessibilityIdentifier("check.healthDeferred")
             case .unavailable:
                 notice(String(localized: "Apple Health isn't available on this device."), systemImage: "heart.slash")
                     .accessibilityIdentifier("check.note")
@@ -94,6 +98,13 @@ struct TrackerCheckView: View {
                comment: "Check sync without a connection: the check runs on the iPhone; uploads wait for the connection.")
     }
 
+    /// Tracker setup's check after "Not now" on Apple Health: where the way back is.
+    static var healthDeferred: String {
+        // swiftlint:disable:next line_length
+        String(localized: "Apple Health isn't connected yet, so there's nothing to check. Tap Connect Apple Health on Today, then check again in Profile → Devices & sync.",
+               comment: "Check sync in tracker setup after Not now on Apple Health: nothing read or asked; Today's card is the way back.")
+    }
+
     /// The page's one primary (§4.5, D6C-15): Allow access while RYFT never asked, else Check again, busy while it runs.
     @ViewBuilder private func primary(_ style: PillButton.Style) -> some View {
         switch CheckSyncPrimary.decide(model.phase) {
@@ -113,6 +124,8 @@ struct TrackerCheckView: View {
             }
             .disabled(!enabled)
             .accessibilityIdentifier("check.run")
+        case .none:
+            EmptyView()
         }
     }
 
@@ -492,5 +505,6 @@ private func checkPreview(_ scenario: SyncCheckScenario, _ phase: TrackerCheckMo
 #Preview("Check sync · running") { checkPreview(.garmin, .running) }
 #Preview("Check sync · offline") { checkPreview(.garmin, online: false) }
 #Preview("Check sync · not asked") { checkPreview(.garmin, .notAsked) }
+#Preview("Check sync · Apple Health not now (tracker setup)") { checkPreview(.garmin, .healthDeferred) }
 #Preview("Check sync · locked") { checkPreview(.garmin, .locked) }
 #endif
