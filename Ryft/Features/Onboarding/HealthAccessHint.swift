@@ -5,6 +5,9 @@ import SwiftUI
 /// tracker chosen (`devices.setup`) it names that tracker's app and the catalog's
 /// route to RYFT's own permission.
 struct HealthAccessHint: View {
+    var offersConnection = false
+    var showsBusy = false
+    @State private var isRequesting = false
     @Environment(\.openURL) private var openURL
     @Environment(\.appEnvironment) private var env
     @Environment(\.locale) private var locale
@@ -16,7 +19,43 @@ struct HealthAccessHint: View {
         return devices.trackers.compactMap(env.trackerCatalog.tracker).first { $0.integration == .vendorApp }?.appTitle
     }
 
+    private var declined: Bool { offersConnection && env.settings.healthIntroDeclined }
+
     var body: some View {
+        if declined {
+            declinedCard
+        } else {
+            emptyCard
+        }
+    }
+
+    private var declinedCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
+                Label("Apple Health isn't connected", systemImage: "heart.text.square")
+                    .font(.ryft(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Connect it and tap Turn On All when iOS lists what RYFT can read; until then RYFT reads nothing from Apple Health.")
+                    .font(.ryft(.callout))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                PillButton(Text("Connect Apple Health"), busy: isRequesting || showsBusy) {
+                    guard !isRequesting, declined else { return }
+                    isRequesting = true
+                    defer { isRequesting = false }
+                    env.analytics.track(.healthAccessRequested)
+                    await HealthBootstrap.requestAccess(in: env, using: env.health)
+                }
+                .accessibilityHint(Text("iOS asks next"))
+                .accessibilityIdentifier("health.connect")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("health.declined")
+    }
+
+    private var emptyCard: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 Label("No Health data yet", systemImage: "heart.text.square")
@@ -79,3 +118,16 @@ struct HealthWriteAccessHint: View {
 #Preview("Health write access hint", traits: .sizeThatFitsLayout) {
     DarkPreview { Card { HealthWriteAccessHint() } }
 }
+
+@MainActor
+private func declinedHintPreview(busy: Bool = false, size: DynamicTypeSize = .large) -> some View {
+    let env = AppEnvironment.test()
+    env.settings.healthIntroDeclined = true
+    return DarkPreview { HealthAccessHint(offersConnection: true, showsBusy: busy) }
+        .environment(\.appEnvironment, env)
+        .dynamicTypeSize(size)
+}
+
+#Preview("Health hint · declined", traits: .sizeThatFitsLayout) { declinedHintPreview() }
+#Preview("Health hint · declined busy", traits: .sizeThatFitsLayout) { declinedHintPreview(busy: true) }
+#Preview("Health hint · declined AX3", traits: .sizeThatFitsLayout) { declinedHintPreview(size: .accessibility3) }

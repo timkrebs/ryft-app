@@ -22,8 +22,12 @@ final class Settings {
     var demoMode: Bool {
         didSet { defaults.set(demoMode, forKey: "demoMode") }
     }
-    /// The "Connect Apple Health" explanation was shown (and answered) for this
-    /// account. Health access is only requested after it, never on a cold launch.
+    /// "Not now" on this install. An explicit request from Today or Profile clears it.
+    var healthIntroDeclined: Bool {
+        didSet { defaults.set(healthIntroDeclined, forKey: "health.introDeclined") }
+    }
+
+    /// The "Connect Apple Health" explanation has been answered on this install.
     var healthIntroDone: Bool {
         didSet { defaults.set(healthIntroDone, forKey: "health.introDone") }
     }
@@ -96,6 +100,7 @@ final class Settings {
         // `bool(forKey:)` also understands "YES"/"NO" strings from launch arguments.
         demoMode = defaults.object(forKey: "demoMode") != nil ? defaults.bool(forKey: "demoMode") : demoDefault
         healthIntroDone = defaults.bool(forKey: "health.introDone")
+        healthIntroDeclined = defaults.bool(forKey: "health.introDeclined")
         jumpToNextExercise = defaults.object(forKey: "train.jumpToNext") == nil || defaults.bool(forKey: "train.jumpToNext")
         sessionLayout = defaults.string(forKey: "train.sessionLayout").flatMap(SessionLayout.init(rawValue:)) ?? .focused
         setColumn = defaults.string(forKey: "train.setColumn").flatMap(SetColumn.init(rawValue:))
@@ -142,6 +147,7 @@ final class Settings {
     /// HealthKit anchors and cached responses are dropped by AuthService.
     func clearPerUserState() {
         lastSync = nil
+        healthIntroDeclined = false
         healthIntroDone = false
         setColumn = nil
         defaults.removeObject(forKey: "insights.dismissed")

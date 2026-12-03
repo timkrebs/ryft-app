@@ -65,7 +65,11 @@ final class TodayViewModel {
     /// Says what the gauge shows, about the same day (ui.md §1.5).
     var sentence: String { content.sentence }
     var isOffline: Bool { !env.connectivity.isOnline }
-    var showsHealthHint: Bool { state.hasNoHealthData }
+    /// "No Health data yet", or, after "Not now" on Connect Apple Health, the way back (its "connect" variant).
+    var showsHealthHint: Bool {
+        if !env.isDemo, env.settings.healthIntroDeclined { return true }
+        return state.hasNoHealthData
+    }
 
     /// The gauge's number: the readiness of the day it shows (rows A and D), else nil.
     var readiness: Double? { content.readiness }
@@ -286,9 +290,10 @@ final class TodayViewModel {
     var healthFactsKey: Date? { sync.engineState.updatedAt ?? state.lastUpdated }
 
     /// Last night from Apple Health and the newest record per source: HealthKit only (cheap
-    /// queries), off the main actor. Locked phone or no access: nothing, quietly.
+    /// queries), off the main actor. Locked phone or no access: nothing, quietly. After "Not now" on Connect Apple
+    /// Health no read at all, as for the sync (`SyncService`).
     func loadHealthFacts() async {
-        guard !state.isDemo, env.auth.isSignedIn, env.health.isAvailable else { return }
+        guard !state.isDemo, env.auth.isSignedIn, env.health.isAvailable, !env.settings.healthIntroDeclined else { return }
         let health = env.health
         let now = env.clock.now()
         let night = try? await health.lastNight(before: now)

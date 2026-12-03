@@ -595,6 +595,9 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     var onCommit: ((HealthStream) -> Void)?
 
     private(set) var authorizationRequests = 0
+    /// `accessStatus()` calls: a probe of iOS's answer, even one that asks nothing.
+    var accessStatusReads: Int { locked { _accessStatusReads } }
+    private var _accessStatusReads = 0
     /// Set off the main actor by `enableBackgroundDelivery()` and read by tests on it: under the lock.
     var backgroundDeliveryEnabled: Bool { locked { _backgroundDeliveryEnabled } }
     private var _backgroundDeliveryEnabled = false
@@ -636,7 +639,10 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     var hasAnchors: Bool { locked { !position.isEmpty } }
 
     func requestAuthorization() async throws { authorizationRequests += 1; access = .asked }
-    func accessStatus() async -> HealthAccess { access }
+    func accessStatus() async -> HealthAccess {
+        locked { _accessStatusReads += 1 }
+        return access
+    }
     func enableBackgroundDelivery() async { locked { _backgroundDeliveryEnabled = true } }
 
     func startObserving(onChange: @escaping @Sendable (_ done: @escaping @Sendable () -> Void) -> Void) {

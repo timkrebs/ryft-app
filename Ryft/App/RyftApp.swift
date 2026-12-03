@@ -119,7 +119,10 @@ struct RyftApp: App {
         // HealthKit wakes the app for deliveries, possibly in a background launch where the
         // scene's tasks don't run: the observers exist before launch finishes. Only for an
         // account that has seen the Health explanation (bootstrap covers the first time).
-        if AuthService.shared.isSignedIn, Settings.shared.healthIntroDone, HealthKitManager.isAvailable {
+        if AuthService.shared.isSignedIn,
+           HealthBootstrap.shouldRequest(introDone: Settings.shared.healthIntroDone,
+                                         declined: Settings.shared.healthIntroDeclined,
+                                         available: HealthKitManager.isAvailable) {
             Self.observeHealthKit(HealthKitManager.shared, coordinator: coordinator)
         }
         // A sync that found HealthKit locked runs again once the phone is unlocked.
@@ -336,6 +339,7 @@ struct RyftApp: App {
                 }
                 // Runs at launch (restored session) and again after each sign-in.
                 .task(id: BootstrapKey(account: auth.accountID, healthIntroDone: settings.healthIntroDone,
+                                       healthIntroDeclined: settings.healthIntroDeclined,
                                        inviteBlocked: APIStatus.shared.inviteBlocked)) {
                     await bootstrap()
                 }
@@ -362,7 +366,8 @@ struct RyftApp: App {
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
                 Task {
-                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel.
+                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
+                    // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
                     await screens.homeSync.enterForeground(eligible: settings.healthIntroDone)
                 }
                 // After the first frame (at launch), concurrently and below the sync: Today
@@ -462,17 +467,19 @@ struct RyftApp: App {
         // Behind an enforced invite gate nothing but onboarding answers; this reruns once
         // it's passed (`BootstrapKey.inviteBlocked`). A warning blocks nothing.
         guard !APIStatus.shared.inviteBlocked else { return }
-        guard env.health.isAvailable else {
-            await state.refresh()
-            return
-        }
         // Health access only after the explanation screen (RootView); reruns when it's answered.
-        guard settings.healthIntroDone else {
+        guard env.health.isAvailable, settings.healthIntroDone else {
             await state.refresh()
             return
         }
-        try? await env.health.requestAuthorization()
-        Self.observeHealthKit(env.health, coordinator: coordinator)
+        // "Not now" (`healthIntroDeclined`): no request and no observers; the foreground sync below still runs, and
+        // `SyncService` skips its Apple Health part. Clearing the flag reruns this (`BootstrapKey`).
+        if HealthBootstrap.isEligible(in: env) {
+            let binding = AccountBinding(env)
+            await HealthBootstrap.requestIfNeeded(in: env)
+            guard !Task.isCancelled, binding.isCurrent(in: env), !APIStatus.shared.inviteBlocked else { return }
+            if HealthBootstrap.isEligible(in: env) { Self.observeHealthKit(env.health, coordinator: coordinator) }
+        }
         if scenePhase != .background {
             await screens.homeSync.enterForeground(checkedSince: checkedSince)
         }
@@ -493,6 +500,7 @@ struct RyftApp: App {
     private struct BootstrapKey: Equatable {
         let account: String?
         let healthIntroDone: Bool
+        let healthIntroDeclined: Bool
         let inviteBlocked: Bool
     }
 }
@@ -575,18 +583,20 @@ struct RootView: View {
                         .safeAreaInset(edge: .top) { importSignInNote }
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
-                case .signedIn where onboarding.holdsFirstRun: SplashView().transition(.opacity)
+                case .signedIn where onboarding.holdsFirstRun: SplashView(firstRun: true).transition(.opacity)
                 case .signedIn where onboarding.flowStep != nil:
                     OnboardingFlowView(model: onboarding).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
                 case .signedIn where onboarding.showsAnalyticsStep:
-                    AnalyticsOptInStepView().transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics))
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where needsHealthIntro:
-                    HealthPermissionView().transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                    HealthPermissionView(progress: onboarding.progress(for: .health))
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // After Apple Health, once: the chosen trackers' setup (`devices.setup`). The first sync runs.
                 case .signedIn where onboarding.showsTrackerSetup:
-                    TrackerSetupStepView(model: onboarding).transition(.opacity)
+                    TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup)).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn: tabs.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 }
@@ -600,16 +610,13 @@ struct RootView: View {
         .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
         .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
+        // The first run's counted screen on show keeps its slot ("Step n of m" never moves back), never from a body.
+        .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
             AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
                              useOther: { await onboarding.useOtherAccount() })
                 .presentedRoot()
-        }
-        // Someone who already answered the system prompt (an earlier version) skips the intro.
-        .task(id: auth.accountID) {
-            guard needsHealthIntro else { return }
-            if await env.health.accessStatus() == .asked { settings.healthIntroDone = true }
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
         // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
@@ -623,9 +630,9 @@ struct RootView: View {
     /// One screen of the root replacing another (PR 6 A G10): `quick`, or none under Reduce Motion.
     private var rootFade: Animation? { Theme.Motion.respecting(reduceMotion, Theme.Motion.quick) }
 
-    /// After sign-in, once per account: explain Apple Health before iOS asks.
+    /// After sign-in, explain Apple Health before iOS asks. The first run's count reads the same predicate.
     private var needsHealthIntro: Bool {
-        env.health.isAvailable && !settings.healthIntroDone
+        onboarding.isDue(.health)
     }
 
     private var onboarding: OnboardingCoordinator { screens.onboarding }
