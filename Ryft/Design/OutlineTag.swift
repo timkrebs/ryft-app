@@ -5,24 +5,35 @@ import SwiftUI
 struct OutlineTag: View {
     nonisolated static let horizontalPadding: CGFloat = 8, verticalPadding: CGFloat = 3
     nonisolated static let outlineWidth: CGFloat = 1
+    /// Accessibility sizes, where the tag may wrap: a rounded rectangle (a capsule's ends would cut through a second
+    /// line) with room enough inside it.
+    nonisolated static let wrappingPadding: CGFloat = 12, wrappingCornerRadius: CGFloat = 12
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
+        let wraps = dynamicTypeSize.isAccessibilitySize
         Text(verbatim: text)
             .font(.ryft(.caption))
             .foregroundStyle(Theme.textSecondary)
             // Wraps at large sizes, never cut.
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Self.horizontalPadding)
-            .padding(.vertical, Self.verticalPadding)
+            .padding(.horizontal, wraps ? Self.wrappingPadding : Self.horizontalPadding)
+            .padding(.vertical, wraps ? Self.wrappingPadding / 2 : Self.verticalPadding)
             .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(Theme.textPrimary.opacity(PillButton.outlineOpacity), lineWidth: Self.outlineWidth)
+                if wraps {
+                    RoundedRectangle(cornerRadius: Self.wrappingCornerRadius, style: .continuous)
+                        .strokeBorder(outline, lineWidth: Self.outlineWidth)
+                } else {
+                    Capsule(style: .continuous).strokeBorder(outline, lineWidth: Self.outlineWidth)
+                }
             }
     }
+
+    private var outline: Color { Theme.textPrimary.opacity(PillButton.outlineOpacity) }
 }
 
 // MARK: - previews (dark only)

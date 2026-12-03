@@ -13,6 +13,21 @@ private final class KilledFlags: FeatureFlagProvider {
     func known(_ flag: FeatureFlag) -> Bool? { false }
 }
 
+/// `today.recommendation` as the live `FlagStore` has it: observable, the shown answer and the newest one apart (a kill
+/// switch arriving between screens).
+@MainActor
+@Observable
+private final class SwitchableFlags: FeatureFlagProvider {
+    var shown = true
+    var newestOn = true
+    @ObservationIgnored var onNewest: (@MainActor () -> Void)?
+    var newestAnalytics: AnalyticsConfig? { nil }
+    func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && shown }
+    func source(of flag: FeatureFlag) -> FlagSource { .override }
+    func newest(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && newestOn }
+    func known(_ flag: FeatureFlag) -> Bool? { newest(flag) }
+}
+
 /// The model on a scripted platform (design note §5): the clock moves only when the test says, the flag is on unless
 /// the test says otherwise, the store is in memory and the account's.
 @MainActor
@@ -23,14 +38,15 @@ private struct Rig {
     let env: AppEnvironment
     let model: CoachBriefModel
 
-    init(flags: [FeatureFlag: Bool] = [.todayRecommendation: true], online: Bool = true, demo: Bool = false) {
-        if demo {
+    init(flags: [FeatureFlag: Bool] = [.todayRecommendation: true], online: Bool = true, demo: Bool = false,
+         provider: FeatureFlagProvider? = nil) {
+        if demo || provider != nil {
             let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
             api.now = { [clock] in clock.now() }
             env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api,
                                  demoAPI: api, auth: .preview(), persistence: store, clock: clock, notifier: MockNotifier(),
-                                 flags: StaticFlags(flags), connectivity: .preview(online: online), defaults: defaults,
-                                 demoOverride: true)
+                                 flags: provider ?? StaticFlags(flags), connectivity: .preview(online: online),
+                                 defaults: defaults, demoOverride: demo)
             env.reads.random = { $0.lowerBound }
             env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)
         } else {
@@ -281,6 +297,127 @@ struct CoachBriefModelTests {
 
         await rig.model.load()
         #expect(rig.model.brief != nil, "a read under the current standing shows")
+    }
+
+    // MARK: late answers (review round 1, 1)
+
+    /// The answer is out when the account changes: it lands for nobody.
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerLandingAfterForgetIsDropped() async throws {
+        let rig = Rig()
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+        rig.model.forget()
+        hold.release()
+        await loading.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.cached == nil, "nothing landed")
+        #expect(rig.document == nil, "and nothing saved")
+    }
+
+    /// The answer is out when the kill switch arrives (the newest answer off, the shown one still on): dropped unsaved.
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerLandingAfterTheKillSwitchIsDropped() async throws {
+        let flags = SwitchableFlags()
+        let rig = Rig(provider: flags)
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+        flags.newestOn = false
+        hold.release()
+        await loading.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.cached == nil && rig.model.brief == nil, "nothing shown")
+        #expect(rig.document == nil, "nothing saved")
+    }
+
+    // MARK: the consent window (review round 1, 2 and 3)
+
+    /// A withdrawal on its way (`withdrawalInFlight`) or without an answer (`withdrawalUnresolvedSince`): hidden, asked
+    /// nothing; shown again once it is over (no hook wired here: the deletion is the next test's).
+    @Test func aWithdrawalOnItsWayHidesTheBriefAndAsksNothing() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        try #require(rig.model.brief != nil)
+
+        rig.env.consent.withdrawalRequestStarted()
+        #expect(rig.model.brief == nil, "the DELETE is out")
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 1, "nothing asked meanwhile")
+        rig.env.consent.withdrawalRequestEnded()
+        #expect(rig.model.brief != nil)
+
+        let account = try #require(rig.env.auth.accountID)
+        rig.env.consent.withdrawalUnresolved(since: rig.clock.now())
+        #expect(rig.model.brief == nil, "no answer to the withdrawal yet")
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 1)
+        rig.env.defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account))
+        rig.env.consent.reload()
+        #expect(rig.model.brief != nil)
+    }
+
+    /// The app's graph: a withdrawal deletes the account's brief in its own step, so an agreement again the same day
+    /// (the old copy's standing would match once more) shows nothing until a new read.
+    @Test(.timeLimit(.minutes(1)))
+    func aWithdrawalDeletesTheBriefSoAnAgreementAgainShowsNoOldCopy() async throws {
+        let api = MockPlatformAPI()
+        let date = Date(timeIntervalSince1970: 1_795_737_600)
+        let clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.todayRecommendation: true, .recoveryCheckin: true])
+        env.consent.isProtectedDataAvailable = { true }
+        let state = AppState(env: env)
+        let sync = SyncService.ungated(env: env)
+        let screens = ScreenModels(state: state, sync: sync,
+                                   coordinator: SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: clock),
+                                   store: TrainPreview.store, library: TrainPreview.library, apiStatus: APIStatus())
+        var onDisk: CoachBriefModel.Cached? { env.persistence.document(CoachBriefModel.Cached.self, key: Repository.coachBriefKey) }
+        await screens.onboarding.check(force: true)
+        await screens.coachBrief.load()
+        try #require(screens.coachBrief.brief != nil && onDisk != nil)
+
+        #expect(await screens.onboarding.withdrawConsent())
+        #expect(screens.coachBrief.cached == nil && onDisk == nil, "gone from memory and disk")
+        #expect(await screens.onboarding.agree())
+        #expect(screens.coachBrief.brief == nil && onDisk == nil, "no old copy after agreeing again")
+    }
+
+    // MARK: notLive and the gate (review round 1, 4)
+
+    /// The gate going off and on with no load in between still lets an old `404` go.
+    @Test(.timeLimit(.minutes(1)))
+    func aGateChangeNoLoadSawStillAsksAgain() async throws {
+        let flags = SwitchableFlags()
+        let rig = Rig(provider: flags)
+        rig.api.coachBriefLive = false
+        await rig.model.load()
+        try #require(rig.model.availability == .notLive)
+
+        flags.shown = false
+        flags.newestOn = false
+        #expect(await eventually { rig.model.availability == .unknown }, "the watch saw the gate close")
+        flags.shown = true
+        flags.newestOn = true
+        rig.api.coachBriefLive = true
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        #expect(rig.model.brief != nil)
+    }
+
+    // MARK: the mapping (review round 1, 5)
+
+    @Test func theMappingFollowsTheStrainSoFar() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        let first = try #require(rig.model.presentation(strainSoFar: 12.4, locale: MockCoach.locale))
+        #expect(rig.model.presentation(strainSoFar: 12.4, locale: MockCoach.locale)?.strainSoFar == first.strainSoFar)
+        #expect(rig.model.presentation(strainSoFar: 8.0, locale: MockCoach.locale)?.strainSoFar == 8.0, "mapped again")
+        #expect(rig.model.presentation(strainSoFar: 8.0, locale: Locale(identifier: "de_DE"))?.locale.identifier == "de_DE")
     }
 
     @Test func aGateHidesTheBriefWithoutWritingOverTheCache() async throws {

@@ -240,7 +240,7 @@ private struct CoachWhySectionView: View {
     }
 }
 
-/// A section's title (13, `textTertiary`, a header) with the pillar's mark and word at its trailing edge (stacked from AX1),
+/// A section's title (13, `textSecondary`, a header) with the pillar's mark and word at its trailing edge (stacked from AX1),
 /// over a `Card`. The title line is one VoiceOver heading: "Training, measured".
 private struct CoachWhyTrailing {
     let kind: ConfidenceKind
@@ -273,7 +273,14 @@ private struct CoachWhyGroup<Content: View>: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Metrics.itemSpacing))
         layout {
-            GroupTitle(Text(verbatim: title))
+            // `GroupTitle`'s type and width, in `textSecondary`: these titles carry meaning (the pillar a reason is about),
+            // so they get body contrast, not a grouped list's tertiary (ui-validator round 1).
+            Text(verbatim: title)
+                .font(.ryft(.label))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
             if let trailing {
                 HStack(spacing: markGap) {
                     ConfidenceMark(trailing.kind)

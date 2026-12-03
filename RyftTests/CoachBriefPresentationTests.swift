@@ -397,6 +397,14 @@ struct CoachBriefPresentationTests {
         #expect(p.recoverRow.ruler?.labels.last == midnight, "\(String(describing: p.recoverRow.ruler?.labels))")
     }
 
+    /// German, as the German screenshots should read (ui-validator round 1): 24-hour times, the wake hour two-digit.
+    @Test func jonasSleepWindowInGerman() throws {
+        let p = try Support.presentation(.jonas, locale: Locale(identifier: "de_DE"))
+        #expect(p.recoverRow.value == "21:15–21:45")
+        #expect(p.recoverRow.captions.first?.hasSuffix("06:30") == true, "\(p.recoverRow.captions)")
+        #expect(p.sleepWindow?.wake == "06:30")
+    }
+
     @Test func aWindowPastMidnightWidensTheRulerInsteadOfClipping() throws {
         let brief = try Support.edited("coach-brief-mara-build") {
             Support.update(&$0, "recover") { $0["bedtime_from"] = "23:45"; $0["bedtime_to"] = "00:15" }

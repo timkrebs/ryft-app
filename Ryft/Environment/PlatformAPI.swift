@@ -221,6 +221,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     #if DEBUG
     /// Runs as `GET /v1/recovery/status` arrives, before it answers (tests hold a load open with it).
     var beforeRecoveryStatus: (@Sendable () async -> Void)?
+    /// Runs as `GET /v1/coach/brief` arrives, before it answers (tests change the owner or the gate meanwhile).
+    var beforeCoachBrief: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
     var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
     var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
@@ -962,6 +964,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func coachBrief(day: String?) async throws -> CoachBrief {
         try enter("coachBrief")
         lock.withLock { askedBriefDays.append(day) }
+        #if DEBUG
+        if let hold = beforeCoachBrief { await hold() }
+        #endif
         let now = now()
         let clock = recoveryClock
         if let day {

@@ -40,10 +40,20 @@ final class CoachBriefModel {
     @ObservationIgnored private var restored = false
     private(set) var cached: Cached?
     private(set) var availability: Availability = .unknown
+    /// The gate as last seen (`noteEnabled`): any change lets a `notLive` verdict go.
+    @ObservationIgnored private var lastEnabled: Bool?
+    /// Watches the gate where its inputs are observable (the live `FlagStore`, the sign-in, Demo data), so a change no
+    /// load saw still lets `notLive` go.
+    @ObservationIgnored private var enabledWatch: ObservationWatch?
+    /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
+    @ObservationIgnored private var memo: (key: PresentationKey, value: CoachBriefPresentation)?
 
     init(env: AppEnvironment, accountClock: @escaping () -> AccountClock = { AccountClock(accountTimeZone: nil) }) {
         self.env = env
         self.accountClock = accountClock
+        lastEnabled = env.coachBriefEnabled
+        enabledWatch = ObservationWatch(read: { [weak self] in _ = self?.enabled },
+                                        changed: { [weak self] in self?.noteEnabled() })
     }
 
     /// The account's time zone from the signed-in user (`AppState.user.tz`), as the recovery store has it.
@@ -69,10 +79,14 @@ final class CoachBriefModel {
 
     // MARK: what is shown (derived, never stored)
 
+    /// A withdrawal is on its way or has no answer yet (`ConsentState.withdrawalInFlight`, `withdrawalUnresolvedSince`):
+    /// nothing is shown or asked meanwhile, as for RYFT Age and analytics (`AppEnvironment.analyticsPolicy`).
+    var isWithdrawing: Bool { env.consent.withdrawalInFlight || env.consent.withdrawalUnresolvedSince != nil }
+
     /// The brief on screen; nil hides the card and the Why sheet. Shown while enabled and served, this account's, under
-    /// the consent standing it was read under, and of the account's today or yesterday.
+    /// the consent standing it was read under (and no withdrawal on its way), and of the account's today or yesterday.
     var brief: CoachBrief? {
-        guard enabled, availability == .live || availability == .unknown, let cached,
+        guard enabled, availability == .live || availability == .unknown, let cached, !isWithdrawing,
               cached.account == currentAccount, cached.withdrawnAt == env.consent.withdrawnAt else { return nil }
         guard cached.brief.day >= accountClock().day(at: now, shifting: -1) else { return nil }
         return cached.brief
@@ -85,12 +99,29 @@ final class CoachBriefModel {
     var isDated: Bool { brief.map { $0.day < accountToday } ?? false }
 
     /// The mapper on the shown brief; nil while hidden. A dated brief goes to the mapper as `stale` (its dated kicker and
-    /// no needle) and without today's strain so far.
+    /// no needle) and without today's strain so far. Mapped again only when the brief, the strain so far, the locale or
+    /// the account's day (and zone) changed: the mapper reads `now` only for the day.
     func presentation(strainSoFar: Double?, locale: Locale) -> CoachBriefPresentation? {
         guard let brief else { return nil }
-        let dated = brief.day < accountToday
-        return CoachBriefPresentation(dated ? brief.markedStale : brief, strainSoFar: dated ? nil : strainSoFar,
-                                      now: now, calendar: calendar, locale: locale)
+        let today = accountToday
+        let dated = brief.day < today
+        let calendar = calendar
+        let key = PresentationKey(brief: brief, strainSoFar: dated ? nil : strainSoFar, locale: locale.identifier,
+                                  accountToday: today, timeZone: calendar.timeZone.identifier)
+        if let memo, memo.key == key { return memo.value }
+        let value = CoachBriefPresentation(dated ? brief.markedStale : brief, strainSoFar: key.strainSoFar,
+                                           now: now, calendar: calendar, locale: locale)
+        memo = (key, value)
+        return value
+    }
+
+    /// What a mapping is made from.
+    private struct PresentationKey: Equatable {
+        let brief: CoachBrief
+        let strainSoFar: Double?
+        let locale: String
+        let accountToday: String
+        let timeZone: String
     }
 
     // MARK: the read
@@ -100,13 +131,10 @@ final class CoachBriefModel {
     /// to refresh, Try again) goes past a `Retry-After` hold.
     func load(userInitiated: Bool = false) async {
         guard !Task.isCancelled else { return }
-        guard enabled else {
-            // The flag went off: a later "on" asks again rather than trusting an old 404.
-            if availability != .unknown { availability = .unknown }
-            return
-        }
+        noteEnabled()
+        guard enabled else { return }
         restore()
-        guard availability != .notLive else { return }
+        guard availability != .notLive, !isWithdrawing else { return }
         let owner = self.owner
         let api = env.api
         let withdrawnAt = env.consent.withdrawnAt
@@ -121,7 +149,9 @@ final class CoachBriefModel {
                     return .notLive
                 }
             }
-            guard owns(owner), enabled, let read else { return }
+            // The answer is taken only by the owner that asked, with the gate still open and the consent standing as it
+            // was asked under: anything else drops it, unsaved (a withdrawal also bumps the owner, `consentWithdrawn`).
+            guard owns(owner), enabled, !isWithdrawing, env.consent.withdrawnAt == withdrawnAt, let read else { return }
             switch read {
             case .brief(let brief):
                 availability = .live
@@ -151,7 +181,25 @@ final class CoachBriefModel {
         generation += 1
         restored = false
         cached = nil
+        memo = nil
         availability = .unknown
+    }
+
+    /// A consent withdrawal was recorded, or its hold before the `DELETE` leaves (`ConsentState.withdrawalRecorded`): the
+    /// account's brief goes from the disk and memory, and a read in flight is dropped when it lands. Hiding alone isn't
+    /// enough: an agreement again the same day would make the old copy's standing match once more.
+    func consentWithdrawn() {
+        env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
+        forget()
+    }
+
+    /// The gate changed since it was last seen (a flag answer, a sign-in or out, Demo data): an old `notLive` goes, so the
+    /// next "on" asks again rather than trusting an old `404`.
+    private func noteEnabled() {
+        let isOn = enabled
+        guard isOn != lastEnabled else { return }
+        lastEnabled = isOn
+        if availability == .notLive || (!isOn && availability != .unknown) { availability = .unknown }
     }
 
     // MARK: private

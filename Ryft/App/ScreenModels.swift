@@ -111,14 +111,18 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
-        // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
-        // to see the gate close, and a replay once consent is back can't come first.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin] in recoveryCheckin?.consentClosed() }
         // The brief is the account's (or demo data's): it goes with the account-state forgetters, and a read in flight is
-        // dropped when it lands. A consent withdrawal hides the cached one by itself (`CoachBriefModel.Cached.withdrawnAt`).
+        // dropped when it lands.
         let coachBrief = CoachBriefModel(state: state)
         self.coachBrief = coachBrief
         state.forgetsAccountState { [weak coachBrief] in coachBrief?.forget() }
+        // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
+        // to see the gate close, and a replay once consent is back can't come first. The brief's cached copy goes in the
+        // same step (one hook, so both: an agreement again the same day can't show the old copy).
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak coachBrief] in
+            recoveryCheckin?.consentClosed()
+            coachBrief?.consentWithdrawn()
+        }
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)
         today = TodayViewModel(state: state, sync: sync, coordinator: coordinator, push: push,

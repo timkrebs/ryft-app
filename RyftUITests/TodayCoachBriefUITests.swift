@@ -82,6 +82,9 @@ final class TodayCoachBriefUITests: XCTestCase {
         app.launchArguments = ["-demoMode", "YES", "-RyftTab", "today", "-coachMarks.today.done", "YES",
                                "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
                                "-RyftFlags", "today.recommendation,today.my_day", "-RyftCoachBrief", scenario]
+        // A simulator may carry the Mac's "24-Hour Time" off (`AppleICUForce12HourTime`), which outranks the region: the
+        // locale's own clock, for this launch only.
+        if locale != "en_US" { app.launchArguments += ["-AppleICUForce12HourTime", "NO"] }
         app.launch()
         let card = card(in: app)
         XCTAssertTrue(card.waitForExistence(timeout: wait))
@@ -147,6 +150,15 @@ final class TodayCoachBriefUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["coach.why.sheet"].firstMatch.waitForExistence(timeout: wait))
         sleep(1)
         shot("why-jonas-ax3")
+        // To the end: the scoring explainer's link, the sheet's last line, on screen.
+        let link = app.descendants(matching: .any)["coach.why.link"].firstMatch
+        var tries = 0
+        while !(link.exists && link.isHittable && link.frame.maxY < app.frame.maxY - 60) && tries < 30 {
+            drag(app, by: 500)
+            tries += 1
+        }
+        drag(app, by: 300)
+        shot("why-jonas-ax3-bottom")
     }
 
     @MainActor
