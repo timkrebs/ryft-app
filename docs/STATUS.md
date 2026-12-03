@@ -336,6 +336,27 @@
 - **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
 - **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
 
+## 2026-12-02 · Morning check-in beta
+
+Behind `recovery.checkin`. Plan and review: `docs/work/2026-12-02-checkin-beta/`.
+
+- **Done:** Today shows the check-in estimate in the Recovery arc (dashed) and tile ("Estimated" + source) when there
+  is no wearable recovery for the day. Past check-ins (30 days) can be viewed and deleted with the flag off; answers
+  within 14 days can be edited with the flag on. Nutrition coaching uses `readiness_display`.
+- **Fix round 1 (Codex review of `ddbba71`, `fix-r1.md`; owner decisions 2026-12-02):** no `recovery_checkin`
+  tracking (not measured). A new check-in composes bed and wake on the phone's clock; `{date}` follows the wake and
+  that offset, refused outside the account's 14-day window (`AccountClock` serves only that window and the history
+  range). A draft is stored only with confirmed consent (or a policy not yet re-read) and the flag on; flag off or a
+  consent refusal drops queued drafts. Erasure: the intent is kept per account until RYFT confirms the DELETE (lost
+  answers, flag off, sign-out); stale status reads after it are ignored. Past check-ins for every signed-in account.
+  Today and the widget read the day's newest score (`Repository.latestScore`).
+- **Verified in the simulator only (iOS 27.2):** the check-in unit suites and the Demo UI test (save → Estimated →
+  Past check-ins → delete). The full unit plan locally: 15 layout failures, identical on main's code, because the
+  licensed fonts are missing from this checkout; CI has them. Nothing on a device yet.
+- **Open:** the second occurrence of a DST night's repeated hour (F-56); an answer only in the outbox isn't listed in
+  Past check-ins; the nits in `review.md`. Travel: the Today card and ring stay on the account's day, so an answer
+  saved for the phone's other day shows in Past check-ins (and seeds the sheet), not on the card.
+
 ## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
 
 Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
@@ -349,10 +370,6 @@ Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a wa
   (tokens only), English and German.
 - **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
   the Demo UI test with the flag on. Nothing on a device yet.
-- **Open:** the Today ring's estimated fill from `RecoveryStatus.recovery_score`; `CoachingBriefing.recovery` /
-  `readiness_display`; history and delete UI; checking in while the phone's date differs from the account's (refused
-  with the reason since the review round, edits still work); choosing the second of a DST night's repeated hour; a flag
-  switched off mid-save ends that save.
 - **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
   the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
   endpoints keep their instants; a remote off closes what's open. Details: `review.md`.

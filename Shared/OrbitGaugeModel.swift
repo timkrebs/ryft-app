@@ -12,6 +12,7 @@ struct OrbitGaugeValues: Hashable, Sendable {
     var readiness: Int?
     /// Inner orbit, counter-clockwise from the top, 0–1.
     var recovery: Double?
+    var recoveryEstimated: Bool = false
     /// Inner orbit, clockwise from the top, 0–1.
     var sleep: Double?
     /// Outer orbit, clockwise from the top, on the platform's 0–21 scale.

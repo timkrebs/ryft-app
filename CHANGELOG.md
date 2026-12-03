@@ -17,6 +17,7 @@ Store "What's New".
 
 ### Added
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
 - RYFT Age on Insights (behind `age.enabled`, adults only): an age in years next to the calendar age, its range and confidence, the years each habit is worth, up to three what-ifs, and the last 12 weeks.
 - Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.

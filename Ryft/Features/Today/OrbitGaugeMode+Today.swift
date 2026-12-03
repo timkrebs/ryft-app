@@ -58,5 +58,6 @@ extension OrbitGaugeValues {
     init(_ tiles: TodayPresentation.Tiles, readiness: Int?) {
         self.init(readiness: readiness, recoveryScore: tiles.recovery, sleepPerformance: tiles.source?.sleepPerformance,
                   strain: tiles.source?.strain)
+        recoveryEstimated = tiles.estimateConfidence != nil
     }
 }

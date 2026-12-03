@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -82,6 +82,34 @@ lint: check-entitlements check-mark-svg
 	python3 scripts/check-rounding.py --self-test
 	python3 scripts/testflight.py --self-test
 	python3 scripts/ci-test-times.py --self-test
+	python3 scripts/ci-shards.py --self-test
+	python3 scripts/coverage-union.py --self-test
+	sh -n scripts/ci-test.sh
+	sh -n scripts/ci-simulator-cleanup.sh
+	sh scripts/ci-simulator-cleanup.sh --self-test
+	CI_TEST_DRY_RUN=1 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+		sh scripts/ci-test.sh devices > /dev/null
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
+		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
+		status=$$?; rm -rf "$$products"; exit $$status
+	# UI_START=after-unit: UI smoke starts only once every unit shard has its result.
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards \
+		UI_START=after-unit UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; units=$$(grep -n 'Unit-2.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		start=$$(grep -n 'unit shards done after' "$$products/out.txt" | cut -d: -f1); \
+		uis=$$(grep -n 'UISmoke-1.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		if [ $$status -eq 0 ] && [ -n "$$start" ] && [ "$$units" -lt "$$start" ] && [ "$$start" -lt "$$uis" ] && \
+			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	python3 scripts/ci-shard-check.py self-test
+	sh -n scripts/ci-fake-xcrun.sh
+	sh -n scripts/ci-lint-cases.sh
+	# ci-test.sh and the simulator cleanup against fakes (no simulator, never the checkout's build/): every assigned
+	# test ran or the shard is red, the shards split the plan exactly once, a retry only for a start without tests and
+	# with its first bundle kept, the cleanup only of the job's own devices and of runs without a live lock.
+	sh scripts/ci-lint-cases.sh
 	python3 scripts/check-accent-use.py
 	python3 scripts/check-rounding.py
 	python3 scripts/trackers.py --self-test
@@ -89,6 +117,9 @@ lint: check-entitlements check-mark-svg
 	python3 scripts/make-tracks.py --check
 	python3 scripts/builtin-exercises.py --check
 	python3 scripts/import-fold-check.py
+
+shard-weights:
+	python3 scripts/ci-shards.py --refresh $(TIMES) --out scripts/ci-shard-weights.json
 
 # The tracker catalog's bundled copy: Content/trackers.json into its generated region at the end of
 # Ryft/Health/HealthKitManager+Status.swift (ADR 0002). Run after editing the JSON.
