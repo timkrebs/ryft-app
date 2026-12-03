@@ -7226,6 +7226,24 @@
         }
       }
     },
+    "coach.confidence.fuel.mid" : {
+      "comment" : "VoiceOver, coach confidence: the fuel pillar at the end of a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "fuel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        }
+      }
+    },
     "coach.confidence.item" : {
       "comment" : "Coach confidence: a pillar and its word, e.g. Training measured.",
       "extractionState" : "extracted_with_value",
@@ -7288,6 +7306,24 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Recovery"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.confidence.recovery.mid" : {
+      "comment" : "VoiceOver, coach confidence: the recovery pillar in the middle of a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "recovery"
           }
         },
         "de" : {
@@ -7365,7 +7401,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Defizit ist heute halbiert, weil %@."
+            "value" : "Dein Defizit ist heute halbiert, denn %@."
           }
         }
       }
@@ -7419,7 +7455,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Defizit ist heute pausiert, weil %@."
+            "value" : "Dein Defizit ist heute pausiert, denn %@."
           }
         }
       }
@@ -7467,13 +7503,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Plan %1$@ kcal on yesterday's, because %2$@."
+            "value" : "%1$@ kcal vs yesterday's plan, because %2$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plan %1$@ kcal gegenüber gestern, weil %2$@."
+            "value" : "%1$@ kcal gegenüber dem gestrigen Plan, denn %2$@."
           }
         }
       }
@@ -7485,13 +7521,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Plan %@ kcal on yesterday's."
+            "value" : "%@ kcal vs yesterday's plan."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plan %@ kcal gegenüber gestern."
+            "value" : "%@ kcal gegenüber dem gestrigen Plan."
           }
         }
       }
@@ -7581,7 +7617,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "die Einheit oder Spanne von heute den Kohlenhydratbedarf setzt"
+            "value" : "die Einheit oder Spanne von heute setzt den Kohlenhydratbedarf"
           }
         }
       }
@@ -7701,13 +7737,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Minus %@ kilocalories against yesterday's plan"
+            "value" : "%@ kilocalories fewer than yesterday's plan"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Minus %@ Kilokalorien gegenüber dem gestrigen Plan"
+            "value" : "%@ Kilokalorien weniger als der gestrige Plan"
           }
         }
       }
@@ -7719,13 +7755,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Plus %@ kilocalories against yesterday's plan"
+            "value" : "%@ kilocalories more than yesterday's plan"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plus %@ Kilokalorien gegenüber dem gestrigen Plan"
+            "value" : "%@ Kilokalorien mehr als der gestrige Plan"
           }
         }
       }
@@ -8431,13 +8467,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Paused while your status is set."
+            "value" : "Rest up. Targets are off until you say so."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pausiert, solange dein Status gesetzt ist."
+            "value" : "Ruhe dich aus. Ziele sind pausiert, bis du sie wieder einschaltest."
           }
         }
       }
@@ -9354,13 +9390,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Need %1$@ · wake %2$@"
+            "value" : "Sleep need %1$@ · wake %2$@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bedarf %1$@ · Aufwachen %2$@"
+            "value" : "Schlafbedarf %1$@ · Aufwachen %2$@"
           }
         }
       }
