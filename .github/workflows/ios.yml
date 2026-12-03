@@ -138,6 +138,17 @@ jobs:
       RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
       # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
       POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
+      # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
+      # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
+      # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
+      # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet.
+      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
+      UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
+      # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
+      # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
+      UI_START: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'with-unit' || 'after-unit' }}
+      # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
+      UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:
@@ -157,7 +168,11 @@ jobs:
         if: env.RUN == 'true'
         # The Mac keeps its workspace: without this, the always() steps below could time and upload an earlier job's
         # bundles when a step before the tests fails.
-        run: rm -rf build/*.xcresult build/test-times.json build/attachments
+        # The .xctestrun files too: after an Xcode update the kept DerivedData would hold two per plan.
+        run: |
+          rm -rf build/*.xcresult build/test-times.json build/coverage*.json build/attachments build/DD-* build/shards build/logs build/unit.status \
+            build/retries build/simulators.tsv
+          rm -f build/DerivedData/Build/Products/*.xctestrun
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
       - name: Package cache
@@ -166,15 +181,18 @@ jobs:
         with:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Earlier simulators
+        # The devices an earlier job on the Mac left behind when it died before its cleanup: only runs whose lock is
+        # gone or stale (docs/CI.md → Runners).
+        # A wedged CoreSimulator can block simctl; the Simulator step after it then fails on its own if it must.
+        if: env.RUN == 'true' && env.POOL == 'mac'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: sh scripts/ci-simulator-cleanup.sh --before
       - name: Simulator
         if: env.RUN == 'true'
-        # Booted here, so its (slow, first-run) boot doesn't count against the tests.
-        run: |
-          dest="$(sh scripts/ci-simulator.sh)"
-          echo "DESTINATION=$dest" >> "$GITHUB_ENV"
-          udid="${dest##*id=}"
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
+        # A disk floor on the Mac, then this job's devices, booted before the tests (docs/CI.md → Runners).
+        run: sh scripts/ci-test.sh devices
       - name: Build for testing
         if: env.RUN == 'true'
         # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
@@ -201,27 +219,28 @@ jobs:
             echo "::error::The Xcode compilation cache is on in this build (lines above); it must stay off (docs/CI.md → Runners)."
             exit 1
           fi
-      # Each test step first removes its own result bundle. The self-hosted runner keeps its workspace, and a
-      # bundle from a timed-out step (main, 2026-10-29) was there when the next run reached it, so xcodebuild refused
-      # to start ("Existing file at -resultBundlePath").
-      - name: Unit tests
+      - name: Unit tests and UI smoke
+        id: tests
         if: env.RUN == 'true' && env.FULL != 'true'
-        # 25: Nocturne PR 6's hosted accessibility tests took the plan to ~15 min on this runner (main ~10).
-        timeout-minutes: 25
+        # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
+        timeout-minutes: 40
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
+        # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
-        run: |
-          rm -rf build/Unit.xcresult
-          unset XCODE_XCCONFIG_FILE
-          xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
-            -resultBundlePath build/Unit.xcresult
+        # exec: the script gets the runner's cancel/timeout signal itself and stops its own xcodebuilds.
+        run: exec sh scripts/ci-test.sh run
       - name: Unit test failures
         if: failure() && env.RUN == 'true' && env.FULL != 'true'
         # A parallel run's log names a failed Swift Testing test but not its issue: print the issues from the bundle.
         run: |
-          [ -d build/Unit.xcresult ] || exit 0
-          xcrun xcresulttool get test-results summary --path build/Unit.xcresult --compact | python3 -c '
+          bundles=()
+          for bundle in build/Unit-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then bundles=(build/Unit.xcresult); fi
+          for bundle in "${bundles[@]}"; do
+            [ -d "$bundle" ] || continue
+            xcrun xcresulttool get test-results summary --path "$bundle" --compact | python3 -c '
           import json, sys
           def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
               s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
@@ -231,22 +250,35 @@ jobs:
           except ValueError:
               failures = []  # an incomplete bundle (a timed-out step): the job is red already
           for f in failures:
-              print("::error title=%s::%s" % (esc(f.get("testName", "?"), True), esc(f.get("failureText", ""))))'
+              title = sys.argv[1] + ": " + f.get("testName", "?")
+              print("::error title=%s::%s" % (esc(title, True), esc(f.get("failureText", ""))))' \
+              "$(basename "$bundle" .xcresult)"
+          done
       - name: Coverage
-        if: env.RUN == 'true' && env.FULL != 'true'
+        if: always() && env.RUN == 'true' && env.FULL != 'true' && steps.tests.outcome != 'skipped'
         run: |
-          xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
+          if [ ! -f build/unit.status ] || [ "$(cat build/unit.status)" != passed ]; then
+            echo "Unit tests did not pass. Skipping coverage."
+            exit 0
+          fi
+          # Shards: the union of their lines (scripts/coverage-union.py); xcresulttool's merged bundle loses coverage.
+          shards=()
+          for bundle in build/Unit-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            name=$(basename "$bundle" .xcresult)
+            xcrun xccov view --report --json "$bundle" > "build/coverage-$name.json"
+            shards+=("build/coverage-$name.json")
+          done
+          if [ "${#shards[@]}" -gt 0 ]; then
+            python3 scripts/coverage-union.py --out build/coverage.json "${shards[@]}"
+            # For comparison only (not the gate): what the merged bundle claims.
+            xcrun xccov view --report --json build/Unit.xcresult > build/coverage-merged.json
+            echo "xcresulttool merge (not used):"
+            python3 scripts/coverage.py build/coverage-merged.json || true
+          else
+            xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
+          fi
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
-      - name: UI smoke
-        if: env.RUN == 'true' && env.FULL != 'true'
-        timeout-minutes: 25
-        # TestPlans/UISmoke: a failing test is retried up to twice before it counts.
-        run: |
-          rm -rf build/UISmoke.xcresult
-          unset XCODE_XCCONFIG_FILE
-          xcodebuild test-without-building -scheme Ryft -testPlan UISmoke -destination "$DESTINATION" \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
-            -resultBundlePath build/UISmoke.xcresult
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
         timeout-minutes: 45
@@ -266,7 +298,13 @@ jobs:
         timeout-minutes: 5
         run: |
           bundles=()
-          for bundle in build/Unit.xcresult build/UISmoke.xcresult build/Full.xcresult; do
+          for bundle in build/Unit-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ] && [ -d build/Unit.xcresult ]; then
+            bundles+=(build/Unit.xcresult)
+          fi
+          for bundle in build/UISmoke-*.xcresult build/UISmoke.xcresult build/Full.xcresult; do
             if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
           done
           if [ "${#bundles[@]}" -eq 0 ]; then
@@ -280,7 +318,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-times-${{ github.run_attempt }}
-          path: build/test-times.json
+          path: |
+            build/test-times.json
+            build/coverage.json
+            build/coverage-Unit-*.json
           if-no-files-found: ignore
           retention-days: 30
       - name: Failure attachments
@@ -305,14 +346,17 @@ jobs:
           name: test-results-${{ github.run_attempt }}
           path: |
             build/*.xcresult
+            build/retries
             build/attachments
+            build/logs
           retention-days: 7
       - name: Delete the simulator
-        # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → Runners). Only on the Mac: an Avrea VM is gone after the job.
+        # Exactly the devices this job created (build/simulators.tsv) and their parallel-testing clones, then the run's
+        # lock goes (docs/CI.md → Runners). Its last line counts what is left. Only on the Mac: an Avrea VM is gone
+        # after the job.
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
         if: always() && env.RUN == 'true' && env.POOL == 'mac'
-        timeout-minutes: 3
+        timeout-minutes: 5
         continue-on-error: true
         run: sh scripts/ci-simulator-cleanup.sh
 

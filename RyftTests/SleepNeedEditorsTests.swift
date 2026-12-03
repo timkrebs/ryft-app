@@ -682,7 +682,9 @@ struct BodySettingsWaitTests {
         let editor = BodySettingsEditor(state: state)
         let reads = api.count("me")
         let save = Task { await editor.setSleepBase(465) }
-        #expect(await eventually { editor.saving })
+        // Saving starts before the PATCH reaches the platform: wait until RYFT holds 7:45, or a loaded runner's refresh
+        // below reads 7:30 (run 46994888445).
+        #expect(await eventually { editor.saving && platform.user.sleepBaseMin == 465 })
         monitor.update(false)
         #expect(!(await save.value))
         #expect(!editor.saving && editor.error == noAnswerWords && api.count("me") == reads, "offline: nothing asked")

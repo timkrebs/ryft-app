@@ -764,7 +764,7 @@ struct RootTabs: View {
         }
         // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off, a new day) closes.
         .onChange(of: screens.recoveryCheckin.sheetStatus?.date) { _, _ in
-            if case .checkin? = state.quickLogDestination { state.quickLogDestination = nil }
+            if case .checkin(let model)? = state.quickLogDestination, !model.isWorking { state.quickLogDestination = nil }
         }
         .onChange(of: structureV2, initial: true) { _, enabled in
             state.normalizeTabSelection()

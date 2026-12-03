@@ -7,10 +7,15 @@ enum SleepDialMath {
     static let defaultWake = 7 * 60
 
     enum Validation: Error, Equatable {
-        case tooShort, tooLong, futureWake, skippedTime
+        /// `outsideWindow`: the wake's day isn't one RYFT takes now (API.md: the last 14 days in the account's time zone,
+        /// never its future), e.g. a phone in Tokyo whose morning Berlin hasn't reached.
+        case tooShort, tooLong, futureWake, skippedTime, outsideWindow
 
         var message: String {
             switch self {
+            case .outsideWindow:
+                return String(localized: "Check-ins are open for the last 14 days in your account's time zone.",
+                              comment: "Morning check-in validation: the phone's wake day is outside the account's check-in window (future or older than 14 days).")
             case .skippedTime:
                 return String(localized: "The clocks skipped that time on this night. Choose another time.",
                               comment: "Morning check-in validation: the chosen time does not exist because of a daylight saving change.")

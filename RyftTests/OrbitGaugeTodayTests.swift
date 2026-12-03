@@ -444,3 +444,91 @@ struct OrbitGaugeNumberFitTests {
         #expect(OrbitGaugeGeometry.minDialForNumber == 56)
     }
 }
+
+@Suite("Check-in estimates on Today")
+struct RecoveryRingTodayTests {
+    @Test func sourceAndDayDecideWhatTheRingShows() throws {
+        let sample = try Fixture.decode(RecoveryStatus.self, "recovery_status_checkin")
+        let answer = try #require(sample.checkin)
+        let accountDay = sample.date
+        func status(_ confidence: RecoveryConfidence, checkin: RecoveryCheckin? = nil) -> RecoveryStatus {
+            RecoveryStatus(date: accountDay, source: .checkin, confidence: confidence, recoveryScore: 77,
+                           needsCheckin: false, checkin: checkin, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+        }
+        let medium = status(.medium, checkin: answer)
+        let low = status(.low, checkin: answer)
+        let wearable = DailyScore(day: accountDay, recovery: 93)
+        let fixture = try #require(String(data: Fixture.data("recovery_checkin"), encoding: .utf8))
+        let superseded = try APIClient.jsonDecoder.decode(RecoveryCheckin.self, from: Data(
+            fixture.replacingOccurrences(of: "\"superseded\": false", with: "\"superseded\": true").utf8
+        ))
+        try #require(superseded.superseded)
+        func ring(_ score: DailyScore?, _ status: RecoveryStatus?, account: String? = nil, shown: String? = nil,
+                  flag: Bool = true) -> RecoveryRing {
+            RecoveryRing.resolve(todayScore: score, status: status, accountDay: account ?? accountDay,
+                                 shownDay: shown ?? accountDay, flag: flag)
+        }
+        #expect(ring(nil, medium) == .estimated(77, .medium))
+        #expect(ring(nil, low) == .estimated(77, .low))
+        #expect(ring(wearable, medium) == .wearable(93))
+        #expect(ring(nil, nil) == .none)
+        #expect(ring(nil, medium, flag: false) == .none)
+        #expect(ring(nil, medium, account: "2026-11-27") == .none)
+        #expect(ring(nil, status(.low, checkin: superseded)) == .none)
+        // Travel: Today's row is the phone's day, the check-in the account's. The row's own wearable score wins, and
+        // an estimate never fills a neighbouring day's row.
+        let phoneDay = "2026-11-27"
+        #expect(ring(DailyScore(day: phoneDay, recovery: 82), medium, shown: phoneDay) == .wearable(82))
+        #expect(ring(nil, medium, shown: phoneDay) == .none)
+    }
+
+    @Test func rowCKeepsScoringYourNightWhileANightIsPending() {
+        let pending = facts(nil, state: .pending)
+        let presentation = TodayPresentation.decide(pending, recovery: .estimated(77, .medium))
+        #expect(presentation == TodayPresentation.decide(pending))
+        #expect(presentation.tiles.estimateConfidence == nil)
+    }
+
+    @Test func estimatesFollowThePresentationTable() {
+        let estimate = RecoveryRing.estimated(77, .medium)
+        let a = facts(scored(readiness: nil, recovery: nil))
+        let c = facts(nil, state: .waitingForSleep)
+        var noHRV = scored(readiness: nil, recovery: nil)
+        noHRV.calibrating = true
+        noHRV.calibratingReason = .noHrv
+        let n1 = facts(noHRV)
+        let s1 = facts(shortHistory(readiness: nil, h: 2, r: 2))
+        let e = facts(nil, prior: [], state: nil)
+
+        #expect(TodayPresentation.decide(c).row == .pending)
+        #expect(TodayPresentation.decide(n1).note?.isBlocked == true)
+        for row in [a, c, n1] {
+            let presentation = TodayPresentation.decide(row, recovery: estimate)
+            #expect(presentation.gauge == .readiness(nil))
+            #expect(presentation.tiles.source == row.today && !presentation.tiles.isEarlierDay)
+            #expect(presentation.tiles.recovery == 77)
+            #expect(OrbitGaugeMode(presentation).scoredValues?.recoveryEstimated == true)
+            #expect(OrbitGaugeMode(TodayPresentation.decide(row)).drawnValues?.recoveryEstimated != true)
+        }
+        #expect(TodayPresentation.decide(s1, recovery: estimate) == TodayPresentation.decide(s1))
+        #expect(TodayPresentation.decide(e, recovery: estimate) == TodayPresentation.decide(e))
+    }
+
+    @Test @MainActor func estimatedTileAndGaugeUseConfidenceWithoutABand() {
+        let sync = TodaySyncFacts(now: computed, today: scored(readiness: nil, recovery: nil))
+        for confidence in [RecoveryConfidence.low, .medium] {
+            let estimate = RecoveryRing.estimated(77, confidence)
+            let presentation = TodayPresentation.decide(facts(sync.today), recovery: estimate)
+            let content = TodayContent(facts: sync, presentation: presentation, hero: .score, hasDataSource: true,
+                                       readinessWeek: [], detailSleepMin: nil)
+            let tile = TodayTilesContent(content)
+            let medium = confidence == .medium
+            let source = medium ? "From your check-in and daytime heart rate" : "From your check-in"
+            let spoken = medium ? "Recovery 77 percent, estimated from your check-in and daytime heart rate"
+                : "Recovery 77 percent, estimated from your check-in"
+            #expect(tile.recoveryCaption == "Estimated" && tile.recoverySource == source)
+            #expect(tile.recoverySpoken == spoken && content.recoveryBand == nil)
+            #expect(OrbitGauge.spokenValue(content.orbit.scoredValues ?? .empty, recoveryConfidence: confidence).contains(spoken))
+        }
+    }
+}

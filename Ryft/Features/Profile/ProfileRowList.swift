@@ -4,6 +4,7 @@ import SwiftUI
 /// Draws the rows of one card, with their actions and identifiers shared between Profile's pages.
 struct ProfileRowList: View {
     let rows: [ProfileRow]
+    @State private var showsCheckinHistory = false
 
     @Environment(ScreenModels.self) private var screens
     @Environment(Settings.self) private var settings
@@ -193,6 +194,13 @@ struct ProfileRowList: View {
             GroupedRow.push(Text("Nutrition privacy"), identifier: id, route: ProfileRoute.nutritionPrivacy)
         case .analytics:
             AnalyticsOptInRow()
+        case .checkinHistory:
+            GroupedRow.action(CheckinHistoryView.title, identifier: "checkin.history.open") {
+                showsCheckinHistory = true
+            }
+            .sheet(isPresented: $showsCheckinHistory) {
+                CheckinHistoryView(store: screens.recoveryCheckin).presentedRoot()
+            }
         case .export:
             GroupedRow.action(Text("Export data", comment: "Privacy and data action that creates a file to share or save."),
                               systemImage: PillButton.Icon.download, busy: model.exporting,

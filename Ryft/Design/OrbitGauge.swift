@@ -33,6 +33,7 @@ struct OrbitGauge: View {
     var showsCaption = true
     /// Read after the value, e.g. a `GaugeNote` shown under the gauge ("Recalculating your baselines").
     var accessibilityNote: String?
+    var recoveryConfidence: RecoveryConfidence?
     /// Today uses `today.readinessGauge`.
     var identifier: String = "orbitGauge"
     /// Calibrating: the segments fill one after another (60 ms each) when the gauge appears and when `nights` grows.
@@ -79,12 +80,14 @@ struct OrbitGauge: View {
     /// real mode (design.md section 10). `frozenAt` is for previews and tests only.
     init(mode: OrbitGaugeMode, size: Size = .large, caption: Caption? = nil, showsCaption: Bool = true,
          accessibilityNote: String? = nil, identifier: String = "orbitGauge", animatesFill: Bool = true,
-         breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil) {
+         breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil,
+         recoveryConfidence: RecoveryConfidence? = nil) {
         self.mode = mode
         self.size = size
         self.caption = caption
         self.showsCaption = showsCaption
         self.accessibilityNote = accessibilityNote
+        self.recoveryConfidence = recoveryConfidence
         self.identifier = identifier
         self.animatesFill = animatesFill
         self.breathes = breathes
@@ -395,7 +398,8 @@ struct OrbitGauge: View {
         let spoken: String
         switch mode {
         case .scored(let v, _):
-            spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta)
+            spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta,
+                                      recoveryConfidence: recoveryConfidence)
         case .calibrating(let calibration):
             spoken = Self.spokenValue(calibration)
         case .pending(let previous):
@@ -431,12 +435,18 @@ struct OrbitGauge: View {
     }
 
     /// The readiness part ("71, High, Up 4 vs 7 d"), then the three scores.
-    static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil) -> String {
+    static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil,
+                            recoveryConfidence: RecoveryConfidence? = nil) -> String {
         if v.isEmpty { return String(localized: "No data") }
         let noData = { (title: String) in String(localized: "\(title), not scored") }
         var scores: [String] = []
-        scores.append(v.recoveryFraction.map { String(localized: "Recovery \(Self.percent($0))\u{00A0}percent") }
-                      ?? noData(String(localized: "Recovery")))
+        let recovery = v.recoveryFraction.map { fraction in
+            if v.recoveryEstimated {
+                return RecoveryRing.spokenEstimate(Int((fraction * 100).rounded()), confidence: recoveryConfidence ?? .low)
+            }
+            return String(localized: "Recovery \(Self.percent(fraction))\u{00A0}percent")
+        }
+        scores.append(recovery ?? noData(String(localized: "Recovery")))
         scores.append(v.sleepFraction.map { String(localized: "Sleep \(Self.percent($0))\u{00A0}percent") }
                       ?? noData(String(localized: "Sleep")))
         scores.append(v.strain.map { spokenStrain($0, band: v.strainBand) } ?? noData(String(localized: "Strain")))
@@ -659,3 +669,18 @@ struct OrbitGaugePreviewBoard: View {
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 #endif
+
+#Preview("Recovery sources") {
+    let medium = TodayPresentation.Tiles(recoveryRing: .estimated(77, .medium))
+    let low = TodayPresentation.Tiles(recoveryRing: .estimated(77, .low))
+    ScrollView {
+        VStack {
+            OrbitGauge(mode: .scored(OrbitGaugeValues(medium, readiness: nil)), recoveryConfidence: .medium)
+            OrbitGauge(mode: .scored(OrbitGaugeValues(low, readiness: nil)), recoveryConfidence: .low)
+            OrbitGauge(mode: .scored(OrbitGaugeValues.previewScored))
+            OrbitGauge(mode: .scored(.empty))
+        }
+    }
+    .background(Theme.background)
+    .preferredColorScheme(.dark)
+}

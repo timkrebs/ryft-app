@@ -34,12 +34,18 @@ private struct RecoveryRig {
     var diskPending: [RecoveryCheckinStore.Pending]? {
         env.persistence.document([RecoveryCheckinStore.Pending].self, key: RecoveryCheckinStore.pendingKey)
     }
+
+    /// The account's open erasures (`env.defaults` per account since #180 r2).
+    var openErasures: [String]? {
+        env.auth.accountID.flatMap { env.defaults.stringArray(forKey: RecoveryCheckinStore.deletesKey($0)) }
+    }
 }
 
 @Suite("Morning check-in store")
 @MainActor
 struct RecoveryCheckinStoreTests {
-    @Test func flagOffSendsNothingEvenWithAnOutbox() async {
+    /// D8 (#180 r1, replaces D6): with the flag off nothing is sent, and a queued draft goes from this iPhone.
+    @Test func flagOffSendsNothingAndDropsTheOutbox() async {
         let rig = RecoveryRig(flag: false)
         let pending = [RecoveryCheckinStore.Pending(date: rig.store.today, body: rig.answer)]
         rig.env.persistence.saveDocument(pending, key: RecoveryCheckinStore.pendingKey, at: rig.store.now)
@@ -47,7 +53,7 @@ struct RecoveryCheckinStoreTests {
         await #expect(throws: CancellationError.self) { try await rig.save() }
         rig.store.skip()
         #expect(rig.api.calls.isEmpty && rig.store.card == nil)
-        #expect(rig.diskPending == pending)
+        #expect(rig.diskPending == nil && rig.store.pending.isEmpty)
         #expect(!FeatureFlag.recoveryCheckin.compiledDefault)
     }
 
@@ -138,6 +144,8 @@ struct RecoveryCheckinStoreTests {
     @Test func editPrefillsTheCheckinsOwnClock() throws {
         let rig = RecoveryRig()
         let status = try Fixture.decode(RecoveryStatus.self, "recovery_status_checkin")
+        // The fixture's morning: the sheet takes the status's check-in only on the phone's own day (D7, #180 r1).
+        rig.clock.set(try #require(status.checkin).wakeTime.addingTimeInterval(3 * 3600))
         let model = CheckinSheetModel(store: rig.store, status: status, canSkip: false, timeZone: .gmt)
         #expect(model.wakeDay == status.date && model.bed == 100 && model.wake == 400)
         #expect(model.quality == 3 && model.freshness == 4 && !model.soreness && !model.canSkip)
@@ -233,19 +241,20 @@ struct RecoveryCheckinStoreTests {
         #expect(rig.diskPending == pending && rig.api.calls == ["recoveryStatus", "recoveryStatus"])
     }
 
-    @Test func consentRefusalKeepsTheAnswerUntilTheGateOpens() async throws {
+    /// #180 r2 (D8): a `403 consent_required` keeps nothing on this iPhone; the user saves again after consenting.
+    @Test func consentRefusalKeepsNothingAndSendsNothingAfterTheGateOpens() async throws {
         let rig = RecoveryRig()
         await rig.store.load()
         rig.api.failNext = APIError.http(403, "", code: .consentRequired)
         #expect(try await rig.save() == .consentRequired)
-        #expect(rig.diskPending?.count == 1 && rig.apiStatus.gates.contains(.consentRequired))
-        // Online, so not "when you're online": it waits for the consent.
-        #expect(rig.store.card == .waitingForConsent)
+        #expect(rig.diskPending == nil && rig.store.pending.isEmpty && rig.apiStatus.gates.contains(.consentRequired))
+        // Nothing waits: the card asks again.
+        #expect(rig.store.card == .due)
         await rig.store.load()
         #expect(rig.api.count("putRecoveryCheckin") == 1)
         rig.apiStatus.resolved(.consentRequired)
         await rig.store.load()
-        #expect(rig.api.count("putRecoveryCheckin") == 2 && rig.diskPending == nil)
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
     }
 
     @Test func theNextAccountNeverShowsOrSendsThePriorAnswers() async throws {
@@ -295,5 +304,228 @@ struct RecoveryCheckinStoreTests {
         let long = try await rig.api.putRecoveryCheckin(date: rig.store.today, RecoveryRig.answer(now: rig.store.now, rating: 9))
         #expect(short.recoveryScore == 29 && long.recoveryScore == 93)
         #expect(try await rig.api.recoveryCheckin(date: rig.store.today) == long)
+    }
+}
+
+extension RecoveryCheckinStoreTests {
+    @Test func historySortsAndEditsAnExplicitDay() async throws {
+        let berlin = AccountClock(accountTimeZone: "Europe/Berlin")
+        let rig = RecoveryRig()
+        let store = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus, accountClock: { berlin })
+        rig.api.recoveryTimeZone = berlin.timeZone.identifier
+        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-02T12:00:00Z"))
+        rig.clock.set(now)
+        await store.load()
+        let example = try Fixture.decode(RecoveryCheckin.self, "recovery_checkin")
+        let fixture = try #require(String(data: Fixture.data("recovery_checkin"), encoding: .utf8))
+        let oldDay = berlin.day(at: now, shifting: -15)
+        let old = try APIClient.jsonDecoder.decode(RecoveryCheckin.self, from: Data(
+            fixture
+                .replacingOccurrences(of: example.date, with: oldDay).utf8
+        ))
+        let superseded = try APIClient.jsonDecoder.decode(RecoveryCheckin.self, from: Data(
+            fixture
+                .replacingOccurrences(of: example.date, with: "2026-11-25")
+                .replacingOccurrences(of: "\"superseded\": false", with: "\"superseded\": true").utf8
+        ))
+        rig.api.storeCheckin(old)
+        rig.api.storeCheckin(superseded)
+        rig.api.storeCheckin(example)
+        let model = CheckinHistoryModel(store: store)
+        await model.load()
+        #expect(model.rows == [example, superseded, old])
+        model.edit(old)
+        #expect(model.editor == nil)
+        model.edit(superseded)
+        #expect(model.editor == nil)
+        model.edit(example)
+        let editor = try #require(model.editor)
+        #expect(editor.wakeDay == example.date && editor.quality == 7 && editor.freshness == 6)
+        #expect(editor.bed == 23 * 60 + 10 && editor.wake == 6 * 60 + 40 && editor.canDelete)
+        editor.freshness = 8
+        #expect(await editor.save())
+        let edited = try await rig.api.recoveryCheckin(date: example.date)
+        #expect(edited.perceivedFreshness == 8 && edited.createdAt == example.createdAt)
+        #expect(edited.wakeTime == example.wakeTime && store.status?.date == store.today)
+        #expect(rig.api.count("putRecoveryCheckin") == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func deletionPurgesTheOutboxFirstAndRefreshesTodayWhenEnabled(_ flag: Bool) async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        #expect(try await rig.save() == .saved)
+        let date = rig.store.today
+        let history = CheckinHistoryModel(store: rig.store)
+        await history.load()
+        let checkin = try #require(history.rows.first)
+        rig.env.connectivityMonitor.update(false)
+        #expect(try await rig.save() == .waiting)
+        // #180 r1 (T2): offline, the erasure is queued on disk and the edit of RYFT's answer goes for good.
+        await history.delete(checkin)
+        #expect(history.error == nil && history.rows.isEmpty && rig.store.status?.checkin == nil)
+        #expect(rig.diskPending == nil && rig.api.count("deleteRecoveryCheckin") == 0)
+        #expect(rig.openErasures == [date])
+        rig.env.connectivityMonitor.update(true)
+        rig.env.recoveryGate = { _ in .gate(.consentRequired) }
+        flags.overrides[.recoveryCheckin] = flag
+        let readsBefore = rig.api.count("recoveryStatus")
+        rig.api.beforeDeleteRecoveryCheckin = {
+            await MainActor.run {
+                #expect(rig.diskPending == nil && rig.store.pending.isEmpty)
+            }
+        }
+        await history.delete(checkin)
+        rig.api.beforeDeleteRecoveryCheckin = nil
+        #expect(history.error == nil && history.rows.isEmpty && rig.store.status?.checkin == nil)
+        #expect(rig.api.count("deleteRecoveryCheckin") == 1 && rig.api.count("putRecoveryCheckin") == 1)
+        #expect(rig.openErasures == nil)
+        #expect(rig.api.count("recoveryStatus") == readsBefore + (flag ? 1 : 0))
+        let relaunched = RecoveryCheckinStore(env: rig.env)
+        #expect(relaunched.offersHistory)
+        #expect(try await relaunched.history().isEmpty)
+    }
+
+    /// Privacy and data, flag off, no load today: deleting an older check-in also drops the cached status that carries it.
+    @Test func deletingAnOlderCheckinClearsTheCachedStatusThatHoldsIt() async throws {
+        let rig = RecoveryRig(flag: false)
+        let yesterday = AccountClock(accountTimeZone: nil).day(at: rig.store.now, shifting: -1)
+        let example = try Fixture.decode(RecoveryCheckin.self, "recovery_checkin")
+        let fixture = try #require(String(data: Fixture.data("recovery_checkin"), encoding: .utf8))
+        let checkin = try APIClient.jsonDecoder.decode(RecoveryCheckin.self, from: Data(
+            fixture.replacingOccurrences(of: example.date, with: yesterday).utf8
+        ))
+        let status = RecoveryStatus(date: yesterday, source: .checkin, confidence: checkin.confidence,
+                                    recoveryScore: checkin.recoveryScore, needsCheckin: false, checkin: checkin,
+                                    suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
+        rig.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: rig.store.now)
+        rig.api.storeCheckin(checkin)
+        try await rig.store.delete(date: yesterday, scope: .everywhere)
+        #expect(rig.api.count("deleteRecoveryCheckin") == 1)
+        #expect(rig.env.persistence.document(RecoveryStatus.self, key: RecoveryCheckinStore.statusKey) == nil)
+        #expect(rig.store.status == nil)
+    }
+
+    /// D7 (#180 r1, replacing D5's account clock): a new check-in is composed on the phone's clock and saved for the
+    /// phone's day. New York at 18:45 on 28 Nov (Berlin on 29 Nov): this morning's 07:00 goes to 28 Nov at UTC−5. Tokyo
+    /// at 07:00 on 29 Nov (Berlin still on 28 Nov): 29 Nov is the account's future, refused in the sheet.
+    @Test(arguments: ["Asia/Tokyo", "America/New_York"])
+    func travelUsesThePhonesClock(_ phoneID: String) async throws {
+        let phone = try #require(TimeZone(identifier: phoneID))
+        let berlin = AccountClock(accountTimeZone: "Europe/Berlin", phone: phone)
+        let inTokyo = phoneID == "Asia/Tokyo"
+        let instant = inTokyo ? "2026-11-28T22:00:00Z" : "2026-11-28T23:45:00Z"
+        let now = try #require(ISO8601DateFormatter().date(from: instant))
+        let rig = RecoveryRig()
+        rig.api.recoveryTimeZone = berlin.timeZone.identifier
+        rig.clock.set(now)
+        let store = RecoveryCheckinStore(env: rig.env, apiStatus: rig.apiStatus, accountClock: { berlin })
+        await store.load()
+        let status = try #require(store.sheetStatus)
+        let accountDay = inTokyo ? "2026-11-28" : "2026-11-29"
+        let phoneDay = inTokyo ? "2026-11-29" : "2026-11-28"
+        #expect(store.today == accountDay && status.date == accountDay)
+        let sheet = CheckinSheetModel(store: store, status: status, canSkip: true, timeZone: phone)
+        #expect(sheet.wakeDay == phoneDay && sheet.timeZoneName == nil)
+        sheet.bed = 23 * 60
+        sheet.wake = 7 * 60
+        sheet.quality = 7
+        sheet.freshness = 6
+        if inTokyo {
+            #expect(sheet.validation == .outsideWindow && !sheet.canSave)
+            #expect(await sheet.save() == false)
+            #expect(rig.api.count("putRecoveryCheckin") == 0)
+        } else {
+            #expect(sheet.validation == nil)
+            #expect(await sheet.save())
+            let answer = try await rig.api.recoveryCheckin(date: phoneDay)
+            #expect(answer.tzOffsetSec == -5 * 3600)
+            #expect(SleepDialMath.pathDate(answer.wakeTime, tzOffsetSec: answer.tzOffsetSec) == phoneDay)
+            #expect(SleepDialMath.minutes(of: answer.wakeTime, timeZone: phone) == sheet.wake)
+        }
+        for missing in [nil, "invalid"] as [String?] {
+            #expect(AccountClock(accountTimeZone: missing, phone: phone).timeZone == phone)
+        }
+    }
+
+    // D8 (#180 r1, replaces D6): a save that sees the flag off keeps nothing, so the flag coming back on sends
+    // nothing the user didn't save again. (The flag going off during the policy check: `RecoveryCheckinStoreFixTests`.)
+
+    @Test func flagOffDuringReconcileDropsTheDraft() async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        rig.api.beforeRecoveryCheckin = {
+            await MainActor.run {
+                #expect(rig.diskPending?.count == 1)
+                flags.overrides[.recoveryCheckin] = false
+            }
+        }
+        let date = rig.store.today
+        let origin = rig.store.origin(for: date)
+        #expect(try await rig.store.save(date: date, body: rig.answer, as: rig.store.owner, from: origin) == .unavailable)
+        #expect(rig.api.count("putRecoveryCheckin") == 0 && rig.diskPending == nil)
+        rig.api.beforeRecoveryCheckin = nil
+        flags.overrides[.recoveryCheckin] = true
+        await rig.store.load()
+        #expect(rig.api.count("putRecoveryCheckin") == 0 && rig.diskPending == nil)
+    }
+
+    /// The flag turns off before the PUT leaves (a token fetch, a 401 retry): the request is stopped at dispatch, the
+    /// server never gets the answer, and the draft goes: nothing is sent once the flag is on again.
+    @Test func flagOffAtDispatchStopsThePutAndDropsTheDraft() async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        rig.api.beforePutRecoveryCheckin = {
+            await MainActor.run {
+                #expect(rig.diskPending?.count == 1)
+                flags.overrides[.recoveryCheckin] = false
+            }
+        }
+        #expect(try await rig.save() == .unavailable)
+        #expect(rig.diskPending == nil)
+        await #expect(throws: (any Error).self) { try await rig.api.recoveryCheckin(date: rig.store.today) }
+        rig.api.beforePutRecoveryCheckin = nil
+        flags.overrides[.recoveryCheckin] = true
+        await rig.store.load()
+        await #expect(throws: (any Error).self) { try await rig.api.recoveryCheckin(date: rig.store.today) }
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
+    }
+
+    /// The flag turns off after the PUT left: it is never cancelled, RYFT keeps what it took, the draft goes from this
+    /// iPhone and nothing is sent again, whether or not the response came back.
+    @Test(arguments: [false, true])
+    func flagOffAfterDispatchDoesNotCancelThePutAndKeepsNoDraft(_ losesResponse: Bool) async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        rig.api.afterRecoveryCheckinDispatch = {
+            await MainActor.run { flags.overrides[.recoveryCheckin] = false }
+        }
+        if losesResponse { rig.api.losesNextRecoveryCheckinAnswer = APIError.transport(URLError(.timedOut)) }
+        #expect(try await rig.save() == .unavailable)
+        #expect(rig.diskPending == nil)
+        #expect(try await rig.api.recoveryCheckin(date: rig.store.today).perceivedSleepQuality == 7)
+        rig.api.afterRecoveryCheckinDispatch = nil
+        flags.overrides[.recoveryCheckin] = true
+        await rig.store.load()
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
+    }
+
+    @Test func flagOffAfterDispatchNeverReplaysAnAnswerTheServerDidNotAccept() async throws {
+        let rig = RecoveryRig()
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        await rig.store.load()
+        rig.api.afterRecoveryCheckinDispatch = {
+            await MainActor.run { flags.overrides[.recoveryCheckin] = false }
+            throw APIError.http(404, "")
+        }
+        #expect(try await rig.save() == .unavailable && rig.diskPending == nil)
+        rig.api.afterRecoveryCheckinDispatch = nil
+        flags.overrides[.recoveryCheckin] = true
+        await rig.store.load()
+        #expect(rig.api.count("putRecoveryCheckin") == 1 && rig.diskPending == nil)
     }
 }
