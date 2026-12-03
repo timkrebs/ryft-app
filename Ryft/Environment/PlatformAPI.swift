@@ -6,8 +6,10 @@ import Foundation
 /// services make. `APIClient` is the live implementation, `MockPlatformAPI` the in-memory one.
 protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImportAPI {
     /// `POST /v1/sync`; the body is a `SyncRequest`, encoded by `SyncEngine` off the main actor,
-    /// gzipped when `contentEncoding` is `"gzip"`.
-    func sync(encoded body: Data, contentEncoding: String?) async throws -> SyncResponse
+    /// gzipped when `contentEncoding` is `"gzip"`. `declined` (Not now on Apple Health) is asked right before every
+    /// attempt, retries included; true stops it unsent with `SyncEngine.HealthDeclined`.
+    func sync(encoded body: Data, contentEncoding: String?,
+              declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse
     /// `POST /v1/me/apple-authorization`, once after Sign in with Apple.
     func postAppleAuthorization(code: String) async throws
     /// `GET /v1/me/nutrition-export`. Each page contains only the account's saved meal snapshots.
@@ -316,7 +318,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// Where a sync's `403` gate refusal is reported, as `APIClient` reports it to `APIStatus.shared` (tests).
     var reportsGates: APIStatus?
 
-    func sync(encoded body: Data, contentEncoding: String?) async throws -> SyncResponse {
+    /// One attempt, no retry loop: `declined` is the engine's to ask before it calls (the live client's retries ask it
+    /// again; `APIClientSyncDeclineTests`).
+    func sync(encoded body: Data, contentEncoding: String?,
+              declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse {
         let onMain = MainThread.isCurrent
         try enter("sync")
         await beforeSync?()

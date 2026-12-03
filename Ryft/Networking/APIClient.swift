@@ -418,9 +418,13 @@ final class APIClient: RyftDataSource {
     // MARK: endpoints
 
     /// `POST /v1/sync` with a body `SyncEngine` encoded off the main actor (and gzipped,
-    /// `contentEncoding: "gzip"`, when the platform takes it).
-    func sync(encoded body: Data, contentEncoding: String?) async throws -> SyncResponse {
-        let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding)
+    /// `contentEncoding: "gzip"`, when the platform takes it). `declined` (Not now on Apple Health) is asked right before
+    /// every attempt leaves: the first, after the bearer and App Attest awaits, and each retry, after its wait. Declined:
+    /// `SyncEngine.HealthDeclined` is thrown and the page is never sent, so its anchor stays (Codex r3 on #181).
+    func sync(encoded body: Data, contentEncoding: String?,
+              declined: @escaping @Sendable () async -> Bool = { false }) async throws -> SyncResponse {
+        let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding,
+                                        beforeAttempt: { if await declined() { throw SyncEngine.HealthDeclined() } })
         return try Self.decode(SyncResponse.self, from: answer)
     }
 
@@ -520,10 +524,13 @@ final class APIClient: RyftDataSource {
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
     /// `base` when a caller gives one; without a host it throws `notConfigured` before anything is sent.
+    /// `beforeAttempt` runs right before every attempt leaves (the first and each retry); a throw stops the request
+    /// unsent.
     func exchange(_ method: String, path: String, encodedBody: Data?, contentEncoding: String? = nil, base: URL? = nil,
                   accepting: Set<Int> = [],
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                  retriesRateLimit: Bool = true, reportsGates: Bool = true) async throws -> Answer {
+                  retriesRateLimit: Bool = true, reportsGates: Bool = true,
+                  beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         let host = base ?? Self.root(method: method, path: path, api: baseURL ?? settings.apiURL,
                                      ingest: ingestURL ?? settings.ingestURL)
         guard let root = host, root.host != nil,
@@ -592,6 +599,16 @@ final class APIClient: RyftDataSource {
             if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
                 do {
                     try await check()
+                } catch {
+                    if unavailable > 0 { await status.finishedWaiting() }
+                    throw error
+                }
+            }
+            // The caller's last word before this attempt leaves (the sync's Not now on Apple Health): nothing awaits
+            // between it and the round trip.
+            if let beforeAttempt {
+                do {
+                    try await beforeAttempt()
                 } catch {
                     if unavailable > 0 { await status.finishedWaiting() }
                     throw error

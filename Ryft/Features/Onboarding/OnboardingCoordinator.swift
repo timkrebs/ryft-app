@@ -345,7 +345,24 @@ final class OnboardingCoordinator {
     /// Full screen, before the tabs (first run only).
     var flowStep: Step? {
         guard phase == .ready, isFirstRun else { return nil }
-        return missing.first { !deferred.contains($0) }
+        return missing.first { !deferred.contains($0) && mayRoute(FirstRunStep($0)) }
+    }
+
+    /// The counted screen on show and not answered yet: the last one shown, while it is still pending (due, and not put
+    /// off). A step that becomes due after it waits behind it (`mayRoute`).
+    private var activeFirstRunScreen: FirstRunStep? {
+        guard isFirstRun, let last = firstRunShown.last else { return nil }
+        if let step = last.flowStep { return missing.contains(step) && !deferred.contains(step) ? last : nil }
+        return isDue(last) ? last : nil
+    }
+
+    /// Whether `step` may take the screen now: no other counted screen is on show unanswered, or `step` is a gate the
+    /// platform enforces. A step that becomes due late (a `devices.setup` turned on while Apple Health's intro shows) is
+    /// queued behind the active screen, in the plan's order: routing and the count agree, and no number goes back (Codex
+    /// r3 on #182).
+    private func mayRoute(_ step: FirstRunStep) -> Bool {
+        guard let active = activeFirstRunScreen, active != step else { return true }
+        return step.flowStep?.isGate == true
     }
 
     func progress(for step: FirstRunStep) -> FirstRunProgress? {
@@ -400,6 +417,7 @@ final class OnboardingCoordinator {
     /// reads.
     var showsAnalyticsStep: Bool {
         phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
+            && mayRoute(.analytics)
     }
 
     var showsNotificationsStep: Bool {

@@ -189,6 +189,35 @@ struct FirstRunPlanTests {
         #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .wear, .health])
     }
 
+    /// Codex r3 on #182: `devices.setup` turns on while Apple Health's intro shows unanswered as Step 3 of 3. Wear waits
+    /// behind it (routing and the count share the order), so the numbers on screen go 3, then 4, never back to 3.
+    @Test func aStepDueLateWaitsBehindTheUnansweredScreen() async throws {
+        let (model, env, flags) = try await firstRun(devicesSetup: false)
+        model.later(.consent)
+        model.later(.aboutYou)
+        #expect(model.firstRunScreen == .health)
+        model.firstRunScreenShown(model.firstRunScreen) // RootView's onChange
+        var shown = [try #require(model.progress(for: .health))]
+        #expect(shown == [FirstRunProgress(step: 3, count: 3)])
+
+        flags.overrides[.devicesSetup] = true
+        #expect(model.flowStep == nil, "Wear doesn't take the screen from the unanswered intro")
+        #expect(model.firstRunScreen == .health)
+        shown.append(try #require(model.progress(for: .health)))
+        #expect(model.firstRunPlan?.steps == [.consent, .aboutYou, .health, .wear])
+
+        // Not now on the intro: Wear follows, in its slot.
+        env.settings.healthIntroDone = true
+        #expect(model.flowStep == .wear && model.firstRunScreen == .wear)
+        model.firstRunScreenShown(model.firstRunScreen)
+        shown.append(try #require(model.progress(for: .wear)))
+        model.later(.wear)
+        #expect(model.firstRunScreen == nil, "the run ends on Wear: Apple Health isn't shown again")
+
+        #expect(shown.map(\.step) == [3, 3, 4], "the step on screen never goes back")
+        #expect(shown.last == FirstRunProgress(step: 4, count: 4))
+    }
+
     /// Every counted screen the route shows has a number, and the numbers only go up (one predicate for both).
     @Test(arguments: ["apple_watch", "garmin", "none"])
     func everyRoutedScreenIsCountedInOrder(device: String) async throws {
