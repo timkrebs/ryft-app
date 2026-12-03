@@ -135,7 +135,7 @@ struct CoachBriefPresentationTests {
 
     @Test("the line per fixture, by the order of §3.5", arguments: [
         (MockCoach.Scenario.calibrating, "Your baseline is still building."),
-        (.paused, "Rest up. Targets are off until you say so."),
+        (.paused, "Rest up. Your training range is paused until you change your status."),
         (.guardrail, "Your fuel has been under your plan since Sat 16 Jan."),
         (.nullRecovery, "There is no recovery yet today."),
         (.noFoodLog, "Recovery is high. Your load is as usual."),
@@ -144,6 +144,22 @@ struct CoachBriefPresentationTests {
     ])
     func lineByFixture(scenario: MockCoach.Scenario, line: String) throws {
         #expect(Support.plain(try Support.presentation(scenario).line) == line)
+    }
+
+    /// Review finding 6: a status pauses the training range only (D359); fuel and the sleep window are still served.
+    @Test func pausedFixtureSaysRangeOnlyAndKeepsFuelAndWindow() throws {
+        let p = try Support.presentation(.paused)
+        for text in [p.line, p.card.line, p.headerAccessibilityLabel] {
+            #expect(text.localizedCaseInsensitiveContains("training range"), "\(text)")
+            #expect(!text.localizedCaseInsensitiveContains("targets"), "\(text)")
+        }
+        #expect(p.line.filter { ".?!".contains($0) }.count <= 2, "one or two short sentences")
+        let card = Support.strings(in: p.card)
+        #expect(card.contains("2,190"), "the fuel kcal is on the card")
+        #expect(card.contains("21:00–21:30"), "the sleep window is on the card")
+        #expect(p.fuelRow.macros.map(\.value) == ["130", "260", "70"])
+        let status = try #require(p.why.statusLine)
+        #expect(status.localizedCaseInsensitiveContains("training range"), "\(status)")
     }
 
     @Test func theLineIsAtMostTwoSentences() throws {
@@ -203,6 +219,22 @@ struct CoachBriefPresentationTests {
         #expect(row.accessibilityLabel == "Train. Strain target 11.2 to 15.2 of 21. Not scored yet today.")
         #expect(row.ruler?.needle == nil)
         #expect(row.ruler?.zone != nil)
+    }
+
+    /// PR #184, finding 2: a score read from another day is not today's strain, so the row shows the range only.
+    @Test func aScoreFromAnotherDayShowsTheRangeOnly() throws {
+        let brief = try Support.brief("coach-brief-mara-build")
+        for strain in [nil, 12.4] as [Double?] {
+            let row = CoachBriefPresentation(brief, strainSoFar: strain, now: Support.now, calendar: Support.calendar,
+                                             locale: Support.locale, scoreIsOtherDay: true).trainRow
+            #expect(row.value == "11.2–15.2")
+            #expect(row.ruler?.needle == nil, "\(String(describing: strain))")
+            #expect(row.ruler?.zone != nil)
+            #expect(row.captions == ["Suggested range"], "\(String(describing: strain))")
+            #expect(row.accessibilityLabel == "Train. Strain target 11.2 to 15.2 of 21.")
+        }
+        // The default stays today's score.
+        #expect(Support.presentation(brief, strainSoFar: nil).trainRow.captions == ["Not scored yet today"])
     }
 
     @Test("no target means no range sentence, only the reason", arguments: [

@@ -21,6 +21,9 @@ struct CoachWhyContent: Equatable, Sendable {
 
     /// Design-spec §13.8: three small blocks; an empty block is left out.
     struct Yesterday: Equatable, Sendable {
+        /// The block's title: "Yesterday" when the day before the brief is the day before `now`, else that day's short
+        /// date ("Sat 16 Jan"), as a stale brief's yesterday is not the reader's.
+        let title: String
         /// "It said Hold".
         let target: [String]
         /// "Strain 15.8 · range 10.6–14.6", "2,010 of 2,650 kcal".
@@ -29,7 +32,7 @@ struct CoachWhyContent: Equatable, Sendable {
         let changed: [String]
     }
 
-    /// Paused only: "Your status is set, so today is paused."
+    /// Paused only: "Your status is set, so today's training range is paused."
     let statusLine: String?
     /// Stale only: the card's dated kicker.
     let staleLine: String?
@@ -49,8 +52,8 @@ extension CoachBriefPresentation {
     }
 
     private var whyStatusLine: String {
-        String(localized: "coach.why.status", defaultValue: "Your status is set, so today is paused.", bundle: bundle, locale: locale,
-               comment: "Coach Why sheet: the first line while a status is set.")
+        String(localized: "coach.why.status", defaultValue: "Your status is set, so today's training range is paused.", bundle: bundle,
+               locale: locale, comment: "Coach Why sheet: the first line while a status is set (it pauses the training range only).")
     }
 
     // MARK: sections
@@ -159,10 +162,9 @@ extension CoachBriefPresentation {
                     : String(localized: "coach.deficit.halved.signals", defaultValue: "Your deficit is halved today because \(list).",
                              bundle: bundle, locale: locale, comment: "Coach Why sheet, Fuel: the deficit is halved; a list of served signals.")
             }
-        case .availability?:
-            return String(localized: "coach.deficit.availability",
-                          defaultValue: "Your deficit is paused because your fuel has run under your plan.", bundle: bundle, locale: locale,
-                          comment: "Coach Why sheet, Fuel: the deficit is paused because fuel ran under the plan.")
+        // `availability` is not shown as an intake claim: the platform can serve it for a legacy pause whose stored
+        // availability is unknown, so it falls through to the neutral sentence. Only an explicit fuel code (a `fuel_low`
+        // signal, shift or reason, `underfueled_yesterday`) says the account ate under the plan.
         case .raceWindow?:
             return String(localized: "coach.deficit.raceWindow", defaultValue: "Your deficit is paused around your race.",
                           bundle: bundle, locale: locale, comment: "Coach Why sheet, Fuel: the deficit is paused around a race.")
@@ -183,10 +185,18 @@ extension CoachBriefPresentation {
                      comment: "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).")
     }
 
-    /// "+250 kcal vs yesterday's plan, because your deficit is halved."; `nil` without a delta or at 0 kcal.
+    /// "+250 kcal vs yesterday's plan, because your deficit is halved."; `nil` without a delta or at 0 kcal (a rest day with
+    /// less carbohydrate still says so at 0 kcal).
     func deltaLine(_ fuel: CoachFuel) -> String? {
-        guard let d = fuel.delta, d.energyKcal != 0 else { return nil }
+        guard let d = fuel.delta else { return nil }
+        if d.reason == .sessionClass, fuel.sessionClass == .rest, let rest = restDeltaLine(d) { return rest }
+        guard d.energyKcal != 0 else { return nil }
         let signed = signedInteger(Double(d.energyKcal))
+        // A rest day explains only a lower plan: an increase on one gets the plain line, never "because you rest".
+        if d.reason == .sessionClass, fuel.sessionClass == .rest {
+            return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle,
+                          locale: locale, comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
+        }
         let reason: String? = switch d.reason {
         case .deficitPaused:
             String(localized: "coach.delta.reason.deficitPaused", defaultValue: "your deficit is paused", bundle: bundle, locale: locale,
@@ -212,6 +222,33 @@ extension CoachBriefPresentation {
         }
         return String(localized: "coach.delta.line.plain", defaultValue: "\(signed) kcal vs yesterday's plan.", bundle: bundle, locale: locale,
                       comment: "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.")
+    }
+
+    /// A REST plan's `session_class` delta in words, from the served macro deltas only: less carbohydrate when the carb delta
+    /// is served and negative, "protein unchanged" only for a served protein delta of 0. `nil` when the plan is not lower
+    /// (energy or carbohydrate up, or no carb delta served): the caller falls back to the plain line.
+    private func restDeltaLine(_ d: CoachFuelDelta) -> String? {
+        guard d.energyKcal <= 0, let carb = d.carbG, carb < 0 else { return nil }
+        let proteinSame = d.proteinG == 0
+        if d.energyKcal == 0 {
+            return proteinSame
+                ? String(localized: "coach.delta.rest.sameEnergy.proteinSame",
+                         defaultValue: "Same kcal as yesterday's plan, with less carbohydrate on a rest day and protein unchanged.",
+                         bundle: bundle, locale: locale,
+                         comment: "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's, less carbohydrate, the same protein.")
+                : String(localized: "coach.delta.rest.sameEnergy",
+                         defaultValue: "Same kcal as yesterday's plan, with less carbohydrate on a rest day.", bundle: bundle, locale: locale,
+                         comment: "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's and less carbohydrate.")
+        }
+        let signed = signedInteger(Double(d.energyKcal))
+        return proteinSame
+            ? String(localized: "coach.delta.rest.proteinSame",
+                     defaultValue: "\(signed) kcal vs yesterday's plan: less carbohydrate on a rest day, protein unchanged.",
+                     bundle: bundle, locale: locale,
+                     comment: "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate, the same protein.")
+            : String(localized: "coach.delta.rest", defaultValue: "\(signed) kcal vs yesterday's plan: less carbohydrate on a rest day.",
+                     bundle: bundle, locale: locale,
+                     comment: "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate.")
     }
 
     // MARK: reason rows (design-spec §9)
@@ -383,6 +420,16 @@ extension CoachBriefPresentation {
                 nil
             }
         }
-        return .init(target: target, happened: happened, changed: changed)
+        return .init(title: yesterdayTitle, target: target, happened: happened, changed: changed)
+    }
+
+    /// "Yesterday" when the brief's day before is the day before `now` (account calendar); else that day's short date, the
+    /// stale kicker's form. "Yesterday" too when the brief's day does not parse.
+    private var yesterdayTitle: String {
+        if let day = dayDate, let before = calendar.date(byAdding: .day, value: -1, to: day), !isYesterday(before) {
+            return shortDate(before)
+        }
+        return String(localized: "coach.why.yesterday.title", defaultValue: "Yesterday", bundle: bundle, locale: locale,
+                      comment: "Coach Why sheet: the title of the block on yesterday's day (the day before today).")
     }
 }

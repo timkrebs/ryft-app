@@ -215,6 +215,23 @@ struct CoachBriefDecodingTests {
         #expect(empty.confidence == CoachConfidence(overall: .low, training: .missing, recovery: .missing, fuel: .missing))
     }
 
+    /// Review finding 7: an omitted or `null` macro delta is unknown (`nil`), never an "unchanged" 0; a served 0 stays 0.
+    @Test func deltaOmittedMacroDecodesNil() throws {
+        let omitted = #"{"energy_kcal": -288, "carb_g": -68, "fat_g": 0, "reason": "session_class"}"#
+        let delta = try APIClient.jsonDecoder.decode(CoachFuelDelta.self, from: Data(omitted.utf8))
+        #expect(delta.energyKcal == -288)
+        #expect(delta.proteinG == nil)
+        #expect(delta.carbG == -68)
+        #expect(delta.fatG == 0)
+        #expect(delta.reason == .sessionClass)
+
+        let nulls = #"{"energy_kcal": 90, "protein_g": null, "carb_g": 0, "fat_g": null, "reason": "session_class"}"#
+        let nulled = try APIClient.jsonDecoder.decode(CoachFuelDelta.self, from: Data(nulls.utf8))
+        #expect(nulled.proteinG == nil)
+        #expect(nulled.carbG == 0)
+        #expect(nulled.fatG == nil)
+    }
+
     @Test func openCodesRoundTrip() throws {
         let b = try brief("coach-brief-jonas-ease")
         let data = try #require(WireCoding.encode(b))

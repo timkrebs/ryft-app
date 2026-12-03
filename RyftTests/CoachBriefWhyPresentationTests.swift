@@ -44,7 +44,7 @@ struct CoachBriefWhyPresentationTests {
         // Fixture 4: recovery_low and status_sick (pillar null): the status speaks through the paused stance.
         let why = try Support.presentation(.paused).why
         #expect(why.sections.flatMap(\.reasons).map(\.title) == ["Recovery"])
-        #expect(why.statusLine == "Your status is set, so today is paused.")
+        #expect(why.statusLine == "Your status is set, so today's training range is paused.")
         #expect(why.levers.isEmpty)
     }
 
@@ -106,13 +106,14 @@ struct CoachBriefWhyPresentationTests {
     }
 
     @Test func aPausedDeficitSaysWhy() throws {
-        // Fixture 4: protective is not a reason the app words; fixture 5: availability.
+        // Fixture 4: protective is not a reason the app words; fixture 5: availability, which makes no intake claim of its
+        // own (the explicit fuel_low shift and the guardrail say that elsewhere).
         #expect(try section(.fuel, of: .paused).lines.first == "Your plan pauses the deficit today.")
-        #expect(try section(.fuel, of: .guardrail).lines.first == "Your deficit is paused because your fuel has run under your plan.")
+        #expect(try section(.fuel, of: .guardrail).lines.first == "Your plan pauses the deficit today.")
     }
 
     @Test("every deficit reason has its own sentence", arguments: [
-        ("availability", "Your deficit is paused because your fuel has run under your plan."),
+        ("availability", "Your plan pauses the deficit today."),
         ("race_window", "Your deficit is paused around your race."),
         ("macro_floors", "Your deficit is paused to keep protein and fat at their minimums."),
         ("rapid_weight_loss", "Your deficit is paused after a fast drop in weight."),
@@ -121,6 +122,87 @@ struct CoachBriefWhyPresentationTests {
     func deficitReasons(reason: String, sentence: String) throws {
         let brief = try Support.edited("coach-brief-paused") { Support.update(&$0, "fuel") { $0["deficit_reason"] = reason } }
         #expect(Support.presentation(brief).why.sections[2].lines.first == sentence)
+    }
+
+    // MARK: Review finding 5: a deficit reason without an intake code makes no intake claim
+
+    /// Phrases that claim the account ate under the plan; only an explicit fuel code may produce them.
+    private static let intakeClaims = ["under your plan", "eaten", "fuel has run"]
+
+    @Test func availabilityDeficitMakesNoIntakeClaim() throws {
+        // A legacy pause with stored availability UNKNOWN: reason `availability`, fuel confidence missing, no fuel reasons.
+        let paused = try Support.edited("coach-brief-paused") { Support.update(&$0, "fuel") { $0["deficit_reason"] = "availability" } }
+        let p = Support.presentation(paused)
+        #expect(p.brief.confidence.fuel == .missing)
+        #expect(!p.brief.reasons.contains { $0.pillar == .fuel })
+        #expect(p.why.sections[2].lines.first == "Your plan pauses the deficit today.")
+        for text in Support.allStrings(p) {
+            #expect(!Self.intakeClaims.contains { text.localizedCaseInsensitiveContains($0) }, "\(text)")
+        }
+        // Loosened the same way: the neutral halved sentence.
+        let loosened = try Support.edited("coach-brief-jonas-ease") {
+            Support.update(&$0, "fuel") { $0["deficit_reason"] = "availability"; $0["deficit_signals"] = [String]() }
+        }
+        #expect(Support.presentation(loosened).why.sections[2].lines.first == "Your deficit is halved today.")
+    }
+
+    @Test func unknownDeficitReasonIsNeutral() throws {
+        let paused = try Support.edited("coach-brief-paused") { Support.update(&$0, "fuel") { $0["deficit_reason"] = "moon_reason" } }
+        let deficit = try #require(Support.presentation(paused).why.sections[2].lines.first)
+        #expect(deficit == "Your plan pauses the deficit today.")
+        #expect(!Self.intakeClaims.contains { deficit.localizedCaseInsensitiveContains($0) })
+    }
+
+    // MARK: Review finding 7: the session-class delta uses the served class and macro deltas
+
+    /// Fixture 1 with its plan made `session_class` and its delta replaced; `protein: nil` leaves `protein_g` off the wire.
+    private func sessionClassDelta(_ sessionClass: String = "REST", energy: Int, carb: Int, protein: Int?) throws -> CoachBrief {
+        try Support.edited("coach-brief-mara-build") {
+            Support.update(&$0, "fuel") {
+                $0["session_class"] = sessionClass
+                $0["session_class_source"] = sessionClass == "REST" ? "none" : "target"
+                var delta: [String: Any] = ["energy_kcal": energy, "carb_g": carb, "fat_g": 0, "reason": "session_class"]
+                if let protein { delta["protein_g"] = protein }
+                $0["delta"] = delta
+            }
+        }
+    }
+
+    private func deltaLine(_ brief: CoachBrief) -> String? {
+        Support.presentation(brief).why.sections[2].lines.first { $0.contains("yesterday's plan") }
+    }
+
+    @Test func restDeltaNamesCarbAndProtein() throws {
+        let served = try #require(deltaLine(try sessionClassDelta(energy: -288, carb: -68, protein: 0)))
+        #expect(served.hasPrefix("\u{2212}288 kcal vs yesterday's plan"), "\(served)")
+        #expect(served.contains("less carbohydrate"), "\(served)")
+        #expect(served.contains("protein unchanged"), "\(served)")
+        #expect(!served.contains("sets the carbohydrate"), "\(served)")
+        // Protein not served: no claim about it either way.
+        let omitted = try #require(deltaLine(try sessionClassDelta(energy: -288, carb: -68, protein: nil)))
+        #expect(omitted.contains("less carbohydrate"), "\(omitted)")
+        #expect(!omitted.localizedCaseInsensitiveContains("protein"), "\(omitted)")
+    }
+
+    @Test func restDeltaZeroEnergy() throws {
+        let line = deltaLine(try sessionClassDelta(energy: 0, carb: -68, protein: 0))
+        #expect(line != nil)
+        #expect(line?.contains("less carbohydrate") == true, "\(String(describing: line))")
+    }
+
+    @Test("a rest day never explains an increase", arguments: [(120, 30, "+120"), (-50, 20, "\u{2212}50"), (60, -10, "+60")])
+    func restDeltaPositiveFallsBack(energy: Int, carb: Int, signed: String) throws {
+        let line = deltaLine(try sessionClassDelta(energy: energy, carb: carb, protein: 0))
+        #expect(line == "\(signed) kcal vs yesterday's plan.")
+    }
+
+    @Test func nonRestSessionClassDeltaStaysNeutral() throws {
+        let line = try #require(deltaLine(try sessionClassDelta("MODERATE", energy: -150, carb: -40, protein: 0)))
+        #expect(line.hasPrefix("\u{2212}150 kcal vs yesterday's plan"), "\(line)")
+        #expect(!line.localizedCaseInsensitiveContains("rest day"), "\(line)")
+        #expect(!line.localizedCaseInsensitiveContains("protein"), "\(line)")
+        #expect(!line.localizedCaseInsensitiveContains("fat"), "\(line)")
+        #expect(!line.contains("more carbohydrate"), "\(line)")
     }
 
     @Test func theGuardrailsChangesJoinTheFuelLines() throws {
@@ -163,6 +245,23 @@ struct CoachBriefWhyPresentationTests {
     @Test func nothingLoggedShowsThePlanOnly() throws {
         let yesterday = try #require(try Support.presentation(.noFoodLog).why.yesterday)
         #expect(yesterday.happened == ["Strain 10.2 · range 10.6–14.6", "Nothing logged · plan 2,420 kcal"])
+    }
+
+    /// PR #184, finding 4: a stale brief's day before is not the reader's yesterday, so the block is titled with its date.
+    @Test("a stale brief's yesterday block is titled with its date", arguments: ["en_GB", "de_DE"])
+    func staleYesterdayTitleIsTheDate(identifier: String) throws {
+        // Fixture 8: the brief is Jan 17, read on Jan 18; its yesterday is Jan 16.
+        let p = try Support.presentation(.stale, locale: Locale(identifier: identifier))
+        let yesterday = try #require(p.why.yesterday)
+        #expect(yesterday.title == p.shortDate(Support.date(year: 2027, month: 1, day: 16)))
+        if identifier == "en_GB" { #expect(Support.plain(yesterday.title) == "Sat 16 Jan") }
+        let strain = identifier == "de_DE" ? "10,4" : "10.4"
+        #expect(yesterday.happened.contains { $0.contains(strain) }, "\(yesterday.happened)")
+    }
+
+    @Test("a fresh brief's yesterday block is Yesterday", arguments: [("en_GB", "Yesterday"), ("de_DE", "Gestern")])
+    func freshYesterdayTitle(identifier: String, title: String) throws {
+        #expect(try Support.presentation(.mara, locale: Locale(identifier: identifier)).why.yesterday?.title == title)
     }
 
     @Test func aNullPartIsOmittedNeverZero() throws {
