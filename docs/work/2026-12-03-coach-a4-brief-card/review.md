@@ -63,9 +63,9 @@ iOS 27.2). "Fails" means a red test on that head. A fix goes in the PR that owns
 
 | # | Finding | Holds? | Test (fails on the old head) | Fix | PR |
 |---|---|---|---|---|---|
-| 1 | [high] Cache and in-flight brief bound only to this phone's withdrawal marker | yes | `aRemoteWithdrawalHidesAndDeletesTheBrief`, `aBriefInFlightAcrossARemoteWithdrawalIsDropped` | see #184 | #184 |
+| 1 | [high] Cache and in-flight brief bound only to this phone's withdrawal marker | yes | `aRemoteWithdrawalHidesAndDeletesTheBrief`, `aBriefInFlightAcrossARemoteWithdrawalIsDropped` | `env.confirmedConsent` (the stored `/v1/me` grant); `Cached.grant`; shown and kept only while policy + `granted_at` match and no local withdrawal; a consent watch deletes a copy under another grant (memory and disk); no read without a grant | #184 |
 | 2 | Needle compares the phone's day score with the account's day brief | yes | #184: model test; #183: `aScoreFromAnotherDayShowsTheRangeOnly` (new mapper input) | #183: `scoreIsOtherDay` gives range only, no needle; #184: score's day travels with its strain | #183 + #184 |
-| 3 | A newer trigger joins the old flight and keeps the pre-update brief | yes | `aTriggerDuringAFlightGetsAFollowUp` | see #184 | #184 |
+| 3 | A newer trigger joins the old flight and keeps the pre-update brief | yes | `aTriggerDuringAFlightGetsAFollowUp` | `load(scoresUpdatedAt:)` reads `.changed(since: max(scores updated, account midnight))`; Today passes `lastUpdated` | #184 |
 | 4 | Stale Why sheet calls Jan 16 "Yesterday" | yes (code read; the sheet uses a fixed word) | `staleYesterdayTitleIsTheDate` (en_GB, de_DE), `freshYesterdayTitle` (new title field) | #183: `Yesterday.title` = the short date of brief day − 1 unless that day is yesterday; #184: sheet uses it | #183 + #184 |
 | 5 | `deficit_reason` `availability` claims under-plan intake | yes | `availabilityDeficitMakesNoIntakeClaim` (fails); `unknownDeficitReasonIsNeutral` (passes: lock-in) | `availability` falls to the neutral paused/halved sentence; `coach.deficit.availability` removed | #183 |
 | 6 | Paused line says all targets are off while fuel and sleep show | yes | `pausedFixtureSaysRangeOnlyAndKeepsFuelAndWindow` | `coach.line.paused`, `coach.why.status`: training range only (EN, DE) | #183 |
@@ -74,3 +74,16 @@ iOS 27.2). "Fails" means a red test on that head. A fix goes in the PR that owns
 Not in this round: the push strings for `MORNING_SCORE_BODY_BRIEF` and `COACH_GUARDRAIL` (waiting for #324's keys). The
 German stance words wait for the owner. Follow-up: a stale brief's "vs yesterday's plan" delta line has the same
 relative-day issue as finding 4.
+
+### Review of the fixes (read-only)
+
+| Finding | From | Resolution |
+|---|---|---|
+| A disk copy survives a remote withdrawal when nothing is in memory (gate off, no load yet) | security-privacy | the consent watch deletes a disk copy whose grant no longer stands; `aRemoteWithdrawalDeletesACopyNeverLoaded` |
+| A grant change A→B with nothing kept never asks again | code-reviewer | the watch tracks the standing grant; any change to a grant with nothing kept moves the owner; `aGrantStoredAfterAReadAsksAgain` |
+| A read is sent that can never be kept (no stored user) | code-reviewer | no read without a confirmed grant (signed in) |
+| No test crosses the account's midnight or cancels the first caller | code-reviewer | `aFlightAcrossTheAccountsMidnightGetsAFollowUp` (kills the no-midnight mutant); `aCancelledCallerKeepsNoPreUpdateAnswer` pins the outcome; the `!Task.isCancelled` guard stays as a defence (its race isn't reproducible here) |
+| `granted_at` tolerance (1 s) could admit an old copy if the platform reused `granted_at` on a same-version re-grant | security-privacy (nit) | open: platform question, not checkable from the app |
+
+Local only: `TodayTwoUpTileTests` (2 layout cases) fail on the iPhone 18 Pro / iOS 27.2 simulator on both branches,
+including #183, which doesn't touch Today.

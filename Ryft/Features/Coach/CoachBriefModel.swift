@@ -72,7 +72,7 @@ final class CoachBriefModel {
                                             _ = env?.consent.withdrawnAt
                                         },
                                         changed: { [weak self] in self?.consentChanged() })
-        grantStood = !env.isDemo && env.consent.withdrawnAt == nil && env.confirmedConsent() != nil
+        lastGrant = standingGrant
     }
 
     /// The account's time zone from the signed-in user (`AppState.user.tz`), as the recovery store has it.
@@ -188,6 +188,9 @@ final class CoachBriefModel {
         let api = env.api
         // The grant the read is asked under: its answer is kept only while it is still the account's.
         let grant = confirmedGrant
+        // Signed in without a confirmed grant (no `GET /v1/me` stored yet): nothing could be kept, so nothing is asked;
+        // the grant's arrival moves the owner and Today asks then (`consentChanged`).
+        guard env.isDemo || grant != nil else { return }
         let since = max(scoresUpdatedAt ?? .distantPast, calendar.startOfDay(for: now))
         do {
             let read = try await env.reads.run(ReadKey(.coachBrief, id: String(owner.generation)),
@@ -291,16 +294,31 @@ final class CoachBriefModel {
         consentWithdrawn()
     }
 
-    /// Whether a confirmed grant stood when the consent watch last fired (nil before it first did).
-    @ObservationIgnored private var grantStood: Bool?
+    /// The grant standing when the consent watch last looked: nil for none (Demo, a withdrawal recorded here, no grant).
+    @ObservationIgnored private var lastGrant: Consent?
 
-    /// The consent watch: a brief under another grant goes, and a grant that newly stands while no brief is kept (the
-    /// first `GET /v1/me` stored after a read that kept nothing) moves the owner, so Today's load key asks again.
+    /// The grant a brief may be read and kept under now; nil for none.
+    private var standingGrant: Consent? {
+        env.isDemo || env.consent.withdrawnAt != nil ? nil : env.confirmedConsent()
+    }
+
+    /// The consent watch (any stored user or withdrawal marker change). Only a change of the standing grant acts:
+    /// - a brief under another grant goes (`dropIfGrantChanged`);
+    /// - nothing in memory (the gate off, no load since launch): a copy on disk under a grant that no longer stands goes
+    ///   too, so nothing read under a withdrawn consent is kept;
+    /// - a grant now stands while no brief is kept (the first `GET /v1/me`, a re-grant elsewhere, a read dropped because
+    ///   the grant moved while it ran): the owner moves, so Today's load key asks again.
     private func consentChanged() {
         dropIfGrantChanged()
-        let stands = !env.isDemo && env.consent.withdrawnAt == nil && env.confirmedConsent() != nil
-        defer { grantStood = stands }
-        if stands, grantStood == false, cached == nil { generation += 1 }
+        let grant = standingGrant
+        let changed = !(grant == nil && lastGrant == nil) && !Self.sameGrant(grant, lastGrant)
+        lastGrant = grant
+        guard changed, !env.isDemo else { return }
+        if cached == nil, let disk = env.accountDocuments?.document(Cached.self, key: Repository.coachBriefKey),
+           !grantStands(disk.grant) {
+            env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
+        }
+        if grant != nil, cached == nil { generation += 1 }
     }
 
     private func store(_ value: Cached) {

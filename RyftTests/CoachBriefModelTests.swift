@@ -574,6 +574,23 @@ struct CoachBriefModelTests {
         withExtendedLifetime(state) {}
     }
 
+    /// No load since launch (or the gate off), a copy on disk only: a withdrawal on another device deletes it all the same.
+    @Test(.timeLimit(.minutes(1)))
+    func aRemoteWithdrawalDeletesACopyNeverLoaded() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.seed(day: model.accountToday, grant: rig.consentA)
+        try #require(rig.document != nil)
+
+        rig.clock.advance(by: .seconds(60))
+        try await rig.storeMe(state, consent: nil)
+        #expect(await eventually { rig.document == nil }, "read under a consent that's gone: not kept")
+        #expect(model.brief == nil)
+        withExtendedLifetime(state) {}
+    }
+
     /// The read is out when RYFT's word that the consent is gone is stored: its answer lands for nobody.
     @Test(.timeLimit(.minutes(1)))
     func aBriefInFlightAcrossARemoteWithdrawalIsDropped() async throws {
@@ -634,6 +651,70 @@ struct CoachBriefModelTests {
         #expect(rig.calls == 2, "the trigger asked after the flight it found")
         #expect(rig.model.brief?.day == rig.model.accountToday)
         #expect(rig.model.brief?.stale == false)
+    }
+
+    /// A flight asked before the account's midnight doesn't answer for the new day: a trigger after it gets a follow-up,
+    /// with no newer scores (`scoresUpdatedAt` nil).
+    @Test(.timeLimit(.minutes(1)))
+    func aFlightAcrossTheAccountsMidnightGetsAFollowUp() async throws {
+        let rig = Rig()
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            let call = api.count("coachBrief")
+            if call == 1 { await hold.wait() }
+            api.coachBriefScenario = call == 1 ? .stale : .jonas
+        }
+        let model = rig.model
+        let first = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "asked on the old day")
+
+        rig.clock.advance(by: .seconds(24 * 60 * 60))
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await model.load()
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 2, "the new day asks after the old day's flight")
+        #expect(rig.model.brief?.day == rig.model.accountToday)
+    }
+
+    /// Today's `.task(id:)` cancels the first load when its key changes. If the follow-up then fails, nothing from the
+    /// pre-update read is kept. (Here the cancelled caller is released with a cancellation, so this pins the outcome; the
+    /// `!Task.isCancelled` check after the await guards the rarer release with the old value.)
+    @Test(.timeLimit(.minutes(1)))
+    func aCancelledCallerKeepsNoPreUpdateAnswer() async throws {
+        let rig = Rig()
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            if api.count("coachBrief") == 1 { await hold.wait() }
+        }
+        let model = rig.model
+        let first = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the pre-update read is out")
+
+        first.cancel()
+        rig.clock.advance(by: .seconds(60))
+        let updatedAt = rig.clock.now()
+        rig.api.failNext = APIError.http(500, "", requestID: "req-500")
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await ReadScheduler.$automaticRetries.withValue(false) { await model.load(scoresUpdatedAt: updatedAt) }
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.model.brief == nil, "the follow-up failed and the cancelled caller kept nothing")
+        #expect(rig.document == nil)
     }
 
     /// A trigger with nothing newer than the flight in flight (Today's data last changed before it was asked) joins it.
