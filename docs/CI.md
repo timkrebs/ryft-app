@@ -103,21 +103,27 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
 - **Its simulator.** `scripts/ci-simulator.sh` creates a device for every CI job, "RYFT CI <run
   id>-<attempt>", and never reuses one: a reused "RYFT CI" passed its first job and hung the
   next ones (2026-10-30). The tests' shards add "RYFT CI <run>-<attempt> unit-<k>" and "… ui-<k>"
-  (Tests below). `scripts/ci-simulator-cleanup.sh` runs twice per job and never fails it:
-  - `--before`, in the step "Earlier simulators" (5 minutes, can't fail the job): every other run's "RYFT CI <run>-<attempt>*" device and its clones, whatever
-    their age. The Mac runs one job at a time, so such a device belongs to a job that died before its cleanup. On
-    2026-12-02 one did: run 46894197133 lost its test step on a full disk (382 old clones had piled up in
-    `~/Library/Developer/XCTestDevices`), and neither its results nor its cleanup ran.
-  - at the end (`always()`, 5-minute limit): the job's own devices and their parallel-testing clones. Booted ones
-    are shut down in parallel, at most 6 at a time.
-  - both, in CI: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day. Run
-    locally without `CI_SIM_NAME`, the script's own name is "RYFT CI local", so it deletes every "RYFT CI local*"
-    device at once, booted or not: don't run it while another session tests.
+  (Tests below). `scripts/ci-simulator-cleanup.sh` owns who may delete what, and never fails the job:
+  - `--lock`, from `ci-test.sh devices` before it creates a device: the run's lock, a directory
+    `~/Library/Caches/ryft-ci-simulator-locks/<run>-<attempt>` (machine-wide, so every runner on the Mac sees it)
+    holding the PID and start time of the job's `Runner.Worker`, the process that lives exactly as long as the job.
+    `ci-test.sh devices` records every device it creates (UDID and name) in `build/simulators.tsv` as it goes.
+  - `--before`, in the step "Earlier simulators" (5 minutes, can't fail the job): another run's "RYFT CI
+    <run>-<attempt>*" devices and their clones only when that run's lock is gone or stale (its worker PID dead, or
+    alive with another start time; a lock without an owner counts as live for 3 hours). A live job's devices stay,
+    whatever runner it is on. On 2026-12-02 a job died before its cleanup: run 46894197133 lost its test step on a
+    full disk (382 old clones had piled up in `~/Library/Developer/XCTestDevices`), and six booted devices stayed.
+  - at the end (`always()`, 5-minute limit): exactly the devices in `build/simulators.tsv` (UDID and name must
+    still match) and the clones XCTest made of them ("Clone <n> of <recorded name>"; the names carry the run id),
+    then the lock goes. Never another run's device. Booted ones are shut down in parallel, at most 6 at a time.
+  - `--before` also: "RYFT CI" and "RYFT CI local*" (local sessions reuse them) only once unused for a day.
+  - never a device whose name, or whose clone's source name, doesn't start with "RYFT CI". `make lint` runs every
+    rule against a fake `simctl` (`scripts/ci-lint-cases.sh`).
 
   Each call logs every device it deletes and ends with one line: `deleted N; left: <ours> "RYFT CI*" of <all>
   devices, <ours> "RYFT CI*" of <all> XCTestDevices clones; <n> GB free`. After a green job "left" is 0 of ours.
-  A local run (no `GITHUB_RUN_ID`) reuses one "RYFT CI local" device and never removes another run's devices, so
-  parallel sessions don't delete each other's booted simulator.
+  A local run (no `GITHUB_RUN_ID`) reuses one "RYFT CI local" device and takes no lock; its end-of-run cleanup
+  deletes what its own `build/simulators.tsv` lists, that reused device included.
 - **Disk (the Mac only).** `scripts/ci-test.sh devices` refuses to create devices below 30 GB free
   (`CI_MIN_FREE_GB`), and the test step stops its own xcodebuilds below 5 GB (`CI_ABORT_FREE_GB`), prints its
   numbers so far, and exits, so the steps after it (results, cleanup) still run. A full disk took the step's log with it; the runner writes its logs to the same volume.
@@ -201,16 +207,32 @@ image's Xcodes; the three measures save hosted minutes too.
     process can't do it: Swift Testing suites don't spread over parallel-testing workers (Xcode 27.2, run
     46747067691). `scripts/ci-shards.py` splits the unit suites by the weights in `scripts/ci-shard-weights.json`
     (`make shard-weights TIMES="<test-times.json …>"` refreshes them). The last unit shard skips the others' suites
-    rather than listing its own, so a new suite still runs. The unit bundles are merged into `build/Unit.xcresult`
+    rather than listing its own, so a new suite still runs.
+    **A process is green only when every test assigned to it ran.** Before any test starts, `ci-test.sh` lists both
+    unsharded plans as xcodebuild selects them (`-enumerate-tests -test-enumeration-style flat`, both at once on two
+    devices, about 30-55 s), and `scripts/ci-shard-check.py assign` applies each process's `-only-testing`/
+    `-skip-testing` arguments to that list: unless every enabled test lands in exactly one process, the step fails
+    there. After a process exits 0, `ci-shard-check.py verify` reads its bundle: it passes only when the bundle is
+    readable and holds as many test cases as the process was assigned; a missing or unreadable bundle is red. A test
+    case counts once whatever its result (a parameterised test or a retried UI test is one case, as it is one
+    enumerated test); a skipped test counts, since the skip is the test's own and the same on main. Checked on run
+    47035947610: its unit bundles held 2,491 + 3,344 test cases, its UI bundles 31 + 33, exactly the split of the
+    5,835 and 64 enumerated tests. The unit bundles are merged into `build/Unit.xcresult`
     for the failure annotations and Test times. A process whose log says "Failed to install or launch the test
-    runner" ran no test; it is started once more on the same device (run 47016968544: CoreSimulator couldn't create
-    the widget's placeholder while four devices installed the app at once), with its first log kept beside it. A
+    runner" may have run no test; it is started once more on the same device (run 47016968544: CoreSimulator couldn't create
+    the widget's placeholder while four devices installed the app at once) only when its log shows no test start and
+    its bundle is readable with no test case and no failure (`ci-shard-check.py unstarted`). Anything else, a missing
+    bundle included, stays red. The first attempt's log stays as `build/logs/<process>-try1.log` and its bundle as
+    `build/retries/<process>-try1.xcresult`, outside the globs the later steps read, in the Results artifact. A
     test failure is never retried there. The merged bundle is **not** used for coverage: `xcresulttool merge` loses covered lines
     (run 47014194292: ProfileView.swift 253 lines where the shards alone had 317 and 312; 121,041 executable lines
     for a binary with 120,490). `scripts/coverage-union.py` combines the shards' own `xccov` reports per
     function instead (the report counts lines per function, and a file is the sum of its functions; xccov's line
     archive counts each line once and doesn't match it). A function's union lies between its best shard and all
-    shards together; the gate uses the lower number and the log prints both. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
+    shards together; the gate uses the lower number and the log prints both. **Known limit:** where shards cover
+    different lines of one function, the lower number undercounts the true union, which can only turn the gate red,
+    never green. No cheap exact union is known: `xcresulttool merge` loses lines (above), and `xccov merge` takes
+    `.xccovreport`/`.xccovarchive` pairs, not result bundles; extracting those per shard hasn't been tried. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
     2 unit + 2 UI on the Mac: with 3 + 3 and 3 + 2 the app's main thread stalled for 30 s and more (a hosted unit
     test's layout, a UI test's "Unable to perform work on main"; runs 46981918210, 47011302482), and both tests pass
     on main. Even 2 + 2 at once starved the hosted Profile tests once in three runs (1 layout sample in 54 s, run

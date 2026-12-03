@@ -170,7 +170,8 @@ jobs:
         # bundles when a step before the tests fails.
         # The .xctestrun files too: after an Xcode update the kept DerivedData would hold two per plan.
         run: |
-          rm -rf build/*.xcresult build/test-times.json build/coverage*.json build/attachments build/DD-* build/shards build/logs build/unit.status
+          rm -rf build/*.xcresult build/test-times.json build/coverage*.json build/attachments build/DD-* build/shards build/logs build/unit.status \
+            build/retries build/simulators.tsv
           rm -f build/DerivedData/Build/Products/*.xctestrun
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
@@ -181,7 +182,8 @@ jobs:
           path: build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Earlier simulators
-        # The devices an earlier job on the Mac left behind when it died before its cleanup (docs/CI.md → Runners).
+        # The devices an earlier job on the Mac left behind when it died before its cleanup: only runs whose lock is
+        # gone or stale (docs/CI.md → Runners).
         # A wedged CoreSimulator can block simctl; the Simulator step after it then fails on its own if it must.
         if: env.RUN == 'true' && env.POOL == 'mac'
         timeout-minutes: 5
@@ -344,12 +346,14 @@ jobs:
           name: test-results-${{ github.run_attempt }}
           path: |
             build/*.xcresult
+            build/retries
             build/attachments
             build/logs
           retention-days: 7
       - name: Delete the simulator
-        # The job's devices and their parallel-testing clones, plus any other run's "RYFT CI <run>-<attempt>*" device
-        # (docs/CI.md → Runners). Its last line counts what is left. Only on the Mac: an Avrea VM is gone after the job.
+        # Exactly the devices this job created (build/simulators.tsv) and their parallel-testing clones, then the run's
+        # lock goes (docs/CI.md → Runners). Its last line counts what is left. Only on the Mac: an Avrea VM is gone
+        # after the job.
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
         if: always() && env.RUN == 'true' && env.POOL == 'mac'
         timeout-minutes: 5

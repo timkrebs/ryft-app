@@ -11,8 +11,8 @@ ui_mode=${UI_MODE:-clones}
 # not), so the hosted unit tests don't share the CPU with the UI apps (the Mac, docs/CI.md → Tests).
 ui_start=${UI_START:-with-unit}
 dry_run=${CI_TEST_DRY_RUN:-0}
-# Overridden only by `make lint` ("sh scripts/ci-test-fake-xcodebuild.sh", split into words where it's used) to test
-# the retry of a shard that couldn't start.
+# Overridden only by `make lint` ("python3 scripts/ci-test-fake-xcodebuild.py", split into words where it's used;
+# scripts/ci-lint-cases.sh) to test the shard checks and the retry without a simulator.
 xcodebuild=${CI_TEST_XCODEBUILD:-xcodebuild}
 # Where the logs, shard lists, result bundles and unit.status go. ios.yml's later steps read them from build/; only
 # `make lint` points it elsewhere, so its runs never touch a checkout's own results.
@@ -86,6 +86,12 @@ boot_device() {
   run_command xcrun simctl bootstatus "$1" -b
 }
 
+# Every device this job creates, as "<UDID><tab><name>": the job's cleanup deletes exactly these and their clones
+# (scripts/ci-simulator-cleanup.sh). Written as each device appears, so a step that dies halfway still leaves a record.
+record_device() {
+  [ "$dry_run" = 1 ] || printf '%s\t%s\n' "$1" "$2" >> "$out/simulators.tsv"
+}
+
 create_shard_device() {
   if [ "$dry_run" = 1 ]; then
     print_command env "CI_SIM_NAME=$main_name $1" sh scripts/ci-simulator.sh
@@ -93,10 +99,15 @@ create_shard_device() {
   else
     destination=$(CI_SIM_NAME="$main_name $1" sh scripts/ci-simulator.sh)
     shard_device=${destination##*id=}
+    record_device "$shard_device" "$main_name $1"
   fi
 }
 
 devices() {
+  if [ "$dry_run" != 1 ]; then
+    mkdir -p "$out"
+    : > "$out/simulators.tsv"
+  fi
   printf 'ci-test: %s\n' "$(cpu_memory)"
   # Only on the Mac (and locally): an Avrea VM is thrown away after the job, and its disk isn't ours to free.
   if [ "$dry_run" != 1 ] && [ "${POOL:-mac}" = mac ]; then check_disk; fi
@@ -107,12 +118,15 @@ devices() {
   fi
   main_name=${CI_SIM_NAME:-$main_name}
 
+  # The run's lock first, so no other job's start-of-job sweep takes these devices for leftovers.
+  run_command sh scripts/ci-simulator-cleanup.sh --lock
   if [ "$dry_run" = 1 ]; then
     print_command sh scripts/ci-simulator.sh
     main_device=dry-main
   else
     destination=$(sh scripts/ci-simulator.sh)
     main_device=${destination##*id=}
+    record_device "$main_device" "$main_name"
   fi
   unit_devices=$main_device
   ui_devices=
@@ -243,33 +257,114 @@ nth() {
   eval "printf '%s' \"\${$index}\""
 }
 
+# The result bundle a test process writes.
+bundle_of() {
+  case "$1" in
+    unit-*) if [ "$unit_shards" -eq 1 ]; then printf '%s' "$out/Unit.xcresult"; else printf '%s' "$out/Unit-${1#unit-}.xcresult"; fi ;;
+    ui-*) printf '%s' "$out/UISmoke-${1#ui-}.xcresult" ;;
+    ui) printf '%s' "$out/UISmoke.xcresult" ;;
+  esac
+}
+
+# A zero exit isn't enough: the process passes only with a readable bundle that has every test assigned to it
+# (scripts/ci-shard-check.py; a missing or unreadable bundle is red).
+all_assigned_ran() {
+  [ "$dry_run" = 1 ] && return 0
+  python3 scripts/ci-shard-check.py verify --bundle "$(bundle_of "$1")" --tests "$out/shards/$1.tests"
+}
+
 # A process that couldn't even start its tests is started once more on the same device: run 47016968544's unit-2
 # stopped after 34 s with "Failed to install or launch the test runner" (CoreSimulator couldn't create the widget's
-# placeholder) while three other devices installed the app at the same moment. Only when no test started: a test
-# that crashes the host can end with the same words when the runner's restart fails, and that is a test failure.
+# placeholder) while three other devices installed the app at the same moment. Only when no test started, by its log
+# and by its result bundle: the bundle must be readable and hold no test case and no failure. A test that crashes the
+# host can end with the same words when the runner's restart fails, and that is a test failure; a missing or
+# unreadable bundle can't show that no test ran, so it stays red too.
 retryable() {
   case " $retried " in *" $1 "*) return 1 ;; esac
   log="$out/logs/$1.log"
   grep -q "Failed to install or launch the test runner" "$log" 2>/dev/null || return 1
-  ! grep -qE "Test (Case|case|Suite) '|◇ Test|✔ Test|✘ Test" "$log"
+  ! grep -qE "Test (Case|case|Suite) '|◇ Test|✔ Test|✘ Test" "$log" || return 1
+  [ "$dry_run" = 1 ] || python3 scripts/ci-shard-check.py unstarted --bundle "$(bundle_of "$1")"
 }
 
+# The first attempt's log and bundle stay (logs/<name>-try1.log, retries/<name>-try1.xcresult: outside the globs the
+# later steps read, inside the Results artifact).
 relaunch() {
   mv "$out/logs/$1.log" "$out/logs/$1-try1.log"
+  mkdir -p "$out/retries"
+  bundle=$(bundle_of "$1")
+  if [ -e "$bundle" ]; then mv "$bundle" "$out/retries/$1-try1.xcresult"; fi
   retried="$retried $1"
   case "$1" in
     unit-*)
       k=${1#unit-}
-      if [ "$unit_shards" -eq 1 ]; then rm -rf "$out/Unit.xcresult"; else rm -rf "$out/Unit-$k.xcresult"; fi
       launch_unit "$k" "$(nth "$k" $UNIT_DEVICES)" ;;
     ui-*)
       k=${1#ui-}
-      rm -rf "$out/UISmoke-$k.xcresult"
       launch_ui_shard "$k" "$(nth "$k" $UI_DEVICES)" ;;
     ui)
-      rm -rf "$out/UISmoke.xcresult"
       launch_ui ;;
   esac
+}
+
+# The unsharded plans' tests as xcodebuild selects them (-enumerate-tests; about 30-55 s, both plans at once on two
+# devices), then each process's share by its arguments (scripts/ci-shard-check.py assign). Nothing starts unless
+# every test is in exactly one process; the shares are what each process's bundle is checked against.
+enumerate_plans() {
+  unit_udid=$(nth 1 $UNIT_DEVICES)
+  if [ "$ui_mode" = shards ]; then
+    ui_udid=$(nth 1 $UI_DEVICES)
+  else
+    # The clones' source stays shut down; the last unit device has no test running yet.
+    set -- $UNIT_DEVICES
+    ui_udid=$(nth "$#" "$@")
+  fi
+  pids=
+  for kind in unit ui; do
+    if [ "$kind" = unit ]; then plan=$unit_plan udid=$unit_udid; else plan=$ui_plan udid=$ui_udid; fi
+    set -- $xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$udid" \
+      -derivedDataPath "$out/DD-enumerate-$kind" -enumerate-tests -test-enumeration-style flat \
+      -test-enumeration-format json -test-enumeration-output-path "$out/shards/$kind-plan.json"
+    if [ "$dry_run" = 1 ]; then
+      print_command "$@"
+    elif [ "$kind" = ui ] && [ "$udid" = "$unit_udid" ]; then
+      # One device: one enumeration after the other.
+      for pid in $pids; do wait "$pid" || enumerate_failed=unit; done
+      pids=
+      "$@" > "$out/logs/enumerate-$kind.log" 2>&1 || enumerate_failed=ui
+    else
+      "$@" > "$out/logs/enumerate-$kind.log" 2>&1 &
+      pids="$pids $!"
+    fi
+  done
+  for pid in $pids; do wait "$pid" || enumerate_failed=enumeration; done
+  [ "$dry_run" = 1 ] && return 0
+  for kind in unit ui; do
+    if [ -n "$enumerate_failed" ] || [ ! -s "$out/shards/$kind-plan.json" ]; then
+      tail -n 30 "$out/logs/enumerate-$kind.log" 2>/dev/null || true
+      fail "could not list the plans' tests (xcodebuild -enumerate-tests, $kind log above)"
+    fi
+  done
+  set --
+  shard=1
+  while [ "$shard" -le "$unit_shards" ]; do
+    set -- "$@" "unit-$shard=$out/shards/unit-$shard.args"
+    shard=$((shard + 1))
+  done
+  python3 scripts/ci-shard-check.py assign --enumeration "$out/shards/unit-plan.json" --out "$out/shards" "$@" \
+    || fail "the unit shards don't split the Unit plan exactly once (above)"
+  if [ "$ui_mode" = shards ]; then
+    set --
+    shard=1
+    while [ "$shard" -le "$ui_workers" ]; do
+      set -- "$@" "ui-$shard=$out/shards/ui-$shard.args"
+      shard=$((shard + 1))
+    done
+  else
+    set -- "ui="
+  fi
+  python3 scripts/ci-shard-check.py assign --enumeration "$out/shards/ui-plan.json" --out "$out/shards" "$@" \
+    || fail "the UI shards don't split the UISmoke plan exactly once (above)"
 }
 
 launch_unit() {
@@ -382,13 +477,16 @@ run_tests() {
 
   if [ "$dry_run" != 1 ]; then
     rm -rf "$out/Unit.xcresult" "$out"/Unit-*.xcresult "$out/UISmoke.xcresult" "$out"/UISmoke-*.xcresult \
-      "$out"/DD-* "$out/unit.status"
+      "$out"/DD-* "$out/unit.status" "$out/shards" "$out/retries"
   fi
   mkdir -p "$out/logs"
-  python3 scripts/ci-shards.py --weights scripts/ci-shard-weights.json --shards "$unit_shards" --out "$out/shards"
+  python3 scripts/ci-shards.py --weights "${CI_TEST_WEIGHTS:-scripts/ci-shard-weights.json}" --shards "$unit_shards" \
+    --out "$out/shards"
   if [ "$ui_mode" = shards ]; then
     python3 scripts/ci-shards.py --ui-plan TestPlans/UISmoke.xctestplan --ui-shards "$ui_workers" --out "$out/shards"
   fi
+  enumerate_failed=
+  enumerate_plans
 
   trap 'cancel_tests 130' INT
   trap 'cancel_tests 143' TERM
@@ -435,9 +533,17 @@ run_tests() {
           if [ "$pid" -ne 0 ]; then
             wait "$pid" && status=0 || status=$?
           fi
-          if [ "$status" -eq 0 ]; then
+          if [ "$status" -eq 0 ] && all_assigned_ran "$name"; then
             result=passed
             printf 'ci-test: %s passed after %s\n' "$name" "$(elapsed "$wall")"
+          elif [ "$status" -eq 0 ]; then
+            result=FAILED
+            printf 'ci-test: %s FAILED (exit 0, but not every assigned test ran) after %s\n' "$name" "$(elapsed "$wall")"
+            printf '::error::ci-test: %s exited 0 without running every test assigned to it\n' "$name"
+            case "$name" in
+              ui|ui-*) ui_status=failed ;;
+              *) unit_status=failed ;;
+            esac
           elif retryable "$name"; then
             printf 'ci-test: %s could not install or launch the test runner after %s; starting it once more\n' \
               "$name" "$(elapsed "$wall")"

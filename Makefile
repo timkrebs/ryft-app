@@ -103,22 +103,13 @@ lint: check-entitlements check-mark-svg
 		if [ $$status -eq 0 ] && [ -n "$$start" ] && [ "$$units" -lt "$$start" ] && [ "$$start" -lt "$$uis" ] && \
 			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
 		rm -rf "$$products"; exit $$status
-	sh -n scripts/ci-test-fake-xcodebuild.sh
-	# The start retry with a fake xcodebuild, in a temp dir (never the checkout's build/): every first start fails and
-	# is started once more; a failure after a test started is not.
-	fake=$$(mktemp -d) && touch "$$fake/Ryft_Unit_x.xctestrun" "$$fake/Ryft_UISmoke_x.xctestrun" && \
-		FAKE_XCODEBUILD_DIR="$$fake" CI_TEST_XCODEBUILD="sh scripts/ci-test-fake-xcodebuild.sh" CI_TEST_PRODUCTS="$$fake" \
-		CI_TEST_OUT="$$fake/build" UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" \
-		GITHUB_STEP_SUMMARY= POOL=lint sh scripts/ci-test.sh run > "$$fake/out.txt"; status=$$?; \
-		if [ $$status -eq 0 ] && [ "$$(grep -c 'starting it once more' "$$fake/out.txt")" = 3 ] && \
-			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$fake/out.txt"; then status=0; else cat "$$fake/out.txt"; status=1; fi; \
-		rm -rf "$$fake"; exit $$status
-	fake=$$(mktemp -d) && touch "$$fake/Ryft_Unit_x.xctestrun" "$$fake/Ryft_UISmoke_x.xctestrun" && \
-		FAKE_XCODEBUILD_DIR="$$fake" FAKE_XCODEBUILD_STARTED=1 CI_TEST_XCODEBUILD="sh scripts/ci-test-fake-xcodebuild.sh" \
-		CI_TEST_PRODUCTS="$$fake" CI_TEST_OUT="$$fake/build" UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 \
-		UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= POOL=lint sh scripts/ci-test.sh run > "$$fake/out.txt"; status=$$?; \
-		if [ $$status -ne 0 ] && ! grep -q 'starting it once more' "$$fake/out.txt"; then status=0; else cat "$$fake/out.txt"; status=1; fi; \
-		rm -rf "$$fake"; exit $$status
+	python3 scripts/ci-shard-check.py self-test
+	sh -n scripts/ci-fake-xcrun.sh
+	sh -n scripts/ci-lint-cases.sh
+	# ci-test.sh and the simulator cleanup against fakes (no simulator, never the checkout's build/): every assigned
+	# test ran or the shard is red, the shards split the plan exactly once, a retry only for a start without tests and
+	# with its first bundle kept, the cleanup only of the job's own devices and of runs without a live lock.
+	sh scripts/ci-lint-cases.sh
 	python3 scripts/check-accent-use.py
 	python3 scripts/check-rounding.py
 	python3 scripts/trackers.py --self-test
