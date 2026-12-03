@@ -261,12 +261,10 @@ jobs:
             [ -d "$bundle" ] || continue
             name=$(basename "$bundle" .xcresult)
             xcrun xccov view --report --json "$bundle" > "build/coverage-$name.json"
-            xcrun xccov view --archive --json "$bundle" > "build/coverage-archive-$name.json"
-            shards+=(--shard "build/coverage-$name.json" "build/coverage-archive-$name.json")
+            shards+=("build/coverage-$name.json")
           done
           if [ "${#shards[@]}" -gt 0 ]; then
             python3 scripts/coverage-union.py --out build/coverage.json "${shards[@]}"
-            rm -f build/coverage-archive-*.json
             # For comparison only (not the gate): what the merged bundle claims.
             xcrun xccov view --report --json build/Unit.xcresult > build/coverage-merged.json
             echo "xcresulttool merge (not used):"

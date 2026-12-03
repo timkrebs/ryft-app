@@ -207,8 +207,10 @@ image's Xcodes; the three measures save hosted minutes too.
     the widget's placeholder while four devices installed the app at once), with its first log kept beside it. A
     test failure is never retried there. The merged bundle is **not** used for coverage: `xcresulttool merge` loses covered lines
     (run 47014194292: ProfileView.swift 253 lines where the shards alone had 317 and 312; 121,041 executable lines
-    for a binary with 120,490). Coverage is the line-by-line union of the shards' `xccov view --archive`
-    (`scripts/coverage-union.py`), after each shard's archive reproduced its own report file by file. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
+    for a binary with 120,490). `scripts/coverage-union.py` combines the shards' own `xccov` reports per
+    function instead (the report counts lines per function, and a file is the sum of its functions; xccov's line
+    archive counts each line once and doesn't match it). A function's union lies between its best shard and all
+    shards together; the gate uses the lower number and the log prints both. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
     2 unit + 2 UI on the Mac: with 3 + 3 and 3 + 2 the app's main thread stalled for 30 s and more (a hosted unit
     test's layout, a UI test's "Unable to perform work on main"; runs 46981918210, 47011302482), and both tests pass
     on main. 3 + 3 on Avrea (not measured yet). The counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
