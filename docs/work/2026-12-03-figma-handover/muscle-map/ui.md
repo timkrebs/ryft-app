@@ -1,22 +1,27 @@
 # Muscle map: spec for the Fitness tab
 
-Frames: [`f1`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-474) Fitness,
-[`f7`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-879) Muskelfrische,
-[`f7b`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1195) filtered,
-[`f8`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1434) Muskuläre Last,
-[`f11`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1755) the female figure,
-[`f9`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-1762) and
-[`f13`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-1900) muscle sheets,
+Frames: [`f1`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-482) Fitness,
+[`f7`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-833) Muskelfrische,
+[`f7b`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1094) filtered to fatigued,
+[`f8`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1278) Muskuläre Belastung,
+[`f11`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1537) the female figure,
+[`f9`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1798) and
+[`f13`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1936) muscle sheets,
 [`f10`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-2038) load detail.
 
-## 0. What the owner decided in the design sessions
+## 0. What the owner decided
 
 1. A flat muscle chart, front and back side by side, at the top of the Fitness tab, so the state is visible at once.
 2. One body per sex, a strong build, drawn as a single continuous outline with a soft white glowing edge.
 3. The muscles use the three tile colours (recovery, sleep, strain), not amber and coral.
 4. A muscle's fill is full colour at its edge and fades dark towards its centre, like the "Belastung heute" tile.
-5. A muscle's colour is stronger the more often it was trained and paler the less.
-6. A screen "Muskelgruppen" with two tabs (Muskuläre Last, Muskelfrische), state filters, a date bar and the list.
+5. A screen "Muskelgruppen" with two tabs (Muskuläre Belastung, Muskelfrische), state filters, a date bar and the list.
+6. **Three states, as the contract has them** (2026-12-03).
+7. **A muscle's colour strength comes from its sets in the last 7 days** (2026-12-03).
+8. **The glass look goes into the app** (2026-12-03); see `tokens.md` → Glass.
+
+The frames follow 6 to 8 since 2026-12-03: they show only what `DayDetail.muscles` and `training_load.muscular`
+serve, with the German words of the string catalog.
 
 ## 1. The figure
 
@@ -29,7 +34,6 @@ sides). The `preview-*.svg` files show them. Head, hands and feet have no muscle
   radius about 11 at a 400 pt figure, and a tight one of about 2), and a soft outer glow.
 - Muscle fill: the state colour, with a centred radial dark fade on top (the screen colour at 74 % in the centre to 0 %
   at the edge, radius 0.42 of the shape's box). A muscle without a value uses a flat resting grey.
-- Strength: the group's opacity from 0.28 (never trained in the window) to 1.0 (the most trained).
 - Size in the frames: 392 to 400 pt high, two figures on a 353 pt row.
 
 In SwiftUI the paths can be parsed once into `Path`s and drawn in a `Canvas`, scaled from the 200 × 480 box. The file
@@ -59,66 +63,66 @@ do not match one to one.
 | Beinbeuger | `hamstrings` | |
 | Adduktoren | `adductors` | |
 | Waden | `calves` | Front and back. |
-| Nacken | none | Not in the vocabulary. Draw it in the resting grey, not tappable, or remove the shape. |
+| Nacken | none | Not in the vocabulary. The frames draw it in the resting grey. Not tappable, or remove the shape. |
 | Schienbein | none | Same. |
 
 ## 3. States and colours
 
-The contract has three states; the frames have four.
+| Contract | Catalog (en / de) | Colour | Figma variable |
+| --- | --- | --- | --- |
+| `fresh` (≥ 80) | Fresh / Erholt | `Theme.recovery` | `muscle/fresh` |
+| `recovering` (50–79) | Recovering / In Erholung | `Theme.metricSleep` | `muscle/recovering` |
+| `fatigued` (< 50) | Fatigued / Ermüdet | `Theme.metricStrain` | `muscle/fatigued` |
 
-| Contract | Frames | Colour |
-| --- | --- | --- |
-| `fresh` (≥ 80) | Frisch | `Theme.recovery` |
-| `recovering` (50–79) | Erholt sich | `Theme.metricSleep` |
-| `fatigued` (< 50) | Stark belastet | `Theme.metricStrain` |
-| none | Belastet (`muscle/loaded`, a dimmed blue) | — |
-
-**Proposal: three states, no fourth.** The phone does not split a served state by its own thresholds, and the
-dimmed blue is hard to read on the body. The frames lose "Belastet"; the filter row becomes All, Fresh, Recovering,
-Fatigued. The words are the catalog's existing ones ("Fresh", "Recovering", "Fatigued").
+No new colour token: the three are the app's metric colours. The state comes from the served `state`; the phone does
+not derive it from `freshness`.
 
 Every state is also a word in the legend, the filter and the list. Colour never carries it alone.
 
-## 4. Strength by training frequency
+## 4. Strength from sets in 7 days
 
-The frames say "the last 4 weeks" and use sample sessions. The contract serves `sets_7d`.
+A group's opacity runs from 0.28 to 1.0 with `sets_7d`, scaled to the highest `sets_7d` of that day's 18 entries. A
+muscle with 0 sets is at 0.28. The hint under the figure reads "The stronger the colour, the more sets in 7 days".
 
-**Proposal:** strength from `sets_7d`, scaled to the account's highest value of the day, and the hint reads "The
-stronger the colour, the more sets in 7 days". No new field. A 28-day figure would need a request (MM3).
-
-One reading risk stays: a rarely trained muscle that is fatigued is drawn pale. The state word in the list and the
+One reading risk stays: a muscle with few sets that is fatigued is drawn pale. The state word in the list and the
 sheet carries the truth; consider a floor of 0.5 for `fatigued`.
 
 ## 5. Screens
 
 ### Fitness tab (`f1`)
 
-Order in the frame: header; a line "7 of 18 muscle groups fresh" with "Details"; the two figures; the frequency hint;
-legend; a strip with three values; then strain, target, start training, week, activities, cardio fitness.
+Order in the frame: header; a line "5 of 18 muscles fresh" with "Details"; the two figures; the hint; legend; a strip
+with three values; then strain, target, start training, week, activities, cardio fitness.
 
 - The app's order today is board, load, cardio, muscles, Train (`StrainView`). The owner wants the figure first.
 - Tapping the figure or "Details" opens Muskelgruppen as a sheet.
-- The strip's three values: muscular load (`training_load.muscular.acute_7d` with its state word), fresh count
-  (entries with `state == fresh` of 18), and "Alles frisch in 38 Std.", which no route serves (MM2). Drop the third
-  or replace it with the count of fatigued muscles.
+- The strip: muscular load (`training_load.muscular.acute_7d` with its state word), the count of `fresh` entries of
+  18, the count of `fatigued` entries of 18.
 
 ### Muskelgruppen (`f7`, `f7b`, `f8`, `f11`)
 
 - Header: close, title, and a control that swaps the figure. In the app the figure follows the profile's `Sex`; the
   swap control is a prototype device and goes. `Sex.unspecified` needs a rule (section 7).
-- Tabs: Muskuläre Last, Muskelfrische.
-- Filter row: scrolls sideways; one state at a time; "All" resets. A filtered figure colours only that state.
+- Tabs: Muskuläre Belastung, Muskelfrische.
+- Muskelfrische: a filter row (All, Fresh, Recovering, Fatigued), one state at a time; a filtered figure colours only
+  that state. The list shows a row per muscle that is not fresh, "state · freshness of 100" and the sets in 7 days,
+  and one closing row that names the fresh ones.
+- Muskuläre Belastung: the figure in the strain colour, strength by `sets_7d`, no filter. A summary row with the
+  muscular load, its state word and the optimal band opens `f10`. The list is sorted by sets.
 - Date bar: back, the day, calendar, forward (disabled on today). `DayDetail.muscles` is per day, so this works with
   the existing `GET /v1/days/{day}`.
-- List: one row per muscle with the state word and a detail. The frame's detail "frisch in N Std." is not served;
-  use "N sets in 7 days" and, in the sheet, "last trained" from `last_trained_at`.
-- Muskuläre Last tab: the frame colours muscles by load points per muscle, which is not served. With `sets_7d` it
-  becomes "sets in 7 days" in three blue levels, and the summary row shows the muscular load with its optimal band.
 
 ### Muscle sheet (`f9`, `f13`)
 
-State, freshness 0–100 on a ruler, last trained, sets in 7 days, the sessions behind it. The frame's "hours until
-fresh", the 7-day bars per muscle and the advice text are not served.
+The state, freshness on a ruler from 0 to 100 with the fresh zone from 80 marked, last trained (`last_trained_at`),
+sets in 7 days, and the last session. The session row needs a way from a muscle to a session; if there is none, it
+goes.
+
+### Load detail (`f10`)
+
+The muscular load with its optimal band and the words "optimal", "below", "above", and the sentence that the band
+is a training guide and says nothing about injury risk. Its two lower cards (a split by body region, the largest
+contributions in points) are not served and are placeholders.
 
 ## 6. States the frames do not draw
 
@@ -133,18 +137,15 @@ fresh", the 7-day bars per muscle and the advice text are not served.
 
 ## 7. Open decisions
 
-1. Three states (proposed) or a fourth from the platform.
-2. Strength from `sets_7d` (proposed) or a 28-day figure.
-3. Which figure for `Sex.unspecified`.
-4. Split the shoulder shape into three, or show the lowest freshness of the three.
-5. Keep Nacken and Schienbein as grey shapes or remove them.
-6. Does the Fitness tab's first screenful really start with the figure, above the day's strain.
-7. The glass look and coloured light (see `tokens.md`): for these screens only, or not at all.
-8. "Muskuläre Last" is the contract's muscular training load; the copy has to say "optimal", not "üblich".
+1. Which figure for `Sex.unspecified`.
+2. Split the shoulder shape into three, or show the lowest freshness of the three.
+3. Keep Nacken and Schienbein as grey shapes or remove them.
+4. Does the Fitness tab's first screenful really start with the figure, above the day's strain.
+5. A floor for the strength of a fatigued muscle (section 4).
 
 ## 8. Accessibility
 
-- The figure is one element per view with a summary ("Front: 3 fatigued, 5 recovering, 10 fresh"); the list carries
+- The figure is one element per view with a summary ("Front: 2 fatigued, 9 recovering, 5 fresh"); the list carries
   the detail. The existing row labels and values in `FitnessMuscles.Row` stay.
 - The fade and the strength lower a fill's contrast against the body. Do not rely on a fill to be read; check the
   state dots in legend and list at 3:1 against their ground.

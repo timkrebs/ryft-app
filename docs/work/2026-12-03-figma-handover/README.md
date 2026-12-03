@@ -28,6 +28,9 @@ where the app already differs, and the one new piece, the muscle map.
 - Its type is Inter, because Satoshi is not in the Figma account. The roles in `tokens.md` are what counts.
 - A sheet is drawn as its own frame that slides up. In the app it is a sheet.
 - The muscle map screens show the male figure; the header's avatar still reads "MA" from the earlier sample person.
+- Since 2026-12-03 every frame has the glass look (translucent cards, soft light behind the content), and the
+  muscle screens follow the contract: three states, strength from sets in 7 days. See `tokens.md` → Glass and
+  `muscle-map/ui.md` §0.
 
 ## Reading the file from an agent
 
@@ -69,19 +72,19 @@ Keys are stable: a frame is named `<key> · <title>`. All frames are 393 wide; a
 | `s2` | Nacht | Sleep | 393 × 1103 | [5:229](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-229) |
 | `s3` | Heute Nacht | Sleep | 393 × 852 | [5:444](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-444) |
 | `s4` | Schlaf-Verlauf | Sleep | 393 × 852 | [5:562](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-562) |
-| `f1` | Fitness | Fitness | 393 × 1702 | [23:474](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-474) |
+| `f1` | Fitness | Fitness | 393 × 1702 | [46:482](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-482) |
 | `f2` | Training starten | Fitness | 393 × 852 | [5:896](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-896) |
 | `f3` | Training läuft | Fitness | 393 × 852 | [5:971](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-971) |
 | `f4` | Aktivität | Fitness | 393 × 1010 | [5:1145](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-1145) |
 | `f5` | Trainingslast | Fitness | 393 × 852 | [5:1276](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-1276) |
 | `f6` | Cardio-Fitness | Fitness | 393 × 852 | [5:1437](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=5-1437) |
-| `f7` | Muskelgruppen · Muskelfrische | Fitness | 393 × 1683 | [23:879](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-879) |
-| `f7b` | Muskelgruppen · Filter Stark belastet | Fitness | 393 × 1023 | [23:1195](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1195) |
-| `f8` | Muskelgruppen · Muskuläre Last | Fitness | 393 × 1647 | [23:1434](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1434) |
-| `f9` | Brust | Fitness | 393 × 852 | [14:1762](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-1762) |
-| `f10` | Muskuläre Last | Fitness | 393 × 1180 | [14:2038](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-2038) |
-| `f11` | Muskelgruppen · Muskelfrische (weiblich) | Fitness | 393 × 1683 | [23:1755](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=23-1755) |
-| `f13` | Trizeps | Fitness | 393 × 852 | [14:1900](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-1900) |
+| `f7` | Muskelgruppen · Muskelfrische | Fitness | 393 × 1670 | [46:833](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-833) |
+| `f7b` | Muskelgruppen · Filter Ermüdet | Fitness | 393 × 1010 | [46:1094](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1094) |
+| `f8` | Muskelgruppen · Muskuläre Belastung | Fitness | 393 × 1692 | [46:1278](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1278) |
+| `f9` | Brust | Fitness | 393 × 852 | [46:1798](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1798) |
+| `f10` | Muskuläre Belastung | Fitness | 393 × 1180 | [14:2038](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=14-2038) |
+| `f11` | Muskelgruppen · Muskelfrische (weiblich) | Fitness | 393 × 1670 | [46:1537](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1537) |
+| `f13` | Trizeps | Fitness | 393 × 852 | [46:1936](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-1936) |
 | `n1` | Ernährung | Nutrition | 393 × 852 | [7:168](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=7-168) |
 | `n2` | Mahlzeit loggen | Nutrition | 393 × 852 | [7:275](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=7-275) |
 | `n3` | Einwilligung | Nutrition | 393 × 852 | [7:336](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=7-336) |

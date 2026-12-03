@@ -30,11 +30,17 @@ Output: an updated `audit.md` and a list of frames to fix in Figma. One PR, docs
 **Step 2, tokens.** Resolve the "Who moves" column of `tokens.md`. Where the app moves, change the token once and
 check every screen that uses it. One PR.
 
-**Step 3, screens that exist.** One tab per PR, in this order: Today, Sleep, Fitness without the muscle map,
+**Step 3, the glass look.** The owner decided it goes into the app (`tokens.md` → Glass). Build it once as shared
+components (the card, the tile rim, the light), behind one flag for the whole app, with the Reduce Transparency
+fallback. Before the flag opens: the contrast of secondary and tertiary text on the lightest card, and scroll
+performance on a long list, both measured and written down. One PR for the components, then the screens.
+
+**Step 4, screens that exist.** One tab per PR, in this order: Today, Sleep, Fitness without the muscle map,
 Nutrition, Insights, Profile. Each behind a flag where the change is visible to users. Each PR has the before and
 after captures next to the frame.
 
-**Step 4, the muscle map.** Only after the owner answered the open decisions in `muscle-map/ui.md` §7. Behind a flag.
+**Step 5, the muscle map.** States, strength and the glass look are decided (`muscle-map/ui.md` §0); five smaller
+decisions are open in §7 and each has a default in the spec. Behind a flag.
 The figure's paths are in `muscle-map/muscle-map.json`.
 
 **Not in this brief:** the photo log, "Coach fragen", the weekly review. Each needs a platform design first.

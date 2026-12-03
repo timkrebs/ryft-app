@@ -17,7 +17,7 @@ corrected.
 | --- | --- | --- | --- |
 | A1 | First run | `FirstRunStep`: invite, consent, about you, wear, analytics, health, notifications, tracker setup; a step indicator counts the account's own steps. | `o1`–`o9` have no invite, no consent and no analytics step, and add "Ziel" and "Fertig". Consent and the invite gate are required. |
 | A2 | Training load | `DailyScore.training_load` has two parts, `cardio` and `muscular`, each with `acute_7d`, an optimal band (`optimal_low`, `optimal_high`), `state` (below, optimal, above) and `days_with_data`; `state` is `null` under 21 days. The band is a training guide, never an injury-risk claim. | `f5` shows one number ("620") with "üblich 540–660". `f10` shows "126" with "üblich 90–120". Both need the two-part model, the word "optimal" and the building state. |
-| A3 | Muscle freshness | `DayDetail.muscles`: 18 muscles of a closed vocabulary, `freshness` 0–100, three states (`fresh` ≥ 80, `recovering` 50–79, `fatigued` < 50), `last_trained_at`, `sets_7d`. `null` until the account completed a session. | Four states, 18 groups that are not the contract's 18, "frisch in N Std.", load points per muscle, sessions in 4 weeks. Details in `muscle-map/ui.md`. |
+| A3 | Muscle freshness | `DayDetail.muscles`: 18 muscles of a closed vocabulary, `freshness` 0–100, three states (`fresh` ≥ 80, `recovering` 50–79, `fatigued` < 50), `last_trained_at`, `sets_7d`. `null` until the account completed a session. | Corrected on 2026-12-03 to three states and sets in 7 days. Still open: the figure's 18 groups are not the contract's 18 (one shoulder shape for three muscles, two groups without a muscle). `muscle-map/ui.md` §2. |
 | A4 | Language | English source, German translation, both in the catalog. | German only. |
 | A5 | Text colours and sizes | Secondary 62 %, tertiary 48 % (the contrast floor), `surfaceRaised` `#2F312F`, body 16, display 52, title 26. | 66 %, 54 %, `#1C201F`, 15, 56, 28. See `tokens.md`. |
 | A6 | Hit targets | 44 pt box around a 40 pt circle. | Some circles are 36 (date bar, sheets). |
@@ -70,7 +70,7 @@ corrected.
 | `f4` Aktivität | `WorkoutDetailView`, `ActivityDetailView`, `SplitsTable` | exists | |
 | `f5` Trainingslast | `FitnessLoadSection` | differs | A2 |
 | `f6` Cardio-Fitness | `FitnessCardioSection` (VO₂ max with 7-day change, heart-rate recovery) | differs | The frame's "erwartet für dich" band is not served. |
-| `f7`, `f7b`, `f8`, `f11` Muskelgruppen | `FitnessMusclesSection` (front and back rows) | differs | New: the figure, the screen, filters, date bar. `muscle-map/ui.md`. |
+| `f7`, `f7b`, `f8`, `f11` Muskelgruppen | `FitnessMusclesSection` (front and back rows) | differs | Same data, new form: the figure, the screen, filters, date bar. `muscle-map/ui.md`. |
 | `f9`, `f13` muscle sheets | — | not found | New. |
 | `f10` Muskuläre Last | `FitnessLoadSection`, the muscular part | differs | A2 |
 
@@ -110,9 +110,7 @@ corrected.
 
 | Frame | Figure | Closest served field |
 | --- | --- | --- |
-| `f7`, `f9`, `f13` | hours until a muscle is fresh | `last_trained_at`, `freshness` |
-| `f8` | load points per muscle | `sets_7d` |
-| `f1`, `f7` | sessions per muscle in 4 weeks (colour strength) | `sets_7d` |
+| `f10` | a split of the muscular load by body region, contributions in points per session | none |
 | `f6` | expected VO₂ max band for age and sex | none |
 | `f5` | one combined weekly load | `training_load.cardio`, `.muscular` |
 | `n3`–`n11` | recognised foods from a photo | none |
@@ -121,7 +119,7 @@ corrected.
 ## 4. Summary
 
 - 61 frames. A counterpart exists for most of Today, Sleep, Nutrition, Insights and Profile.
-- New work: the muscle map (figure, screen, sheets), the photo log, "Coach fragen", the weekly review, and the glass
-  look.
+- New work: the glass look for the whole app (decided, `tokens.md` → Glass), the muscle map (figure, screen,
+  sheets), the photo log, "Coach fragen", the weekly review.
 - Not found in the app: `o4`, `o9`, `t5`, `i5`, `c1`, `f9`, `f13`, `n3`–`n11`.
 - Eight topics where the frames move (section 1).

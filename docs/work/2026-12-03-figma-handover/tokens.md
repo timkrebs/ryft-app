@@ -27,17 +27,16 @@ Figma collection `Nocturne`, one mode. App values are the ones documented in `Th
 | none | — | `Theme.warning` | `#E3C25B` | Missing in Figma. The app's moderate band and notices. |
 | none | — | `Theme.alert` | `#E36B5B` | Missing in Figma. The app's low band and warnings. |
 
-### Muscle map colours (new in Figma, not in the app)
+### Muscle map colours (in Figma; no new app token)
 
-| Figma variable | Value | Meaning in the frames |
+| Figma variable | Value | State |
 | --- | --- | --- |
-| `muscle/fresh` | `#63D2B4` (= `recovery`) | Fresh |
-| `muscle/recovering` | `#9B8AF0` (= `metricSleep`) | Recovering |
-| `muscle/loaded` | `#405A8E` (`metricStrain` mixed 45 % into the body colour) | "Belastet", a fourth state the contract does not have |
-| `muscle/strained` | `#5E8BEA` (= `metricStrain`) | Fatigued |
+| `muscle/fresh` | `#63D2B4` (= `recovery`) | `fresh` |
+| `muscle/recovering` | `#9B8AF0` (= `metricSleep`) | `recovering` |
+| `muscle/fatigued` | `#5E8BEA` (= `metricStrain`) | `fatigued` |
 
-The owner chose the three tile colours over amber and coral for the map. `muscle-map/ui.md` proposes three states
-and no new colour token: the map can use `recovery`, `metricSleep` and `metricStrain` directly.
+The owner chose the three tile colours over amber and coral, and the contract's three states. The app uses
+`Theme.recovery`, `Theme.metricSleep` and `Theme.metricStrain` directly.
 
 ## Type
 
@@ -92,9 +91,24 @@ Dynamic Type: every app style scales except `.display` and `.numberLarge`. The f
 | line and bar charts | `TrendChart`, `TrendLine`, `Sparkline`, `ChartStyle` |
 | hypnogram | `HypnogramPlot` |
 
-### Effects the app does not have
+## Glass (decided 2026-12-03: it goes into the app)
 
-The Fitness and muscle screens use three effects that are new: a card with a translucent fill, a background blur and
-a light top rim ("glass"); soft coloured light behind the content; and a body outline with an inner white glow. They
-are a look to decide on once, for the whole app, before any screen adopts it: translucent cards change the contrast
-of the text on them, and `Theme.surface` was chosen for a measured contrast.
+Every frame uses it. Three parts:
+
+| Part | In the frames | Note for the app |
+| --- | --- | --- |
+| Glass card | Every card that was `bg/surface`: fill `#F2F1EC` at 6 %, background blur 26, a 1 pt inner stroke as a vertical gradient (white 30 % at the top, 4 % in the middle, 9 % at the bottom), a 1 pt white inner highlight at 20 % on the top edge. Radius unchanged (22). | One shared component replaces the `surface` fill of `Card`, `NeutralTile` and `GroupedList`. Not a per-screen style. |
+| Colour tile rim | The glow tiles keep their fill and get the same gradient stroke at 45 %. | `GlowTile`. |
+| Light | Blurred ellipses behind the content, about 300 × 260, blur 100, one near the top right and then one every 620 pt on alternating sides. Colour by area: Today recovery, strain, sleep at 12 to 16 %; Sleep in sleep; Fitness in strain; Insights recovery, sleep, strain; Nutrition, Profile and first run a neutral `#F2F1EC` at 6 to 7 %. | Behind the scroll content, not inside a card. Static. |
+
+What has to hold in the app:
+
+- **Contrast.** A translucent card's ground is no longer `surface`; it changes with the light behind it. `textSecondary`
+  and `textTertiary` were set for a measured 4.5:1 on `background` and `surface`. Measure them on the lightest spot a
+  card can sit on, and lower the light or raise the fill until they pass.
+- **Reduce Transparency.** With the setting on, the card falls back to the opaque `surface` and the light is off.
+- **Cost.** A background blur on every card of a long list is drawn per frame while scrolling. Measure a long list
+  (Activities, Profile) before and after; a material, or no blur with only fill and rim, are the fallbacks.
+- **One look.** The whole app changes together, behind one flag, not tab by tab.
+
+The body outline's inner white glow is part of the muscle map only (`muscle-map/ui.md` §1).
