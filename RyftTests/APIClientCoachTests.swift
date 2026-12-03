@@ -156,7 +156,8 @@ struct MockCoachBriefTests {
         let brief = try await api.coachBrief(day: nil)
         #expect(brief.day == (scenario == .stale ? "2026-12-02" : "2026-12-03"))
         #expect(brief.stale == (scenario == .stale))
-        #expect(brief.asOf <= Self.berlinMorning)
+        let asOf = try #require(brief.asOf)
+        #expect(asOf <= Self.berlinMorning)
         #expect(try Self.rest(brief) == (try Self.rest(scenario.brief)))
     }
 

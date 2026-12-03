@@ -38,8 +38,27 @@ struct TodayView: View {
     @State private var showsQuickLog = false
     @State private var quickLogSelection: TodayQuickLogAction?
     @State private var addingActivity: AddActivityModel?
+    /// The coach brief's Why sheet ("How today was decided"), open at a section or the top.
+    @State private var whyOpening: CoachWhyOpening?
 
     private enum NutritionOpening: Hashable { case diary, meal }
+
+    /// When the brief is read (design note §3): Today appears, the binding or the gate changes, midnight, a refresh or a
+    /// landed sync (`lastUpdated`), coming back online. Overlapping triggers join one flight (`ReadScheduler`).
+    private struct CoachBriefLoadKey: Equatable {
+        let owner: CoachBriefModel.Owner
+        let enabled: Bool
+        let accountDay: String
+        let lastUpdated: Date?
+        let online: Bool
+    }
+
+    private var coachBrief: CoachBriefModel { screens.coachBrief }
+
+    private var coachBriefLoadKey: CoachBriefLoadKey {
+        CoachBriefLoadKey(owner: coachBrief.owner, enabled: coachBrief.enabled, accountDay: coachBrief.accountToday,
+                          lastUpdated: model.lastUpdated, online: env.connectivity.isOnline)
+    }
 
     private struct RecoveryLoadKey: Equatable {
         let owner: RecoveryCheckinStore.Owner
@@ -200,6 +219,9 @@ struct TodayView: View {
                     if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
                 }
                 .task(id: recoveryLoadKey) { await recovery.load() }
+                // The coach brief (`today.recommendation`): nothing is sent while the gate is off.
+                .task(id: coachBriefLoadKey) { await coachBrief.load() }
+                .coachWhySheet($whyOpening, model: coachBrief)
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }
                 }
@@ -529,6 +551,8 @@ struct TodayView: View {
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
     private func cardsBelow(_ day: TodayContent) -> some View {
         VStack(spacing: TodayLayout.cardGap) {
+            // The coach's brief: first under the tiles, above My Day (13.2, position A). Hidden, nothing takes its place.
+            coachBriefCard(day)
             if model.showsHealthHint { HealthAccessHint() }
             if model.showsPushPrompt {
                 PushPrePromptCard {
@@ -593,6 +617,26 @@ struct TodayView: View {
             }
             status
         }
+    }
+
+    /// The brief card (`today.recommendation`): the stance and its line open the Why sheet. Today's strain so far drives the
+    /// Train needle (none on a dated brief). "Check in" when the brief asks for it and a check-in can be opened. The status
+    /// control waits for the status sheet (steps 3–5): not drawn, so VoiceOver reads five elements.
+    @ViewBuilder
+    private func coachBriefCard(_ day: TodayContent) -> some View {
+        if !day.hero.isImporting, let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card {
+            BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
+                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() })
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("coach.card")
+        }
+    }
+
+    /// The morning check-in on its wake day, as the check-in card opens it.
+    private func openCheckin() {
+        guard let status = recovery.sheetStatus else { return }
+        recovery.isPresentingSheet = true
+        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
     }
 
     private func trends(_ day: TodayContent) -> some View {
@@ -1256,6 +1300,18 @@ private func namelessState() -> AppState {
 #Preview("Today · Reduce Transparency · AX3") { TodayPreview(reduceTransparency: true, ax3: true) }
 #Preview("Today · My Day") { TodayPreview(state: .preview(flags: [.todayMyDay: true])) }
 #Preview("Today · My Day · AX3") { TodayPreview(state: .preview(flags: [.todayMyDay: true]), ax3: true) }
+
+/// Demo data with `today.recommendation` on, serving `scenario`'s brief (MockCoach, moved to today).
+@MainActor
+private func coachBriefState(_ scenario: MockCoach.Scenario) -> AppState {
+    let state = AppState.preview(flags: [.todayRecommendation: true, .todayMyDay: true])
+    (state.env.api as? MockPlatformAPI)?.coachBriefScenario = scenario
+    return state
+}
+
+#Preview("Today · coach brief (Mara)") { TodayPreview(state: coachBriefState(.mara)) }
+#Preview("Today · coach brief (Jonas)") { TodayPreview(state: coachBriefState(.jonas)) }
+#Preview("Today · coach brief (Jonas) · AX3") { TodayPreview(state: coachBriefState(.jonas), ax3: true) }
 
 /// The matched move over the Today layout at one moment (design.md §P4-7): the header's lock-up hidden, the gauge's slot
 /// empty, the background and tagline fading by elapsed time; τ 1 is the landing (the overlay is gone after it). The

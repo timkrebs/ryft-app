@@ -24,10 +24,13 @@ extension MockCoach {
         guard let shift = daysBetween(example.day, day),
               var object = (try? JSONSerialization.jsonObject(with: Data(scenario.json.utf8))) as? [String: Any]
         else { return example }
-        let asOf = min(example.asOf.addingTimeInterval(TimeInterval(shift) * 86_400), now)
         object["day"] = day
         object["stale"] = stale
-        object["as_of"] = ISO8601DateFormatter().string(from: asOf)
+        // `as_of` is optional on the wire (PR 1): an example without one stays without one.
+        if let exampleAsOf = example.asOf {
+            let asOf = min(exampleAsOf.addingTimeInterval(TimeInterval(shift) * 86_400), now)
+            object["as_of"] = ISO8601DateFormatter().string(from: asOf)
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: object),
               let moved = try? APIClient.jsonDecoder.decode(CoachBrief.self, from: data)
         else { return example }
