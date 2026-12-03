@@ -23,10 +23,15 @@ struct FirstRunHealthTests {
         }
 
         let state = AppState(env: env)
-        let sync = SyncService(env: env)
+        // Past the consent gate: only the declined record keeps HealthKit out of a sync (`SyncService.run`).
+        let sync = SyncService.ungated(env: env)
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: env.clock)
         let model = TodayViewModel(state: state, sync: sync, coordinator: coordinator)
         #expect(!state.hasNoHealthData && model.showsHealthHint)
+        await sync.syncNow()
+        #expect(sync.lastError == nil)
+        #expect(health.limits.isEmpty && health.authorizationRequests == 0, "no HealthKit query while declined")
+        #expect(!sync.healthAccessDenied)
 
         let hint = HealthAccessHint(offersConnection: true).environment(\.appEnvironment, env)
         try await HostedWindow.run(width: 390, height: 750, hint) { w in
@@ -39,6 +44,8 @@ struct FirstRunHealthTests {
             #expect(health.authorizationRequests == 1)
             #expect(!model.showsHealthHint)
         }
+        await sync.syncNow()
+        #expect(!health.limits.isEmpty, "cleared: the next sync reads Apple Health")
     }
 
     @Test func bootstrapNeedsAnAnsweredIntroAndAvailableHealthKit() {

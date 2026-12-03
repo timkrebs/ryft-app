@@ -61,8 +61,9 @@ final class HomeSyncModel {
         return clock.now()
     }
 
+    /// Not after "Not now" on Connect Apple Health: that's a choice, and Today's connect card is its way back.
     private var healthAccessMissing: Bool {
-        !app.isDemo && (healthAccess == .notAsked || healthAccess == .unavailable || upload.healthAccessDenied)
+        !app.isDemo && !app.env.settings.healthIntroDeclined && (healthAccess == .notAsked || healthAccess == .unavailable || upload.healthAccessDenied)
     }
 
     /// A status asked for inside the platform's cache window cannot answer a page that queued scores.

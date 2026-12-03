@@ -284,9 +284,10 @@ final class TodayViewModel {
     var healthFactsKey: Date? { sync.engineState.updatedAt ?? state.lastUpdated }
 
     /// Last night from Apple Health and the newest record per source: HealthKit only (cheap
-    /// queries), off the main actor. Locked phone or no access: nothing, quietly.
+    /// queries), off the main actor. Locked phone or no access: nothing, quietly. After "Not now" on Connect Apple
+    /// Health no read at all, as for the sync (`SyncService`).
     func loadHealthFacts() async {
-        guard !state.isDemo, env.auth.isSignedIn, env.health.isAvailable else { return }
+        guard !state.isDemo, env.auth.isSignedIn, env.health.isAvailable, !env.settings.healthIntroDeclined else { return }
         let health = env.health
         let now = env.clock.now()
         let night = try? await health.lastNight(before: now)

@@ -366,8 +366,9 @@ struct RyftApp: App {
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
                 Task {
-                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel.
-                    await screens.homeSync.enterForeground(eligible: HealthBootstrap.isEligible(in: env))
+                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
+                    // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
+                    await screens.homeSync.enterForeground(eligible: settings.healthIntroDone)
                 }
                 // After the first frame (at launch), concurrently and below the sync: Today
                 // shows the cache meanwhile. The sync and bootstrap's gate check don't wait.
@@ -466,15 +467,19 @@ struct RyftApp: App {
         // Behind an enforced invite gate nothing but onboarding answers; this reruns once
         // it's passed (`BootstrapKey.inviteBlocked`). A warning blocks nothing.
         guard !APIStatus.shared.inviteBlocked else { return }
-        guard HealthBootstrap.isEligible(in: env) else {
+        // Health access only after the explanation screen (RootView); reruns when it's answered.
+        guard env.health.isAvailable, settings.healthIntroDone else {
             await state.refresh()
             return
         }
-        let binding = AccountBinding(env)
-        await HealthBootstrap.requestIfNeeded(in: env)
-        guard !Task.isCancelled, binding.isCurrent(in: env), HealthBootstrap.isEligible(in: env),
-              !APIStatus.shared.inviteBlocked else { return }
-        Self.observeHealthKit(env.health, coordinator: coordinator)
+        // "Not now" (`healthIntroDeclined`): no request and no observers; the foreground sync below still runs, and
+        // `SyncService` skips its Apple Health part. Clearing the flag reruns this (`BootstrapKey`).
+        if HealthBootstrap.isEligible(in: env) {
+            let binding = AccountBinding(env)
+            await HealthBootstrap.requestIfNeeded(in: env)
+            guard !Task.isCancelled, binding.isCurrent(in: env), !APIStatus.shared.inviteBlocked else { return }
+            if HealthBootstrap.isEligible(in: env) { Self.observeHealthKit(env.health, coordinator: coordinator) }
+        }
         if scenePhase != .background {
             await screens.homeSync.enterForeground(checkedSince: checkedSince)
         }

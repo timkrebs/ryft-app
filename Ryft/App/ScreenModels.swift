@@ -70,7 +70,6 @@ final class ScreenModels {
         }, changed: { [repository = state.repository] in repository.publishWidget() })
         let apiStatus = apiStatus ?? .shared
         onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices) {
-            guard !state.env.settings.healthIntroDeclined else { return }
             await coordinator.run(.userInitiated)
         }
         // Every upload waits for the same rule, per path and kind of write (ADR 0008): consent to the policy in force,
@@ -188,7 +187,7 @@ final class ScreenModels {
         case .healthKit:
             // Only a held sync, and only when none is running or queued (`agree()` starts its own): that one reads
             // the gate itself, and a rerun after it would be an extra pass.
-            guard sync.pausedFor != nil, !state.env.settings.healthIntroDeclined else { return }
+            guard sync.pausedFor != nil else { return }
             Task { await homeSync.resumeHeldSync() }
         case .activities:
             let uploader = state.env.uploader

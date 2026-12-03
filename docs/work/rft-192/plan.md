@@ -32,7 +32,9 @@ and decides on notifications with an example in front of it.
   (`health.introDeclined`). "Not now" sets both. Bootstrap requests, observes and syncs only when `healthIntroDone &&
   !healthIntroDeclined`; the flag is part of `BootstrapKey`, so clearing it reruns bootstrap. The launch-time observer
   gate in `RyftApp.init` excludes a declined install. Cleared by Today's connect card and Profile's Allow access (both
-  request first). `Settings.reset` clears it.
+  request first). `Settings.clearPerUserState` clears it (sign-out, account change, deletion).
+  Review round 1: every sync also skips its Apple Health part while declined, in one place (`SyncService.run()`), so
+  pull-to-refresh, reconnect, background tasks and deliveries can't read HealthKit around the per-call-site checks.
 - **D2 (way back).** While declined, Today's `HealthAccessHint` shows its "connect" variant: the button asks iOS
   (that is where the request happens), not the Health app, which doesn't list RYFT before iOS asked. The asked-but-empty
   variant keeps "Open Health".
