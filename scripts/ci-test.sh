@@ -7,6 +7,9 @@ unset XCODE_XCCONFIG_FILE
 unit_shards=${UNIT_SHARDS:-1}
 ui_workers=${UI_WORKERS:-1}
 ui_mode=${UI_MODE:-clones}
+# with-unit: UI smoke starts next to the unit shards. after-unit: once every unit shard has its result (passed or
+# not), so the hosted unit tests don't share the CPU with the UI apps (the Mac, docs/CI.md → Tests).
+ui_start=${UI_START:-with-unit}
 dry_run=${CI_TEST_DRY_RUN:-0}
 # Overridden only by `make lint` ("sh scripts/ci-test-fake-xcodebuild.sh", split into words where it's used) to test
 # the retry of a shard that couldn't start.
@@ -338,6 +341,18 @@ sample_memory() {
   fi
 }
 
+launch_uis() {
+  if [ "$ui_mode" = shards ]; then
+    shard=1
+    for udid in $UI_DEVICES; do
+      launch_ui_shard "$shard" "$udid"
+      shard=$((shard + 1))
+    done
+  else
+    launch_ui
+  fi
+}
+
 merge_units() {
   if [ "$dry_run" = 1 ]; then
     set --
@@ -384,14 +399,10 @@ run_tests() {
     launch_unit "$shard" "$udid"
     shard=$((shard + 1))
   done
-  if [ "$ui_mode" = shards ]; then
-    shard=1
-    for udid in $UI_DEVICES; do
-      launch_ui_shard "$shard" "$udid"
-      shard=$((shard + 1))
-    done
-  else
-    launch_ui
+  ui_launched=false
+  if [ "$ui_start" = with-unit ]; then
+    launch_uis
+    ui_launched=true
   fi
 
   retried=
@@ -450,6 +461,13 @@ run_tests() {
       updated="$updated $process"
     done
     processes=$updated
+    if [ "$ui_launched" = false ] && [ "$pending" = false ]; then
+      # Only unit shards were running, and all have their result.
+      printf 'ci-test: unit shards done after %s; starting UI smoke\n' "$(elapsed "$now")"
+      launch_uis
+      ui_launched=true
+      pending=true
+    fi
     [ "$pending" = true ] || break
     sleep 5
   done
@@ -512,6 +530,10 @@ done
 case "$ui_mode" in
   clones|shards) ;;
   *) fail "UI_MODE must be clones or shards" ;;
+esac
+case "$ui_start" in
+  with-unit|after-unit) ;;
+  *) fail "UI_START must be with-unit or after-unit" ;;
 esac
 
 case "${1:-}" in

@@ -93,6 +93,16 @@ lint: check-entitlements check-mark-svg
 		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
 		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
 		status=$$?; rm -rf "$$products"; exit $$status
+	# UI_START=after-unit: UI smoke starts only once every unit shard has its result.
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards \
+		UI_START=after-unit UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; units=$$(grep -n 'Unit-2.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		start=$$(grep -n 'unit shards done after' "$$products/out.txt" | cut -d: -f1); \
+		uis=$$(grep -n 'UISmoke-1.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		if [ $$status -eq 0 ] && [ -n "$$start" ] && [ "$$units" -lt "$$start" ] && [ "$$start" -lt "$$uis" ] && \
+			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
 	sh -n scripts/ci-test-fake-xcodebuild.sh
 	# The start retry with a fake xcodebuild, in a temp dir (never the checkout's build/): every first start fails and
 	# is started once more; a failure after a test started is not.

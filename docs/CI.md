@@ -178,7 +178,7 @@ image's Xcodes; the three measures save hosted minutes too.
   | Plan | Runs | Settings |
   | --- | --- | --- |
   | `Unit` | PRs, `main`, manual `plans=pr` | `RyftTests` without `PerformanceTests`; parallel, random order, 60 s per test, coverage of the `Ryft` target only |
-  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. It shares a 30-minute step with `Unit` (Shards below). Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
+  | `UISmoke` | PRs, `main`, manual `plans=pr` | The tests listed in `TestPlans/UISmoke.xctestplan`, among them `JumpToNextUITests`, four of `FocusedSessionUITests` and the two of `NocturneGateKeyboardUITests` that keep Report a problem's bar above a real keyboard, about 40 s, which no hosted test can show (demo mode, no server or HealthKit); a failing test is retried up to twice. It shares a 40-minute step with `Unit` (Shards below). Green runs took 11–13 minutes in mid-November 2026, and one timed out at 15 with every test so far passing, because the runner is the Mac the agents build on. Still, a whole slow class doesn't fit: pick the tests that carry its acceptance criteria and leave the rest to `Full`. |
   | `Full` | nightly, manual `plans=full` (default) | every unit and UI test plus `PerformanceTests` |
 
   - Swift Testing parallelism is capped at 4 tests in flight (`Unit` and `Full`,
@@ -213,8 +213,11 @@ image's Xcodes; the three measures save hosted minutes too.
     shards together; the gate uses the lower number and the log prints both. The step logs and summarises each process's wall time, the peak memory and the lowest free disk.
     2 unit + 2 UI on the Mac: with 3 + 3 and 3 + 2 the app's main thread stalled for 30 s and more (a hosted unit
     test's layout, a UI test's "Unable to perform work on main"; runs 46981918210, 47011302482), and both tests pass
-    on main. 3 + 3 on Avrea (not measured yet). The counts per pool are `UNIT_SHARDS`, `UI_WORKERS`, `UI_MODE` in `ios.yml`
-    (`UI_MODE=clones` runs UI smoke as one process on `UI_WORKERS` parallel-testing clones instead).
+    on main. Even 2 + 2 at once starved the hosted Profile tests once in three runs (1 layout sample in 54 s, run
+    47025737306), so on the Mac the UI shards start when both unit shards are done (`UI_START=after-unit`), the way
+    `Unit` runs alone on main. 3 + 3 at once on Avrea (not measured yet). The settings per pool are `UNIT_SHARDS`,
+    `UI_WORKERS`, `UI_MODE` and `UI_START` in `ios.yml` (`UI_MODE=clones` runs UI smoke as one process on
+    `UI_WORKERS` parallel-testing clones instead).
   - on failure (and always for `Full`) the `.xcresult` bundles are uploaded as
     artifacts
   - **Test times** (job summary, every run that builds, can't fail the job) shows wall time, test counts and reported

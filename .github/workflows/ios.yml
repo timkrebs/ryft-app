@@ -144,6 +144,9 @@ jobs:
       # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet.
       UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
       UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
+      # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
+      # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
+      UI_START: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'with-unit' || 'after-unit' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
       UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
@@ -217,7 +220,8 @@ jobs:
       - name: Unit tests and UI smoke
         id: tests
         if: env.RUN == 'true' && env.FULL != 'true'
-        timeout-minutes: 30
+        # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
+        timeout-minutes: 40
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
         # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
