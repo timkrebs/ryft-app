@@ -35,19 +35,20 @@ struct ProposalCard: View {
     }
 
     var body: some View {
+        let words = Words(locale: locale, content: content)
         Card {
             VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
-                summary
+                summary(words)
                 switch content.state {
-                case .open: openActions
-                case .accepted: acceptedLine
+                case .open: openActions(words)
+                case .accepted: acceptedLine(words)
                 }
             }
         }
         .accessibilityElement(children: .contain)
     }
 
-    private var summary: some View {
+    private func summary(_ words: Words) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(verbatim: words.label).ryftLabelStyle()
             Text(verbatim: content.title)
@@ -68,7 +69,7 @@ struct ProposalCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: spokenSummary))
+        .accessibilityLabel(Text(verbatim: words.spokenSummary))
     }
 
     private func pair(_ label: String, _ value: String) -> some View {
@@ -84,7 +85,7 @@ struct ProposalCard: View {
         }
     }
 
-    @ViewBuilder private var openActions: some View {
+    @ViewBuilder private func openActions(_ words: Words) -> some View {
         let pills = Group {
             PillButton(Text(verbatim: words.notNow), style: .secondary, action: onDecline)
             PillButton(Text(verbatim: words.accept), style: .secondary, action: onAccept)
@@ -102,7 +103,7 @@ struct ProposalCard: View {
             .frame(maxWidth: .infinity)
     }
 
-    private var acceptedLine: some View {
+    private func acceptedLine(_ words: Words) -> some View {
         HStack(alignment: .center, spacing: Theme.Metrics.itemSpacing) {
             Text(verbatim: words.accepted)
                 .font(.ryft(.callout))
@@ -115,37 +116,36 @@ struct ProposalCard: View {
         }
     }
 
-    private var spokenSummary: String {
-        String(localized: "coach.proposal.a11y",
-               defaultValue: "\(words.label). \(content.title). From \(content.before) to \(content.after). \(content.reason)",
-               bundle: .strings(for: locale), locale: locale,
-               comment: "VoiceOver, coach proposal (Plus): the label, the change's title, its before and after values, the reason.")
-    }
-
-    private var words: Words { Words(locale: locale, after: content.after) }
-
+    /// The card's words, from one bundle lookup per body.
     private struct Words {
-        let label, now, next, notNow, accept, assurance, accepted, acceptedSpoken, undo: String
+        let label, now, next, notNow, accept, assurance, accepted, acceptedSpoken, undo, spokenSummary: String
 
-        init(locale: Locale, after: String) {
-            label = String(localized: "coach.proposal.label", defaultValue: "Suggested change", bundle: .strings(for: locale), locale: locale,
-                           comment: "Coach proposal (Plus): the card's label.")
-            now = String(localized: "coach.proposal.now", defaultValue: "Now", bundle: .strings(for: locale), locale: locale,
+        init(locale: Locale, content: ProposalCardContent) {
+            let bundle = Bundle.strings(for: locale)
+            let after = content.after
+            let label = String(localized: "coach.proposal.label", defaultValue: "Suggested change", bundle: bundle, locale: locale,
+                               comment: "Coach proposal (Plus): the card's label.")
+            self.label = label
+            now = String(localized: "coach.proposal.now", defaultValue: "Now", bundle: bundle, locale: locale,
                          comment: "Coach proposal (Plus): the label over the current value.")
-            next = String(localized: "coach.proposal.next", defaultValue: "Proposed", bundle: .strings(for: locale), locale: locale,
+            next = String(localized: "coach.proposal.next", defaultValue: "Proposed", bundle: bundle, locale: locale,
                           comment: "Coach proposal (Plus): the label over the proposed value.")
-            notNow = String(localized: "coach.proposal.notNow", defaultValue: "Not now", bundle: .strings(for: locale), locale: locale,
+            notNow = String(localized: "coach.proposal.notNow", defaultValue: "Not now", bundle: bundle, locale: locale,
                             comment: "Coach proposal (Plus): the button that declines the change.")
-            accept = String(localized: "coach.proposal.accept", defaultValue: "Accept", bundle: .strings(for: locale), locale: locale,
+            accept = String(localized: "coach.proposal.accept", defaultValue: "Accept", bundle: bundle, locale: locale,
                             comment: "Coach proposal (Plus): the button that accepts the change.")
             assurance = String(localized: "coach.proposal.assurance", defaultValue: "Nothing changes until you accept.",
-                               bundle: .strings(for: locale), locale: locale, comment: "Coach proposal (Plus): under the two buttons.")
-            accepted = String(localized: "coach.proposal.accepted", defaultValue: "Accepted · \(after)", bundle: .strings(for: locale), locale: locale,
+                               bundle: bundle, locale: locale, comment: "Coach proposal (Plus): under the two buttons.")
+            accepted = String(localized: "coach.proposal.accepted", defaultValue: "Accepted · \(after)", bundle: bundle, locale: locale,
                               comment: "Coach proposal (Plus): after accepting; the new value, e.g. 22:00.")
             acceptedSpoken = String(localized: "coach.proposal.accepted.a11y", defaultValue: "Accepted. \(after).",
-                                    bundle: .strings(for: locale), locale: locale, comment: "VoiceOver, coach proposal (Plus): after accepting; the new value.")
-            undo = String(localized: "coach.proposal.undo", defaultValue: "Undo", bundle: .strings(for: locale), locale: locale,
+                                    bundle: bundle, locale: locale, comment: "VoiceOver, coach proposal (Plus): after accepting; the new value.")
+            undo = String(localized: "coach.proposal.undo", defaultValue: "Undo", bundle: bundle, locale: locale,
                           comment: "Coach proposal (Plus): the link that takes an accepted change back.")
+            spokenSummary = String(localized: "coach.proposal.a11y",
+                                   defaultValue: "\(label). \(content.title). From \(content.before) to \(after). \(content.reason)",
+                                   bundle: bundle, locale: locale,
+                                   comment: "VoiceOver, coach proposal (Plus): the label, the change's title, its before and after values, the reason.")
         }
     }
 }

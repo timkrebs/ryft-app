@@ -71,7 +71,7 @@ struct BriefRowContent: Equatable, Sendable {
 }
 
 /// Label leading and value trailing on one baseline (from AX1 the label above the value), 6 under it the graphic, 8 under
-/// that the caption lines. `action` draws `actionTitle` as a 44 pt link and offers it to VoiceOver as a custom action.
+/// that the caption lines. `action` draws `actionTitle` as a link (a 44 pt target, text height in layout) and offers it to VoiceOver as a custom action.
 struct BriefRow: View {
     nonisolated static let graphicGap: CGFloat = 6, captionGap: CGFloat = 8
 
@@ -127,10 +127,24 @@ struct BriefRow: View {
         }
         if let title = shownAction, let action {
             Button(action: action) { Text(verbatim: title) }
-                .ryftLink()
-                // The link's 44 pt box starts at the caption's left edge.
+                .buttonStyle(CompactLinkStyle())
+                .padding(.top, Self.captionGap)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// `.ryftLink()`'s look (callout, `textPrimary`, underlined at 50 %, pressed 60 %) at the text's own height: the 44 pt
+/// target is the hit shape around it, not layout, so "Check in" adds no visible height under the captions.
+private struct CompactLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.ryft(.callout))
+            .foregroundStyle(InlineLink.ink)
+            .underline(true, pattern: .solid, color: InlineLink.ink.opacity(InlineLink.underlineOpacity))
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(MinimumTargetShape())
+            .opacity(configuration.isPressed ? InlineLink.pressedOpacity : 1)
     }
 }
 

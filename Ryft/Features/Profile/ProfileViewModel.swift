@@ -2098,13 +2098,7 @@ struct TrackerCheckText {
 
     init(locale: Locale = .autoupdatingCurrent) {
         self.locale = locale
-        let language = locale.language.languageCode?.identifier
-        if let language, Bundle.main.preferredLocalizations.first?.hasPrefix(language) != true,
-           let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) {
-            self.bundle = bundle
-        } else {
-            bundle = .main
-        }
+        bundle = .strings(for: locale)
     }
 
     private func s(_ value: String.LocalizationValue) -> String {

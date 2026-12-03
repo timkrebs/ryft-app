@@ -3,7 +3,7 @@
 import SwiftUI
 
 struct OutlineTag: View {
-    nonisolated static let horizontalPadding: CGFloat = 6, verticalPadding: CGFloat = 3
+    nonisolated static let horizontalPadding: CGFloat = 8, verticalPadding: CGFloat = 3
     nonisolated static let outlineWidth: CGFloat = 1
 
     private let text: String

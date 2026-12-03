@@ -135,7 +135,7 @@ struct CoachBriefPresentationTests {
 
     @Test("the line per fixture, by the order of §3.5", arguments: [
         (MockCoach.Scenario.calibrating, "Your baseline is still building."),
-        (.paused, "Paused while your status is set."),
+        (.paused, "Rest up. Targets are off until you say so."),
         (.guardrail, "Your fuel has been under your plan since Sat 16 Jan."),
         (.nullRecovery, "There is no recovery yet today."),
         (.noFoodLog, "Recovery is high. Your load is as usual."),
@@ -189,6 +189,8 @@ struct CoachBriefPresentationTests {
 
     @Test("the range's own edges are inside it", arguments: [
         (11.1, "below"), (11.2, "in"), (13.0, "in"), (15.2, "in"), (15.3, "above"),
+        // Compared as shown (one decimal): 15.24 reads "15.2", 11.15 reads "11.2", 15.25 reads "15.3".
+        (15.24, "in"), (11.15, "in"), (15.25, "above"), (11.14, "below"),
     ])
     func edges(strainSoFar: Double, word: String) throws {
         let row = try Support.presentation(Support.brief("coach-brief-mara-build"), strainSoFar: strainSoFar).trainRow
@@ -258,7 +260,7 @@ struct CoachBriefPresentationTests {
         #expect(row.macros.map(\.value) == ["130", "300", "75"])
         #expect(row.macros.map(\.unit) == ["g", "g", "g"])
         #expect(row.accessibilityLabel == "Fuel. 2,395 kilocalories. Protein 130 grams, carbohydrate 300 grams, fat 75 grams. "
-            + "Plus 90 kilocalories against yesterday's plan.")
+            + "90 kilocalories more than yesterday's plan.")
     }
 
     @Test func theDeficitIsHalved() throws {
@@ -267,7 +269,7 @@ struct CoachBriefPresentationTests {
         #expect(row.tag == "Deficit halved today")
         #expect(row.delta == "+250 kcal vs yesterday's plan")
         #expect(row.accessibilityLabel == "Fuel. 2,900 kilocalories. Protein 182 grams, carbohydrate 398 grams, fat 64 grams. "
-            + "Deficit halved today. Plus 250 kilocalories against yesterday's plan.")
+            + "Deficit halved today. 250 kilocalories more than yesterday's plan.")
     }
 
     @Test("the deficit tag", arguments: [
@@ -296,7 +298,7 @@ struct CoachBriefPresentationTests {
     @Test func aNegativeDeltaIsSignedWithATypographicMinus() throws {
         let row = try Support.presentation(.nullRecovery).fuelRow
         #expect(row.delta == "\u{2212}240 kcal vs yesterday's plan")
-        #expect(row.accessibilityLabel.hasSuffix("Minus 240 kilocalories against yesterday's plan."))
+        #expect(row.accessibilityLabel.hasSuffix("240 kilocalories fewer than yesterday's plan."))
     }
 
     @Test func nothingLoggedIsSaidOnceAndTheRowKeepsThePlan() throws {
@@ -369,12 +371,9 @@ struct CoachBriefPresentationTests {
         let row = p.recoverRow
         #expect(row.label == "Recover")
         #expect(row.value == "22:00–22:30")
-        // §4.3 and §4.4 write the wake time "06:45"; the locale's short time in en_GB gives "6:45" (no leading zero).
-        withKnownIssue("spec writes wake 06:45, the mapper's short time gives 6:45") {
-            #expect(row.captions == ["Need 7:45 · wake 06:45"])
-            #expect(row.accessibilityLabel == "Recover. Bedtime between 22:00 and 22:30. Sleep need 7 hours 45 minutes, wake at 06:45.")
-        }
-        #expect(row.accessibilityLabel.hasPrefix("Recover. Bedtime between 22:00 and 22:30. Sleep need 7 hours 45 minutes, wake at "))
+        // §4.3 and §4.4 write the wake time "06:45": a 24-hour locale always gets two-digit hours.
+        #expect(row.captions == ["Sleep need 7:45 · wake 06:45"])
+        #expect(row.accessibilityLabel == "Recover. Bedtime between 22:00 and 22:30. Sleep need 7 hours 45 minutes, wake at 06:45.")
         // 21:00 to 00:00 in 5-minute ticks; the window starts an hour in and lasts half an hour.
         #expect(row.ruler?.range == 0...180)
         #expect(row.ruler?.tickCount == 37)
@@ -385,11 +384,17 @@ struct CoachBriefPresentationTests {
     @Test func jonasSleepWindow() throws {
         let row = try Support.presentation(.jonas).recoverRow
         #expect(row.value == "21:15–21:45")
-        withKnownIssue("spec writes wake 06:30, the mapper's short time gives 6:30") {
-            #expect(row.captions == ["Need 8:15 · wake 06:30"])
-            #expect(row.accessibilityLabel == "Recover. Bedtime between 21:15 and 21:45. Sleep need 8 hours 15 minutes, wake at 06:30.")
-        }
-        #expect(row.captions.first?.hasPrefix("Need 8:15 · wake ") == true)
+        #expect(row.captions == ["Sleep need 8:15 · wake 06:30"])
+        #expect(row.accessibilityLabel == "Recover. Bedtime between 21:15 and 21:45. Sleep need 8 hours 15 minutes, wake at 06:30.")
+    }
+
+    @Test("clock times: two-digit hours in 24-hour locales, the locale's short time in 12-hour ones", arguments: [
+        ("en_GB", "00:00", "06:45"), ("de_DE", "00:00", "06:45"), ("en_US", "12:00\u{202F}AM", "6:45\u{202F}AM"),
+    ])
+    func clockTimes(identifier: String, midnight: String, wake: String) throws {
+        let p = try Support.presentation(.mara, locale: Locale(identifier: identifier))
+        #expect(p.recoverRow.captions.first?.hasSuffix(wake) == true, "\(p.recoverRow.captions)")
+        #expect(p.recoverRow.ruler?.labels.last == midnight, "\(String(describing: p.recoverRow.ruler?.labels))")
     }
 
     @Test func aWindowPastMidnightWidensTheRulerInsteadOfClipping() throws {
@@ -463,14 +468,10 @@ struct CoachBriefPresentationTests {
     @Test func theConfidenceIsOneSentenceListInVoiceOver() throws {
         let label = try Support.presentation(.calibrating).card.confidence.accessibilityLabel
         // §5 writes the pillars lower case after the first ("Training missing, recovery estimated, fuel missing").
-        withKnownIssue("§5 VoiceOver example lowercases the second and third pillar; the mapper keeps their capitals") {
-            #expect(label == "Confidence. Training missing, recovery estimated, fuel missing. "
-                + "Baseline building: load day 9 of 21, night 4 of 7.")
-        }
-        #expect(label.lowercased() == "confidence. training missing, recovery estimated, fuel missing. "
-            + "baseline building: load day 9 of 21, night 4 of 7.")
+        #expect(label == "Confidence. Training missing, recovery estimated, fuel missing. "
+            + "Baseline building: load day 9 of 21, night 4 of 7.")
         let steady = try Support.presentation(.jonas).card.confidence.accessibilityLabel
-        #expect(steady.lowercased() == "confidence. training measured, recovery estimated, fuel measured.")
+        #expect(steady == "Confidence. Training measured, recovery estimated, fuel measured.")
     }
 
     @Test func noPercentageAnywhere() throws {
@@ -560,7 +561,7 @@ struct CoachBriefPresentationTests {
             }
         }
         let fuel = try #require(Support.presentation(brief).why.sections.last)
-        #expect(fuel.lines == ["Your deficit is halved today.", "Plan +250 kcal on yesterday's."])
+        #expect(fuel.lines == ["Your deficit is halved today.", "+250 kcal vs yesterday's plan."])
     }
 
     @Test func anUnknownGuardrailChangeAndClearsCodeAreSkipped() throws {
@@ -722,13 +723,9 @@ struct CoachBriefPresentationTests {
         #expect(jonas.coachRow(.nutrition).accessibilityLabel.hasPrefix(
             "Today's brief, Ease. Fuel plan 2,900 kilocalories. Protein 182 grams, carbohydrate 398 grams, fat 64 grams."))
         #expect(jonas.coachRow(.sleep).value == "21:15–21:45")
-        withKnownIssue("spec writes wake 06:30, the mapper's short time gives 6:30") {
-            #expect(jonas.coachRow(.sleep).captions == ["Need 8:15 · wake 06:30"])
-            #expect(jonas.coachRow(.sleep).accessibilityLabel
-                == "Today's brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at 06:30.")
-        }
-        #expect(jonas.coachRow(.sleep).accessibilityLabel.hasPrefix(
-            "Today's brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at "))
+        #expect(jonas.coachRow(.sleep).captions == ["Sleep need 8:15 · wake 06:30"])
+        #expect(jonas.coachRow(.sleep).accessibilityLabel
+            == "Today's brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at 06:30.")
         #expect(jonas.coachRow(.sleep).accessibilityHint == "Opens how today was decided")
     }
 

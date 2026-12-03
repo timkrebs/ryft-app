@@ -101,7 +101,7 @@ struct CoachBriefWhyPresentationTests {
         let fuel = try section(.fuel, of: .jonas)
         #expect(fuel.lines == [
             "Your deficit is halved today because your load is above your usual and you've eaten under your plan.",
-            "Plan +250 kcal on yesterday's, because your deficit is halved.",
+            "+250 kcal vs yesterday's plan, because your deficit is halved.",
         ])
     }
 
@@ -127,7 +127,7 @@ struct CoachBriefWhyPresentationTests {
         let lines = try section(.fuel, of: .guardrail).lines
         #expect(lines.suffix(4) == ["Today's range is the lighter one.", "Your deficit is paused.", "Your energy target is raised.",
                                     "Carbohydrate has a minimum today."])
-        #expect(lines.contains("Plan +80 kcal on yesterday's."))
+        #expect(lines.contains("+80 kcal vs yesterday's plan."))
     }
 
     @Test func nothingLoggedEndsTheFuelLinesWithTheRuleSaidOnce() throws {
@@ -135,7 +135,7 @@ struct CoachBriefWhyPresentationTests {
         let rule = "Fuel counts once 2 of your last 3 days are logged."
         #expect(lines.last == rule)
         #expect(lines.filter { $0 == rule }.count == 1)
-        #expect(lines.first == "Plan +120 kcal on yesterday's, because today's session or range sets the carbohydrate.")
+        #expect(lines.first == "+120 kcal vs yesterday's plan, because today's session or range sets the carbohydrate.")
     }
 
     @Test func noPlanSaysSoAndWhatToAdd() throws {

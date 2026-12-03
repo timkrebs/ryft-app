@@ -33,6 +33,7 @@ struct ReasonRow: View {
     }
 
     var body: some View {
+        let askTitle = onAsk == nil ? nil : Self.askTitle(locale)
         VStack(alignment: .leading, spacing: 0) {
             BriefValueHeader(label: content.title, value: content.value, unit: content.unit)
             if let ruler = content.ruler {
@@ -50,7 +51,7 @@ struct ReasonRow: View {
                 }
                 .padding(.top, BriefRow.captionGap)
             }
-            if let onAsk {
+            if let onAsk, let askTitle {
                 Button(action: onAsk) { Text(verbatim: askTitle) }
                     .ryftLink()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -59,10 +60,11 @@ struct ReasonRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
-        .modifier(OptionalAccessibilityAction(title: onAsk == nil ? nil : askTitle, action: onAsk))
+        .modifier(OptionalAccessibilityAction(title: askTitle, action: onAsk))
     }
 
-    private var askTitle: String {
+    /// Looked up only when the row asks (Plus), once per body.
+    private static func askTitle(_ locale: Locale) -> String {
         String(localized: "coach.reason.ask", defaultValue: "Ask about this", bundle: .strings(for: locale), locale: locale,
                comment: "Coach, Why sheet (Plus): a link under a reason that asks the coach about it.")
     }

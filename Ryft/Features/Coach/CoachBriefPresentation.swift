@@ -17,6 +17,8 @@ struct CoachBriefPresentation: Sendable {
     let locale: Locale
     /// The strings in `locale`'s language (`Bundle.strings(for:)`), so the words follow the locale the caller passes.
     let bundle: Bundle
+    /// The times of day (`Clock`).
+    let clock: Clock
 
     init(_ brief: CoachBrief, strainSoFar: Double?, now: Date, calendar: Calendar = .current, locale: Locale = .current) {
         self.brief = brief
@@ -25,6 +27,7 @@ struct CoachBriefPresentation: Sendable {
         self.calendar = calendar
         self.locale = locale
         self.bundle = .strings(for: locale)
+        self.clock = Clock(locale: locale)
     }
 
     /// The strain scale's top, as the Train row's unit and labels say it.
@@ -44,11 +47,10 @@ struct CoachBriefPresentation: Sendable {
     /// The stance to show: the served one when known, else `hold`.
     var stance: CoachStance { brief.stance.resolved }
 
-    var stanceWord: String { Self.stanceWord(brief.stance, locale: locale) }
+    var stanceWord: String { stanceWord(brief.stance) }
 
-    static func stanceWord(_ stance: CoachStance, locale: Locale) -> String {
-        let bundle = Bundle.strings(for: locale)
-        return switch stance.resolved {
+    func stanceWord(_ stance: CoachStance) -> String {
+        switch stance.resolved {
         case .build:
             String(localized: "coach.stance.build", defaultValue: "Build", bundle: bundle, locale: locale,
                    comment: "Coach stance word: today the plan builds (a fuller day).")
@@ -185,8 +187,8 @@ struct CoachBriefPresentation: Sendable {
     }
 
     private var pausedLine: String {
-        String(localized: "coach.line.paused", defaultValue: "Paused while your status is set.", bundle: bundle, locale: locale,
-               comment: "Coach card line: the plan is paused while the account has a status set.")
+        String(localized: "coach.line.paused", defaultValue: "Rest up. Targets are off until you say so.", bundle: bundle, locale: locale,
+               comment: "Coach card line under the stance word Paused: a status is set, so there are no targets until the account changes it.")
     }
 
     private var calibratingLine: String {
@@ -242,12 +244,14 @@ struct CoachBriefPresentation: Sendable {
         } else if let sofar = strainSoFar, sofar.isFinite {
             needle = sofar
             let value = strain(sofar)
-            if sofar < range.min {
+            // Compared as shown, one decimal (`Fmt.strain`'s rule): 15.24 reads "15.2" and is in a range up to 15.2.
+            let shown = sofar.servedRounded(toPlaces: 1)
+            if shown < range.min {
                 caption = String(localized: "coach.train.below", defaultValue: "\(value) so far · below the range", bundle: bundle, locale: locale,
                                  comment: "Coach Train row caption: today's strain so far is below the suggested range.")
                 spoken = [spokenRange, String(localized: "coach.train.a11y.below", defaultValue: "\(value) so far, below the range",
                                               bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, below the range.")]
-            } else if sofar > range.max {
+            } else if shown > range.max {
                 caption = String(localized: "coach.train.above", defaultValue: "\(value) so far · above the range", bundle: bundle, locale: locale,
                                  comment: "Coach Train row caption: today's strain so far is above the suggested range.")
                 spoken = [spokenRange, String(localized: "coach.train.a11y.above", defaultValue: "\(value) so far, above the range",
@@ -325,9 +329,9 @@ struct CoachBriefPresentation: Sendable {
                            comment: "Coach Fuel row: today's plan against yesterday's, signed kcal, e.g. +250.")
             let size = Fmt.integer(Double(abs(d.energyKcal)), locale: locale)
             spokenDelta = d.energyKcal > 0
-                ? String(localized: "coach.fuel.delta.up.a11y", defaultValue: "Plus \(size) kilocalories against yesterday's plan",
+                ? String(localized: "coach.fuel.delta.up.a11y", defaultValue: "\(size) kilocalories more than yesterday's plan",
                          bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is higher than yesterday's by this much.")
-                : String(localized: "coach.fuel.delta.down.a11y", defaultValue: "Minus \(size) kilocalories against yesterday's plan",
+                : String(localized: "coach.fuel.delta.down.a11y", defaultValue: "\(size) kilocalories fewer than yesterday's plan",
                          bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is lower than yesterday's by this much.")
         }
         let notCounted = Self.confidenceKind(brief.confidence.fuel) == .missing ? notCountedLine : nil
@@ -455,7 +459,7 @@ struct CoachBriefPresentation: Sendable {
         let from: String
         let to: String
         let wake: String
-        /// "Need 7:45 · wake 06:45".
+        /// "Sleep need 7:45 · wake 06:45".
         let caption: String
         let spokenNeed: String
         /// Minutes after midnight of `day`, a time before noon counted on the next day; `nil` when a time does not parse.
@@ -467,7 +471,7 @@ struct CoachBriefPresentation: Sendable {
         guard let r = brief.recover else { return nil }
         let from = clockTime(r.bedtimeFrom), to = clockTime(r.bedtimeTo), wake = clockTime(r.wake)
         let need = Fmt.clock(minutes: r.needMin)
-        let caption = String(localized: "coach.recover.need", defaultValue: "Need \(need) · wake \(wake)", bundle: bundle, locale: locale,
+        let caption = String(localized: "coach.recover.need", defaultValue: "Sleep need \(need) · wake \(wake)", bundle: bundle, locale: locale,
                              comment: "Coach Recover row caption: the sleep need (hours:minutes) and the wake time.")
         var fromMinute = Self.eveningMinute(r.bedtimeFrom)
         var toMinute = Self.eveningMinute(r.bedtimeTo)
@@ -509,26 +513,43 @@ struct CoachBriefPresentation: Sendable {
                                  labels: labels, tint: .sleep, compact: compact)
     }
 
-    /// An hour of the clock in the locale's short time ("21:00", "9:00 PM"); 24 is midnight.
+    /// An hour of the clock for the ruler's ends ("21:00", "00:00"; "9:00 PM"); 24 is midnight.
     private func hourLabel(_ hour: Int) -> String {
-        guard let base = dayDate ?? calendar.date(from: DateComponents(year: 2000, month: 1, day: 1)),
-              let date = calendar.date(bySettingHour: hour % 24, minute: 0, second: 0, of: base) else {
-            return String(format: "%02d:00", hour % 24)
-        }
-        return date.formatted(timeStyle)
+        clock.string(hour: hour % 24, minute: 0)
     }
 
-    /// A served `HH:MM` in the locale's short time; as served when it does not parse.
+    /// A served `HH:MM` as a time of day (`Clock`); as served when it does not parse.
     private func clockTime(_ hhmm: String) -> String {
         let parts = hhmm.split(separator: ":")
-        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]),
-              let base = dayDate ?? calendar.date(from: DateComponents(year: 2000, month: 1, day: 1)),
-              let date = calendar.date(bySettingHour: h, minute: m, second: 0, of: base) else { return hhmm }
-        return date.formatted(timeStyle)
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0..<24).contains(h), (0..<60).contains(m) else {
+            return hhmm
+        }
+        return clock.string(hour: h, minute: m)
     }
 
-    private var timeStyle: Date.FormatStyle {
-        Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+    /// The one formatter for the brief's times of day: bedtime from and to, wake, the ruler's ends. They are local `HH:MM`
+    /// on the wire with no date, so they are formatted on a fixed GMT calendar: no account-day date math, and a night
+    /// that changes the clocks can't shift them. A 24-hour locale always gets two-digit hours ("06:45", "00:00"); a
+    /// 12-hour one the locale's hour and minute with its day period ("6:45 AM").
+    struct Clock: Sendable {
+        private let style: Date.FormatStyle
+
+        init(locale: Locale) {
+            var gmt = Calendar(identifier: .gregorian)
+            gmt.timeZone = .gmt
+            let base = Date.FormatStyle(locale: locale, calendar: gmt, timeZone: .gmt)
+            style = Self.uses24Hour(locale)
+                ? base.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)
+                : base.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits)
+        }
+
+        static func uses24Hour(_ locale: Locale) -> Bool {
+            locale.hourCycle == .zeroToTwentyThree || locale.hourCycle == .oneToTwentyFour
+        }
+
+        func string(hour: Int, minute: Int) -> String {
+            Date(timeIntervalSince1970: TimeInterval(hour * 3600 + minute * 60)).formatted(style)
+        }
     }
 
     // MARK: - Confidence (design-spec §5)
@@ -562,7 +583,15 @@ struct CoachBriefPresentation: Sendable {
         }
         let title = String(localized: "coach.confidence.a11y", defaultValue: "Confidence", bundle: bundle, locale: locale,
                            comment: "VoiceOver, coach card: the confidence line's name.")
-        let list = items.map(\.text).joined(separator: ", ")
+        // Spoken as one sentence: "Training missing, recovery estimated, fuel missing". The second and third pillar have
+        // mid-sentence keys (English lower case, German nouns keep their capital); the code never changes case.
+        let recoveryMid = String(localized: "coach.confidence.recovery.mid", defaultValue: "recovery", bundle: bundle, locale: locale,
+                                 comment: "VoiceOver, coach confidence: the recovery pillar in the middle of a sentence.")
+        let fuelMid = String(localized: "coach.confidence.fuel.mid", defaultValue: "fuel", bundle: bundle, locale: locale,
+                             comment: "VoiceOver, coach confidence: the fuel pillar at the end of a sentence.")
+        let list = [items[0].text,
+                    confidenceText(recoveryMid, confidenceWord(items[1].kind)),
+                    confidenceText(fuelMid, confidenceWord(items[2].kind))].joined(separator: ", ")
         return PillarConfidenceContent(items: items, progress: progress,
                                        accessibilityLabel: Self.sentences([title, list, spokenProgress ?? ""]))
     }
@@ -585,7 +614,17 @@ struct CoachBriefPresentation: Sendable {
                           comment: "Coach confidence: the fuel pillar.")
         }
         let kind = Self.confidenceKind(quality)
-        let word: String = switch kind {
+        return .init(kind: kind, text: confidenceText(name, confidenceWord(kind)))
+    }
+
+    /// "Training measured": a pillar and its word.
+    private func confidenceText(_ name: String, _ word: String) -> String {
+        String(localized: "coach.confidence.item", defaultValue: "\(name) \(word)", bundle: bundle, locale: locale,
+               comment: "Coach confidence: a pillar and its word, e.g. Training measured.")
+    }
+
+    private func confidenceWord(_ kind: ConfidenceKind) -> String {
+        switch kind {
         case .measured:
             String(localized: "coach.confidence.measured", defaultValue: "measured", bundle: bundle, locale: locale,
                    comment: "Coach confidence word: the pillar rests on measured data.")
@@ -596,8 +635,6 @@ struct CoachBriefPresentation: Sendable {
             String(localized: "coach.confidence.missing", defaultValue: "missing", bundle: bundle, locale: locale,
                    comment: "Coach confidence word: the pillar has no data.")
         }
-        return .init(kind: kind, text: String(localized: "coach.confidence.item", defaultValue: "\(name) \(word)", bundle: bundle, locale: locale,
-                                              comment: "Coach confidence: a pillar and its word, e.g. Training measured."))
     }
 
     // MARK: - Status control (design-spec §6)

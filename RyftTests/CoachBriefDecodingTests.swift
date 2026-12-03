@@ -175,6 +175,46 @@ struct CoachBriefDecodingTests {
         #expect(range == CoachRange(min: 6.0, max: 10.0))
     }
 
+    /// API.md, note for the app (A4): every field optional, every enum open, the screen never fails. `null` lists, missing
+    /// keys, a wrong type and a list entry without its code all cost only themselves.
+    @Test func nullListsAndMissingKeysStillDecode() throws {
+        let json = #"""
+        {
+          "day": "2027-01-18",
+          "setup": null,
+          "train": { "strain_target": { "min": 6.7 }, "shift": null },
+          "fuel": { "energy_kcal": 2900, "protein_g": 182, "carb_g": 398.0, "fat_g": 64, "deficit_signals": null,
+                    "delta": { "reason": "other" } },
+          "recover": { "bedtime_from": "21:15", "wake": "06:30", "need_min": 495 },
+          "reasons": [ { "pillar": "recovery", "value": 52 }, { "code": "load_above_usual", "value": "lots", "days": 2.0 } ],
+          "confidence": { "training": "measured" },
+          "calibration": { "load_days": 9 },
+          "guardrails": null,
+          "yesterday": { "effect": null, "strain": 11.6 },
+          "levers": [ { "code": "eat_to_plan", "days": 2 }, { "days": 3 }, 7 ]
+        }
+        """#
+        let b = try APIClient.jsonDecoder.decode(CoachBrief.self, from: Data(json.utf8))
+        #expect(b.day == "2027-01-18" && b.asOf == nil && !b.stale)
+        #expect(b.stance == .hold)
+        #expect(b.setup == CoachSetup(state: .incomplete, missing: []))
+        #expect(b.train == CoachTrain(strainTarget: nil, shift: []))
+        let fuel = try #require(b.fuel)
+        #expect(fuel.energyKcal == 2900 && fuel.carbG == 398)
+        #expect(fuel.deficit == .noDeficit && fuel.deficitReason == nil && fuel.deficitSignals.isEmpty && fuel.delta == nil)
+        #expect(b.recover == nil)
+        #expect(b.reasons == [CoachReason(code: .loadAboveUsual, pillar: nil, value: nil, usual: nil, unit: nil, days: 2,
+                                          quality: .estimated)])
+        #expect(b.confidence == CoachConfidence(overall: .low, training: .measured, recovery: .missing, fuel: .missing))
+        #expect(b.calibration == nil && b.guardrails.isEmpty)
+        #expect(b.yesterday?.strain == 11.6 && b.yesterday?.effect == [] && b.yesterday?.stance == nil)
+        #expect(b.levers == [CoachStep(code: .eatToPlan, days: 2)])
+
+        let empty = try APIClient.jsonDecoder.decode(CoachBrief.self, from: Data("{}".utf8))
+        #expect(empty.stance == .hold && empty.reasons.isEmpty && empty.levers.isEmpty && empty.fuel == nil)
+        #expect(empty.confidence == CoachConfidence(overall: .low, training: .missing, recovery: .missing, fuel: .missing))
+    }
+
     @Test func openCodesRoundTrip() throws {
         let b = try brief("coach-brief-jonas-ease")
         let data = try #require(WireCoding.encode(b))
