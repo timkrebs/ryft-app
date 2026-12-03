@@ -208,7 +208,9 @@ final class SyncService {
     /// What's left of the backfill, estimated (`BGProcessingTask` wants power above 10 MB);
     /// `nil` when nothing is left, signed out or in demo mode.
     var backlogBytes: Int? {
-        guard auth.isSignedIn, !env.isDemo, hasBacklog || !engineState.backfillDone else { return nil }
+        // Declined Apple Health: no backfill to schedule (`run()` would skip it).
+        guard auth.isSignedIn, !env.isDemo, !settings.healthIntroDeclined,
+              hasBacklog || !engineState.backfillDone else { return nil }
         if engineState.backlogBytes > 0 { return engineState.backlogBytes }
         // Not measured yet (the first-score window just went up, or an older state): the
         // streams not yet backfilled, estimated.
@@ -252,6 +254,14 @@ final class SyncService {
         // Offline: nothing to send; the anchors stay and the next reconnect resumes.
         guard env.connectivity.isOnline else {
             advance(to: .offline)
+            return []
+        }
+        // "Not now" on Connect Apple Health (`Settings.healthIntroDeclined`): no HealthKit at all, however the run was
+        // triggered (pull, reconnect, BGTasks, a delivery, a push's sync). Not an error and not "access denied": the
+        // anchors stay and the rest of the coordinator's run (status read, refreshes) goes on. Every HealthKit upload
+        // passes here; Today's or Profile's request clears the flag and the next run reads.
+        if settings.healthIntroDeclined {
+            Signposts.sync.emitEvent("health declined")
             return []
         }
         // Behind a gate nothing goes out; the anchors stay, so the pages follow once it's passed. A policy this
@@ -410,7 +420,8 @@ final class SyncService {
     /// backfill again (the platform answers the overlap as duplicates).
     func fullResync() async {
         // Demo data: the account's anchors and engine state stay as they are, and nothing is sent (`run()`).
-        guard !env.isDemo else { return }
+        // Declined Apple Health: the anchors stay too (`run()` reads nothing).
+        guard !env.isDemo, !settings.healthIntroDeclined else { return }
         resetForFullResync()
         await syncNow()
     }

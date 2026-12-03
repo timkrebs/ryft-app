@@ -294,7 +294,8 @@ final class OnboardingCoordinator {
     func bodyDetailsPrefillWeight() async -> Double? {
         guard user?.servesBodyFields == true else { return nil }
         if let weight = bodySettings.weightKg { return weight }
-        guard !env.isDemo else { return nil }
+        // After "Not now" on Connect Apple Health nothing is read from it.
+        guard !env.isDemo, !env.settings.healthIntroDeclined else { return nil }
         let sent = flight
         let weight = await env.health.latestBodyMassKg()
         guard sent == flight else { return nil }

@@ -95,7 +95,7 @@ private struct HealthPermissionScreen: View {
                     OnboardingPoint(symbol: "server.rack", title: "Where it goes",
                                     text: "To your RYFT account, where the scores are calculated. Never used for advertising, never sold.")
                     OnboardingPoint(symbol: "hand.raised", title: "You decide",
-                                    text: "You can change them later in the Health app, and delete your account and data in Profile.")
+                                    text: "You can change what RYFT reads later in the Health app, and delete your account and data in Profile.")
                     OnboardingPoint(symbol: "switch.2", title: "On the next screen",
                                     text: "iOS lists the data types RYFT can read. Tap Turn On All. If you switch any off, some scores stay empty, and RYFT can't see which ones you refused.")
                         .accessibilityIdentifier("health.nextScreen")

@@ -36,7 +36,7 @@ struct HealthAccessHint: View {
                     .font(.ryft(.headline))
                     .foregroundStyle(Theme.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("Connect it and tap Turn On All when iOS lists what RYFT can read; until then there is nothing to score.")
+                Text("Connect it and tap Turn On All when iOS lists what RYFT can read; until then RYFT reads nothing from Apple Health.")
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

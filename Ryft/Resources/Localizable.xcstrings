@@ -6706,7 +6706,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Konto wird geprüft …"
+            "value" : "Dein Konto wird geprüft…"
           }
         }
       }
@@ -27490,12 +27490,12 @@
         }
       }
     },
-    "Connect it and tap Turn On All when iOS lists what RYFT can read; until then there is nothing to score." : {
+    "Connect it and tap Turn On All when iOS lists what RYFT can read; until then RYFT reads nothing from Apple Health." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verbinde es und tippe auf „Alle aktivieren“, sobald iOS die Datentypen zeigt, die RYFT lesen kann. Bis dahin gibt es nichts zu bewerten."
+            "value" : "Verbinde es und tippe auf „Alle aktivieren“, sobald iOS die Datentypen zeigt, die RYFT lesen kann. Bis dahin liest RYFT nichts aus Apple Health."
           }
         }
       }
@@ -33592,12 +33592,12 @@
         }
       }
     },
-    "You can change them later in the Health app, and delete your account and data in Profile." : {
+    "You can change what RYFT reads later in the Health app, and delete your account and data in Profile." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du kannst sie später in Health ändern und dein Konto und deine Daten im Profil löschen."
+            "value" : "Was RYFT liest, kannst du später in Health ändern, und dein Konto und deine Daten löschst du im Profil."
           }
         }
       }
