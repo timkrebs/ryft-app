@@ -59,7 +59,7 @@ private struct Rig {
     }
 
     /// The account's consent to the policy in force: what every read is asked under unless a test says otherwise.
-    static let grant = Consent(policyVersion: "2026-12-01", grantedAt: Date(timeIntervalSince1970: 1_796_000_000))
+    nonisolated static let grant = Consent(policyVersion: "2026-12-01", grantedAt: Date(timeIntervalSince1970: 1_796_000_000))
 
     var flags: StaticFlags? { env.flags as? StaticFlags }
     var calls: Int { api.count("coachBrief") }
