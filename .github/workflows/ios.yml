@@ -166,7 +166,7 @@ jobs:
         # bundles when a step before the tests fails.
         # The .xctestrun files too: after an Xcode update the kept DerivedData would hold two per plan.
         run: |
-          rm -rf build/*.xcresult build/test-times.json build/attachments build/DD-* build/shards build/logs build/unit.status
+          rm -rf build/*.xcresult build/test-times.json build/coverage*.json build/attachments build/DD-* build/shards build/logs build/unit.status
           rm -f build/DerivedData/Build/Products/*.xctestrun
       - uses: ./.github/actions/setup
         if: env.RUN == 'true'
@@ -256,6 +256,12 @@ jobs:
           fi
           xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+          # Each shard's own report too (Test times artifact), to check the merged one against them file by file.
+          for bundle in build/Unit-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            name=$(basename "$bundle" .xcresult)
+            xcrun xccov view --report --json "$bundle" > "build/coverage-$name.json" || true
+          done
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
         timeout-minutes: 45
@@ -298,6 +304,7 @@ jobs:
           path: |
             build/test-times.json
             build/coverage.json
+            build/coverage-Unit-*.json
           if-no-files-found: ignore
           retention-days: 30
       - name: Failure attachments
