@@ -45,5 +45,9 @@ Ticket 3
 - `SKTestSession` on CI simulators (process-global, slow `updates`): one serialized suite, bounded polling.
 - Xcode-signed transactions fail server verification (`422`) by design: the "could not activate" path.
 - The brief card (#183/#184) is not on `main`: ticket 2 ships the teaser component; hooking it into `BriefCard`'s
-  `note` slot is a two-line follow-up once #184 merges.
+  `note` slot is a two-line follow-up once #184 merges. In Today's view, with `@State private var showsPlus = false`:
+  `note: screens.plusIntroduction.showsNoteTeaser && <brief is today's and complete> ? PlusTeaserRow { showsPlus = true } : nil`
+  and `.plusIntroduction(isPresented: $showsPlus)` on the screen. Both are dark while `plus.enabled` is off
+  (`showsNoteTeaser` and the presenter check `offersPurchase`); "seen" is per account and set on Not now, Close,
+  swipe or Done.
 - The scheme's StoreKit configuration (for manual simulator runs) needs Xcode: Needs you.
