@@ -25,6 +25,8 @@ final class ScreenModels {
     let recoveryCheckin: RecoveryCheckinStore
     /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
     let coachBrief: CoachBriefModel
+    /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
+    let athleteStatus: AthleteStatusStore
     let router: DeepLinkRouter
     /// Remote flags (`GET /v1/config`); nil when the environment's flags are static (tests, previews).
     let featureFlags: FeatureFlags?
@@ -116,12 +118,26 @@ final class ScreenModels {
         let coachBrief = CoachBriefModel(state: state)
         self.coachBrief = coachBrief
         state.forgetsAccountState { [weak coachBrief] in coachBrief?.forget() }
+        // The status (design note §1): the account's, memory only. A write stored makes the brief read again (it comes back
+        // paused or not), today's scores and the 90 days (`strain_target`, `athlete_status` changed; that moves
+        // `scoresUpdatedAt`, which re-keys Today's brief task too), and every cached trend stale inside its TTL
+        // (`status_periods` changed).
+        let athleteStatus = AthleteStatusStore(state: state)
+        self.athleteStatus = athleteStatus
+        state.forgetsAccountState { [weak athleteStatus] in athleteStatus?.forget() }
+        athleteStatus.written = { [weak coachBrief, weak state] at in
+            guard let state else { return }
+            state.repository.trendsChanged(at: at)
+            Task { await coachBrief?.load(userInitiated: true, scoresUpdatedAt: at) }
+            Task { try? await state.refreshDays([], includeToday: true) }
+        }
         // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
         // to see the gate close, and a replay once consent is back can't come first. The brief's cached copy goes in the
-        // same step (one hook, so both: an agreement again the same day can't show the old copy).
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak coachBrief] in
+        // same step (one hook, so both: an agreement again the same day can't show the old copy), and the status's memory.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak coachBrief, weak athleteStatus] in
             recoveryCheckin?.consentClosed()
             coachBrief?.consentWithdrawn()
+            athleteStatus?.forget()
         }
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)

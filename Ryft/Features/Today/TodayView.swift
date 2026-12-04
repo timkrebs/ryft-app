@@ -40,6 +40,8 @@ struct TodayView: View {
     @State private var addingActivity: AddActivityModel?
     /// The coach brief's Why sheet ("How today was decided"), open at a section or the top.
     @State private var whyOpening: CoachWhyOpening?
+    /// The status sheet, from the brief card's status control (one opening each).
+    @State private var statusSheet: AthleteStatusSheetModel?
 
     private enum NutritionOpening: Hashable { case diary, meal }
 
@@ -54,6 +56,7 @@ struct TodayView: View {
     }
 
     private var coachBrief: CoachBriefModel { screens.coachBrief }
+    private var athleteStatus: AthleteStatusStore { screens.athleteStatus }
 
     private var coachBriefLoadKey: CoachBriefLoadKey {
         CoachBriefLoadKey(owner: coachBrief.owner, enabled: coachBrief.enabled, accountDay: coachBrief.accountToday,
@@ -105,6 +108,7 @@ struct TodayView: View {
 
     private func resetLogging() {
         checkinSheet = nil
+        statusSheet = nil
         quickLogSelection = nil
         showsQuickLog = false
         addingActivity = nil
@@ -223,6 +227,11 @@ struct TodayView: View {
                 // Today's data last changed doesn't answer this trigger: it gets a read of its own after it.
                 .task(id: coachBriefLoadKey) { await coachBrief.load(scoresUpdatedAt: model.scoresUpdatedAt) }
                 .coachWhySheet($whyOpening, model: coachBrief)
+                .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
+                // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
+                // local is dropped by it (the brief stays as it was).
+                .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
+                .onChange(of: athleteStatus.canSetStatus) { _, can in if !can { statusSheet = nil } }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }
                 }
@@ -622,15 +631,22 @@ struct TodayView: View {
 
     /// The brief card (`today.recommendation`): the stance and its line open the Why sheet. Today's strain so far drives the
     /// Train needle (none on a dated brief). "Check in" when the brief asks for it and a check-in can be opened. The status
-    /// control waits for the status sheet (steps 3–5): not drawn, so VoiceOver reads five elements.
+    /// control opens the status sheet while a status can be set (the gate on, no `404` verdict): six elements, five without.
     @ViewBuilder
     private func coachBriefCard(_ day: TodayContent) -> some View {
         if !day.hero.isImporting, let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card {
             BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
-                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() })
+                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
+                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("coach.card")
         }
+    }
+
+    /// The status sheet over the card. Its "Review consent" opens the consent screen (offered only when agreeing can help).
+    private func openStatus() {
+        let onboarding = screens.onboarding
+        statusSheet = AthleteStatusSheetModel(store: athleteStatus, locale: locale) { onboarding.show(.consent) }
     }
 
     /// The morning check-in on its wake day, as the check-in card opens it.
@@ -1313,6 +1329,12 @@ private func coachBriefState(_ scenario: MockCoach.Scenario) -> AppState {
 #Preview("Today · coach brief (Mara)") { TodayPreview(state: coachBriefState(.mara)) }
 #Preview("Today · coach brief (Jonas)") { TodayPreview(state: coachBriefState(.jonas)) }
 #Preview("Today · coach brief (Jonas) · AX3") { TodayPreview(state: coachBriefState(.jonas), ax3: true) }
+/// A status is set: stance Paused, no range, "Your status is set. Change it" (the status word never on the card, D12).
+#Preview("Today · coach brief (paused)") { TodayPreview(state: coachBriefState(.paused)) }
+#Preview("Today · coach brief (paused) · AX3") { TodayPreview(state: coachBriefState(.paused), ax3: true) }
+#Preview("Today · coach brief (paused) · German") {
+    TodayPreview(state: coachBriefState(.paused)).environment(\.locale, Locale(identifier: "de_DE"))
+}
 
 /// The matched move over the Today layout at one moment (design.md §P4-7): the header's lock-up hidden, the gauge's slot
 /// empty, the background and tagline fading by elapsed time; τ 1 is the landing (the overlay is gone after it). The
