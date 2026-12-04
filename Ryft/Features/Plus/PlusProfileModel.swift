@@ -9,6 +9,8 @@ import Observation
 final class PlusProfileModel {
     let store: PlusStore
     private let storeKit: StoreKitClient
+    /// The offer's gate (`PlusIntroduction.canPresent`; nil: never offered): "See what Plus adds" shows only when it opens.
+    private let introduction: PlusIntroduction?
     /// The account's cached Plus (`ProfileViewModel.accountPlus`; nil in Demo data) and the clock: what the state reads as
     /// without the store's activity, so a failure doesn't hide a stale Plus.
     private let cachedPlus: @MainActor () -> Plus?
@@ -20,10 +22,11 @@ final class PlusProfileModel {
     /// `plus.enabled` off): asked once, quietly; nil keeps "RYFT Plus".
     private(set) var fetchedName: (id: String, name: String)?
 
-    init(store: PlusStore, storeKit: StoreKitClient, cachedPlus: @escaping @MainActor () -> Plus? = { nil },
-         now: @escaping @MainActor () -> Date = { Date() }) {
+    init(store: PlusStore, storeKit: StoreKitClient, introduction: PlusIntroduction? = nil,
+         cachedPlus: @escaping @MainActor () -> Plus? = { nil }, now: @escaping @MainActor () -> Date = { Date() }) {
         self.store = store
         self.storeKit = storeKit
+        self.introduction = introduction
         self.cachedPlus = cachedPlus
         self.now = now
     }
@@ -53,6 +56,7 @@ final class PlusProfileModel {
     var presentation: PlusProfilePresentation {
         let state = store.state
         return PlusProfilePresentation(.init(state: state, productName: productName, offersPurchase: store.offersPurchase,
+                                             canPresentOffer: introduction?.canPresent ?? false,
                                              underlying: state.isFailed ? underlying : nil, restoring: restoring,
                                              restoreFoundNothing: restoreFoundNothing))
     }

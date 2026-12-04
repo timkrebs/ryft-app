@@ -48,12 +48,13 @@ struct PlusProfilePresentation: Equatable, Sendable {
 
     /// The slot between the identity row and "You": signed in, not Demo data, and either the account has Plus (or a
     /// purchase in flight, or its failure), whatever `plus.enabled` says, so its plan and Manage stay reachable, or it has
-    /// none and there is something to buy (`offersPurchase`, which means `plus.enabled` is on).
-    static func showsSlot(state: PlusState, offersPurchase: Bool, isSignedIn: Bool, isDemo: Bool) -> Bool {
+    /// none and the offer may open (`PlusIntroduction.canPresent`: `plus.enabled`, something to buy, and a paid benefit
+    /// shipped in this build). For a free user the slot is a route to the offer, so it never shows where the offer can't.
+    static func showsSlot(state: PlusState, canPresentOffer: Bool, isSignedIn: Bool, isDemo: Bool) -> Bool {
         guard isSignedIn, !isDemo else { return false }
         switch state {
         case .active, .stale, .activating, .pending, .failed: return true
-        case .none: return offersPurchase
+        case .none: return canPresentOffer
         case .unknown: return false
         }
     }
@@ -100,19 +101,34 @@ struct PlusProfilePresentation: Equatable, Sendable {
 
     /// What the delete confirmation adds about an App Store subscription (B5).
     enum DeletionWarning: Equatable, Sendable {
-        /// Nothing: the alert as it was.
+        /// Nothing: RYFT confirms an App Store Plus that won't renew, so the alert is as it was.
         case none
-        /// The account's subscription renews (`PlusStore.warnsBeforeDeletion`): "Your RYFT Plus subscription … Cancel it in
-        /// the App Store first.", and Manage subscription.
+        /// RYFT confirms an App Store Plus that renews: "Your RYFT Plus subscription … Cancel it in the App Store first.",
+        /// and Manage subscription.
         case renews
-        /// Demo data is on, so the account's Plus isn't known here: the general sentence ("Deleting your account doesn't
-        /// cancel an App Store subscription."), and Manage subscription. Never claims a subscription it can't see.
+        /// RYFT confirms no App Store Plus, yet Apple may bill one it doesn't show (a purchase whose linking failed, one
+        /// made while `plus.enabled` was off, or Demo data hiding the account's Plus): the general sentence ("Deleting your
+        /// account doesn't cancel an App Store subscription."), and Manage subscription. Never claims a subscription.
         case unknown
+
+        /// The alert's Manage subscription button, listed above Delete account.
+        var offersManage: Bool { self != .none }
     }
 
-    static func deletionWarning(warnsBeforeDeletion: Bool, isDemo: Bool) -> DeletionWarning {
-        if warnsBeforeDeletion { return .renews }
-        return isDemo ? .unknown : .none
+    /// From the account's cached server `plus` (nil in Demo data or without one), never from `plus.enabled`: only a
+    /// confirmed App Store Plus (active and current, `.active`) says whether it renews; a stale one that renews keeps the
+    /// renewal sentence (the server's last word). Anything else (no Plus, inactive, a grant, a stale one that won't renew,
+    /// Demo data) gets the general sentence.
+    static func deletionWarning(plus: Plus?, now: Date, isDemo: Bool) -> DeletionWarning {
+        guard !isDemo else { return .unknown }
+        switch PlusState.derive(plus: plus, userKnown: true, activity: .idle, now: now) {
+        case .active(let plus) where plus.source == .appStore:
+            return plus.willRenew ? .renews : .none
+        case .stale(let plus, _) where plus.source == .appStore && plus.willRenew:
+            return .renews
+        default:
+            return .unknown
+        }
     }
 
     // MARK: the page (B2–B4)
@@ -145,7 +161,11 @@ struct PlusProfilePresentation: Equatable, Sendable {
         var state: PlusState
         /// StoreKit's name for `plus.product` (`PlusStore.displayName(forProduct:)`), nil when not loaded.
         var productName: String?
+        /// `PlusStore.offersPurchase` (`plus.enabled` on, something to buy): Restore purchases shows only then. Off, the
+        /// page is the server's status and Manage alone.
         var offersPurchase = false
+        /// `PlusIntroduction.canPresent`: "See what Plus adds" shows only when the offer may open.
+        var canPresentOffer = false
         /// The account's cached Plus as it reads without the store's activity (`PlusState.derive` with `.idle`): a failure
         /// (a failed Restore) takes the state's place, but a stale Plus under it still shows its plan and date.
         var underlying: PlusState?
@@ -167,6 +187,8 @@ struct PlusProfilePresentation: Equatable, Sendable {
         var plan = PlusPlanSummary.notActive
         var footers: [Footer] = []
         var actions: [Action] = []
+        // Restore touches StoreKit: only while `plus.enabled` offers a purchase.
+        let restore: [Action] = inputs.offersPurchase ? [.restore] : []
         switch inputs.state {
         case .active(let plus) where plus.source == .grant:
             plan = PlusPlanSummary(plus: plus, productName: nil)
@@ -177,14 +199,14 @@ struct PlusProfilePresentation: Equatable, Sendable {
             plan = PlusPlanSummary(plus: plus, productName: inputs.productName, showsTerm: !grace)
             if !grace, case .ends? = plan.term { footers.append(.endsWithoutRenewal) }
             if plan.isTestPurchase { footers.append(.testPurchase) }
-            actions = (plus.source == .appStore ? [.manage] : []) + [.restore]
+            actions = (plus.source == .appStore ? [.manage] : []) + restore
         case .stale(let plus, let asOf):
-            (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName)
+            (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName, restore: restore)
         case .activating:
             notices = [.activating]
         case .pending:
             notices = [.pending]
-            actions = [.restore]
+            actions = restore
         case .failed(let failure):
             let notice = Notice.failure(PlusIntroductionPresentation.notice(failure, isTestPurchase: false))
             let reports: [Action] = switch failure {
@@ -193,15 +215,16 @@ struct PlusProfilePresentation: Equatable, Sendable {
             }
             if case .stale(let plus, let asOf)? = inputs.underlying {
                 // A failed Restore over a stale Plus: the failure, then the plan RYFT last confirmed with its date.
-                (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName)
+                (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName,
+                                                               restore: restore)
                 notices.insert(notice, at: 0)
                 actions += reports
             } else {
                 notices = [notice]
-                actions = [.restore] + reports
+                actions = restore + reports
             }
         case .none, .unknown:
-            actions = (inputs.offersPurchase ? [.seeWhatPlusAdds] : []) + [.restore]
+            actions = (inputs.canPresentOffer ? [.seeWhatPlusAdds] : []) + restore
         }
         self.notices = notices
         self.plan = plan
@@ -212,11 +235,11 @@ struct PlusProfilePresentation: Equatable, Sendable {
     }
 
     /// A stale Plus: the notice with its date and Check again; the plan without a date (it would read as current); Manage
-    /// for an App Store one and Restore unless it was granted.
-    private static func stale(_ plus: Plus, asOf: Date, productName: String?)
+    /// for an App Store one and Restore (when offered) unless it was granted.
+    private static func stale(_ plus: Plus, asOf: Date, productName: String?, restore: [Action])
         -> (notices: [Notice], plan: PlusPlanSummary, footers: [Footer], actions: [Action]) {
         let plan = PlusPlanSummary(plus: plus, productName: productName, showsTerm: false)
-        let actions: [Action] = plus.source == .grant ? [] : (plus.source == .appStore ? [.manage] : []) + [.restore]
+        let actions: [Action] = plus.source == .grant ? [] : (plus.source == .appStore ? [.manage] : []) + restore
         return ([.stale(asOf: asOf)], plan, plan.isTestPurchase ? [.testPurchase] : [], actions)
     }
 }

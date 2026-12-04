@@ -113,9 +113,9 @@ struct ProfileView: View {
         .alert("Delete your RYFT account?",
                isPresented: Binding(get: { prompts.deleteConfirmation != nil }, set: { if !$0 { prompts.deleteConfirmation = nil } }),
                presenting: prompts.deleteConfirmation) { confirmation in
-            // An App Store subscription that renews (ui-spec B5), or Demo data, where the account's Plus isn't known:
+            // An App Store subscription that renews (ui-spec B5), or none RYFT can confirm (Apple may still bill one):
             // Apple's settings first; the delete stays a second step.
-            if deletionWarning != .none {
+            if deletionWarning.offersManage {
                 Button {
                     prompts.showsManageSubscriptions = true
                 } label: {
@@ -168,16 +168,16 @@ struct ProfileView: View {
         }
     }
 
-    /// What the delete alert says about RYFT Plus.
+    /// What the delete alert says about RYFT Plus: from the account's cached server `plus`, whatever `plus.enabled` says.
     private var deletionWarning: PlusProfilePresentation.DeletionWarning {
-        PlusProfilePresentation.deletionWarning(warnsBeforeDeletion: screens.plus.warnsBeforeDeletion, isDemo: model.demoMode)
+        PlusProfilePresentation.deletionWarning(plus: model.accountPlus, now: env.clock.now(), isDemo: model.demoMode)
     }
 
     // MARK: - the page
 
     private var page: some View {
         let facts = ProfileRowFacts(model, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
-                                    plus: screens.plus)
+                                    plus: screens.plusIntroduction)
         return VStack(alignment: .leading, spacing: 0) {
             if let onDone {
                 ScreenHeader(title: Text(AppTab.profile.title)) {
@@ -272,6 +272,7 @@ struct ProfileView: View {
         case .nutritionPrivacy: NutritionPrivacyEntryView()
         case .plus:
             PlusProfilePage(model: PlusProfileModel(store: screens.plus, storeKit: env.storeKit,
+                                                    introduction: screens.plusIntroduction,
                                                     cachedPlus: { [profile = model] in profile.accountPlus },
                                                     now: { [clock = env.clock] in clock.now() }))
         #if DEBUG
@@ -296,13 +297,14 @@ struct FooterStack<Content: View>: View {
 }
 
 extension ProfileRowFacts {
-    /// The model's account, flags and switches, and the two shared stores' availability.
+    /// The model's account, flags and switches, and the two shared stores' availability. `plus`: the Plus introduction's
+    /// entrance, whose store says the account's Plus and whose `canPresent` whether a free user's slot may lead to the offer.
     @MainActor
     init(_ model: ProfileViewModel, journalLive: Bool, bedtimeEnabled: Bool, showsAnalytics: Bool = false,
-         plus: PlusStore? = nil) {
+         plus: PlusIntroduction? = nil) {
         let showsPlus = plus.map {
-            PlusProfilePresentation.showsSlot(state: $0.state, offersPurchase: $0.offersPurchase, isSignedIn: model.isSignedIn,
-                                              isDemo: model.demoMode)
+            PlusProfilePresentation.showsSlot(state: $0.store.state, canPresentOffer: $0.canPresent,
+                                              isSignedIn: model.isSignedIn, isDemo: model.demoMode)
         } ?? false
         // Profile's own Health rows show only without tracker setup, so `canAskForHealth` is the model's.
         self.init(isSignedIn: model.isSignedIn, showsPlus: showsPlus, devicesEnabled: model.devices.isEnabled,
@@ -355,10 +357,12 @@ enum ProfilePreview {
         case consentCheckFailed
     }
 
-    /// RYFT Plus on Profile (ui-spec B): `plus.enabled` on and the account's cached Plus (nil: a free user).
+    /// RYFT Plus on Profile (ui-spec B): `plus.enabled` on and the account's cached Plus (nil: a free user), with the
+    /// designed shipped set (`MockPlus.shipped`) so the offer may open; `PlusIntroFeature.shippedInThisBuild` for this build's.
     struct PlusCase {
         var plus: Plus?
         var flagOn = true
+        var shipped = MockPlus.shipped
     }
 
     static func page(_ kind: Case, route: ProfileRoute? = nil, devicesEnabled: Bool = true, ax3: Bool = false,
@@ -401,7 +405,8 @@ enum ProfilePreview {
         let sync = SyncService(env: env)
         let screens = ScreenModels(state: state, sync: sync,
                                    coordinator: SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: env.clock),
-                                   store: TrainPreview.store, library: TrainPreview.library)
+                                   store: TrainPreview.store, library: TrainPreview.library,
+                                   plusShipped: plus?.shipped ?? PlusIntroFeature.shippedInThisBuild)
         return ProfileView(initialRoute: route, confirmsDeletion: confirmsDeletion)
             // The confirmation's Withdraw consent, tapped; or Check with RYFT.
             .task {
@@ -512,5 +517,17 @@ enum ProfilePreview {
 }
 #Preview("Delete alert · without it") {
     ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.ending), confirmsDeletion: true)
+}
+// No App Store Plus RYFT can confirm, `plus.enabled` off: the general sentence and Manage (Apple's subscriptions page).
+#Preview("Delete alert · general warning (flag off, no Plus)") {
+    ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: nil, flagOn: false), confirmsDeletion: true)
+}
+// `plus.enabled` off over a cached subscriber: the status and Manage, no Restore, no offer.
+#Preview("Plus page · flag off, active") {
+    ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: MockPlus.active, flagOn: false))
+}
+// This build's shipped set (none): a free user has no slot, as nothing may be offered.
+#Preview("Profile · Plus slot · free, nothing shipped") {
+    ProfilePreview.page(.signedIn, plus: .init(plus: nil, shipped: PlusIntroFeature.shippedInThisBuild))
 }
 #endif

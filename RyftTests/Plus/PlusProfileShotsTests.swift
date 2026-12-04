@@ -13,7 +13,7 @@ import UIKit
 struct PlusProfileShotsTests {
     nonisolated static let screens = MockPlus.profileStates.map { "page-\($0.name)" }
         + MockPlus.slotStates.map { "profile-\($0.name)" }
-        + ["profile-flag-off", "slots", "account", "your-data", "delete-alert", "delete-alert-demo"]
+        + ["profile-flag-off", "slots", "account", "your-data", "delete-alert", "delete-alert-demo", "delete-alert-general"]
 
     private static func view(_ name: String) -> AnyView {
         if name.hasPrefix("page-") {
@@ -37,6 +37,10 @@ struct PlusProfileShotsTests {
         case "delete-alert-demo":
             // Demo data over the signed-in account: its Plus isn't known here, so the general sentence and Manage.
             return AnyView(ProfilePreview.page(.signedInDemo, route: .account, confirmsDeletion: true))
+        case "delete-alert-general":
+            // No App Store Plus RYFT can confirm, `plus.enabled` off: the general sentence and Manage (Apple's page).
+            return AnyView(ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: nil, flagOn: false),
+                                               confirmsDeletion: true))
         default:
             return AnyView(ProfilePlusSlotBoard())
         }

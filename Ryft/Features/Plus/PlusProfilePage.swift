@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Profile → RYFT Plus (ui-spec B2–B4), with its model: Restore and Check again go through the store, Manage subscription is
-/// Apple's sheet (`ProfilePrompts.showsManageSubscriptions`, presented over Profile's stack), and "See what Plus adds" opens
-/// the introduction.
+/// Apple's (`ProfilePrompts.showsManageSubscriptions`, presented over Profile's stack: `PlusManageSubscriptions`), and "See
+/// what Plus adds" opens the introduction.
 struct PlusProfilePage: View {
     @State private var model: PlusProfileModel
     @State private var showsIntroduction = false
@@ -150,19 +150,45 @@ extension View {
     }
 }
 
-/// Both of Apple's presenters always in place (one view, one identity, whatever the config says); the request goes to the
-/// group's when the config names one, else to the list of every subscription.
+/// Where Manage subscription goes (B2, B5): StoreKit's sheet while `plus.enabled` is on; with it off nothing touches
+/// StoreKit, so Apple's subscriptions page in the App Store instead. The delete alert offers Manage whatever the flag says.
+enum PlusManageSubscriptions: Equatable, Sendable {
+    case sheet, appleSubscriptionsPage
+
+    static let appleSubscriptionsURL = URL(string: "https://apps.apple.com/account/subscriptions")
+
+    @MainActor
+    static func route(flags: FeatureFlagProvider) -> Self {
+        flags.isOn(.plusEnabled) && flags.newest(.plusEnabled) ? .sheet : .appleSubscriptionsPage
+    }
+}
+
+/// With `plus.enabled` on, both of Apple's presenters in place (one view, one identity, whatever the config says); the
+/// request goes to the group's when the config names one, else to the list of every subscription. With it off, no StoreKit
+/// presenter at all: the request opens Apple's subscriptions page and is answered at once.
 private struct PlusManageSubscriptionsAnchor: View {
     @Binding var isPresented: Bool
     @Environment(\.appEnvironment) private var env
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let group = env.flags.plusConfig?.subscriptionGroupId
-        ZStack {
-            Color.clear.manageSubscriptionsSheet(isPresented: route(group != nil), subscriptionGroupID: group ?? "")
-            Color.clear.manageSubscriptionsSheet(isPresented: route(group == nil))
+        Group {
+            if PlusManageSubscriptions.route(flags: env.flags) == .sheet {
+                ZStack {
+                    Color.clear.manageSubscriptionsSheet(isPresented: route(group != nil), subscriptionGroupID: group ?? "")
+                    Color.clear.manageSubscriptionsSheet(isPresented: route(group == nil))
+                }
+            } else {
+                Color.clear
+            }
         }
         .accessibilityHidden(true)
+        .onChange(of: isPresented, initial: true) { _, wants in
+            guard wants, PlusManageSubscriptions.route(flags: env.flags) == .appleSubscriptionsPage else { return }
+            isPresented = false
+            if let url = PlusManageSubscriptions.appleSubscriptionsURL { openURL(url) }
+        }
     }
 
     /// `isPresented`, for the presenter that serves the current config.
@@ -204,6 +230,7 @@ enum PlusProfilePreview {
 #Preview("Plus page · restore found nothing") { PlusProfilePreview.page("restore-nothing") }
 #Preview("Plus page · restore failed") { PlusProfilePreview.page("restore-failed") }
 #Preview("Plus page · restore failed over a stale Plus") { PlusProfilePreview.page("restore-failed-stale") }
+#Preview("Plus page · flag off, renews") { PlusProfilePreview.page("flag-off-renews") }
 
 #Preview("Plus page · renews · AX3") { PlusProfilePreview.page("renews", typeSize: .accessibility3) }
 #Preview("Plus page · stale · AX3") { PlusProfilePreview.page("stale", typeSize: .accessibility3) }
