@@ -1,14 +1,16 @@
 #!/bin/sh
 # Release is `social` (RFT-195: Continue with Apple and Continue with Google only), whatever local
 # Config/Release.xcconfig a Mac has. The value comes from the committed Config/Production.xcconfig, keyed on the
-# configuration, and Ryft/App/ReleaseAuthEntryGuard.swift stops any non-Debug build that resolves to something else.
+# configuration, and Ryft/App/ReleaseAuthEntryGuard.swift stops any non-Debug build, and any archive in any
+# configuration (Organizer, a direct `xcodebuild archive`), that resolves to something else.
 #
 #   sh scripts/check-release-auth-entry.sh                    # make check-auth-entry (part of make lint)
 #   sh scripts/check-release-auth-entry.sh --archive <path>   # after `xcodebuild archive`, before export or upload
 #
-# The first form swaps Config/Release.xcconfig for a stale copy (as copied before RFT-195, and one that says `legacy`),
-# reads the resolved build settings, and puts the original back on exit. The second reads the archived app's
-# Info.plist: anything but `social` fails, so that archive can't be exported or uploaded.
+# The first form copies the project file and Config/ into a fresh temporary directory, puts stale and wrong
+# Release.xcconfig fixtures there, and reads the copy's resolved build settings: the developer's own Config/ is never
+# written, so parallel runs can't trade fixtures, and the run checks that it is byte-for-byte the same at the end. The
+# second reads the archived app's Info.plist: anything but `social` fails, so that archive can't be exported or uploaded.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -23,24 +25,26 @@ if [ "${1:-}" = "--archive" ]; then
     exit 0
 fi
 
-local_config=Config/Release.xcconfig
-work=build/auth-entry-check
-mkdir -p "$work"
-had_local=0
-if [ -f "$local_config" ]; then
-    cp "$local_config" "$work/Release.xcconfig.saved"
-    had_local=1
-fi
-restore() {
-    if [ "$had_local" = 1 ]; then cp "$work/Release.xcconfig.saved" "$local_config"; else rm -f "$local_config"; fi
-}
-trap restore EXIT
-trap 'exit 1' INT TERM
+# The developer's Config/ as it is now; compared at the end.
+config_sum() { find Config -type f -name '*.xcconfig*' -exec cksum {} + | sort; }
+before=$(config_sum)
 
-# One resolved build setting of the app target.
+work=$(mktemp -d "${TMPDIR:-/tmp}/ryft-auth-entry.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+trap 'exit 1' INT TERM
+cp -R Ryft.xcodeproj Config "$work/"
+fixture="$work/Config/Release.xcconfig"
+# Debug as committed (a candidate's own local value wouldn't change what an archive must say).
+printf '#include "Production.xcconfig"\n' > "$work/Config/Debug.xcconfig"
+
+# One resolved build setting of the copy's app target, for a build or (with a third argument) an archive.
 setting() {
-    xcodebuild -project Ryft.xcodeproj -target Ryft -configuration "$1" -showBuildSettings 2>/dev/null \
-        | awk -v key="$2" '$1 == key && $2 == "=" { sub(/^[^=]*= ?/, ""); print; exit }'
+    if [ -n "${3:-}" ]; then
+        xcodebuild -project "$work/Ryft.xcodeproj" -scheme Ryft -configuration "$1" -destination 'generic/platform=iOS' \
+            archive -showBuildSettings 2>/dev/null
+    else
+        xcodebuild -project "$work/Ryft.xcodeproj" -target Ryft -configuration "$1" -showBuildSettings 2>/dev/null
+    fi | awk -v key="$2" '$1 == key && $2 == "=" { sub(/^[^=]*= ?/, ""); print; exit }'
 }
 
 failures=0
@@ -57,26 +61,57 @@ has_condition() {
     case " $1 " in *" $2 "*) echo yes ;; *) echo no ;; esac
 }
 
+# The guard compiles (yes) or stops the build (no) under these -D flags.
+guard=Ryft/App/ReleaseAuthEntryGuard.swift
+typechecks() { if xcrun swiftc -typecheck "$@" "$guard" > /dev/null 2>&1; then echo yes; else echo no; fi; }
+# The guard under the Swift flags an archive of the copy resolves to: the conditions and OTHER_SWIFT_FLAGS' -D's.
+archive_typechecks() {
+    conditions=$(setting "$1" SWIFT_ACTIVE_COMPILATION_CONDITIONS archive)
+    other=$(setting "$1" OTHER_SWIFT_FLAGS archive)
+    flags=""
+    for c in $conditions; do flags="$flags -D $c"; done
+    for f in $other; do case "$f" in -D*) flags="$flags $f" ;; esac; done
+    # shellcheck disable=SC2086 # one word per flag
+    typechecks $flags
+}
+
 # 1. A Release.xcconfig copied before RFT-195: just the include.
-printf '#include "Production.xcconfig"\n' > "$local_config"
+printf '#include "Production.xcconfig"\n' > "$fixture"
 expect "stale Release.xcconfig: RYFT_AUTH_ENTRY" "$(setting Release RYFT_AUTH_ENTRY)" social
 expect "stale Release.xcconfig: the guard's condition" \
     "$(has_condition "$(setting Release SWIFT_ACTIVE_COMPILATION_CONDITIONS)" RYFT_AUTH_ENTRY_social)" yes
+expect "stale Release.xcconfig: a Release archive compiles" "$(archive_typechecks Release)" yes
 # The committed Debug default; a local Debug.xcconfig may set a candidate's own value (docs/AUTH_ROLLOUT.md).
 expect "Debug defaults to legacy" "$(setting Debug RYFT_AUTH_ENTRY_Debug)" legacy
+# 2. A direct Debug archive (Codex r2): the app target's archive build stops.
+expect "a Debug archive stops" "$(archive_typechecks Debug)" no
 
-# 2. A Release.xcconfig that says something else: the guard's condition is missing, so the build fails.
-printf '#include "Production.xcconfig"\nRYFT_AUTH_ENTRY = legacy\n' > "$local_config"
+# 3. A Release.xcconfig that says something else: the guard's condition is missing, so the build fails.
+printf '#include "Production.xcconfig"\nRYFT_AUTH_ENTRY = legacy\n' > "$fixture"
 expect "Release.xcconfig saying legacy: the guard's condition" \
     "$(has_condition "$(setting Release SWIFT_ACTIVE_COMPILATION_CONDITIONS)" RYFT_AUTH_ENTRY_social)" no
+# 4. The same that also adds DEBUG (Codex r2): its archive still stops.
+# shellcheck disable=SC2016 # $(inherited) is the xcconfig's, written as is
+printf '#include "Production.xcconfig"\nRYFT_AUTH_ENTRY = legacy\nSWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) DEBUG\n' \
+    > "$fixture"
+expect "Release.xcconfig saying legacy and DEBUG: a Release archive stops" "$(archive_typechecks Release)" no
 
-# 3. The guard compiles only for Debug or social.
-guard=Ryft/App/ReleaseAuthEntryGuard.swift
-typechecks() { if xcrun swiftc -typecheck "$@" "$guard" > /dev/null 2>&1; then echo yes; else echo no; fi; }
+# 5. The guard itself: builds compile only for Debug or social, archives only for social (ACTION install, or archive
+# as -showBuildSettings reports it).
 expect "guard, Release without social" "$(typechecks)" no
 expect "guard, Release with legacy" "$(typechecks -D RYFT_AUTH_ENTRY_legacy)" no
-expect "guard, Release with social" "$(typechecks -D RYFT_AUTH_ENTRY_social)" yes
-expect "guard, Debug" "$(typechecks -D DEBUG)" yes
+expect "guard, Release with social" "$(typechecks -D RYFT_AUTH_ENTRY_social -D RYFT_ENTRY_social)" yes
+expect "guard, Debug build" "$(typechecks -D DEBUG -D RYFT_ENTRY_legacy -D RYFT_ACTION_build)" yes
+for action in install archive; do
+    expect "guard, Debug $action, legacy" "$(typechecks -D DEBUG -D RYFT_ENTRY_legacy -D RYFT_ACTION_$action)" no
+    expect "guard, Release $action, legacy with DEBUG" \
+        "$(typechecks -D DEBUG -D RYFT_AUTH_ENTRY_legacy -D RYFT_ENTRY_legacy -D RYFT_ACTION_$action)" no
+    expect "guard, Release $action, social" \
+        "$(typechecks -D RYFT_AUTH_ENTRY_social -D RYFT_ENTRY_social -D RYFT_ACTION_$action)" yes
+done
+
+# 6. The developer's Config/ is as it was.
+expect "Config/ untouched" "$([ "$(config_sum)" = "$before" ] && echo yes || echo no)" yes
 
 if [ "$failures" -gt 0 ]; then
     echo "$failures check(s) failed: Release must resolve to social (docs/AUTH_ROLLOUT.md)." >&2

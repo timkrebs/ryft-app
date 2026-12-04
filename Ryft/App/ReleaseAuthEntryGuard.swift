@@ -6,3 +6,10 @@
 #if !DEBUG && !RYFT_AUTH_ENTRY_social
 #error("Release must build with RYFT_AUTH_ENTRY = social (Config/Production.xcconfig, docs/AUTH_ROLLOUT.md).")
 #endif
+
+// Any archive, from Organizer or a direct `xcodebuild archive`, in any configuration and with DEBUG or without: the app
+// target's archive build (ACTION install; archive in -showBuildSettings) stops unless the entry is `social`. Both come
+// from OTHER_SWIFT_FLAGS (Config/Production.xcconfig), which Debug's project-level conditions don't replace.
+#if (RYFT_ACTION_install || RYFT_ACTION_archive) && !RYFT_ENTRY_social
+#error("An archive must build with RYFT_AUTH_ENTRY = social, in every configuration (docs/AUTH_ROLLOUT.md).")
+#endif

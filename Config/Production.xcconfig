@@ -25,6 +25,11 @@ RYFT_AUTH_ENTRY_Debug = legacy
 RYFT_AUTH_ENTRY_Release = social
 RYFT_AUTH_ENTRY = $(RYFT_AUTH_ENTRY_$(CONFIGURATION))
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) RYFT_AUTH_ENTRY_$(RYFT_AUTH_ENTRY)
+// Every archive (Organizer, `xcodebuild archive`, make archive, CI) must be `social`, in any configuration and whatever
+// a local config adds (DEBUG included): the same guard fails the app target's archive build otherwise. The entry and the
+// build action ride on OTHER_SWIFT_FLAGS, which nothing else sets; Debug's project-level conditions (`DEBUG`) replace the
+// line above. An archive builds with ACTION = install (`-showBuildSettings` reports archive), so the guard takes both.
+OTHER_SWIFT_FLAGS = $(inherited) -DRYFT_ENTRY_$(RYFT_AUTH_ENTRY) -DRYFT_ACTION_$(ACTION)
 
 // Info.plist is preprocessed so App Transport Security stays HTTPS-only unless a
 // configuration opts in (Debug.xcconfig: RYFT_LOCAL_NETWORKING for a LAN compose stack).

@@ -526,9 +526,44 @@ final class OnboardingCoordinator {
         defaults.set(true, forKey: key("hintSeen"))
     }
 
-    /// Signs out, so the person can sign in the way they did before.
+    /// "Use the other account": signs out, so the person can sign in the way they did before (after the warning, when
+    /// this account couldn't sign in again).
     func useOtherAccount() async {
-        keepThisAccount()
+        await requestAccountSwitch(.hint)
+    }
+
+    // MARK: another account (RFT-195)
+
+    /// Onboarding's own sign-outs: the invite gate's "Use another account" and the account hint's "Use the other account".
+    enum AccountSwitch: Hashable { case invite, hint }
+
+    /// The sign-out waits for an answer: this account has no sign-in this build offers (`AuthService.signInMethodMissing`).
+    /// The view it came from shows the warning (add Apple or Google, or use another account anyway); nil once answered.
+    var switchWarning: AccountSwitch?
+    /// From the tap until the account's sign-in methods are known: that button is busy.
+    private(set) var checkingSwitch: AccountSwitch?
+
+    /// Onboarding's sign-out tap. In a build without email sign-in, an account that couldn't sign in again gets the warning
+    /// first and keeps its session; every other account signs out at once, as before. Profile's Log out asks the same.
+    func requestAccountSwitch(_ origin: AccountSwitch) async {
+        guard checkingSwitch == nil else { return }
+        checkingSwitch = origin
+        let needsMethod = await env.auth.signOutNeedsSignInMethod()
+        checkingSwitch = nil
+        // The session ended meanwhile (an expiry, another sign-out): nothing to sign out of.
+        guard env.auth.isSignedIn else { return }
+        if needsMethod {
+            switchWarning = origin
+        } else {
+            await confirmAccountSwitch(origin)
+        }
+    }
+
+    /// Signs out: at once, or after the warning's "Use another account anyway". The hint is answered then, not before, so
+    /// a cancelled warning leaves it up.
+    func confirmAccountSwitch(_ origin: AccountSwitch) async {
+        switchWarning = nil
+        if origin == .hint { keepThisAccount() }
         await env.auth.signOut()
     }
 

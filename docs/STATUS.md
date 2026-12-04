@@ -14,6 +14,16 @@
   - A held legacy recovery marker is spent without the password form.
   - Google's identity-conflict redirect shows the conflict message, with no exchange.
   - The support recovery path for signed-out email accounts is in `docs/AUTH_ROLLOUT.md` (unverified).
+- Codex r2 fixes:
+  - Onboarding's "Use another account" (invite gate) and the account hint's "Use the other account" go through the
+    same check as Log out: an email-only session in `social` gets a warning (add Apple or Google, or sign out anyway)
+    and keeps its session until then. The `social` hint never says to log in with email. Tests in
+    `LogOutSignInMethodTests` (model, hosted invite gate, hint text).
+  - Every archive must be `social`, in any configuration and with `DEBUG` added: the compile guard reads the entry and
+    the build action from `OTHER_SWIFT_FLAGS`. A real Debug `xcodebuild archive` fails in the `Ryft` target now. An
+    optional Run Script phase for the owner is in `docs/AUTH_ROLLOUT.md`.
+  - `check-release-auth-entry.sh` works in a temporary copy of the project and `Config/`, and checks that the
+    developer's `Config/` is unchanged.
 - Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
 - Open (owner): the reviewer's way in. Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is
   drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. Hosted checks: `docs/AUTH_ROLLOUT.md`.

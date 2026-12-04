@@ -10,10 +10,26 @@ configuration (`RYFT_AUTH_ENTRY_Release = social`, `RYFT_AUTH_ENTRY_Debug = lega
 `Config/Release.xcconfig` copied before RFT-195 archives `social` too. Three checks back it:
 
 - `Ryft/App/ReleaseAuthEntryGuard.swift` fails to compile any non-Debug build that doesn't resolve to `social`, for
-  example a local xcconfig that sets `legacy`. Xcode Organizer archives are covered too.
+  example a local xcconfig that sets `legacy`. It also fails **every archive** that isn't `social`, in any
+  configuration and even with `DEBUG` added: `OTHER_SWIFT_FLAGS` (set only in `Production.xcconfig`) passes the entry
+  and the build action to it, so Organizer and a direct `xcodebuild archive` stop in the app target's compile. A real
+  Debug archive was checked to fail there (PR #187, Codex r2). No project-file change: Xcode owns the pbxproj.
 - `make archive` and CI's TestFlight job read the archived `Info.plist` and stop before export or upload unless
   `RyftAuthEntry` is `social` (`scripts/check-release-auth-entry.sh --archive`).
-- `make lint` (`make check-auth-entry`) swaps in a stale `Release.xcconfig` and checks what Release resolves to.
+- `make lint` (`make check-auth-entry`) resolves stale and wrong `Release.xcconfig` fixtures, and the archive flags, in
+  a temporary copy of the project and `Config/`; the developer's own `Config/` is never written and is checked unchanged.
+
+Only a local xcconfig that replaces `OTHER_SWIFT_FLAGS` without `$(inherited)` could get past the compile guard; the
+plist check after `make archive` and in CI still stops that archive. If the owner wants the plist checked in Organizer
+too, add a Run Script phase to the `Ryft` target in Xcode (last, "Based on dependency analysis" off, input file
+`$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)`):
+
+```sh
+if [ "$ACTION" = install ]; then
+  v=$(/usr/libexec/PlistBuddy -c 'Print :RyftAuthEntry' "$TARGET_BUILD_DIR/$INFOPLIST_PATH")
+  [ "$v" = social ] || { echo "error: archive RyftAuthEntry is '$v', must be social (docs/AUTH_ROLLOUT.md)"; exit 1; }
+fi
+```
 
 A `transition` or `legacy` candidate is a Debug build now: set `RYFT_AUTH_ENTRY` in `Config/Debug.xcconfig`.
 
@@ -29,7 +45,11 @@ and the reviewer's way in is an open owner question (`docs/TESTFLIGHT.md` → Re
 **An email account that is still signed in** keeps its session through the update (Keychain). In the `social` build,
 Log out on such an account (no Apple or Google identity) first opens **Sign-in methods**. That page explains why and
 gives two equal choices: add Apple or Google now, or log out anyway after a plain warning that the account can't be
-reopened from the app. Deleting the app has no such stop, so tell email testers to add a provider first.
+reopened from the app. Onboarding's own sign-outs ask the same (`AuthService.signOutNeedsSignInMethod`): the invite
+gate's "Use another account" and the account hint's "Use the other account" show a warning first (Add Apple or Google,
+Use another account anyway, Cancel), and the session stays until the person chooses. In `social` the hint for an
+email account never says to log in with email. Deleting the app has no such stop, so tell email testers to add a
+provider first.
 
 **An email account that is already signed out** has no way in from a `social` build. Support recovers it by hand.
 There is no app or server route for this, and nothing is merged or deleted:

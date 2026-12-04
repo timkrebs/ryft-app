@@ -29,13 +29,16 @@ enum SignInMethodsID {
 /// `beforeLogOut` (RFT-195): pushed by Profile's Log out when the account has no sign-in this build offers. While that holds
 /// (`ProfileViewModel.signInMethodMissing`), the page opens with why, then offers the two ways on, alike in weight: add
 /// Apple or Google, or Log out anyway (the usual confirmation). Once one is linked the warning goes and a plain Log out stays.
+///
+/// `isSheet`: onboarding's warning before another account opens the page as a sheet's root, closed with Done (RFT-195).
 struct SignInMethodsView: View {
     var beforeLogOut = false
+    var isSheet = false
 
     @Environment(AuthService.self) private var auth
 
     var body: some View {
-        SubpageScaffold(Text("Sign-in methods")) {
+        SubpageScaffold(Text("Sign-in methods"), navigation: isSheet ? .close(label: Text("Done")) : .back(), isSheet: isSheet) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 if beforeLogOut { LogOutWarning() }
                 // Before log out an email-only account has no method this build lists: no empty card.

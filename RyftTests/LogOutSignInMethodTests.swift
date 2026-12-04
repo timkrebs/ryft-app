@@ -217,6 +217,73 @@ struct LogOutSignInMethodTests {
         }
     }
 
+    // MARK: onboarding's account switch (PR #187 Codex r2, finding 1)
+
+    @Test("Social build, email-only, the invite gate: Use another account warns and keeps the session until confirmed")
+    func inviteGateWarnsFirst() async throws {
+        let g = try await Self.graph(.social)
+        defer { g.tearDown() }
+        let onboarding = g.screens.onboarding
+        await onboarding.requestAccountSwitch(.invite)
+        #expect(onboarding.switchWarning == .invite && onboarding.checkingSwitch == nil)
+        #expect(sessionSurvives(g), "nothing signs out before the answer")
+        await onboarding.confirmAccountSwitch(.invite)
+        #expect(!g.auth.isSignedIn && onboarding.switchWarning == nil)
+    }
+
+    @Test("Social build, email-only, the account hint: Use the other account warns, the hint stays until confirmed")
+    func accountHintWarnsFirst() async throws {
+        let g = try await Self.graph(.social)
+        defer { g.tearDown() }
+        let onboarding = g.screens.onboarding
+        await onboarding.useOtherAccount()
+        #expect(onboarding.switchWarning == .hint && sessionSurvives(g))
+        // Cancel: the alert's binding clears the warning; still signed in.
+        onboarding.switchWarning = nil
+        #expect(sessionSurvives(g))
+        await onboarding.useOtherAccount()
+        #expect(onboarding.switchWarning == .hint && sessionSurvives(g))
+        await onboarding.confirmAccountSwitch(.hint)
+        #expect(!g.auth.isSignedIn)
+    }
+
+    @Test("Social build with Google linked, and legacy builds: onboarding's switch signs out at once",
+          arguments: [(AuthEntry.social, true), (.legacy, false), (.transition, false)])
+    func switchWithoutWarning(_ entry: AuthEntry, googleLinked: Bool) async throws {
+        let g = try await Self.graph(entry)
+        defer { g.tearDown() }
+        if googleLinked { g.client.methods.append(SignInMethod(provider: "google", email: "alex@gmail.example", addedAt: nil)) }
+        let onboarding = g.screens.onboarding
+        await onboarding.requestAccountSwitch(.invite)
+        #expect(onboarding.switchWarning == nil && !g.auth.isSignedIn)
+    }
+
+    @Test("The invite gate, hosted: tapping Use another account shows the warning and the session survives",
+          .timeLimit(.minutes(1)))
+    func inviteGateHosted() async throws {
+        let g = try await Self.graph(.social)
+        defer { g.tearDown() }
+        let onboarding = g.screens.onboarding
+        onboarding.inviteCode = "RYFT-7K3M-QX9P"
+        try await HostedWindow.run(width: 390, height: 1400, InviteCodeView(model: onboarding).previewEnvironment(g.state)) { w in
+            try await w.wait("Use another account", timeout: .seconds(15)) {
+                node(w, id: AccountSwitchID.inviteUseAnother) != nil
+            }
+            #expect(node(w, id: AccountSwitchID.inviteUseAnother)?.activate() == true)
+            try await w.wait("the warning", timeout: .seconds(15)) { w.presentedView != nil }
+            #expect(onboarding.switchWarning == .invite)
+            #expect(sessionSurvives(g))
+        }
+    }
+
+    @Test("The account hint never says to log in with email in a build without it")
+    func hintTextFollowsTheBuild() {
+        let hint = AccountHint(kind: "other_account_on_device", otherProvider: "email", otherLastSync: .now)
+        let social = AccountHintSheet.text(for: hint, emailSignIn: false)
+        #expect(!social.contains("log in with email") && social.contains("Apple or Google"))
+        #expect(AccountHintSheet.text(for: hint, emailSignIn: true).contains("log in with email"))
+    }
+
     /// The page as 3x PNGs, default and AX3, when `PROFILE_SHOTS_DIR` is set (`TEST_RUNNER_PROFILE_SHOTS_DIR=<dir>`); for
     /// comparing with the brand board, not a golden-file test.
     @Test func writeShots() async throws {
