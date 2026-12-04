@@ -368,8 +368,9 @@ struct ProfileIdentityRow: View {
 /// The same status line without the identity, on Devices & sync. Its tap is the identity row's (`tapStatus`): Sync
 /// details, or sign in, try again, the gate's step; nothing when the line has no tap.
 struct ProfileSyncStatusTile: View {
+    /// Pushes Sync details on Profile's path (`ProfileRoute.syncDetails`).
+    let openSyncDetails: () -> Void
     @Environment(ScreenModels.self) private var screens
-    @State private var showsSyncDetails = false
 
     var body: some View {
         let model = screens.profile
@@ -377,7 +378,7 @@ struct ProfileSyncStatusTile: View {
         GroupedCard {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Button {
-                    if model.tapStatus(status.tap) { showsSyncDetails = true }
+                    if model.tapStatus(status.tap) { openSyncDetails() }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: ProfileLayout.statusDotGap) {
                         ProfileStatusDot(dot: status.dot)
@@ -400,7 +401,6 @@ struct ProfileSyncStatusTile: View {
                 .accessibilityIdentifier("devices.syncStatus")
             }
         }
-        .navigationDestination(isPresented: $showsSyncDetails) { SyncDetailsView(model: model.syncDetails) }
     }
 }
 
