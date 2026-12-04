@@ -28,15 +28,16 @@ enum PlusIntroFeature: CaseIterable, Hashable, Sendable {
 /// What the introduction lists under "What Plus adds" and in the one "Later" sentence: from the config's `features` and
 /// the flags (`PlusStore.access`), never a fixed list (ui-spec A3).
 struct PlusIntroFeatures: Equatable, Sendable {
-    /// In `features`, its flag on, and shipped in this build.
+    /// `true` in `features`, its flag on, and shipped in this build.
     var included: [PlusIntroFeature] = []
-    /// In `features`, but its flag is off or this build doesn't have it yet. A feature not in `features` is in neither.
+    /// `true` in `features`, but its flag is off or this build doesn't have it yet. A feature that is `false` in
+    /// `features`, or missing from it, is in neither.
     var later: [PlusIntroFeature] = []
 
     static func resolve(config: PlusConfig?, access: (PlusFeature) -> PlusAccess) -> Self {
         guard let config else { return Self() }
         var result = Self()
-        for item in PlusIntroFeature.allCases where config.features[item.feature.key] != nil {
+        for item in PlusIntroFeature.allCases where config.features[item.feature.key] == true {
             if item.ships, access(item.feature) != .notOffered {
                 result.included.append(item)
             } else {

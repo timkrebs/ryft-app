@@ -1,4 +1,5 @@
 import Foundation
+import StoreKit
 import Testing
 @testable import Ryft
 
@@ -134,6 +135,13 @@ struct PlusIntroductionTests {
         #expect(copy.priceLine(PlusProduct(id: "x", displayName: "X", displayPrice: "$4.99", period: nil)) == nil)
     }
 
+    /// German's positional `%1$@` / `%2$lld`: the price first, the count second, in the catalog's order.
+    @Test func germanPriceLinePutsThePriceAndTheCountInPlace() {
+        let copy = PlusCopy(locale: Locale(identifier: "de_DE"))
+        #expect(copy.priceLine("11,99 €", period: PlusPeriod(value: 3, unit: .month)) == "11,99 € alle 3 Monate")
+        #expect(copy.priceLine("4,99 €", period: PlusPeriod(value: 1, unit: .month)) == "4,99 € pro Monat")
+    }
+
     @Test func laterSentenceJoinsTheLaterFeaturesAndIsAbsentWithoutThem() {
         let copy = PlusCopy(locale: Locale(identifier: "en_US"))
         #expect(copy.laterSentence([.proposals, .ask, .photoMeals])
@@ -151,6 +159,12 @@ struct PlusIntroductionTests {
         #expect(coachOff == PlusIntroFeatures(included: [], later: [.coachNote, .weeklyReview, .proposals, .ask, .photoMeals]))
         let noteOnly = PlusConfig(productIds: [], subscriptionGroupId: nil, features: ["coach.note": true])
         #expect(PlusIntroFeatures.resolve(config: noteOnly) { _ in .needsPlus } == PlusIntroFeatures(included: [.coachNote]))
+        // `false` in `features`: neither included nor later.
+        let someOff = PlusConfig(productIds: [], subscriptionGroupId: nil,
+                                 features: ["coach.note": false, "coach.weekly_review": true, "coach.ask": false,
+                                            "nutrition.photo": true])
+        #expect(PlusIntroFeatures.resolve(config: someOff) { _ in .needsPlus }
+            == PlusIntroFeatures(included: [.weeklyReview], later: [.photoMeals]))
         #expect(PlusIntroFeatures.resolve(config: nil) { _ in .usable } == PlusIntroFeatures())
     }
 
@@ -186,18 +200,28 @@ struct PlusIntroductionTests {
         #expect(!PlusIntroduction(env: active.env, store: active.store).showsNoteTeaser)
     }
 
-    @Test func seenIsPerAccountAndGoesWithTheAccountsStore() throws {
+    @Test func seenIsPerAccountAndGoesWithTheAccountsStore() async throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
-        let account = try #require(rig.env.auth.accountID)
-        // Another account's record on this phone doesn't count for this one.
-        rig.env.persistence.saveDocument(PlusIntroSeenProbe(seenAt: .now), key: PlusIntroduction.documentKey("another"),
-                                         at: .now)
+        let first = try #require(rig.env.auth.accountID)
         let intro = PlusIntroduction(env: rig.env, store: rig.store)
         #expect(!intro.isSeen)
-
         intro.markSeen()
-        #expect(rig.env.persistence.document(PlusIntroSeenProbe.self, key: PlusIntroduction.documentKey(account)) != nil)
+        #expect(rig.env.persistence.document(PlusIntroSeenProbe.self, key: PlusIntroduction.documentKey(first)) != nil)
         #expect(intro.isSeen)
+
+        // Another account signs in on this phone: the first one's "seen" doesn't count for it. (The auth service's
+        // `authStateChanges` task subscribes first, as in `AuthServiceTests.settle()`.)
+        for _ in 0..<20 { await Task.yield() }
+        try await rig.switchAccount()
+        rig.state.repository.store(user: try #require(rig.secondUser))
+        let second = try #require(rig.env.auth.accountID)
+        #expect(second != first)
+        #expect(!intro.isSeen)
+        #expect(intro.showsNoteTeaser)
+        intro.markSeen()
+        #expect(intro.isSeen)
+        #expect(rig.env.persistence.document(PlusIntroSeenProbe.self, key: PlusIntroduction.documentKey(second)) != nil)
+
         // A wipe of the account's store (sign-out, switch, deletion) takes it.
         rig.env.persistence.wipe()
         #expect(!intro.isSeen)
@@ -258,6 +282,194 @@ struct PlusIntroductionTests {
         await model.restore()
         #expect(model.presentation.restoreFoundNothing)
         #expect(!model.restoredPlus)
+    }
+
+    // MARK: Restore's outcome (the store says; the sheet doesn't guess)
+
+    @Test func restoreReturnsWhatItCameTo() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        rig.api.meAnswer = rig.user(plus: nil)
+
+        await kit.setSyncError(StoreKitError.userCancelled)
+        #expect(await rig.store.restore() == .cancelled)
+        #expect(rig.store.state == .none)
+
+        await kit.setSyncError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        #expect(await rig.store.restore() == .failed(.storeUnavailable))
+        #expect(await rig.store.restore() == .failed(.storeUnavailable))
+
+        await kit.setSyncError(nil)
+        #expect(await rig.store.restore() == .nothingFound)
+        // A restore answers the earlier failure.
+        #expect(rig.store.state == .none)
+    }
+
+    @Test func restoreThatFindsAPurchaseItCantActivateFails() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        rig.api.meAnswer = rig.user(plus: nil)
+        await kit.setCurrentEntitlements([rig.transaction()])
+        rig.api.plusTransactionAnswers = [.failure(APIError.http(409, "", code: .plusOtherAccount))]
+
+        #expect(await rig.store.restore() == .failed(.otherAccount))
+        #expect(rig.store.state == .failed(.otherAccount))
+        // Again (no second sync this launch): the same failure, not "nothing to restore".
+        #expect(await rig.store.restore() == .failed(.otherAccount))
+        #expect(await kit.syncCount == 1)
+    }
+
+    @Test func modelRestoreCancelledSaysNothingAndAFailureIsItsNotice() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        let rig = try PlusRig(kit: kit)
+        rig.api.meAnswer = rig.user(plus: nil)
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await model.appear()
+
+        await kit.setSyncError(StoreKitError.userCancelled)
+        await model.restore()
+        #expect(!model.presentation.restoreFoundNothing)
+        #expect(model.presentation.notice == nil)
+        #expect(!model.restoredPlus)
+
+        // The App Store unreachable, twice: its notice each time, never "Nothing to restore".
+        await kit.setSyncError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        for _ in 0..<2 {
+            await model.restore()
+            #expect(model.presentation.notice?.failure == .storeUnavailable)
+            #expect(!model.presentation.restoreFoundNothing)
+        }
+    }
+
+    @Test func modelRestoreFoundPlusIsAnnouncedAsRestoredAndMarksSeen() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        let rig = try PlusRig(kit: kit)
+        await kit.setCurrentEntitlements([rig.transaction()])
+        rig.api.plusTransactionAnswers = [.success(rig.active)]
+        rig.api.meAnswer = rig.user(plus: rig.active)
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await model.appear()
+        #expect(!model.activatedByRestore)
+
+        await model.restore()
+        #expect(rig.store.state == .active(rig.active))
+        #expect(model.restoredPlus)
+        #expect(model.activatedByRestore)
+        #expect(!model.presentation.restoreFoundNothing)
+        #expect(model.introduction.isSeen)
+    }
+
+    @Test func modelPurchaseThatTurnsPlusOnMarksSeenAndIsNoRestore() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        let rig = try PlusRig(kit: kit)
+        await kit.enqueuePurchase(.success(.success(rig.transaction())))
+        rig.api.plusTransactionAnswers = [.success(rig.active)]
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await model.appear()
+        #expect(!model.introduction.isSeen)
+
+        await model.purchase(rig.productID)
+        #expect(rig.store.state == .active(rig.active))
+        #expect(model.introduction.isSeen)
+        #expect(!model.activatedByRestore)
+        #expect(model.presentation.mode == .active(rig.active))
+    }
+
+    // MARK: prices: the caption, Try again, a reopened sheet
+
+    @Test func stillLoadingCaptionFollowsTheClock() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        let rig = try PlusRig(kit: kit)
+        let gate = PlusTestGate()
+        rig.api.beforePlusAttempt = { await gate.wait() }
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        let count = min(max(rig.config.productIds.count, 1), 3)
+
+        let appear = Task { await model.appear() }
+        try await plusEventually { await gate.waiters == 1 }
+        try await plusEventually { rig.clock.pendingSleeps == 1 }
+        #expect(model.presentation.subscription == .placeholders(count: count, stillLoading: false))
+
+        rig.clock.advance(by: PlusIntroductionModel.stillLoadingAfter)
+        try await plusEventually { model.stillLoading }
+        #expect(model.presentation.subscription == .placeholders(count: count, stillLoading: true))
+
+        await gate.open()
+        await appear.value
+        #expect(!model.stillLoading)
+        #expect(model.presentation.subscription
+            == .rows(MockPlus.products.map { .init(product: $0, busy: false, disabled: false) }))
+    }
+
+    @Test func retryLoadBringsThePricesAfterTheyCouldNotLoad() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProductsError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        let rig = try PlusRig(kit: kit)
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await model.appear()
+        #expect(rig.store.state == .failed(.storeUnavailable))
+        #expect(model.presentation.subscription == .couldNotLoad)
+        #expect(model.presentation.notice == nil)
+
+        await kit.setProductsError(nil)
+        await kit.setProducts(MockPlus.products)
+        await model.retryLoad()
+        #expect(model.presentation.subscription
+            == .rows(MockPlus.products.map { .init(product: $0, busy: false, disabled: false) }))
+        #expect(model.presentation.notice == nil)
+    }
+
+    @Test func clearStoreFailureTakesTheNoticeAndKeepsTheRows() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        await kit.enqueuePurchase(.failure(StoreKitError.networkError(URLError(.notConnectedToInternet))))
+        let rig = try PlusRig(kit: kit)
+        let model = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await model.appear()
+        await model.purchase(rig.productID)
+        #expect(model.presentation.notice?.action == .tryAgain)
+
+        await model.clearStoreFailure()
+        #expect(model.presentation.notice == nil)
+        #expect(model.presentation.subscription
+            == .rows(MockPlus.products.map { .init(product: $0, busy: false, disabled: false) }))
+    }
+
+    @Test func reopeningDuringAskToBuyKeepsThePendingPanel() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        await kit.enqueuePurchase(.success(.pending))
+        let rig = try PlusRig(kit: kit)
+        let first = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await first.appear()
+        await first.purchase(rig.productID)
+        #expect(rig.store.state == .pending)
+
+        // Reopened while the App Store can't be reached: the prices fail, Ask to Buy's pending stays.
+        await kit.setProductsError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        let reopened = PlusIntroductionModel(introduction: PlusIntroduction(env: rig.env, store: rig.store), clock: rig.clock) { true }
+        await reopened.appear()
+        #expect(rig.store.state == .pending)
+        #expect(reopened.presentation.subscription == .panel(.pending))
+    }
+
+    @Test func aLoadFailureOverAnotherFailureKeepsThatFailure() async throws {
+        let kit = MockStoreKitClient()
+        await kit.setProducts(MockPlus.products)
+        let rig = try PlusRig(kit: kit)
+        await kit.enqueuePurchase(.success(.success(rig.transaction())))
+        rig.api.plusTransactionAnswers = [.failure(APIError.http(409, "", code: .plusOtherAccount))]
+        await rig.store.loadProducts()
+        await rig.store.purchase(rig.productID)
+        #expect(rig.store.state == .failed(.otherAccount))
+
+        await kit.setProductsError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        await rig.store.loadProducts()
+        #expect(rig.store.state == .failed(.otherAccount))
     }
 }
 

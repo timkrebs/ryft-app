@@ -11,7 +11,7 @@ enum PlusIntroductionPreview {
     static func content(_ name: String) -> PlusIntroductionContent {
         let inputs = MockPlus.introductionInputs(name)
         return PlusIntroductionContent(presentation: PlusIntroductionPresentation(inputs), features: MockPlus.features,
-                                       products: inputs.products, actions: .preview)
+                                       productName: MockPlus.displayName(forProduct:), actions: .preview)
     }
 
     /// … and in a sheet, as `plusIntroduction(isPresented:)` presents it.

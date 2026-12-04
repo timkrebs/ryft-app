@@ -51,3 +51,6 @@ Ticket 3
   (`showsNoteTeaser` and the presenter check `offersPurchase`); "seen" is per account and set on Not now, Close,
   swipe or Done.
 - The scheme's StoreKit configuration (for manual simulator runs) needs Xcode: Needs you.
+- No introductory offer (free trial) in v1: `PlusProduct` carries none; surface it before one is configured in App Store
+  Connect (3.1.2).
+- Confirm ryftlab.de/terms is or links to the EULA.

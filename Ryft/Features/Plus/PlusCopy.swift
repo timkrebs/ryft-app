@@ -131,6 +131,47 @@ struct PlusCopy {
                                                   comment: "Title while RYFT confirms a completed purchase with its server. Also Profile row detail and VoiceOver announcement. Never implies Plus is already on."))
     }
 
+    // MARK: lines drawn as whole words (`PlusIntroductionContent.wholeWords`): resolved here, drawn verbatim
+
+    var exampleNote: String {
+        String(localized: LocalizedStringResource("Your load this week is 810, above your usual 600. Sleep averaged 6 h 40 min against a need of 7 h 30. Today asks for less: an easy session or a rest day fits those numbers.",
+                                                  locale: locale,
+                                                  comment: "The example coach note in the Plus introduction. Made-up numbers; descriptive wording only (never risk, injury or diagnosis). \"Load\" is the training-load number; \"usual\" is the user's own baseline. Keep the numbers."))
+    }
+
+    var exampleAILine: String {
+        String(localized: LocalizedStringResource("Notes like this are written by AI from your own numbers.", locale: locale,
+                                                  comment: "Caption under the example coach note: says that RYFT Plus notes are written by AI."))
+    }
+
+    /// A feature's row under "What Plus adds" / "Included now"; nil for one this build doesn't ship (only in Later).
+    func featureRow(_ feature: PlusIntroFeature) -> (title: String, detail: String)? {
+        switch feature {
+        case .coachNote:
+            return (String(localized: LocalizedStringResource("The coach's note", locale: locale,
+                                                              comment: "RYFT Plus. The teaser row's label in the brief card on Today, and the first heading of the Plus introduction. The coach is RYFT's guidance on Today.")),
+                    String(localized: LocalizedStringResource("A short note on Today, written by AI from your numbers.", locale: locale,
+                                                              comment: "RYFT Plus feature, detail line. \"Today\" is the name of the Today tab.")))
+        case .weeklyReview:
+            return (String(localized: LocalizedStringResource("The weekly review", locale: locale,
+                                                              comment: "RYFT Plus feature, title. A look back at the week.")),
+                    String(localized: LocalizedStringResource("A look back at your week, set against your usual.", locale: locale,
+                                                              comment: "RYFT Plus feature, detail line. \"Your usual\" is the user's own baseline.")))
+        case .proposals, .ask, .photoMeals:
+            return nil
+        }
+    }
+
+    /// The pending panel's title and body (`PlusOutlinePanel.pending`), announced when the panel appears (A13).
+    var pendingAnnouncement: String {
+        let title = String(localized: LocalizedStringResource("Waiting for approval", locale: locale,
+                                                              comment: "RYFT Plus: title while a purchase needs approval from a family organiser (Ask to Buy). Also Profile row detail."))
+        let body = String(localized: LocalizedStringResource("A family organiser has to approve this purchase. Plus turns on here once they do.",
+                                                             locale: locale,
+                                                             comment: "Body under \"Waiting for approval\". \"Family organiser\" is Apple's term in Family Sharing (Familienorganisator)."))
+        return "\(title)\n\(body)"
+    }
+
     var activeTitle: String {
         String(localized: LocalizedStringResource("RYFT Plus is on.", locale: locale,
                                                   comment: "Title of the Plus introduction once Plus is active; also the VoiceOver announcement."))
