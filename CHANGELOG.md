@@ -197,6 +197,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Opening Sync details from Profile no longer keeps redrawing the page, which could freeze the app and drain the battery.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.

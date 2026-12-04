@@ -232,17 +232,39 @@ struct ProfileDataTests {
         #expect(!graph.state.env.auth.isSignedIn, "back to Welcome to sign in again")
     }
 
-    @Test("Spec 32, hosted: the identity row's tap pushes Sync details")
+    /// Body passes opening Sync details may cost: one when pushed, and a few for its first reads landing. Pushed beside the
+    /// path, it ran thousands (2026-12-04).
+    static let syncDetailsPassLimit = 5
+
+    @Test("Spec 32, hosted: the identity row's tap pushes Sync details, rendered at most a handful of times")
     func hostedTap() async throws {
         let graph = try await ProfileShotGraph.make("signed-in")
         defer { graph.tearDown() }
+        let details = graph.screens.profile.syncDetails
         try await HostedWindow.run(width: 390, height: 844, graph.view) { w in
             try await w.settle()
             let row = try #require(w.nodes().first { $0.identifier == "profile.identity" })
             #expect(row.hint == "Opens sync details" && row.traits.contains(.button), "\(row.hint ?? "")")
+            #expect(details.bodyPasses == 0)
             #expect(row.activate())
             try await w.settle()
             #expect(w.nodes().contains { $0.label.lowercased() == "engine" }, "Sync details is on screen")
+            #expect(details.bodyPasses <= Self.syncDetailsPassLimit, "\(details.bodyPasses) body passes")
+        }
+    }
+
+    @Test("Hosted: Devices & sync's status line pushes Sync details, rendered at most a handful of times")
+    func hostedStatusTileTap() async throws {
+        let graph = try await ProfileShotGraph.make("signed-in")
+        defer { graph.tearDown() }
+        let details = graph.screens.profile.syncDetails
+        try await HostedWindow.run(width: 390, height: 844, graph.page(.devices)) { w in
+            try await w.settle()
+            let tile = try #require(w.nodes().first { $0.identifier == "devices.syncStatus" })
+            #expect(tile.activate())
+            try await w.settle()
+            #expect(w.nodes().contains { $0.label.lowercased() == "engine" }, "Sync details is on screen")
+            #expect(details.bodyPasses <= Self.syncDetailsPassLimit, "\(details.bodyPasses) body passes")
         }
     }
 
