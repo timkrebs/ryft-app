@@ -53,4 +53,44 @@ enum MockPlus {
     static func introductionInputs(_ name: String) -> PlusIntroductionPresentation.Inputs {
         introductionStates.first { $0.name == name }?.inputs ?? .init(state: .none, products: products, load: .loaded)
     }
+
+    // MARK: Profile (ui-spec B)
+
+    static let endsInTwoWeeks: Date = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
+    /// When a stale Plus was last known active: three days ago.
+    static let lastKnownActive: Date = Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now
+
+    static let ending = Plus(active: true, source: .appStore, product: yearly.id, expiresAt: endsInTwoWeeks, willRenew: false,
+                             inGrace: false, environment: .production)
+    static let grace = Plus(active: true, source: .appStore, product: monthly.id, expiresAt: renewsInAMonth, willRenew: true,
+                            inGrace: true, environment: .production)
+    static let grant = Plus(active: true, source: .grant, product: nil, expiresAt: renewsInAMonth, willRenew: false,
+                            inGrace: false, environment: nil)
+    static let stale = Plus(active: true, source: .appStore, product: monthly.id, expiresAt: lastKnownActive, willRenew: true,
+                            inGrace: false, environment: .production)
+
+    /// Every state of Profile → RYFT Plus the previews and the shots draw (ui-spec B3, D), by name.
+    static let profileStates: [(name: String, inputs: PlusProfilePresentation.Inputs)] = [
+        ("free", .init(state: .none, offersPurchase: true)),
+        ("renews", .init(state: .active(active), productName: monthly.displayName)),
+        ("ends", .init(state: .active(ending), productName: yearly.displayName)),
+        ("grace", .init(state: .active(grace), productName: monthly.displayName)),
+        ("sandbox", .init(state: .active(sandbox), productName: monthly.displayName)),
+        ("grant", .init(state: .active(grant))),
+        ("stale", .init(state: .stale(stale, asOf: lastKnownActive))),
+        ("activating", .init(state: .activating)),
+        ("pending", .init(state: .pending)),
+        ("failed-could-not-activate", .init(state: .failed(.couldNotActivate(requestID: "req_7f3a9c")))),
+        ("restore-nothing", .init(state: .none, offersPurchase: true, restoreFoundNothing: true)),
+        ("restore-failed", .init(state: .failed(.storeUnavailable), offersPurchase: true)),
+    ]
+
+    static func profileInputs(_ name: String) -> PlusProfilePresentation.Inputs {
+        profileStates.first { $0.name == name }?.inputs ?? .init(state: .none, offersPurchase: true)
+    }
+
+    /// The slot's states on Profile's main page (B1), as the account's cached Plus gives them.
+    static let slotStates: [(name: String, plus: Plus?)] = [
+        ("free", nil), ("renews", active), ("ends", ending), ("grace", grace), ("stale", stale),
+    ]
 }

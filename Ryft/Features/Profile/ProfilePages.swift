@@ -31,7 +31,16 @@ struct ProfilePageCard: View {
     let section: ProfilePage.Section
 
     @Environment(ScreenModels.self) private var screens
+    @Environment(ProfilePrompts.self) private var prompts
+    @Environment(\.appEnvironment) private var env
     private var model: ProfileViewModel { screens.profile }
+
+    /// RYFT Plus (ui-spec B5): under the card with Delete account, deleting the account doesn't cancel an App Store
+    /// subscription, and Manage subscription.
+    private var showsDeletionNote: Bool {
+        section.rows.contains(.deleteAccount)
+            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.isOn(.plusEnabled), state: screens.plus.state)
+    }
 
     var body: some View {
         if hasFooter {
@@ -60,13 +69,13 @@ struct ProfilePageCard: View {
     private var hasFooter: Bool {
         switch section.id {
         case .body, .display, .healthAccess: return true
-        case .account: return !model.isSignedIn || model.accountError != nil
+        case .account: return !model.isSignedIn || model.accountError != nil || showsDeletionNote
         case .training: return WorkoutHealthExport.shared.needsAccess || model.showsSessionLayout
         case .sync: return model.syncNotice != nil
         case .healthWrites: return WorkoutHealthExport.shared.needsAccess
         case .advanced: return model.bodySettings.rescoreStatus != nil || model.demoExitError != nil
         case .consent: return model.consentError != nil || model.consentCheckMessage != nil || model.consentDetail != nil
-        case .yourData: return model.exportError != nil || (model.isSignedIn && model.accountError != nil)
+        case .yourData: return model.exportError != nil || (model.isSignedIn && model.accountError != nil) || showsDeletionNote
         case .analytics, .nutritionPrivacy, .version, .syncDetails: return false
         }
     }
@@ -93,7 +102,10 @@ struct ProfilePageCard: View {
             }
         case .account:
             if model.isSignedIn {
-                accountError
+                FooterStack {
+                    accountError
+                    deletionNote
+                }
             } else {
                 GroupFooter(Text("Turn off Demo data in Devices and sync to log in or create an account.",
                                  comment: "Account page footer for a signed-out user in Demo data."))
@@ -148,6 +160,7 @@ struct ProfilePageCard: View {
                     InlineMessage(message: error, systemImage: "square.and.arrow.up")
                 }
                 if model.isSignedIn { accountError }
+                deletionNote
             }
         case .analytics, .nutritionPrivacy, .version, .syncDetails:
             EmptyView()
@@ -157,6 +170,12 @@ struct ProfilePageCard: View {
     @ViewBuilder private var accountError: some View {
         if let error = model.accountError {
             InlineMessage(message: error, systemImage: "exclamationmark.circle", details: model.accountErrorDetails)
+        }
+    }
+
+    @ViewBuilder private var deletionNote: some View {
+        if showsDeletionNote {
+            PlusDeletionNote { prompts.showsManageSubscriptions = true }
         }
     }
 

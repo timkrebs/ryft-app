@@ -122,6 +122,16 @@ enum Fmt {
         return d.formatted(date: .abbreviated, time: .omitted)
     }
 
+    /// The same, in a view's locale ("20. Okt. 2026" in German).
+    static func date(_ d: Date, locale: Locale) -> String {
+        d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale))
+    }
+
+    /// "20 October 2026": the same date as VoiceOver reads it (the month in full).
+    static func spokenDate(_ d: Date, locale: Locale = .autoupdatingCurrent) -> String {
+        d.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale))
+    }
+
     /// "5.0 km", "3.1 mi": the locale's road unit and its decimal mark.
     static func distance(meters: Double?, locale: Locale = .autoupdatingCurrent) -> String {
         guard let meters, meters > 0 else { return placeholder }
