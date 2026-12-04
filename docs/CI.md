@@ -161,6 +161,9 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Concurrency and time.** Unit in 1 shard, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
   3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
   40 and 45); each test keeps its own limit from the test plans.
+- **Its own package cache** (`spm-macOS-hosted-…`). The Mac's and Avrea's archive carries macOS AppleDouble entries;
+  `macos-26` unpacked them as `._*.h` files in posthog-ios's vendored libwebp, whose module then failed to build
+  ("source file is not valid UTF-8", run 47328389840).
 - **Beta Xcodes** on the image are never chosen (`*beta*`, `*Release_Candidate*`, `*_RC*` in the app's name).
 - **Both toolchains compile the app.** Swift 6.2 (Xcode 26) makes a struct's memberwise init private when any stored
   property is private, even one with a default, and gave up type-checking some long expressions. The fixes are plain

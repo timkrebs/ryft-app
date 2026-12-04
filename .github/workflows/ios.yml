@@ -198,7 +198,10 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          # The free macos-26 keeps a cache of its own: the archive the Mac and Avrea save carries macOS AppleDouble
+          # entries, which GitHub's image unpacked as `._*.h` files beside posthog-ios's libwebp headers, and its module
+          # failed to build ("source file is not valid UTF-8", run 47328389840).
+          key: spm-${{ runner.os }}-${{ env.POOL == 'free' && 'hosted-' || '' }}${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Earlier simulators
         # The devices an earlier job on the Mac left behind when it died before its cleanup: only runs whose lock is
         # gone or stale (docs/CI.md → Runners).
