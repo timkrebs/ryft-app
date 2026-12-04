@@ -555,6 +555,7 @@ struct RootView: View {
         if let step = onboarding.flowStep ?? onboardingSheetStep { return OnboardingStepName(step) }
         if onboarding.showsAnalyticsStep { return nil }
         if needsHealthIntro { return .health }
+        if onboarding.showsNotificationsStep { return .notifications }
         return onboarding.showsTrackerSetup ? .trackerSetup : nil
     }
 
@@ -592,9 +593,13 @@ struct RootView: View {
                     AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics))
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where needsHealthIntro:
-                    HealthPermissionView(progress: onboarding.progress(for: .health))
+                    HealthPermissionView(progress: onboarding.progress(for: .health),
+                                         answered: { onboarding.healthIntroAnswered($0) })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
-                // After Apple Health, once: the chosen trackers' setup (`devices.setup`). The first sync runs.
+                case .signedIn where onboarding.showsNotificationsStep:
+                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications))
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
                 case .signedIn where onboarding.showsTrackerSetup:
                     TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup)).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
@@ -607,6 +612,7 @@ struct RootView: View {
         .animation(rootFade, value: onboarding.flowStep)
         .animation(rootFade, value: onboarding.showsAnalyticsStep)
         .animation(rootFade, value: onboarding.showsTrackerSetup)
+        .animation(rootFade, value: onboarding.showsNotificationsStep)
         .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
         .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }

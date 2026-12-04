@@ -36,8 +36,16 @@
   and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
   requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
   first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
-- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
 - Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
+
+## 2026-12-03 · RFT-192 first run, PR 2 (gaps 4, 6, 7)
+
+- Done: one notification primer (`NotificationPrimer`, a lock-screen example with no health value in its title) as a
+  first-run step after Apple Health, only while `push.enabled` and iOS hasn't asked; Today's second chance uses the same
+  component (`PushPrePromptCard` and the first import's question are gone). "Not now" never asks iOS and keeps Today's
+  card out of the same run. Tracker setup: Done is the one pill, Check sync a text action, the lead says when the first
+  sync runs. `onboarding_step_result` (step, result), enum-only, tracked but not sent until a privacy version names it.
+- Device only: the notification prompt after Continue.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 
