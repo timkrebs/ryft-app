@@ -32,7 +32,8 @@ jobs:
         env:
           MAC_POOL: ${{ vars.MAC_POOL }}
         run: |
-          if [ "$MAC_POOL" = free ]; then
+          # Any case, as ios.yml's `==` compares.
+          if [ "$(printf '%s' "$MAC_POOL" | tr '[:upper:]' '[:lower:]')" = free ]; then
             echo "::error::MAC_POOL=free: the Mac is off, and releases build only there (Xcode 27.2). Nothing was tagged. When it's back: gh variable delete MAC_POOL -R timkrebs/ryft-app, then re-run this workflow (docs/CI.md → Free runner)."
             exit 1
           fi

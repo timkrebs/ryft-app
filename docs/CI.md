@@ -158,8 +158,10 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
   refuses before it tags anything: a release PR that lands meanwhile is released by re-running its run once the Mac is
   back.
 - **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
-- **Concurrency and time.** Unit 2 shards, then UI smoke 2 workers (the Mac's numbers). The job may take 150 minutes
-  and the test step 100 (the Mac: 75 and 40); each test keeps its own limit from the test plans.
+- **Concurrency and time.** Unit in 1 shard, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
+  3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
+  40 and 45); each test keeps its own limit from the test plans.
+- **Beta Xcodes** on the image are never chosen (`*beta*`, `*Release_Candidate*`, `*_RC*` in the app's name).
 - **Both toolchains compile the app.** Swift 6.2 (Xcode 26) makes a struct's memberwise init private when any stored
   property is private, even one with a default, and gave up type-checking some long expressions. The fixes are plain
   Swift that means the same on 27.2: explicit inits (`NutritionReadCache`, `GoogleSignInButton`, `ProfileDeveloperGroup`,

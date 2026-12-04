@@ -37,7 +37,8 @@ jobs:
         # Skipped when nothing landed since the last uploaded build (a manual run always builds), and while the Mac is
         # off (MAC_POOL=free, docs/CI.md → Free runner): TestFlight builds only there, with Xcode 27.2.
         run: |
-          if [ "$MAC_POOL" = free ]; then
+          # Any case, as ios.yml's `==` compares.
+          if [ "$(printf '%s' "$MAC_POOL" | tr '[:upper:]' '[:lower:]')" = free ]; then
             echo "::notice::MAC_POOL=free: the Mac is off, so no TestFlight build tonight. It builds again once the variable is gone (gh variable delete MAC_POOL)."
             { echo "changed=false"; echo "notes="; } >> "$GITHUB_OUTPUT"
             exit 0

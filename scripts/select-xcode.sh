@@ -26,6 +26,8 @@ if [ -n "${XCODE_FALLBACK_MAJOR:-}" ]; then
   best= best_version=
   for app in /Applications/Xcode*.app; do
     [ -d "$app" ] || continue
+    # Never a beta or release candidate: their version strings look like releases, and their simulators may be missing.
+    case "$app" in *[Bb]eta*|*Release_Candidate*|*_RC*) continue ;; esac
     have="$(version_of "$app")"
     case "$have" in "$XCODE_FALLBACK_MAJOR"|"$XCODE_FALLBACK_MAJOR".*) ;; *) continue ;; esac
     if [ -z "$best" ] || [ "$(printf '%s\n%s\n' "$best_version" "$have" | sort -V | tail -n 1)" = "$have" ]; then

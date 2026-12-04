@@ -112,7 +112,7 @@ jobs:
     steps:
       - name: Mac off
         if: env.MAC_OFF == 'true'
-        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
+        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly lint skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to lint
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
@@ -141,7 +141,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for the whole job, the same per-test limits.
-    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && 150 || 75 }}
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && 180 || 75 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
@@ -156,9 +156,9 @@ jobs:
       # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
       # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
       # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet. The free macos-26
-      # (3 cores, 7 GB) takes the Mac's 2 + 2, one after the other.
-      UNIT_SHARDS: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
-      UI_WORKERS: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      # (3 cores, 7 GB): 1 + 1, one after the other; 2 + 2 would boot four simulators at once there.
+      UNIT_SHARDS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      UI_WORKERS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
       # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
       # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
       UI_START: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && 'with-unit' || 'after-unit' }}
@@ -242,7 +242,7 @@ jobs:
         if: env.RUN == 'true' && env.FULL != 'true'
         # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
         # The free macos-26 (3 cores) gets more; each test keeps its own limit (the test plans).
-        timeout-minutes: ${{ env.POOL == 'free' && 100 || 40 }}
+        timeout-minutes: ${{ env.POOL == 'free' && 120 || 40 }}
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
         # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
@@ -300,7 +300,7 @@ jobs:
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
-        timeout-minutes: ${{ env.POOL == 'free' && 120 || 45 }}
+        timeout-minutes: ${{ env.POOL == 'free' && 150 || 45 }}
         # TestPlans/Full: every unit and UI test plus the performance tests.
         run: |
           rm -rf build/Full.xcresult
