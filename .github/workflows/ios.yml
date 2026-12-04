@@ -112,7 +112,7 @@ jobs:
     steps:
       - name: Mac off
         if: env.MAC_OFF == 'true'
-        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly lint skips until it's back (docs/CI.md → Free runner)."
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly lint skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to lint
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
@@ -169,7 +169,7 @@ jobs:
     steps:
       - name: Mac off
         if: env.MAC_OFF == 'true'
-        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to build
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
@@ -396,7 +396,7 @@ jobs:
     steps:
       - name: Mac off
         if: env.MAC_OFF == 'true'
-        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly contract check skips until it's back (docs/CI.md → Free runner)."
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly contract check skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to check
         if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Neither Ryft/Networking/ nor scripts/contract/ changed; the nightly checks the contract."

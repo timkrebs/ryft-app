@@ -42,7 +42,7 @@ jobs:
     if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.MAC_POOL == 'free'
     runs-on: ubuntu-latest
     steps:
-      - run: echo "::notice::MAC_POOL=free, the Mac is off: CodeQL skips this week. It runs again once the variable is gone (gh variable delete MAC_POOL)."
+      - run: echo "::notice::MAC_POOL=free, the Mac is off, so CodeQL skips this week. It runs again once the variable is gone (gh variable delete MAC_POOL)."
 
   codeql:
     name: CodeQL (Swift)
