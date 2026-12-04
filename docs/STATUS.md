@@ -2,10 +2,15 @@
 
 ## 2026-12-04 · RFT-144 Plus store and state
 
-- Implemented the StoreKit 2 transaction pipeline, server entitlement cache, feature access check, and disabled-by-default
-  purchase flag. The introduction and Profile UI remain in steps 2 and 3.
-- Added contract fixtures, mock-driven Swift Testing coverage, and a serialized local StoreKit suite. Simulator execution
-  is pending because this workspace cannot connect to CoreSimulator. See [CODEX_NOTES.md](../CODEX_NOTES.md).
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
 
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 
