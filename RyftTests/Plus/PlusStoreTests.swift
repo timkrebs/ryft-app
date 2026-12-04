@@ -695,6 +695,173 @@ struct PlusStoreTests {
         #expect(rig.api.plusPosts == [transaction.post, revoked.post])
         #expect(rig.store.access(.coachNote) == .needsPlus)
     }
+
+    // MARK: last review round (PR #188)
+
+    /// F2: an uncoded 404 locks the route, not the delivery. Once the lock clears (here `plus.enabled` off, then on, in
+    /// separate observation turns), the sweep sends it again.
+    @Test func aDeliveryKeptByAMissingRouteIsSentAgainOnceTheRouteRecovers() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let transaction = rig.transaction()
+        await kit.setUnfinished([transaction])
+        rig.api.plusTransactionAnswers = [.failure(APIError.http(404, "")), .success(rig.active)]
+        rig.store.start()
+        // Joins the launch's delivery in flight, or sends it first (the launch's sweep then skips it).
+        await rig.store.sweepUnfinished()
+        #expect(rig.api.plusPosts == [transaction.post])
+        #expect(await kit.unfinished() == [transaction])
+        #expect(!rig.store.offersPurchase)
+
+        flags.overrides[.plusEnabled] = false
+        try await plusEventually { kit.terminatedSubscriptions == 1 }
+        flags.overrides[.plusEnabled] = true
+        try await plusEventually { await kit.finished == [transaction.id] }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(rig.api.plusPosts == [transaction.post, transaction.post])
+        #expect(await kit.finished == [transaction.id])
+    }
+
+    /// F3: the GET after an ambiguous POST answer starts after that answer. An older GET still in flight (it read the
+    /// user before the platform took the transaction) is neither joined nor stored.
+    @Test func theReadAfterAnAmbiguousPostAnswerStartsAfterItAndAnOlderReadIsNotStored() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let inactive = try Fixture.decode(Plus.self, "plus_inactive")
+        let transaction = rig.transaction()
+        let postGate = PlusTestGate()
+        rig.api.beforePostPlusTransaction = { _ in await postGate.wait() }
+        rig.api.plusTransactionAnswers = [.success(rig.active)]
+        rig.api.meAnswer = rig.user(plus: inactive)
+        await kit.enqueuePurchase(.success(.success(transaction)))
+
+        let purchase = Task { await rig.store.purchase(rig.productID) }
+        try await plusEventually { rig.api.plusPosts.count == 1 }
+        // One GET stored while the POST is out, then a second one, held, that reads the user without the Plus.
+        try await rig.state.repository.refreshUser(mode: .latest)
+        let meGate = PlusTestGate()
+        rig.api.beforeMe = { await meGate.wait() }
+        let older = Task { try await rig.state.repository.refreshUser(mode: .latest) }
+        try await plusEventually { rig.api.count("me") == 2 }
+        await postGate.open()
+        await purchase.value
+        // The platform holds the Plus now.
+        rig.api.beforeMe = nil
+        rig.api.meAnswer = rig.user(plus: rig.active)
+        await meGate.open()
+        _ = try? await older.value
+
+        try await plusEventually { rig.api.count("me") == 3 }
+        try await plusEventually { rig.state.repository.user()?.plus == rig.active }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(rig.api.count("me") == 3)
+        #expect(rig.state.repository.user()?.plus == rig.active)
+        #expect(rig.store.access(.coachNote) == .usable)
+        #expect(await kit.finished == [transaction.id])
+    }
+
+    /// F4: StoreKit finishes per ID. A purchase's `200` must not finish the revocation of the same ID that arrived while
+    /// its POST was out: that version waits for its own decision.
+    @Test func anEarlierPurchaseConfirmedLeavesARevocationOfTheSameIDUnfinished() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let transaction = rig.transaction()
+        let inactive = try Fixture.decode(Plus.self, "plus_inactive")
+        let revoked = PlusTransaction(id: transaction.id, productID: transaction.productID, subscriptionGroupID: nil,
+                                      verified: true, signedTransaction: "transaction-1-revoked",
+                                      signedRenewalInfo: transaction.signedRenewalInfo,
+                                      appAccountToken: transaction.appAccountToken, revocationDate: rig.clock.now())
+        let gate = PlusTestGate()
+        let held = transaction.post
+        rig.api.beforePostPlusTransaction = { post in if post == held { await gate.wait() } }
+        // 422 classifies as `.keep` (PlusDelivery.classify): the revocation isn't finished, and waits for a relaunch.
+        rig.api.plusTransactionAnswers = [
+            .success(rig.active), .failure(APIError.http(422, "", requestID: "request-422")), .success(inactive),
+        ]
+        await kit.enqueuePurchase(.success(.success(transaction)))
+        rig.store.start()
+
+        let purchase = Task { await rig.store.purchase(rig.productID) }
+        try await plusEventually { rig.api.plusPosts.count == 1 }
+        await kit.emit(revoked)
+        await gate.open()
+        await purchase.value
+        try await plusEventually { rig.api.plusPosts.count == 2 }
+        // Joins the revocation's delivery in flight.
+        await rig.store.sweepUnfinished()
+
+        #expect(rig.api.plusPosts == [transaction.post, revoked.post])
+        #expect(await kit.unfinished() == [revoked])
+        #expect(await kit.finished.isEmpty)
+
+        let relaunched = PlusStore(state: rig.state)
+        await relaunched.sweepUnfinished()
+        #expect(rig.api.plusPosts == [transaction.post, revoked.post, revoked.post])
+        #expect(await kit.unfinished().isEmpty)
+        #expect(await kit.finishedVersions == [revoked.version])
+    }
+
+    /// F5: the attempt check reads `plus.enabled`. A POST held there when it turns off doesn't leave, and counts as
+    /// unsent: the sweep once it's on again sends it once.
+    @Test func aPostHeldAtItsAttemptCheckDoesNotLeaveOncePlusTurnsOff() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let transaction = rig.transaction()
+        rig.store.start()
+        await kit.setUnfinished([transaction])
+        let gate = PlusTestGate()
+        rig.api.beforePlusAttempt = { await gate.wait() }
+        rig.api.plusTransactionAnswers = [.success(rig.active), .success(rig.active)]
+
+        let sweep = Task { await rig.store.sweepUnfinished() }
+        try await plusEventually { await gate.waiters == 1 }
+        flags.overrides[.plusEnabled] = false
+        try await plusEventually { kit.terminatedSubscriptions == 1 }
+        await gate.open()
+        await sweep.value
+        #expect(rig.api.plusPosts.isEmpty)
+        #expect(await kit.unfinished() == [transaction])
+
+        flags.overrides[.plusEnabled] = true
+        try await plusEventually { await kit.finished == [transaction.id] }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(rig.api.plusPosts == [transaction.post])
+    }
+
+    @Test func aTokenRequestHeldAtItsAttemptCheckDoesNotLeaveOncePlusTurnsOff() async throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        let gate = PlusTestGate()
+        rig.api.beforePlusAttempt = { await gate.wait() }
+
+        let load = Task { await rig.store.loadProducts() }
+        try await plusEventually { await gate.waiters == 1 }
+        flags.overrides[.plusEnabled] = false
+        await gate.open()
+        await load.value
+
+        #expect(rig.api.count("plusToken") == 0)
+    }
+
+    /// F6b: with `plus.enabled` off nothing listens to `Transaction.updates`; on again subscribes anew.
+    @Test func turningPlusOffEndsTheUpdatesSubscriptionAndOnSubscribesAgain() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        rig.store.start()
+        #expect(kit.liveSubscriptions == 1)
+
+        flags.overrides[.plusEnabled] = false
+        try await plusEventually { kit.terminatedSubscriptions == 1 }
+        #expect(kit.liveSubscriptions == 0)
+
+        flags.overrides[.plusEnabled] = true
+        try await plusEventually { kit.liveSubscriptions == 1 }
+        #expect(kit.calls.filter { $0 == "updates" }.count == 2)
+        #expect(kit.terminatedSubscriptions == 1)
+    }
 }
 
 @MainActor

@@ -7,7 +7,9 @@ protocol StoreKitClient: Sendable {
     func unfinished() async -> [PlusTransaction]
     func currentEntitlements() async -> [PlusTransaction]
     func sync() async throws
-    func finish(_ transactionID: UInt64) async
+    /// Finishes `version`'s transaction, only while it's the newest version read for its ID: StoreKit finishes per ID,
+    /// so an older version's finish would acknowledge a newer one (a revocation) before the platform decided it.
+    func finish(_ version: PlusTransactionVersion) async
 }
 
 struct PlusTransaction: Sendable, Equatable {
@@ -18,6 +20,14 @@ struct PlusTransaction: Sendable, Equatable {
     let signedTransaction: String
     let signedRenewalInfo: String?
     let appAccountToken: UUID?
+    let revocationDate: Date?
+
+    var version: PlusTransactionVersion { PlusTransactionVersion(id: id, revocationDate: revocationDate) }
+}
+
+/// One version of a transaction: a revocation keeps the ID.
+struct PlusTransactionVersion: Hashable, Sendable {
+    let id: UInt64
     let revocationDate: Date?
 }
 
