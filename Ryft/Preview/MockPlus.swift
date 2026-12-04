@@ -63,4 +63,52 @@ enum MockPlus {
     static func introductionInputs(_ name: String) -> PlusIntroductionPresentation.Inputs {
         introductionStates.first { $0.name == name }?.inputs ?? .init(state: .none, products: products, load: .loaded)
     }
+
+    // MARK: Profile (ui-spec B)
+
+    static let endsInTwoWeeks: Date = Calendar.current.date(byAdding: .day, value: 14, to: .now) ?? .now
+    /// When a stale Plus was last known active: three days ago.
+    static let lastKnownActive: Date = Calendar.current.date(byAdding: .day, value: -3, to: .now) ?? .now
+
+    static let ending = Plus(active: true, source: .appStore, product: yearly.id, expiresAt: endsInTwoWeeks, willRenew: false,
+                             inGrace: false, environment: .production)
+    static let grace = Plus(active: true, source: .appStore, product: monthly.id, expiresAt: renewsInAMonth, willRenew: true,
+                            inGrace: true, environment: .production)
+    static let grant = Plus(active: true, source: .grant, product: nil, expiresAt: renewsInAMonth, willRenew: false,
+                            inGrace: false, environment: nil)
+    static let stale = Plus(active: true, source: .appStore, product: monthly.id, expiresAt: lastKnownActive, willRenew: true,
+                            inGrace: false, environment: .production)
+
+    /// Every state of Profile → RYFT Plus the previews and the shots draw (ui-spec B3, D), by name: with `plus.enabled` on
+    /// and the offer reachable (the designed shipped set), but "free-restore-only" and "flag-off-renews".
+    static let profileStates: [(name: String, inputs: PlusProfilePresentation.Inputs)] = [
+        ("free", .init(state: .none, canRestore: true, canPresentOffer: true)),
+        // No paid benefit shipped (the offer can't open): the slot still leads here, to Restore.
+        ("free-restore-only", .init(state: .none, canRestore: true)),
+        ("renews", .init(state: .active(active), productName: monthly.displayName, canRestore: true)),
+        ("ends", .init(state: .active(ending), productName: yearly.displayName, canRestore: true)),
+        ("grace", .init(state: .active(grace), productName: monthly.displayName, canRestore: true)),
+        ("sandbox", .init(state: .active(sandbox), productName: monthly.displayName, canRestore: true)),
+        ("grant", .init(state: .active(grant), canRestore: true)),
+        ("stale", .init(state: .stale(stale, asOf: lastKnownActive), canRestore: true)),
+        ("activating", .init(state: .activating, canRestore: true)),
+        ("pending", .init(state: .pending, canRestore: true)),
+        ("failed-could-not-activate", .init(state: .failed(.couldNotActivate(requestID: "req_7f3a9c")), canRestore: true)),
+        ("restore-nothing", .init(state: .none, canRestore: true, canPresentOffer: true, restoreFoundNothing: true)),
+        ("restore-failed", .init(state: .failed(.storeUnavailable), canRestore: true)),
+        // Restore failed over a Plus RYFT can't confirm: the failure first, then the stale plan "as of" its date.
+        ("restore-failed-stale", .init(state: .failed(.storeUnavailable), productName: monthly.displayName, canRestore: true,
+                                       underlying: .stale(stale, asOf: lastKnownActive))),
+        // `plus.enabled` off over a cached subscriber: the status and Manage, no Restore.
+        ("flag-off-renews", .init(state: .active(active), productName: monthly.displayName)),
+    ]
+
+    static func profileInputs(_ name: String) -> PlusProfilePresentation.Inputs {
+        profileStates.first { $0.name == name }?.inputs ?? .init(state: .none, canRestore: true, canPresentOffer: true)
+    }
+
+    /// The slot's states on Profile's main page (B1), as the account's cached Plus gives them.
+    static let slotStates: [(name: String, plus: Plus?)] = [
+        ("free", nil), ("renews", active), ("ends", ending), ("grace", grace), ("stale", stale),
+    ]
 }

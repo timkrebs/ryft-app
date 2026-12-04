@@ -51,9 +51,10 @@ final class ScreenModels {
     private let library: TrainLibrary
 
     /// `train`: the live workout's coordinator, which Profile asks what ending the demo would discard (nil in tests
-    /// and previews that don't need it).
+    /// and previews that don't need it). `plusShipped`: the Plus benefits this build ships (previews inject the designed set).
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, store: TrainStore, library: TrainLibrary,
-         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil) {
+         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil,
+         plusShipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild) {
         self.coordinator = coordinator
         let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
         self.homeSync = homeSync
@@ -61,7 +62,7 @@ final class ScreenModels {
         let plus = PlusStore(state: state)
         self.plus = plus
         state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
-        plusIntroduction = PlusIntroduction(env: state.env, store: plus)
+        plusIntroduction = PlusIntroduction(env: state.env, store: plus, shipped: plusShipped)
         self.sync = sync
         self.trainSync = trainSync
         self.library = library

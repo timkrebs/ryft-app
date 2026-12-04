@@ -39,6 +39,25 @@ Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding.
 | UV3 | German hyphenated the example and feature rows | ui | Fixed. Terms/Privacy links keep hyphenation: "Nutzungsbedingungen" is wider than an AX3 line |
 | UV4 | Example label too bright; Details looked like a button | ui | Fixed: `textSecondary`; Details is an underlined link |
 
+## Step 3 (feat/plus-profile), on d70b0692
+
+Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding. Fixed in 46087be6.
+
+| # | Finding | From | Decision |
+|---|---|---|---|
+| CR1 | A failed Restore hid a stale Plus | code | Fixed: the failure, then the stale notice, the plan, Manage and Restore; the row keeps "as of" |
+| CR2 | "Nothing to restore" guessed from the state | code | Fixed: from `PlusRestoreOutcome`; a cancel shows nothing |
+| CR3 | Demo lost the deletion warning | code | Fixed: Demo always shows the note and the general paragraph with Manage (never claims a renewing subscription) |
+| CR4 | Manage sheet anchor without a stable identity; two `Fmt.date` overloads; preview-only parameter in release | code | Fixed |
+| UV1 | Delete alert not captured | ui | Fixed: en, de, en-AX3, de-AX3, signed in and Demo |
+| UV2 | Slots composite looked dimmed | ui | Fixed: full brightness |
+| UV3 | Dates and the AX3 link gap | ui | Fixed: no break inside a date at AX3 |
+
+## CI
+
+- #188: the strict-warnings build failed on Apple's `SKTestTransaction.h` (deprecated `SKPaymentTransactionState`) when building the StoreKitTest module. Fixed in `Production.xcconfig` for RyftTests only (clang deprecations stay warnings).
+- #189: two string-key lines over SwiftLint's 280-character limit; `swiftlint:disable:next line_length`, as elsewhere in the app.
+
 ## CI: StoreKit session tests on a fresh simulator
 
 - **Seen:** on #188, `buy()` hung for 120 s. The task-group `withDeadline` could not return before StoreKit did, so its 10 s and 30 s deadlines never fired.
@@ -50,3 +69,19 @@ Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding.
   - Where it runs, an unprimed simulator records a **failure** in every test.
   - The Full job first makes one throwaway run of the suite ("Prime StoreKit", result ignored) to get past the prompt, since the next process's purchases answer. Not yet seen on CI: if the prompt outlives the process there, the nightly is red until priming is solved.
 - **Open:** the required PR job has no live StoreKit coverage. Only the mock-based `PlusStoreTests` run there.
+
+## Codex r2 (last round)
+
+Every finding held: each new test failed on the old head before its fix.
+
+| # | Finding | Test | Fix | PR |
+|---|---|---|---|---|
+| 1 | No Restore entry without a shipped benefit | `aReturningSubscriberCanRestoreWithoutTheOffer`, `restoreDoesntWaitForSomethingToBuy` | Free slot shows when the offer can open or `PlusStore.usesStoreKit`; page Restore follows `usesStoreKit` | #190 |
+| 2 | Uncoded 404 strands a delivery across re-enable | `aDeliveryKeptByAMissingRouteIsSentAgainOnceTheRouteRecovers` | `routeLocked` deliveries leave `attempted` when the route lock clears | #188 |
+| 3 | Reconciliation GET joins a pre-POST flight | `theReadAfterAnAmbiguousPostAnswerStartsAfterItAndAnOlderReadIsNotStored` | Supersede `.me`, read `.changed(since:)` | #188 |
+| 4 | Purchase 200 finishes a same-ID revocation | `anEarlierPurchaseConfirmedLeavesARevocationOfTheSameIDUnfinished`, `LatestTransactionsTests` | `finish(PlusTransactionVersion)`; live adapter finishes only the newest version (`LatestTransactions`) | #188 |
+| 5 | Request leaves after kill switch | `aPostHeldAtItsAttemptCheckDoesNotLeaveOncePlusTurnsOff`, `aTokenRequestHeld…` | `checkRequest` requires `usesStoreKit` (silent) | #188 |
+| 6 | StoreKit while disabled | `turningPlusOffEndsTheUpdatesSubscriptionAndOnSubscribesAgain`; `flagOffSubscriberSeesTheStatusWithoutRestoreOrOffer` | Off cancels the updates listener (#188); `appear()` gated on `usesStoreKit` (#190) | #188, #190 |
+| 7 | Blanket clang deprecation downgrade; `! grep` never fails | `make check-ci-warnings` (in `lint`): SDK-only log exits 0, repository-header log exits 1 | `-Xcc --system-header-prefix=StoreKitTest/` (local strict build: no `SKTestTransaction.h` line; without any exception it is an error); `scripts/ci-warnings.sh` | #188 |
+
+Decision: F4's revocation answer is a `422`, which `PlusDelivery` keeps (not finishes), as Codex proposed. Known edge: a route-locked delivery that later gets a keeping failure is sent once more on the next flag/config/account change; confirmed deliveries never are.

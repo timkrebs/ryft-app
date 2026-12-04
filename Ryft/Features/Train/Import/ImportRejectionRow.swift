@@ -79,7 +79,7 @@ struct ImportRejectionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
-            Text(verbatim: [item.date.map(Fmt.date), item.title].compactMap { $0 }.joined(separator: " · "))
+            Text(verbatim: [item.date.map { Fmt.date($0) }, item.title].compactMap { $0 }.joined(separator: " · "))
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
