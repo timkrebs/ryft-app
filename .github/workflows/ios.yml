@@ -279,6 +279,20 @@ jobs:
             xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
           fi
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Prime StoreKit
+        if: env.RUN == 'true' && env.FULL == 'true'
+        # On a new simulator the first purchase waits on the system's Apple Account prompt, and no purchase in that
+        # process answers. The next process's purchases do (docs/work/2026-12-03-plus-storekit/review.md). This
+        # throwaway run of the StoreKit suite is that first process. Its result doesn't count: the Full plan runs the
+        # suite again (RYFT_STOREKIT_SESSION_TESTS=1), and every scenario fails there if StoreKit still isn't primed.
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          rm -rf build/StoreKitPrime.xcresult
+          unset XCODE_XCCONFIG_FILE
+          xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -only-testing:RyftTests/PlusStoreKitSessionTests -resultBundlePath build/StoreKitPrime.xcresult || true
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
         timeout-minutes: 45

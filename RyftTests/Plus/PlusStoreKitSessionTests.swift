@@ -24,11 +24,20 @@ private struct StoreKitWarmUpFailed: Error, CustomStringConvertible {
     let description: String
 }
 
+/// Where the suite runs: only where `RYFT_STOREKIT_SESSION_TESTS=1` (the Full plan, so the nightly). It needs a simulator
+/// whose StoreKit is primed (see `warmUp`), and CI's pull-request jobs create a fresh one per job: there it would only
+/// report a skip, so the Unit plan leaves it out instead of passing without a purchase. Where it runs, an unprimed
+/// simulator fails every test: a green run means all scenarios reached their assertions.
+private enum StoreKitSuite {
+    static let enabled = ProcessInfo.processInfo.environment["RYFT_STOREKIT_SESSION_TESTS"] == "1"
+}
+
 /// Every bound below is real time. The limit applies per test, and the first test also pays for the warm-up. Worst
 /// case, bounded: products served 50 s + 2 warm-up purchases of 30 s + settling, then `buy` loads products (15 s) and
 /// purchases (30 s) = about 160 s. Two minutes would end the test with a bare timeout instead of the message of
 /// whichever bound fired, so the limit is three.
-@Suite(.serialized, .tags(.storeKit), .timeLimit(.minutes(3)))
+@Suite(.serialized, .tags(.storeKit), .timeLimit(.minutes(3)),
+       .enabled(if: StoreKitSuite.enabled, "Runs where RYFT_STOREKIT_SESSION_TESTS=1 (TestPlans/Full)"))
 @MainActor
 struct PlusStoreKitSessionTests {
     @Test func buy() async throws {
@@ -234,7 +243,8 @@ struct PlusStoreKitSessionTests {
         #expect(await unfinishedIDs().isEmpty)
     }
 
-    /// The test session, warmed; nil (after a known issue) on a simulator whose StoreKit isn't primed: the test then ends.
+    /// The test session, warmed. On a simulator whose StoreKit isn't primed it records a failure and returns nil: the
+    /// test ends red, never green without its scenario.
     private func makeSession() async throws -> SKTestSession? {
         let bundle = Bundle(for: StoreKitBundleToken.self)
         let url = try #require(bundle.url(forResource: "RyftPlus", withExtension: "storekit")
@@ -245,7 +255,7 @@ struct PlusStoreKitSessionTests {
         session.disableDialogs = true
         try await warmUpOnce(session)
         if let unprimed = StoreKitWarmth.unprimed {
-            withKnownIssue(Comment(rawValue: unprimed)) { throw StoreKitWarmUpFailed(description: unprimed) }
+            Issue.record(Comment(rawValue: unprimed))
             return nil
         }
         await quiesce()
@@ -317,10 +327,10 @@ struct PlusStoreKitSessionTests {
             // Measured (screenshot, 2026-12-04): on a simulator that has never made a purchase (CI creates one per job),
             // the first purchase raises the system's "Sign in to Apple Account" prompt despite `disableDialogs`, and no
             // purchase in this process answers; a unit test can't dismiss it. Once a process has got past it, purchases
-            // answer in under a second. Not a failure of the app: recorded as a known issue, the suite runs on a primed
-            // simulator (locally; CI priming is an open item in review.md).
+            // answer in under a second. Not a failure of the app, but none of the scenarios ran: every test fails with
+            // this message, so the run can't pass without them (`StoreKitSuite`; CI priming is an open item in review.md).
             StoreKitWarmth.unprimed = "StoreKit on this simulator isn't primed: the first purchase is waiting on the system's "
-                + "Apple Account prompt (no answer in 2 × 30 s). The StoreKit session tests didn't run here."
+                + "Apple Account prompt (no answer in 2 × 30 s). None of the StoreKit session scenarios ran."
             return
         }
         throw StoreKitWarmUpFailed(description: "The warm-up purchase of \(product.id) failed: \(lastProblem)")
