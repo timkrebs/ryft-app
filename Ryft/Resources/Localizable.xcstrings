@@ -7010,6 +7010,3801 @@
         }
       }
     },
+    "coach.card.kicker" : {
+      "comment" : "Coach card: the kicker over the stance word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's brief"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutiger Überblick"
+          }
+        }
+      }
+    },
+    "coach.card.kicker.stance" : {
+      "comment" : "Coach row: the kicker with the stance word, e.g. Today's brief · Ease.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's brief · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutiger Überblick · %@"
+          }
+        }
+      }
+    },
+    "coach.card.stale.day" : {
+      "comment" : "Coach card: the kicker of an older brief; the date, e.g. Sun 17 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom %@"
+          }
+        }
+      }
+    },
+    "coach.card.stale.day.a11y" : {
+      "comment" : "VoiceOver, coach card: said after an older brief's line; the long date.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom %@."
+          }
+        }
+      }
+    },
+    "coach.card.stale.yesterday" : {
+      "comment" : "Coach card: the kicker of yesterday's brief; the date, e.g. Sun 17 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From yesterday · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von gestern · %@"
+          }
+        }
+      }
+    },
+    "coach.card.stale.yesterday.a11y" : {
+      "comment" : "VoiceOver, coach card: said after a stale brief's line; the long date, e.g. Sunday 17 January.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "From yesterday, %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von gestern, %@."
+          }
+        }
+      }
+    },
+    "coach.card.why" : {
+      "comment" : "Coach card: beside the kicker, opens how today was decided.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Why"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum"
+          }
+        }
+      }
+    },
+    "coach.card.why.hint" : {
+      "comment" : "VoiceOver hint on the coach card's stance and on a coach row.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens how today was decided"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet, wie der Tag entschieden wurde"
+          }
+        }
+      }
+    },
+    "coach.confidence.a11y" : {
+      "comment" : "VoiceOver, coach card: the confidence line's name.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Confidence"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlässlichkeit"
+          }
+        }
+      }
+    },
+    "coach.confidence.baseline.a11y" : {
+      "comment" : "VoiceOver, coach confidence: the baselines' progress while they calibrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Baseline building: load day %1$lld of %2$lld, night %3$lld of %4$lld."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basiswert entsteht: Trainingslast Tag %1$lld von %2$lld, Nacht %3$lld von %4$lld."
+          }
+        }
+      }
+    },
+    "coach.confidence.estimated" : {
+      "comment" : "Coach confidence word: the pillar rests on an estimate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "estimated"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "geschätzt"
+          }
+        }
+      }
+    },
+    "coach.confidence.fuel" : {
+      "comment" : "Coach confidence: the fuel pillar.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        }
+      }
+    },
+    "coach.confidence.fuel.mid" : {
+      "comment" : "VoiceOver, coach confidence: the fuel pillar at the end of a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "fuel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        }
+      }
+    },
+    "coach.confidence.item" : {
+      "comment" : "Coach confidence: a pillar and its word, e.g. Training measured.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "coach.confidence.measured" : {
+      "comment" : "Coach confidence word: the pillar rests on measured data.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "measured"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "gemessen"
+          }
+        }
+      }
+    },
+    "coach.confidence.missing" : {
+      "comment" : "Coach confidence word: the pillar has no data.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "missing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fehlt"
+          }
+        }
+      }
+    },
+    "coach.confidence.recovery" : {
+      "comment" : "Coach confidence: the recovery pillar.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.confidence.recovery.mid" : {
+      "comment" : "VoiceOver, coach confidence: the recovery pillar in the middle of a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "recovery"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.confidence.training" : {
+      "comment" : "Coach confidence: the training pillar.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Training"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "coach.deficit.halved" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is halved today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist heute halbiert."
+          }
+        }
+      }
+    },
+    "coach.deficit.halved.signals" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is halved; a list of served signals.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is halved today because %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist heute halbiert, denn %@."
+          }
+        }
+      }
+    },
+    "coach.deficit.macroFloors" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is paused to keep the macro minimums.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is paused to keep protein and fat at their minimums."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist pausiert, damit Protein und Fett bei ihren Mindestwerten bleiben."
+          }
+        }
+      }
+    },
+    "coach.deficit.other" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is paused (no reason the app knows).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your plan pauses the deficit today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan pausiert das Defizit heute."
+          }
+        }
+      }
+    },
+    "coach.deficit.paused.signals" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is paused; a list of served signals.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is paused today because %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist heute pausiert, denn %@."
+          }
+        }
+      }
+    },
+    "coach.deficit.raceWindow" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is paused around a race.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is paused around your race."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist rund um deinen Wettkampf pausiert."
+          }
+        }
+      }
+    },
+    "coach.deficit.rapidWeightLoss" : {
+      "comment" : "Coach Why sheet, Fuel: the deficit is paused after weight dropped fast.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is paused after a fast drop in weight."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist nach einem schnellen Gewichtsverlust pausiert."
+          }
+        }
+      }
+    },
+    "coach.delta.line" : {
+      "comment" : "Coach Why sheet, Fuel: today's plan against yesterday's (signed kcal) and why.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs yesterday's plan, because %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem gestrigen Plan, denn %2$@."
+          }
+        }
+      }
+    },
+    "coach.delta.line.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's plan against the day before's (signed kcal; that day's short date, e.g. Sat 16 Jan) and why.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@, because %3$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@, denn %3$@."
+          }
+        }
+      }
+    },
+    "coach.delta.line.plain" : {
+      "comment" : "Coach Why sheet, Fuel: today's plan against yesterday's, signed kcal.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan."
+          }
+        }
+      }
+    },
+    "coach.delta.line.plain.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's plan against the day before's, signed kcal; that day's short date, e.g. Sat 16 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@."
+          }
+        }
+      }
+    },
+    "coach.delta.reason.deficitLoosened" : {
+      "comment" : "Coach Why sheet, after because: why today's plan differs from yesterday's.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your deficit is halved"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Defizit ist halbiert"
+          }
+        }
+      }
+    },
+    "coach.delta.reason.deficitPaused" : {
+      "comment" : "Coach Why sheet, after because: why today's plan differs from yesterday's.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your deficit is paused"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Defizit ist pausiert"
+          }
+        }
+      }
+    },
+    "coach.delta.reason.deficitResumed" : {
+      "comment" : "Coach Why sheet, after because: why today's plan differs from yesterday's.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your deficit is back"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Defizit ist wieder aktiv"
+          }
+        }
+      }
+    },
+    "coach.delta.reason.raceWindow" : {
+      "comment" : "Coach Why sheet, after because: why today's plan differs from yesterday's.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your race is close"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Wettkampf steht kurz bevor"
+          }
+        }
+      }
+    },
+    "coach.delta.reason.sessionClass" : {
+      "comment" : "Coach Why sheet, after because: why today's plan differs from yesterday's.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "today's session or range sets the carbohydrate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Einheit oder Spanne von heute setzt den Kohlenhydratbedarf"
+          }
+        }
+      }
+    },
+    "coach.delta.reason.sessionClass.dated" : {
+      "comment" : "Coach Why sheet, after because: why an earlier brief's plan differs from the day before's (the brief is not today's).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the day's session or range sets the carbohydrate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Einheit oder Spanne des Tages setzt den Kohlenhydratbedarf"
+          }
+        }
+      }
+    },
+    "coach.delta.rest" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan: less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan: weniger Kohlenhydrate am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@: less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@: weniger Kohlenhydrate am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.proteinSame" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan against yesterday's (signed kcal, e.g. −288): less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan: less carbohydrate on a rest day, protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan: weniger Kohlenhydrate am Ruhetag, Protein unverändert."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.proteinSame.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan against the day before's (signed kcal, e.g. −288; that day's short date, e.g. Sat 16 Jan): less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ kcal vs the plan for %2$@: less carbohydrate on a rest day, protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kcal gegenüber dem Plan vom %2$@: weniger Kohlenhydrate am Ruhetag, Protein unverändert."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's and less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as yesterday's plan, with less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im gestrigen Plan, mit weniger Kohlenhydraten am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan) and less carbohydrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as the plan for %@, with less carbohydrate on a rest day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im Plan vom %@, mit weniger Kohlenhydraten am Ruhetag."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy.proteinSame" : {
+      "comment" : "Coach Why sheet, Fuel: a rest day's plan has the same energy as yesterday's, less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as yesterday's plan, with less carbohydrate on a rest day and protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im gestrigen Plan, mit weniger Kohlenhydraten am Ruhetag und unverändertem Protein."
+          }
+        }
+      }
+    },
+    "coach.delta.rest.sameEnergy.proteinSame.dated" : {
+      "comment" : "Coach Why sheet, Fuel: an earlier brief's rest-day plan has the same energy as the day before's (its short date, e.g. Sat 16 Jan), less carbohydrate, the same protein.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Same kcal as the plan for %@, with less carbohydrate on a rest day and protein unchanged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gleiche kcal wie im Plan vom %@, mit weniger Kohlenhydraten am Ruhetag und unverändertem Protein."
+          }
+        }
+      }
+    },
+    "coach.effect.carbsRaised" : {
+      "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today has more carbohydrate."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute gibt es mehr Kohlenhydrate."
+          }
+        }
+      }
+    },
+    "coach.effect.carbsRaised.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The plan for %@ has more carbohydrate."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Plan vom %@ hat mehr Kohlenhydrate."
+          }
+        }
+      }
+    },
+    "coach.effect.deficitLoosened" : {
+      "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's deficit is halved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist heute halbiert."
+          }
+        }
+      }
+    },
+    "coach.effect.deficitLoosened.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The deficit on %@ is halved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist am %@ halbiert."
+          }
+        }
+      }
+    },
+    "coach.effect.deficitPaused" : {
+      "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's deficit is paused."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist heute pausiert."
+          }
+        }
+      }
+    },
+    "coach.effect.deficitPaused.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The deficit on %@ is paused."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist am %@ pausiert."
+          }
+        }
+      }
+    },
+    "coach.effect.targetLowered" : {
+      "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's range is lower."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich heute ist niedriger."
+          }
+        }
+      }
+    },
+    "coach.effect.targetLowered.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The range on %@ is lower."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich am %@ ist niedriger."
+          }
+        }
+      }
+    },
+    "coach.effect.targetRaised" : {
+      "comment" : "Coach Why sheet, Yesterday: what yesterday changed today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's range is higher."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich heute ist höher."
+          }
+        }
+      }
+    },
+    "coach.effect.targetRaised.dated" : {
+      "comment" : "Coach Why sheet, an earlier brief's day-before block: what that day changed on the brief's day (its short date, e.g. Sun 17 Jan).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The range on %@ is higher."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich am %@ ist höher."
+          }
+        }
+      }
+    },
+    "coach.fuel.delta" : {
+      "comment" : "Coach Fuel row: today's plan against yesterday's, signed kcal, e.g. +250.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal vs yesterday's plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem gestrigen Plan"
+          }
+        }
+      }
+    },
+    "coach.fuel.delta.down.a11y" : {
+      "comment" : "VoiceOver, coach Fuel row: today's plan is lower than yesterday's by this much.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kilocalories fewer than yesterday's plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien weniger als der gestrige Plan"
+          }
+        }
+      }
+    },
+    "coach.fuel.delta.up.a11y" : {
+      "comment" : "VoiceOver, coach Fuel row: today's plan is higher than yesterday's by this much.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kilocalories more than yesterday's plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien mehr als der gestrige Plan"
+          }
+        }
+      }
+    },
+    "coach.fuel.kcal" : {
+      "comment" : "Coach Fuel row: the energy unit.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "kcal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal"
+          }
+        }
+      }
+    },
+    "coach.fuel.kcal.a11y" : {
+      "comment" : "VoiceOver, coach Fuel row: the day's energy target.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kilocalories"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien"
+          }
+        }
+      }
+    },
+    "coach.fuel.label" : {
+      "comment" : "Coach card: the Fuel row's label.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        }
+      }
+    },
+    "coach.fuel.macros.a11y" : {
+      "comment" : "VoiceOver, coach Fuel row: the three macros in grams.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protein %1$lld grams, carbohydrate %2$lld grams, fat %3$lld grams"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein %1$lld Gramm, Kohlenhydrate %2$lld Gramm, Fett %3$lld Gramm"
+          }
+        }
+      }
+    },
+    "coach.fuel.noPlan" : {
+      "comment" : "Coach Fuel row: there is no fuel plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No fuel plan yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Energieplan"
+          }
+        }
+      }
+    },
+    "coach.fuel.noPlan.add" : {
+      "comment" : "Coach Fuel row: what to add for a fuel plan; a list, e.g. your goal, your height and your weight.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add %@ to get fuel targets."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ergänze %@, um Energieziele zu sehen."
+          }
+        }
+      }
+    },
+    "coach.fuel.noPlan.consent" : {
+      "comment" : "Coach Fuel row: the fuel plan needs the nutrition consent.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Allow nutrition data to get fuel targets."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube Ernährungsdaten, um Energieziele zu sehen."
+          }
+        }
+      }
+    },
+    "coach.fuel.notCounted" : {
+      "comment" : "Coach Fuel row: why fuel does not count yet (too few logged days).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel counts once 2 of your last 3 days are logged."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie zählt, sobald 2 deiner letzten 3 Tage erfasst sind."
+          }
+        }
+      }
+    },
+    "coach.fuel.tag.halved" : {
+      "comment" : "Coach Fuel row tag: today's calorie deficit runs at half.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deficit halved today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defizit heute halbiert"
+          }
+        }
+      }
+    },
+    "coach.fuel.tag.paused" : {
+      "comment" : "Coach Fuel row tag: today's calorie deficit is paused.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Deficit paused today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defizit heute pausiert"
+          }
+        }
+      }
+    },
+    "coach.guardrail.carbFloor" : {
+      "comment" : "Coach guardrail panel: carbohydrate has a floor today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Carbohydrate has a minimum today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenhydrate haben heute ein Minimum."
+          }
+        }
+      }
+    },
+    "coach.guardrail.changed" : {
+      "comment" : "Coach guardrail panel: the label over what the guardrail changed.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What changed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was sich geändert hat"
+          }
+        }
+      }
+    },
+    "coach.guardrail.clears" : {
+      "comment" : "Coach guardrail panel: the label over what ends the guardrail.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What brings it back"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was es zurückbringt"
+          }
+        }
+      }
+    },
+    "coach.guardrail.clears.a11y" : {
+      "comment" : "VoiceOver, coach guardrail panel: what ends the guardrail; a lever sentence.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What brings it back: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was es zurückbringt: %@"
+          }
+        }
+      }
+    },
+    "coach.guardrail.deficitPaused" : {
+      "comment" : "Coach guardrail panel: the calorie deficit is paused.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your deficit is paused."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Defizit ist pausiert."
+          }
+        }
+      }
+    },
+    "coach.guardrail.energyRaised" : {
+      "comment" : "Coach guardrail panel: the energy target is raised.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your energy target is raised."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Energieziel ist erhöht."
+          }
+        }
+      }
+    },
+    "coach.guardrail.since" : {
+      "comment" : "Coach guardrail panel: the first day of the period, e.g. Sat 16 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Since %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit %@"
+          }
+        }
+      }
+    },
+    "coach.guardrail.since.a11y" : {
+      "comment" : "VoiceOver, coach guardrail panel: the first day of the period, long date.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Since %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seit %@."
+          }
+        }
+      }
+    },
+    "coach.guardrail.targetCapped" : {
+      "comment" : "Coach guardrail panel: the strain range is capped to the light range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's range is the lighter one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Bereich heute ist der leichtere."
+          }
+        }
+      }
+    },
+    "coach.guardrail.title" : {
+      "comment" : "Coach card: the guardrail panel's title (fuel comes before training).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel first"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie zuerst"
+          }
+        }
+      }
+    },
+    "coach.lever.checkIn" : {
+      "comment" : "Coach lever: do the morning check-in.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Do your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mach deinen Morgen-Check-in."
+          }
+        }
+      }
+    },
+    "coach.lever.checkIn.action" : {
+      "comment" : "Coach: the link that opens the morning check-in.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Check in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in"
+          }
+        }
+      }
+    },
+    "coach.lever.easyDay" : {
+      "comment" : "Coach lever: keep today's training easy.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep today easy."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte den Tag locker."
+          }
+        }
+      }
+    },
+    "coach.lever.eatToPlan" : {
+      "comment" : "Coach lever: eat to the fuel plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Eat to your plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iss nach Plan."
+          }
+        }
+      }
+    },
+    "coach.lever.eatToPlan.days" : {
+      "comment" : "Coach lever: eat to the fuel plan for a number of days (plural).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eat to your plan for %lld day."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Eat to your plan for %lld days."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Iss %lld Tag lang nach Plan."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Iss %lld Tage lang nach Plan."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "coach.lever.sleepWindow" : {
+      "comment" : "Coach lever: keep to tonight's sleep window; the window's two times.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep to your sleep window tonight: %1$@–%2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dich heute Nacht an dein Schlaffenster: %1$@–%2$@."
+          }
+        }
+      }
+    },
+    "coach.lever.sleepWindow.plain" : {
+      "comment" : "Coach lever: keep to tonight's sleep window (no window served).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Keep to your sleep window tonight."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dich heute Nacht an dein Schlaffenster."
+          }
+        }
+      }
+    },
+    "coach.line.availability" : {
+      "comment" : "Coach card line: fuel under the plan since a day, e.g. Sat 16 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your fuel has been under your plan since %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Energiezufuhr liegt seit %@ unter dem Plan."
+          }
+        }
+      }
+    },
+    "coach.line.availability.undated" : {
+      "comment" : "Coach card line: fuel has been under the plan (no start day).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your fuel has been under your plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Energiezufuhr liegt unter dem Plan."
+          }
+        }
+      }
+    },
+    "coach.line.calibrating" : {
+      "comment" : "Coach card line: the baselines are still calibrating.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your baseline is still building."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Basiswert entsteht noch."
+          }
+        }
+      }
+    },
+    "coach.line.fuelLow" : {
+      "comment" : "Coach card line: intake under the fuel plan for a number of days (plural).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You've eaten under your plan for %lld day."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You've eaten under your plan for %lld days."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du hast seit %lld Tag weniger gegessen als geplant."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du hast seit %lld Tagen weniger gegessen als geplant."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "coach.line.fuelLow.undated" : {
+      "comment" : "Coach card line: intake under the fuel plan, no day count served.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You've eaten under your plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast weniger gegessen als geplant."
+          }
+        }
+      }
+    },
+    "coach.line.loadAbove" : {
+      "comment" : "Coach card line: this week's training load is above the account's usual.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your load is above your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingslast liegt über dem Üblichen."
+          }
+        }
+      }
+    },
+    "coach.line.loadAsUsual" : {
+      "comment" : "Coach card line: the training load is at the account's usual.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your load is as usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingslast ist wie üblich."
+          }
+        }
+      }
+    },
+    "coach.line.loadBelow" : {
+      "comment" : "Coach card line: this week's training load is below the account's usual.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your load is below your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingslast liegt unter dem Üblichen."
+          }
+        }
+      }
+    },
+    "coach.line.noRecovery" : {
+      "comment" : "Coach card line: no recovery score yet today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "There is no recovery yet today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute gibt es noch keine Erholung."
+          }
+        }
+      }
+    },
+    "coach.line.paused" : {
+      "comment" : "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Rest up. Your training range is paused until you change your status."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhe dich aus. Dein Trainingsbereich ist pausiert, bis du deinen Status änderst."
+          }
+        }
+      }
+    },
+    "coach.line.recoveryHigh" : {
+      "comment" : "Coach card line: recovery is in its high band.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery is high."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist hoch."
+          }
+        }
+      }
+    },
+    "coach.line.recoveryLow" : {
+      "comment" : "Coach card line: recovery is in its low band.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery is low."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist niedrig."
+          }
+        }
+      }
+    },
+    "coach.line.recoveryModerate" : {
+      "comment" : "Coach card line: recovery is in its moderate band.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery is moderate."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist mittel."
+          }
+        }
+      }
+    },
+    "coach.line.steady" : {
+      "comment" : "Coach card line: a hold day with nothing but recovery behind it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A steady day."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein gleichmäßiger Tag."
+          }
+        }
+      }
+    },
+    "coach.line.underfueled" : {
+      "comment" : "Coach card line: yesterday's intake was under the fuel plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Yesterday's fuel was under your plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern lag deine Energiezufuhr unter dem Plan."
+          }
+        }
+      }
+    },
+    "coach.macro.carbs" : {
+      "comment" : "Coach Fuel row: the carbohydrate macro.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Carbs"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kohlenhydrate"
+          }
+        }
+      }
+    },
+    "coach.macro.fat" : {
+      "comment" : "Coach Fuel row: the fat macro.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fat"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fett"
+          }
+        }
+      }
+    },
+    "coach.macro.grams" : {
+      "comment" : "Coach Fuel row: the unit after a macro's grams.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "g"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g"
+          }
+        }
+      }
+    },
+    "coach.macro.protein" : {
+      "comment" : "Coach Fuel row: the protein macro.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Protein"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protein"
+          }
+        }
+      }
+    },
+    "coach.note.chipAction" : {
+      "comment" : "VoiceOver action on a coach note (Plus): opens the sheet that shows where its numbers come from.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Show where the numbers come from"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigen, woher die Zahlen kommen"
+          }
+        }
+      }
+    },
+    "coach.note.consent" : {
+      "comment" : "Coach (Plus): the switch that allows a short note written by AI from the account's numbers.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add a short note written by AI from your numbers"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine kurze, von KI aus deinen Zahlen geschriebene Notiz hinzufügen"
+          }
+        }
+      }
+    },
+    "coach.note.label" : {
+      "comment" : "Coach note (Plus): the label over a note an AI wrote from the account's numbers.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Written by AI from your numbers"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von KI aus deinen Zahlen geschrieben"
+          }
+        }
+      }
+    },
+    "coach.note.label.a11y" : {
+      "comment" : "VoiceOver, coach note (Plus): said before a note an AI wrote.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Written by AI from your numbers."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von KI aus deinen Zahlen geschrieben."
+          }
+        }
+      }
+    },
+    "coach.note.label.dated" : {
+      "comment" : "Coach note (Plus): the label over a note written on an earlier day; the day, e.g. Sun 17 Jan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Written by AI from your numbers · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von KI aus deinen Zahlen geschrieben · %@"
+          }
+        }
+      }
+    },
+    "coach.note.standard" : {
+      "comment" : "Coach note (Plus): the label over RYFT's fixed answer, which no AI wrote.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "RYFT's standard answer · not written by AI"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT-Standardantwort · nicht von KI geschrieben"
+          }
+        }
+      }
+    },
+    "coach.note.standard.a11y" : {
+      "comment" : "VoiceOver, coach note (Plus): said before RYFT's fixed answer.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "RYFT's standard answer, not written by AI."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT-Standardantwort, nicht von KI geschrieben."
+          }
+        }
+      }
+    },
+    "coach.progress.load" : {
+      "comment" : "Coach confidence: the training-load baseline's progress row.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Load"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingslast"
+          }
+        }
+      }
+    },
+    "coach.progress.nights" : {
+      "comment" : "Coach confidence: the nights baseline's progress row.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nights"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächte"
+          }
+        }
+      }
+    },
+    "coach.proposal.a11y" : {
+      "comment" : "VoiceOver, coach proposal (Plus): the label, the change's title, its before and after values, the reason.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@. From %3$@ to %4$@. %5$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@. %2$@. Von %3$@ auf %4$@. %5$@"
+          }
+        }
+      }
+    },
+    "coach.proposal.accept" : {
+      "comment" : "Coach proposal (Plus): the button that accepts the change.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accept"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annehmen"
+          }
+        }
+      }
+    },
+    "coach.proposal.accepted" : {
+      "comment" : "Coach proposal (Plus): after accepting; the new value, e.g. 22:00.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accepted · %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angenommen · %@"
+          }
+        }
+      }
+    },
+    "coach.proposal.accepted.a11y" : {
+      "comment" : "VoiceOver, coach proposal (Plus): after accepting; the new value.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Accepted. %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angenommen. %@."
+          }
+        }
+      }
+    },
+    "coach.proposal.assurance" : {
+      "comment" : "Coach proposal (Plus): under the two buttons.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nothing changes until you accept."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts ändert sich, bis du annimmst."
+          }
+        }
+      }
+    },
+    "coach.proposal.label" : {
+      "comment" : "Coach proposal (Plus): the card's label.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suggested change"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagene Änderung"
+          }
+        }
+      }
+    },
+    "coach.proposal.next" : {
+      "comment" : "Coach proposal (Plus): the label over the proposed value.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Proposed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag"
+          }
+        }
+      }
+    },
+    "coach.proposal.notNow" : {
+      "comment" : "Coach proposal (Plus): the button that declines the change.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt nicht"
+          }
+        }
+      }
+    },
+    "coach.proposal.now" : {
+      "comment" : "Coach proposal (Plus): the label over the current value.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt"
+          }
+        }
+      }
+    },
+    "coach.proposal.undo" : {
+      "comment" : "Coach proposal (Plus): the link that takes an accepted change back.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Undo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rückgängig"
+          }
+        }
+      }
+    },
+    "coach.reason.above" : {
+      "comment" : "VoiceOver, coach Why sheet: the load is above the usual (from the served code).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Above your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über dem Üblichen."
+          }
+        }
+      }
+    },
+    "coach.reason.ask" : {
+      "comment" : "Coach, Why sheet (Plus): a link under a reason that asks the coach about it.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ask about this"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dazu fragen"
+          }
+        }
+      }
+    },
+    "coach.reason.band.high" : {
+      "comment" : "VoiceOver, coach Why sheet: recovery's band word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "high"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "hoch"
+          }
+        }
+      }
+    },
+    "coach.reason.band.low" : {
+      "comment" : "VoiceOver, coach Why sheet: recovery's band word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "low"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "niedrig"
+          }
+        }
+      }
+    },
+    "coach.reason.band.moderate" : {
+      "comment" : "VoiceOver, coach Why sheet: recovery's band word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "moderate"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mittel"
+          }
+        }
+      }
+    },
+    "coach.reason.below" : {
+      "comment" : "VoiceOver, coach Why sheet: the load is below the usual (from the served code).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Below your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem Üblichen."
+          }
+        }
+      }
+    },
+    "coach.reason.days" : {
+      "comment" : "Coach Why sheet: how many days the value rests on (plural).",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "over %lld day"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "over %lld days"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "über %lld Tag"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "über %lld Tage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "coach.reason.estimated" : {
+      "comment" : "Coach Why sheet: the value is an estimate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Estimated."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt."
+          }
+        }
+      }
+    },
+    "coach.reason.estimated.baseline" : {
+      "comment" : "Coach Why sheet: recovery is estimated while the baselines calibrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Estimated while your baseline builds: night %1$lld of %2$lld."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt, solange dein Basiswert entsteht: Nacht %1$lld von %2$lld."
+          }
+        }
+      }
+    },
+    "coach.reason.estimated.checkIn" : {
+      "comment" : "Coach Why sheet: recovery is estimated from the morning check-in.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Estimated from your morning check-in."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt aus deinem Morgen-Check-in."
+          }
+        }
+      }
+    },
+    "coach.reason.title.availability" : {
+      "comment" : "Coach Why sheet: the energy-availability reason's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel available"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare Energie"
+          }
+        }
+      }
+    },
+    "coach.reason.title.fuelLow" : {
+      "comment" : "Coach Why sheet: the low-intake reason's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Intake against plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zufuhr gegenüber Plan"
+          }
+        }
+      }
+    },
+    "coach.reason.title.load" : {
+      "comment" : "Coach Why sheet: the training-load reason's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Load this week"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingslast diese Woche"
+          }
+        }
+      }
+    },
+    "coach.reason.title.recovery" : {
+      "comment" : "Coach Why sheet: the recovery reason's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.reason.title.underfueled" : {
+      "comment" : "Coach Why sheet: yesterday's intake against the plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Yesterday against plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern gegenüber Plan"
+          }
+        }
+      }
+    },
+    "coach.reason.unit.kcalPerDay" : {
+      "comment" : "Coach Why sheet: the unit after a daily kcal figure.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "kcal a day"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal pro Tag"
+          }
+        }
+      }
+    },
+    "coach.reason.unit.kcalPerKg" : {
+      "comment" : "Coach Why sheet: the unit of energy availability.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "kcal per kg fat-free mass"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "kcal pro kg fettfreier Masse"
+          }
+        }
+      }
+    },
+    "coach.reason.unit.score" : {
+      "comment" : "Coach Why sheet: the unit after a 0 to 100 score.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "of 100"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von 100"
+          }
+        }
+      }
+    },
+    "coach.reason.usual" : {
+      "comment" : "Coach Why sheet: the account's usual for this input.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your usual %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein üblicher Wert %@"
+          }
+        }
+      }
+    },
+    "coach.recover.a11y" : {
+      "comment" : "VoiceOver, coach Recover row: the bedtime window, the sleep need, the wake time.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bedtime between %1$@ and %2$@. Sleep need %3$@, wake at %4$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafenszeit zwischen %1$@ und %2$@. Schlafbedarf %3$@, Aufwachen um %4$@."
+          }
+        }
+      }
+    },
+    "coach.recover.label" : {
+      "comment" : "Coach card: the Recover row's label.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recover"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.recover.need" : {
+      "comment" : "Coach Recover row caption: the sleep need (hours:minutes) and the wake time.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sleep need %1$@ · wake %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafbedarf %1$@ · Aufwachen %2$@"
+          }
+        }
+      }
+    },
+    "coach.recover.none" : {
+      "comment" : "Coach Recover row: there is no sleep window.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No sleep window yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch kein Schlaffenster"
+          }
+        }
+      }
+    },
+    "coach.recover.none.why" : {
+      "comment" : "Coach Recover row: when the sleep window appears.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It appears once RYFT knows your usual wake time."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es erscheint, sobald RYFT deine übliche Aufwachzeit kennt."
+          }
+        }
+      }
+    },
+    "coach.row.fitness.a11y" : {
+      "comment" : "VoiceOver, coach Fitness row: the suggested strain range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain range %1$@ to %2$@ of 21"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsbereich %1$@ bis %2$@ von 21"
+          }
+        }
+      }
+    },
+    "coach.row.kicker.a11y" : {
+      "comment" : "VoiceOver, coach row: said first; the stance word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Today's brief, %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutiger Überblick, %@."
+          }
+        }
+      }
+    },
+    "coach.row.nutrition.a11y" : {
+      "comment" : "VoiceOver, coach Nutrition row: the day's energy target.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel plan %@ kilocalories"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energieplan %@ Kilokalorien"
+          }
+        }
+      }
+    },
+    "coach.row.sleep.a11y" : {
+      "comment" : "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sleep window %1$@ to %2$@. Need %3$@, wake at %4$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaffenster %1$@ bis %2$@. Bedarf %3$@, Aufwachen um %4$@."
+          }
+        }
+      }
+    },
+    "coach.setup.birthYear" : {
+      "comment" : "Coach setup, in a list: the account's birth year.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your birth year"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Geburtsjahr"
+          }
+        }
+      }
+    },
+    "coach.setup.goal" : {
+      "comment" : "Coach setup, in a list: the account's goal.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your goal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Ziel"
+          }
+        }
+      }
+    },
+    "coach.setup.height" : {
+      "comment" : "Coach setup, in a list: the account's height.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your height"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Größe"
+          }
+        }
+      }
+    },
+    "coach.setup.nutritionAccess" : {
+      "comment" : "Coach setup, in a list: access to nutrition data in Apple Health.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "nutrition access"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "den Zugang zu Ernährungsdaten"
+          }
+        }
+      }
+    },
+    "coach.setup.weight" : {
+      "comment" : "Coach setup, in a list: the account's weight.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your weight"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Gewicht"
+          }
+        }
+      }
+    },
+    "coach.shift.availabilityRed" : {
+      "comment" : "Coach Why sheet, Training: the range is capped to the light range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your range is capped at the lighter one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Bereich ist auf den leichteren begrenzt."
+          }
+        }
+      }
+    },
+    "coach.shift.fuelLow" : {
+      "comment" : "Coach Why sheet, Training: the range moved down for low intake.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your range is lower because you've eaten under your plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Bereich ist niedriger, weil du weniger gegessen hast als geplant."
+          }
+        }
+      }
+    },
+    "coach.shift.loadAbove" : {
+      "comment" : "Coach Why sheet, Training: the range moved down for the load.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your range is lower because your load is above your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Bereich ist niedriger, weil deine Trainingslast über dem Üblichen liegt."
+          }
+        }
+      }
+    },
+    "coach.shift.loadBelow" : {
+      "comment" : "Coach Why sheet, Training: the range moved up for the load.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your range is higher because your load is below your usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Bereich ist höher, weil deine Trainingslast unter dem Üblichen liegt."
+          }
+        }
+      }
+    },
+    "coach.signal.fuelLow" : {
+      "comment" : "Coach Why sheet, in a list after because: intake was under the plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "you've eaten under your plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "du hast weniger gegessen als geplant"
+          }
+        }
+      }
+    },
+    "coach.signal.loadAbove" : {
+      "comment" : "Coach Why sheet, in a list after because: the training load is above the usual.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your load is above your usual"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Trainingslast liegt über dem Üblichen"
+          }
+        }
+      }
+    },
+    "coach.signal.recoveryLow" : {
+      "comment" : "Coach Why sheet, in a list after because: recovery is low.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "your recovery is low"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Erholung ist niedrig"
+          }
+        }
+      }
+    },
+    "coach.stance.build" : {
+      "comment" : "Coach stance word: today the plan builds (a fuller day).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Build"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufbauen"
+          }
+        }
+      }
+    },
+    "coach.stance.ease" : {
+      "comment" : "Coach stance word: today the plan eases off.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ease"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ruhiger"
+          }
+        }
+      }
+    },
+    "coach.stance.hold" : {
+      "comment" : "Coach stance word: today the plan holds steady.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hold"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halten"
+          }
+        }
+      }
+    },
+    "coach.stance.paused" : {
+      "comment" : "Coach stance word: the plan is paused while a status is set.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Paused"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert"
+          }
+        }
+      }
+    },
+    "coach.stance.recover" : {
+      "comment" : "Coach stance word: today the plan puts recovery and fuel first.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recover"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholen"
+          }
+        }
+      }
+    },
+    "coach.status.action" : {
+      "comment" : "Coach card: the link that opens the status sheet.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set a status"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status setzen"
+          }
+        }
+      }
+    },
+    "coach.status.change" : {
+      "comment" : "Coach card: the link that changes the set status.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Change it"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern"
+          }
+        }
+      }
+    },
+    "coach.status.paused" : {
+      "comment" : "Coach card: the status control while a status is set (followed by the link Change it).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your status is set."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Status ist gesetzt."
+          }
+        }
+      }
+    },
+    "coach.status.prompt" : {
+      "comment" : "Coach card: the status control's question (followed by the link Set a status).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Feeling off?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht ganz gut drauf?"
+          }
+        }
+      }
+    },
+    "coach.train.a11y.above" : {
+      "comment" : "VoiceOver, coach Train row: strain so far, above the range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far, above the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher, über dem Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.a11y.below" : {
+      "comment" : "VoiceOver, coach Train row: strain so far, below the range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far, below the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher, unter dem Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.a11y.inside" : {
+      "comment" : "VoiceOver, coach Train row: strain so far, in the range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far, in the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher, im Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.a11y.range" : {
+      "comment" : "VoiceOver, coach Train row: the suggested strain range on the 0 to 21 scale.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain target %1$@ to %2$@ of 21"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsziel %1$@ bis %2$@ von 21"
+          }
+        }
+      }
+    },
+    "coach.train.a11y.rangeFrom" : {
+      "comment" : "VoiceOver, coach Train row: a stale brief's range and its long date.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain target %1$@ to %2$@ of 21, from %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsziel %1$@ bis %2$@ von 21, vom %3$@"
+          }
+        }
+      }
+    },
+    "coach.train.above" : {
+      "comment" : "Coach Train row caption: today's strain so far is above the suggested range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far · above the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher · über dem Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.below" : {
+      "comment" : "Coach Train row caption: today's strain so far is below the suggested range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far · below the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher · unter dem Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.inside" : {
+      "comment" : "Coach Train row caption: today's strain so far is inside the suggested range.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ so far · in the range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bisher · im Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.label" : {
+      "comment" : "Coach card: the Train row's label.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Train"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "coach.train.noRange" : {
+      "comment" : "Coach Train row caption: no strain range today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute kein Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.noRange.calibrating" : {
+      "comment" : "Coach Train row caption: no strain range while the baselines calibrate.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range while your baseline builds"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bereich, solange dein Basiswert entsteht"
+          }
+        }
+      }
+    },
+    "coach.train.noRange.paused" : {
+      "comment" : "Coach Train row caption: no strain range while a status is set.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range while your status is set"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bereich, solange dein Status gesetzt ist"
+          }
+        }
+      }
+    },
+    "coach.train.noRange.recovery" : {
+      "comment" : "Coach Train row caption: no strain range until there is a recovery.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range without a recovery yet"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bereich ohne Erholungswert"
+          }
+        }
+      }
+    },
+    "coach.train.notScored" : {
+      "comment" : "Coach Train row caption: no strain scored yet today.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not scored yet today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute noch nicht bewertet"
+          }
+        }
+      }
+    },
+    "coach.train.rangeOnly" : {
+      "comment" : "Coach Train row caption: the range alone, without today's strain (a stale brief, or a score from another day).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suggested range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfohlener Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.unit" : {
+      "comment" : "Coach Train row: the unit after the strain range (the 0 to 21 scale).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "of 21"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "von 21"
+          }
+        }
+      }
+    },
+    "coach.why.close" : {
+      "comment" : "Coach Why sheet: the button that dismisses the sheet.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Close"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schließen"
+          }
+        }
+      }
+    },
+    "coach.why.link" : {
+      "comment" : "Coach Why sheet: the link to how RYFT scores.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How RYFT scores"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So bewertet RYFT"
+          }
+        }
+      }
+    },
+    "coach.why.missing.recovery" : {
+      "comment" : "Coach Why sheet, Recovery: there is no recovery today yet.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No recovery yet today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute gibt es noch keine Erholung."
+          }
+        }
+      }
+    },
+    "coach.why.range.a11y" : {
+      "comment" : "VoiceOver, coach Why sheet, Training: the suggested strain range on the 0 to 21 scale. The arguments are the low and high ends.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Suggested range %1$@ to %2$@ of 21"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorgeschlagener Bereich %1$@ bis %2$@ von 21"
+          }
+        }
+      }
+    },
+    "coach.why.section.fuel" : {
+      "comment" : "Coach Why sheet: the Fuel section's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        }
+      }
+    },
+    "coach.why.section.levers" : {
+      "comment" : "Coach Why sheet: the heading over the levers the user can pull to change today's plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What could change this"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was dies ändern könnte"
+          }
+        }
+      }
+    },
+    "coach.why.section.recovery" : {
+      "comment" : "Coach Why sheet: the Recovery section's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholung"
+          }
+        }
+      }
+    },
+    "coach.why.section.training" : {
+      "comment" : "Coach Why sheet: the Training section's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Training"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training"
+          }
+        }
+      }
+    },
+    "coach.why.status" : {
+      "comment" : "Coach Why sheet: the first line while a status is set (it pauses the training range only).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your status is set, so today's training range is paused."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Status ist gesetzt, deshalb ist dein Trainingsbereich heute pausiert."
+          }
+        }
+      }
+    },
+    "coach.why.title" : {
+      "comment" : "Coach Why sheet: the sheet's title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How today was decided"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So wurde heute entschieden"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.changed" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with what yesterday changed in today's brief.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What that changed today"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was das heute verändert hat"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.energy" : {
+      "comment" : "Coach Why sheet, Yesterday: energy logged of the target.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ kcal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@ kcal"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.energyOnly" : {
+      "comment" : "Coach Why sheet, Yesterday: energy logged (no target).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%@ kcal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.energyPlanOnly" : {
+      "comment" : "Coach Why sheet, Yesterday: nothing logged; the plan's kcal.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Nothing logged · plan %@ kcal"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts erfasst · Plan %@ kcal"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.happened" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with what was logged or measured yesterday.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What happened"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was passiert ist"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.stance" : {
+      "comment" : "Coach Why sheet, Yesterday: the stance yesterday's brief gave, e.g. It said Hold.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It said %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es lautete: %@"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.strain" : {
+      "comment" : "Coach Why sheet, Yesterday: the strain and the range it had.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain %1$@ · range %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung %1$@ · Bereich %2$@"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.strainOnly" : {
+      "comment" : "Coach Why sheet, Yesterday: the strain (there was no range).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung %@"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.target" : {
+      "comment" : "Coach Why sheet, Yesterday: the row with yesterday's target.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Target"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel"
+          }
+        }
+      }
+    },
+    "coach.why.yesterday.title" : {
+      "comment" : "Coach Why sheet: the title of the block on yesterday's day (the day before today).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Yesterday"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestern"
+          }
+        }
+      }
+    },
     "Coaching" : {
       "localizations" : {
         "de" : {
@@ -16272,6 +20067,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync-Problem"
+          }
+        }
+      }
+    },
+    "sync.resource.coach_brief" : {
+      "comment" : "Sync details: the name of the coach brief's row under the resources that sync.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Coach brief"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coach-Brief"
           }
         }
       }

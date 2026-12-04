@@ -1014,6 +1014,8 @@ final class SyncDetailsModel {
         return ReadResource.allCases.compactMap { r in
             // My Day's read is listed once My Day shows.
             guard r != .activities || env.flags.isOn(.todayMyDay) else { return nil }
+            // And the coach brief's while the brief can show.
+            guard r != .coachBrief || env.coachBriefEnabled else { return nil }
             return r.displayName.map { ResourceRow(resource: r, name: $0, state: states[r] ?? ResourceState()) }
         }
     }
@@ -2096,13 +2098,7 @@ struct TrackerCheckText {
 
     init(locale: Locale = .autoupdatingCurrent) {
         self.locale = locale
-        let language = locale.language.languageCode?.identifier
-        if let language, Bundle.main.preferredLocalizations.first?.hasPrefix(language) != true,
-           let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) {
-            self.bundle = bundle
-        } else {
-            bundle = .main
-        }
+        bundle = .strings(for: locale)
     }
 
     private func s(_ value: String.LocalizationValue) -> String {

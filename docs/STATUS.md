@@ -1,5 +1,53 @@
 # Status — 2026-12-04
 
+## Contract
+
+- Last API.md changelog entry mirrored: **2026-12-03, the coach's daily brief (D358-D361, RFT-171)**.
+  `GET /v1/coach/brief` and `GET /v1/coach/decisions` are in `Networking/Models+Coach.swift` (decoded tolerantly, as
+  API.md's A4 note asks), with ten fixtures `RyftTests/Fixtures/coach-*.json` copied verbatim from API.md and
+  `CoachBriefDecodingTests`. The brief is read on Today behind `today.recommendation` (below); `GET
+  /v1/coach/decisions` is not read yet. Requests CB1–CB6: `docs/API_REQUESTS.md` -> Coach brief.
+  Run `make check-swift` in `../plattform` to compare the mirror.
+
+## 2026-12-03 · Coach A4 steps 1–2: the brief's components and the brief card on Today (RFT-171)
+
+Plan, spec, design note and review: `docs/work/2026-12-03-coach-a4-brief-card/`.
+
+**Done**
+- **Step 1 (#183):**
+  - the components of plan 13.4 in `Design/`, each with a `#Preview` per state, built from the nine fixtures (Mara = 1, Jonas = 2)
+  - the pure mapper `CoachBriefPresentation`
+  - English and German strings
+- **Step 2 (stacked on #183):**
+  - the brief read, with a per-account cache, wiped on sign-out and deleted on a consent withdrawal
+  - `CoachBriefModel`
+  - Today's card under the three tiles and above My Day, behind `today.recommendation` (compiled off; Demo on in DEBUG only)
+  - the Why sheet "How today was decided"
+  - the status control is hidden until step 3
+
+**Verified:** simulator only (iPhone 17, iOS 26.1).
+- Unit and UI tests, run one class at a time.
+- Previews in `build/previews/step1/` and screenshots in `build/previews/step2/` (local): default, AX3 and German.
+- Not on a device. Nothing here needs one.
+- **Not compared with the "RYFT · Coach" canvas:** this session couldn't open it. The owner compares; the artboards are listed in both PRs.
+
+**Open**
+- Steps 3–5:
+  - the status sheet and control, the paused brief, status days in trends
+  - coach rows in Fitness, Nutrition and Sleep (`app.structure_v2`)
+  - the guardrail state
+  - "Set up your coach"
+  - the morning brief and guardrail notifications (A3's push keys)
+- **Before the January privacy version:** `GET /v1/coach/decisions` in the data export, with the export offered before a consent withdrawal (API.md A4).
+- Not done: an answer that lands after its caller was cancelled is dropped, which costs one extra read when you return to Today.
+- Owner decisions:
+  - German "Ruhiger" for Ease
+  - German "Erholung" is both the Recovery tile and the brief's Recover row
+  - stance "Recover" next to the row "Recover" on a guardrail day
+  - the existing confidence marks (half for estimated, empty for missing)
+
+**Blocked on config:** `today.recommendation` stays off until the platform serves A2 and the January privacy version is in force (D358).
+
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 
 - Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,

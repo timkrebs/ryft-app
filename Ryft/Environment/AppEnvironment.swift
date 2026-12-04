@@ -59,6 +59,10 @@ final class AppEnvironment {
                                        return auth.isSignedIn && !auth.isLeaving
                                    },
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    /// The latest `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included;
+    /// `Repository.confirmedConsent`, never a `PATCH` answer's): set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then. Observable through the Repository's user revision, so a watch on it sees a new answer.
+    var confirmedConsent: @MainActor () -> Consent? = { nil }
     /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
     /// known) until then, which drops the policy-named events.
     var consentedPolicyVersion: @MainActor () -> String? = { nil }
@@ -91,6 +95,11 @@ final class AppEnvironment {
     }
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
+    }
+    /// The coach brief on Today (`today.recommendation`): the shown flag, so it appears on the next appearance and never
+    /// mid-scroll, and the newest answer, so a remote off hides it at once (the kill switch). Off, nothing is requested.
+    var coachBriefEnabled: Bool {
+        flags.isOn(.todayRecommendation) && flags.newest(.todayRecommendation) && (isDemo || auth.isSignedIn)
     }
     /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only

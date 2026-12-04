@@ -1,0 +1,914 @@
+import Foundation
+import Testing
+@testable import Ryft
+
+/// `today.recommendation` shown but switched off by the newest answer (a remote kill switch, pending until the next
+/// screen): `isOn` true, `newest` false.
+private final class KilledFlags: FeatureFlagProvider {
+    var onNewest: (@MainActor () -> Void)?
+    var newestAnalytics: AnalyticsConfig? { nil }
+    func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation }
+    func source(of flag: FeatureFlag) -> FlagSource { .override }
+    func newest(_ flag: FeatureFlag) -> Bool { false }
+    func known(_ flag: FeatureFlag) -> Bool? { false }
+}
+
+/// `today.recommendation` as the live `FlagStore` has it: observable, the shown answer and the newest one apart (a kill
+/// switch arriving between screens).
+@MainActor
+@Observable
+private final class SwitchableFlags: FeatureFlagProvider {
+    var shown = true
+    var newestOn = true
+    @ObservationIgnored var onNewest: (@MainActor () -> Void)?
+    var newestAnalytics: AnalyticsConfig? { nil }
+    func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && shown }
+    func source(of flag: FeatureFlag) -> FlagSource { .override }
+    func newest(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && newestOn }
+    func known(_ flag: FeatureFlag) -> Bool? { newest(flag) }
+}
+
+/// The model on a scripted platform (design note §5): the clock moves only when the test says, the flag is on unless
+/// the test says otherwise, the store is in memory and the account's.
+@MainActor
+private struct Rig {
+    let api = MockPlatformAPI()
+    let clock = TestClock()
+    let store = TrainStore(inMemory: true)
+    let env: AppEnvironment
+    let model: CoachBriefModel
+
+    init(flags: [FeatureFlag: Bool] = [.todayRecommendation: true], online: Bool = true, demo: Bool = false,
+         provider: FeatureFlagProvider? = nil) {
+        if demo || provider != nil {
+            let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+            api.now = { [clock] in clock.now() }
+            env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api,
+                                 demoAPI: api, auth: .preview(), persistence: store, clock: clock, notifier: MockNotifier(),
+                                 flags: provider ?? StaticFlags(flags), connectivity: .preview(online: online),
+                                 defaults: defaults, demoOverride: demo)
+            env.reads.random = { $0.lowerBound }
+            env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)
+        } else {
+            env = .test(api: api, clock: clock, flags: flags, online: online, persistence: store)
+        }
+        // The account's confirmed consent, as a stored `GET /v1/me` would have it (`AppState` wires the real one; the
+        // tests about the stored user use it through `appState()`).
+        env.confirmedConsent = { Rig.grant }
+        model = CoachBriefModel(env: env)
+    }
+
+    /// The account's consent to the policy in force: what every read is asked under unless a test says otherwise.
+    nonisolated static let grant = Consent(policyVersion: "2026-12-01", grantedAt: Date(timeIntervalSince1970: 1_796_000_000))
+
+    var flags: StaticFlags? { env.flags as? StaticFlags }
+    var calls: Int { api.count("coachBrief") }
+
+    /// The account's day `shift` days from today, as the model and the mock compute it.
+    func day(_ shift: Int = 0) -> String { AccountClock(accountTimeZone: nil).day(at: clock.now(), shifting: shift) }
+
+    /// Today's tiles' strain so far, of the account's day `shift` days from today (`TodayContent.strainSoFar`).
+    func strain(_ value: Double, shift: Int = 0) -> CoachBriefModel.DayStrain {
+        CoachBriefModel.DayStrain(day: day(shift), value: value)
+    }
+
+    /// What is on disk for the account.
+    var document: CoachBriefModel.Cached? { store.document(CoachBriefModel.Cached.self, key: Repository.coachBriefKey) }
+
+    /// A cached brief of `day` for `account` (the signed-in one unless given), read under `grant`, as an earlier read
+    /// left it.
+    func seed(day: String, account: String?? = .none, grant: Consent? = Rig.grant) {
+        let brief = MockCoach.brief(.mara, day: day, stale: false, now: clock.now())
+        let owner = account ?? env.auth.accountID
+        store.saveDocument(CoachBriefModel.Cached(account: owner, brief: brief, fetchedAt: clock.now(), grant: grant),
+                           key: Repository.coachBriefKey, at: clock.now())
+    }
+
+    /// The app's own wiring of the stored user: `AppState` owns the `Repository` (on this store) and points
+    /// `env.confirmedConsent` at it (replacing the Rig's), weakly, so the test keeps the state alive.
+    func appState() -> AppState { AppState(env: env) }
+
+    /// A `GET /v1/me` answer for the signed-in account with `consent`, asked for now and stored as the read pipeline
+    /// stores one (`ConsentState.heard` included).
+    func storeMe(_ state: AppState, consent: Consent?) async throws {
+        var user = try Fixture.decode(User.self, "me")
+        user.consent = consent
+        _ = await state.repository.store(fetchedUser: user, askedAt: clock.now()).committed()
+    }
+
+    /// Consent to the policy in force (`grant`).
+    var consentA: Consent { Self.grant }
+}
+
+/// A task reached its first suspension: `load()` reaches the read scheduler without an await, so a load started in a
+/// main-actor task has joined (or queued behind) the flight in flight once this is set and the test sees it.
+@MainActor
+private final class Started {
+    var value = false
+}
+
+@Suite("Coach brief model")
+@MainActor
+struct CoachBriefModelTests {
+    // MARK: the gate
+
+    @Test func flagOffSendsNothingAndShowsNothing() async {
+        let rig = Rig(flags: [:])
+        rig.seed(day: rig.day())
+        await rig.model.load()
+        #expect(rig.calls == 0)
+        #expect(rig.model.brief == nil)
+        #expect(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale) == nil)
+    }
+
+    @Test func shownFlagWithANewerOffSendsNothing() async {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        api.now = { clock.now() }
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api,
+                                 demoAPI: api, auth: .preview(), persistence: TrainStore(inMemory: true), clock: clock,
+                                 notifier: MockNotifier(), flags: KilledFlags(), connectivity: .preview(online: true),
+                                 defaults: defaults, demoOverride: false)
+        let model = CoachBriefModel(env: env)
+        #expect(!model.enabled)
+        await model.load()
+        #expect(api.count("coachBrief") == 0)
+        #expect(model.brief == nil)
+    }
+
+    // MARK: 200
+
+    @Test func successShowsTheCardAndCachesItForTheAccount() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        #expect(rig.calls == 1)
+        #expect(rig.api.coachBriefDays == [nil], "Today never sends a day")
+        #expect(rig.model.availability == .live)
+        let brief = try #require(rig.model.brief)
+        #expect(brief.day == rig.day())
+        #expect(!rig.model.isDated)
+        #expect(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale)?.card.stance == "Build")
+        let document = try #require(rig.document)
+        #expect(document.brief == brief)
+        #expect(document.account == rig.env.auth.accountID)
+        #expect(document.grant == Rig.grant, "kept with the grant it was read under")
+    }
+
+    @Test func demoDataWritesNoDocument() async {
+        let rig = Rig(demo: true)
+        await rig.model.load()
+        #expect(rig.calls == 1)
+        #expect(rig.model.brief != nil)
+        #expect(rig.document == nil)
+    }
+
+    // MARK: 404 without a code
+
+    @Test func notServedHidesDropsNothingAndAsksAgainOnlyAfterAChange() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        #expect(rig.document != nil)
+
+        rig.api.coachBriefLive = false
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        #expect(rig.model.availability == .notLive)
+        #expect(rig.model.brief == nil)
+        #expect(rig.document != nil, "nothing local is dropped")
+        let record = rig.env.reads.states[.coachBrief]
+        #expect(record?.lastError == nil && record?.consecutiveFailures == 0, "a missing route is not a failure")
+
+        // The same binding: nothing is asked again.
+        await rig.model.load()
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 2)
+
+        // The flag off and on again: asked once more.
+        rig.flags?.overrides[.todayRecommendation] = false
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        rig.flags?.overrides[.todayRecommendation] = true
+        rig.api.coachBriefLive = true
+        await rig.model.load()
+        #expect(rig.calls == 3)
+        #expect(rig.model.brief != nil)
+
+        // Another account (or Demo data): asked again too.
+        rig.api.coachBriefLive = false
+        await rig.model.load()
+        #expect(rig.model.availability == .notLive)
+        rig.model.forget()
+        rig.api.coachBriefLive = true
+        await rig.model.load()
+        #expect(rig.calls == 5)
+        #expect(rig.model.availability == .live)
+    }
+
+    @Test func notFoundWithACodeIsNotNotLive() async {
+        let rig = Rig()
+        await rig.model.load()
+        rig.api.failure = APIError.http(404, "", code: .consentRequired)
+        await rig.model.load(userInitiated: true)
+        #expect(rig.model.availability != .notLive)
+    }
+
+    // MARK: 503 and Retry-After
+
+    @Test func busyKeepsTheBriefAndHoldsAutomaticReadsBack() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        let shown = try #require(rig.model.brief)
+
+        rig.api.failure = APIError.http(503, "", requestID: "req-1", retryAfter: 60)
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        #expect(rig.model.brief == shown, "the brief shown before stays")
+
+        // Within the Retry-After: an automatic read sends nothing, the user's own does.
+        rig.clock.advance(by: .seconds(5))
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        rig.api.failure = nil
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 3)
+        #expect(rig.model.brief != nil)
+    }
+
+    // MARK: offline
+
+    struct OfflineCase: Sendable, CustomTestStringConvertible {
+        let shift: Int
+        let shown: Bool
+        let dated: Bool
+        var testDescription: String { "cached \(-shift) days ago" }
+    }
+
+    @Test(arguments: [OfflineCase(shift: 0, shown: true, dated: false), OfflineCase(shift: -1, shown: true, dated: true),
+                      OfflineCase(shift: -2, shown: false, dated: false)])
+    func offlineShowsTheCacheDatedOrNot(_ c: OfflineCase) async {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day(c.shift))
+        await rig.model.load()
+        #expect(rig.calls == 0, "offline sends nothing")
+        #expect((rig.model.brief != nil) == c.shown)
+        #expect(rig.model.isDated == c.dated)
+        if c.dated {
+            let card = rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale)?.card
+            #expect(card?.kicker.hasPrefix("From yesterday") == true, "\(card?.kicker ?? "-")")
+        }
+    }
+
+    @Test func anotherAccountsDocumentIsNeverShown() async {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day(), account: "someone-else")
+        await rig.model.load()
+        #expect(rig.model.brief == nil)
+    }
+
+    // MARK: stale
+
+    @Test func staleIsDatedUntilTheMorningsBrief() async throws {
+        let rig = Rig()
+        rig.api.coachBriefScenario = .stale
+        await rig.model.load()
+        #expect(rig.model.brief?.day == rig.day(-1))
+        #expect(rig.model.isDated)
+
+        // The morning input lands: Today's day is rewritten (`lastUpdated`), the next read is today's.
+        rig.api.coachBriefScenario = .mara
+        await rig.model.load()
+        #expect(rig.model.brief?.day == rig.day())
+        #expect(!rig.model.isDated)
+    }
+
+    @Test func aDatedBriefGetsNoStrainSoFar() async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day(-1))
+        await rig.model.load()
+        let dated = try #require(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale))
+        #expect(dated.strainSoFar == nil)
+        #expect(dated.brief.stale, "shown as yesterday's")
+        #expect(dated.trainRow.ruler?.needle == nil)
+        // Not even yesterday's own strain: a dated brief draws the range alone.
+        #expect(rig.model.presentation(strainSoFar: rig.strain(9.0, shift: -1), locale: MockCoach.locale)?.strainSoFar == nil)
+
+        let today = Rig(online: false)
+        today.seed(day: today.day())
+        await today.model.load()
+        #expect(today.model.presentation(strainSoFar: today.strain(12.4), locale: MockCoach.locale)?.strainSoFar == 12.4)
+    }
+
+    // MARK: the needle's day (review round 2, 2)
+
+    /// The tiles' strain is another day's than the brief (Today already on the next day's score, or still on an earlier
+    /// one): no needle, the range-only caption. The same day's strain draws it.
+    @Test(arguments: [1, -1])
+    func aScoreFromAnotherDayDrawsNoNeedle(_ shift: Int) async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day())
+        await rig.model.load()
+        let other = try #require(rig.model.presentation(strainSoFar: rig.strain(12.4, shift: shift), locale: MockCoach.locale))
+        #expect(other.strainSoFar == nil)
+        #expect(other.trainRow.ruler?.needle == nil, "another day's strain against this brief's range")
+        let brief = try #require(rig.model.brief)
+        let rangeOnly = CoachBriefPresentation(brief, strainSoFar: nil, now: rig.clock.now(), calendar: rig.model.calendar,
+                                               locale: MockCoach.locale, scoreIsOtherDay: true).trainRow.captions
+        #expect(other.trainRow.captions == rangeOnly, "the mapper's range-only caption")
+        #expect(other.trainRow.captions == ["Suggested range"])
+    }
+
+    @Test func theBriefsOwnDaysStrainDrawsTheNeedle() async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day())
+        await rig.model.load()
+        let same = try #require(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale))
+        #expect(same.strainSoFar == 12.4)
+        #expect(same.trainRow.ruler?.needle == 12.4)
+        #expect(same.trainRow.captions != ["Suggested range"])
+        // The memo follows the day: the same value of another day maps again, without the needle.
+        #expect(rig.model.presentation(strainSoFar: rig.strain(12.4, shift: 1), locale: MockCoach.locale)?
+            .trainRow.ruler?.needle == nil)
+    }
+
+    // MARK: whose brief
+
+    @Test func forgettingClearsMemoryAndDropsALateAnswer() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        #expect(rig.model.brief != nil)
+        rig.model.forget()
+        #expect(rig.model.cached == nil)
+        #expect(rig.model.brief == nil)
+
+        // A read that was out when the account changed: the first try fails, its retry waits on the clock.
+        rig.store.removeDocument(key: Repository.coachBriefKey)
+        rig.api.failNext = APIError.http(503, "", retryAfter: 1)
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { rig.clock.pendingSleeps > 0 })
+        rig.model.forget()
+        rig.clock.advance(by: .seconds(2))
+        await loading.value
+        #expect(rig.calls == 2, "the retry for the old owner never leaves")
+        #expect(rig.model.cached == nil, "nothing landed for the new owner")
+        #expect(rig.document == nil, "and not written")
+    }
+
+    /// This phone's withdrawal (`withdrawnAt`) hides the brief at once, and while it stands nothing is shown or kept: the
+    /// next load deletes the copy and drops its answer (review round 2, 1: it used to show a read made after it).
+    @Test func aWithdrawalHidesTheBriefAndANewReadKeepsNone() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        #expect(rig.model.brief != nil)
+        let account = try #require(rig.env.auth.accountID)
+        rig.env.defaults.set(rig.clock.now(), forKey: ConsentState.withdrawalKey(account))
+        #expect(rig.env.consent.withdrawnAt != nil)
+        #expect(rig.model.brief == nil, "read under a consent that's withdrawn")
+
+        await rig.model.load()
+        #expect(rig.model.brief == nil, "nothing is shown while the withdrawal stands")
+        #expect(rig.model.cached == nil && rig.document == nil, "nor kept")
+    }
+
+    /// A copy read under an earlier grant (a withdrawal and a new agreement elsewhere: the same version, another
+    /// `granted_at`) isn't restored: it's deleted.
+    @Test func aCopyFromAnotherGrantIsDeletedNotShown() async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day(), grant: Consent(policyVersion: Rig.grant.policyVersion,
+                                                grantedAt: Rig.grant.grantedAt.addingTimeInterval(-86_400)))
+        await rig.model.load()
+        #expect(rig.model.brief == nil)
+        #expect(rig.document == nil)
+
+        // 400 ms apart: another grant too (no tolerance, Codex r2, 3).
+        let near = Rig(online: false)
+        near.seed(day: near.day(), grant: Consent(policyVersion: Rig.grant.policyVersion,
+                                                  grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.4)))
+        await near.model.load()
+        #expect(near.model.brief == nil)
+        #expect(near.document == nil)
+
+        // The very grant, through the store: shown.
+        let same = Rig(online: false)
+        same.seed(day: same.day(), grant: Rig.grant)
+        await same.model.load()
+        #expect(same.model.brief != nil)
+    }
+
+    // MARK: late answers (review round 1, 1)
+
+    /// The answer is out when the account changes: it lands for nobody.
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerLandingAfterForgetIsDropped() async throws {
+        let rig = Rig()
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+        rig.model.forget()
+        hold.release()
+        await loading.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.cached == nil, "nothing landed")
+        #expect(rig.document == nil, "and nothing saved")
+    }
+
+    /// The answer is out when the kill switch arrives (the newest answer off, the shown one still on): dropped unsaved.
+    @Test(.timeLimit(.minutes(1)))
+    func anAnswerLandingAfterTheKillSwitchIsDropped() async throws {
+        let flags = SwitchableFlags()
+        let rig = Rig(provider: flags)
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+        flags.newestOn = false
+        hold.release()
+        await loading.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.cached == nil && rig.model.brief == nil, "nothing shown")
+        #expect(rig.document == nil, "nothing saved")
+    }
+
+    // MARK: the consent window (review round 1, 2 and 3)
+
+    /// A withdrawal on its way (`withdrawalInFlight`) or without an answer (`withdrawalUnresolvedSince`): hidden, asked
+    /// nothing; shown again once it is over (no hook wired here: the deletion is the next test's).
+    @Test func aWithdrawalOnItsWayHidesTheBriefAndAsksNothing() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        try #require(rig.model.brief != nil)
+
+        rig.env.consent.withdrawalRequestStarted()
+        #expect(rig.model.brief == nil, "the DELETE is out")
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 1, "nothing asked meanwhile")
+        rig.env.consent.withdrawalRequestEnded()
+        #expect(rig.model.brief != nil)
+
+        let account = try #require(rig.env.auth.accountID)
+        rig.env.consent.withdrawalUnresolved(since: rig.clock.now())
+        #expect(rig.model.brief == nil, "no answer to the withdrawal yet")
+        await rig.model.load(userInitiated: true)
+        #expect(rig.calls == 1)
+        rig.env.defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account))
+        rig.env.consent.reload()
+        #expect(rig.model.brief != nil)
+    }
+
+    /// The app's graph: a withdrawal deletes the account's brief in its own step, so an agreement again the same day
+    /// (the old copy's standing would match once more) shows nothing until a new read.
+    @Test(.timeLimit(.minutes(1)))
+    func aWithdrawalDeletesTheBriefSoAnAgreementAgainShowsNoOldCopy() async throws {
+        let api = MockPlatformAPI()
+        let date = Date(timeIntervalSince1970: 1_795_737_600)
+        let clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: date) ?? date)
+        let env = AppEnvironment.test(api: api, clock: clock, flags: [.todayRecommendation: true, .recoveryCheckin: true])
+        env.consent.isProtectedDataAvailable = { true }
+        let state = AppState(env: env)
+        let sync = SyncService.ungated(env: env)
+        let screens = ScreenModels(state: state, sync: sync,
+                                   coordinator: SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: clock),
+                                   store: TrainPreview.store, library: TrainPreview.library, apiStatus: APIStatus())
+        var onDisk: CoachBriefModel.Cached? { env.persistence.document(CoachBriefModel.Cached.self, key: Repository.coachBriefKey) }
+        await screens.onboarding.check(force: true)
+        await screens.coachBrief.load()
+        try #require(screens.coachBrief.brief != nil && onDisk != nil)
+
+        #expect(await screens.onboarding.withdrawConsent())
+        #expect(screens.coachBrief.cached == nil && onDisk == nil, "gone from memory and disk")
+        #expect(await screens.onboarding.agree())
+        #expect(screens.coachBrief.brief == nil && onDisk == nil, "no old copy after agreeing again")
+    }
+
+    // MARK: notLive and the gate (review round 1, 4)
+
+    /// The gate going off and on with no load in between still lets an old `404` go.
+    @Test(.timeLimit(.minutes(1)))
+    func aGateChangeNoLoadSawStillAsksAgain() async throws {
+        let flags = SwitchableFlags()
+        let rig = Rig(provider: flags)
+        rig.api.coachBriefLive = false
+        await rig.model.load()
+        try #require(rig.model.availability == .notLive)
+
+        flags.shown = false
+        flags.newestOn = false
+        #expect(await eventually { rig.model.availability == .unknown }, "the watch saw the gate close")
+        flags.shown = true
+        flags.newestOn = true
+        rig.api.coachBriefLive = true
+        await rig.model.load()
+        #expect(rig.calls == 2)
+        #expect(rig.model.brief != nil)
+    }
+
+    // MARK: the mapping (review round 1, 5)
+
+    @Test func theMappingFollowsTheStrainSoFar() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        let first = try #require(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale))
+        #expect(rig.model.presentation(strainSoFar: rig.strain(12.4), locale: MockCoach.locale)?.strainSoFar
+            == first.strainSoFar)
+        #expect(rig.model.presentation(strainSoFar: rig.strain(8.0), locale: MockCoach.locale)?.strainSoFar == 8.0,
+                "mapped again")
+        #expect(rig.model.presentation(strainSoFar: rig.strain(8.0), locale: Locale(identifier: "de_DE"))?.locale.identifier
+            == "de_DE")
+    }
+
+    @Test func aGateHidesTheBriefWithoutWritingOverTheCache() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        let cached = try #require(rig.document)
+        rig.api.failure = APIError.http(403, "", code: .inviteRequired)
+        await rig.model.load(userInitiated: true)
+        #expect(rig.model.availability == .gated)
+        #expect(rig.model.brief == nil)
+        #expect(rig.document == cached)
+        rig.api.failure = nil
+        await rig.model.load(userInitiated: true)
+        #expect(rig.model.brief != nil)
+    }
+
+    // MARK: the account's consent as RYFT has it (review round 2, 1)
+
+    /// A withdrawal on another device: this phone's own marker (`withdrawnAt`) stays nil, and `GET /v1/me` answers
+    /// `consent: null`. The brief read under the old consent goes from the screen and the disk, even when the next read
+    /// fails (a `500`, no retry: the cached brief would otherwise stay).
+    @Test(.timeLimit(.minutes(1)))
+    func aRemoteWithdrawalHidesAndDeletesTheBrief() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        rig.api.coachBriefScenario = .jonas
+        await rig.model.load()
+        try #require(rig.model.brief != nil, "read and shown under consent A")
+        try #require(rig.document != nil)
+
+        // Withdrawn elsewhere: RYFT's word is the only sign of it on this phone.
+        rig.clock.advance(by: .seconds(60))
+        try await rig.storeMe(state, consent: nil)
+
+        rig.api.failNext = APIError.http(500, "", requestID: "req-500")
+        await ReadScheduler.$automaticRetries.withValue(false) { await rig.model.load() }
+        #expect(rig.model.brief == nil, "the account has no consent: its brief isn't shown")
+        #expect(rig.model.presentation(strainSoFar: nil, locale: Locale(identifier: "en")) == nil)
+        #expect(rig.document == nil, "and isn't kept")
+        withExtendedLifetime(state) {}
+    }
+
+    /// A read before the first `GET /v1/me` was stored keeps nothing; the grant arriving moves the owner, so Today asks again.
+    @Test(.timeLimit(.minutes(1)))
+    func aGrantStoredAfterAReadAsksAgain() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        // Built after `AppState`, as `ScreenModels` builds it (`CoachBriefModel(state:)`): its watch sees the account's grant.
+        let model = CoachBriefModel(env: rig.env)
+        rig.api.coachBriefScenario = .jonas
+        await model.load()
+        #expect(model.brief == nil, "no confirmed grant yet: nothing shown")
+        #expect(rig.document == nil, "and nothing kept")
+        let before = model.owner
+
+        try await rig.storeMe(state, consent: rig.consentA)
+        #expect(await eventually { model.owner != before }, "the grant moves the owner, Today's load key with it")
+        await model.load()
+        #expect(model.brief != nil, "asked again under the grant: shown")
+        withExtendedLifetime(state) {}
+    }
+
+    /// No load since launch (or the gate off), a copy on disk only: a withdrawal on another device deletes it all the same.
+    @Test(.timeLimit(.minutes(1)))
+    func aRemoteWithdrawalDeletesACopyNeverLoaded() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.seed(day: model.accountToday, grant: rig.consentA)
+        try #require(rig.document != nil)
+
+        rig.clock.advance(by: .seconds(60))
+        try await rig.storeMe(state, consent: nil)
+        #expect(await eventually { rig.document == nil }, "read under a consent that's gone: not kept")
+        #expect(model.brief == nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// The read is out when RYFT's word that the consent is gone is stored: its answer lands for nobody.
+    @Test(.timeLimit(.minutes(1)))
+    func aBriefInFlightAcrossARemoteWithdrawalIsDropped() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        rig.api.coachBriefScenario = .jonas
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: nil)
+        hold.release()
+        await loading.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.brief == nil, "asked under a consent that's gone: not shown")
+        #expect(rig.document == nil, "and not saved")
+        withExtendedLifetime(state) {}
+    }
+
+    // MARK: a trigger during a flight (review round 2, 3)
+
+    /// Yesterday's brief is out when the morning's scores land and Today asks again: that trigger doesn't take the answer
+    /// asked for before it, it gets a read of its own after it.
+    @Test(.timeLimit(.minutes(1)))
+    func aTriggerDuringAFlightGetsAFollowUp() async throws {
+        let rig = Rig()
+        let api = rig.api
+        let hold = RequestHold()
+        // The platform answers as it is when a request arrives (the mock reads its scenario only once a hold lets go):
+        // the first request, held, is answered with yesterday's brief; every later one with today's.
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            let call = api.count("coachBrief")
+            if call == 1 { await hold.wait() }
+            api.coachBriefScenario = call == 1 ? .stale : .jonas
+        }
+        let model = rig.model
+        let first = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "yesterday's brief is out")
+
+        // The morning input lands a minute later (Today's `lastUpdated`), and the next trigger asks.
+        rig.clock.advance(by: .seconds(60))
+        let updatedAt = rig.clock.now()
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await model.load(scoresUpdatedAt: updatedAt)
+        }
+        #expect(await eventually { started.value }, "the second load reached the scheduler")
+
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 2, "the trigger asked after the flight it found")
+        #expect(rig.model.brief?.day == rig.model.accountToday)
+        #expect(rig.model.brief?.stale == false)
+    }
+
+    /// A flight asked before the account's midnight doesn't answer for the new day: a trigger after it gets a follow-up,
+    /// with no newer scores (`scoresUpdatedAt` nil).
+    @Test(.timeLimit(.minutes(1)))
+    func aFlightAcrossTheAccountsMidnightGetsAFollowUp() async throws {
+        let rig = Rig()
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            let call = api.count("coachBrief")
+            if call == 1 { await hold.wait() }
+            api.coachBriefScenario = call == 1 ? .stale : .jonas
+        }
+        let model = rig.model
+        let first = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "asked on the old day")
+
+        rig.clock.advance(by: .seconds(24 * 60 * 60))
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await model.load()
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 2, "the new day asks after the old day's flight")
+        #expect(rig.model.brief?.day == rig.model.accountToday)
+    }
+
+    /// Today's `.task(id:)` cancels the first load when its key changes. If the follow-up then fails, nothing from the
+    /// pre-update read is kept. (Here the cancelled caller is released with a cancellation, so this pins the outcome; the
+    /// `!Task.isCancelled` check after the await guards the rarer release with the old value.)
+    @Test(.timeLimit(.minutes(1)))
+    func aCancelledCallerKeepsNoPreUpdateAnswer() async throws {
+        let rig = Rig()
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            if api.count("coachBrief") == 1 { await hold.wait() }
+        }
+        let model = rig.model
+        let first = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the pre-update read is out")
+
+        first.cancel()
+        rig.clock.advance(by: .seconds(60))
+        let updatedAt = rig.clock.now()
+        rig.api.failNext = APIError.http(500, "", requestID: "req-500")
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await ReadScheduler.$automaticRetries.withValue(false) { await model.load(scoresUpdatedAt: updatedAt) }
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.model.brief == nil, "the follow-up failed and the cancelled caller kept nothing")
+        #expect(rig.document == nil)
+    }
+
+    /// A trigger with nothing newer than the flight in flight (Today's data last changed before it was asked) joins it.
+    @Test(.timeLimit(.minutes(1)))
+    func aTriggerWithNothingNewerJoinsTheFlight() async throws {
+        let rig = Rig()
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let updatedAt = rig.clock.now()
+        let first = Task { await model.load(scoresUpdatedAt: updatedAt) }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+
+        rig.clock.advance(by: .seconds(60))
+        let second = Task { await model.load(scoresUpdatedAt: updatedAt) }
+        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 }, "joined")
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 1)
+        #expect(rig.model.brief?.day == rig.day())
+    }
+
+    // MARK: Codex r2
+
+    /// r2-1: a `PATCH /v1/me` under grant A is out when `GET /v1/me` stores `consent: null` (a withdrawal elsewhere). Its
+    /// late answer, read by the platform before the withdrawal, writes the profile, never the coach's consent.
+    @Test(.timeLimit(.minutes(1)))
+    func aLatePatchAnswerNeverRestoresAWithdrawnGrant() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        let patch = state.repository.userChange()
+        var patched = try Fixture.decode(User.self, "me")
+        patched.consent = rig.consentA
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: nil)
+        rig.clock.advance(by: .seconds(1))
+        _ = await state.repository.store(user: patched, asOf: patch).committed()
+
+        await model.load()
+        #expect(rig.calls == 0, "the latest GET says no consent: nothing is asked")
+        #expect(model.brief == nil && rig.document == nil, "and nothing kept")
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-2: the first read (nothing cached) gets a `503`; the consent is withdrawn (elsewhere: `consent: null`; here: the
+    /// `DELETE` is out) during the backoff. Exactly one HTTP attempt: the retry never leaves.
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func aWithdrawalDuringA503BackoffSendsNoRetry(_ remote: Bool) async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.api.failNext = APIError.http(503, "", retryAfter: 1)
+        let loading = Task { await model.load() }
+        #expect(await eventually { rig.clock.pendingSleeps > 0 }, "the first attempt failed; its retry waits")
+        try #require(rig.calls == 1)
+
+        if remote {
+            try await rig.storeMe(state, consent: nil)
+        } else {
+            rig.env.consent.withdrawalRequestStarted()
+        }
+        rig.clock.advance(by: .seconds(2))
+        await loading.value
+        #expect(rig.calls == 1, "no attempt after the withdrawal")
+        #expect(model.brief == nil && rig.document == nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// Grant A and a same-version grant B 550 ms later (a withdrawal and a new agreement, no `consent: null` read between).
+    private static let grantA = Consent(policyVersion: Rig.grant.policyVersion, grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.100))
+    private static let grantB = Consent(policyVersion: Rig.grant.policyVersion, grantedAt: Rig.grant.grantedAt.addingTimeInterval(0.650))
+
+    /// r2-3: B replaces A directly: A's brief goes from memory and disk.
+    @Test(.timeLimit(.minutes(1)))
+    func aSameVersionRegrantWithinASecondDiscardsTheOldBrief() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        await model.load()
+        try #require(model.brief != nil && rig.document != nil, "read and kept under A")
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        #expect(await eventually { rig.document == nil }, "A's copy isn't kept under B")
+        #expect(model.brief == nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-3: a read asked under A is out when B is stored: its answer is dropped.
+    @Test(.timeLimit(.minutes(1)))
+    func aResponseHeldAcrossASameVersionRegrantIsDropped() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let loading = Task { await model.load() }
+        #expect(await eventually { hold.waiting == 1 }, "the read under A is out")
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        hold.release()
+        await loading.value
+        #expect(model.cached == nil && rig.document == nil, "asked under A: not kept under B")
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-3: the grant's identity is its `granted_at` as served, microseconds included, through the store as well.
+    @Test func theGrantsIdentityIsItsServedTimeExactly() throws {
+        func consent(_ at: String) throws -> Consent {
+            try APIClient.jsonDecoder.decode(Consent.self, from: Data(#"{"policy_version":"2026-12-01","granted_at":"\#(at)"}"#.utf8))
+        }
+        let a = try consent("2026-12-01T09:00:00.100123Z")
+        let b = try consent("2026-12-01T09:00:00.100456Z")
+        let stored = try #require(WireCoding.decode(Consent.self, WireCoding.encode(a)))
+        #expect(CoachBriefModel.sameGrant(a, a))
+        #expect(CoachBriefModel.sameGrant(stored, a), "the store keeps it losslessly")
+        #expect(!CoachBriefModel.sameGrant(a, b), "333 µs apart: another grant")
+        #expect(!CoachBriefModel.sameGrant(stored, b))
+    }
+
+    /// r2-4: a bare `404` under A, then `consent: null`, then a same-version grant B while the route now answers `200`:
+    /// the next load asks and shows the brief.
+    @Test(.timeLimit(.minutes(1)))
+    func aNewGrantClearsAnOld404Verdict() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: Self.grantA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.api.coachBriefLive = false
+        await model.load()
+        try #require(model.availability == .notLive)
+
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: nil)
+        rig.clock.advance(by: .seconds(1))
+        try await rig.storeMe(state, consent: Self.grantB)
+        rig.api.coachBriefLive = true
+        _ = await eventually { model.availability != .notLive }
+        await model.load()
+        #expect(rig.calls == 2, "asked again under B")
+        #expect(model.brief != nil)
+        withExtendedLifetime(state) {}
+    }
+
+    /// r2-5: the coach read is out before the morning's score; `GET /v1/days` then writes today's newer score (no detail
+    /// write). Today's coach trigger (`AppState.scoresUpdatedAt`) moves, and its load gets a follow-up after the flight.
+    @Test(.timeLimit(.minutes(1)))
+    func aHistoryScoreWriteQueuesAFollowUp() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        let api = rig.api
+        let hold = RequestHold()
+        rig.api.coachBriefScenario = .stale
+        rig.api.beforeCoachBrief = { [api] in
+            let call = api.count("coachBrief")
+            if call == 1 { await hold.wait() }
+            api.coachBriefScenario = call == 1 ? .stale : .jonas
+        }
+        let before = state.scoresUpdatedAt
+        let first = Task { await model.load(scoresUpdatedAt: before) }
+        #expect(await eventually { hold.waiting == 1 }, "asked before the morning's score")
+
+        rig.clock.advance(by: .seconds(60))
+        await state.repository.store(scores: [DailyScore(day: DayFormat.string(from: rig.clock.now()), strain: 4)]).committed()
+        let after = state.scoresUpdatedAt
+        #expect(after != before, "a history write moves Today's coach trigger")
+        let started = Started()
+        let second = Task {
+            started.value = true
+            await model.load(scoresUpdatedAt: after)
+        }
+        #expect(await eventually { started.value })
+        hold.release()
+        await first.value
+        await second.value
+        #expect(rig.calls == 2, "the trigger asked after the flight it found")
+        #expect(model.brief?.stale == false)
+        withExtendedLifetime(state) {}
+    }
+}

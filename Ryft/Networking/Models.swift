@@ -1515,6 +1515,41 @@ enum SourceKind: String, Codable, CaseIterable, Hashable, Sendable {
 struct Consent: Codable, Hashable, Sendable {
     let policyVersion: String
     let grantedAt: Date
+    /// The grant's identity: `granted_at` exactly as RYFT sent it (microseconds included; `Date` parsing and the store's
+    /// whole-second dates would lose them). The contract has no grant ID (`docs/API_REQUESTS.md`, CB7): a same-version
+    /// grant after a withdrawal is a new row with a later `granted_at`. Kept through the store (`encode(to:)`).
+    let grant: String
+
+    /// Built here (the demo platform, previews, tests): the time as RFC 3339, fractions only when it has some, as the
+    /// platform writes a whole second.
+    init(policyVersion: String, grantedAt: Date) {
+        self.policyVersion = policyVersion
+        self.grantedAt = grantedAt
+        let seconds = grantedAt.timeIntervalSinceReferenceDate
+        grant = Date.ISO8601FormatStyle(includingFractionalSeconds: seconds != seconds.rounded(.down)).format(grantedAt)
+    }
+
+    private enum CodingKeys: String, CodingKey { case policyVersion, grantedAt }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        policyVersion = try c.decode(String.self, forKey: .policyVersion)
+        grantedAt = try c.decode(Date.self, forKey: .grantedAt)
+        grant = try c.decode(String.self, forKey: .grantedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(policyVersion, forKey: .policyVersion)
+        try c.encode(grant, forKey: .grantedAt)
+    }
+
+    /// The same server grant: the same policy version and the same `granted_at` as served.
+    static func == (a: Consent, b: Consent) -> Bool { a.policyVersion == b.policyVersion && a.grant == b.grant }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(policyVersion)
+        hasher.combine(grant)
+    }
 }
 
 struct UserSource: Codable, Hashable, Sendable {

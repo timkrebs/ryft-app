@@ -47,6 +47,11 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout
     func deleteWorkoutRPE(id: UUID) async throws
 
+    // Coach (behind `today.recommendation`). `404` without a `code` while the flag is off or the route isn't served:
+    // callers hide the brief and drop nothing local.
+    /// `GET /v1/coach/brief[?day=]`: `nil` asks for the server's choice (today, or yesterday's with `stale: true`).
+    func coachBrief(day: String?) async throws -> CoachBrief
+
     // Journal (M5). `404` until the platform deploys it: callers hide the feature.
     /// `GET /v1/behaviors`.
     func behaviors() async throws -> [Behavior]
@@ -172,6 +177,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         on += [.activitiesRecording, .activityLiveHR]
         // The training import, until the PR that turns it on for accounts.
         on += [.trainImport]
+        // The coach brief stays on the platform's allow-list until the January privacy version (D358), and App Review
+        // can open demo data in Release.
+        on += [.todayRecommendation]
         #endif
         return Dictionary(uniqueKeysWithValues: on.map { ($0.rawValue, true) })
     }()
@@ -194,6 +202,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private(set) var inviteAttempts: [String] = []
     /// `false`: the journal endpoints answer `404`, as before M5 is deployed.
     var journalLive = true
+    /// `false`: `GET /v1/coach/brief` answers `404` without a `code`, as while `today.recommendation` is off for the
+    /// account or before the platform serves the route.
+    var coachBriefLive = true
+    /// Tests set the brief; otherwise `coachBriefScenario`'s example, moved to the account's today.
+    var coachBriefOverride: CoachBrief?
+    /// Which of the contract's examples the demo platform serves: `-RyftCoachBrief jonas` in DEBUG, else Mara (fixture 1).
+    var coachBriefScenario: MockCoach.Scenario = .mara
+    /// The `day` each `GET /v1/coach/brief` asked for, in order (`nil`: none sent).
+    var coachBriefDays: [String?] { lock.withLock { askedBriefDays } }
+    private var askedBriefDays: [String?] = []
     private var behaviorList = MockJournal.behaviors
     private var journals: [String: JournalDay] = [:]
     private var checkins: [String: RecoveryCheckin] = [:]
@@ -205,6 +223,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     #if DEBUG
     /// Runs as `GET /v1/recovery/status` arrives, before it answers (tests hold a load open with it).
     var beforeRecoveryStatus: (@Sendable () async -> Void)?
+    /// Runs as `GET /v1/coach/brief` arrives, before it answers (tests change the owner or the gate meanwhile).
+    var beforeCoachBrief: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
     var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
     var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
@@ -263,6 +283,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         trainImportSource = trainImport ?? MockTrainImportSource()
         #if DEBUG
         faults = FaultInjection.parse(UserDefaults.standard.string(forKey: "RyftFault"))
+        coachBriefScenario = MockCoach.scenario(launchArgument: UserDefaults.standard.string(forKey: "RyftCoachBrief"))
         #endif
     }
 
@@ -941,6 +962,32 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return try await screens.workout(id: id).workout
     }
 
+    // MARK: Coach
+
+    /// The platform's checks in its order (API.md → Coach): `day` not a date `400`, outside today − 13 … today `422`, then
+    /// the flag's `404` without a `code`. Without `day`: today's brief, or yesterday's with `stale: true` for `.stale`.
+    func coachBrief(day: String?) async throws -> CoachBrief {
+        try enter("coachBrief")
+        lock.withLock { askedBriefDays.append(day) }
+        #if DEBUG
+        if let hold = beforeCoachBrief { await hold() }
+        #endif
+        let now = now()
+        let clock = recoveryClock
+        if let day {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = clock.timeZone
+            guard DayFormat.date(from: day, calendar: calendar) != nil else { throw APIError.http(400, "invalid day") }
+            guard (clock.day(at: now, shifting: -13)...clock.day(at: now)).contains(day) else {
+                throw APIError.http(422, "day out of range")
+            }
+        }
+        if !coachBriefLive { throw APIError.http(404, "not found") }
+        if let coachBriefOverride { return coachBriefOverride }
+        guard let day else { return MockCoach.brief(coachBriefScenario, on: now, clock: clock) }
+        return MockCoach.brief(coachBriefScenario, day: day, stale: false, now: now)
+    }
+
     // MARK: training import (draft)
 
     var publishesTrainImport: Bool { trainImportSource.publishesTrainImport }
@@ -1044,7 +1091,7 @@ enum FaultInjection {
         "/v1/days/today": "day", "/v1/trends": "trends", "/v1/insights": "insights", "/v1/config": "config",
         "/v1/sync": "sync", "/v1/behaviors": "behaviors", "/v1/journal/{day}": "journal",
         "/v1/behaviors/impact": "behaviorImpact", "/v1/plans": "plans", "/v1/plans/today": "planToday",
-        "/v1/exercises": "exercises", "/v1/sleep": "sleep",
+        "/v1/exercises": "exercises", "/v1/sleep": "sleep", "/v1/coach/brief": "coachBrief",
         // Activities (draft): the list, an activity's PUT (the upload), a manual sleep's PUT.
         "/v1/activities": "activities", "/v1/activities/{id}": "putActivity", "/v1/sleep/manual/{day}": "putManualSleep",
     ]

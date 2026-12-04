@@ -166,6 +166,8 @@ final class TodayViewModel {
     }
 
     var lastUpdated: Date? { state.lastUpdated }
+    /// When today's score was last written, by its detail or a history read (`AppState.scoresUpdatedAt`).
+    var scoresUpdatedAt: Date? { state.scoresUpdatedAt }
     var isRefreshing: Bool { state.isLoading || sync.isSyncing }
     var isDemo: Bool { state.isDemo }
     var scoredAt: Date? { score?.computedAt }
@@ -489,6 +491,13 @@ struct TodayContent {
         return recovery.map { MetricSpec.scoreBand(Double($0)).label }
     }
     var strainText: String { Fmt.strain(tiles.source?.strain) }
+    /// The coach brief's Train needle (plan §13.6): Today's own strain from the score read, never the brief's, with the
+    /// day it is for. The model draws it only against a brief of that same day (`CoachBriefModel.presentation`): an
+    /// earlier day's strain against today's range, or today's against yesterday's, would be a false comparison.
+    var strainSoFar: CoachBriefModel.DayStrain? {
+        guard let source = tiles.source, let strain = source.strain else { return nil }
+        return CoachBriefModel.DayStrain(day: source.day, value: strain)
+    }
     /// Not today's values (the night is being scored, or row D from an earlier day): dimmed and dated.
     var tilesDimmed: Bool { tiles.source != nil && tiles.isEarlierDay }
     /// Under every tile: the shown day ("Yesterday", "Tue 20 Oct") while dimmed, "calibrating" in row B.
