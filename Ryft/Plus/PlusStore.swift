@@ -80,8 +80,9 @@ final class PlusStore {
     }
 
     /// `plus.enabled` is on, shown and newest, for this account. Otherwise nothing touches StoreKit, asks for the token
-    /// or POSTs a transaction: the cached server `plus` alone drives `state` and `access`.
-    private var usesStoreKit: Bool {
+    /// or POSTs a transaction: the cached server `plus` alone drives `state` and `access`. Profile's Plus page reads it too
+    /// (Restore's entry, its product lookup).
+    var usesStoreKit: Bool {
         eligible && flagsAreCurrent && flagAllowsStoreKit
     }
 
