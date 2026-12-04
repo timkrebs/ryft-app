@@ -2,12 +2,21 @@
 
 ## 2026-12-03 · RFT-195 the Release build signs in with Apple and Google
 
-- Done: `Config/Release.xcconfig.example` sets `RYFT_AUTH_ENTRY = social`, so CI's TestFlight archive offers Continue
-  with Apple and Continue with Google only. Create account, Log in and password recovery are not reachable. Debug and the
-  tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests per entry, and a `Welcome · social` preview.
+- Done: Release is `social` (Continue with Apple and Continue with Google only). Create account, Log in and password
+  recovery are not reachable. Debug and the tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests
+  per entry, and a `Welcome · social` preview.
+- Codex r1 fixes:
+  - The committed `Config/Production.xcconfig` sets the entry per configuration, so a stale local `Release.xcconfig`
+    archives `social` too. A compile guard (`ReleaseAuthEntryGuard.swift`) fails any other non-Debug build. `make archive`
+    and CI's TestFlight job check the archived `Info.plist`, and `make lint` runs `check-auth-entry`.
+  - In `social`, Log out on an email-only session opens Sign-in methods first: link now, or log out anyway with a
+    warning.
+  - A held legacy recovery marker is spent without the password form.
+  - Google's identity-conflict redirect shows the conflict message, with no exchange.
+  - The support recovery path for signed-out email accounts is in `docs/AUTH_ROLLOUT.md` (unverified).
 - Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
-- Open (owner): the reviewer's way in. The repo records Supabase email sign-in as off, so the quiet "Log in" link of the
-  2026-12-02 answer isn't built (`docs/TESTFLIGHT.md` → Review Notes). Hosted checks: `docs/AUTH_ROLLOUT.md`.
+- Open (owner): the reviewer's way in. Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is
+  drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. Hosted checks: `docs/AUTH_ROLLOUT.md`.
 
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 

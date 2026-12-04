@@ -50,7 +50,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Terms of Use in Profile → Legal | ok (fixed) | same |
 | Account deletion in the app, without contacting support (5.1.1(v)). Profile tab → **Delete account** → confirm (2 taps). Calls `DELETE /v1/me`; the platform revokes Apple with the code from `POST /v1/me/apple-authorization` | ok | `ProfileView.account`, `AuthService.deleteAccount`, `sendAppleAuthorization` |
 | Export my data (GDPR art. 20; not an Apple rule): JSON of `/v1/me`, `/v1/days`, `/v1/workouts`, `/v1/sessions` via the share sheet | ok (fixed) | `Features/Profile/DataExport.swift` |
-| Sign in with Apple wherever another login is offered (4.8: an equivalent privacy-preserving login). Release (`social`, RFT-195) offers Apple and Google; Debug (`legacy`) Apple and email | ok | `WelcomeView`, `AuthEntry.welcomeOptions`, `Config/Release.xcconfig.example` |
+| Sign in with Apple wherever another login is offered (4.8: an equivalent privacy-preserving login). Release (`social`, RFT-195) offers Apple and Google; Debug (`legacy`) Apple and email | ok | `WelcomeView`, `AuthEntry.welcomeOptions`, `Config/Production.xcconfig`, `ReleaseAuthEntryGuard.swift`, `scripts/check-release-auth-entry.sh` |
 | Hide My Email relay addresses work: the email is shown, never required to be real. The name is taken only on the first authorisation. Only `.fullName, .email` are requested | ok | `AuthService.prepare`, `signInWithApple` |
 | Email accounts and password reset | unavailable in Release | `ForgotPasswordView` and `SetNewPasswordView` support the legacy email flow. |
 | No tracking, no ATT, no `NSUserTrackingUsageDescription`, no tracking domains, no fingerprinting SDK. PostHog's manifest declares no tracking and no tracking domains; its id is random per install and never linked to an account (no `identify`) | ok | `Info.plist`, package list, ADR 0026 |
@@ -137,7 +137,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Requirement (guideline) | Status | Evidence |
 | --- | --- | --- |
 | Usable with zero HealthKit samples: calibrating copy, empty states, no spinners that never stop, no error on first launch (2.1) | ok (fixed) | `HealthAccessHint`; `ReadinessCopy` calibrating; the unscored-day fixture |
-| Reviewer demo account with 30 days of synthetic data. Sign-in details only in the App Review notes | **open: owner decides** | See §10 for reviewer sign-in options. `make smoke-supabase` seeds the demo data in `../plattform`. |
+| Reviewer demo account with 30 days of synthetic data. Sign-in details only in the App Review notes | **open: owner decides** | Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. See §10. `make smoke-supabase` seeds the demo data in `../plattform`. |
 | Network failure, 503 and offline: no crash | ok | `APIClient` status tests, `ConnectivityMonitor` |
 | Sign-out during a sync doesn't crash: `token()` throws `.signedOut` and the sync stops with a message | ok | `SyncService.run`, `AuthService.token` |
 | Memory: 90-day first sync, pages ≤ 20 000 samples. Record the Instruments peak | user | `HealthKitManager.pageSize = 20_000`; needs a device |

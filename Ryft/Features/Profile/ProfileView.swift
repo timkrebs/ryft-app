@@ -34,6 +34,12 @@ struct ProfileView: View {
             .navigationDestination(for: ProfileRoute.self) { destination($0) }
             .navigationDestination(isPresented: $showsSyncDetails) { SyncDetailsView(model: model.syncDetails) }
         }
+        // Log out's Sign-in methods, from the pill or from the Account page's row: on top of whatever is shown.
+        .onChange(of: prompts.pushedRoute) { _, route in
+            guard let route else { return }
+            path.append(route)
+            prompts.pushedRoute = nil
+        }
         .environment(prompts)
         .safariSheet($legal)
         // The export file goes as soon as the share sheet is done with it (or closed by a swipe).
@@ -73,7 +79,7 @@ struct ProfileView: View {
                 Button(role: .destructive) {
                     Task { await model.logOut() }
                 } label: {
-                    Text("Log out anyway", comment: "Log out: delete the activities and nights not at RYFT yet.")
+                    Text("Log out anyway", comment: "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).")
                 }
                 .accessibilityIdentifier(ProfileRows.logOutAnyway)
             } else {
@@ -188,8 +194,9 @@ struct ProfileView: View {
     private var logOutButton: some View {
         let held = model.withdrawingConsent
         return VStack(alignment: .leading, spacing: L.buttonsToMessage) {
-            PillButton(Text("Log out"), style: .secondary, busy: prompts.sendsFirst || model.loggingOut) {
-                prompts.confirmLogOut(model)
+            PillButton(Text("Log out"), style: .secondary,
+                       busy: prompts.sendsFirst || model.loggingOut || prompts.checkingSignInMethods) {
+                prompts.requestLogOut(model)
             }
             .disabled(held)
             .accessibilityHint(prompts.logOutHint(model))
@@ -224,6 +231,7 @@ struct ProfileView: View {
         case .journal: JournalSettingsView(store: screens.journal)
         case .bedtime: SleepScheduleView(planner: screens.bedtime)
         case .signInMethods: SignInMethodsView()
+        case .signInMethodsBeforeLogOut: SignInMethodsView(beforeLogOut: true)
         case .reportProblem: ReportProblemView(model: model.report)
         case .licences: LicensesView()
         case .nutritionPrivacy: NutritionPrivacyEntryView()
@@ -300,6 +308,9 @@ enum ProfilePreview {
         case consentChecking
         /// The same, Check with RYFT answered `503`: RYFT's own words under Privacy, with Details.
         case consentCheckFailed
+        /// An email-only session in a build that signs in only with Apple or Google (`AuthEntry.social`): Log out asks for
+        /// a sign-in method first (RFT-195).
+        case emailOnlySocial
     }
 
     static func page(_ kind: Case, route: ProfileRoute? = nil, devicesEnabled: Bool = true, ax3: Bool = false) -> some View {
@@ -322,7 +333,8 @@ enum ProfilePreview {
         }
         // Demo data on over a signed-in Apple account: the account's rows are the session's, never the demo's person.
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api,
-                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email"),
+                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email",
+                                                authEntry: kind == .emailOnlySocial ? .social : SupabaseConfig.entry),
                                  persistence: TrainStore(inMemory: true),
                                  clock: withdrawing || checking ? TestClock(now: .now) : SystemClock(), notifier: MockNotifier(),
                                  flags: StaticFlags([.devicesSetup: devicesEnabled]),

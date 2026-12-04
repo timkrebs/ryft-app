@@ -21,6 +21,8 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
     var requiresEmailConfirmation = false
     /// The account's sign-in methods; linking Apple adds one.
     var methods = [SignInMethod(provider: "email", email: "alex@example.com", addedAt: nil)]
+    /// Loading the sign-in methods fails (offline, a 5xx).
+    var identitiesError: Error?
     /// Linking failures (`identity_already_exists`, `manual_linking_disabled`).
     var linkError: Error?
     /// Runs inside `signOut()`, before the session is dropped; a test can hold the call here.
@@ -157,7 +159,12 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
         if !locked({ onSignOutLeavesTheSession }) { emit(.signedOut, nil) }
     }
 
-    func identities() async throws -> [SignInMethod] { locked { methods } }
+    func identities() async throws -> [SignInMethod] {
+        try locked {
+            if let identitiesError { throw identitiesError }
+            return methods
+        }
+    }
 
     func linkApple(idToken: String, nonce: String) async throws -> Session {
         try locked {

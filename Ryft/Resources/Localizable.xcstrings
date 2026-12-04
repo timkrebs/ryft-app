@@ -17556,7 +17556,7 @@
       }
     },
     "Log out anyway" : {
-      "comment" : "Log out: delete the activities and nights not at RYFT yet.",
+      "comment" : "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34342,6 +34342,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Füge diesem RYFT-Konto die Google-Anmeldung hinzu. Deine bisherigen Daten bleiben erhalten."
+          }
+        }
+      }
+    },
+    "This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out." : {
+      "comment" : "Sign-in methods, opened from Log out: an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei diesem Konto meldest du dich mit E-Mail und Passwort an. Das bietet diese Version von RYFT nicht an. Füge jetzt die Apple- oder Google-Anmeldung hinzu, damit du dieses Konto nach dem Abmelden wieder öffnen kannst."
+          }
+        }
+      }
+    },
+    "Without Apple or Google sign-in, you can't sign back in to this account yourself." : {
+      "comment" : "Sign-in methods, opened from Log out: under Log out anyway.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Apple- oder Google-Anmeldung kannst du dich nicht mehr selbst bei diesem Konto anmelden."
           }
         }
       }

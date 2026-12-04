@@ -92,7 +92,7 @@ so no question appears.
 | Feedback Email | the address you read (e.g. `support@ryftlab.de`) |
 | Marketing URL | `https://ryftlab.de` |
 | Privacy Policy URL | `https://ryftlab.de/privacy` |
-| Sign-in required | **yes**: user name `review@ryftlab.de`, password from Vault (`seed_demo.sh`). Enter it **only here**, never in the repo. **Open (owner, RFT-195):** this is an email account, and builds from `Config/Release.xcconfig.example` (`social`) have no email sign-in, so the reviewer can't use it as it stands. See the note above Review Notes. Run `seed_demo.sh` before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force (it consents to the current version and sets birth year 1990). Run it again after a new policy version goes live. |
+| Sign-in required | **Pending the owner's answer (RFT-195).** Release builds are `social` (Apple and Google only), so the email account `review@ryftlab.de` can't sign in to them. Draft for proposal (a): **no**: the reviewer signs in with their own Apple ID. The invite code for App Review goes in the Review Notes field only, never in the repo. With (b) instead, this stays **yes** with `review@ryftlab.de` and the password from Vault (`seed_demo.sh`), and `seed_demo.sh` runs before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force. |
 | Review Notes | see below |
 | What to Test | from `docs/TESTFLIGHT_NOTES.md`, for the build |
 
@@ -107,12 +107,19 @@ so no question appears.
 
 ### Review Notes (en)
 
-**Open (owner, RFT-195), before the next external submission.** The Release build offers Continue with Apple and
-Continue with Google only (`docs/AUTH_ROLLOUT.md`). The owner's 2026-12-02 answer was a quiet email "Log in" link for the
-reviewer, but the repo records email sign-in as off in the hosted Supabase project, so the build has no such link. Pick
-one: (a) a demo account that signs in with Apple or Google, seeded like `review@ryftlab.de`, with its details in the
-Sign-in required field; or (b) email sign-in back on in Supabase plus the quiet link (a follow-up app PR). Then replace
-the bracketed paragraph below.
+**Pending the owner's answer (RFT-195), before the next external submission.** The Release build offers Continue
+with Apple and Continue with Google only (`docs/AUTH_ROLLOUT.md`), and the repo records email sign-in as off in the
+hosted Supabase project. The architect proposes:
+
+- **(a), drafted below:** the reviewer uses Sign in with Apple with their own Apple ID. The notes carry an invite code
+  reserved for App Review, and point to Profile → Devices and sync → Demo data for scores. No shared credentials, nothing in Supabase
+  changes. The code is limited to a few uses, expires, and is revoked once the review is done. Anyone who reads the
+  notes could otherwise join the beta with it. Before submitting: reserve the code (`../plattform` invite tooling, owner), paste it into the notes in App
+  Store Connect only, and on a fresh install of the candidate build follow only these notes on a device.
+- **(b):** email sign-in back on in Supabase, plus a quiet email "Log in" link in the app (a follow-up app PR), with the
+  seeded `review@ryftlab.de` account as before.
+
+Until the owner answers, the notes below are the (a) draft.
 
 > RYFT is a wellness app for people aged 16 and over. It reads heart rate, HRV, resting
 > heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and
@@ -123,21 +130,25 @@ the bracketed paragraph below.
 > Full scores need a watch or ring that writes heart rate and sleep to Apple Health. With
 > an iPhone alone, the app shows steps and explains what is missing.
 >
-> **Demo account:** [how the reviewer signs in: open, see above]. The account already has 60 days of data, so Today, Sleep, Strain, Train and Insights
-> all show scores. It has beta access, consent to the current privacy policy and a birth
-> year on file, so the invite code, consent and About you steps do not appear for it.
-> The app may ask "What do you wear?" once; choose any device or tap Skip. Then allow
-> Apple Health access (an empty Health store is fine).
+> **Signing in:** tap Continue with Apple and use your own Apple ID (Hide My Email is
+> fine). RYFT is an invite-only beta: when asked for an invite code, enter
+> [App Review invite code, entered in App Store Connect only]. Then you see consent to
+> health-data processing (it states the minimum age of 16) → About you (birth year, 1920
+> to this year − 16; optional) → What do you wear? (if shown; choose any device or Skip)
+> → Apple Health (an empty Health store is fine).
 >
-> **New accounts** see: invite code → consent to health-data processing (it states the
-> minimum age of 16) → About you (birth year, 1920 to this year − 16; optional) → What do
-> you wear? (if shown) → Apple Health.
+> **Scores without a watch:** a new account has no history, so Today starts as
+> "calibrating". To see every screen with sample data, open Profile → Devices and sync
+> and switch on Demo data (under Advanced). Today, Sleep, Strain, Train and Insights then
+> show scores.
+> Switch it off to return to your own account's data.
 >
 > Sign-in is Sign in with Apple or Continue with Google. There is no email sign-up or
 > password sign-in in this build.
 >
 > **Account deletion:** Profile → Delete account. It erases all data on the platform and
-> the sign-in, and revokes the Apple grant.
+> the sign-in, and revokes the Apple grant. You can delete the account you created for
+> the review this way.
 >
 > **Notifications** are optional and asked for only after the first sync.
 >

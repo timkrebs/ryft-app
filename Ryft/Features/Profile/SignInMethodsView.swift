@@ -11,26 +11,44 @@ enum SignInMethodsLayout {
     nonisolated static let workingOpacity = 0.35
 }
 
+/// Sign-in methods' accessibility identifiers ("before you log out", RFT-195).
+enum SignInMethodsID {
+    nonisolated static let logOutWarning = "signInMethods.logOutWarning"
+    nonisolated static let logOutAnyway = "signInMethods.logOutAnyway"
+    nonisolated static let logOutAnywayNote = "signInMethods.logOutAnywayNote"
+    nonisolated static let logOut = "signInMethods.logOut"
+}
+
 /// Profile → Account → Sign-in methods in Nocturne (PR 6 C §4.9): the account's identities as rows (a ringed glyph, the
 /// method, the address), and for an email account the sentence and the system "Continue with Apple" button, so both
 /// sign-ins open the same data. With both linked there is nothing to add and no button.
 ///
 /// Before the identities arrive the session's own provider shows as one row; a linking failure shows as a notice under the
 /// button. The page has no unlink: the platform offers none (and so no last-method guard to keep).
+///
+/// `beforeLogOut` (RFT-195): pushed by Profile's Log out when the account has no sign-in this build offers. While that holds
+/// (`ProfileViewModel.signInMethodMissing`), the page opens with why, then offers the two ways on, alike in weight: add
+/// Apple or Google, or Log out anyway (the usual confirmation). Once one is linked the warning goes and a plain Log out stays.
 struct SignInMethodsView: View {
+    var beforeLogOut = false
+
     @Environment(AuthService.self) private var auth
 
     var body: some View {
         SubpageScaffold(Text("Sign-in methods")) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
-                Text("You can sign in to this account with:")
-                    .font(.ryft(.callout))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                GroupedCard {
-                    ForEach(methods) { method in
-                        SignInMethodRow(title: Text(Self.title(method.provider)), email: method.email,
-                                        systemImage: method.provider == "apple" ? "apple.logo" : "envelope")
+                if beforeLogOut { LogOutWarning() }
+                // Before log out an email-only account has no method this build lists: no empty card.
+                if !(beforeLogOut && methods.isEmpty) {
+                    Text("You can sign in to this account with:")
+                        .font(.ryft(.callout))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    GroupedCard {
+                        ForEach(methods) { method in
+                            SignInMethodRow(title: Text(Self.title(method.provider)), email: method.email,
+                                            systemImage: method.provider == "apple" ? "apple.logo" : "envelope")
+                        }
                     }
                 }
                 if !auth.hasAppleSignIn { addApple }
@@ -38,6 +56,7 @@ struct SignInMethodsView: View {
                 if let error = auth.linkError {
                     InlineMessage(message: error, systemImage: "exclamationmark.circle")
                 }
+                if beforeLogOut { LogOutChoice() }
             }
         }
         .task { await auth.loadSignInMethods() }
@@ -95,6 +114,58 @@ struct SignInMethodsView: View {
     }
 }
 
+// MARK: - before you log out (RFT-195)
+
+/// Why the page opened from Log out, first on the page (and first for VoiceOver); gone once Apple or Google is linked.
+private struct LogOutWarning: View {
+    @Environment(ScreenModels.self) private var screens
+
+    var body: some View {
+        if screens.profile.signInMethodMissing {
+            Text("This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out.",
+                 comment: "Sign-in methods, opened from Log out: an email-only account in a build without email sign-in.")
+                .font(.ryft(.callout))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(SignInMethodsID.logOutWarning)
+        }
+    }
+}
+
+/// The other way on: Log out anyway (a full secondary pill, as heavy as the add buttons) and what it means, or, once a
+/// method is linked, a plain Log out. Both open Profile's usual confirmation; neither signs out itself. Held and busy as
+/// Profile's own Log out is.
+private struct LogOutChoice: View {
+    @Environment(ScreenModels.self) private var screens
+    @Environment(ProfilePrompts.self) private var prompts
+
+    var body: some View {
+        let model = screens.profile
+        let missing = model.signInMethodMissing
+        VStack(alignment: .leading, spacing: GroupedListSpec.footerGap) {
+            PillButton(missing ? Text("Log out anyway", comment: "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).")
+                               : Text("Log out"),
+                       style: .secondary, busy: prompts.sendsFirst || model.loggingOut) {
+                prompts.confirmLogOut(model)
+            }
+            .disabled(model.withdrawingConsent)
+            .accessibilityHint(prompts.logOutHint(model))
+            .accessibilityIdentifier(missing ? SignInMethodsID.logOutAnyway : SignInMethodsID.logOut)
+            if missing {
+                Text("Without Apple or Google sign-in, you can't sign back in to this account yourself.",
+                     comment: "Sign-in methods, opened from Log out: under Log out anyway.")
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier(SignInMethodsID.logOutAnywayNote)
+            }
+        }
+        .padding(.top, GroupedListSpec.groupSpacing)
+    }
+}
+
 /// One identity: the ringed glyph, the method and the address under it. The address is the one text that may truncate (in
 /// the middle, at the default sizes); from AX1 it wraps. VoiceOver reads "Email and password, alex@example.com", whole.
 private struct SignInMethodRow: View {
@@ -147,3 +218,15 @@ private struct SignInMethodRow: View {
         .preferredColorScheme(.dark)
         .dynamicTypeSize(.accessibility3)
 }
+
+#if DEBUG
+// Opened from Log out: an email-only session (`AuthService.preview(provider: "email", authEntry: .social)`) on Profile's
+// stack, which brings the prompts and the confirmation.
+#Preview("Sign-in methods · before log out") {
+    ProfilePreview.page(.emailOnlySocial, route: .signInMethodsBeforeLogOut)
+}
+
+#Preview("Sign-in methods · before log out · AX3") {
+    ProfilePreview.page(.emailOnlySocial, route: .signInMethodsBeforeLogOut, ax3: true)
+}
+#endif

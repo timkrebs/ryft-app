@@ -1,23 +1,63 @@
 # Apple and Google sign-in rollout
 
-`RYFT_AUTH_ENTRY` is a build setting. Set it in the isolated candidate's Debug or Release xcconfig for validation.
+`RYFT_AUTH_ENTRY` is a build setting. Release is always `social` (below). Set another value only in a Debug candidate's
+`Config/Debug.xcconfig`, for validation.
 
 ## Builds
 
-Since RFT-195 the Release configuration is `social`: CI's TestFlight archive copies
-`Config/Release.xcconfig.example` (`make config`), which sets it. Welcome offers Continue with Apple and Continue with
-Google; Create account, Log in and password recovery are not reachable. Debug, the simulator and all tests (the scheme's
-Test action is Debug) stay `legacy`. A local `Config/Release.xcconfig` copied before RFT-195 has no setting and archives
-`legacy`; copy the example again before a local archive.
+Since RFT-195 the Release configuration is `social`. The committed `Config/Production.xcconfig` sets it per
+configuration (`RYFT_AUTH_ENTRY_Release = social`, `RYFT_AUTH_ENTRY_Debug = legacy`), so a local
+`Config/Release.xcconfig` copied before RFT-195 archives `social` too. Three checks back it:
+
+- `Ryft/App/ReleaseAuthEntryGuard.swift` fails to compile any non-Debug build that doesn't resolve to `social`, for
+  example a local xcconfig that sets `legacy`. Xcode Organizer archives are covered too.
+- `make archive` and CI's TestFlight job read the archived `Info.plist` and stop before export or upload unless
+  `RyftAuthEntry` is `social` (`scripts/check-release-auth-entry.sh --archive`).
+- `make lint` (`make check-auth-entry`) swaps in a stale `Release.xcconfig` and checks what Release resolves to.
+
+A `transition` or `legacy` candidate is a Debug build now: set `RYFT_AUTH_ENTRY` in `Config/Debug.xcconfig`.
+
+Welcome offers Continue with Apple and Continue with Google. Create account, Log in and password recovery are not
+reachable. A recovery link still pending from an older build is spent without the password form. Debug, the simulator
+and all tests (the scheme's Test action is Debug) stay `legacy`.
 
 The owner decided on 2026-12-02 to go straight to `social`, without a `transition` build. Existing email accounts
 (testers, the smoke account, the demo account) were to sign in through a quiet email "Log in" link. The repo records
 Supabase email sign-in as off (`docs/work/2026-11-27-profile-groups/plan.md`), so the `social` build has no such link
 and the reviewer's way in is an open owner question (`docs/TESTFLIGHT.md` → Review Notes).
 
-**An email account that is still signed in** keeps its session through the update (Keychain). Before signing out or
-deleting the app, it adds a provider under **Profile → Account → Sign-in methods**: Apple in any build, Google in the
-`social` build. An email account that is signed out has no way in from a `social` build.
+**An email account that is still signed in** keeps its session through the update (Keychain). In the `social` build,
+Log out on such an account (no Apple or Google identity) first opens **Sign-in methods**. That page explains why and
+gives two equal choices: add Apple or Google now, or log out anyway after a plain warning that the account can't be
+reopened from the app. Deleting the app has no such stop, so tell email testers to add a provider first.
+
+**An email account that is already signed out** has no way in from a `social` build. Support recovers it by hand.
+There is no app or server route for this, and nothing is merged or deleted:
+
+1. The tester asks the support mailbox for recovery and names the Google address they want to use. A From: address can
+   be forged, so it proves nothing. Reply only "we'll write to the account's address": say nothing about whether
+   either address has an account.
+2. **Prove the account.** The operator looks the account up in Supabase → Authentication → Users. If it exists and has
+   only the `email` identity, the operator sends a one-time code in a **new** email (not a reply) to the address stored
+   in Supabase. The tester sends the code back.
+3. **Prove the Google address.** The operator sends a second one-time code in a new email to the Google address. The
+   tester sends that code back too. The operator checks that no user has the Google address. If one does, stop: no
+   merging.
+4. The operator changes the account's email to the Google address and marks it confirmed: Supabase dashboard, or the
+   Admin API `updateUserById` with `email` and `email_confirm: true`. **Copy** the address from the step 3 email; never
+   retype it.
+5. The tester taps Continue with Google. Supabase links the verified Google identity to the user with that confirmed
+   email (its automatic linking, above), and the app opens the original account.
+6. The operator checks that the UUID is unchanged and that the account now has a `google` identity. Log the UUID, both
+   addresses, the time and the operator in the support record. Then the tester adds Apple under Sign-in methods if they
+   want it.
+
+The privacy policy has to say that support processes email addresses for account recovery (owner, before first use).
+
+**Unverified:** step 4 relies on Supabase's automatic linking by verified email. Rehearse it once with a dedicated email
+account before using it for a tester. If the linking doesn't happen, Supabase creates a new account instead: delete that
+empty account and escalate, without merging anything by hand. This doesn't work with Apple's Hide My Email, which
+gives a relay address the operator can't know in advance, so use Google.
 
 | Setting | Welcome and account access |
 | --- | --- |
