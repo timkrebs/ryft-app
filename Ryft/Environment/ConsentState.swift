@@ -142,6 +142,15 @@ final class ConsentState {
         version.map { profileBodyVersions.contains($0) } ?? false
     }
 
+    /// API.md (D332): the policy versions whose text names the athlete status, an exact match (the platform's
+    /// `NamesAthleteStatus`, empty until the January version). The contract lists none yet (`docs/API_REQUESTS.md`, CB10):
+    /// each one is added here as it does. Empty, so a status `403 consent_required` never sends anyone to the consent screen.
+    nonisolated static let statusVersions: Set<String> = []
+
+    nonisolated static func namesAthleteStatus(_ version: String?, in versions: Set<String> = statusVersions) -> Bool {
+        version.map { versions.contains($0) } ?? false
+    }
+
     /// API.md: `GET /v1/config` → `ttl_sec` is 21 600 today.
     nonisolated static let defaultTTL: TimeInterval = 6 * 3_600
     /// The longest an answer is trusted, whatever `ttl_sec` says: a misconfigured server can't keep a stale policy
@@ -193,6 +202,9 @@ final class ConsentState {
     /// that started before the first unlock and fell back to `TrainStore`'s in-memory store never reads or writes it
     /// there, so it holds every write until it's relaunched (an unlock can't bring the file back into this process).
     @ObservationIgnored var requiresDurableStore = false
+    /// The versions `statusConsentCanHelp()` counts as naming the status: the contract's list (`statusVersions`); tests
+    /// name one to reach the consent-screen path before any version does.
+    @ObservationIgnored var namedStatusVersions: Set<String> = ConsentState.statusVersions
 
     init(env: AppEnvironment) {
         self.env = env
@@ -369,6 +381,21 @@ final class ConsentState {
     func consentCurrentWithoutBodyDetails(of user: User?) -> Bool {
         guard let env, let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()) else { return false }
         return user?.consent?.policyVersion == latest && !Self.namesProfileBody(latest)
+    }
+
+    /// A status `PUT` was refused with `403 consent_required` (design note §1.4, the D306 precedent
+    /// `consentCurrentWithoutBodyDetails`): agreeing on the consent screen can help only when the policy in force is a fresh
+    /// answer whose version names the status, RYFT's confirmed grant (`env.confirmedConsent()`, the latest `GET /v1/me`) is
+    /// not to that version, and this phone isn't already waiting for RYFT's word on its agreement to it. Otherwise the
+    /// screen would loop (agree, `PUT`, `403` again): show the inline line instead. False in Demo, signed out, and while
+    /// `statusVersions` is empty (every account today, CB10).
+    func statusConsentCanHelp() -> Bool {
+        guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
+              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()),
+              Self.namesAthleteStatus(latest, in: namedStatusVersions)
+        else { return false }
+        if unsettledAgreement == latest { return false }
+        return env.confirmedConsent()?.policyVersion != latest
     }
 
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.

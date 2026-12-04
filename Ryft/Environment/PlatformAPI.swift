@@ -224,7 +224,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var askedBriefDays: [String?] = []
     /// `false`: `GET`/`PUT`/`DELETE /v1/me/status` answer `404` without a `code`, as on a server that doesn't serve them yet.
     var statusLive = true
-    /// `false`: `PUT` of a status other than `normal` answers `403 consent_required` (the consent doesn't name the status).
+    /// `false`: `PUT` of a status other than `normal` answers `403 consent_required` (the consent doesn't name the status),
+    /// and `GET /v1/trends` serves `status_periods: []`. `-RyftStatusConsent unnamed` (DEBUG) starts Demo that way: every
+    /// account's case until a privacy version names the status (design note §8.3).
     var statusConsentNamed = true
     /// The status periods the demo account has stored (API.md → the status switch); the coach brief in Demo follows them.
     var storedStatus: [StatusPeriod] { lock.withLock { statusPeriods.periods } }
@@ -242,6 +244,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var beforeRecoveryStatus: (@Sendable () async -> Void)?
     /// Runs as `GET /v1/coach/brief` arrives, before it answers (tests change the owner or the gate meanwhile).
     var beforeCoachBrief: (@Sendable () async -> Void)?
+    /// Runs as each `PUT /v1/me/status` arrives, before it answers (tests switch the account while the write is out).
+    var beforePutStatus: (@Sendable () async -> Void)?
+    /// Runs as each `GET /v1/trends` arrives, before it answers (tests change the trends while a read is out).
+    var beforeTrends: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
     var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
     var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
@@ -301,6 +307,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #if DEBUG
         faults = FaultInjection.parse(UserDefaults.standard.string(forKey: "RyftFault"))
         coachBriefScenario = MockCoach.scenario(launchArgument: UserDefaults.standard.string(forKey: "RyftCoachBrief"))
+        statusConsentNamed = Self.statusConsentNamed(launchArgument: UserDefaults.standard.string(forKey: "RyftStatusConsent"))
         #endif
     }
 
@@ -783,7 +790,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return detail
     }
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries {
-        try enter("trends"); return try await screens.trends(metric: metric, range: range)
+        try enter("trends")
+        #if DEBUG
+        if let hold = beforeTrends { await hold() }
+        #endif
+        var series = try await screens.trends(metric: metric, range: range)
+        series.statusPeriods = statusMarks(window: range.days, of: series)
+        return series
     }
     func insights() async throws -> [Insight] { try enter("insights"); return try await screens.insights() }
     func age() async throws -> RyftAge { try enter("age"); return try await screens.age() }
@@ -1022,6 +1035,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// consent_required` for one the consent doesn't name. `normal` is never refused for the flag or the consent.
     func putStatus(_ body: StatusPut) async throws -> StatusState {
         try enter("putStatus")
+        #if DEBUG
+        if let hold = beforePutStatus { await hold() }
+        #endif
         if !statusLive { throw APIError.http(404, "not found") }
         let clock = recoveryClock
         let now = now()
@@ -1056,6 +1072,27 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         if !statusLive { throw APIError.http(404, "not found") }
         lock.withLock { statusPeriods.removeAll() }
     }
+
+    /// `Trend.status_periods` as the platform serves it (API.md, D332): the stored periods that overlap `[from, to]`,
+    /// unclipped, newest `from` first, while `today.recommendation` is on and the consent names the status; else `[]`;
+    /// `nil` (no key) from a server without the status switch (`statusLive` false). The window is the series' own, or the
+    /// `days` up to the account's today when the series names none.
+    func statusMarks(window days: Int, of series: TrendSeries) -> [StatusPeriod]? {
+        guard statusLive else { return nil }
+        guard remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true, statusConsentNamed else {
+            return []
+        }
+        let to = series.to ?? recoveryClock.day(at: now())
+        let from = series.from ?? MockStatusPeriods.shift(to, by: -(max(days, 1) - 1)) ?? to
+        return lock.withLock { statusPeriods.periods }.filter { $0.from <= to && ($0.until ?? to) >= from }
+    }
+
+    #if DEBUG
+    /// `-RyftStatusConsent unnamed`: Demo's consent doesn't name the status, so a status `PUT` is `403 consent_required`.
+    static func statusConsentNamed(launchArgument: String?) -> Bool {
+        launchArgument?.lowercased() != "unnamed"
+    }
+    #endif
 
     // MARK: training import (draft)
 

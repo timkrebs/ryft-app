@@ -188,10 +188,21 @@ struct StatusDecodingTests {
         #expect(partial.statusPeriods?.map(\.from) == ["2026-10-13"])
     }
 
-    @Test func aTrendNeverWritesStatusPeriodsBack() throws {
+    /// Design note K2: the trend cache keeps the marks (Insights paints from it); `nil` writes no key and reads back `nil`.
+    @Test func aTrendWritesStatusPeriodsBack() throws {
         var trend = try Fixture.decode(TrendSeries.self, "trends")
-        trend.statusPeriods = try Fixture.decode(StatusState.self, "status-state").periods
-        let object = try #require(try JSONSerialization.jsonObject(with: APIClient.jsonEncoder.encode(trend)) as? [String: Any])
-        #expect(object["status_periods"] == nil)
+        let periods = try Fixture.decode(StatusState.self, "status-state").periods
+        try #require(!periods.isEmpty)
+        trend.statusPeriods = periods
+        let encoded = try APIClient.jsonEncoder.encode(trend)
+        let object = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        #expect((object["status_periods"] as? [Any])?.count == periods.count)
+        #expect(try APIClient.jsonDecoder.decode(TrendSeries.self, from: encoded) == trend)
+
+        trend.statusPeriods = nil
+        let bare = try APIClient.jsonEncoder.encode(trend)
+        let without = try #require(try JSONSerialization.jsonObject(with: bare) as? [String: Any])
+        #expect(without["status_periods"] == nil)
+        #expect(try APIClient.jsonDecoder.decode(TrendSeries.self, from: bare).statusPeriods == nil)
     }
 }

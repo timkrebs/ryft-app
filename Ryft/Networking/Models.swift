@@ -1236,8 +1236,9 @@ struct TrendSeries: Codable, Hashable {
     var baseline: Double?
     /// D332, served behind `today.recommendation`: the status periods that overlap `[from, to]`, unclipped, newest `from`
     /// first, so the chart can mark sick, injured, travelling and break days. `[]` without one, with the flag off or
-    /// without a consent that names the status; `nil` on a server that doesn't send it. Health data: decoded, never
-    /// encoded, like `DailyScore.athleteStatus`.
+    /// without a consent that names the status; `nil` on a server that doesn't send it. Health data, **encoded** (design
+    /// note K2): Insights paints from the cache (`CachedTrend`), so marks that weren't kept would never reach a card.
+    /// `Repository.forgetStatusMarks()` strips them from every cached series when the confirmed grant changes (§3.4).
     var statusPeriods: [StatusPeriod]? = nil
 
     init(metric: String, range: String, points: [TrendPoint], avg: Double?, min: Double?, max: Double?, baseline: Double?,
@@ -1255,6 +1256,22 @@ struct TrendSeries: Codable, Hashable {
     enum CodingKeys: String, CodingKey { case metric, range, from, to, points, avg, min, max, baseline }
 
     private enum StatusKeys: String, CodingKey { case statusPeriods }
+
+    /// The served fields, and `status_periods` when there are any to keep (`nil` writes no key, so it reads back `nil`).
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(metric, forKey: .metric)
+        try c.encode(range, forKey: .range)
+        try c.encodeIfPresent(from, forKey: .from)
+        try c.encodeIfPresent(to, forKey: .to)
+        try c.encode(points, forKey: .points)
+        try c.encodeIfPresent(avg, forKey: .avg)
+        try c.encodeIfPresent(min, forKey: .min)
+        try c.encodeIfPresent(max, forKey: .max)
+        try c.encodeIfPresent(baseline, forKey: .baseline)
+        var status = encoder.container(keyedBy: StatusKeys.self)
+        try status.encodeIfPresent(statusPeriods, forKey: .statusPeriods)
+    }
 
     init(from decoder: Decoder) throws {
         // A missing or malformed list is `nil`; in a valid list only the periods that fail are skipped.

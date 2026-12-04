@@ -20071,6 +20071,24 @@
         }
       }
     },
+    "sync.resource.athlete_status" : {
+      "comment" : "Profile → Sync details → Loaded data: the read of the status the user sets for the coach (sick, injured, travelling, on a break).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Status"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
     "sync.resource.coach_brief" : {
       "comment" : "Sync details: the name of the coach brief's row under the resources that sync.",
       "extractionState" : "extracted_with_value",
