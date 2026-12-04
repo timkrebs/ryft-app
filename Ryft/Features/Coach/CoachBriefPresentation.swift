@@ -192,9 +192,10 @@ struct CoachBriefPresentation: Sendable {
     }
 
     private var pausedLine: String {
-        String(localized: "coach.line.paused", defaultValue: "Rest up. Your training range is paused until you change your status.",
+        // Descriptive only (D11): no advice, which would be wrong for a traveller and borders on a medical instruction.
+        String(localized: "coach.line.paused", defaultValue: "Your training range is paused until you change your status.",
                bundle: bundle, locale: locale,
-               comment: "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay).")
+               comment: "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay). Descriptive only, no advice.")
     }
 
     private var calibratingLine: String {
@@ -331,14 +332,31 @@ struct CoachBriefPresentation: Sendable {
         var spokenDelta: String?
         if let d = fuel.delta, d.energyKcal != 0 {
             let signed = signedInteger(Double(d.energyKcal))
-            delta = String(localized: "coach.fuel.delta", defaultValue: "\(signed) kcal vs yesterday's plan", bundle: bundle, locale: locale,
-                           comment: "Coach Fuel row: today's plan against yesterday's, signed kcal, e.g. +250.")
             let size = Fmt.integer(Double(abs(d.energyKcal)), locale: locale)
-            spokenDelta = d.energyKcal > 0
-                ? String(localized: "coach.fuel.delta.up.a11y", defaultValue: "\(size) kilocalories more than yesterday's plan",
-                         bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is higher than yesterday's by this much.")
-                : String(localized: "coach.fuel.delta.down.a11y", defaultValue: "\(size) kilocalories fewer than yesterday's plan",
-                         bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is lower than yesterday's by this much.")
+            // A brief that is not today's compares its own day with the day before it, by date, as the Why sheet does
+            // (`datedDays`; PR #183, Codex r2 finding 6): "yesterday's plan" would be the reader's yesterday.
+            if let days = datedDays {
+                let before = shortDate(days.before)
+                let spokenBefore = longDate(days.before)
+                delta = String(localized: "coach.fuel.delta.dated", defaultValue: "\(signed) kcal vs the plan for \(before)", bundle: bundle,
+                               locale: locale,
+                               comment: "Coach Fuel row of a brief that is not today's: its plan against the day before's (signed kcal, e.g. +250; that day's short date, e.g. Sat 16 Jan).")
+                spokenDelta = d.energyKcal > 0
+                    ? String(localized: "coach.fuel.delta.up.a11y.dated", defaultValue: "\(size) kilocalories more than the plan for \(spokenBefore)",
+                             bundle: bundle, locale: locale,
+                             comment: "VoiceOver, coach Fuel row of a brief that is not today's: its plan is higher than the day before's (that day's long date, e.g. Saturday 16 January) by this much.")
+                    : String(localized: "coach.fuel.delta.down.a11y.dated", defaultValue: "\(size) kilocalories fewer than the plan for \(spokenBefore)",
+                             bundle: bundle, locale: locale,
+                             comment: "VoiceOver, coach Fuel row of a brief that is not today's: its plan is lower than the day before's (that day's long date, e.g. Saturday 16 January) by this much.")
+            } else {
+                delta = String(localized: "coach.fuel.delta", defaultValue: "\(signed) kcal vs yesterday's plan", bundle: bundle, locale: locale,
+                               comment: "Coach Fuel row: today's plan against yesterday's, signed kcal, e.g. +250.")
+                spokenDelta = d.energyKcal > 0
+                    ? String(localized: "coach.fuel.delta.up.a11y", defaultValue: "\(size) kilocalories more than yesterday's plan",
+                             bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is higher than yesterday's by this much.")
+                    : String(localized: "coach.fuel.delta.down.a11y", defaultValue: "\(size) kilocalories fewer than yesterday's plan",
+                             bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: today's plan is lower than yesterday's by this much.")
+            }
         }
         let notCounted = Self.confidenceKind(brief.confidence.fuel) == .missing ? notCountedLine : nil
         let spoken = [label,
