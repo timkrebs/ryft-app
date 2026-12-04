@@ -228,7 +228,10 @@ jobs:
           set -o pipefail
           unset XCODE_XCCONFIG_FILE
           mkdir -p build
-          xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" \
+          # The free macos-26 builds for 25-40 min: there, every compile error in one run, not the first file's.
+          extra=()
+          if [ "$POOL" = free ]; then extra+=(-IDEBuildingContinueBuildingAfterErrors=YES); fi
+          xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" "${extra[@]}" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log

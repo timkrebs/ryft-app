@@ -30,7 +30,8 @@ struct TrainImportReaderTests {
         let files = try [ImportFixture.file("ap-workouts-edge"), ImportFixture.file("ap-workouts-edge")]
         let bundle = try await TrainImportReader.read(files)
         #expect(bundle.sessions.count == 4)
-        #expect(bundle.warnings.count == 16 + 16 + 4)
+        let expectedWarnings: Int = 16 + 16 + 4 // typed: slow to infer on Xcode 26
+        #expect(bundle.warnings.count == expectedWarnings)
         #expect(bundle.warnings.map(\.at) == bundle.warnings.map(\.at).sorted())
         #expect(bundle.warnings.filter { $0.kind == .duplicateInFiles }.map(\.at.line) == [4, 15, 27, 36])
         // On one line, warnings keep the order they were found in.

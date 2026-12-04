@@ -550,6 +550,8 @@ struct WidgetNocturneTests {
         let match = try #require(brand.firstMatch(of: hex))
         let channels = (1...3).compactMap { match.output[$0].substring.flatMap { Int($0, radix: 16) } }
         let theme = NocturneTokenTests.resolve(Theme.signal)
-        #expect(channels == [theme.r, theme.g, theme.b].map { Int(($0 * 255).rounded()) })
+        let themeComponents: [Double] = [theme.r, theme.g, theme.b] // typed: slow to infer on Xcode 26
+        let themeChannels: [Int] = themeComponents.map { (value: Double) -> Int in Int((value * 255).rounded()) }
+        #expect(channels == themeChannels)
     }
 }
