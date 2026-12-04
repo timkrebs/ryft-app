@@ -302,6 +302,7 @@ struct PlusIntroductionContent: View {
     private var terms: some View {
         VStack(alignment: .leading, spacing: PlusIntroductionSpec.termsGap) {
             if presentation.showsDisclosure {
+                // swiftlint:disable:next line_length
                 Text("The subscription renews automatically each period until you cancel it. Your Apple Account is charged when you confirm, and again at the start of each period. To avoid the next charge, cancel at least 24 hours before the period ends, in your App Store account settings.",
                      comment: "Auto-renewal disclosure under the RYFT Plus purchase buttons (App Store Review Guideline 3.1.2). Contains no price, period or currency on purpose: those are shown above it. Keep the 24 hours.")
                     .font(.ryft(.caption))

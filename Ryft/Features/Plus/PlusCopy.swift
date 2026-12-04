@@ -136,6 +136,7 @@ struct PlusCopy {
     var exampleNote: String {
         String(localized: LocalizedStringResource("Your load this week is 810, above your usual 600. Sleep averaged 6 h 40 min against a need of 7 h 30. Today asks for less: an easy session or a rest day fits those numbers.",
                                                   locale: locale,
+                                                  // swiftlint:disable:next line_length
                                                   comment: "The example coach note in the Plus introduction. Made-up numbers; descriptive wording only (never risk, injury or diagnosis). \"Load\" is the training-load number; \"usual\" is the user's own baseline. Keep the numbers."))
     }
 
