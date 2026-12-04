@@ -538,6 +538,16 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// D334, D336: minutes with a heart rate outside the day's main night (0 to 1,440; 1,500 on a 25-hour day); the same
     /// `nil` rule as `heartZoneMinutes`.
     var hrMinutesAwake: Int? = nil
+    /// D331, served behind `today.recommendation`: 0–100, how alike the main sleep windows of the last 8 nights were (an
+    /// approximation of the Sleep Regularity Index). Not `sleepConsistency`. `nil` while the flag is off or on too few nights.
+    var sleepRegularity: Int? = nil
+    /// D331: minutes between the sleep midpoint of weekend and weekday nights over the last 28 nights; `nil` as above.
+    var socialJetlagMin: Int? = nil
+    /// D332: the status the user set for `day` (`sick`, `injured`, `travelling`, `on_break`; OPEN, see `AthleteStatus`),
+    /// `nil` for normal, while the flag is off, or without a consent that names the status. Health data: decoded, never
+    /// encoded, so the day cache never keeps one past a withdrawal (like `heartZoneMinutes`); `GET /v1/me/status` is the
+    /// source to show. Not `state`, `scoringState` or `coverage.status`.
+    var athleteStatus: String? = nil
 
     var id: String { day }
     var date: Date { DayFormat.date(from: day) ?? .now }
@@ -559,8 +569,12 @@ struct DailyScore: Codable, Identifiable, Hashable {
          modelVersion: String? = nil, scoringState: ScoringState? = nil,
          baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil,
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
-         hrrBpm: Double? = nil, activeMin: Int? = nil) {
+         hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
+         athleteStatus: String? = nil) {
         self.day = day
+        self.sleepRegularity = sleepRegularity
+        self.socialJetlagMin = socialJetlagMin
+        self.athleteStatus = athleteStatus
         self.baselineHrvDays = baselineHrvDays
         self.baselineRhrDays = baselineRhrDays
         self.calibratingReason = calibratingReason
@@ -606,13 +620,17 @@ struct DailyScore: Codable, Identifiable, Hashable {
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepConsistency, modelVersion, scoringState,
-             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
+             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
+             sleepRegularity, socialJetlagMin
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
     /// two from the platform's rows (D336), so this iPhone never stores them (Codex review of the RFT-142 follow-up).
     /// The export writes them itself (`DataExport.Day`).
     private enum HeartZoneKeys: String, CodingKey { case heartZoneMinutes, hrMinutesAwake }
+
+    /// The same for the status (D332): a health value the day cache must not keep.
+    private enum StatusKeys: String, CodingKey { case athleteStatus }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -661,6 +679,10 @@ struct DailyScore: Codable, Identifiable, Hashable {
         let zones = try decoder.container(keyedBy: HeartZoneKeys.self)
         heartZoneMinutes = (try? zones.decodeLenientInt(.heartZoneMinutes)) ?? nil
         hrMinutesAwake = (try? zones.decodeLenientInt(.hrMinutesAwake)) ?? nil
+        // D331, D332: served behind `today.recommendation`; absent or `null` while it is off, and a wrong value costs the field.
+        sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
+        socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
+        athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
@@ -1212,8 +1234,15 @@ struct TrendSeries: Codable, Hashable {
     var min: Double?
     var max: Double?
     var baseline: Double?
+    /// D332, served behind `today.recommendation`: the status periods that overlap `[from, to]`, unclipped, newest `from`
+    /// first, so the chart can mark sick, injured, travelling and break days. `[]` without one, with the flag off or
+    /// without a consent that names the status; `nil` on a server that doesn't send it. Health data: decoded, never
+    /// encoded, like `DailyScore.athleteStatus`.
+    var statusPeriods: [StatusPeriod]? = nil
 
-    init(metric: String, range: String, points: [TrendPoint], avg: Double?, min: Double?, max: Double?, baseline: Double?) {
+    init(metric: String, range: String, points: [TrendPoint], avg: Double?, min: Double?, max: Double?, baseline: Double?,
+         statusPeriods: [StatusPeriod]? = nil) {
+        self.statusPeriods = statusPeriods
         self.metric = metric
         self.range = range
         self.points = points
@@ -1225,7 +1254,11 @@ struct TrendSeries: Codable, Hashable {
 
     enum CodingKeys: String, CodingKey { case metric, range, from, to, points, avg, min, max, baseline }
 
+    private enum StatusKeys: String, CodingKey { case statusPeriods }
+
     init(from decoder: Decoder) throws {
+        // A missing or malformed list is `nil`; in a valid list only the periods that fail are skipped.
+        statusPeriods = (try? decoder.container(keyedBy: StatusKeys.self))?.decodeLossyArray(StatusPeriod.self, .statusPeriods)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         metric = try c.decodeIfPresent(String.self, forKey: .metric) ?? ""
         range = try c.decodeIfPresent(String.self, forKey: .range) ?? ""

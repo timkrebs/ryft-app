@@ -52,6 +52,16 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// `GET /v1/coach/brief[?day=]`: `nil` asks for the server's choice (today, or yesterday's with `stale: true`).
     func coachBrief(day: String?) async throws -> CoachBrief
 
+    // The status switch (D332). `GET` and `DELETE` work whatever the flag (and outside the beta gate); `PUT` of a status
+    // other than `normal` is `404` without a `code` while `today.recommendation` is off, `403 consent_required` without a
+    // consent that names the status.
+    /// `GET /v1/me/status`: today's status and every stored period, newest `from` first.
+    func status() async throws -> StatusState
+    /// `PUT /v1/me/status`: paints `[from, until]` with the status; `normal` paints "no status". Idempotent.
+    func putStatus(_ body: StatusPut) async throws -> StatusState
+    /// `DELETE /v1/me/status`: `204`, removes every stored period.
+    func deleteStatus() async throws
+
     // Journal (M5). `404` until the platform deploys it: callers hide the feature.
     /// `GET /v1/behaviors`.
     func behaviors() async throws -> [Behavior]
@@ -212,6 +222,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// The `day` each `GET /v1/coach/brief` asked for, in order (`nil`: none sent).
     var coachBriefDays: [String?] { lock.withLock { askedBriefDays } }
     private var askedBriefDays: [String?] = []
+    /// `false`: `GET`/`PUT`/`DELETE /v1/me/status` answer `404` without a `code`, as on a server that doesn't serve them yet.
+    var statusLive = true
+    /// `false`: `PUT` of a status other than `normal` answers `403 consent_required` (the consent doesn't name the status).
+    var statusConsentNamed = true
+    /// The status periods the demo account has stored (API.md → the status switch); the coach brief in Demo follows them.
+    var storedStatus: [StatusPeriod] { lock.withLock { statusPeriods.periods } }
+    private var statusPeriods = MockStatusPeriods()
     private var behaviorList = MockJournal.behaviors
     private var journals: [String: JournalDay] = [:]
     private var checkins: [String: RecoveryCheckin] = [:]
@@ -984,8 +1001,60 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
         if !coachBriefLive { throw APIError.http(404, "not found") }
         if let coachBriefOverride { return coachBriefOverride }
-        guard let day else { return MockCoach.brief(coachBriefScenario, on: now, clock: clock) }
-        return MockCoach.brief(coachBriefScenario, day: day, stale: false, now: now)
+        // A status set in Demo pauses the brief (fixture 4) on the days it covers.
+        let paused = lock.withLock { statusPeriods.hasStatus(on: day ?? clock.day(at: now)) }
+        let scenario = paused ? MockCoach.Scenario.paused : coachBriefScenario
+        guard let day else { return MockCoach.brief(scenario, on: now, clock: clock) }
+        return MockCoach.brief(scenario, day: day, stale: false, now: now)
+    }
+
+    // MARK: The status switch
+
+    func status() async throws -> StatusState {
+        try enter("status")
+        if !statusLive { throw APIError.http(404, "not found") }
+        let today = recoveryClock.day(at: now())
+        return lock.withLock { statusPeriods.state(today: today) }
+    }
+
+    /// The platform's checks in its order (API.md → the status switch): `400` malformed body or date, `422` outside the
+    /// limits, then `404` without a `code` for a status other than `normal` while `today.recommendation` is off, then `403
+    /// consent_required` for one the consent doesn't name. `normal` is never refused for the flag or the consent.
+    func putStatus(_ body: StatusPut) async throws -> StatusState {
+        try enter("putStatus")
+        if !statusLive { throw APIError.http(404, "not found") }
+        let clock = recoveryClock
+        let now = now()
+        let today = clock.day(at: now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = clock.timeZone
+        for day in [body.from, body.until].compactMap({ $0 }) where DayFormat.date(from: day, calendar: calendar) == nil {
+            throw APIError.http(400, "invalid date")
+        }
+        let from = body.from ?? today
+        let isNormal = body.status == .normal
+        guard from <= today, isNormal || from >= (MockStatusPeriods.shift(today, by: -30) ?? from) else {
+            throw APIError.http(422, "from out of range")
+        }
+        if let until = body.until, until < from || until > (MockStatusPeriods.shift(today, by: 180) ?? until) {
+            throw APIError.http(422, "until out of range")
+        }
+        if !isNormal {
+            guard remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true else {
+                throw APIError.http(404, "not found")
+            }
+            guard statusConsentNamed else { throw APIError.http(403, "consent required", code: .consentRequired) }
+        }
+        return lock.withLock {
+            statusPeriods.paint(body.status.status, from: from, until: body.until, now: now)
+            return statusPeriods.state(today: today)
+        }
+    }
+
+    func deleteStatus() async throws {
+        try enter("deleteStatus")
+        if !statusLive { throw APIError.http(404, "not found") }
+        lock.withLock { statusPeriods.removeAll() }
     }
 
     // MARK: training import (draft)
@@ -1092,6 +1161,8 @@ enum FaultInjection {
         "/v1/sync": "sync", "/v1/behaviors": "behaviors", "/v1/journal/{day}": "journal",
         "/v1/behaviors/impact": "behaviorImpact", "/v1/plans": "plans", "/v1/plans/today": "planToday",
         "/v1/exercises": "exercises", "/v1/sleep": "sleep", "/v1/coach/brief": "coachBrief",
+        // The status switch: one path, three calls (the method leads the key).
+        "/v1/me/status": "status", "PUT /v1/me/status": "putStatus", "DELETE /v1/me/status": "deleteStatus",
         // Activities (draft): the list, an activity's PUT (the upload), a manual sleep's PUT.
         "/v1/activities": "activities", "/v1/activities/{id}": "putActivity", "/v1/sleep/manual/{day}": "putManualSleep",
     ]

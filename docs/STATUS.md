@@ -8,6 +8,14 @@
   `CoachBriefDecodingTests`. The brief is read on Today behind `today.recommendation` (below); `GET
   /v1/coach/decisions` is not read yet. Requests CB1–CB6: `docs/API_REQUESTS.md` -> Coach brief.
   Run `make check-swift` in `../plattform` to compare the mirror.
+- Also mirrored (older changelog entries, both 2026-11-30; platform PRs #281 and #287): **the status switch (D332)**.
+  `GET`/`PUT`/`DELETE /v1/me/status` (`PlatformAPI.status()`, `putStatus(_:)`, `deleteStatus()`), `StatusState`,
+  `StatusPeriod`, `StatusPut`, `AthleteStatus` (open) and `StatusInput` (closed) in `Networking/Models+Status.swift`;
+  `DailyScore.athleteStatus`/`sleepRegularity`/`socialJetlagMin` and `TrendSeries.statusPeriods` (optional, tolerant);
+  `GET`/`DELETE /v1/me/status` are open behind the invite gate. Fixtures `status-state.json`, `status-put.json`
+  (verbatim), `StatusDecodingTests`, `APIClientStatusSwitchTests`. **Not mirrored yet:** `DailyScore.strain_target`
+  (`StrainTarget`, `FormState`): the coach brief carries the range the app shows. The status is health data: it is
+  decoded from `DailyScore` and `TrendSeries` but never written back to the day cache.
 
 ## 2026-12-03 · Coach A4 steps 1–2: the brief's components and the brief card on Today (RFT-171)
 
