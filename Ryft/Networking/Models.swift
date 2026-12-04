@@ -1939,6 +1939,21 @@ struct Plus: Codable, Hashable, Sendable {
     let environment: PlusEnvironment?
 }
 
+extension Plus {
+    /// `source` and `environment` are closed enums: a value this build doesn't know reads as nil, and the rest of the
+    /// entitlement (`active` above all) still decodes.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        active = try c.decode(Bool.self, forKey: .active)
+        source = try? c.decodeIfPresent(PlusSource.self, forKey: .source)
+        product = try c.decodeIfPresent(String.self, forKey: .product)
+        expiresAt = try c.decodeIfPresent(Date.self, forKey: .expiresAt)
+        willRenew = try c.decode(Bool.self, forKey: .willRenew)
+        inGrace = try c.decode(Bool.self, forKey: .inGrace)
+        environment = try? c.decodeIfPresent(PlusEnvironment.self, forKey: .environment)
+    }
+}
+
 struct PlusConfig: Codable, Hashable, Sendable {
     let productIds: [String]
     let subscriptionGroupId: String?
@@ -2082,7 +2097,15 @@ struct APIErrorBody: Codable {
     let error: String
     /// Closed enum; a code this build doesn't know decodes as `nil`.
     var code: APIErrorCode? = nil
+    /// The code as sent when it looks like one (`^[a-z0-9_]{1,64}$`), else "other": it is logged `.public` and lands in
+    /// Report a problem's diagnostics. Nil when the body has none.
     var rawCode: String? = nil
+    /// What `rawCode` keeps of a sent code.
+    static func sanitized(_ code: String) -> String {
+        code.utf8.count <= 64 && !code.isEmpty
+            && code.utf8.allSatisfy { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x5F }
+            ? code : "other"
+    }
     /// Same as the `X-Request-ID` header; optional because a proxy may answer on its own.
     var requestId: String? = nil
 
@@ -2097,7 +2120,7 @@ struct APIErrorBody: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         error = try c.decode(String.self, forKey: .error)
-        rawCode = try? c.decodeIfPresent(String.self, forKey: .code)
+        rawCode = (try? c.decodeIfPresent(String.self, forKey: .code)).map(Self.sanitized)
         code = rawCode.flatMap(APIErrorCode.init(rawValue:))
         requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
     }

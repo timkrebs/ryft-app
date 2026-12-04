@@ -213,6 +213,21 @@ struct APIClientStatusTests {
         }
     }
 
+    @Test func aPlus404WithAnOddCodeIsCodedAndRecordedAsOther() async throws {
+        let status = await APIStatus()
+        let reply = Data(#"{"error":"test","code":"Bad Code <x>","request_id":"request-404"}"#.utf8)
+        StubURLProtocol.script([.init(status: 404, body: reply)])
+
+        do {
+            _ = try await gatedClient(status).plusToken()
+            Issue.record("Expected a coded 404")
+        } catch {
+            #expect(!PlusDelivery.routeUnavailable(error))
+            #expect((error as? CodedPlusNotFound)?.requestID == "request-404")
+        }
+        #expect(await status.failures.map(\.code) == ["other"])
+    }
+
     @Test func directConnectionsUseAuthenticatedRoutesAndKeepDisconnectOpen() async throws {
         let catalog = #"{"connections":[],"available":[],"providers":[{"provider":"garmin","availability":"partner_onboarding"}]}"#
         let start = #"{"authorize_url":"https://partner.example/auth","expires_at":"2026-11-24T17:00:00Z"}"#

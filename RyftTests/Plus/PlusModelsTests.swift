@@ -78,6 +78,46 @@ struct PlusModelsTests {
         #expect(object == ["error": "test"])
     }
 
+    @Test func unknownSourceAndEnvironmentReadAsAbsentAndKeepTheEntitlement() throws {
+        var object = try #require(JSONSerialization.jsonObject(with: Fixture.data("plus_active")) as? [String: Any])
+        object["source"] = "family"
+        object["environment"] = "xcode"
+        let data = try JSONSerialization.data(withJSONObject: object)
+        let plus = try APIClient.jsonDecoder.decode(Plus.self, from: data)
+        let active = try Fixture.decode(Plus.self, "plus_active")
+        #expect(plus == Plus(active: true, source: nil, product: active.product, expiresAt: active.expiresAt,
+                             willRenew: true, inGrace: false, environment: nil))
+
+        var user = try #require(JSONSerialization.jsonObject(with: Fixture.data("me")) as? [String: Any])
+        user["plus"] = object
+        let decoded = try APIClient.jsonDecoder.decode(User.self, from: JSONSerialization.data(withJSONObject: user))
+        #expect(decoded.plus?.active == true)
+        #expect(decoded.plus?.source == nil)
+    }
+
+    @Test(arguments: [
+        ("plus_future_code", "plus_future_code"),
+        (String(repeating: "a", count: 64), String(repeating: "a", count: 64)),
+        (String(repeating: "a", count: 65), "other"),
+        ("Plus_Future", "other"),
+        ("plus-future", "other"),
+        ("plus future\n", "other"),
+        ("<script>", "other"),
+        ("", "other"),
+        ("plus_ü", "other"),
+    ])
+    func rawCodeKeepsOnlyCodeShapedValues(_ sent: String, _ kept: String) throws {
+        let data = try JSONSerialization.data(withJSONObject: ["error": "test", "code": sent])
+        let error = try APIClient.jsonDecoder.decode(APIErrorBody.self, from: data)
+        #expect(error.rawCode == kept)
+        #expect(error.code == nil)
+    }
+
+    @Test func anAbsentCodeStaysAbsent() throws {
+        let error = try APIClient.jsonDecoder.decode(APIErrorBody.self, from: Data(#"{"error":"test"}"#.utf8))
+        #expect(error.rawCode == nil)
+    }
+
     @Test func transactionPostOmitsAnAbsentRenewal() throws {
         for renewal in [nil, "signed-renewal"] {
             let post = PlusTransactionPost(signedTransaction: "signed-transaction", signedRenewalInfo: renewal)

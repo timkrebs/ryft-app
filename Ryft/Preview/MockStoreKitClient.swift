@@ -19,6 +19,9 @@ actor MockStoreKitClient: StoreKitClient {
     func setUnfinished(_ transactions: [PlusTransaction]) { queued = transactions }
     func setCurrentEntitlements(_ transactions: [PlusTransaction]) { entitlements = transactions }
     func enqueuePurchase(_ answer: Result<PlusPurchaseResult, Error>) { purchaseAnswers.append(answer) }
+    /// What the next `sync()` throws (the sign-in sheet cancelled, the store unreachable); nil succeeds.
+    func setSyncError(_ error: Error?) { syncError = error }
+    private var syncError: Error?
 
     func products(for ids: [String]) async throws -> [PlusProduct] {
         ids.compactMap { id in offered.first { $0.id == id } }
@@ -27,7 +30,8 @@ actor MockStoreKitClient: StoreKitClient {
     func purchase(_ productID: String, appAccountToken: UUID) async throws -> PlusPurchaseResult {
         purchases.append(Purchase(productID: productID, appAccountToken: appAccountToken))
         let result = try purchaseAnswers.isEmpty ? .cancelled : purchaseAnswers.removeFirst().get()
-        if case .success(let transaction) = result { queued.append(transaction) }
+        // An owned subscription bought again answers with the same transaction.
+        if case .success(let transaction) = result, !queued.contains(transaction) { queued.append(transaction) }
         return result
     }
 
@@ -40,7 +44,10 @@ actor MockStoreKitClient: StoreKitClient {
 
     func unfinished() async -> [PlusTransaction] { queued }
     func currentEntitlements() async -> [PlusTransaction] { entitlements }
-    func sync() async throws { syncCount += 1 }
+    func sync() async throws {
+        syncCount += 1
+        if let syncError { throw syncError }
+    }
 
     func finish(_ transactionID: UInt64) async {
         finished.append(transactionID)

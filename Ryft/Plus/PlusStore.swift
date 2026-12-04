@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import StoreKit
 
 @MainActor
 @Observable
@@ -24,14 +25,24 @@ final class PlusStore {
     @ObservationIgnored private var inBackground = false
     @ObservationIgnored private var operationInFlight = false
     @ObservationIgnored private var restored = false
+    /// Transactions whose POST left this launch (an attempt passed its last check). One whose every answer was silent
+    /// (a gate, App Attest, a cancellation) is taken out again, so a later sweep sends it.
     @ObservationIgnored private var sent: Set<UInt64> = []
+    /// The last failure per transaction this launch. StoreKit answers a second purchase of an owned subscription with
+    /// the same transaction, which isn't sent again: the purchase shows this instead.
+    @ObservationIgnored private var failures: [UInt64: PlusFailure] = [:]
     @ObservationIgnored private var deliveries: [UInt64: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastDelivery: UInt64?
+
+    /// Where Plus analytics go: `env.analytics`. Tests record them here, since no privacy version names `plus` yet and
+    /// the gate drops every one.
+    @ObservationIgnored var tracks: @MainActor (AnalyticsPlusAction) -> Void
 
     init(state: AppState) {
         env = state.env
         repository = state.repository
         scope = AccountBinding(state.env)
+        tracks = { [env = state.env] in env.analytics.track(.plus($0)) }
     }
 
     deinit { listener?.cancel() }
@@ -88,7 +99,7 @@ final class PlusStore {
         listener = Task { [weak self] in
             for await transaction in updates {
                 guard let self, !Task.isCancelled else { break }
-                await self.deliver(transaction, binding: self.currentBinding())
+                await self.deliver(transaction, binding: self.currentBinding(), userInitiated: self.userWaits)
             }
         }
         watchedConfig = transactionConfig
@@ -119,14 +130,18 @@ final class PlusStore {
         guard eligible, transactionConfig != nil else { return }
         for transaction in await env.storeKit.unfinished() {
             guard isCurrent(binding) else { return }
-            await deliver(transaction, binding: binding)
+            await deliver(transaction, binding: binding, userInitiated: userWaits)
         }
     }
+
+    /// Someone waits on a delivery that StoreKit brings rather than the purchase itself: a purchase or Restore in
+    /// progress, or Ask to Buy's approval. Anything else (a renewal, a launch's sweep) is delivered without a word.
+    private var userWaits: Bool { operationInFlight || currentActivity == .pending }
 
     /// The introduction calls this when shown.
     func offerViewed() {
         guard offersPurchase else { return }
-        env.analytics.track(.plus(.offerViewed))
+        tracks(.offerViewed)
     }
 
     func loadProducts() async {
@@ -143,7 +158,7 @@ final class PlusStore {
             guard isCurrent(binding), offersPurchase, env.flags.plusConfig?.productIds == ids else { return }
             loadedProducts = products
         } catch {
-            if isCurrent(binding), FailureKind.of(error) != .cancelled { fail(.storeUnavailable, track: false) }
+            if isCurrent(binding), !Self.cancelled(error) { fail(.storeUnavailable, track: false) }
         }
     }
 
@@ -154,7 +169,7 @@ final class PlusStore {
         defer { if isCurrent(binding) { operationInFlight = false } }
         cancelled = false
         currentActivity = .idle
-        env.analytics.track(.plus(.purchaseStarted))
+        tracks(.purchaseStarted)
 
         let accountToken: UUID
         do {
@@ -178,18 +193,25 @@ final class PlusStore {
                     fail(.unverified)
                     return
                 }
-                await deliver(transaction, binding: binding)
+                await deliver(transaction, binding: binding, userInitiated: true)
             case .pending:
                 currentActivity = .pending
-                env.analytics.track(.plus(.pending))
+                tracks(.pending)
             case .cancelled:
                 currentActivity = .idle
                 cancelled = true
-                env.analytics.track(.plus(.cancelled))
+                tracks(.cancelled)
             }
         } catch {
-            if isCurrent(binding), FailureKind.of(error) != .cancelled { fail(.storeUnavailable) }
+            guard isCurrent(binding) else { return }
+            if Self.cancelled(error) { currentActivity = .idle } else { fail(.storeUnavailable) }
         }
+    }
+
+    /// A cancellation, StoreKit's own included (the App Store sign-in sheet dismissed): back to idle, not a failure.
+    private static func cancelled(_ error: Error) -> Bool {
+        if case .userCancelled? = error as? StoreKitError { return true }
+        return FailureKind.of(error) == .cancelled
     }
 
     func consumeCancellation() -> Bool {
@@ -202,24 +224,25 @@ final class PlusStore {
         let binding = currentBinding()
         guard eligible, !operationInFlight else { return }
         operationInFlight = true
-        env.analytics.track(.plus(.restoreStarted))
+        tracks(.restoreStarted)
         defer {
             if isCurrent(binding) {
                 operationInFlight = false
-                env.analytics.track(.plus(.restoreFinished))
+                tracks(.restoreFinished)
             }
         }
         if !restored {
             do {
                 try await env.storeKit.sync()
             } catch {
-                if isCurrent(binding), FailureKind.of(error) != .cancelled { fail(.storeUnavailable, track: false) }
+                guard isCurrent(binding) else { return }
+                if Self.cancelled(error) { currentActivity = .idle } else { fail(.storeUnavailable, track: false) }
                 return
             }
             guard isCurrent(binding) else { return }
             for transaction in await env.storeKit.currentEntitlements() {
                 guard isCurrent(binding) else { return }
-                await deliver(transaction, binding: binding, readBackIfNeeded: false)
+                await deliver(transaction, binding: binding, userInitiated: true, readBackIfNeeded: false)
             }
             guard isCurrent(binding) else { return }
             restored = true
@@ -281,13 +304,21 @@ final class PlusStore {
         return try await task.value
     }
 
-    private func deliver(_ transaction: PlusTransaction, binding: AccountBinding, readBackIfNeeded: Bool = true) async {
+    /// `userInitiated`: someone waits on it (a purchase, Restore, Ask to Buy's approval), so it shows `.activating`, its
+    /// failure and its analytics. Without, only the cache and StoreKit change.
+    private func deliver(_ transaction: PlusTransaction, binding: AccountBinding, userInitiated: Bool,
+                         readBackIfNeeded: Bool = true) async {
         guard isCurrent(binding), transaction.verified, matches(transaction) else { return }
         if let delivery = deliveries[transaction.id] {
+            if userInitiated { currentActivity = .activating }
             await delivery.value
+            if userInitiated, isCurrent(binding) { showOutcome(of: transaction.id) }
             return
         }
-        guard !sent.contains(transaction.id) else { return }
+        guard !sent.contains(transaction.id) else {
+            if userInitiated { showOutcome(of: transaction.id) }
+            return
+        }
 
         // Keep this account's writes in order. A new account can start while the old account's answer is outstanding.
         let previous = lastDelivery.flatMap { deliveries[$0] }
@@ -298,11 +329,21 @@ final class PlusStore {
             }
             if let previous { await previous.value }
             guard isCurrent(binding), matches(transaction) else { return }
-            await post(transaction, binding: binding, readBackIfNeeded: readBackIfNeeded)
+            await post(transaction, binding: binding, userInitiated: userInitiated, readBackIfNeeded: readBackIfNeeded)
         }
         deliveries[transaction.id] = task
         lastDelivery = transaction.id
         await task.value
+    }
+
+    /// A delivery this launch already decided (sent once, or joined in flight): its last failure again, else nothing more
+    /// to wait for.
+    private func showOutcome(of id: UInt64) {
+        if let failure = failures[id] {
+            currentActivity = .failed(failure)
+        } else if currentActivity == .activating {
+            currentActivity = .idle
+        }
     }
 
     private func matches(_ transaction: PlusTransaction) -> Bool {
@@ -311,18 +352,22 @@ final class PlusStore {
             || (config.subscriptionGroupId != nil && config.subscriptionGroupId == transaction.subscriptionGroupID)
     }
 
-    private func post(_ transaction: PlusTransaction, binding: AccountBinding, readBackIfNeeded: Bool) async {
+    private func post(_ transaction: PlusTransaction, binding: AccountBinding, userInitiated: Bool,
+                      readBackIfNeeded: Bool) async {
         let change = repository.userChange()
         let epoch = APIStatus.shared.epoch
         let body = PlusTransactionPost(signedTransaction: transaction.signedTransaction,
                                        signedRenewalInfo: transaction.signedRenewalInfo)
-        sent.insert(transaction.id)
-        currentActivity = .activating
-        let result = await submit(body, binding: binding, epoch: epoch)
+        // A renewal of a Plus already active is no activation.
+        let wasActive = cachedUser?.plus?.isFreshAndActive(at: env.clock.now()) == true
+        if userInitiated { currentActivity = .activating }
+        let result = await submit(body, transactionID: transaction.id, binding: binding, epoch: epoch)
 
         // Account changes discard presentation and cache writes. The server still decides whether StoreKit can finish.
+        let shows = { [self] in userInitiated && isCurrent(binding) && repository.isCurrent(change) }
         switch result {
         case .confirmed(let plus):
+            failures[transaction.id] = nil
             let applies = isCurrent(binding) && repository.isCurrent(change) && APIStatus.shared.epoch == epoch
             let needsUser = applies && cachedUser == nil
             let ticket = applies ? repository.store(plus: plus, asOf: change) : nil
@@ -332,20 +377,26 @@ final class PlusStore {
             if needsUser, readBackIfNeeded {
                 _ = try? await repository.readUserBack(since: env.clock.now())
             }
-            guard isCurrent(binding), repository.isCurrent(change) else { return }
+            guard shows() else { return }
             currentActivity = .idle
-            if plus.active { env.analytics.track(.plus(.activated)) }
+            if plus.active, !wasActive { tracks(.activated) }
         case .finish(let failure):
+            failures[transaction.id] = failure
             await env.storeKit.finish(transaction.id)
-            if isCurrent(binding), repository.isCurrent(change) { fail(failure) }
+            if shows() { fail(failure) }
         case .keep(let failure):
-            if isCurrent(binding), repository.isCurrent(change) { fail(failure) }
+            failures[transaction.id] = failure
+            if shows() { fail(failure) }
         case .silent:
-            if isCurrent(binding), repository.isCurrent(change) { currentActivity = .idle }
+            // Nothing was decided (a gate, App Attest, a cancellation): a later sweep may send it again.
+            sent.remove(transaction.id)
+            failures[transaction.id] = nil
+            if shows() { currentActivity = .idle }
         }
     }
 
-    private func submit(_ body: PlusTransactionPost, binding: AccountBinding, epoch: Int) async -> PlusDelivery {
+    private func submit(_ body: PlusTransactionPost, transactionID: UInt64, binding: AccountBinding,
+                        epoch: Int) async -> PlusDelivery {
         let background = APIClient.runsInBackground || inBackground
         let policy: RetryPolicy = background ? .background : .foreground
         var attempt = 1
@@ -354,7 +405,9 @@ final class PlusStore {
                 try checkRequest(binding, epoch: epoch)
                 let plus = try await APIClient.$runsInBackground.withValue(background) {
                     try await APIClient.$singleAttempt.withValue(true) {
-                        try await withBoundRequest(binding, epoch: epoch) { try await env.liveAPI.postPlusTransaction(body) }
+                        try await withBoundRequest(binding, epoch: epoch, sending: transactionID) {
+                            try await env.liveAPI.postPlusTransaction(body)
+                        }
                     }
                 }
                 return .classify(.success(plus))
@@ -377,14 +430,22 @@ final class PlusStore {
         }
     }
 
-    private func withBoundRequest<Value>(_ binding: AccountBinding, epoch: Int,
+    /// `sending`: the transaction a POST carries, taken into this launch's ledger once an attempt passes its last check.
+    private func withBoundRequest<Value>(_ binding: AccountBinding, epoch: Int, sending transactionID: UInt64? = nil,
                                          request: () async throws -> Value) async throws -> Value {
         try await env.auth.withBoundAccount(binding) {
-            let check: @Sendable () async throws -> Void = { [self] in try await checkRequest(binding, epoch: epoch) }
+            let check: @Sendable () async throws -> Void = { [self] in
+                try await attemptLeaves(binding, epoch: epoch, sending: transactionID)
+            }
             return try await APIClient.$plusAttemptCheck.withValue(check) {
                 try await request()
             }
         }
+    }
+
+    private func attemptLeaves(_ binding: AccountBinding, epoch: Int, sending transactionID: UInt64?) throws {
+        try checkRequest(binding, epoch: epoch)
+        if let transactionID { sent.insert(transactionID) }
     }
 
     private func checkRequest(_ binding: AccountBinding, epoch: Int) throws {
@@ -394,7 +455,7 @@ final class PlusStore {
 
     private func fail(_ failure: PlusFailure, track: Bool = true) {
         currentActivity = .failed(failure)
-        if track { env.analytics.track(.plus(.activationFailed(.init(failure)))) }
+        if track { tracks(.activationFailed(.init(failure))) }
     }
 }
 

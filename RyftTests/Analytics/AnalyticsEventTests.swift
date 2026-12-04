@@ -184,7 +184,8 @@ struct AnalyticsEventTests {
         let expected = OnboardingStepName.allCases.count + 2 + AnalyticsScreen.allCases.count + AnalyticsFeature.allCases.count
             + AnalyticsErrorStatus.allCases.count * AnalyticsErrorCode.allCases.count
             + searches + opens + logs + bools + syncs + AnalyticsRecoveryCheckinAction.allCases.count
-            + AnalyticsQuickLogAction.allCases.count + 7 + AnalyticsPlusFailure.allCases.count
+            // Plus: seven actions, and a failed activation per failure (`none` is no failure).
+            + AnalyticsQuickLogAction.allCases.count + 7 + AnalyticsPlusFailure.allCases.count - 1
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -203,7 +204,8 @@ struct AnalyticsEventTests {
         case .featureUsed: return ["feature": raw(AnalyticsFeature.self)]
         case .recoveryCheckin: return ["action": raw(AnalyticsRecoveryCheckinAction.self)]
         case .plus(.activationFailed): return ["action": ["activation_failed"], "failure": raw(AnalyticsPlusFailure.self)]
-        case .plus: return ["action": raw(AnalyticsPlusAction.Kind.self).subtracting(["activation_failed"])]
+        case .plus:
+            return ["action": raw(AnalyticsPlusAction.Kind.self).subtracting(["activation_failed"]), "failure": ["none"]]
         case .errorShown: return ["status": raw(AnalyticsErrorStatus.self), "code": raw(AnalyticsErrorCode.self)]
         case .nutritionSearchCompleted:
             return [
@@ -253,10 +255,13 @@ struct AnalyticsEventTests {
         #expect(AnalyticsEvent.healthAccessRequested.properties.isEmpty && AnalyticsEvent.firstSyncCompleted.properties.isEmpty)
     }
 
-    /// The leaves of an associated value: a payload tuple is flattened.
+    /// The leaves of an associated value: a payload tuple is flattened, and so is a nested enum's payload
+    /// (`.plus(.activationFailed(…))`).
     private func leaves(_ value: Any) -> [Any] {
         let mirror = Mirror(reflecting: value)
-        guard mirror.displayStyle == .tuple else { return [value] }
+        guard mirror.displayStyle == .tuple || (mirror.displayStyle == .enum && !(value is any AnalyticsToken)) else {
+            return [value]
+        }
         return mirror.children.flatMap { leaves($0.value) }
     }
 

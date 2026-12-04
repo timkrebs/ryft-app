@@ -28,7 +28,7 @@ New files (synchronized folders, no project edit):
 - `Ryft/Preview/MockStoreKitClient.swift` (a scriptable fake) and `Ryft/Networking/APIClient+Plus.swift`.
 
 Wire models in `Models.swift`, each with a fixture test:
-- New: `Plus` (closed enums `PlusSource`, `PlusEnvironment`), `PlusConfig` (`productIds`, `subscriptionGroupId`,
+- New: `Plus` (closed enums `PlusSource`, `PlusEnvironment`, an unknown value read as nil), `PlusConfig` (`productIds`, `subscriptionGroupId`,
   `features`), `PlusToken`, and `PlusTransactionPost` (`signedRenewalInfo` encodeIfPresent).
 - `User.plus` and `RemoteConfig.plus` decode with `try?`: a malformed `plus` reads as absent (fail closed).
 - `APIErrorCode` gets the three plus codes. `APIErrorBody` gets a lenient `rawCode: String?`, which APIClient logs and
@@ -89,8 +89,14 @@ func accountChanged()                       // via state.forgetsAccountState
   - Anything else stays unfinished, and `Transaction.unfinished` brings it back later.
 - **Sweeps.** `sweepUnfinished()` runs at launch when signed in, after the sign-in's `refresh(force:)` (chained in
   RyftApp's `onChange(of: auth.accountID)`), and when `newestPlus.productIds` turns from empty to non-empty.
-- **Once per launch.** An in-memory `sent: Set<UInt64>` takes an id when its first POST starts and is never reset on an
-  account switch.
+- **Once per launch.** An in-memory `sent: Set<UInt64>` takes an id when a POST attempt passes its last check
+  (`APIClient.plusAttemptCheck`) and is never reset on an account switch. A delivery whose answer was silent (a gate,
+  App Attest, a cancellation) gives its id back, so a later sweep sends it.
+  - The last failure per id is kept for the launch: buying an owned subscription again returns the same transaction,
+    which isn't resent, and the purchase shows that failure.
+  - Only a delivery someone waits on (a purchase, Restore, or Ask to Buy's approval while `.pending`) sets
+    `.activating`/`.failed` and tracks analytics; a renewal or a launch's sweep changes only the cache and StoreKit.
+    `activated` is tracked only when the cached Plus wasn't already active.
   - One delivery is up to `RetryPolicy.foreground` retries (`.background` on a background launch).
   - Each attempt runs in `APIClient.$singleAttempt.withValue(true)`, so APIClient's own 429/503 loop doesn't stack.
   - Waits use `env.clock`.
@@ -103,7 +109,8 @@ func accountChanged()                       // via state.forgetsAccountState
 ## 5. Caches, token, the one feature check
 - **`plus`:** on `User` in `CachedUser`, wiped with the account's store.
   - A new `Repository.store(plus: Plus, asOf: UserChange) -> WriteTicket` writes the `200` into the cached user as a
-    user change. A `GET /v1/me` asked before the POST is dropped, so it can't erase the new Plus.
+    user change. A `GET /v1/me` asked before the POST is dropped, so it can't erase the new Plus, and the user is
+    asked again after it (`refreshUser(mode: .changed(since:))`), so what else that GET carried still lands.
   - With no user cached, it uses `readUserBack(since:)`. Restore ends with `refreshUser(mode: .latest)`.
 - **`PlusConfig`:** cached in `FlagStore`'s per-account `RemoteConfig` document, so it switches with the account and
   demo for free. `FeatureFlagProvider` gets `plusConfig` (shown: UI and `access`) and `newestPlus` (pending or shown:
