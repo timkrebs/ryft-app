@@ -1,4 +1,19 @@
-# Status — 2026-12-03
+# Status — 2026-12-04
+
+## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
+
+- Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,
+  German, `app.structure_v2` and the other features on), 66 captures at 1x in `shots/` with `shots/index.md` (how each
+  screen was reached, or why there is none). Codex compared the 61 frames with Figma's screenshots in five batches;
+  ios-lead checked three entries per batch and corrected five (`review.md`). `audit.md` now has the comparison per
+  frame (§5), 60 questions for the owner (§6) and the frames to change in Figma (§7).
+- Found: 40 frames differ from their counterpart, 19 have none (goal and finish steps, status, live cardio, muscle
+  sheets, photo log, weekly review, coach chat, RYFT Plus, the recovery detail), and 2 are in open PRs (`o8` in #182,
+  `t4` in #184). 32 changes fall to the app (rule 6, mostly layout and grouping), 53 to Figma (served figures, privacy,
+  the catalog's words).
+- Open: the owner's answers to §6; `o8` and `t4` after #182 and #184; `p5`'s consent rows on an account. Seen while
+  checking, not yet a bug: the Sleep and workout captures print 12-hour times under `de_DE`; check on a device set to
+  German. Simulator only, nothing on a device.
 
 ## 2026-12-03 · Figma hand-over: frame index, tokens, first audit, muscle map spec
 
