@@ -34,8 +34,8 @@ struct TrainImportReaderTests {
         #expect(bundle.warnings.map(\.at) == bundle.warnings.map(\.at).sorted())
         #expect(bundle.warnings.filter { $0.kind == .duplicateInFiles }.map(\.at.line) == [4, 15, 27, 36])
         // On one line, warnings keep the order they were found in.
-        #expect(bundle.warnings.filter { $0.at == SourceLine(file: 1, line: 27) }.map(\.kind)
-            == [.meridiemConflict, .unreadableDuration, .duplicateInFiles])
+        let onLine27 = bundle.warnings.filter { $0.at == SourceLine(file: 1, line: 27) }.map(\.kind)
+        #expect(onLine27 == [.meridiemConflict, .unreadableDuration, .duplicateInFiles])
     }
 
     @Test func mergedWarningsKeepTheCap() async throws {

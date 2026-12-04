@@ -140,6 +140,36 @@ preview macros alone would move the failure into the app target. The job's "Trac
 the traced architecture, Rosetta, and the slices of the plugin server, the macro libraries and `xcodebuild`. Read
 it from the first manual run on the MacBook (`gh workflow run security.yml --ref <branch>`) before changing the build.
 
+### Free runner (`MAC_POOL=free`)
+Decided 2026-12-04: while the MacBook is off, app CI runs on GitHub's free standard runner `macos-26` (3 cores, 7 GB;
+free for a public repository). Never the `xcode-27` larger runner: it's billed.
+
+- **The switch** is one repository variable: `gh variable set MAC_POOL -R timkrebs/ryft-app -b free`. Back to the Mac:
+  `gh variable delete MAC_POOL -R timkrebs/ryft-app`. Unset, or any other value, keeps everything above as it is.
+- **What it moves.** `ios.yml`'s Lint, Build/unit/UI smoke and Contract on pull requests, pushes to `main` and manual
+  runs go to `macos-26`, whatever `PR_POOL` says (a manual `-f runner=avrea` still goes to Avrea). The fork check stays
+  first in every `runs-on`; the required check names don't change.
+- **Its Xcode.** `macos-26` has no Xcode 27 (the newest on 2026-11-29: Xcode 26.6 with the iOS 26.5 simulator). The
+  jobs set `XCODE_FALLBACK_MAJOR=26`, and `scripts/select-xcode.sh` takes the pinned 27.2 if the image has it, otherwise
+  the newest Xcode 26, and prints every installed Xcode and its choice; `xcodebuild -version` follows in the setup step,
+  the simulator's runtime in the `ci-simulator:` line. `.xcode-version` stays 27.2: the Mac and shipping use it.
+- **What stays on the Mac.** The TestFlight nightly (`nightly.yml`) and CodeQL skip with a notice, and so does
+  `ios.yml`'s own nightly (the `Full` plan and the contract against the platform's current API.md). `release.yml`
+  refuses before it tags anything: a release PR that lands meanwhile is released by re-running its run once the Mac is
+  back.
+- **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
+- **Concurrency and time.** Unit 2 shards, then UI smoke 2 workers (the Mac's numbers). The job may take 150 minutes
+  and the test step 100 (the Mac: 75 and 40); each test keeps its own limit from the test plans.
+- **Both toolchains compile the app.** Swift 6.2 (Xcode 26) makes a struct's memberwise init private when any stored
+  property is private, even one with a default, and gave up type-checking some long expressions. The fixes are plain
+  Swift that means the same on 27.2: explicit inits (`NutritionReadCache`, `GoogleSignInButton`, `ProfileDeveloperGroup`,
+  `OrbitGaugePreviewBoard`), the scene body as two statements and its URL check as a function (`RyftApp`), and typed
+  locals in four tests. No `#if compiler`.
+- **Tests on iOS 26.5.** Tests calibrated on iOS 27 skip only below iOS 27, with the reason in the skip; they keep
+  running on the Mac. The ones with `#available(iOS 27, *)` branches (`PresentedRootTests`,
+  `ReadModelContextFactsTests`, `TrainStoreWipeTests`) already check what holds on the OS at hand and run everywhere.
+  Skipped below iOS 27: none so far. Never skipped: a privacy, consent or sync test.
+
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac
 (`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Three measures keep

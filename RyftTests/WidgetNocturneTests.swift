@@ -531,8 +531,10 @@ struct WidgetNocturneTests {
             for (n, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 if let match = line.firstMatch(of: declaration), let type = match.output[1].substring { owner = String(type) }
                 let code = line.split(separator: "//", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-                #expect(!code.contains("Theme.signal") && !code.contains(#"Color("Signal")"#) && !code.contains(#"Color("OnSignal")"#),
-                        "\(name):\(n + 1): Volt spelled outside Brand.signal")
+                // One Bool first: inside #expect, the three-way && was slow to type-check (Xcode 26 gives up).
+                let spelled: Bool = code.contains("Theme.signal") || code.contains(#"Color("Signal")"#)
+                    || code.contains(#"Color("OnSignal")"#)
+                #expect(!spelled, "\(name):\(n + 1): Volt spelled outside Brand.signal")
                 if code.contains("static let signal = Color(") {
                     #expect(owner == "Brand", "\(name):\(n + 1)")
                 } else if code.contains("Brand.signal") {

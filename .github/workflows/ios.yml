@@ -10,7 +10,10 @@
 # A manual run also takes `-f plans=full|pr` (default full).
 # The repository variable PR_POOL picks the pull requests' pool: `mac` sends them to the MacBook, anything else
 # (or unset) to Avrea. When Avrea is out: `gh variable set PR_POOL -R timkrebs/ryft-app -b mac`; back: `-b avrea`.
-# The fork check comes first in every runs-on, so a fork's pull request reaches neither pool whatever PR_POOL says.
+# The repository variable MAC_POOL=free (the Mac is off; docs/CI.md → Free runner) sends pull requests, pushes to main
+# and manual mac runs to GitHub's free `macos-26` with the newest Xcode 26 there, whatever PR_POOL says; the nightly
+# skips with a notice. Unset (or anything else): as above. Back: `gh variable delete MAC_POOL -R timkrebs/ryft-app`.
+# The fork check comes first in every runs-on, so a fork's pull request reaches no pool whatever PR_POOL or MAC_POOL say.
 # Avrea's Xcode Compilation Cache stays off: it arrives through XCODE_XCCONFIG_FILE
 # (/etc/avrea-xcode.xcconfig), which every xcodebuild step unsets, and the build fails if the log still
 # shows it (run 46451566296 broke on `CAS error: Load: context deadline exceeded`).
@@ -99,14 +102,19 @@ jobs:
     name: Lint
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
     steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to lint
-        if: env.RUN != 'true' && env.FORK != 'true'
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
       - name: Fork pull request
         if: env.FORK == 'true'
@@ -131,29 +139,39 @@ jobs:
     name: Build, unit tests, UI smoke
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
-    timeout-minutes: 75
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for the whole job, the same per-test limits.
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && 150 || 75 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-      # The macOS pool this job landed on (same rule as runs-on); the Mac's cleanup runs only there.
-      POOL: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea' || 'mac' }}
+      # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
+      # The macOS pool this job landed on (same rule as runs-on): avrea, free (GitHub's macos-26) or mac. The Mac's
+      # housekeeping (disk floor, earlier simulators, the simulator cleanup) runs only on `mac`.
+      POOL: ${{ inputs.runner == 'avrea' && 'avrea' || vars.MAC_POOL == 'free' && 'free' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea' || 'mac' }}
+      # Not the pinned Xcode 27.2 on macos-26, which has none: the newest Xcode 26 there (scripts/select-xcode.sh).
+      XCODE_FALLBACK_MAJOR: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '26' || '' }}
       # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
       # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
       # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
-      # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet.
-      UNIT_SHARDS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
-      UI_WORKERS: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && '3' || '2' }}
+      # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet. The free macos-26
+      # (3 cores, 7 GB) takes the Mac's 2 + 2, one after the other.
+      UNIT_SHARDS: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      UI_WORKERS: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
       # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
       # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
-      UI_START: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'with-unit' || 'after-unit' }}
+      UI_START: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && 'with-unit' || 'after-unit' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
-      UI_MODE: ${{ ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'shards' || 'shards' }}
+      UI_MODE: shards
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to build
-        if: env.RUN != 'true' && env.FORK != 'true'
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
       - name: Fork pull request
         if: env.FORK == 'true'
@@ -223,7 +241,8 @@ jobs:
         id: tests
         if: env.RUN == 'true' && env.FULL != 'true'
         # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
-        timeout-minutes: 40
+        # The free macos-26 (3 cores) gets more; each test keeps its own limit (the test plans).
+        timeout-minutes: ${{ env.POOL == 'free' && 100 || 40 }}
         # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
         # TestPlans/UISmoke: retries a failing test up to twice.
         # No diagnostics collection: after a failure it waited 600 s on the simulator.
@@ -281,7 +300,7 @@ jobs:
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
-        timeout-minutes: 45
+        timeout-minutes: ${{ env.POOL == 'free' && 120 || 45 }}
         # TestPlans/Full: every unit and UI test plus the performance tests.
         run: |
           rm -rf build/Full.xcresult
@@ -367,14 +386,19 @@ jobs:
     name: Contract
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)) && 'ubuntu-latest' || ((github.event_name == 'pull_request' && vars.PR_POOL != 'mac') || inputs.runner == 'avrea') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
     env:
       FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
-      RUN: ${{ needs.changes.outputs.contract != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      RUN: ${{ needs.changes.outputs.contract != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
+      XCODE_FALLBACK_MAJOR: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '26' || '' }}
     steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off: the nightly contract check skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to check
-        if: env.RUN != 'true' && env.FORK != 'true'
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
         run: echo "Neither Ryft/Networking/ nor scripts/contract/ changed; the nightly checks the contract."
       - name: Fork pull request
         if: env.FORK == 'true'
