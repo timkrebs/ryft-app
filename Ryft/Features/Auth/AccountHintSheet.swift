@@ -8,14 +8,24 @@ import SwiftUI
 /// At accessibility sizes it opens full height and scrolls.
 struct AccountHintSheet: View {
     let hint: AccountHint
+    /// This build offers email sign-in (`AuthEntry.emailEnabled`); a `social` build never says to log in with email (RFT-195).
+    var emailSignIn = SupabaseConfig.entry.emailEnabled
+    /// "Use the other account" is busy: its sign-in-method check runs.
+    var busy = false
     let keep: () -> Void
     let useOther: () async -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var text: String {
+    private var text: String { Self.text(for: hint, emailSignIn: emailSignIn) }
+
+    static func text(for hint: AccountHint, emailSignIn: Bool) -> String {
         let last = Fmt.date(hint.otherLastSync)
         switch hint.otherProvider {
+        case "email" where !emailSignIn:
+            // swiftlint:disable:next line_length
+            return String(localized: "This iPhone synced another RYFT account until \(last), one you logged in to with email. This version of RYFT signs in with Apple or Google only: if that was you and you added one of them to that account, log out and continue with it. If not, support can help you reach it.",
+                          comment: "Account hint, a build without email sign-in: the other account was opened with email. The argument is a date.")
         case "email":
             return String(localized: "This iPhone synced another RYFT account until \(last), one you logged in to with email. If that was you, log out and log in with email. You can then add Sign in with Apple to it in Profile.")
         case "apple":
@@ -34,7 +44,7 @@ struct AccountHintSheet: View {
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, AccountHintSpec.textGap)
-                PillButton(Text("Use the other account")) { await useOther() }
+                PillButton(Text("Use the other account"), busy: busy) { await useOther() }
                     .padding(.top, AccountHintSpec.actionsGap)
                     .accessibilityIdentifier("hint.useOther")
                 PillButton(Text("Continue with this one"), style: .secondary) { keep() }

@@ -256,6 +256,8 @@ enum ProfileRows {
 enum ProfileRoute: Hashable, Sendable {
     case body, weight, account, display, training, privacyAndData, whatsNew
     case devices, syncDetails, notifications, journal, bedtime, signInMethods, reportProblem, licences, nutritionPrivacy
+    /// Sign-in methods pushed by Log out: the account has no sign-in this build offers (RFT-195).
+    case signInMethodsBeforeLogOut
     #if DEBUG
     case catalog, flags
     #endif

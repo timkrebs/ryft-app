@@ -614,8 +614,10 @@ struct RootView: View {
         .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
-            AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
-                             useOther: { await onboarding.useOtherAccount() })
+            AccountHintSheet(hint: hint, emailSignIn: auth.authEntry.emailEnabled, busy: onboarding.checkingSwitch == .hint,
+                             keep: { onboarding.keepThisAccount() }, useOther: { await onboarding.useOtherAccount() })
+                // An email-only account in a build without email sign-in: the warning first (RFT-195).
+                .accountSwitchWarning(onboarding, origin: .hint)
                 .presentedRoot()
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)

@@ -170,6 +170,25 @@ struct AuthServiceTests {
         #expect(AuthEntry.social.googleEnabled && !AuthEntry.social.emailEnabled)
     }
 
+    @Test func welcomeOffersFollowTheAuthEntry() {
+        #expect(AuthEntry.legacy.welcomeOptions == [.apple, .createAccount, .logIn])
+        #expect(AuthEntry.transition.welcomeOptions == [.apple, .google, .createAccount, .logIn])
+        let socialOptions = AuthEntry.social.welcomeOptions
+        #expect(socialOptions == [.apple, .google])
+        #expect(!socialOptions.contains(.createAccount))
+        #expect(!socialOptions.contains(.logIn))
+    }
+
+    @Test func socialIgnoresEmailConfirmationAndRecoveryLinks() async {
+        let client = MockAuthClient()
+        let auth = make(client, authEntry: .social)
+        #expect(await auth.handle(URL(string: "ryft://auth/callback?code=xyz")!))
+        #expect(await auth.handle(URL(string: "https://ryftlab.de/auth/callback?code=1&type=recovery")!))
+        #expect(client.openedLinks.isEmpty)
+        #expect(!auth.isSignedIn)
+        #expect(!auth.needsNewPassword)
+    }
+
     @Test func googleOnlyExchangesTheActivePKCECallback() async {
         let client = MockAuthClient(signInSession: .preview(provider: "google"))
         let auth = make(client, authEntry: .social)
@@ -211,6 +230,52 @@ struct AuthServiceTests {
         #expect(await auth.continueWithGoogle(linking: true) { _ in callback })
         #expect(client.googleLinkRequests == [true])
         #expect(auth.accountID == before.user.id.uuidString && auth.hasGoogleSignIn && wipes.calls == 0)
+    }
+
+    /// Supabase's redirect when the Google identity is already another account's (identity linking): the error comes in
+    /// the query and again in the fragment, with no code. The conflict message shows; nothing is exchanged.
+    @Test(arguments: [
+        "ryft://auth/oauth/callback?error=invalid_request&error_code=identity_already_exists"
+            + "&error_description=Identity+is+already+linked+to+another+user"
+            + "#error=invalid_request&error_code=identity_already_exists"
+            + "&error_description=Identity+is+already+linked+to+another+user",
+        "ryft://auth/oauth/callback?error_code=identity_already_exists",
+    ])
+    func googleLinkConflictRedirectShowsTheConflictMessage(_ redirect: String) async throws {
+        let before = Session.preview(provider: "email")
+        let client = MockAuthClient(session: before, signInSession: .preview(provider: "google"))
+        let auth = make(client, authEntry: .social)
+        let url = try #require(URL(string: redirect))
+
+        #expect(await auth.continueWithGoogle(linking: true) { _ in url } == false)
+
+        #expect(client.openedLinks.isEmpty, "no code exchange")
+        #expect(auth.accountID == before.user.id.uuidString && wipes.calls == 0)
+        #expect(auth.linkError == "This Google account is already linked to a RYFT account. Contact support if you need help keeping your data.")
+    }
+
+    /// Only that conflict, and only on the validated return path: other errors, a code next to it or another path stay
+    /// the generic failure, never the conflict message.
+    @Test(arguments: [
+        "ryft://auth/oauth/callback?error=server_error&error_code=unexpected_failure",
+        "ryft://auth/oauth/callback?error_code=identity_already_exists&code=test-code",
+        "ryft://auth/oauth/callback?error_code=identity_already_exists#access_token=unexpected",
+        "ryft://auth/oauth/callback?error_code=identity_already_exists&error_code=other",
+        "ryft://auth/callback?error_code=identity_already_exists",
+        "ryft://evil@auth/oauth/callback?error_code=identity_already_exists",
+    ])
+    func otherGoogleLinkErrorRedirectsAreNotTheConflict(_ redirect: String) async throws {
+        let before = Session.preview(provider: "email")
+        let client = MockAuthClient(session: before, signInSession: .preview(provider: "google"))
+        let auth = make(client, authEntry: .social)
+        let url = try #require(URL(string: redirect))
+
+        #expect(await auth.continueWithGoogle(linking: true) { _ in url } == false)
+
+        #expect(client.openedLinks.isEmpty)
+        #expect(auth.accountID == before.user.id.uuidString)
+        #expect(auth.linkError != nil)
+        #expect(auth.linkError != "This Google account is already linked to a RYFT account. Contact support if you need help keeping your data.")
     }
 
     @Test func accountSwitchWhileGoogleLinkIsOpenStopsBeforeExchange() async {

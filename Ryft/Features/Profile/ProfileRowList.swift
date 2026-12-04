@@ -227,8 +227,9 @@ struct ProfileRowList: View {
             GroupedRow.action(Text("Change password"), identifier: id) { prompts.showChangePassword = true }
         case .logOutRow:
             GroupedRow.action(Text("Log out", comment: "Account action that opens the log-out confirmation."),
-                              busy: prompts.sendsFirst || model.loggingOut, hint: prompts.logOutHint(model), identifier: id) {
-                prompts.confirmLogOut(model)
+                              busy: prompts.sendsFirst || model.loggingOut || prompts.checkingSignInMethods,
+                              hint: prompts.logOutHint(model), identifier: id) {
+                prompts.requestLogOut(model)
             }
             .disabled(model.withdrawingConsent)
             .animation(Theme.Motion.respecting(reduceMotion), value: model.withdrawingConsent)
