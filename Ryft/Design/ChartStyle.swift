@@ -7,6 +7,9 @@ import SwiftUI
 /// haptic; a 250 ms fade-in. No glow, no shadow, no gradient, no smoothing.
 enum ChartStyle {
     static let line = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+    /// A segment touching a day the user marked with a status (design-spec §4.2): the line's width, dotted, in the series
+    /// colour. Shown, never counted (`docs/CHART_STYLE.md`).
+    static let statusLine = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round, dash: [0.1, 3.5])
     static let grid = StrokeStyle(lineWidth: 0.5)
     static let baseline = StrokeStyle(lineWidth: 1, dash: [3, 3])
     static let threshold = StrokeStyle(lineWidth: 0.5, dash: [2, 2])
