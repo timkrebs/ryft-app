@@ -47,6 +47,9 @@ final class PlusStore {
     /// The last failure per delivery. StoreKit answers a second purchase of an owned subscription with the same
     /// transaction, which isn't sent again: the purchase shows this instead.
     @ObservationIgnored private var failures: [DeliveryKey: PlusFailure] = [:]
+    /// Deliveries an uncoded `404` kept (the route was missing, not the delivery wrong): attempted again once the route
+    /// lock clears (`flagsOrAccountChanged`).
+    @ObservationIgnored private var routeLocked: Set<DeliveryKey> = []
     @ObservationIgnored private var deliveries: [DeliveryKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastDelivery: DeliveryKey?
 
@@ -155,13 +158,21 @@ final class PlusStore {
     private func flagsOrAccountChanged() {
         let binding = currentBinding()
         if token == .unavailable { token = .unknown }
+        attempted.subtract(routeLocked)
+        routeLocked = []
         let previous = watchedConfig, wasOn = watchedStoreKit
         let config = transactionConfig, isOn = usesStoreKit
         let changedAccount = watchedBinding != binding
         watchedConfig = config
         watchedBinding = binding
         watchedStoreKit = isOn
-        guard isOn else { return }
+        guard isOn else {
+            // Off: nothing listens to `Transaction.updates` (the stream's termination ends the live subscription); on
+            // again, `listen()` subscribes anew.
+            listener?.cancel()
+            listener = nil
+            return
+        }
         listen()
         if !wasOn || changedAccount || previous?.productIds != config?.productIds
             || previous?.subscriptionGroupId != config?.subscriptionGroupId,
@@ -482,7 +493,7 @@ final class PlusStore {
             attempted.remove(key)
             return false
         }
-        await env.storeKit.finish(key.id)
+        await env.storeKit.finish(PlusTransactionVersion(id: key.id, revocationDate: key.revocationDate))
         return true
     }
 
@@ -506,6 +517,7 @@ final class PlusStore {
                 if isCurrent(binding), APIStatus.shared.epoch == epoch, PlusDelivery.routeUnavailable(error) {
                     token = .unavailable
                     loadedProducts = []
+                    routeLocked.insert(key)
                 }
                 guard isCurrent(binding), APIStatus.shared.epoch == epoch, env.connectivity.isOnline,
                       error.urlErrorCode != .notConnectedToInternet,
@@ -539,9 +551,11 @@ final class PlusStore {
         if let key { attempted.insert(key) }
     }
 
+    /// Also `plus.enabled`: no POST, token request or retry leaves once it's off. A request stopped here is silent (not
+    /// attempted), so the sweep once it's on again sends it.
     private func checkRequest(_ binding: AccountBinding, epoch: Int) throws {
         try Task.checkCancellation()
-        guard isCurrent(binding), APIStatus.shared.epoch == epoch else { throw CancellationError() }
+        guard isCurrent(binding), usesStoreKit, APIStatus.shared.epoch == epoch else { throw CancellationError() }
     }
 
     private func fail(_ failure: PlusFailure, track: Bool = true) {

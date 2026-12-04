@@ -859,11 +859,15 @@ final class Repository {
     /// platform's answer then carries this Plus with whatever else changed (body fields, consent). With no user cached,
     /// nothing is written and that GET lands as it is. A GET that was stored while the POST was out may have read the
     /// user before or after the platform took the transaction: neither is known to be newer, so nothing is written and the
-    /// user is asked again (ADR 0027).
+    /// user is asked again by a GET that starts after this answer; one in flight is superseded (ADR 0027).
     func store(plus: Plus, asOf change: UserChange) -> WriteTicket {
         guard isCurrent(change) else { return .dropped }
         guard change.fetched == fetchedUsers else {
-            Task { [weak self] in try? await self?.refreshUser(mode: .latest) }
+            // Asked after this answer: a GET in flight may have read the user before the platform took the transaction,
+            // so it's neither joined nor stored.
+            env.reads.supersede(ReadKey(.me))
+            let since = now
+            Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
             return .dropped
         }
         guard var user = user(), change.binding.account == "apikey" || user.id.uuidString == change.binding.account
