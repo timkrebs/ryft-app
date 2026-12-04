@@ -849,13 +849,18 @@ final class Repository {
     }
 
     /// Stores the server's entitlement on the current user, preserving other fields changed during the POST.
-    /// Drop any running GET's store even when both operations have the same timestamp.
+    /// A running GET's store is dropped even when both have the same timestamp, and the user is asked again after it: the
+    /// platform's answer then carries this Plus with whatever else changed (body fields, consent). With no user cached,
+    /// nothing is written and that GET lands as it is.
     func store(plus: Plus, asOf change: UserChange) -> WriteTicket {
         guard isCurrent(change) else { return .dropped }
-        env.reads.supersede(ReadKey(.me))
-        noteUserChange()
         guard var user = user(), change.binding.account == "apikey" || user.id.uuidString == change.binding.account
         else { return .dropped }
+        noteUserChange()
+        if env.reads.supersede(ReadKey(.me)) {
+            let since = now
+            Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
+        }
         user.plus = plus
         writtenThroughUser = (change.store, user)
         forget([.user])
@@ -1492,10 +1497,14 @@ final class ReadScheduler {
         return nil
     }
 
-    /// A confirmed write superseded this read. Let its callers finish and give new callers a fresh read.
-    func supersede(_ key: ReadKey) {
-        flights[key]?.superseded = true
-        flights[key]?.store = nil
+    /// A confirmed write superseded this read. Let its callers finish and give new callers a fresh read. `true` when a
+    /// flight was in progress: its answer won't be stored, so the caller asks again if it needs what else it carried.
+    @discardableResult
+    func supersede(_ key: ReadKey) -> Bool {
+        guard let flight = flights[key] else { return false }
+        flight.superseded = true
+        flight.store = nil
+        return true
     }
 
     /// The outcome to wait on: the flight for `key` (joined), its follow-up, or a new flight; nil

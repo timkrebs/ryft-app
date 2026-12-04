@@ -408,7 +408,18 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var scriptedPlusTransactions: [Result<Plus, Error>] = []
     private var receivedPlusPosts: [PlusTransactionPost] = []
 
+    /// Runs before a Plus request's attempt check (the live client's token and App Attest waits): tests switch the
+    /// account there, so the check must stop the request.
+    var beforePlusAttempt: (@Sendable () async -> Void)?
+
+    /// APIClient's last word before a Plus attempt leaves (`plusAttemptCheck`), mirrored so tests see it.
+    private func plusAttempt() async throws {
+        await beforePlusAttempt?()
+        if let check = APIClient.plusAttemptCheck { try await check() }
+    }
+
     func plusToken() async throws -> PlusToken {
+        try await plusAttempt()
         try enter("plusToken")
         let answer: Result<PlusToken, Error> = lock.withLock {
             scriptedPlusTokens.isEmpty ? .failure(APIError.http(404, "")) : scriptedPlusTokens.removeFirst()
@@ -418,6 +429,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     }
 
     func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus {
+        try await plusAttempt()
         lock.withLock { receivedPlusPosts.append(post) }
         try enter("postPlusTransaction")
         let answer: Result<Plus, Error> = lock.withLock {
