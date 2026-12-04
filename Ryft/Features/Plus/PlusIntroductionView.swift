@@ -489,11 +489,11 @@ struct PlusPlanCard: View {
         switch summary.term {
         case .renews(let date):
             GroupedRow.value(Text("Renews on", comment: "RYFT Plus plan summary: row title. The value is the date."),
-                             value: Text(verbatim: Fmt.date(date, locale: locale)), identifier: "plus.plan.term")
+                             value: Text(verbatim: PlusCopy(locale: locale).shownDate(date)), identifier: "plus.plan.term")
                 .spokenValue(Text(verbatim: Fmt.spokenDate(date, locale: locale)))
         case .ends(let date):
             GroupedRow.value(Text("Ends on", comment: "RYFT Plus plan summary: row title when the subscription will not renew. The value is the date."),
-                             value: Text(verbatim: Fmt.date(date, locale: locale)), identifier: "plus.plan.term")
+                             value: Text(verbatim: PlusCopy(locale: locale).shownDate(date)), identifier: "plus.plan.term")
                 .spokenValue(Text(verbatim: Fmt.spokenDate(date, locale: locale)))
         case nil:
             EmptyView()

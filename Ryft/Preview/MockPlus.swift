@@ -88,6 +88,9 @@ enum MockPlus {
         ("failed-could-not-activate", .init(state: .failed(.couldNotActivate(requestID: "req_7f3a9c")))),
         ("restore-nothing", .init(state: .none, offersPurchase: true, restoreFoundNothing: true)),
         ("restore-failed", .init(state: .failed(.storeUnavailable), offersPurchase: true)),
+        // Restore failed over a Plus RYFT can't confirm: the failure first, then the stale plan "as of" its date.
+        ("restore-failed-stale", .init(state: .failed(.storeUnavailable), productName: monthly.displayName,
+                                       underlying: .stale(stale, asOf: lastKnownActive))),
     ]
 
     static func profileInputs(_ name: String) -> PlusProfilePresentation.Inputs {

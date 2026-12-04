@@ -39,7 +39,8 @@ struct ProfilePageCard: View {
     /// subscription, and Manage subscription.
     private var showsDeletionNote: Bool {
         section.rows.contains(.deleteAccount)
-            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.isOn(.plusEnabled), state: screens.plus.state)
+            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.isOn(.plusEnabled), state: screens.plus.state,
+                                                         isDemo: model.demoMode)
     }
 
     var body: some View {

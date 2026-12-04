@@ -15,19 +15,28 @@ struct ProfileView: View {
 
     private var model: ProfileViewModel { screens.profile }
     private let onDone: (() -> Void)?
-    /// Previews: the delete confirmation open from the start.
-    private let confirmsDeletion: Bool
+    #if DEBUG
+    /// Previews and shots: the delete confirmation open from the start.
+    private var confirmsDeletion = false
+    #endif
 
     private typealias L = ProfileLayout
 
-    /// Previews and hosted tests can start with a page already on the stack (and the delete confirmation open).
-    init(initialRoute: ProfileRoute? = nil, onDone: (() -> Void)? = nil, confirmsDeletion: Bool = false) {
+    /// Previews and hosted tests can start with a page already on the stack.
+    init(initialRoute: ProfileRoute? = nil, onDone: (() -> Void)? = nil) {
         self.onDone = onDone
-        self.confirmsDeletion = confirmsDeletion
         var path = NavigationPath()
         if let initialRoute { path.append(initialRoute) }
         _path = State(initialValue: path)
     }
+
+    #if DEBUG
+    /// Previews and shots: the page on the stack with the delete confirmation open.
+    init(initialRoute: ProfileRoute?, confirmsDeletion: Bool) {
+        self.init(initialRoute: initialRoute)
+        self.confirmsDeletion = confirmsDeletion
+    }
+    #endif
 
     var body: some View {
         @Bindable var prompts = prompts
@@ -47,7 +56,9 @@ struct ProfileView: View {
         }
         .bodySettingSheet($prompts.editing, editor: model.bodySettings)
         .task {
+            #if DEBUG
             if confirmsDeletion { prompts.deleteConfirmation = AccountBinding(env) }
+            #endif
             await model.refreshHealthStatus()
         }
         // The Journal row is there while the journal is live: after the Demo data switch forgot the other side's, this
@@ -102,8 +113,9 @@ struct ProfileView: View {
         .alert("Delete your RYFT account?",
                isPresented: Binding(get: { prompts.deleteConfirmation != nil }, set: { if !$0 { prompts.deleteConfirmation = nil } }),
                presenting: prompts.deleteConfirmation) { confirmation in
-            // An App Store subscription that renews (ui-spec B5): Apple's settings first; the delete stays a second step.
-            if screens.plus.warnsBeforeDeletion {
+            // An App Store subscription that renews (ui-spec B5), or Demo data, where the account's Plus isn't known:
+            // Apple's settings first; the delete stays a second step.
+            if deletionWarning != .none {
                 Button {
                     prompts.showsManageSubscriptions = true
                 } label: {
@@ -117,7 +129,7 @@ struct ProfileView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text(verbatim: PlusCopy(locale: locale).deleteAccountMessage(warnsAboutSubscription: screens.plus.warnsBeforeDeletion))
+            Text(verbatim: PlusCopy(locale: locale).deleteAccountMessage(deletionWarning))
         }
         .plusManageSubscriptions(isPresented: $prompts.showsManageSubscriptions)
         .sheet(isPresented: $prompts.showChangePassword) {
@@ -156,6 +168,11 @@ struct ProfileView: View {
         }
     }
 
+    /// What the delete alert says about RYFT Plus.
+    private var deletionWarning: PlusProfilePresentation.DeletionWarning {
+        PlusProfilePresentation.deletionWarning(warnsBeforeDeletion: screens.plus.warnsBeforeDeletion, isDemo: model.demoMode)
+    }
+
     // MARK: - the page
 
     private var page: some View {
@@ -183,7 +200,9 @@ struct ProfileView: View {
             // The RYFT Plus slot (ui-spec B1): it takes the identity row's 24, and "You" follows a group's 18 below it. It
             // comes and goes with the flag or the state without animation (a settings row, not a moment).
             if facts.showsPlus {
-                ProfilePlusSlot(detail: PlusProfilePresentation.slotDetail(screens.plus.state))
+                ProfilePlusSlot(detail: PlusProfilePresentation.slotDetail(
+                    screens.plus.state,
+                    underlying: PlusState.derive(plus: model.accountPlus, userKnown: true, activity: .idle, now: env.clock.now())))
                     .padding(.top, L.identityToFirstGroup)
             }
             ForEach(ProfileRows.groups(facts)) { entry in
@@ -251,7 +270,10 @@ struct ProfileView: View {
         case .reportProblem: ReportProblemView(model: model.report)
         case .licences: LicensesView()
         case .nutritionPrivacy: NutritionPrivacyEntryView()
-        case .plus: PlusProfilePage(model: PlusProfileModel(store: screens.plus, storeKit: env.storeKit))
+        case .plus:
+            PlusProfilePage(model: PlusProfileModel(store: screens.plus, storeKit: env.storeKit,
+                                                    cachedPlus: { [profile = model] in profile.accountPlus },
+                                                    now: { [clock = env.clock] in clock.now() }))
         #if DEBUG
         case .catalog: DebugComponentCatalog()
         case .flags: FeatureFlagsDebugView()

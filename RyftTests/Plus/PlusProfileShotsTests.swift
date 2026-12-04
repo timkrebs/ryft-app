@@ -12,7 +12,8 @@ import UIKit
 @Suite("RFT-144: Plus on Profile, shots", .serialized)
 struct PlusProfileShotsTests {
     nonisolated static let screens = MockPlus.profileStates.map { "page-\($0.name)" }
-        + MockPlus.slotStates.map { "profile-\($0.name)" } + ["profile-flag-off", "slots", "account", "your-data"]
+        + MockPlus.slotStates.map { "profile-\($0.name)" }
+        + ["profile-flag-off", "slots", "account", "your-data", "delete-alert", "delete-alert-demo"]
 
     private static func view(_ name: String) -> AnyView {
         if name.hasPrefix("page-") {
@@ -29,8 +30,15 @@ struct PlusProfileShotsTests {
             return AnyView(ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.active)))
         case "your-data":
             return AnyView(ProfilePreview.page(.signedIn, route: .privacyAndData, plus: .init(plus: MockPlus.active)))
+        case "delete-alert":
+            // An App Store subscription that renews: the paragraph and Manage subscription.
+            return AnyView(ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.active),
+                                               confirmsDeletion: true))
+        case "delete-alert-demo":
+            // Demo data over the signed-in account: its Plus isn't known here, so the general sentence and Manage.
+            return AnyView(ProfilePreview.page(.signedInDemo, route: .account, confirmsDeletion: true))
         default:
-            return AnyView(SlotsBoard())
+            return AnyView(ProfilePlusSlotBoard())
         }
     }
 
@@ -67,27 +75,5 @@ struct PlusProfileShotsTests {
                 try data.write(to: URL(fileURLWithPath: "\(dir)/\(name)-\(suffix).png"))
             }
         }
-    }
-}
-
-/// The slot's every detail line, and the Account page's deletion note, in the locale's words.
-private struct SlotsBoard: View {
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                ProfilePlusSlot(detail: nil)
-                ProfilePlusSlot(detail: .renews(MockPlus.renewsInAMonth))
-                ProfilePlusSlot(detail: .ends(MockPlus.endsInTwoWeeks))
-                ProfilePlusSlot(detail: .paymentNeedsAttention)
-                ProfilePlusSlot(detail: .notConfirmed(asOf: MockPlus.lastKnownActive))
-                ProfilePlusSlot(detail: .activating)
-                ProfilePlusSlot(detail: .pending)
-                ProfilePlusSlot(detail: .notActiveYet)
-                PlusDeletionNote {}
-            }
-            .padding(.horizontal, Theme.Metrics.screenPadding)
-            .padding(.vertical, 24)
-        }
-        .background(Theme.background.ignoresSafeArea())
     }
 }

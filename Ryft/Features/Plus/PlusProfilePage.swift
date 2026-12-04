@@ -19,7 +19,8 @@ struct PlusProfilePage: View {
                                manage: { prompts.showsManageSubscriptions = true },
                                introduce: { showsIntroduction = true },
                                restore: {
-                                   if await model.restore() {
+                                   // Nothing found is the line under the card, a failure the notice; a cancel says nothing.
+                                   if await model.restore() == .found {
                                        AccessibilityNotification.Announcement(PlusCopy(locale: locale).restored).post()
                                    }
                                },
@@ -54,7 +55,7 @@ struct PlusProfileContent: View {
         SubpageScaffold(Text("RYFT Plus",
                              comment: "Name of the subscription; not translated. The sheet's title, Profile's row and page title, and the name shown for a grant.")) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
-                if let notice = presentation.notice {
+                ForEach(Array(presentation.notices.enumerated()), id: \.offset) { _, notice in
                     self.notice(notice)
                         .transition(.opacity)
                 }
@@ -149,16 +150,24 @@ extension View {
     }
 }
 
+/// Both of Apple's presenters always in place (one view, one identity, whatever the config says); the request goes to the
+/// group's when the config names one, else to the list of every subscription.
 private struct PlusManageSubscriptionsAnchor: View {
     @Binding var isPresented: Bool
     @Environment(\.appEnvironment) private var env
 
     var body: some View {
-        if let group = env.flags.plusConfig?.subscriptionGroupId {
-            Color.clear.manageSubscriptionsSheet(isPresented: $isPresented, subscriptionGroupID: group)
-        } else {
-            Color.clear.manageSubscriptionsSheet(isPresented: $isPresented)
+        let group = env.flags.plusConfig?.subscriptionGroupId
+        ZStack {
+            Color.clear.manageSubscriptionsSheet(isPresented: route(group != nil), subscriptionGroupID: group ?? "")
+            Color.clear.manageSubscriptionsSheet(isPresented: route(group == nil))
         }
+        .accessibilityHidden(true)
+    }
+
+    /// `isPresented`, for the presenter that serves the current config.
+    private func route(_ serves: Bool) -> Binding<Bool> {
+        Binding(get: { serves && isPresented }, set: { if serves { isPresented = $0 } })
     }
 }
 
@@ -194,6 +203,7 @@ enum PlusProfilePreview {
 #Preview("Plus page · could not activate") { PlusProfilePreview.page("failed-could-not-activate") }
 #Preview("Plus page · restore found nothing") { PlusProfilePreview.page("restore-nothing") }
 #Preview("Plus page · restore failed") { PlusProfilePreview.page("restore-failed") }
+#Preview("Plus page · restore failed over a stale Plus") { PlusProfilePreview.page("restore-failed-stale") }
 
 #Preview("Plus page · renews · AX3") { PlusProfilePreview.page("renews", typeSize: .accessibility3) }
 #Preview("Plus page · stale · AX3") { PlusProfilePreview.page("stale", typeSize: .accessibility3) }

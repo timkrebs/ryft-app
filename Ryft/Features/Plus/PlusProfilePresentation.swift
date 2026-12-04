@@ -58,8 +58,10 @@ struct PlusProfilePresentation: Equatable, Sendable {
         }
     }
 
-    /// B1's table. None for a free user and for a grant without an end.
-    static func slotDetail(_ state: PlusState) -> SlotDetail? {
+    /// B1's table. None for a free user and for a grant without an end. A failure over a stale Plus (`underlying`, as the
+    /// page's) keeps the stale line: the failure doesn't make the Plus "not active yet".
+    static func slotDetail(_ state: PlusState, underlying: PlusState? = nil) -> SlotDetail? {
+        if case .failed = state, case .stale(_, let asOf)? = underlying { return .notConfirmed(asOf: asOf) }
         switch state {
         case .active(let plus):
             if plus.inGrace, plus.source != .grant { return .paymentNeedsAttention }
@@ -85,14 +87,32 @@ struct PlusProfilePresentation: Equatable, Sendable {
     // MARK: the Account page (B5)
 
     /// "Deleting your account doesn't cancel an App Store subscription." under the card with Delete account: while
-    /// `plus.enabled` is on (an Apple Account may hold a subscription this account doesn't show), or the account has an App
-    /// Store Plus.
-    static func showsDeletionNote(plusEnabled: Bool, state: PlusState) -> Bool {
-        if plusEnabled { return true }
+    /// `plus.enabled` is on (an Apple Account may hold a subscription this account doesn't show), when the account has an App
+    /// Store Plus, and with Demo data on: Delete account still deletes the signed-in account there, whose Plus this iPhone
+    /// can't read while the demo's person is shown (`PlusStore` reads nothing in Demo data).
+    static func showsDeletionNote(plusEnabled: Bool, state: PlusState, isDemo: Bool) -> Bool {
+        if plusEnabled || isDemo { return true }
         switch state {
         case .active(let plus), .stale(let plus, _): return plus.source == .appStore
         default: return false
         }
+    }
+
+    /// What the delete confirmation adds about an App Store subscription (B5).
+    enum DeletionWarning: Equatable, Sendable {
+        /// Nothing: the alert as it was.
+        case none
+        /// The account's subscription renews (`PlusStore.warnsBeforeDeletion`): "Your RYFT Plus subscription … Cancel it in
+        /// the App Store first.", and Manage subscription.
+        case renews
+        /// Demo data is on, so the account's Plus isn't known here: the general sentence ("Deleting your account doesn't
+        /// cancel an App Store subscription."), and Manage subscription. Never claims a subscription it can't see.
+        case unknown
+    }
+
+    static func deletionWarning(warnsBeforeDeletion: Bool, isDemo: Bool) -> DeletionWarning {
+        if warnsBeforeDeletion { return .renews }
+        return isDemo ? .unknown : .none
     }
 
     // MARK: the page (B2–B4)
@@ -126,11 +146,15 @@ struct PlusProfilePresentation: Equatable, Sendable {
         /// StoreKit's name for `plus.product` (`PlusStore.displayName(forProduct:)`), nil when not loaded.
         var productName: String?
         var offersPurchase = false
+        /// The account's cached Plus as it reads without the store's activity (`PlusState.derive` with `.idle`): a failure
+        /// (a failed Restore) takes the state's place, but a stale Plus under it still shows its plan and date.
+        var underlying: PlusState?
         var restoring = false
         var restoreFoundNothing = false
     }
 
-    let notice: Notice?
+    /// Top to bottom: the state's notice, and under a failure the stale Plus it would otherwise hide.
+    let notices: [Notice]
     let plan: PlusPlanSummary
     let planFooters: [Footer]
     let actions: [Action]
@@ -139,7 +163,7 @@ struct PlusProfilePresentation: Equatable, Sendable {
     let restoreFoundNothing: Bool
 
     init(_ inputs: Inputs) {
-        var notice: Notice?
+        var notices: [Notice] = []
         var plan = PlusPlanSummary.notActive
         var footers: [Footer] = []
         var actions: [Action] = []
@@ -149,37 +173,50 @@ struct PlusProfilePresentation: Equatable, Sendable {
             footers = [.grant]
         case .active(let plus):
             let grace = plus.inGrace
-            notice = grace ? .grace : nil
+            if grace { notices = [.grace] }
             plan = PlusPlanSummary(plus: plus, productName: inputs.productName, showsTerm: !grace)
             if !grace, case .ends? = plan.term { footers.append(.endsWithoutRenewal) }
             if plan.isTestPurchase { footers.append(.testPurchase) }
             actions = (plus.source == .appStore ? [.manage] : []) + [.restore]
         case .stale(let plus, let asOf):
-            notice = .stale(asOf: asOf)
-            // No date: it would read as current.
-            plan = PlusPlanSummary(plus: plus, productName: inputs.productName, showsTerm: false)
-            if plan.isTestPurchase { footers.append(.testPurchase) }
-            actions = plus.source == .grant ? [] : (plus.source == .appStore ? [.manage] : []) + [.restore]
+            (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName)
         case .activating:
-            notice = .activating
+            notices = [.activating]
         case .pending:
-            notice = .pending
+            notices = [.pending]
             actions = [.restore]
         case .failed(let failure):
-            notice = .failure(PlusIntroductionPresentation.notice(failure, isTestPurchase: false))
-            actions = [.restore]
-            switch failure {
-            case .couldNotActivate, .unlinked: actions.append(.reportProblem)
-            default: break
+            let notice = Notice.failure(PlusIntroductionPresentation.notice(failure, isTestPurchase: false))
+            let reports: [Action] = switch failure {
+            case .couldNotActivate, .unlinked: [.reportProblem]
+            default: []
+            }
+            if case .stale(let plus, let asOf)? = inputs.underlying {
+                // A failed Restore over a stale Plus: the failure, then the plan RYFT last confirmed with its date.
+                (notices, plan, footers, actions) = Self.stale(plus, asOf: asOf, productName: inputs.productName)
+                notices.insert(notice, at: 0)
+                actions += reports
+            } else {
+                notices = [notice]
+                actions = [.restore] + reports
             }
         case .none, .unknown:
             actions = (inputs.offersPurchase ? [.seeWhatPlusAdds] : []) + [.restore]
         }
-        self.notice = notice
+        self.notices = notices
         self.plan = plan
         planFooters = footers
         self.actions = actions
         restoreBusy = inputs.restoring
         restoreFoundNothing = inputs.restoreFoundNothing && actions.contains(.restore)
+    }
+
+    /// A stale Plus: the notice with its date and Check again; the plan without a date (it would read as current); Manage
+    /// for an App Store one and Restore unless it was granted.
+    private static func stale(_ plus: Plus, asOf: Date, productName: String?)
+        -> (notices: [Notice], plan: PlusPlanSummary, footers: [Footer], actions: [Action]) {
+        let plan = PlusPlanSummary(plus: plus, productName: productName, showsTerm: false)
+        let actions: [Action] = plus.source == .grant ? [] : (plus.source == .appStore ? [.manage] : []) + [.restore]
+        return ([.stale(asOf: asOf)], plan, plan.isTestPurchase ? [.testPurchase] : [], actions)
     }
 }

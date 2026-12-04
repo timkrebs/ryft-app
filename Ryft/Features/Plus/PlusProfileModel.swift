@@ -9,6 +9,10 @@ import Observation
 final class PlusProfileModel {
     let store: PlusStore
     private let storeKit: StoreKitClient
+    /// The account's cached Plus (`ProfileViewModel.accountPlus`; nil in Demo data) and the clock: what the state reads as
+    /// without the store's activity, so a failure doesn't hide a stale Plus.
+    private let cachedPlus: @MainActor () -> Plus?
+    private let now: @MainActor () -> Date
 
     private(set) var restoring = false
     private(set) var restoreFoundNothing = false
@@ -16,14 +20,23 @@ final class PlusProfileModel {
     /// `plus.enabled` off): asked once, quietly; nil keeps "RYFT Plus".
     private(set) var fetchedName: (id: String, name: String)?
 
-    init(store: PlusStore, storeKit: StoreKitClient) {
+    init(store: PlusStore, storeKit: StoreKitClient, cachedPlus: @escaping @MainActor () -> Plus? = { nil },
+         now: @escaping @MainActor () -> Date = { Date() }) {
         self.store = store
         self.storeKit = storeKit
+        self.cachedPlus = cachedPlus
+        self.now = now
     }
 
-    /// The account's App Store product, when it has one.
+    /// The cached Plus without the store's activity (`.none` when there is none).
+    private var underlying: PlusState {
+        PlusState.derive(plus: cachedPlus(), userKnown: true, activity: .idle, now: now())
+    }
+
+    /// The account's App Store product, when it has one (also under a failure).
     private var productID: String? {
-        switch store.state {
+        let state = store.state
+        switch state.isFailed ? underlying : state {
         case .active(let plus), .stale(let plus, _):
             return plus.source == .appStore ? plus.product : nil
         default:
@@ -38,8 +51,10 @@ final class PlusProfileModel {
     }
 
     var presentation: PlusProfilePresentation {
-        PlusProfilePresentation(.init(state: store.state, productName: productName, offersPurchase: store.offersPurchase,
-                                      restoring: restoring, restoreFoundNothing: restoreFoundNothing))
+        let state = store.state
+        return PlusProfilePresentation(.init(state: state, productName: productName, offersPurchase: store.offersPurchase,
+                                             underlying: state.isFailed ? underlying : nil, restoring: restoring,
+                                             restoreFoundNothing: restoreFoundNothing))
     }
 
     /// The page appeared: StoreKit's name for the account's product, if the store doesn't have it. A read only: nothing in
@@ -50,30 +65,28 @@ final class PlusProfileModel {
         fetchedName = (id, product.displayName)
     }
 
-    /// Restore purchases: Plus when the store finds it (true: the page announces "RYFT Plus restored."), a calm line when
-    /// there is nothing, the failure's notice otherwise.
+    /// Restore purchases, by its outcome: found (the page announces "RYFT Plus restored."), nothing found (a calm line under
+    /// the card), failed (the state's notice says it), cancelled (nothing at all).
     @discardableResult
-    func restore() async -> Bool {
-        guard !restoring else { return false }
-        let before = store.state
+    func restore() async -> PlusRestoreOutcome {
+        guard !restoring else { return .cancelled }
         restoring = true
         restoreFoundNothing = false
-        await store.restore()
+        let outcome = await store.restore()
         restoring = false
-        switch store.state {
-        case .active:
-            if case .active = before { return false }
-            return true
-        case .failed where store.state != before:
-            return false
-        default:
-            restoreFoundNothing = true
-            return false
-        }
+        restoreFoundNothing = outcome == .nothingFound
+        return outcome
     }
 
     /// Check again, in the stale notice.
     func checkAgain() async {
         await store.revalidateIfStale()
+    }
+}
+
+private extension PlusState {
+    var isFailed: Bool {
+        if case .failed = self { return true }
+        return false
     }
 }

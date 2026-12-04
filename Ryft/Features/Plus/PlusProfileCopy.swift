@@ -62,21 +62,37 @@ extension PlusCopy {
         return String(localized: resource)
     }
 
-    /// The delete confirmation's message: the existing paragraph, and with `warnsBeforeDeletion` a second one, after a blank
-    /// line, telling the user to cancel in the App Store first (B5).
-    func deleteAccountMessage(warnsAboutSubscription: Bool) -> String {
+    /// The delete confirmation's message: the existing paragraph, and after a blank line a second one about RYFT Plus (B5):
+    /// for a subscription that renews, cancel it in the App Store first; under Demo data, where the account's Plus isn't
+    /// known, the general sentence from the Account footer.
+    func deleteAccountMessage(_ warning: PlusProfilePresentation.DeletionWarning) -> String {
         let consequences = String(localized: LocalizedStringResource(
             "This permanently deletes your account and everything RYFT stores for you: all synced Health samples, sleep, workouts, scores, devices and your profile. It can't be undone. Apple Health on this iPhone isn't touched.",
             locale: locale, comment: "The body of the alert that appears when the user deletes their RYFT account."))
-        guard warnsAboutSubscription else { return consequences }
-        let subscription = String(localized: LocalizedStringResource(
-            "Your RYFT Plus subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in the App Store first.",
-            locale: locale,
-            comment: "Second paragraph of the \"Delete your RYFT account?\" alert, shown only when the user has an App Store subscription that renews."))
+        let subscription: String
+        switch warning {
+        case .none:
+            return consequences
+        case .renews:
+            subscription = String(localized: LocalizedStringResource(
+                "Your RYFT Plus subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in the App Store first.",
+                locale: locale,
+                comment: "Second paragraph of the \"Delete your RYFT account?\" alert, shown only when the user has an App Store subscription that renews."))
+        case .unknown:
+            subscription = String(localized: LocalizedStringResource(
+                "Deleting your account doesn't cancel an App Store subscription.", locale: locale,
+                comment: "Footer under the Account card, next to Delete account. A link \"Manage subscription\" follows."))
+        }
         return consequences + "\n\n" + subscription
     }
 
+    /// A date as shown: the locale's medium date held together with no-break spaces, so "Renews on 4 Jan 2027" wraps
+    /// before the date at large sizes, never inside it.
+    func shownDate(_ date: Date) -> String {
+        Fmt.date(date, locale: locale).replacingOccurrences(of: " ", with: "\u{00A0}")
+    }
+
     private func date(_ date: Date, spoken: Bool) -> String {
-        spoken ? Fmt.spokenDate(date, locale: locale) : Fmt.date(date, locale: locale)
+        spoken ? Fmt.spokenDate(date, locale: locale) : shownDate(date)
     }
 }

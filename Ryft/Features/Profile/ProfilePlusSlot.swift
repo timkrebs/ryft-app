@@ -26,8 +26,12 @@ struct ProfilePlusSlot: View {
 struct PlusDeletionNote: View {
     let manage: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        // The link's 44 pt target leaves a gap above its words at the default size; from AX1 the words fill the target, so
+        // a footer's gap keeps them off the sentence.
+        VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? GroupedListSpec.footerGap : 0) {
             GroupFooter(Text("Deleting your account doesn't cancel an App Store subscription.",
                              comment: "Footer under the Account card, next to Delete account. A link \"Manage subscription\" follows."))
             Button(action: manage) {
@@ -45,31 +49,39 @@ struct PlusDeletionNote: View {
 // MARK: - previews (dark)
 
 #if DEBUG
-#Preview("Plus slot · every detail", traits: .sizeThatFitsLayout) {
-    DarkPreview {
-        VStack(spacing: 18) {
-            ProfilePlusSlot(detail: nil)
-            ProfilePlusSlot(detail: .renews(MockPlus.renewsInAMonth))
-            ProfilePlusSlot(detail: .ends(MockPlus.endsInTwoWeeks))
-            ProfilePlusSlot(detail: .paymentNeedsAttention)
-            ProfilePlusSlot(detail: .notConfirmed(asOf: MockPlus.lastKnownActive))
-            ProfilePlusSlot(detail: .activating)
-            ProfilePlusSlot(detail: .pending)
-            ProfilePlusSlot(detail: .notActiveYet)
-            PlusDeletionNote {}
+/// Every detail line of the slot and the deletion note, inside a navigation stack as on Profile (outside one, a
+/// `NavigationLink` row draws disabled).
+struct ProfilePlusSlotBoard: View {
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    ProfilePlusSlot(detail: nil)
+                    ProfilePlusSlot(detail: .renews(MockPlus.renewsInAMonth))
+                    ProfilePlusSlot(detail: .ends(MockPlus.endsInTwoWeeks))
+                    ProfilePlusSlot(detail: .paymentNeedsAttention)
+                    ProfilePlusSlot(detail: .notConfirmed(asOf: MockPlus.lastKnownActive))
+                    ProfilePlusSlot(detail: .activating)
+                    ProfilePlusSlot(detail: .pending)
+                    ProfilePlusSlot(detail: .notActiveYet)
+                    PlusDeletionNote {}
+                }
+                .padding(.horizontal, Theme.Metrics.screenPadding)
+                .padding(.vertical, 24)
+            }
+            .background(Theme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
         }
+        .preferredColorScheme(.dark)
+        .tint(Theme.textPrimary)
     }
 }
 
-#Preview("Plus slot · German · AX3", traits: .sizeThatFitsLayout) {
-    DarkPreview {
-        VStack(spacing: 18) {
-            ProfilePlusSlot(detail: .renews(MockPlus.renewsInAMonth))
-            ProfilePlusSlot(detail: .notConfirmed(asOf: MockPlus.lastKnownActive))
-            PlusDeletionNote {}
-        }
-    }
-    .environment(\.locale, PlusIntroductionPreview.german)
-    .environment(\.dynamicTypeSize, .accessibility3)
+#Preview("Plus slot · every detail") { ProfilePlusSlotBoard() }
+
+#Preview("Plus slot · German · AX3") {
+    ProfilePlusSlotBoard()
+        .environment(\.locale, PlusIntroductionPreview.german)
+        .environment(\.dynamicTypeSize, .accessibility3)
 }
 #endif

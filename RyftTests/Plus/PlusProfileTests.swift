@@ -1,4 +1,5 @@
 import Foundation
+import StoreKit
 import Testing
 @testable import Ryft
 
@@ -82,27 +83,41 @@ struct PlusProfileTests {
         // A grant: no line without an end, "Ends on" with one.
         #expect(Presentation.slotDetail(.active(Self.plus(source: .grant, expiresAt: nil, willRenew: false))) == nil)
         #expect(Presentation.slotDetail(.active(Self.plus(source: .grant, willRenew: true))) == .ends(d))
+        // A failure over a stale Plus keeps the stale line.
+        #expect(Presentation.slotDetail(.failed(.storeUnavailable), underlying: .stale(Self.plus(), asOf: d))
+            == .notConfirmed(asOf: d))
+        #expect(Presentation.slotDetail(.failed(.storeUnavailable), underlying: PlusState.none) == .notActiveYet)
     }
 
     @Test func slotDetailWordsCarryTheLocalesDate() {
         let en = Locale(identifier: "en_US")
         let copy = PlusCopy(locale: en)
         let d = Self.date
-        #expect(copy.slotDetail(.renews(d)) == "Renews on \(Fmt.date(d, locale: en))")
-        #expect(copy.slotDetail(.ends(d)) == "Ends on \(Fmt.date(d, locale: en))")
+        let shown = copy.shownDate(d)
+        #expect(copy.slotDetail(.renews(d)) == "Renews on \(shown)")
+        #expect(copy.slotDetail(.ends(d)) == "Ends on \(shown)")
         #expect(copy.slotDetail(.renews(d), spoken: true) == "Renews on \(Fmt.spokenDate(d, locale: en))")
-        #expect(copy.slotDetail(.notConfirmed(asOf: d)) == "Not confirmed · as of \(Fmt.date(d, locale: en))")
+        #expect(copy.slotDetail(.notConfirmed(asOf: d)) == "Not confirmed · as of \(shown)")
         #expect(copy.slotDetail(.paymentNeedsAttention) == "Payment needs attention")
         #expect(copy.slotDetail(.activating) == "Activating Plus…")
         #expect(copy.slotDetail(.pending) == "Waiting for approval")
         #expect(copy.slotDetail(.notActiveYet) == "Not active yet")
     }
 
+    @Test func aShownDateNeverBreaksInside() {
+        for id in ["en_US", "de_DE"] {
+            let locale = Locale(identifier: id)
+            let shown = PlusCopy(locale: locale).shownDate(Self.date)
+            #expect(!shown.contains(" "))
+            #expect(shown.replacingOccurrences(of: "\u{00A0}", with: " ") == Fmt.date(Self.date, locale: locale))
+        }
+    }
+
     // MARK: the page (B2–B4)
 
     @Test func freeUserCanSeeWhatPlusAddsAndRestore() {
         let p = Presentation(.init(state: .none, offersPurchase: true))
-        #expect(p.notice == nil)
+        #expect(p.notices.isEmpty)
         #expect(p.plan == .notActive)
         #expect(p.actions == [.seeWhatPlusAdds, .restore])
         #expect(Presentation(.init(state: .none, offersPurchase: false)).actions == [.restore])
@@ -110,7 +125,7 @@ struct PlusProfileTests {
 
     @Test func activeRenewsOrEndsWithManageAndRestore() {
         let renews = Presentation(.init(state: .active(Self.plus()), productName: "RYFT Plus Monthly"))
-        #expect(renews.notice == nil)
+        #expect(renews.notices.isEmpty)
         #expect(renews.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: .renews(Self.date), isTestPurchase: false))
         #expect(renews.planFooters.isEmpty)
         #expect(renews.actions == [.manage, .restore])
@@ -130,7 +145,7 @@ struct PlusProfileTests {
 
     @Test func graceAsksForAttentionWithoutADate() {
         let p = Presentation(.init(state: .active(Self.plus(inGrace: true)), productName: "RYFT Plus Monthly"))
-        #expect(p.notice == .grace)
+        #expect(p.notices == [.grace])
         #expect(p.plan.term == nil)
         #expect(p.planFooters.isEmpty)
         #expect(p.actions == [.manage, .restore])
@@ -155,26 +170,44 @@ struct PlusProfileTests {
     @Test func staleShowsItsDateInTheNoticeAndNoneInThePlan() {
         let asOf = Date(timeIntervalSince1970: 1_790_000_000)
         let p = Presentation(.init(state: .stale(Self.plus(expiresAt: asOf), asOf: asOf), productName: "RYFT Plus Monthly"))
-        #expect(p.notice == .stale(asOf: asOf))
+        #expect(p.notices == [.stale(asOf: asOf)])
         #expect(p.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: nil, isTestPurchase: false))
         #expect(p.actions == [.manage, .restore])
         let copy = PlusCopy(locale: Locale(identifier: "en_US"))
-        #expect(copy.staleNotice(asOf: asOf).contains(Fmt.date(asOf, locale: Locale(identifier: "en_US"))))
+        #expect(copy.staleNotice(asOf: asOf).contains(copy.shownDate(asOf)))
+    }
+
+    @Test func aFailureOverAStalePlusKeepsThePlanAsOfItsDate() {
+        let asOf = Date(timeIntervalSince1970: 1_790_000_000)
+        let stale = PlusState.stale(Self.plus(expiresAt: asOf), asOf: asOf)
+        let failure = PlusIntroductionPresentation.notice(.storeUnavailable, isTestPurchase: false)
+        let p = Presentation(.init(state: .failed(.storeUnavailable), productName: "RYFT Plus Monthly", underlying: stale))
+        #expect(p.notices == [.failure(failure), .stale(asOf: asOf)])
+        #expect(p.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: nil, isTestPurchase: false))
+        #expect(p.actions == [.manage, .restore])
+        // Report a problem follows where the failure asks for it.
+        let unlinked = Presentation(.init(state: .failed(.unlinked), underlying: stale))
+        #expect(unlinked.actions == [.manage, .restore, .reportProblem])
+        // Without a stale Plus under it, the failure alone.
+        let alone = Presentation(.init(state: .failed(.storeUnavailable), underlying: PlusState.none))
+        #expect(alone.notices == [.failure(failure)])
+        #expect(alone.plan == .notActive)
+        #expect(alone.actions == [.restore])
     }
 
     @Test func inFlightAndFailedStatesShowTheirNotice() {
         let activating = Presentation(.init(state: .activating))
-        #expect(activating.notice == .activating)
+        #expect(activating.notices == [.activating])
         #expect(activating.plan == .notActive)
         #expect(activating.actions.isEmpty)
 
         let pending = Presentation(.init(state: .pending))
-        #expect(pending.notice == .pending)
+        #expect(pending.notices == [.pending])
         #expect(pending.actions == [.restore])
 
         let failed = Presentation(.init(state: .failed(.couldNotActivate(requestID: "req_1"))))
-        #expect(failed.notice == .failure(.init(failure: .couldNotActivate(requestID: "req_1"), isTestPurchase: false,
-                                                action: .details(requestID: "req_1"), needsAttention: false)))
+        #expect(failed.notices == [.failure(.init(failure: .couldNotActivate(requestID: "req_1"), isTestPurchase: false,
+                                                  action: .details(requestID: "req_1"), needsAttention: false))])
         #expect(failed.actions == [.restore, .reportProblem])
         #expect(Presentation(.init(state: .failed(.unlinked))).actions == [.restore, .reportProblem])
         #expect(Presentation(.init(state: .failed(.otherAccount))).actions == [.restore])
@@ -193,9 +226,9 @@ struct PlusProfileTests {
         let rig = try PlusRig(kit: MockStoreKitClient())
         rig.api.meAnswer = rig.user(plus: nil)
         let model = PlusProfileModel(store: rig.store, storeKit: MockStoreKitClient())
-        let found = await model.restore()
-        #expect(!found)
+        #expect(await model.restore() == .nothingFound)
         #expect(model.presentation.restoreFoundNothing)
+        #expect(model.presentation.notices.isEmpty)
         #expect(!model.presentation.restoreBusy)
     }
 
@@ -203,9 +236,51 @@ struct PlusProfileTests {
         let rig = try PlusRig(kit: MockStoreKitClient())
         rig.api.meAnswer = rig.user(plus: rig.active)
         let model = PlusProfileModel(store: rig.store, storeKit: MockStoreKitClient())
-        #expect(await model.restore())
+        #expect(await model.restore() == .found)
         #expect(!model.presentation.restoreFoundNothing)
         #expect(model.presentation.actions == [.manage, .restore])
+    }
+
+    @Test func restoreThatFailsShowsTheFailureNotNothingFound() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        await kit.setSyncError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        let model = PlusProfileModel(store: rig.store, storeKit: kit)
+        #expect(await model.restore() == .failed(.storeUnavailable))
+        #expect(!model.presentation.restoreFoundNothing)
+        #expect(model.presentation.notices == [.failure(PlusIntroductionPresentation.notice(.storeUnavailable,
+                                                                                            isTestPurchase: false))])
+    }
+
+    @Test func restoreThatIsCancelledSaysNothing() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        await kit.setSyncError(StoreKitError.userCancelled)
+        let model = PlusProfileModel(store: rig.store, storeKit: kit)
+        #expect(await model.restore() == .cancelled)
+        #expect(!model.presentation.restoreFoundNothing)
+        #expect(model.presentation.notices.isEmpty)
+        #expect(!model.presentation.restoreBusy)
+        #expect(rig.store.state == .none)
+    }
+
+    @Test func aFailedRestoreDoesntHideAStalePlus() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        let expiry = try #require(rig.active.expiresAt)
+        rig.seed(rig.active)
+        rig.clock.set(expiry)
+        #expect(rig.store.state == .stale(rig.active, asOf: expiry))
+        await kit.setSyncError(StoreKitError.networkError(URLError(.notConnectedToInternet)))
+        let model = PlusProfileModel(store: rig.store, storeKit: kit, cachedPlus: { rig.active }, now: { rig.clock.now() })
+        #expect(await model.restore() == .failed(.storeUnavailable))
+        // The store's state is the failure; the page still shows the plan RYFT last confirmed, with its date, and Manage.
+        #expect(rig.store.state == .failed(.storeUnavailable))
+        let p = model.presentation
+        #expect(p.notices == [.failure(PlusIntroductionPresentation.notice(.storeUnavailable, isTestPurchase: false)),
+                              .stale(asOf: expiry)])
+        #expect(p.plan.name != .notActive)
+        #expect(p.actions == [.manage, .restore])
     }
 
     @Test func pageNamesTheProductFromStoreKitWithTheFlagOff() async throws {
@@ -225,26 +300,46 @@ struct PlusProfileTests {
 
     // MARK: the Account page and the delete alert (B5)
 
-    @Test func deletionNoteShowsWithTheFlagOnOrAnAppStorePlus() {
-        #expect(Presentation.showsDeletionNote(plusEnabled: true, state: .none))
-        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .none))
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus())))
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .stale(Self.plus(), asOf: Self.date)))
-        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus(source: .grant))))
+    @Test func deletionNoteShowsWithTheFlagOnAnAppStorePlusOrDemoData() {
+        #expect(Presentation.showsDeletionNote(plusEnabled: true, state: .none, isDemo: false))
+        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .none, isDemo: false))
+        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus()), isDemo: false))
+        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .stale(Self.plus(), asOf: Self.date), isDemo: false))
+        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus(source: .grant)), isDemo: false))
+        // Demo data: the store reads nothing (`.none`), yet Delete account deletes the signed-in account.
+        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .none, isDemo: true))
     }
 
     @Test func deleteAlertAddsTheSubscriptionParagraphOnlyWhenItRenews() throws {
         let copy = PlusCopy(locale: Locale(identifier: "en_US"))
-        let plain = copy.deleteAccountMessage(warnsAboutSubscription: false)
+        let plain = copy.deleteAccountMessage(.none)
         #expect(plain.hasPrefix("This permanently deletes your account"))
         #expect(!plain.contains("App Store"))
-        #expect(copy.deleteAccountMessage(warnsAboutSubscription: true)
+        #expect(copy.deleteAccountMessage(.renews)
             == plain + "\n\nYour RYFT Plus subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in the App Store first.")
+        #expect(copy.deleteAccountMessage(.unknown)
+            == plain + "\n\nDeleting your account doesn't cancel an App Store subscription.")
 
         let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
         rig.seed(rig.active)
         #expect(rig.store.warnsBeforeDeletion)
+        #expect(Presentation.deletionWarning(warnsBeforeDeletion: rig.store.warnsBeforeDeletion, isDemo: false) == .renews)
         rig.seed(Self.plus(willRenew: false))
         #expect(!rig.store.warnsBeforeDeletion)
+        #expect(Presentation.deletionWarning(warnsBeforeDeletion: rig.store.warnsBeforeDeletion, isDemo: false) == .none)
+    }
+
+    @Test func demoDataKeepsTheDeletionWarning() throws {
+        // Demo data over a signed-in account whose Plus renews: the store can't see it there and doesn't warn…
+        let rig = try PlusRig(kit: MockStoreKitClient(), demo: true)
+        rig.seed(rig.active)
+        #expect(!rig.store.warnsBeforeDeletion)
+        // …so the alert says the general sentence and offers Manage subscription, without claiming a subscription.
+        let warning = Presentation.deletionWarning(warnsBeforeDeletion: rig.store.warnsBeforeDeletion, isDemo: true)
+        #expect(warning == .unknown)
+        let message = PlusCopy(locale: Locale(identifier: "en_US")).deleteAccountMessage(warning)
+        #expect(message.hasSuffix("Deleting your account doesn't cancel an App Store subscription."))
+        #expect(!message.contains("keeps renewing"))
+        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: rig.store.state, isDemo: true))
     }
 }
