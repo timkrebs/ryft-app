@@ -1,6 +1,7 @@
 // The quiet entry from a score on Today to its section of "What shapes your scores?" (RFT-194): an ⓘ after the orbit's
 // label row and after each tile's title. The glyph takes only its own width in the layout; the 44 × 44 tap target is an
-// overlay centred on it, so no row grows and no title moves.
+// overlay centred on it, so the orbit's label row keeps its height. In a 2-up tile the glyph takes the room the series
+// had beside the title, so the series sits under the title (the arrangement larger text already had).
 import SwiftUI
 
 /// The tap target: 44 × 44, centred on the glyph it covers. Its own VoiceOver element, "About Recovery".

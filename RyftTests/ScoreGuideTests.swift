@@ -44,6 +44,23 @@ struct ScoreGuideTests {
         #expect(recovery.values[3].detail == nil)
     }
 
+    /// The guide says no more than the tiles: a Recovery the tile withholds is absent, an estimate carries its caption,
+    /// and an earlier day is named instead of "Today".
+    @Test func valuesFollowWhatTheTilesShow() throws {
+        let withheld = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: nil))
+        let recovery = try #require(withheld.sections.first { $0.id == .recovery })
+        #expect(recovery.values.first?.title == "Heart rate variability", "no Recovery row where the tile shows –")
+
+        let estimated = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: 61, recoveryDetail: "Estimated"))
+        let estimate = try #require(estimated.sections.first { $0.id == .recovery }?.values.first)
+        #expect(estimate.text == "61%" && estimate.detail == "Estimated")
+
+        let earlier = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: 82, day: "Yesterday"))
+        #expect(earlier.sections.compactMap { $0.values.first { $0.title == "Today" } }.isEmpty)
+        #expect(earlier.sections.first { $0.id == .readiness }?.values.first?.title == "Yesterday")
+        #expect(earlier.sections.first { $0.id == .strain }?.values.first?.title == "Yesterday")
+    }
+
     @Test func strainShowsItsCaption() throws {
         let strain = try #require(board.sections.first { $0.id == .strain })
         #expect(strain.values.map(\.text) == ["\(Fmt.strain(12.4)) of 21 · moderate"])
@@ -52,17 +69,17 @@ struct ScoreGuideTests {
     @Test func missingHRVNamesOnlyHRVWhenRestingHeartRateArrived() throws {
         let score = missingScore(.noHrv, rhrDays: 24)
         let notes = try recoveryNotes(score)
-        #expect(notes == ["No HRV has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived."])
+        #expect(notes == ["No HRV has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived."])
     }
 
     @Test func missingHRVNamesBothSignalsWhenRestingHeartRateCountIsZero() throws {
         let notes = try recoveryNotes(missingScore(.noHrv, rhrDays: 0))
-        #expect(notes == ["No HRV or resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived."])
+        #expect(notes == ["No HRV or resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived."])
     }
 
     @Test func missingRestingHeartRateNamesOnlyRestingHeartRate() throws {
         let notes = try recoveryNotes(missingScore(.noRhr, rhrDays: 0))
-        #expect(notes == ["No resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived."])
+        #expect(notes == ["No resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived."])
     }
 
     @Test func sourceSentenceRequiresAKnownSource() throws {

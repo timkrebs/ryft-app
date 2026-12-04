@@ -16,10 +16,11 @@ struct RecoveryScoreGuide: View {
                     }
                     ForEach(content.sections, id: \.id) { section in
                         GroupedCard(Text(verbatim: section.id.title)) {
+                            // What it measures leads; the scale, what moves it and the notes are read after it.
                             prose(Text(verbatim: section.measures))
-                            prose(Text(verbatim: section.scale))
-                            prose(Text(verbatim: section.inputs))
-                            ForEach(section.notes, id: \.self) { prose(Text(verbatim: $0)) }
+                            prose(Text(verbatim: section.scale), secondary: true)
+                            prose(Text(verbatim: section.inputs), secondary: true)
+                            ForEach(section.notes, id: \.self) { prose(Text(verbatim: $0), secondary: true) }
                             ForEach(section.values, id: \.title) { value in
                                 GroupedRow.value(Text(verbatim: value.title), value: Text(verbatim: value.text),
                                                  detail: value.detail.map { Text(verbatim: $0) })
@@ -32,9 +33,11 @@ struct RecoveryScoreGuide: View {
                 }
             }
             .task {
-                guard let opening, !didScroll else { return }
-                // Give the scaffold's scroll view a layout pass before targeting a card.
-                await Task.yield()
+                // Readiness stays at the top: "Readiness and Recovery" is read first, its section right under it.
+                guard let opening, opening != .readiness, !didScroll else { return }
+                // Give the scaffold's scroll view a layout pass before targeting a card (a yield alone can still
+                // land before the pushed page's first layout).
+                try? await Task.sleep(for: .milliseconds(80))
                 guard !Task.isCancelled, !didScroll else { return }
                 didScroll = true
                 withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) {
@@ -44,9 +47,9 @@ struct RecoveryScoreGuide: View {
         }
     }
 
-    private func prose(_ text: Text) -> some View {
+    private func prose(_ text: Text, secondary: Bool = false) -> some View {
         text.font(.ryft(.body))
-            .foregroundStyle(Theme.textPrimary)
+            .foregroundStyle(secondary ? Theme.textSecondary : Theme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, GroupedListSpec.rowInset)

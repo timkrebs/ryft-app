@@ -41,24 +41,38 @@ struct ScoreGuideContent {
     ]
     let sections: [Section]
 
-    init(score: DailyScore?, blocker: CalibrationBlocker? = nil) {
+    /// What Today's tiles show for Recovery and which day, so the guide never says more than the tile does: no Recovery
+    /// beside the baselines counter, the check-in estimate with its caption, an earlier day by its name.
+    struct Shown: Equatable {
+        /// The tile's Recovery (`TodayContent.recovery`): nil where the tile shows "–".
+        var recovery: Int?
+        /// "Estimated" for a check-in estimate; nil otherwise.
+        var recoveryDetail: String?
+        /// "Yesterday" while the tiles show an earlier day; nil for today.
+        var day: String?
+    }
+
+    /// `shown` nil: the row's own values, as today's (tests, previews).
+    init(score: DailyScore?, blocker: CalibrationBlocker? = nil, shown: Shown? = nil) {
         let sleepPerformance = score?.sleepPerformance.map {
             Value(title: String(localized: "Sleep performance"), text: Self.percent($0))
         }
+        let dayTitle = shown?.day ?? String(localized: "Today")
+        let recovery = shown.map(\.recovery) ?? score?.recovery
         let higherIsBetter = String(localized: "1 to 100. Higher is better.")
         sections = [
             Section(id: .readiness,
                     measures: String(localized: "Your overall score for the day."),
                     scale: higherIsBetter,
                     inputs: String(localized: "Readiness combines Recovery and sleep performance. High strain yesterday can lower it when today's Recovery is low."),
-                    values: score?.readiness.map { [Value(title: String(localized: "Today"), text: $0.formatted())] } ?? []),
+                    values: score?.readiness.map { [Value(title: dayTitle, text: $0.formatted())] } ?? []),
             Section(id: .recovery,
                     measures: String(localized: "How your body is doing overnight against your own usual levels."),
                     scale: higherIsBetter,
                     inputs: String(localized: "HRV above your usual level and a resting heart rate below your usual level tend to raise it."),
                     notes: Self.recoveryNotes(score?.missingSignals ?? [], blocker: blocker),
                     values: [
-                        score?.recovery.map { Value(title: String(localized: "Today"), text: Self.percent($0)) },
+                        recovery.map { Value(title: dayTitle, text: Self.percent($0), detail: shown?.recoveryDetail) },
                         Self.measurement(String(localized: "Heart rate variability"), score?.hrvMs, baseline: score?.hrvBaselineMs, unit: "ms"),
                         Self.measurement(String(localized: "Resting heart rate"), score?.rhr, baseline: score?.rhrBaseline, unit: "bpm"),
                         Self.measurement(String(localized: "Breathing rate"), score?.respRate, unit: "/min"),
@@ -78,7 +92,7 @@ struct ScoreGuideContent {
                     scale: String(localized: "0 to 21. Higher means more load; 18 and up is all out. A full ring means all out, not a goal."),
                     inputs: String(localized: "Time at higher heart rates, longer sessions and logged strength work add to it through the day."),
                     values: score?.strain.map {
-                        [Value(title: String(localized: "Today"), text: "\(Fmt.strain($0)) \(TodayStrainBand($0).caption)")]
+                        [Value(title: dayTitle, text: "\(Fmt.strain($0)) \(TodayStrainBand($0).caption)")]
                     } ?? []),
         ]
     }
@@ -100,11 +114,11 @@ struct ScoreGuideContent {
         let missing: String
         switch signals {
         case [.hrv]:
-            missing = String(localized: "No HRV has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived.")
+            missing = String(localized: "No HRV has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived.")
         case [.hrv, .restingHR]:
-            missing = String(localized: "No HRV or resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived.")
+            missing = String(localized: "No HRV or resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived.")
         case [.restingHR]:
-            missing = String(localized: "No resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived.")
+            missing = String(localized: "No resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived.")
         default:
             return []
         }

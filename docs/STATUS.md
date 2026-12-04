@@ -1,5 +1,19 @@
 # Status — 2026-12-04
 
+## 2026-12-04 · RFT-194: what each score means, one tap from the score
+
+- Done: an ⓘ after the orbit's label row and after each tile's title (Recovery, Sleep, Strain) pushes "What shapes your
+  scores?" at that score (Readiness stays at the top, under "Readiness and Recovery"). The guide: one sentence each for
+  Readiness and Recovery, then per score what it measures, the scale, what moves it and the values the tiles show (a
+  withheld or estimated Recovery and an earlier day as the tiles show them). `no_hrv` / `no_rhr`: the missing signal,
+  and the app's name only when the catalog says it doesn't share it. Strain from 18 says "all out" in the orbit's and
+  the widget's VoiceOver (one threshold in `Shared/`). Public beta What to Test in en + de (`TESTFLIGHT_NOTES.md`).
+- Visible: the ⓘ takes the room the series had beside a 2-up title, so the sparkline and the dots sit under the title
+  from the default size; the first-week "calibrating" pair grows from 124 to about 136 pt.
+- Open: the readiness sentence comes from the guide's audited footer and the audit's formula test; `SCORING.md` was not
+  readable from this session. The suggested-range line waits for RFT-193. Scroll-to-section is checked in the shots
+  suite only, not on a pushed page in the simulator. Simulator only, nothing on a device.
+
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 
 - Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,

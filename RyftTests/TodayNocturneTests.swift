@@ -123,8 +123,8 @@ struct TodayNocturneTests {
             let recovery = try #require(nodes.first { $0.identifier == "today.tile.recovery" })
             let sleep = try #require(nodes.first { $0.identifier == "today.tile.sleep" })
             let strain = try #require(nodes.first { $0.identifier == "today.tile.strain" })
-            #expect(recovery.frame.width == 169 && recovery.frame.height >= 124, "recovery \(recovery.frame)")
-            #expect(sleep.frame.size == recovery.frame.size, "sleep \(sleep.frame)")
+            #expect(recovery.frame.size == CGSize(width: 169, height: 124), "recovery \(recovery.frame)")
+            #expect(sleep.frame.size == CGSize(width: 169, height: 124), "sleep \(sleep.frame)")
             #expect(recovery.frame.minX == 20 && sleep.frame.minX == 20 + 169 + 12 && recovery.frame.minY == sleep.frame.minY)
             #expect(strain.frame.size == CGSize(width: 350, height: 96), "strain \(strain.frame)")
             #expect(strain.frame.minY == recovery.frame.maxY + 12)
@@ -156,10 +156,10 @@ struct TodayNocturneTests {
             try await w.settle()
             let sleep = try #require(w.nodes().first { $0.identifier == "today.tile.sleep" })
             let recovery = try #require(w.nodes().first { $0.identifier == "today.tile.recovery" })
-            // RFT-194: with the ⓘ the series sits under the label, so a caption above the value can make the pair
-            // taller than the board's 124 (a minimum, never a maximum); the two stay alike.
-            #expect(sleep.frame.height >= 124 && sleep.frame.height == recovery.frame.height,
-                    "the pair keeps at least the board's height, alike: \(sleep.frame) \(recovery.frame)")
+            // RFT-194: with the ⓘ the series sits under the label, so a caption above the value makes the pair taller
+            // than the board's 124 (a minimum, never a maximum): by no more than one caption line, and the two alike.
+            #expect((124...144).contains(sleep.frame.height) && sleep.frame.height == recovery.frame.height,
+                    "the pair grows by one caption line at most, alike: \(sleep.frame) \(recovery.frame)")
         }
         let frames = TwoUpFrames()
         let tile = TwoUpCase(name: "calibrating", title: "Sleep", value: "7:11", unit: "h", caption: "calibrating")

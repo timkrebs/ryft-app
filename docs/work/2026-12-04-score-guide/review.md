@@ -1,0 +1,37 @@
+# RFT-194 · review
+
+Reviewed commit 8466d0f9; fixes in the second commit.
+
+## code-reviewer
+- **Blocking, fixed:** `NocturneTodaySleepA11yTests` didn't know the ⓘ elements. The order table now has
+  `today.guide.*` after the gauge and after each tile; the one-element check leaves them out.
+- **Fixed:** the guide showed the raw row while the tile showed a withheld Recovery, an estimate or an earlier day.
+  `ScoreGuideContent.Shown` now carries the tile's Recovery, the "Estimated" caption and the day's name.
+- **Fixed:** relaxed heights. The scored pair is exactly 124 again. The calibrating pair is 124–144 and alike.
+- **Fixed:** the orbit's ⓘ opens at the top, so "Readiness and Recovery" is read first. The scroll waits 80 ms, not one yield.
+- **Fixed (nits):** `.PHONY` typo, the catalog comment for `"%@, all out"`, the file header.
+- **Kept:** "1 to 100", as the brief says it.
+
+## ui-validator (from the shots, read-only)
+- **Fixed:** every row in a card had the same weight. What a score measures stays primary; the scale, what moves it and
+  the notes are secondary.
+- **Fixed:** the German "Sie verbindet" could read as formal address. The English no-HRV sentence now reads "When
+  Recovery is shown, it uses the other inputs that arrived."
+- **Kept:** the Readiness/Recovery overlap between the side-by-side card and the sections (the brief asks for both).
+  Kept the German hyphenation at AX3.
+- **Older than this change:** the strain value at AX3 is smaller than its caption.
+
+## Decisions (ios-lead)
+- Codex turned the strain needle blue from 18. Reverted: Volt is the ruler needle's position mark at every value, not
+  a success colour (`check-accent-use.py`: "Volt only in its marks").
+- The tile ⓘ goes inline after the title, with the series under it. The alternatives didn't work: a corner glyph sits
+  in 14 pt padding under a 24 pt radius, where the sparkline is. Sizing the title for a 44 pt slot reshuffled the tiles
+  and let the title shrink. The hit target is an overlay, so no row grows for it.
+
+## Local test runs (iPhone 18 Pro simulator, iOS 27.2)
+These pass: ScoreGuideTests, TodayNocturneTests, OrbitGaugeBandTests, and the rest of NocturneTodaySleepA11yTests and
+TodayTwoUpTileTests.
+
+Three tests fail locally, and fail the same way on an unmodified origin/main build here, because this checkout has no
+Satoshi fonts (`make fonts` was refused): the AX3 tile width (350.67), "no caption below 80 %" and "pair captions alike".
+CI fetches the fonts.

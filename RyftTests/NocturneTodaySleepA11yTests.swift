@@ -74,18 +74,22 @@ struct NocturneTodaySleepA11yTests {
                 { $0.label.hasPrefix("Good ") },
                 { $0.identifier == "today.syncLine.line" },
                 { $0.identifier == "today.readinessGauge" },
+                { $0.identifier == "today.guide.readiness" },
                 { $0.identifier == "today.ruler" },
                 { $0.identifier == "today.watchHint.action" },
                 { $0.identifier == "today.tile.recovery" },
+                { $0.identifier == "today.guide.recovery" },
                 { $0.identifier == "today.tile.sleep" },
+                { $0.identifier == "today.guide.sleep" },
                 { $0.identifier == "today.tile.strain" },
+                { $0.identifier == "today.guide.strain" },
                 { $0.identifier == "myday.title" },
             ])
             #expect(isAscending(order), "\(order) in \(nodes.map { $0.identifier ?? $0.label })")
-            // Nothing else is read between the header and the ruler, nor between the tiles: the label row is hidden, the
-            // gauge and the tiles are one element each.
-            #expect(order[6] - order[0] == 6, "lock-up … ruler: \(order)")
-            #expect(order[10] - order[8] == 2, "the three tiles follow each other: \(order)")
+            // Nothing else is read between the header and the ruler, nor between the tiles: the label row's words are
+            // hidden, the gauge and the tiles are one element each, each followed by its guide button (RFT-194).
+            #expect(order[7] - order[0] == 7, "lock-up … ruler: \(order)")
+            #expect(order[14] - order[9] == 5, "the three tiles, each with its guide button, follow each other: \(order)")
         }
     }
 
@@ -214,7 +218,8 @@ struct NocturneTodaySleepA11yTests {
         try await today { w in
             for id in ["today.readinessGauge", "today.ruler", "today.tile.recovery", "today.tile.sleep", "today.tile.strain"] {
                 #expect(w.nodes().filter { $0.identifier == id }.count == 1, "\(id) once")
-                let inside = elements(in: try node(w, id).frame, of: w)
+                // A tile's guide button (RFT-194) sits on its title, a sibling element, not part of the tile.
+                let inside = elements(in: try node(w, id).frame, of: w).filter { !$0.hasPrefix("today.guide.") }
                 #expect(inside == [id], "\(id) holds \(inside)")
             }
         }
@@ -286,7 +291,8 @@ struct NocturneTodaySleepA11yTests {
             let (recovery, sleep, strain) = try (node(w, "today.tile.recovery").frame, node(w, "today.tile.sleep").frame,
                                                  node(w, "today.tile.strain").frame)
             #expect(abs(recovery.minX - sleep.minX) < 0.5 && sleep.minY > recovery.maxY, "one column: \(recovery) \(sleep)")
-            #expect(abs(recovery.width - 350) < 0.5 && abs(sleep.width - 350) < 0.5 && abs(strain.width - 350) < 0.5)
+            #expect(abs(recovery.width - 350) < 0.5 && abs(sleep.width - 350) < 0.5 && abs(strain.width - 350) < 0.5,
+                    "350 wide: \(recovery) \(sleep) \(strain)")
             #expect(strain.minY > sleep.maxY)
         }
     }

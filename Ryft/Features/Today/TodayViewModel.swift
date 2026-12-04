@@ -390,7 +390,11 @@ struct TodayContent {
         } else {
             blocker = nil
         }
-        return ScoreGuideContent(score: tiles.source, blocker: blocker)
+        // The tiles' day and their Recovery: the guide says no more than the tile (withheld, estimated, earlier day).
+        let shown = ScoreGuideContent.Shown(recovery: recovery,
+                                            recoveryDetail: recoveryConfidence == nil ? nil : RecoveryRing.estimatedCaption,
+                                            day: tilesDimmed ? tileCaption : nil)
+        return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
     }
 
     /// Says what the gauge shows, about the same day (ui.md §1.5). Empty when today couldn't load and nothing is cached:

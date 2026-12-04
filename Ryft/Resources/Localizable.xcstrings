@@ -687,7 +687,7 @@
       }
     },
     "%@, all out" : {
-      "comment" : "Orbit VoiceOver when strain is 18 or higher. Appends the band to the full spoken strain description.",
+      "comment" : "Orbit VoiceOver when strain is 18 or higher. Appends the band to the complete strain description, which may include the recommended range.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12786,7 +12786,7 @@
         }
       }
     },
-    "No HRV has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+    "No HRV has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived." : {
       "comment" : "Score guide: The day is missing HRV.",
       "localizations" : {
         "de" : {
@@ -12797,7 +12797,7 @@
         }
       }
     },
-    "No HRV or resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+    "No HRV or resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived." : {
       "comment" : "Score guide: The day is missing both HRV and resting heart rate.",
       "localizations" : {
         "de" : {
@@ -12894,7 +12894,7 @@
         }
       }
     },
-    "No resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+    "No resting heart rate has reached RYFT from your nights. When Recovery is shown, it uses the other inputs that arrived." : {
       "comment" : "Score guide: The day is missing resting heart rate.",
       "localizations" : {
         "de" : {
@@ -14266,7 +14266,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform ist dein Gesamtwert für heute: Sie verbindet die Erholung mit der Schlafleistung der letzten Nacht."
+            "value" : "Die Tagesform ist dein Gesamtwert für heute und verbindet die Erholung mit der Schlafleistung der letzten Nacht."
           }
         }
       }
