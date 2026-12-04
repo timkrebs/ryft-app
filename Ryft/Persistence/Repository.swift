@@ -66,6 +66,9 @@ final class Repository {
     /// of them began before it (`store(user:asOf:)`). A count, not a time: two changes in one tick of the clock still
     /// differ.
     @ObservationIgnored private var userChanges = 0
+    /// The `GET /v1/me` answers stored so far (`store(fetchedUser:askedAt:)`), never reset: a `UserChange` taken before
+    /// the last of them can't tell whether its own answer or that GET's user is newer (`store(plus:asOf:)`).
+    @ObservationIgnored private var fetchedUsers = 0
     /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
     /// asked for after any answer without it (`bodyFieldsLostAt`). The cached user's `servesBodyFields` is for display only.
     @ObservationIgnored private var bodyFieldsHeard: StoreID?
@@ -791,18 +794,21 @@ final class Repository {
     }
 
     /// Where this phone's own change of the user began, before its request's first await: whose it was, what the
-    /// store held then, and how many changes of the user were stored before it (`userChange()`, `store(user:asOf:)`).
+    /// store held then, how many changes of the user were stored before it (`userChange()`, `store(user:asOf:)`), and how
+    /// many fetched users (`store(plus:asOf:)`).
     struct UserChange: Sendable {
         fileprivate let binding: AccountBinding
         fileprivate let store: StoreID
         fileprivate let epoch: Int
         fileprivate let began: Int
+        fileprivate let fetched: Int
     }
 
     /// Taken before a request that changes the user (`PATCH /v1/me`, the withdrawal): its answer is stored `asOf` it.
     func userChange() -> UserChange {
         let s = store
-        return UserChange(binding: AccountBinding(env), store: s.epoch.store, epoch: s.epoch.current, began: userChanges)
+        return UserChange(binding: AccountBinding(env), store: s.epoch.store, epoch: s.epoch.current, began: userChanges,
+                          fetched: fetchedUsers)
     }
 
     /// The change is stored: a `GET /v1/me` asked for before now (`lastUserChange`) and a change begun before it
@@ -851,9 +857,15 @@ final class Repository {
     /// Stores the server's entitlement on the current user, preserving other fields changed during the POST.
     /// A running GET's store is dropped even when both have the same timestamp, and the user is asked again after it: the
     /// platform's answer then carries this Plus with whatever else changed (body fields, consent). With no user cached,
-    /// nothing is written and that GET lands as it is.
+    /// nothing is written and that GET lands as it is. A GET that was stored while the POST was out may have read the
+    /// user before or after the platform took the transaction: neither is known to be newer, so nothing is written and the
+    /// user is asked again (ADR 0027).
     func store(plus: Plus, asOf change: UserChange) -> WriteTicket {
         guard isCurrent(change) else { return .dropped }
+        guard change.fetched == fetchedUsers else {
+            Task { [weak self] in try? await self?.refreshUser(mode: .latest) }
+            return .dropped
+        }
         guard var user = user(), change.binding.account == "apikey" || user.id.uuidString == change.binding.account
         else { return .dropped }
         noteUserChange()
@@ -909,6 +921,7 @@ final class Repository {
         if let changed = lastUserChange, askedAt < changed { return .dropped }
         if user.servesBodyFields, bodyFieldsLostAt.map({ askedAt >= $0 }) ?? true { bodyFieldsHeard = store.epoch.store }
         let ticket = store(user: user)
+        fetchedUsers += 1
         env.consent.heard(user, askedAt: askedAt, settles: settles)
         return ticket
     }

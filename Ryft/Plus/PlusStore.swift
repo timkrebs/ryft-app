@@ -9,6 +9,16 @@ final class PlusStore {
         case unknown, known(UUID), unavailable
     }
 
+    /// One delivery: for whom (the account session) and what (the transaction and its revocation). A revocation carrying
+    /// an ID already posted is a new delivery. Not the JWS itself: StoreKit signs it again on every read (a new
+    /// `signedDate`), so the same transaction read twice would look new and be posted again (measured with
+    /// `PlusStoreKitSessionTests`: renewal, expiry and the offline sweep each posted twice).
+    private struct DeliveryKey: Hashable, Sendable {
+        let binding: AccountBinding
+        let id: UInt64
+        let revocationDate: Date?
+    }
+
     private let env: AppEnvironment
     private let repository: Repository
     private var scope: AccountBinding
@@ -22,17 +32,23 @@ final class PlusStore {
     @ObservationIgnored private var configWatch: ObservationWatch?
     @ObservationIgnored private var watchedConfig: PlusConfig?
     @ObservationIgnored private var watchedBinding: AccountBinding?
+    @ObservationIgnored private var watchedStoreKit = false
     @ObservationIgnored private var inBackground = false
     @ObservationIgnored private var operationInFlight = false
-    @ObservationIgnored private var restored = false
-    /// Transactions whose POST left this launch (an attempt passed its last check). One whose every answer was silent
-    /// (a gate, App Attest, a cancellation) is taken out again, so a later sweep sends it.
-    @ObservationIgnored private var sent: Set<UInt64> = []
-    /// The last failure per transaction this launch. StoreKit answers a second purchase of an owned subscription with
-    /// the same transaction, which isn't sent again: the purchase shows this instead.
-    @ObservationIgnored private var failures: [UInt64: PlusFailure] = [:]
-    @ObservationIgnored private var deliveries: [UInt64: Task<Void, Never>] = [:]
-    @ObservationIgnored private var lastDelivery: UInt64?
+    /// `AppStore.sync()` ran for this account session (it asks for the Apple ID's password): once is enough.
+    @ObservationIgnored private var synced = false
+    // The ledger, per account session (`DeliveryKey.binding`).
+    /// Deliveries whose POST left (an attempt passed its last check). The listener, the sweep and a purchase send one
+    /// only once; an explicit Restore sends it again. One whose every answer was silent (a gate, App Attest, a
+    /// cancellation) is taken out again, so a later sweep sends it.
+    @ObservationIgnored private var attempted: Set<DeliveryKey> = []
+    /// Deliveries the platform confirmed (`200`) and StoreKit finished: nothing sends them again, Restore included.
+    @ObservationIgnored private var confirmed: Set<DeliveryKey> = []
+    /// The last failure per delivery. StoreKit answers a second purchase of an owned subscription with the same
+    /// transaction, which isn't sent again: the purchase shows this instead.
+    @ObservationIgnored private var failures: [DeliveryKey: PlusFailure] = [:]
+    @ObservationIgnored private var deliveries: [DeliveryKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var lastDelivery: DeliveryKey?
 
     /// Where Plus analytics go: `env.analytics`. Tests record them here, since no privacy version names `plus` yet and
     /// the gate drops every one.
@@ -56,10 +72,21 @@ final class PlusStore {
         return PlusState.derive(plus: user?.plus, userKnown: user != nil, activity: activity, now: env.clock.now())
     }
 
+    /// A missing route (`404` from the token or the POST) hides the offer until the flags, Plus's config or the account
+    /// change (`flagsOrAccountChanged`).
     var offersPurchase: Bool {
-        eligible && flagsAreCurrent && env.flags.isOn(.plusEnabled) && env.flags.newest(.plusEnabled)
-            && env.flags.plusConfig?.productIds.isEmpty == false
+        usesStoreKit && env.flags.plusConfig?.productIds.isEmpty == false
             && (!scope.isCurrent(in: env) || token != .unavailable)
+    }
+
+    /// `plus.enabled` is on, shown and newest, for this account. Otherwise nothing touches StoreKit, asks for the token
+    /// or POSTs a transaction: the cached server `plus` alone drives `state` and `access`.
+    private var usesStoreKit: Bool {
+        eligible && flagsAreCurrent && flagAllowsStoreKit
+    }
+
+    private var flagAllowsStoreKit: Bool {
+        env.flags.isOn(.plusEnabled) && env.flags.newest(.plusEnabled)
     }
 
     var warnsBeforeDeletion: Bool {
@@ -92,9 +119,27 @@ final class PlusStore {
         flagsAreCurrent ? env.flags.newestPlus : nil
     }
 
+    /// Watches the flags, Plus's config and the account. The listener and the first sweep wait for `plus.enabled`.
     func start(launchedInBackground: Bool = false) {
-        guard listener == nil else { return }
+        guard configWatch == nil else { return }
         inBackground = launchedInBackground
+        watchedConfig = transactionConfig
+        watchedBinding = AccountBinding(env)
+        watchedStoreKit = usesStoreKit
+        configWatch = ObservationWatch(read: { [weak self] in
+            guard let self else { return }
+            _ = self.transactionConfig
+            _ = self.env.flags.plusConfig
+            _ = self.usesStoreKit
+            _ = AccountBinding(self.env)
+        }, changed: { [weak self] in self?.flagsOrAccountChanged() })
+        guard usesStoreKit else { return }
+        listen()
+        Task { [weak self] in await self?.sweepUnfinished() }
+    }
+
+    private func listen() {
+        guard listener == nil else { return }
         let updates = env.storeKit.updates()
         listener = Task { [weak self] in
             for await transaction in updates {
@@ -102,32 +147,31 @@ final class PlusStore {
                 await self.deliver(transaction, binding: self.currentBinding(), userInitiated: self.userWaits)
             }
         }
-        watchedConfig = transactionConfig
-        watchedBinding = AccountBinding(env)
-        configWatch = ObservationWatch(read: { [weak self] in
-            guard let self else { return }
-            _ = self.transactionConfig
-            _ = AccountBinding(self.env)
-        }, changed: { [weak self] in
-            guard let self else { return }
-            let previous = self.watchedConfig
-            let config = self.transactionConfig
-            let binding = self.currentBinding()
-            let changedAccount = self.watchedBinding != binding
-            self.watchedConfig = config
-            self.watchedBinding = binding
-            if (changedAccount || previous?.productIds != config?.productIds
-                || previous?.subscriptionGroupId != config?.subscriptionGroupId),
-               config?.productIds.isEmpty == false || config?.subscriptionGroupId != nil {
-                Task { [weak self] in await self?.sweepUnfinished() }
-            }
-        })
-        Task { [weak self] in await self?.sweepUnfinished() }
+    }
+
+    /// The flags, Plus's config or the account changed: a missing route may be there now, so the offer shows again. Once
+    /// `plus.enabled` turns on, the listener starts and one sweep sends what waited; a new account or product set sweeps.
+    private func flagsOrAccountChanged() {
+        let binding = currentBinding()
+        if token == .unavailable { token = .unknown }
+        let previous = watchedConfig, wasOn = watchedStoreKit
+        let config = transactionConfig, isOn = usesStoreKit
+        let changedAccount = watchedBinding != binding
+        watchedConfig = config
+        watchedBinding = binding
+        watchedStoreKit = isOn
+        guard isOn else { return }
+        listen()
+        if !wasOn || changedAccount || previous?.productIds != config?.productIds
+            || previous?.subscriptionGroupId != config?.subscriptionGroupId,
+            config?.productIds.isEmpty == false || config?.subscriptionGroupId != nil {
+            Task { [weak self] in await self?.sweepUnfinished() }
+        }
     }
 
     func sweepUnfinished() async {
         let binding = currentBinding()
-        guard eligible, transactionConfig != nil else { return }
+        guard usesStoreKit, transactionConfig != nil else { return }
         for transaction in await env.storeKit.unfinished() {
             guard isCurrent(binding) else { return }
             await deliver(transaction, binding: binding, userInitiated: userWaits)
@@ -226,11 +270,12 @@ final class PlusStore {
         return true
     }
 
-    /// Restore purchases: syncs with the App Store once per launch, delivers what the Apple Account owns, reads Plus back.
+    /// Every tap sends this account each matching entitlement the platform hasn't confirmed for it (a purchase it
+    /// couldn't find before, one another account held), then reads the user. `AppStore.sync()` runs once per account.
     @discardableResult
     func restore() async -> PlusRestoreOutcome {
         let binding = currentBinding()
-        guard eligible, !operationInFlight else { return .cancelled }
+        guard usesStoreKit, !operationInFlight else { return .cancelled }
         operationInFlight = true
         tracks(.restoreStarted)
         defer {
@@ -241,8 +286,7 @@ final class PlusStore {
         }
         // A restore answers an earlier failure (as a purchase does); a failure it finds is shown again below.
         if case .failed = currentActivity { currentActivity = .idle }
-        let entitlements: [PlusTransaction]
-        if !restored {
+        if !synced {
             do {
                 try await env.storeKit.sync()
             } catch {
@@ -255,23 +299,23 @@ final class PlusStore {
                 return .failed(.storeUnavailable)
             }
             guard isCurrent(binding) else { return .cancelled }
-            entitlements = await env.storeKit.currentEntitlements()
-            for transaction in entitlements {
-                guard isCurrent(binding) else { return .cancelled }
-                await deliver(transaction, binding: binding, userInitiated: true, readBackIfNeeded: false)
-            }
-            guard isCurrent(binding) else { return .cancelled }
-            restored = true
-        } else {
-            entitlements = await env.storeKit.currentEntitlements()
+            synced = true
         }
+        guard isCurrent(binding), usesStoreKit else { return .cancelled }
+        let entitlements = await env.storeKit.currentEntitlements()
+        for transaction in entitlements {
+            guard isCurrent(binding) else { return .cancelled }
+            await deliver(transaction, binding: binding, userInitiated: true, readBackIfNeeded: false, restoring: true)
+        }
+        guard isCurrent(binding) else { return .cancelled }
         env.reads.supersede(ReadKey(.me))
         try? await repository.refreshUser(mode: .latest, userInitiated: true)
         guard isCurrent(binding) else { return .cancelled }
         if case .active = state { return .found }
-        // What the App Store holds failed this launch (now, or on an earlier Restore): that failure, shown again.
-        if let failed = entitlements.first(where: { failures[$0.id] != nil }), let failure = failures[failed.id] {
-            showOutcome(of: failed.id)
+        // What the App Store holds failed for this account (now, or on an earlier Restore): that failure, shown again.
+        let keys = entitlements.map { DeliveryKey(binding: binding, id: $0.id, revocationDate: $0.revocationDate) }
+        if let failed = keys.first(where: { failures[$0] != nil }), let failure = failures[failed] {
+            showOutcome(of: failed)
             return .failed(failure)
         }
         return .nothingFound
@@ -292,8 +336,12 @@ final class PlusStore {
         currentActivity = .idle
         cancelled = false
         operationInFlight = false
-        restored = false
+        synced = false
         lastDelivery = nil
+        // The old session's ledger goes; its deliveries in flight still finish what the platform decided.
+        attempted = attempted.filter { $0.binding == scope }
+        confirmed = confirmed.filter { $0.binding == scope }
+        failures = failures.filter { $0.key.binding == scope }
     }
 
     private func currentBinding() -> AccountBinding {
@@ -331,18 +379,20 @@ final class PlusStore {
     }
 
     /// `userInitiated`: someone waits on it (a purchase, Restore, Ask to Buy's approval), so it shows `.activating`, its
-    /// failure and its analytics. Without, only the cache and StoreKit change.
+    /// failure and its analytics. Without, only the cache and StoreKit change. `restoring`: an explicit Restore, which
+    /// sends a delivery again unless it's in flight (joined) or the platform confirmed it for this account.
     private func deliver(_ transaction: PlusTransaction, binding: AccountBinding, userInitiated: Bool,
-                         readBackIfNeeded: Bool = true) async {
-        guard isCurrent(binding), transaction.verified, matches(transaction) else { return }
-        if let delivery = deliveries[transaction.id] {
+                         readBackIfNeeded: Bool = true, restoring: Bool = false) async {
+        guard isCurrent(binding), usesStoreKit, transaction.verified, matches(transaction) else { return }
+        let key = DeliveryKey(binding: binding, id: transaction.id, revocationDate: transaction.revocationDate)
+        if let delivery = deliveries[key] {
             if userInitiated { currentActivity = .activating }
             await delivery.value
-            if userInitiated, isCurrent(binding) { showOutcome(of: transaction.id) }
+            if userInitiated, isCurrent(binding) { showOutcome(of: key) }
             return
         }
-        guard !sent.contains(transaction.id) else {
-            if userInitiated { showOutcome(of: transaction.id) }
+        guard !confirmed.contains(key), restoring || !attempted.contains(key) else {
+            if userInitiated { showOutcome(of: key) }
             return
         }
 
@@ -350,22 +400,22 @@ final class PlusStore {
         let previous = lastDelivery.flatMap { deliveries[$0] }
         let task = Task { [self] in
             defer {
-                deliveries[transaction.id] = nil
-                if lastDelivery == transaction.id { lastDelivery = nil }
+                deliveries[key] = nil
+                if lastDelivery == key { lastDelivery = nil }
             }
             if let previous { await previous.value }
-            guard isCurrent(binding), matches(transaction) else { return }
-            await post(transaction, binding: binding, userInitiated: userInitiated, readBackIfNeeded: readBackIfNeeded)
+            guard isCurrent(binding), usesStoreKit, matches(transaction) else { return }
+            await post(transaction, key: key, userInitiated: userInitiated, readBackIfNeeded: readBackIfNeeded)
         }
-        deliveries[transaction.id] = task
-        lastDelivery = transaction.id
+        deliveries[key] = task
+        lastDelivery = key
         await task.value
     }
 
-    /// A delivery this launch already decided (sent once, or joined in flight): its last failure again, else nothing more
-    /// to wait for.
-    private func showOutcome(of id: UInt64) {
-        if let failure = failures[id] {
+    /// A delivery this account already decided (sent once, or joined in flight): its last failure again, else nothing
+    /// more to wait for.
+    private func showOutcome(of key: DeliveryKey) {
+        if let failure = failures[key] {
             currentActivity = .failed(failure)
         } else if currentActivity == .activating {
             currentActivity = .idle
@@ -378,8 +428,9 @@ final class PlusStore {
             || (config.subscriptionGroupId != nil && config.subscriptionGroupId == transaction.subscriptionGroupID)
     }
 
-    private func post(_ transaction: PlusTransaction, binding: AccountBinding, userInitiated: Bool,
+    private func post(_ transaction: PlusTransaction, key: DeliveryKey, userInitiated: Bool,
                       readBackIfNeeded: Bool) async {
+        let binding = key.binding
         let change = repository.userChange()
         let epoch = APIStatus.shared.epoch
         let body = PlusTransactionPost(signedTransaction: transaction.signedTransaction,
@@ -387,42 +438,55 @@ final class PlusStore {
         // A renewal of a Plus already active is no activation.
         let wasActive = cachedUser?.plus?.isFreshAndActive(at: env.clock.now()) == true
         if userInitiated { currentActivity = .activating }
-        let result = await submit(body, transactionID: transaction.id, binding: binding, epoch: epoch)
+        let result = await submit(body, key: key, epoch: epoch)
 
         // Account changes discard presentation and cache writes. The server still decides whether StoreKit can finish.
         let shows = { [self] in userInitiated && isCurrent(binding) && repository.isCurrent(change) }
         switch result {
         case .confirmed(let plus):
-            failures[transaction.id] = nil
+            failures[key] = nil
             let applies = isCurrent(binding) && repository.isCurrent(change) && APIStatus.shared.epoch == epoch
             let needsUser = applies && cachedUser == nil
+            // Dropped when a GET was stored while the POST was out (ADR 0027): the user is asked again. StoreKit still
+            // finishes, since the platform took the transaction.
             let ticket = applies ? repository.store(plus: plus, asOf: change) : nil
-            await env.storeKit.finish(transaction.id)
-            _ = await ticket?.committed()
+            if await finish(key) { confirmed.insert(key) }
+            let written = await ticket?.committed().dropped == false
             guard applies, isCurrent(binding), repository.isCurrent(change) else { return }
             if needsUser, readBackIfNeeded {
                 _ = try? await repository.readUserBack(since: env.clock.now())
             }
             guard shows() else { return }
             currentActivity = .idle
-            if plus.active, !wasActive { tracks(.activated) }
+            if plus.active, !wasActive, written || needsUser { tracks(.activated) }
         case .finish(let failure):
-            failures[transaction.id] = failure
-            await env.storeKit.finish(transaction.id)
+            failures[key] = failure
+            _ = await finish(key)
             if shows() { fail(failure) }
         case .keep(let failure):
-            failures[transaction.id] = failure
+            failures[key] = failure
             if shows() { fail(failure) }
         case .silent:
             // Nothing was decided (a gate, App Attest, a cancellation): a later sweep may send it again.
-            sent.remove(transaction.id)
-            failures[transaction.id] = nil
+            attempted.remove(key)
+            failures[key] = nil
             if shows() { currentActivity = .idle }
         }
     }
 
-    private func submit(_ body: PlusTransactionPost, transactionID: UInt64, binding: AccountBinding,
-                        epoch: Int) async -> PlusDelivery {
+    /// Finishes a transaction the platform decided, unless `plus.enabled` went off while the POST was out: StoreKit isn't
+    /// touched then, and the delivery is forgotten, so the sweep once it's on again sends it.
+    private func finish(_ key: DeliveryKey) async -> Bool {
+        guard flagAllowsStoreKit else {
+            attempted.remove(key)
+            return false
+        }
+        await env.storeKit.finish(key.id)
+        return true
+    }
+
+    private func submit(_ body: PlusTransactionPost, key: DeliveryKey, epoch: Int) async -> PlusDelivery {
+        let binding = key.binding
         let background = APIClient.runsInBackground || inBackground
         let policy: RetryPolicy = background ? .background : .foreground
         var attempt = 1
@@ -431,7 +495,7 @@ final class PlusStore {
                 try checkRequest(binding, epoch: epoch)
                 let plus = try await APIClient.$runsInBackground.withValue(background) {
                     try await APIClient.$singleAttempt.withValue(true) {
-                        try await withBoundRequest(binding, epoch: epoch, sending: transactionID) {
+                        try await withBoundRequest(binding, epoch: epoch, sending: key) {
                             try await env.liveAPI.postPlusTransaction(body)
                         }
                     }
@@ -456,12 +520,12 @@ final class PlusStore {
         }
     }
 
-    /// `sending`: the transaction a POST carries, taken into this launch's ledger once an attempt passes its last check.
-    private func withBoundRequest<Value>(_ binding: AccountBinding, epoch: Int, sending transactionID: UInt64? = nil,
+    /// `sending`: the delivery a POST carries, taken into this account's ledger once an attempt passes its last check.
+    private func withBoundRequest<Value>(_ binding: AccountBinding, epoch: Int, sending key: DeliveryKey? = nil,
                                          request: () async throws -> Value) async throws -> Value {
         try await env.auth.withBoundAccount(binding) {
             let check: @Sendable () async throws -> Void = { [self] in
-                try await attemptLeaves(binding, epoch: epoch, sending: transactionID)
+                try await attemptLeaves(binding, epoch: epoch, sending: key)
             }
             return try await APIClient.$plusAttemptCheck.withValue(check) {
                 try await request()
@@ -469,9 +533,9 @@ final class PlusStore {
         }
     }
 
-    private func attemptLeaves(_ binding: AccountBinding, epoch: Int, sending transactionID: UInt64?) throws {
+    private func attemptLeaves(_ binding: AccountBinding, epoch: Int, sending key: DeliveryKey?) throws {
         try checkRequest(binding, epoch: epoch)
-        if let transactionID { sent.insert(transactionID) }
+        if let key { attempted.insert(key) }
     }
 
     private func checkRequest(_ binding: AccountBinding, epoch: Int) throws {

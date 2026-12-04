@@ -306,7 +306,9 @@ extension FeatureFlagProvider {
     }
 }
 
-/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags.
+/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags. Observable as
+/// `FlagStore` is, so what watches the flags (`PlusStore`) sees a test change them.
+@Observable
 final class StaticFlags: FeatureFlagProvider {
     var overrides: [FeatureFlag: Bool] {
         didSet { onNewest?() }
@@ -318,7 +320,7 @@ final class StaticFlags: FeatureFlagProvider {
     var plus: PlusConfig? {
         didSet { onNewest?() }
     }
-    var onNewest: (@MainActor () -> Void)?
+    @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
     init(_ overrides: [FeatureFlag: Bool] = [:], analytics: AnalyticsConfig? = nil) {
         self.overrides = overrides

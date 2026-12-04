@@ -18,6 +18,8 @@ import Observation
 final class PlusIntroduction {
     let store: PlusStore
     private let env: AppEnvironment
+    /// What this build ships (`PlusIntroFeature.shippedInThisBuild`); tests and previews inject their own.
+    private let shipped: Set<PlusIntroFeature>
     /// Bumped by `markSeen()`: what reads `isSeen` is drawn again.
     private var revision = 0
     /// What the store said, per account and store epoch (a wipe advances it, so a wiped account reads again).
@@ -27,9 +29,10 @@ final class PlusIntroduction {
         let seenAt: Date
     }
 
-    init(env: AppEnvironment, store: PlusStore) {
+    init(env: AppEnvironment, store: PlusStore, shipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild) {
         self.env = env
         self.store = store
+        self.shipped = shipped
     }
 
     static func documentKey(_ account: String) -> String { "plus.intro_seen.\(account)" }
@@ -57,18 +60,20 @@ final class PlusIntroduction {
 
     /// The Plus side of the teaser row's rule (A2): `plus.enabled` and something to buy (`offersPurchase`, which also means
     /// signed in and not Demo data), no Plus (`.none`, not stale, nothing in flight), the coach's note is offered with Plus,
-    /// and the account hasn't seen the introduction. The card adds its own half: today's brief, complete, not calibrating,
-    /// not a guardrail, not paused, no error.
+    /// and the account hasn't seen the introduction, and the sheet may open (`canPresent`). The card adds its own half:
+    /// today's brief, complete, not calibrating, not a guardrail, not paused, no error.
     var showsNoteTeaser: Bool {
-        store.offersPurchase && store.state == .none && store.access(.coachNote) == .needsPlus && !isSeen
+        canPresent && store.state == .none && store.access(.coachNote) == .needsPlus && !isSeen
     }
 
-    /// The sheet may open: `plus.enabled` with something to buy. With the flag off nothing opens.
-    var canPresent: Bool { store.offersPurchase }
+    /// The sheet may open: `plus.enabled` with something to buy, and at least one benefit "Included now" (in the config's
+    /// `features`, its flag on, and shipped in this build). Otherwise nothing opens: the offer never sells what the app
+    /// doesn't have (App Review 3.1.2(c)).
+    var canPresent: Bool { store.offersPurchase && !features.included.isEmpty }
 
-    /// "What Plus adds" and the Later sentence (A3), from the config's `features` and the flags.
+    /// "What Plus adds" and the Later sentence (A3), from the config's `features`, the flags and what this build ships.
     var features: PlusIntroFeatures {
-        PlusIntroFeatures.resolve(config: env.flags.plusConfig) { [store] in store.access($0) }
+        PlusIntroFeatures.resolve(config: env.flags.plusConfig, shipped: shipped) { [store] in store.access($0) }
     }
 
     /// The config's product IDs: the loading placeholders' count (A8).

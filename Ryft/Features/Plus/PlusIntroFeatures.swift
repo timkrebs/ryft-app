@@ -14,15 +14,12 @@ enum PlusIntroFeature: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// Whether this build has the feature's own screen. Proposals and Ask share `coach.enabled` with the note, and photo
-    /// meals `nutrition.enabled` with the diary, so their flag can't say "later" for them: until each has a flag of its own
-    /// (or the build ships it), the introduction names them only in the Later sentence.
-    var ships: Bool {
-        switch self {
-        case .coachNote, .weeklyReview: return true
-        case .proposals, .ask, .photoMeals: return false
-        }
-    }
+    /// The features this build has a screen for: the one list the introduction sells from (App Review 3.1.2(c): nothing
+    /// that isn't in the app is "Included now"). A feature outside it is named only in the Later sentence, whatever the
+    /// config and the flags say (proposals and Ask share `coach.enabled` with the note, photo meals `nutrition.enabled` with
+    /// the diary, so their flag can't say "later" for them). Empty, so the introduction can't open: the coach's note joins
+    /// once the brief card puts it on Today (#184).
+    static let shippedInThisBuild: Set<PlusIntroFeature> = []
 }
 
 /// What the introduction lists under "What Plus adds" and in the one "Later" sentence: from the config's `features` and
@@ -34,11 +31,13 @@ struct PlusIntroFeatures: Equatable, Sendable {
     /// `features`, or missing from it, is in neither.
     var later: [PlusIntroFeature] = []
 
-    static func resolve(config: PlusConfig?, access: (PlusFeature) -> PlusAccess) -> Self {
+    /// `shipped` is this build's (`PlusIntroFeature.shippedInThisBuild`); tests and previews pass their own.
+    static func resolve(config: PlusConfig?, shipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild,
+                        access: (PlusFeature) -> PlusAccess) -> Self {
         guard let config else { return Self() }
         var result = Self()
         for item in PlusIntroFeature.allCases where config.features[item.feature.key] == true {
-            if item.ships, access(item.feature) != .notOffered {
+            if shipped.contains(item), access(item.feature) != .notOffered {
                 result.included.append(item)
             } else {
                 result.later.append(item)

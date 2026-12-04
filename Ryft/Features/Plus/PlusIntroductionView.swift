@@ -2,7 +2,8 @@ import SwiftUI
 
 extension View {
     /// The RYFT Plus introduction as a `.large` sheet (docs/work/2026-12-03-plus-storekit/ui-spec.md A). Opens only while
-    /// `plus.enabled` offers something to buy (`PlusIntroduction.canPresent`): with the flag off a request is dropped. Any
+    /// `plus.enabled` offers something to buy and a benefit this build ships is included (`PlusIntroduction.canPresent`):
+    /// otherwise a request is dropped. Any
     /// dismissal (Not now, Done, Close, a swipe) marks it seen for the account, which hides the brief card's teaser row.
     func plusIntroduction(isPresented: Binding<Bool>) -> some View {
         modifier(PlusIntroductionPresenter(isPresented: isPresented))

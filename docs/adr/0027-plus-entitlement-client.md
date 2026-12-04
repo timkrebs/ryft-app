@@ -19,10 +19,17 @@ One Apple ID's transactions can belong to another RYFT account.
 2. **`plus` lives on `User`, in `CachedUser`, owned by `Repository`.** The `200` of a transaction POST is written into
    the cached user as a user change (`store(plus:asOf:)`), so an older `GET /v1/me` can't overwrite it. `PlusStore`
    derives `PlusState` from it and keeps only the activity in flight, the products, an in-memory token per account,
-   and a per-launch ledger.
+   and a ledger per account session.
+   **Ordering:** a POST's `200` is written only if no `GET /v1/me` answer was stored while the POST was out
+   (`UserChange` counts the fetched users stored when it was taken). If one was, the GET may have read the user before
+   or after the platform took the transaction, so neither is known to be newer: the answer isn't written and `/v1/me`
+   is read again (`.latest`). A GET still running when the answer comes is superseded instead. StoreKit finishes the
+   transaction either way, since the platform accepted it.
 3. **A transaction is finished only on a final server answer:** `200` and the three 409 codes. Every other outcome
-   leaves it unfinished, for StoreKit to bring back next launch. It is sent at most once per launch, with in-launch
-   retries from `RetryPolicy`.
+   leaves it unfinished, for StoreKit to bring back next launch. A delivery is the account, the transaction ID and
+   its revocation date (a revocation with a posted ID is a new one). Not the JWS: StoreKit re-signs it on every read. The listener, the sweep and a purchase send it at most once per account
+   session, with in-launch retries from `RetryPolicy`; an explicit Restore sends every matching entitlement the platform
+   hasn't confirmed for this account. With `plus.enabled` off nothing touches StoreKit, the token or the POST.
 4. **StoreKit sits behind `StoreKitClient`, which deals only in value types** (`PlusTransaction` carries the JWS
    strings), so unit tests fake it. Real `SKTestSession` runs test the live implementation.
 5. **One feature check:** `PlusStore.access(_:)`, computed by a pure resolver from the flag, `PlusConfig.features` and
@@ -35,6 +42,6 @@ One Apple ID's transactions can belong to another RYFT account.
 - A buyer whose phone is offline at purchase time sees "activating" until the POST succeeds. This is accepted: honest
   over optimistic.
 - Transactions that the platform can't verify (Xcode-signed ones, `422`) stay unfinished and are resent once per
-  launch. That is bounded, and visible with a request ID.
+  launch (and on each Restore tap). That is bounded, and visible with a request ID.
 - Every future route that returns a `User` must carry `plus`, or a write of that user would hide Plus until the next
   GET. Checked by fixture tests.

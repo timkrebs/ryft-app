@@ -41,7 +41,7 @@ enum PlusIntroductionPreview {
         state.repository.store(user: User(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!, name: "Alex Doe",
                                           tz: TimeZone.current.identifier, maxHr: 185, sleepBaseMin: 480))
         let store = PlusStore(state: state)
-        let introduction = PlusIntroduction(env: env, store: store)
+        let introduction = PlusIntroduction(env: env, store: store, shipped: MockPlus.shipped)
         Task { await kit.setProducts(MockPlus.products) }
         return Color.clear
             .sheet(isPresented: .constant(true)) {
