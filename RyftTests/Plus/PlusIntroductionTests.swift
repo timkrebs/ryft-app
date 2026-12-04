@@ -151,45 +151,82 @@ struct PlusIntroductionTests {
 
     // MARK: what Plus adds (A3)
 
+    /// With the designed shipped set (`MockPlus.shipped`, the note and the weekly review), as the previews and shots draw it.
     @Test func featuresFollowTheConfigAndTheFlags() {
         let config = MockPlus.config
-        let coachOn = PlusIntroFeatures.resolve(config: config) { $0.flag == .coachEnabled ? .needsPlus : .notOffered }
+        let shipped = MockPlus.shipped
+        let coachOn = PlusIntroFeatures.resolve(config: config, shipped: shipped) {
+            $0.flag == .coachEnabled ? .needsPlus : .notOffered
+        }
         #expect(coachOn == PlusIntroFeatures(included: [.coachNote, .weeklyReview], later: [.proposals, .ask, .photoMeals]))
-        let coachOff = PlusIntroFeatures.resolve(config: config) { _ in .notOffered }
+        #expect(MockPlus.features == coachOn)
+        let coachOff = PlusIntroFeatures.resolve(config: config, shipped: shipped) { _ in .notOffered }
         #expect(coachOff == PlusIntroFeatures(included: [], later: [.coachNote, .weeklyReview, .proposals, .ask, .photoMeals]))
         let noteOnly = PlusConfig(productIds: [], subscriptionGroupId: nil, features: ["coach.note": true])
-        #expect(PlusIntroFeatures.resolve(config: noteOnly) { _ in .needsPlus } == PlusIntroFeatures(included: [.coachNote]))
+        #expect(PlusIntroFeatures.resolve(config: noteOnly, shipped: shipped) { _ in .needsPlus }
+            == PlusIntroFeatures(included: [.coachNote]))
         // `false` in `features`: neither included nor later.
         let someOff = PlusConfig(productIds: [], subscriptionGroupId: nil,
                                  features: ["coach.note": false, "coach.weekly_review": true, "coach.ask": false,
                                             "nutrition.photo": true])
-        #expect(PlusIntroFeatures.resolve(config: someOff) { _ in .needsPlus }
+        #expect(PlusIntroFeatures.resolve(config: someOff, shipped: shipped) { _ in .needsPlus }
             == PlusIntroFeatures(included: [.weeklyReview], later: [.photoMeals]))
-        #expect(PlusIntroFeatures.resolve(config: nil) { _ in .usable } == PlusIntroFeatures())
+        #expect(PlusIntroFeatures.resolve(config: nil, shipped: shipped) { _ in .usable } == PlusIntroFeatures())
+        // This build's own set: every feature in `features` is later, whatever the flags say.
+        #expect(PlusIntroFeatures.resolve(config: config) { _ in .usable }
+            == PlusIntroFeatures(included: [], later: [.coachNote, .weeklyReview, .proposals, .ask, .photoMeals]))
+    }
+
+    /// Guideline 3.1.2(c): the production feature map (`coach.note` and `coach.weekly_review` true), `coach.enabled` and
+    /// `plus.enabled` on, products to buy, no Plus. This build ships none of the paid features, so nothing is "Included now",
+    /// the sheet can't open and the teaser row doesn't show.
+    @Test func productionFeatureMapSellsNothingThisBuildDoesntShip() throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        #expect(rig.config.features["coach.note"] == true)
+        #expect(rig.config.features["coach.weekly_review"] == true)
+        #expect(rig.store.offersPurchase)
+        #expect(rig.store.state == .none)
+        #expect(rig.store.access(.coachNote) == .needsPlus)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        #expect(intro.features.included.isEmpty)
+        #expect(intro.canPresent == false)
+        #expect(intro.showsNoteTeaser == false)
+    }
+
+    /// Once a build ships the coach's note (injected here), the same production config makes the offer reachable, and it
+    /// sells only the note: the weekly review, in `features` with its flag on, is still Later.
+    @Test func aShippedNoteMakesTheOfferReachableAndIsAllItSells() throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: [.coachNote])
+        #expect(intro.features.included == [.coachNote])
+        #expect(rig.config.features["coach.weekly_review"] == true)
+        #expect(intro.features.later.contains(.weeklyReview))
+        #expect(intro.canPresent)
+        #expect(intro.showsNoteTeaser)
     }
 
     // MARK: the teaser row and "seen" (A1, A2)
 
     @Test func teaserShowsForAFreeUserUntilTheIntroductionIsSeen() throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
-        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: MockPlus.shipped)
         #expect(intro.canPresent)
         #expect(intro.showsNoteTeaser)
         intro.markSeen()
         #expect(intro.isSeen)
         #expect(!intro.showsNoteTeaser)
         // A relaunch reads it back from the account's store.
-        #expect(PlusIntroduction(env: rig.env, store: PlusStore(state: rig.state)).isSeen)
+        #expect(PlusIntroduction(env: rig.env, store: PlusStore(state: rig.state), shipped: MockPlus.shipped).isSeen)
     }
 
     @Test func teaserHidesWithTheFlagOffInDemoAndForActivePlus() throws {
         let off = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
-        let offIntro = PlusIntroduction(env: off.env, store: off.store)
+        let offIntro = PlusIntroduction(env: off.env, store: off.store, shipped: MockPlus.shipped)
         #expect(!offIntro.showsNoteTeaser)
         #expect(!offIntro.canPresent)
 
         let demo = try PlusRig(kit: MockStoreKitClient(), demo: true)
-        let demoIntro = PlusIntroduction(env: demo.env, store: demo.store)
+        let demoIntro = PlusIntroduction(env: demo.env, store: demo.store, shipped: MockPlus.shipped)
         #expect(!demoIntro.showsNoteTeaser)
         demoIntro.markSeen()
         #expect(!demoIntro.isSeen)
@@ -197,13 +234,13 @@ struct PlusIntroductionTests {
         let active = try PlusRig(kit: MockStoreKitClient())
         active.seed(active.active)
         #expect(active.store.state == .active(active.active))
-        #expect(!PlusIntroduction(env: active.env, store: active.store).showsNoteTeaser)
+        #expect(!PlusIntroduction(env: active.env, store: active.store, shipped: MockPlus.shipped).showsNoteTeaser)
     }
 
     @Test func seenIsPerAccountAndGoesWithTheAccountsStore() async throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
         let first = try #require(rig.env.auth.accountID)
-        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: MockPlus.shipped)
         #expect(!intro.isSeen)
         intro.markSeen()
         #expect(rig.env.persistence.document(PlusIntroSeenProbe.self, key: PlusIntroduction.documentKey(first)) != nil)
@@ -310,13 +347,16 @@ struct PlusIntroductionTests {
         let rig = try PlusRig(kit: kit)
         rig.api.meAnswer = rig.user(plus: nil)
         await kit.setCurrentEntitlements([rig.transaction()])
-        rig.api.plusTransactionAnswers = [.failure(APIError.http(409, "", code: .plusOtherAccount))]
+        // Every tap re-posts what the platform hasn't confirmed for this account: it answers 409 both times.
+        rig.api.plusTransactionAnswers = [.failure(APIError.http(409, "", code: .plusOtherAccount)),
+                                          .failure(APIError.http(409, "", code: .plusOtherAccount))]
 
         #expect(await rig.store.restore() == .failed(.otherAccount))
         #expect(rig.store.state == .failed(.otherAccount))
         // Again (no second sync this launch): the same failure, not "nothing to restore".
         #expect(await rig.store.restore() == .failed(.otherAccount))
         #expect(await kit.syncCount == 1)
+        #expect(rig.api.plusPosts.count == 2)
     }
 
     @Test func modelRestoreCancelledSaysNothingAndAFailureIsItsNotice() async throws {

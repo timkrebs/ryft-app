@@ -19,8 +19,13 @@ enum MockPlus {
                                    features: ["coach.note": true, "coach.weekly_review": true, "coach.proposals": true,
                                               "coach.ask": true, "nutrition.photo": true])
 
-    /// Today's split: the note and the weekly review; proposals, Ask and photo meals later.
-    static let features = PlusIntroFeatures(included: [.coachNote, .weeklyReview], later: [.proposals, .ask, .photoMeals])
+    /// The designed state's shipped set (ui-spec A3): previews and shots show the note and the weekly review "Included now".
+    /// Production ships what `PlusIntroFeature.shippedInThisBuild` says.
+    static let shipped: Set<PlusIntroFeature> = [.coachNote, .weeklyReview]
+
+    /// The designed split, with `shipped` and the coach on: the note and the weekly review; proposals, Ask and photo meals
+    /// later.
+    static let features = PlusIntroFeatures.resolve(config: config, shipped: shipped) { _ in .needsPlus }
 
     static let renewsInAMonth: Date = Calendar.current.date(byAdding: .month, value: 1, to: .now) ?? .now
 
