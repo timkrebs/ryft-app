@@ -10,11 +10,16 @@ extension Tag {
 
 private final class StoreKitBundleToken {}
 
-@Suite(.serialized, .tags(.storeKit), .timeLimit(.minutes(1)))
+@MainActor
+private enum StoreKitWarmth {
+    static var isWarm = false
+}
+
+@Suite(.serialized, .tags(.storeKit), .timeLimit(.minutes(2)))
 @MainActor
 struct PlusStoreKitSessionTests {
     @Test func buy() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
 
@@ -25,7 +30,7 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func forceRenewal() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         try await buy(in: rig)
@@ -48,17 +53,31 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func expire() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         try await buy(in: rig)
 
         try session.expireSubscription(productIdentifier: rig.productID)
-        // StoreKit's own view of the period: its latest transaction has ended (the app never unlocks from it).
+        // Measured on the simulator: expireSubscription moves the session's own record at once, but StoreKit's
+        // client side (Transaction.latest, currentEntitlements, subscription status) keeps the old period and
+        // nothing arrives on Transaction.updates, however long we wait. It re-reads on AppStore.sync(), the call
+        // the Restore button makes. So: wait on the session's record, sync once, then wait on StoreKit's view.
         try await plusEventually {
-            guard let latest = await Transaction.latest(for: rig.productID)?.unsafePayloadValue else { return false }
-            return latest.expirationDate.map { $0 <= Date() } == true
+            session.allTransactions().allSatisfy { $0.expirationDate.map { $0 <= Date() } == true }
         }
+        try await syncStoreKit()
+        try await plusEventually { await self.currentEntitlementIDs().isEmpty }
+        // StoreKit now says the period is over. The app unlocks only from the platform's `plus`, so nothing moved.
+        #expect(rig.store.state == .active(rig.active))
+        // The sync also hands the already confirmed transaction back as unfinished (a test-session artifact). The
+        // launch's ledger keeps the app from posting it again; then we finish it so nothing leaks into the next test.
+        let purchase = try assertPost(try #require(rig.api.plusPosts.first), in: rig)
+        let purchased = try #require(purchase["transactionId"].flatMap(UInt64.init))
+        await rig.store.sweepUnfinished()
+        #expect(rig.api.plusPosts.count == 1)
+        #expect(await drainUnfinished().isSubset(of: [purchased]))
+
         let inactive = try Fixture.decode(Plus.self, "plus_inactive")
         let expiry = try #require(rig.active.expiresAt)
         rig.clock.set(expiry)
@@ -73,27 +92,33 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func refund() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         try await buy(in: rig)
+        let purchase = try assertPost(try #require(rig.api.plusPosts.first), in: rig)
+        let purchased = try #require(purchase["transactionId"].flatMap(UInt64.init))
         let transaction = try #require(session.allTransactions().first)
 
         try session.refundTransaction(identifier: transaction.identifier)
         try await plusEventually {
             await Transaction.latest(for: rig.productID)?.unsafePayloadValue.revocationDate != nil
         }
+        // StoreKit says refunded. The app unlocks only from the platform's `plus`, so nothing moved yet.
+        #expect(rig.store.state == .active(rig.active))
         let inactive = try Fixture.decode(Plus.self, "plus_inactive")
         rig.api.meAnswer = rig.user(plus: inactive)
         try await rig.state.repository.refreshUser(mode: .latest)
 
         #expect(rig.store.state == .none)
         #expect(rig.api.plusPosts.count == 1)
-        #expect(await unfinishedIDs().isEmpty)
+        // StoreKit may queue the revoked transaction as unfinished, and whether it is still there is its own timing.
+        // Nothing but the purchase we already confirmed can be left over.
+        #expect(await drainUnfinished().isSubset(of: [purchased]))
     }
 
     @Test func restoreOnFreshInstall() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let original = try PlusRig(kit: LiveStoreKitClient())
         try await buy(in: original)
@@ -112,7 +137,7 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func interruptedPurchaseResolvesThroughUpdates() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         session.interruptedPurchasesEnabled = true
@@ -138,7 +163,7 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func offlineLeavesThePurchaseUnfinished() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         rig.api.plusTransactionAnswers = [.failure(URLError(.notConnectedToInternet))]
@@ -154,7 +179,7 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func anotherAccountsPurchaseFinishesWithFailure() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         rig.api.plusTransactionAnswers = [.failure(APIError.http(409, "", code: .plusOtherAccount))]
@@ -168,7 +193,7 @@ struct PlusStoreKitSessionTests {
     }
 
     @Test func switchAccountWhilePurchasePostIsOutstanding() async throws {
-        let session = try makeSession()
+        let session = try await makeSession()
         defer { clean(session) }
         let rig = try PlusRig(kit: LiveStoreKitClient())
         let gate = PlusTestGate()
@@ -196,7 +221,7 @@ struct PlusStoreKitSessionTests {
         #expect(await unfinishedIDs().isEmpty)
     }
 
-    private func makeSession() throws -> SKTestSession {
+    private func makeSession() async throws -> SKTestSession {
         let bundle = Bundle(for: StoreKitBundleToken.self)
         let url = try #require(bundle.url(forResource: "RyftPlus", withExtension: "storekit")
             ?? bundle.url(forResource: "RyftPlus", withExtension: "storekit", subdirectory: "Plus"))
@@ -204,6 +229,8 @@ struct PlusStoreKitSessionTests {
         session.resetToDefaultState()
         session.clearTransactions()
         session.disableDialogs = true
+        try await warmUpOnce()
+        await quiesce()
         return session
     }
 
@@ -212,14 +239,87 @@ struct PlusStoreKitSessionTests {
         session.resetToDefaultState()
     }
 
+    /// The first call into a cold test session can take many seconds (this once ate a whole test's time limit).
+    /// Pay for it once, up front and bounded, so no test spends its own budget on it.
+    private func warmUpOnce() async throws {
+        guard !StoreKitWarmth.isWarm else { return }
+        let ids = try Fixture.decode(PlusConfig.self, "plus_config").productIds
+        let deadline = ContinuousClock.now + .seconds(40)
+        while true {
+            let products = try await withDeadline(.seconds(10)) { try await Product.products(for: ids) }
+            if products?.count == ids.count { break }
+            try #require(ContinuousClock.now < deadline, "The StoreKit test session never served the products")
+            try await Task.sleep(for: .milliseconds(250))
+        }
+        StoreKitWarmth.isWarm = true
+    }
+
+    /// StoreKit's client side outlives `clearTransactions()`: a revoked or renewed transaction from an earlier test can
+    /// still be queued as unfinished or on `Transaction.updates`, and a later test's listener would pick it up as its
+    /// own. Consume both until they have been quiet for a few polls (bounded).
+    private func quiesce() async {
+        let stray = Task { for await _ in Transaction.updates {} }
+        defer { stray.cancel() }
+        var quiet = 0
+        for _ in 0..<40 where quiet < 5 {
+            quiet = await drainUnfinished().isEmpty ? quiet + 1 : 0
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     private func buy(in rig: PlusRig) async throws {
         rig.api.plusTransactionAnswers = [.success(rig.active)]
         await rig.store.loadProducts()
         #expect(rig.store.products.map(\.id) == rig.config.productIds)
-        await rig.store.purchase(rig.productID)
+        let finished = try await withDeadline(.seconds(30)) {
+            await rig.store.purchase(rig.productID)
+            return true
+        }
+        try #require(finished == true, "The purchase did not finish within 30 s")
         #expect(rig.api.plusPosts.count == 1)
         _ = try assertPost(try #require(rig.api.plusPosts.first), in: rig)
         #expect(await unfinishedIDs().isEmpty)
+    }
+
+    /// Runs `work` and gives up after `limit`: `nil` on timeout. The suite's time limit stays the backstop.
+    private func withDeadline<Value: Sendable>(_ limit: Duration,
+                                               _ work: @escaping @Sendable () async throws -> Value) async throws -> Value? {
+        try await withThrowingTaskGroup(of: Value?.self) { group in
+            group.addTask { try await work() }
+            group.addTask {
+                try await Task.sleep(for: limit)
+                return nil
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? nil
+        }
+    }
+
+    /// `AppStore.sync()` with a deadline. It talks to the test session and can stall when the session is cold.
+    private func syncStoreKit(within limit: Duration = .seconds(15)) async throws {
+        let synced: Bool? = try await withDeadline(limit) {
+            try await AppStore.sync()
+            return true
+        }
+        try #require(synced == true, "AppStore.sync() did not return within \(limit)")
+    }
+
+    /// Finishes whatever StoreKit has queued as unfinished and returns the ids.
+    @discardableResult
+    private func drainUnfinished() async -> Set<UInt64> {
+        var ids: Set<UInt64> = []
+        for await entry in Transaction.unfinished {
+            let transaction = entry.unsafePayloadValue
+            ids.insert(transaction.id)
+            await transaction.finish()
+        }
+        return ids
+    }
+
+    private func currentEntitlementIDs() async -> Set<UInt64> {
+        var ids: Set<UInt64> = []
+        for await entry in Transaction.currentEntitlements { ids.insert(entry.unsafePayloadValue.id) }
+        return ids
     }
 
     private func unfinishedIDs() async -> Set<UInt64> {

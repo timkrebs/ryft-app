@@ -184,6 +184,10 @@ sequenceDiagram
 - **SKTestSession on CI** is process-global and slow to deliver `updates`. Run it in one serialized suite tagged
   `.storeKit`, wait with bounded polling (never sleeps), and start in `Unit`. If its shards flake, move it to `Full` (a
   test-plan change: ask). If `import StoreKitTest` doesn't autolink, the user adds the framework in Xcode.
+- **SKTestSession quirks (measured):** `expireSubscription` changes only the session's own record. StoreKit's client
+  side (`Transaction.latest`, `currentEntitlements`, subscription status) re-reads on `AppStore.sync()`, which also
+  re-queues the finished transaction as unfinished. Revoked and renewed transactions can outlive `clearTransactions()` and
+  reach a later test's listener or sweep, so each test's setup drains `unfinished` and `updates` until quiet.
 - **Xcode-signed transactions** (scheme StoreKit config, or a real server) fail verification with `422`. That is the
   `couldNotActivate` path: shown with the request id, left unfinished, resent once per launch, never a loop.
 - **Ask to Buy / interrupted purchases:** `.pending` is in memory only. Approval arrives later through `updates`.
