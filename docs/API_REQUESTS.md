@@ -3,6 +3,18 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Muscle map (open, 2026-12-03)
+
+From the Figma hand-over (`docs/work/2026-12-03-figma-handover/muscle-map/ui.md`). The owner decided on the contract's
+three states and on `sets_7d` for the colour strength, so the map needs no new field. One question:
+
+- **MM1. Is `muscles` served?** API.md says both "served in D309" (under `DayDetail.muscles`) and "Muscle freshness is
+  not served yet" (under Fitness fields). Which is true on production, and from which date.
+
+Not requested here, because each needs a platform design first: the photo food log (frames `n3` to `n11`), "Coach
+fragen" (`c1`), the weekly review (`i5`), an expected VO₂ max band (`f6`), a split of the muscular load by body region
+(`f10`).
+
 ## RYFT Age presentation (open, 2026-12-01)
 
 - Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.
