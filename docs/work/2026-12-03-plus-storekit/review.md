@@ -38,3 +38,11 @@ Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding.
 | UV2 | Teaser preview sat on a real-looking brief | ui | Fixed: a neutral "A usual day" card |
 | UV3 | German hyphenated the example and feature rows | ui | Fixed. Terms/Privacy links keep hyphenation: "Nutzungsbedingungen" is wider than an AX3 line |
 | UV4 | Example label too bright; Details looked like a button | ui | Fixed: `textSecondary`; Details is an underlined link |
+
+## CI: StoreKit session tests on a fresh simulator
+
+- **Seen:** on #188, `buy()` hung for 120 s. The task-group `withDeadline` could not return before StoreKit did, so its 10 s and 30 s deadlines never fired.
+- **Fixed:** `StoreKitDeadline.swift` races an unstructured task, so the deadlines are real. The warm-up makes one throwaway purchase.
+- **Root cause of the hang:** a screenshot during the hang shows the system's "Sign in to Apple Account" prompt. The first purchase on a never-used simulator raises it despite `disableDialogs`. No purchase in that process answers, and a unit test cannot dismiss the prompt. In the next process on the same simulator, all 9 pass in 3.7 s. CI creates a new simulator for every job.
+- **Decision (lead):** when the first purchase gets no answer at all, the suite records a known issue ("StoreKit on this simulator isn't primed") instead of failing. Products that are never served, or a purchase that StoreKit answers with an error, still fail. The suite is verified on primed simulators: 3 fresh processes and 10 iterations, all green.
+- **Open (CI):** prime StoreKit on CI's unit simulators so the suite runs there. Options: a UI-test step that dismisses the prompt, or one throwaway test process before the shards. Owner: release-manager/debugger, in a separate `ci/` PR.
