@@ -21,6 +21,24 @@ Reviewers: code-reviewer, security-privacy-reviewer. No blocking finding from ei
 Test stabilisation (test-engineer, 86c9b850): `SKTestSession`'s expire changes only the session's record until
 `AppStore.sync()`; transactions from an earlier test outlive `clearTransactions()`, so setup drains them.
 
+## Step 2 (feat/plus-intro), on 52d955a2
+
+Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding. All fixed in 0ee19f93.
+
+| # | Finding | From | Decision |
+|---|---|---|---|
+| CR1 | A Restore that found nothing, or was cancelled, read the same | code | Fixed: `PlusRestoreOutcome` (found, nothing found, failed, cancelled); a cancel says nothing |
+| CR2 | A failed product load replaced Ask to Buy's pending panel on reopen | code | Fixed: it only overrides idle or the same failure |
+| CR3 | "RYFT Plus is on" after a Restore | code | Fixed: "RYFT Plus restored." |
+| CR4 | Features set to `false` must not appear | code | Fixed, tested |
+| CR5 | The pending panel was not announced | code | Fixed |
+| CR6 | The plan card took the whole product list | code | Fixed: `displayName(forProduct:)` |
+| CR7 | Test gaps (product error, account switch, restore outcomes) | code | Fixed |
+| UV1 | AX3 shots showed seams from the stitched scroll | ui | Fixed in the shot helper (`coveredTop`) |
+| UV2 | Teaser preview sat on a real-looking brief | ui | Fixed: a neutral "A usual day" card |
+| UV3 | German hyphenated the example and feature rows | ui | Fixed. Terms/Privacy links keep hyphenation: "Nutzungsbedingungen" is wider than an AX3 line |
+| UV4 | Example label too bright; Details looked like a button | ui | Fixed: `textSecondary`; Details is an underlined link |
+
 ## CI: StoreKit session tests on a fresh simulator
 
 - **Seen:** on #188, `buy()` hung for 120 s. The task-group `withDeadline` could not return before StoreKit did, so its 10 s and 30 s deadlines never fired.

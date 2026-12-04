@@ -13,6 +13,8 @@ final class ScreenModels {
     let insights: InsightsViewModel
     let profile: ProfileViewModel
     let plus: PlusStore
+    /// The Plus introduction's entrance: the teaser row's rule and "seen" per account (`plusIntroduction(isPresented:)`).
+    let plusIntroduction: PlusIntroduction
     /// Bedtime & wake: tonight's bedtime, the reminder and the wake alarm.
     let bedtime: BedtimePlanner
     /// Baseline sleep need, maximum heart rate, birth year: onboarding, Sleep and Profile.
@@ -59,6 +61,7 @@ final class ScreenModels {
         let plus = PlusStore(state: state)
         self.plus = plus
         state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
+        plusIntroduction = PlusIntroduction(env: state.env, store: plus)
         self.sync = sync
         self.trainSync = trainSync
         self.library = library

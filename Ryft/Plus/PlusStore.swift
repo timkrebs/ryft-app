@@ -214,7 +214,13 @@ final class PlusStore {
             guard isCurrent(binding), offersPurchase, env.flags.plusConfig?.productIds == ids else { return }
             loadedProducts = products
         } catch {
-            if isCurrent(binding), !Self.cancelled(error) { fail(.storeUnavailable, track: false) }
+            // Only over nothing, or over the same failure: a reopened introduction must not turn Ask to Buy's pending,
+            // an activation or another failure into "App Store unavailable" (and show the rows again).
+            guard isCurrent(binding), !Self.cancelled(error) else { return }
+            switch currentActivity {
+            case .idle, .failed(.storeUnavailable): fail(.storeUnavailable, track: false)
+            case .activating, .pending, .failed: break
+            }
         }
     }
 
@@ -278,9 +284,10 @@ final class PlusStore {
 
     /// Every tap sends this account each matching entitlement the platform hasn't confirmed for it (a purchase it
     /// couldn't find before, one another account held), then reads the user. `AppStore.sync()` runs once per account.
-    func restore() async {
+    @discardableResult
+    func restore() async -> PlusRestoreOutcome {
         let binding = currentBinding()
-        guard usesStoreKit, !operationInFlight else { return }
+        guard usesStoreKit, !operationInFlight else { return .cancelled }
         operationInFlight = true
         tracks(.restoreStarted)
         defer {
@@ -289,25 +296,41 @@ final class PlusStore {
                 tracks(.restoreFinished)
             }
         }
+        // A restore answers an earlier failure (as a purchase does); a failure it finds is shown again below.
+        if case .failed = currentActivity { currentActivity = .idle }
         if !synced {
             do {
                 try await env.storeKit.sync()
             } catch {
-                guard isCurrent(binding) else { return }
-                if Self.cancelled(error) { currentActivity = .idle } else { fail(.storeUnavailable, track: false) }
-                return
+                guard isCurrent(binding) else { return .cancelled }
+                if Self.cancelled(error) {
+                    currentActivity = .idle
+                    return .cancelled
+                }
+                fail(.storeUnavailable, track: false)
+                return .failed(.storeUnavailable)
             }
-            guard isCurrent(binding) else { return }
+            guard isCurrent(binding) else { return .cancelled }
             synced = true
         }
-        guard isCurrent(binding), usesStoreKit else { return }
-        for transaction in await env.storeKit.currentEntitlements() {
-            guard isCurrent(binding) else { return }
+        guard isCurrent(binding), usesStoreKit else { return .cancelled }
+        let entitlements = await env.storeKit.currentEntitlements()
+        for transaction in entitlements {
+            guard isCurrent(binding) else { return .cancelled }
             await deliver(transaction, binding: binding, userInitiated: true, readBackIfNeeded: false, restoring: true)
         }
-        guard isCurrent(binding) else { return }
+        guard isCurrent(binding) else { return .cancelled }
         env.reads.supersede(ReadKey(.me))
         try? await repository.refreshUser(mode: .latest, userInitiated: true)
+        guard isCurrent(binding) else { return .cancelled }
+        if case .active = state { return .found }
+        // What the App Store holds failed for this account (now, or on an earlier Restore): that failure, shown again.
+        let keys = entitlements.map { DeliveryKey(binding: binding, id: $0.id, revocationDate: $0.revocationDate) }
+        if let failed = keys.first(where: { failures[$0] != nil }), let failure = failures[failed] {
+            showOutcome(of: failed)
+            return .failed(failure)
+        }
+        return .nothingFound
     }
 
     func revalidateIfStale() async {
