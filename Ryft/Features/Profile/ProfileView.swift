@@ -298,13 +298,15 @@ struct FooterStack<Content: View>: View {
 
 extension ProfileRowFacts {
     /// The model's account, flags and switches, and the two shared stores' availability. `plus`: the Plus introduction's
-    /// entrance, whose store says the account's Plus and whose `canPresent` whether a free user's slot may lead to the offer.
+    /// entrance, whose store says the account's Plus and whether Restore may run, and whose `canPresent` whether the offer
+    /// may open: a free user's slot shows for either.
     @MainActor
     init(_ model: ProfileViewModel, journalLive: Bool, bedtimeEnabled: Bool, showsAnalytics: Bool = false,
          plus: PlusIntroduction? = nil) {
         let showsPlus = plus.map {
             PlusProfilePresentation.showsSlot(state: $0.store.state, canPresentOffer: $0.canPresent,
-                                              isSignedIn: model.isSignedIn, isDemo: model.demoMode)
+                                              canRestore: $0.store.usesStoreKit, isSignedIn: model.isSignedIn,
+                                              isDemo: model.demoMode)
         } ?? false
         // Profile's own Health rows show only without tracker setup, so `canAskForHealth` is the model's.
         self.init(isSignedIn: model.isSignedIn, showsPlus: showsPlus, devicesEnabled: model.devices.isEnabled,
@@ -526,8 +528,12 @@ enum ProfilePreview {
 #Preview("Plus page · flag off, active") {
     ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: MockPlus.active, flagOn: false))
 }
-// This build's shipped set (none): a free user has no slot, as nothing may be offered.
+// This build's shipped set (none): the offer can't open, but a free user keeps the quiet slot, as the way to Restore.
 #Preview("Profile · Plus slot · free, nothing shipped") {
     ProfilePreview.page(.signedIn, plus: .init(plus: nil, shipped: PlusIntroFeature.shippedInThisBuild))
+}
+// Its page: Not active and Restore purchases, no "See what Plus adds".
+#Preview("Plus page · free, nothing shipped (Restore only)") {
+    ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: nil, shipped: PlusIntroFeature.shippedInThisBuild))
 }
 #endif

@@ -218,6 +218,7 @@ enum PlusProfilePreview {
 }
 
 #Preview("Plus page · free") { PlusProfilePreview.page("free") }
+#Preview("Plus page · free, Restore only") { PlusProfilePreview.page("free-restore-only") }
 #Preview("Plus page · renews") { PlusProfilePreview.page("renews") }
 #Preview("Plus page · ends") { PlusProfilePreview.page("ends") }
 #Preview("Plus page · grace") { PlusProfilePreview.page("grace") }

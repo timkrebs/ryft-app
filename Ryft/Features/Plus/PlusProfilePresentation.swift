@@ -48,13 +48,15 @@ struct PlusProfilePresentation: Equatable, Sendable {
 
     /// The slot between the identity row and "You": signed in, not Demo data, and either the account has Plus (or a
     /// purchase in flight, or its failure), whatever `plus.enabled` says, so its plan and Manage stay reachable, or it has
-    /// none and the offer may open (`PlusIntroduction.canPresent`: `plus.enabled`, something to buy, and a paid benefit
-    /// shipped in this build). For a free user the slot is a route to the offer, so it never shows where the offer can't.
-    static func showsSlot(state: PlusState, canPresentOffer: Bool, isSignedIn: Bool, isDemo: Bool) -> Bool {
+    /// none and either the offer may open (`PlusIntroduction.canPresent`: `plus.enabled`, something to buy, and a paid
+    /// benefit shipped in this build) or Restore may run (`PlusStore.usesStoreKit`): a returning subscriber whose
+    /// `/v1/me` reads inactive has no other way to Restore. The slot always opens the Plus page, never the offer.
+    static func showsSlot(state: PlusState, canPresentOffer: Bool, canRestore: Bool, isSignedIn: Bool,
+                          isDemo: Bool) -> Bool {
         guard isSignedIn, !isDemo else { return false }
         switch state {
         case .active, .stale, .activating, .pending, .failed: return true
-        case .none: return canPresentOffer
+        case .none: return canPresentOffer || canRestore
         case .unknown: return false
         }
     }
@@ -161,9 +163,9 @@ struct PlusProfilePresentation: Equatable, Sendable {
         var state: PlusState
         /// StoreKit's name for `plus.product` (`PlusStore.displayName(forProduct:)`), nil when not loaded.
         var productName: String?
-        /// `PlusStore.offersPurchase` (`plus.enabled` on, something to buy): Restore purchases shows only then. Off, the
-        /// page is the server's status and Manage alone.
-        var offersPurchase = false
+        /// `PlusStore.usesStoreKit` (`plus.enabled` on, newest, for this account): Restore purchases shows only then, with
+        /// or without something to buy. Off, the page is the server's status and Manage alone.
+        var canRestore = false
         /// `PlusIntroduction.canPresent`: "See what Plus adds" shows only when the offer may open.
         var canPresentOffer = false
         /// The account's cached Plus as it reads without the store's activity (`PlusState.derive` with `.idle`): a failure
@@ -187,8 +189,8 @@ struct PlusProfilePresentation: Equatable, Sendable {
         var plan = PlusPlanSummary.notActive
         var footers: [Footer] = []
         var actions: [Action] = []
-        // Restore touches StoreKit: only while `plus.enabled` offers a purchase.
-        let restore: [Action] = inputs.offersPurchase ? [.restore] : []
+        // Restore touches StoreKit: only while `plus.enabled` lets the store use it.
+        let restore: [Action] = inputs.canRestore ? [.restore] : []
         switch inputs.state {
         case .active(let plus) where plus.source == .grant:
             plan = PlusPlanSummary(plus: plus, productName: nil)

@@ -17,12 +17,13 @@ struct PlusProfileTests {
              inGrace: inGrace, environment: environment)
     }
 
-    /// The slot as Profile decides it: the store's state, and the introduction's `canPresent` for a free user.
+    /// The slot as Profile decides it: the store's state, and for a free user the introduction's `canPresent` and the
+    /// store's `usesStoreKit` (Restore).
     private static func showsSlot(_ rig: PlusRig, shipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild,
                                   isDemo: Bool = false) -> Bool {
         let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: shipped)
-        return Presentation.showsSlot(state: rig.store.state, canPresentOffer: intro.canPresent, isSignedIn: true,
-                                      isDemo: isDemo)
+        return Presentation.showsSlot(state: rig.store.state, canPresentOffer: intro.canPresent,
+                                      canRestore: rig.store.usesStoreKit, isSignedIn: true, isDemo: isDemo)
     }
 
     /// The Plus page's presentation as Profile builds it, with the introduction's gate.
@@ -48,7 +49,7 @@ struct PlusProfileTests {
         // Stale too: its plan and Manage stay reachable.
         let stale = Self.plus(expiresAt: Date(timeIntervalSince1970: 1))
         #expect(Presentation.showsSlot(state: .stale(stale, asOf: Date(timeIntervalSince1970: 1)), canPresentOffer: false,
-                                       isSignedIn: true, isDemo: false))
+                                       canRestore: false, isSignedIn: true, isDemo: false))
     }
 
     @Test func slotShowsForAFreeUserWhenTheOfferCanOpen() throws {
@@ -61,11 +62,14 @@ struct PlusProfileTests {
         let demo = try PlusRig(kit: MockStoreKitClient(), demo: true)
         #expect(!Self.showsSlot(demo, shipped: MockPlus.shipped, isDemo: true))
         let active = PlusState.active(Self.plus())
-        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, isSignedIn: true, isDemo: true))
-        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, isSignedIn: false, isDemo: false))
-        #expect(!Presentation.showsSlot(state: .unknown, canPresentOffer: true, isSignedIn: true, isDemo: false))
+        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, canRestore: true, isSignedIn: true, isDemo: true))
+        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, canRestore: true, isSignedIn: false,
+                                        isDemo: false))
+        #expect(!Presentation.showsSlot(state: .unknown, canPresentOffer: true, canRestore: true, isSignedIn: true,
+                                        isDemo: false))
         for state in [PlusState.activating, .pending, .failed(.unavailable)] {
-            #expect(Presentation.showsSlot(state: state, canPresentOffer: false, isSignedIn: true, isDemo: false))
+            #expect(Presentation.showsSlot(state: state, canPresentOffer: false, canRestore: false, isSignedIn: true,
+                                           isDemo: false))
         }
     }
 
@@ -127,24 +131,24 @@ struct PlusProfileTests {
     // MARK: the page (B2–B4)
 
     @Test func freeUserCanSeeWhatPlusAddsAndRestore() {
-        let p = Presentation(.init(state: .none, offersPurchase: true, canPresentOffer: true))
+        let p = Presentation(.init(state: .none, canRestore: true, canPresentOffer: true))
         #expect(p.notices.isEmpty)
         #expect(p.plan == .notActive)
         #expect(p.actions == [.seeWhatPlusAdds, .restore])
-        // Something to buy but no offer that may open: Restore only. Nothing to buy (`plus.enabled` off): nothing.
-        #expect(Presentation(.init(state: .none, offersPurchase: true)).actions == [.restore])
-        #expect(Presentation(.init(state: .none, offersPurchase: false)).actions.isEmpty)
+        // StoreKit in use but no offer that may open: Restore only. `plus.enabled` off: nothing.
+        #expect(Presentation(.init(state: .none, canRestore: true)).actions == [.restore])
+        #expect(Presentation(.init(state: .none, canRestore: false)).actions.isEmpty)
     }
 
     @Test func activeRenewsOrEndsWithManageAndRestore() {
-        let renews = Presentation(.init(state: .active(Self.plus()), productName: "RYFT Plus Monthly", offersPurchase: true))
+        let renews = Presentation(.init(state: .active(Self.plus()), productName: "RYFT Plus Monthly", canRestore: true))
         #expect(renews.notices.isEmpty)
         #expect(renews.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: .renews(Self.date), isTestPurchase: false))
         #expect(renews.planFooters.isEmpty)
         #expect(renews.actions == [.manage, .restore])
 
         let ends = Presentation(.init(state: .active(Self.plus(willRenew: false)), productName: "RYFT Plus Monthly",
-                                      offersPurchase: true))
+                                      canRestore: true))
         #expect(ends.plan.term == .ends(Self.date))
         #expect(ends.planFooters == [.endsWithoutRenewal])
         #expect(ends.actions == [.manage, .restore])
@@ -159,7 +163,7 @@ struct PlusProfileTests {
 
     @Test func graceAsksForAttentionWithoutADate() {
         let p = Presentation(.init(state: .active(Self.plus(inGrace: true)), productName: "RYFT Plus Monthly",
-                                   offersPurchase: true))
+                                   canRestore: true))
         #expect(p.notices == [.grace])
         #expect(p.plan.term == nil)
         #expect(p.planFooters.isEmpty)
@@ -185,7 +189,7 @@ struct PlusProfileTests {
     @Test func staleShowsItsDateInTheNoticeAndNoneInThePlan() {
         let asOf = Date(timeIntervalSince1970: 1_790_000_000)
         let p = Presentation(.init(state: .stale(Self.plus(expiresAt: asOf), asOf: asOf), productName: "RYFT Plus Monthly",
-                                   offersPurchase: true))
+                                   canRestore: true))
         #expect(p.notices == [.stale(asOf: asOf)])
         #expect(p.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: nil, isTestPurchase: false))
         #expect(p.actions == [.manage, .restore])
@@ -197,16 +201,16 @@ struct PlusProfileTests {
         let asOf = Date(timeIntervalSince1970: 1_790_000_000)
         let stale = PlusState.stale(Self.plus(expiresAt: asOf), asOf: asOf)
         let failure = PlusIntroductionPresentation.notice(.storeUnavailable, isTestPurchase: false)
-        let p = Presentation(.init(state: .failed(.storeUnavailable), productName: "RYFT Plus Monthly", offersPurchase: true,
+        let p = Presentation(.init(state: .failed(.storeUnavailable), productName: "RYFT Plus Monthly", canRestore: true,
                                    underlying: stale))
         #expect(p.notices == [.failure(failure), .stale(asOf: asOf)])
         #expect(p.plan == PlusPlanSummary(name: .product("RYFT Plus Monthly"), term: nil, isTestPurchase: false))
         #expect(p.actions == [.manage, .restore])
         // Report a problem follows where the failure asks for it.
-        let unlinked = Presentation(.init(state: .failed(.unlinked), offersPurchase: true, underlying: stale))
+        let unlinked = Presentation(.init(state: .failed(.unlinked), canRestore: true, underlying: stale))
         #expect(unlinked.actions == [.manage, .restore, .reportProblem])
         // Without a stale Plus under it, the failure alone.
-        let alone = Presentation(.init(state: .failed(.storeUnavailable), offersPurchase: true, underlying: PlusState.none))
+        let alone = Presentation(.init(state: .failed(.storeUnavailable), canRestore: true, underlying: PlusState.none))
         #expect(alone.notices == [.failure(failure)])
         #expect(alone.plan == .notActive)
         #expect(alone.actions == [.restore])
@@ -218,16 +222,16 @@ struct PlusProfileTests {
         #expect(activating.plan == .notActive)
         #expect(activating.actions.isEmpty)
 
-        let pending = Presentation(.init(state: .pending, offersPurchase: true))
+        let pending = Presentation(.init(state: .pending, canRestore: true))
         #expect(pending.notices == [.pending])
         #expect(pending.actions == [.restore])
 
-        let failed = Presentation(.init(state: .failed(.couldNotActivate(requestID: "req_1")), offersPurchase: true))
+        let failed = Presentation(.init(state: .failed(.couldNotActivate(requestID: "req_1")), canRestore: true))
         #expect(failed.notices == [.failure(.init(failure: .couldNotActivate(requestID: "req_1"), isTestPurchase: false,
                                                   action: .details(requestID: "req_1"), needsAttention: false))])
         #expect(failed.actions == [.restore, .reportProblem])
-        #expect(Presentation(.init(state: .failed(.unlinked), offersPurchase: true)).actions == [.restore, .reportProblem])
-        #expect(Presentation(.init(state: .failed(.otherAccount), offersPurchase: true)).actions == [.restore])
+        #expect(Presentation(.init(state: .failed(.unlinked), canRestore: true)).actions == [.restore, .reportProblem])
+        #expect(Presentation(.init(state: .failed(.otherAccount), canRestore: true)).actions == [.restore])
         // `plus.enabled` turned off mid-flight: never Restore, Report a problem still.
         #expect(Presentation(.init(state: .pending)).actions.isEmpty)
         #expect(Presentation(.init(state: .failed(.unlinked))).actions == [.reportProblem])
@@ -303,8 +307,9 @@ struct PlusProfileTests {
         #expect(p.actions == [.manage, .restore])
     }
 
-    @Test func pageNamesTheProductFromStoreKitWithTheFlagOff() async throws {
-        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
+    /// Plus bought on another device: the store hasn't loaded its product, so the page asks StoreKit for its name once.
+    @Test func pageNamesTheProductFromStoreKitWhenTheStoreHasntLoadedIt() async throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
         rig.seed(rig.active)
         let kit = MockStoreKitClient()
         let id = try #require(rig.active.product)
@@ -405,8 +410,9 @@ struct PlusProfileTests {
     }
 
     /// Finding 2: the flag off over a cached active App Store subscriber: the status on the slot and the page, Manage, no
-    /// Restore and no offer (even with a shipped benefit).
-    @Test func flagOffSubscriberSeesTheStatusWithoutRestoreOrOffer() throws {
+    /// Restore and no offer (even with a shipped benefit). Round 3, F6a: the page asks StoreKit nothing, not even the
+    /// product's name ("RYFT Plus" stays).
+    @Test func flagOffSubscriberSeesTheStatusWithoutRestoreOrOffer() async throws {
         let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
         rig.seed(rig.active)
         let expiry = try #require(rig.active.expiresAt)
@@ -415,6 +421,14 @@ struct PlusProfileTests {
         let p = Self.page(rig, shipped: MockPlus.shipped)
         #expect(p.plan.term == .renews(expiry))
         #expect(p.actions == [.manage])
+
+        let kit = MockStoreKitClient()
+        await kit.setProducts([PlusProduct(id: try #require(rig.active.product), displayName: "RYFT Plus Monthly",
+                                           displayPrice: "$4.99", period: PlusPeriod(value: 1, unit: .month))])
+        let model = PlusProfileModel(store: rig.store, storeKit: kit)
+        await model.appear()
+        #expect(kit.calls.isEmpty)
+        #expect(model.presentation.plan.name == .ryftPlus)
     }
 
     /// Finding 2: the flag off and no Plus: nothing on Profile leads to the offer or Restore, even with a shipped benefit.
@@ -426,14 +440,15 @@ struct PlusProfileTests {
         #expect(PlusProfileModel(store: rig.store, storeKit: MockStoreKitClient()).presentation.actions.isEmpty)
     }
 
-    /// Finding 2: the flag on, but this build ships no paid benefit: no slot for a free user and no "See what Plus adds".
+    /// Finding 2: the flag on, but this build ships no paid benefit: no "See what Plus adds". Round 3, F1: the slot stays
+    /// for a free user, as the way to Restore.
     @Test func flagOnWithNothingShippedOffersNoEntry() throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
         #expect(rig.store.offersPurchase)
         #expect(PlusIntroFeature.shippedInThisBuild.isEmpty)
         #expect(!PlusIntroduction(env: rig.env, store: rig.store).canPresent)
-        #expect(!Self.showsSlot(rig))
-        #expect(!Self.page(rig).actions.contains(.seeWhatPlusAdds))
+        #expect(Self.showsSlot(rig))
+        #expect(Self.page(rig).actions == [.restore])
     }
 
     /// Finding 2: with a shipped benefit (injected) the offer may open: the free slot and "See what Plus adds" appear.
@@ -441,6 +456,49 @@ struct PlusProfileTests {
         let rig = try PlusRig(kit: MockStoreKitClient())
         #expect(Self.showsSlot(rig, shipped: [.coachNote]))
         #expect(Self.page(rig, shipped: [.coachNote]).actions == [.seeWhatPlusAdds, .restore])
+    }
+
+    // MARK: review round 3
+
+    /// F1: `plus.enabled` on, no paid benefit shipped (the offer can't open), a returning subscriber whose StoreKit
+    /// entitlement was finished long ago (nothing unfinished for the launch sweep) and an inactive `/v1/me`: Profile still
+    /// shows the slot, its page offers Restore (and not the offer), and Restore sends the entitlement once.
+    @Test func aReturningSubscriberCanRestoreWithoutTheOffer() async throws {
+        let kit = MockStoreKitClient()
+        let rig = try PlusRig(kit: kit)
+        rig.seed(Plus(active: false, source: .appStore, product: rig.productID, expiresAt: Date(timeIntervalSince1970: 1),
+                      willRenew: false, inGrace: false, environment: .production))
+        let transaction = rig.transaction()
+        await kit.setCurrentEntitlements([transaction])
+        #expect(await kit.unfinished().isEmpty)
+        #expect(PlusIntroFeature.shippedInThisBuild.isEmpty)
+        #expect(rig.store.state == .none)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        #expect(!intro.canPresent)
+
+        #expect(Self.showsSlot(rig))
+        #expect(Presentation.slotDetail(rig.store.state) == nil)
+        let model = PlusProfileModel(store: rig.store, storeKit: kit, introduction: intro)
+        #expect(model.presentation.plan == .notActive)
+        #expect(model.presentation.actions == [.restore])
+
+        rig.api.plusTransactionAnswers = [.success(rig.active)]
+        rig.api.meAnswer = rig.user(plus: rig.active)
+        #expect(await model.restore() == .found)
+        #expect(rig.api.plusPosts == [transaction.post])
+        #expect(rig.store.state == .active(rig.active))
+    }
+
+    /// F1: Restore needs StoreKit only, not a product list (`offersPurchase`): with the config naming no product the offer
+    /// is closed, yet the slot and the page's Restore stay.
+    @Test func restoreDoesntWaitForSomethingToBuy() throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        (rig.env.flags as? StaticFlags)?.plus = PlusConfig(productIds: [], subscriptionGroupId: rig.config.subscriptionGroupId,
+                                                           features: rig.config.features)
+        #expect(!rig.store.offersPurchase)
+        #expect(rig.store.usesStoreKit)
+        #expect(Self.showsSlot(rig, shipped: MockPlus.shipped))
+        #expect(Self.page(rig, shipped: MockPlus.shipped).actions == [.restore])
     }
 
     @Test func demoDataKeepsTheDeletionWarning() throws {

@@ -18,8 +18,8 @@ final class PlusProfileModel {
 
     private(set) var restoring = false
     private(set) var restoreFoundNothing = false
-    /// StoreKit's name for `plus.product` when the store hasn't loaded its products (Plus bought on another device, or with
-    /// `plus.enabled` off): asked once, quietly; nil keeps "RYFT Plus".
+    /// StoreKit's name for `plus.product` when the store hasn't loaded its products (Plus bought on another device): asked
+    /// once, quietly, and only while `plus.enabled` lets the store use StoreKit; nil keeps "RYFT Plus".
     private(set) var fetchedName: (id: String, name: String)?
 
     init(store: PlusStore, storeKit: StoreKitClient, introduction: PlusIntroduction? = nil,
@@ -55,16 +55,18 @@ final class PlusProfileModel {
 
     var presentation: PlusProfilePresentation {
         let state = store.state
-        return PlusProfilePresentation(.init(state: state, productName: productName, offersPurchase: store.offersPurchase,
+        return PlusProfilePresentation(.init(state: state, productName: productName, canRestore: store.usesStoreKit,
                                              canPresentOffer: introduction?.canPresent ?? false,
                                              underlying: state.isFailed ? underlying : nil, restoring: restoring,
                                              restoreFoundNothing: restoreFoundNothing))
     }
 
     /// The page appeared: StoreKit's name for the account's product, if the store doesn't have it. A read only: nothing in
-    /// the store changes, and a failure leaves "RYFT Plus".
+    /// the store changes, and a failure leaves "RYFT Plus". With `plus.enabled` off (`usesStoreKit` false) nothing asks
+    /// StoreKit: "RYFT Plus" stays.
     func appear() async {
-        guard let id = productID, store.displayName(forProduct: id) == nil, fetchedName?.id != id else { return }
+        guard store.usesStoreKit, let id = productID, store.displayName(forProduct: id) == nil, fetchedName?.id != id
+        else { return }
         guard let product = try? await storeKit.products(for: [id]).first, product.id == id else { return }
         fetchedName = (id, product.displayName)
     }
