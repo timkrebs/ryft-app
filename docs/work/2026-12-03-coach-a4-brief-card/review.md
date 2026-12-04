@@ -87,3 +87,28 @@ relative-day issue as finding 4.
 
 Local only: `TodayTwoUpTileTests` (2 layout cases) fail on the iPhone 18 Pro / iOS 27.2 simulator on both branches,
 including #183, which doesn't touch Today.
+
+## Codex r2 (architect, both PRs), the last fix round
+
+Each test was written first and run red on the old code (#183 `18c28019`, #184 `a07bc1e8`, iPhone 18 Pro, iOS 27.2).
+For finding 5, Today's trigger was first moved into `AppState.scoresUpdatedAt` with its old body (`detailFetchedAt`),
+and the test was red against that.
+
+| # | Finding | Holds? | Test (red on the old code) | Fix | PR |
+|---|---|---|---|---|---|
+| 1 | [high] A late `PATCH /v1/me` answer restores a withdrawn grant | yes: a GET doesn't advance the user-change count, so the PATCH answer is written through with grant A | `aLatePatchAnswerNeverRestoresAWithdrawnGrant` | `Repository.confirmedConsent()`: a record only `GET /v1/me` (latest `askedAt` wins) and this phone's withdrawal write; `env.confirmedConsent` reads it; analytics keeps the stored user | #184 |
+| 2 | [high] A retry is sent after a withdrawal with nothing cached | yes | `aWithdrawalDuringA503BackoffSendsNoRetry` (remote `consent: null` and this phone's `DELETE` in flight) | `mayAsk(under:)` before every attempt (owner, gate, grant, no withdrawal in flight); any grant change moves the owner, cache or not | #184 |
+| 3 | [medium] A same-version re-grant within 1 s reuses the old brief | yes: 1 s tolerance; the store kept whole seconds | `aSameVersionRegrantWithinASecondDiscardsTheOldBrief`, `aResponseHeldAcrossASameVersionRegrantIsDropped`, `theGrantsIdentityIsItsServedTimeExactly` (µs, through the store) | `Consent.grant` = `granted_at` as served, encoded as that text; exact equality. No grant ID in the contract: CB7 | #184 |
+| 4 | [medium] A 404 verdict outlives a new grant | yes | `aNewGrantClearsAnOld404Verdict` | a grant change resets `availability` to `unknown` | #184 |
+| 5 | [medium] A history score write never queues a coach follow-up | yes: the key used `detailFetchedAt` only | `aHistoryScoreWriteQueuesAFollowUp` | `AppState.scoresUpdatedAt` (the newer of detail and `scoreFetchedAt`) keys Today's coach task and its `since` | #184 |
+| 6 | [medium] Stale Why delta and effect copy say yesterday/today | yes | `staleDeltaLineIsDated` (5 deltas × en_GB, de_DE), `staleDeltaLineReadsAsTheSpecWrites`, `staleEffectLinesAreDated`; `freshDeltaAndEffectKeepTheirWords` (lock-in, passes) | dated variants from the served day and the day before it (12 keys, EN + DE) | #183 |
+
+Changed by finding 3: `aCopyFromAnotherGrantIsDeletedNotShown` used to pin the 1 s tolerance (0.4 s = the same grant).
+It now pins exact identity: 0.4 s is another grant.
+
+Also green after the fixes, one class per run: `ConsentGateTests`, `ConsentAgreeTests`, `BodyDetailsTests`,
+`ProfileDataTests`, `MirrorDecodingTests`, `WithdrawalHoldModelTests` (`Consent` equality is now by `grant`).
+
+Open, not in this round: the card's Fuel row (`coach.fuel.delta`, "vs yesterday's plan", and its two VoiceOver
+strings) has the finding 6 wording on a stale brief. The first launch of this build has no consent record, so the brief
+stays hidden until the next `GET /v1/me` (fail closed).
