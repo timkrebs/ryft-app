@@ -178,6 +178,9 @@ final class OnboardingCoordinator {
     /// This account reached the tabs on this phone once (`reachedTabs()`); per account, so
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
+    /// The first run's screens shown or answered so far, in that order: their slots in the count (`firstRunPlan`). In
+    /// memory: a relaunch counts again from what is still due.
+    private(set) var firstRunShown: [FirstRunStep] = []
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
@@ -269,7 +272,7 @@ final class OnboardingCoordinator {
 
     /// RootView showed the tabs: from now on a gate is a sheet over them.
     func reachedTabs() {
-        guard !firstRunDone, let account = env.auth.accountID else { return }
+        guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         firstRunDone = true
         defaults.set(true, forKey: Self.key("firstRunDone", account))
         env.analytics.track(.onboardingStep(.done))
@@ -291,7 +294,8 @@ final class OnboardingCoordinator {
     func bodyDetailsPrefillWeight() async -> Double? {
         guard user?.servesBodyFields == true else { return nil }
         if let weight = bodySettings.weightKg { return weight }
-        guard !env.isDemo else { return nil }
+        // After "Not now" on Connect Apple Health nothing is read from it.
+        guard !env.isDemo, !env.settings.healthIntroDeclined else { return nil }
         let sent = flight
         let weight = await env.health.latestBodyMassKg()
         guard sent == flight else { return nil }
@@ -337,7 +341,66 @@ final class OnboardingCoordinator {
     /// Full screen, before the tabs (first run only).
     var flowStep: Step? {
         guard phase == .ready, isFirstRun else { return nil }
-        return missing.first { !deferred.contains($0) }
+        return missing.first { !deferred.contains($0) && mayRoute(FirstRunStep($0)) }
+    }
+
+    /// The counted screen on show and not answered yet: the last one shown, while it is still pending (due, and not put
+    /// off). A step that becomes due after it waits behind it (`mayRoute`).
+    private var activeFirstRunScreen: FirstRunStep? {
+        guard isFirstRun, let last = firstRunShown.last else { return nil }
+        if let step = last.flowStep { return missing.contains(step) && !deferred.contains(step) ? last : nil }
+        return isDue(last) ? last : nil
+    }
+
+    /// Whether `step` may take the screen now: no other counted screen is on show unanswered, or `step` is a gate the
+    /// platform enforces. A step that becomes due late (a `devices.setup` turned on while Apple Health's intro shows) is
+    /// queued behind the active screen, in the plan's order: routing and the count agree, and no number goes back (Codex
+    /// r3 on #182).
+    private func mayRoute(_ step: FirstRunStep) -> Bool {
+        guard let active = activeFirstRunScreen, active != step else { return true }
+        return step.flowStep?.isGate == true
+    }
+
+    func progress(for step: FirstRunStep) -> FirstRunProgress? {
+        firstRunPlan?.progress(at: step)
+    }
+
+    /// The run's count, from the screens already shown and the routing's own `isDue`: nil outside a first run, in demo
+    /// data, and without /me (a cached or timed-out check cannot tell whether About you and Wear are due).
+    var firstRunPlan: FirstRunPlan? {
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn, facts.userKnown else { return nil }
+        return FirstRunPlan.make(shown: firstRunShown, due: isDue)
+    }
+
+    /// One predicate per counted step, the one its routing uses (`flowStep`, `showsAnalyticsStep`, RootView's Apple
+    /// Health intro, `showsTrackerSetup`): whether this account still gets the screen, not whether it's its turn.
+    /// A new step is one case here and one line in `firstRunScreen`.
+    func isDue(_ step: FirstRunStep) -> Bool {
+        switch step {
+        case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
+        case .analytics: return env.analytics.showsPrompt
+        case .health: return HealthBootstrap.needsIntro(in: env)
+        // The notification step (stacked PR) answers here with its own predicate.
+        case .notifications: return false
+        case .trackerSetup: return trackerSetupDue
+        }
+    }
+
+    /// The counted screen RootView shows now, in its order; nil on the splash, the tabs, a sheet and outside a first run.
+    var firstRunScreen: FirstRunStep? {
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        if let flowStep { return FirstRunStep(flowStep) }
+        if showsAnalyticsStep { return .analytics }
+        if isDue(.health) { return .health }
+        if showsTrackerSetup { return .trackerSetup }
+        return nil
+    }
+
+    /// RootView showed `step` (its `onChange` of `firstRunScreen`, never from a body): its slot is kept from now on, so
+    /// its number doesn't move when eligibility changes. Answers record theirs too.
+    func firstRunScreenShown(_ step: FirstRunStep?) {
+        guard let step, isFirstRun, !env.isDemo, !firstRunShown.contains(step) else { return }
+        firstRunShown.append(step)
     }
 
     /// The usage analytics question, full screen, on the first run only (decision B, analytics-sdk plan.md): after the
@@ -348,8 +411,8 @@ final class OnboardingCoordinator {
     /// ends it, and an account past its first run is never asked here (Profile → Privacy). Observable through what it
     /// reads.
     var showsAnalyticsStep: Bool {
-        phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn
-            && env.analytics.showsPrompt
+        phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
+            && mayRoute(.analytics)
     }
 
     /// Over the tabs: a gate that appeared after the first run.
@@ -426,6 +489,7 @@ final class OnboardingCoordinator {
     func later(_ step: Step) {
         guard canDefer(step) else { return }
         clearError()
+        firstRunScreenShown(FirstRunStep(step))
         switch step {
         case .aboutYou: finishAboutYou()
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
@@ -436,6 +500,7 @@ final class OnboardingCoordinator {
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou() {
+        firstRunScreenShown(.aboutYou)
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
@@ -494,6 +559,15 @@ final class OnboardingCoordinator {
         let unresolved = consent.withdrawalUnresolvedSince
         if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
+        let binding = AccountBinding(env)
+        // An earlier installation may already have answered Apple's prompt. Resolve it before counting the intro.
+        if HealthBootstrap.needsIntro(in: env) {
+            let access = await env.health.accessStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            if access == .asked, !env.settings.healthIntroDeclined {
+                env.settings.healthIntroDone = true
+            }
+        }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
             phase = .ready
@@ -503,7 +577,7 @@ final class OnboardingCoordinator {
         let since = changedSince ?? [unsettled?.at, unresolved].compactMap { $0 }.max()
         let answer = await fetchWithTimeout(changedSince: since, userInitiated: userInitiated)
         // Signed out or another account meanwhile: that answer isn't theirs.
-        guard env.auth.accountID == account else { return nil }
+        guard binding.isCurrent(in: env) else { return nil }
         // Written through inside its read (and the time zone's PATCH): the gates below decide from it in this step
         // (ADR 0008, 0018). The Repository's, not the answer: one asked for before this phone changed the user (a
         // withdrawal) was dropped there, and its consent mustn't clear a gate here either.
@@ -644,6 +718,7 @@ final class OnboardingCoordinator {
             resumeWaiting()
         }
         self.account = account
+        firstRunShown = []
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil
@@ -1237,6 +1312,7 @@ extension OnboardingCoordinator {
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
     func finishWear() {
+        firstRunScreenShown(.wear)
         wearAsked = true
         defaults.set(true, forKey: key("wearAsked"))
     }
@@ -1249,8 +1325,18 @@ extension OnboardingCoordinator {
 
     /// After Apple Health access, once per account (design.md §8): the cards of the trackers to set up.
     var showsTrackerSetup: Bool {
-        phase == .ready && env.flags.isOn(.devicesSetup) && isFirstRun && !trackerSetupDone && !env.isDemo
-            && env.auth.isSignedIn && !setupTrackers.isEmpty
+        phase == .ready && isFirstRun && !env.isDemo && env.auth.isSignedIn && isDue(.trackerSetup)
+    }
+
+    private var trackerSetupDue: Bool {
+        env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
+    }
+
+    /// The setup screen's Check sync, on the chosen trackers: made once, on its tap. After "Not now" on Apple Health it
+    /// reads and asks nothing and points to Today's Connect Apple Health (Codex r1, finding 2): Profile's Check sync is
+    /// where an explicit Allow access lives.
+    func setupCheck() -> TrackerCheckModel {
+        .make(env: env, trackers: devices.trackers, keepsHealthDecline: true)
     }
 
     /// A deleted account's answers to "What do you wear?" and the setup screen leave this phone too.
@@ -1262,6 +1348,7 @@ extension OnboardingCoordinator {
     /// Done (the guides count as set up, but those put off) or "Show me again later" (all of them, for
     /// Profile → Devices & sync); then the tabs.
     func finishTrackerSetup(later: Bool) {
+        firstRunScreenShown(.trackerSetup)
         for tracker in setupTrackers {
             if later {
                 devices.markLater(tracker.id)

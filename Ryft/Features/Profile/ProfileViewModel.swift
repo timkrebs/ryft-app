@@ -450,7 +450,7 @@ final class ProfileViewModel {
     func refreshHealthStatus() async { healthStatus = await env.health.accessStatus() }
 
     func requestHealthAccess() async {
-        try? await env.health.requestAuthorization()
+        await HealthBootstrap.requestAccess(in: env, using: env.health)
         await refreshHealthStatus()
     }
 
@@ -2315,6 +2315,9 @@ final class TrackerCheckModel {
         case idle, running, done
         /// RYFT never asked for Health access (D2 K9).
         case notAsked
+        /// Apple Health was put off with "Not now" (`Settings.healthIntroDeclined`) and this check keeps to it
+        /// (`keepsHealthDecline`): nothing read, nothing asked; Today's Connect Apple Health is the way back (RFT-192 D2).
+        case healthDeferred
         /// No Apple Health on this device.
         case unavailable
         /// The phone is locked (protected data): unlock and check again.
@@ -2336,14 +2339,19 @@ final class TrackerCheckModel {
     @ObservationIgnored private let env: AppEnvironment
     @ObservationIgnored private let health: HealthStore
     @ObservationIgnored private var started = false
+    /// Tracker setup's check (onboarding, and its sheet from Today): after "Not now" on Apple Health it neither probes
+    /// nor asks iOS. Profile's and Today's own Check sync don't: their Allow access is an explicit request (plan D1).
+    @ObservationIgnored private let keepsHealthDecline: Bool
 
     /// `trackers`: catalog ids (`TrackerSelectionStore.trackers` once T2 lands); unknown ids are dropped.
-    init(env: AppEnvironment, health: HealthStore, trackers ids: [String], catalog: TrackerCatalog? = nil) {
+    init(env: AppEnvironment, health: HealthStore, trackers ids: [String], catalog: TrackerCatalog? = nil,
+         keepsHealthDecline: Bool = false) {
         let catalog = catalog ?? env.trackerCatalog
         var seen = Set<String>()
         let chosen = ids.filter { seen.insert($0).inserted }.compactMap(catalog.tracker)
         self.env = env
         self.health = health
+        self.keepsHealthDecline = keepsHealthDecline
         self.catalog = catalog
         selection = chosen
         trackers = chosen
@@ -2352,8 +2360,10 @@ final class TrackerCheckModel {
 
     /// The one place that picks the store: in demo mode the `-RyftSyncCheck` scenario's (Debug), else the
     /// Garmin-like or Apple Watch one, never this iPhone's Health; otherwise `env.health`.
-    static func make(env: AppEnvironment, trackers: [String]) -> TrackerCheckModel {
-        guard env.isDemo else { return TrackerCheckModel(env: env, health: env.health, trackers: trackers) }
+    static func make(env: AppEnvironment, trackers: [String], keepsHealthDecline: Bool = false) -> TrackerCheckModel {
+        guard env.isDemo else {
+            return TrackerCheckModel(env: env, health: env.health, trackers: trackers, keepsHealthDecline: keepsHealthDecline)
+        }
         let requested = SyncCheckScenario.requested
         let scenario = requested ?? (trackers.contains("garmin") ? .garmin : .appleWatch)
         return TrackerCheckModel(env: env, health: scenario.store(now: env.clock.now()),
@@ -2387,6 +2397,8 @@ final class TrackerCheckModel {
         guard phase != .running else { return }
         // Before the first await, so a second tap can't start another run.
         started = true
+        // Before anything touches HealthKit, `accessStatus()` included.
+        guard !healthDeferred else { phase = .healthDeferred; return }
         phase = .running
         let account = env.auth.accountID
         guard health.isAvailable else { phase = .unavailable; return }
@@ -2418,10 +2430,16 @@ final class TrackerCheckModel {
         }
     }
 
-    /// K9's Allow access: the system prompt, then the check.
+    /// K9's Allow access: the system prompt, then the check. Never while this check keeps a "Not now": that request is
+    /// Today's Connect Apple Health.
     func requestAccess() async {
-        try? await health.requestAuthorization()
+        if !healthDeferred { await HealthBootstrap.requestAccess(in: env, using: health) }
         await run()
+    }
+
+    /// "Not now" on Apple Health holds for this check (`keepsHealthDecline`); demo data has no decline.
+    private var healthDeferred: Bool {
+        keepsHealthDecline && !env.isDemo && env.settings.healthIntroDeclined
     }
 
     private static func checking(_ trackers: [Tracker]) -> [TrackerCheck] {
@@ -3452,7 +3470,7 @@ final class DevicesViewModel {
     func refreshHealthStatus() async { healthStatus = await env.health.accessStatus() }
 
     func requestHealthAccess() async {
-        try? await env.health.requestAuthorization()
+        await HealthBootstrap.requestAccess(in: env, using: env.health)
         await refreshHealthStatus()
     }
 

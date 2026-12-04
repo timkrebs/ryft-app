@@ -5,22 +5,22 @@ import UIKit
 
 // MARK: - Apple Health
 
-/// After sign-in, once per account: what RYFT reads from Apple Health, why, and
-/// where it goes — then the system's permission sheet. Declining keeps the app
-/// usable (empty states, Profile → Data → Allow access).
+/// After sign-in: what RYFT reads from Apple Health, why, and where it goes.
+/// Continue asks iOS. After deferring, Today and Profile can ask later.
 struct HealthPermissionView: View {
     @Environment(\.appEnvironment) private var env
     /// Previews and tests: the busy state, which the model only enters while the system sheet is up.
     var showsBusy = false
+    var progress: FirstRunProgress?
 
     var body: some View {
-        HealthPermissionScreen(model: HealthOnboardingViewModel(env: env), showsBusy: showsBusy)
+        HealthPermissionScreen(model: HealthOnboardingViewModel(env: env), showsBusy: showsBusy, progress: progress)
     }
 }
 
 /// "Connect Apple Health" as a state machine (`HealthOnboardingMachine`): explain →
 /// requesting → granted → firstSync, or denied ("Not now", or the request failed).
-/// Both ends mark the intro as done; RootView then shows the tabs and the first sync starts.
+/// Both ends finish the intro. Deferring it keeps automatic Apple Health work paused.
 @MainActor
 @Observable
 final class HealthOnboardingViewModel {
@@ -52,15 +52,20 @@ final class HealthOnboardingViewModel {
         if phase == .granted { machine.enter(.firstSync) }
     }
 
-    func notNow() { machine.enter(.denied) }
+    func notNow() {
+        guard phase == .explain else { return }
+        env.settings.healthIntroDeclined = true
+        machine.enter(.denied)
+    }
 }
 
-/// Nocturne (PR 6 A §A-10): the lock-up row, the 72 pt outline mark (its pulse drawn once), the title, the lead, the three
+/// Nocturne (PR 6 A §A-10): the lock-up row, the 72 pt outline mark (its pulse drawn once), the title, the lead, the four
 /// points as a card and the policy link; Continue (busy while the system sheet is up: the pill's spinner, the title stays) and
 /// Not now pinned under the page.
 private struct HealthPermissionScreen: View {
     @State var model: HealthOnboardingViewModel
     let showsBusy: Bool
+    let progress: FirstRunProgress?
     @State private var legal: LegalPage?
 
     private var isBusy: Bool { model.isRequesting || showsBusy }
@@ -68,14 +73,15 @@ private struct HealthPermissionScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // Decoration: VoiceOver starts at the title, the first heading.
-                WordmarkLockup()
-                    .frame(height: OnboardingSpec.headerHeight)
-                    .accessibilityHidden(true)
-                HealthIllustration()
-                    .padding(.top, OnboardingSpec.titleGap)
-                ScreenHeaderTitle(text: Text("Connect Apple Health"))
-                    .padding(.top, HealthPermissionSpec.titleGap)
+                VStack(alignment: .leading, spacing: 0) {
+                    FirstRunHeader(progress: progress)
+                    HealthIllustration()
+                        .accessibilityHidden(true)
+                    ScreenHeaderTitle(text: Text("Connect Apple Health"))
+                        .padding(.top, HealthPermissionSpec.titleGap)
+                        .accessibilitySortPriority(2)
+                }
+                .accessibilityElement(children: .contain)
                 Text("RYFT turns what your watch writes to Apple Health into recovery, strain and sleep scores.")
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
@@ -87,7 +93,10 @@ private struct HealthPermissionScreen: View {
                     OnboardingPoint(symbol: "server.rack", title: "Where it goes",
                                     text: "To your RYFT account, where the scores are calculated. Never used for advertising, never sold.")
                     OnboardingPoint(symbol: "hand.raised", title: "You decide",
-                                    text: "Choose the data types on the next screen. You can change them later in the Health app, and delete your account and data in Profile.")
+                                    text: "You can change what RYFT reads later in the Health app, and delete your account and data in Profile.")
+                    OnboardingPoint(symbol: "switch.2", title: "On the next screen",
+                                    text: "iOS lists the data types RYFT can read. Tap Turn On All. If you switch any off, some scores stay empty, and RYFT can't see which ones you refused.")
+                        .accessibilityIdentifier("health.nextScreen")
                 }
                 .padding(.top, HealthPermissionSpec.pointsGap)
                 Button { legal = .privacy } label: { Text("Privacy Policy") }
@@ -136,20 +145,20 @@ enum HealthLinks {
 
 // Dark only (NOCTURNE_STYLE §1).
 #Preview("Connect Apple Health") {
-    HealthPermissionView()
-        .environment(Settings.shared)
+    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7))
+        .environment(\.appEnvironment, .test())
         .preferredColorScheme(.dark)
 }
 
 #Preview("Connect Apple Health · busy") {
     HealthPermissionView(showsBusy: true)
-        .environment(Settings.shared)
+        .environment(\.appEnvironment, .test())
         .preferredColorScheme(.dark)
 }
 
 #Preview("Connect Apple Health · AX3") {
-    HealthPermissionView()
-        .environment(Settings.shared)
+    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7))
+        .environment(\.appEnvironment, .test())
         .preferredColorScheme(.dark)
         .dynamicTypeSize(.accessibility3)
 }

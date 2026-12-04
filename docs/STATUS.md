@@ -1,4 +1,4 @@
-# Status — 2026-12-03
+# Status — 2026-12-04
 
 ## Contract
 
@@ -47,6 +47,45 @@ Plan, spec, design note and review: `docs/work/2026-12-03-coach-a4-brief-card/`.
   - the existing confidence marks (half for estimated, empty for missing)
 
 **Blocked on config:** `today.recommendation` stays off until the platform serves A2 and the January privacy version is in force (D358).
+
+## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
+
+- Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,
+  German, `app.structure_v2` and the other features on), 66 captures at 1x in `shots/` with `shots/index.md` (how each
+  screen was reached, or why there is none). Codex compared the 61 frames with Figma's screenshots in five batches;
+  ios-lead checked three entries per batch and corrected five (`review.md`). `audit.md` now has the comparison per
+  frame (§5), 60 questions for the owner (§6) and the frames to change in Figma (§7).
+- Found: 40 frames differ from their counterpart, 19 have none (goal and finish steps, status, live cardio, muscle
+  sheets, photo log, weekly review, coach chat, RYFT Plus, the recovery detail), and 2 are in open PRs (`o8` in #182,
+  `t4` in #184). 32 changes fall to the app (rule 6, mostly layout and grouping), 53 to Figma (served figures, privacy,
+  the catalog's words).
+- Open: the owner's answers to §6; `o8` and `t4` after #182 and #184; `p5`'s consent rows on an account. Seen while
+  checking, not yet a bug: the Sleep and workout captures print 12-hour times under `de_DE`; check on a device set to
+  German. Simulator only, nothing on a device.
+
+## 2026-12-03 · Figma hand-over: frame index, tokens, first audit, muscle map spec
+
+- Done (docs only, no code): `docs/work/2026-12-03-figma-handover/` with the 61 frames and their node links, Figma's
+  variables and text styles against `Theme` and `Typography`, a first audit of each frame against the app, the muscle
+  map's spec with its figures as path data (`muscle-map/muscle-map.json`), and the brief for the implementing and the
+  reviewing agent. One question for the platform in `API_REQUESTS.md` → Muscle map.
+- Found: the prototype was drawn without the app's code. Eight topics where the frames move, not the app
+  (`audit.md` §1): first-run steps, the training load's two parts, the 18 muscles and three states of
+  `DayDetail.muscles`, the language, text contrast, hit targets, the tab bar's two forms, served figures only.
+- Open: the audit was made from the source at `8c6eebf`, not on a simulator; step 1 of the brief repeats it with
+  captures. The frames that have to change in Figma.
+- Decided by the owner on 2026-12-03: three muscle states as in the contract, colour strength from `sets_7d`, and the
+  glass look for the whole app (`tokens.md` → Glass, with the contrast, Reduce Transparency and performance checks it
+  needs). The frames were updated to match. Five smaller decisions stay open in `muscle-map/ui.md` §7.
+
+## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
+
+- Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers
+  and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
+  requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
+  first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
+- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
+- Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 

@@ -12,7 +12,7 @@ struct OnboardingFlowView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             if let step = model.flowStep {
-                OnboardingStepView(step: step, model: model)
+                OnboardingStepView(step: step, model: model, progress: model.progress(for: FirstRunStep(step)))
                     .id(step)
                     .transition(.opacity)
             }
@@ -25,13 +25,14 @@ struct OnboardingFlowView: View {
 struct OnboardingStepView: View {
     let step: OnboardingCoordinator.Step
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
 
     var body: some View {
         switch step {
-        case .invite: InviteCodeView(model: model)
-        case .consent: ConsentView(model: model)
-        case .aboutYou: AboutYouView(model: model)
-        case .wear: TrackerPickerView(model: model)
+        case .invite: InviteCodeView(model: model, progress: progress)
+        case .consent: ConsentView(model: model, progress: progress)
+        case .aboutYou: AboutYouView(model: model, progress: progress)
+        case .wear: TrackerPickerView(model: model, progress: progress)
         }
     }
 }
@@ -52,6 +53,23 @@ enum OnboardingSpec {
     static let quietGap: CGFloat = 4
 }
 
+/// The lock-up and progress rule share the same spacing across the first-run screens.
+struct FirstRunHeader: View {
+    let progress: FirstRunProgress?
+
+    var body: some View {
+        WordmarkLockup()
+            .frame(height: OnboardingSpec.headerHeight)
+            .accessibilityHidden(true)
+            .padding(.bottom, progress == nil ? OnboardingSpec.titleGap : FirstRunStepRuleSpec.topGap)
+        if let progress {
+            FirstRunStepRule(step: progress.step, count: progress.count)
+                .padding(.bottom, FirstRunStepRuleSpec.titleGap)
+                .accessibilitySortPriority(1)
+        }
+    }
+}
+
 /// A step's frame: in the first run the lock-up row, 24 below it the title (26 Light, header trait), 12 below the lead
 /// (16 pt `textSecondary`), 24 below that the content; as a sheet (`showsLockup` false) the title starts 24 below the grabber.
 /// One scroll, 20 from the sides, at most 480 wide, the keyboard dismissed by a drag. A long step pins its actions with
@@ -61,28 +79,29 @@ struct OnboardingScreen<Content: View>: View {
     private let lead: Text
     private let showsLockup: Bool
     private let dismissible: Bool
+    private let progress: FirstRunProgress?
     private let content: Content
 
     /// `dismissible`: the step can wait (`OnboardingCoordinator.canDefer`); as a sheet only then does it show the grabber.
-    init(title: Text, lead: Text, showsLockup: Bool, dismissible: Bool = true, @ViewBuilder content: () -> Content) {
+    init(title: Text, lead: Text, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.lead = lead
         self.showsLockup = showsLockup
         self.dismissible = dismissible
+        self.progress = progress
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if showsLockup {
-                    // Decoration: VoiceOver starts at the step's title, its first heading.
-                    WordmarkLockup()
-                        .frame(height: OnboardingSpec.headerHeight)
-                        .padding(.bottom, OnboardingSpec.titleGap)
-                        .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    if showsLockup { FirstRunHeader(progress: progress) }
+                    ScreenHeaderTitle(text: title)
+                        .accessibilitySortPriority(2)
                 }
-                ScreenHeaderTitle(text: title)
+                .accessibilityElement(children: .contain)
                 lead
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
@@ -199,6 +218,7 @@ enum OnboardingPointSpec {
 /// out for the wrong account.
 struct InviteCodeView: View {
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
     @Environment(AuthService.self) private var auth
     /// The launch sequence plays over the root: no keyboard over its arcs, no keystrokes into a field nobody sees.
     @Environment(\.launchCoversRoot) private var launchCovers
@@ -218,7 +238,7 @@ struct InviteCodeView: View {
     var body: some View {
         OnboardingScreen(title: Text("Enter your invite code"),
                          lead: Text("RYFT is invite-only during the beta. The person who invited you has a code for you, like RYFT-7K3M-QX9P."),
-                         showsLockup: model.isFirstRun, dismissible: model.canDefer(.invite)) {
+                         showsLockup: model.isFirstRun, dismissible: model.canDefer(.invite), progress: progress) {
             GroupedCard {
                 FormField(Text("Invite code"), isFocused: focused) {
                     TextField(text: Bindable(model).inviteCode, prompt: Text(verbatim: "RYFT-XXXX-XXXX").fieldPrompt()) {
@@ -296,6 +316,7 @@ private enum InviteSpec {
 /// pill's spinner, the title stays), Not now and the version caption, all inline in one scroll.
 struct ConsentView: View {
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
     @State private var agreed = false
     @State private var legal: LegalPage?
 
@@ -303,7 +324,7 @@ struct ConsentView: View {
         OnboardingScreen(title: Text("Your health data, your consent"),
                          lead: Text("To calculate your scores, RYFT processes health data from Apple Health and what you enter in the app. Here is what that means.",
                                     comment: "Lead of the health data consent screen."),
-                         showsLockup: model.isFirstRun) {
+                         showsLockup: model.isFirstRun, progress: progress) {
             if let earlier = model.earlierConsent {
                 InlineMessage(message: String(localized: "The privacy policy changed since you agreed on \(Fmt.date(earlier.grantedAt)). Read what changed, then agree again."),
                               systemImage: "doc.badge.clock")
@@ -463,6 +484,7 @@ struct CheckboxToggleStyle: ToggleStyle {
 /// "Choose your birth year", then the years newest first, as the wheel does.
 struct AboutYouView: View {
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
     @State private var year: Int?
     @State private var sex: Sex?
     @State private var weight = ""
@@ -472,8 +494,9 @@ struct AboutYouView: View {
 
     @Environment(\.locale) private var locale
 
-    init(model: OnboardingCoordinator, sex: Sex? = nil) {
+    init(model: OnboardingCoordinator, sex: Sex? = nil, progress: FirstRunProgress? = nil) {
         self.model = model
+        self.progress = progress
         _sex = State(initialValue: sex)
     }
 
@@ -490,7 +513,7 @@ struct AboutYouView: View {
     var body: some View {
         OnboardingScreen(title: Text("About you"),
                          lead: Text("Your birth year gives an estimate of your maximum heart rate, which strain and heart-rate zones are measured against. RYFT keeps only the year."),
-                         showsLockup: model.isFirstRun) {
+                         showsLockup: model.isFirstRun, progress: progress) {
             if isSaved {
                 let editor = model.bodySettings
                 GroupedCard(GroupTitle(Text("Estimated from your birth year"))) {
@@ -591,9 +614,12 @@ struct OnboardingStepPreview: View {
     /// Demo data: consent's version comes from the mock config, read by the step itself (`loadPolicyIfMissing()`).
     @State private var model: OnboardingCoordinator
 
-    init(step: OnboardingCoordinator.Step, saved: Bool = false) {
+    let progress: FirstRunProgress?
+
+    init(step: OnboardingCoordinator.Step, saved: Bool = false, progress: FirstRunProgress? = nil) {
         self.step = step
         self.saved = saved
+        self.progress = progress
         let state = AppState.preview()
         if step == .aboutYou, !saved {
             var user = MockData.user
@@ -606,7 +632,7 @@ struct OnboardingStepPreview: View {
     }
 
     var body: some View {
-        OnboardingStepView(step: step, model: model)
+        OnboardingStepView(step: step, model: model, progress: progress)
             .task { if saved { await model.saveAboutYou(birthYear: 1990) } }
     }
 }
@@ -631,7 +657,7 @@ struct OnboardingStepPreview: View {
 }
 
 #Preview("About you") {
-    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+    OnboardingStepPreview(step: .aboutYou, progress: FirstRunProgress(step: 3, count: 7)).previewEnvironment()
 }
 
 @MainActor
@@ -651,7 +677,7 @@ private func aboutYouHealthPreview() -> some View {
 #Preview("About you · Apple Health weight") { aboutYouHealthPreview() }
 
 #Preview("About you · AX3") {
-    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+    OnboardingStepPreview(step: .aboutYou, progress: FirstRunProgress(step: 3, count: 7)).previewEnvironment()
         .dynamicTypeSize(.accessibility3)
 }
 
@@ -683,3 +709,7 @@ struct AboutYouMissedSavePreview: View {
     AboutYouMissedSavePreview().previewEnvironment()
 }
 #endif
+
+#Preview("About you · no progress") {
+    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+}

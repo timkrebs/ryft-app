@@ -7,6 +7,7 @@ struct TrackerDirectConnectionStep: View {
     let api: any DirectConnectionsAPI
     let browser: () -> any DirectConnectionBrowser
     let showsLockup: Bool
+    var progress: FirstRunProgress?
     let back: () -> Void
     let finish: () -> Void
 
@@ -16,7 +17,7 @@ struct TrackerDirectConnectionStep: View {
     var body: some View {
         OnboardingScreen(title: Text("Connect your tracker"),
                          lead: Text("Sign in with your tracker service to choose what data to share with RYFT."),
-                         showsLockup: showsLockup) {
+                         showsLockup: showsLockup, progress: progress) {
             VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
                 ForEach(providers, id: \.self) { provider in connectionCard(provider) }
                 if let failure = connections.actionFailure ?? connections.loadFailure {
@@ -81,5 +82,32 @@ struct TrackerDirectConnectionStep: View {
     private func refresh() async {
         guard connections.account == account, env.connectivity.isOnline else { return }
         await connections.refresh(api)
+    }
+}
+
+@MainActor
+private func trackerConnectionPreview(size: DynamicTypeSize = .large) -> some View {
+    TrackerDirectConnectionStep(providers: ["garmin"], account: "preview", api: DirectConnectionPreviewAPI(),
+                                browser: { DirectConnectionWebSession() }, showsLockup: true,
+                                progress: FirstRunProgress(step: 4, count: 6), back: {}, finish: {})
+        .environment(\.appEnvironment, .preview())
+        .preferredColorScheme(.dark)
+        .dynamicTypeSize(size)
+}
+
+#Preview("Connect your tracker") { trackerConnectionPreview() }
+#Preview("Connect your tracker · AX3") { trackerConnectionPreview(size: .accessibility3) }
+
+private struct DirectConnectionPreviewAPI: DirectConnectionsAPI {
+    func directConnections() async throws -> DirectConnectionsResponse {
+        let garmin = DirectConnectionOffer(provider: "garmin", provides: [], history: "", accepting: true)
+        return DirectConnectionsResponse(connections: [], available: [garmin], providers: [])
+    }
+    func startDirectConnection(_ provider: String) async throws -> DirectConnectionStart { throw DirectConnectionFailure.invalidResponse }
+    func confirmDirectConnection(_ provider: String, ticket: String) async throws -> DirectConnection {
+        throw DirectConnectionFailure.invalidResponse
+    }
+    func deleteDirectConnection(_ provider: String) async throws -> DirectConnectionDeleted {
+        throw DirectConnectionFailure.invalidResponse
     }
 }

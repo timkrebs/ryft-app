@@ -554,7 +554,7 @@ struct TodayView: View {
         VStack(spacing: TodayLayout.cardGap) {
             // The coach's brief: first under the tiles, above My Day (13.2, position A). Hidden, nothing takes its place.
             coachBriefCard(day)
-            if model.showsHealthHint { HealthAccessHint() }
+            if model.showsHealthHint { HealthAccessHint(offersConnection: true) }
             if model.showsPushPrompt {
                 PushPrePromptCard {
                     Task { await model.enablePush() }

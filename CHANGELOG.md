@@ -16,6 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
 - The coach's daily brief on Today (behind `today.recommendation`): under the three scores, a stance for the day with a suggested strain range, fuel targets and tonight's sleep window, and "How today was decided" with the reasons for each, what yesterday changed and what could change it. Offline it shows the last brief (yesterday's is dated). A consent withdrawal removes the copy kept on the iPhone.
@@ -197,6 +198,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.
 - Workout volume before RYFT scores a session counts body weight and both sides of one-arm or one-leg exercises; when RYFT can't know it yet, it shows "–" instead of a wrong number, in History and the import preview too. Recent Sets' best counts only the sets you ticked off, the live estimated 1RM shows tenths of a kilo like History, a set's RPE can't be set below 1, and each set shows the day of its workout.

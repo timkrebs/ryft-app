@@ -9,6 +9,7 @@ import SwiftUI
 /// button answers, and "Not now" is an answer (`Analytics.setOptIn(false)`), so the step never comes back. Any answer holds until
 /// sign-out; Profile → Privacy changes it.
 struct AnalyticsOptInStepView: View {
+    var progress: FirstRunProgress?
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var legal: LegalPage?
@@ -33,7 +34,7 @@ struct AnalyticsOptInStepView: View {
     private func page(answersInline: Bool, analytics: Analytics) -> some View {
         OnboardingScreen(title: Text("Share usage analytics?"),
                          lead: Text("This is separate from your health-data consent. It stays off unless you say yes."),
-                         showsLockup: true, dismissible: false) {
+                         showsLockup: true, dismissible: false, progress: progress) {
             GroupedCard {
                 OnboardingPoint(symbol: "square.grid.2x2", title: "What is counted",
                                 // swiftlint:disable:next line_length
@@ -79,7 +80,7 @@ struct AnalyticsStepPreview: View {
     @State private var env = AppEnvironment.preview()
 
     var body: some View {
-        AnalyticsOptInStepView()
+        AnalyticsOptInStepView(progress: FirstRunProgress(step: 4, count: 6))
             .environment(\.appEnvironment, env)
             .dynamicTypeSize(typeSize)
             .preferredColorScheme(.dark)

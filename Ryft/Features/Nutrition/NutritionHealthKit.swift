@@ -72,7 +72,9 @@ struct NutritionWeightSharingView: View {
                 }
                 try model.needsFullAccess()
                 enabled = health.sharesBodyMass
-                await health.enableBackgroundDelivery()
+                // After "Not now" on Connect Apple Health, no deliveries: no observer would answer them, and the
+                // sync skips Apple Health (`SyncService`) until Today's or Profile's request clears it.
+                if !env.settings.healthIntroDeclined { await health.enableBackgroundDelivery() }
                 await screens.coordinator.run(.userInitiated)
             }
         } catch {

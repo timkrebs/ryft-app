@@ -153,14 +153,17 @@ enum SourcesFreshness: Equatable, Sendable {
 }
 
 /// Check sync's one primary action (§4.5, D6C-15): "Allow access" while RYFT never asked, else "Check again", busy while
-/// the check runs and disabled without Apple Health.
+/// the check runs and disabled without Apple Health. None after "Not now" in tracker setup: the way back is Today's
+/// Connect Apple Health, and checking again finds the same.
 enum CheckSyncPrimary: Equatable, Sendable {
     case allowAccess
     case checkAgain(busy: Bool, enabled: Bool)
+    case none
 
     static func decide(_ phase: TrackerCheckModel.Phase) -> CheckSyncPrimary {
         switch phase {
         case .notAsked: return .allowAccess
+        case .healthDeferred: return .none
         case .running: return .checkAgain(busy: true, enabled: true)
         case .unavailable: return .checkAgain(busy: false, enabled: false)
         case .idle, .done, .locked, .failed: return .checkAgain(busy: false, enabled: true)
