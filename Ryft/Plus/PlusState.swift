@@ -9,6 +9,18 @@ enum PlusActivity: Equatable, Sendable {
     case idle, activating, pending, failed(PlusFailure)
 }
 
+/// What Restore purchases came to (`PlusStore.restore()`), so its caller doesn't guess from the state before and after.
+enum PlusRestoreOutcome: Equatable, Sendable {
+    /// Plus is active for this account now.
+    case found
+    /// The App Store answered and nothing here is Plus.
+    case nothingFound
+    /// The App Store couldn't be reached, or what it found failed to activate: the state shows the failure.
+    case failed(PlusFailure)
+    /// The Apple Account sheet was dismissed, the account changed, or another purchase or restore was running: no result.
+    case cancelled
+}
+
 enum PlusState: Equatable, Sendable {
     case unknown, none, active(Plus), stale(Plus, asOf: Date), activating, pending, failed(PlusFailure)
 

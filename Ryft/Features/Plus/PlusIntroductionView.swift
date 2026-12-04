@@ -44,7 +44,8 @@ struct PlusIntroductionSheet: View {
 
     var body: some View {
         PlusIntroductionContent(presentation: model.presentation, features: model.features,
-                                products: model.introduction.store.products, restoredPlus: model.restoredPlus,
+                                productName: { [store = model.introduction.store] in store.displayName(forProduct: $0) },
+                                fromRestore: model.activatedByRestore,
                                 actions: PlusIntroductionActions(
                                     purchase: { await model.purchase($0) },
                                     restore: { await model.restore() },
@@ -91,9 +92,10 @@ enum PlusIntroductionSpec {
 struct PlusIntroductionContent: View {
     let presentation: PlusIntroductionPresentation
     let features: PlusIntroFeatures
-    /// The store's products: the plan summary's name for `plus.product` (A11).
-    var products: [PlusProduct] = []
-    var restoredPlus = false
+    /// StoreKit's name for `plus.product` in the plan summary (A11): `PlusStore.displayName(forProduct:)`.
+    var productName: (String?) -> String? = { _ in nil }
+    /// Plus turned on through Restore: announced as "RYFT Plus restored." (`PlusIntroductionModel.activatedByRestore`).
+    var fromRestore = false
     let actions: PlusIntroductionActions
 
     @Environment(\.locale) private var locale
@@ -122,13 +124,18 @@ struct PlusIntroductionContent: View {
             }
             .closeDisabled(presentation.closeDisabled)
             .closeIdentifier("sheet.close")
+            // A13: a panel is announced when it appears; a notice announces itself (`InlineMessage`).
             .onChange(of: presentation.subscription) { _, new in
-                if case .panel(.activating) = new { announce(copy.activatingTitle) }
+                switch new {
+                case .panel(.activating): announce(copy.activatingTitle)
+                case .panel(.pending): announce(copy.pendingAnnouncement)
+                default: break
+                }
                 scrollToSubscription(proxy, when: new.isPanel)
             }
             .onChange(of: presentation.notice) { _, new in scrollToSubscription(proxy, when: new != nil) }
             .onChange(of: isActive) { _, active in
-                if active { announce(restoredPlus ? copy.restored : copy.activeTitle) }
+                if active { announce(fromRestore ? copy.restored : copy.activeTitle) }
             }
         }
         .safariSheet($legalPage)
@@ -159,23 +166,23 @@ struct PlusIntroductionContent: View {
                     Text("Example · not your numbers",
                          comment: "Label over the example coach note in the Plus introduction. It must make clear the numbers are made up, not the user's.")
                         .font(.ryft(.label))
-                        .foregroundStyle(Theme.textTertiary)
+                        .foregroundStyle(Theme.textSecondary)
                         .accessibilityLabel(Text("Example, not your numbers.",
                                                  comment: "VoiceOver, said before the example coach note in the Plus introduction; the label without the middle dot."))
-                    Text("Your load this week is 810, above your usual 600. Sleep averaged 6 h 40 min against a need of 7 h 30. Today asks for less: an easy session or a rest day fits those numbers.",
-                         comment: "The example coach note in the Plus introduction. Made-up numbers; descriptive wording only (never risk, injury or diagnosis). \"Load\" is the training-load number; \"usual\" is the user's own baseline. Keep the numbers.")
+                    Text(verbatim: copy.exampleNote)
                         .font(.ryft(.callout))
                         .monospacedDigit()
                         .foregroundStyle(Theme.textSecondary)
+                        .wholeWords()
                     Rectangle()
                         .fill(Theme.separator)
                         .frame(height: Theme.Metrics.hairline)
                         .padding(.top, PlusIntroductionSpec.aiLineGap - PlusIntroductionSpec.labelGap)
                         .accessibilityHidden(true)
-                    Text("Notes like this are written by AI from your own numbers.",
-                         comment: "Caption under the example coach note: says that RYFT Plus notes are written by AI.")
+                    Text(verbatim: copy.exampleAILine)
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textSecondary)
+                        .wholeWords()
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
@@ -265,6 +272,7 @@ struct PlusIntroductionContent: View {
             break
         case .details(let requestID):
             message.details = copy.requestID(requestID)
+            message.detailsAsLink = true
         case .restore:
             message.action = (title: copy.restoreTitle, perform: { Task { await actions.restore() } })
         case .tryAgain:
@@ -331,11 +339,17 @@ struct PlusIntroductionContent: View {
     }
 
     @ViewBuilder private var legalButtons: some View {
-        Button { legalPage = .terms } label: { Text("Terms of Use").fixedSize(horizontal: false, vertical: true) }
+        // Not `wholeWords()`: at AX3 "Nutzungsbedingungen" is wider than the line, and German's own hyphenation
+        // ("Nutzungs-bedingungen") breaks it better than a forced break mid-syllable.
+        Button { legalPage = .terms } label: {
+            Text("Terms of Use").fixedSize(horizontal: false, vertical: true)
+        }
             .ryftLink()
             .accessibilityHint(GroupedRow.webLinkHint)
             .accessibilityIdentifier("plus.terms")
-        Button { legalPage = .privacy } label: { Text("Privacy Policy").fixedSize(horizontal: false, vertical: true) }
+        Button { legalPage = .privacy } label: {
+            Text("Privacy Policy").fixedSize(horizontal: false, vertical: true)
+        }
             .ryftLink()
             .accessibilityHint(GroupedRow.webLinkHint)
             .accessibilityIdentifier("plus.privacy")
@@ -355,7 +369,7 @@ struct PlusIntroductionContent: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
-            PlusPlanCard(plus: plus, products: products)
+            PlusPlanCard(plus: plus, productName: productName(plus.product))
             if !features.included.isEmpty {
                 VStack(alignment: .leading, spacing: PlusIntroductionSpec.headingGap) {
                     Text("Included now", comment: "Heading over the features RYFT Plus includes today, in the active view.")
@@ -385,6 +399,17 @@ struct PlusIntroductionContent: View {
     }
 }
 
+private extension View {
+    /// German text hyphenates once lines get short (AX3: "Übli-chen", "Nutzungs-bedingungen"); the hyphenation follows the
+    /// environment's locale (`typesettingLanguage` doesn't stop it). These lines read better as whole words, so they are
+    /// resolved in the user's language first (`PlusCopy`, drawn verbatim) and laid out under an English locale, which
+    /// doesn't hyphenate. Only for verbatim text: a localized key inside would be looked up in English. The long
+    /// auto-renew disclosure and the legal links (one word longer than an AX3 line) keep their language's rules.
+    func wholeWords() -> some View {
+        environment(\.locale, Locale(identifier: "en"))
+    }
+}
+
 private extension PlusIntroductionPresentation.Subscription {
     var isPanel: Bool {
         if case .panel = self { return true }
@@ -396,19 +421,23 @@ private extension PlusIntroductionPresentation.Subscription {
 struct PlusFeatureCard: View {
     let features: [PlusIntroFeature]
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
+        let copy = PlusCopy(locale: locale)
         GroupedCard {
             ForEach(features, id: \.self) { feature in
-                if let words = Self.words(feature) {
+                if let words = copy.featureRow(feature) {
                     VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
-                        words.title
+                        Text(verbatim: words.title)
                             .font(.ryft(.callout).weight(.medium))
                             .foregroundStyle(Theme.textPrimary)
-                        words.detail
+                        Text(verbatim: words.detail)
                             .font(.ryft(.callout))
                             .foregroundStyle(Theme.textSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    .wholeWords()
                     .padding(.horizontal, GroupedListSpec.rowInset)
                     .padding(.vertical, GroupedListSpec.textPadding)
                     .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
@@ -418,35 +447,19 @@ struct PlusFeatureCard: View {
             }
         }
     }
-
-    /// The row's words; nil for a feature this build doesn't ship (it is only ever in the Later sentence).
-    static func words(_ feature: PlusIntroFeature) -> (title: Text, detail: Text)? {
-        switch feature {
-        case .coachNote:
-            return (Text("The coach's note",
-                         comment: "RYFT Plus. The teaser row's label in the brief card on Today, and the first heading of the Plus introduction. The coach is RYFT's guidance on Today."),
-                    Text("A short note on Today, written by AI from your numbers.",
-                         comment: "RYFT Plus feature, detail line. \"Today\" is the name of the Today tab."))
-        case .weeklyReview:
-            return (Text("The weekly review", comment: "RYFT Plus feature, title. A look back at the week."),
-                    Text("A look back at your week, set against your usual.",
-                         comment: "RYFT Plus feature, detail line. \"Your usual\" is the user's own baseline."))
-        case .proposals, .ask, .photoMeals:
-            return nil
-        }
-    }
 }
 
 /// The plan summary (A11; Profile's Plus page shares it in step 3): the subscription's name, when it renews or ends, and a
 /// test purchase marked as one.
 struct PlusPlanCard: View {
     let plus: Plus
-    var products: [PlusProduct] = []
+    /// StoreKit's name for `plus.product` (`PlusStore.displayName(forProduct:)`), nil when not loaded.
+    var productName: String?
 
-    /// StoreKit's name for `plus.product`; "RYFT Plus" for a grant or a product not loaded (never a raw product ID).
+    /// The product's name; "RYFT Plus" for a grant or a product not loaded (never a raw product ID).
     private var name: Text {
-        if plus.source != .grant, let product = products.first(where: { $0.id == plus.product }) {
-            return Text(verbatim: product.displayName)
+        if plus.source != .grant, let productName {
+            return Text(verbatim: productName)
         }
         return Text("RYFT Plus",
                     comment: "Name of the subscription; not translated. The sheet's title, Profile's row and page title, and the name shown for a grant.")

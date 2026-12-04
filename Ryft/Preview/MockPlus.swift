@@ -9,6 +9,11 @@ enum MockPlus {
                                     displayPrice: "$39.99", period: PlusPeriod(value: 1, unit: .year))
     static let products = [monthly, yearly]
 
+    /// `PlusStore.displayName(forProduct:)` over these products, for the plan summary in previews.
+    static func displayName(forProduct id: String?) -> String? {
+        products.first { $0.id == id }?.displayName
+    }
+
     /// The config of `GET /v1/config` → `plus` (the API.md example).
     static let config = PlusConfig(productIds: products.map(\.id), subscriptionGroupId: "21480001",
                                    features: ["coach.note": true, "coach.weekly_review": true, "coach.proposals": true,

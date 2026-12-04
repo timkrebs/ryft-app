@@ -19,7 +19,7 @@ final class PlusIntroductionModel {
     private(set) var busyProductID: String?
     private(set) var restoring = false
     private(set) var restoreFoundNothing = false
-    /// The last restore found Plus: the sheet announces "RYFT Plus restored." rather than "RYFT Plus is on."
+    /// The last restore found Plus (`activatedByRestore`).
     private(set) var restoredPlus = false
     private(set) var clearedFailure: PlusFailure?
     @ObservationIgnored private var viewed = false
@@ -107,24 +107,22 @@ final class PlusIntroductionModel {
         if case .active = store.state { introduction.markSeen() }
     }
 
-    /// Restore purchases: Plus when the store finds it, a calm line when there is nothing, the failure's notice otherwise.
+    /// Restore purchases, by the store's outcome: Plus when it found it, a calm line when there is nothing, the failure's
+    /// notice (the store's state) when it failed, and nothing at all when the Apple Account sheet was dismissed.
     func restore() async {
         guard !restoring, busyProductID == nil else { return }
-        let before = store.state
         restoring = true
         restoreFoundNothing = false
         restoredPlus = false
         clearedFailure = nil
-        await store.restore()
+        let outcome = await store.restore()
+        restoredPlus = outcome == .found
+        restoreFoundNothing = outcome == .nothingFound
         restoring = false
-        switch store.state {
-        case .active:
-            restoredPlus = true
-            introduction.markSeen()
-        case .failed where store.state != before:
-            break
-        default:
-            restoreFoundNothing = true
-        }
+        if outcome == .found { introduction.markSeen() }
     }
+
+    /// Plus turned on through Restore (it may turn on while the restore still runs): VoiceOver says "RYFT Plus restored."
+    /// rather than "RYFT Plus is on." (A13).
+    var activatedByRestore: Bool { restoring || restoredPlus }
 }

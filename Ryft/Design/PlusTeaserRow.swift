@@ -82,15 +82,16 @@ struct PlusTeaserRow: View {
 
 // MARK: - previews (dark; the row owns its words, so German reads German)
 
-/// The row in a stub brief card, after a confidence line, as Today will place it.
-private struct PlusTeaserRowInCard: View {
+/// The row in a stub brief card, after a confidence line, as Today will place it. A neutral brief: the row never sits on a
+/// card that tells the user to ease off or eat (A2). The previews and `PlusIntroductionShotsTests` draw it.
+struct PlusTeaserRowInCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text(verbatim: "Ease off today")
+                Text(verbatim: "A usual day")
                     .font(.ryft(.title))
                     .foregroundStyle(Theme.textPrimary)
-                Text(verbatim: "Confidence: medium · 5 of 7 nights")
+                Text(verbatim: "Confidence: high · 7 of 7 nights")
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textSecondary)
                 PlusTeaserRow {}
