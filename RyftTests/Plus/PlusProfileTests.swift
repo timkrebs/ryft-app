@@ -9,7 +9,7 @@ import Testing
 struct PlusProfileTests {
     typealias Presentation = PlusProfilePresentation
 
-    private static let date = Date(timeIntervalSince1970: 1_798_000_000)
+    nonisolated private static let date = Date(timeIntervalSince1970: 1_798_000_000)
 
     private static func plus(source: PlusSource? = .appStore, expiresAt: Date? = date, willRenew: Bool = true,
                              inGrace: Bool = false, environment: PlusEnvironment? = .production) -> Plus {
