@@ -38,3 +38,22 @@ Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding.
 | UV2 | Teaser preview sat on a real-looking brief | ui | Fixed: a neutral "A usual day" card |
 | UV3 | German hyphenated the example and feature rows | ui | Fixed. Terms/Privacy links keep hyphenation: "Nutzungsbedingungen" is wider than an AX3 line |
 | UV4 | Example label too bright; Details looked like a button | ui | Fixed: `textSecondary`; Details is an underlined link |
+
+## Step 3 (feat/plus-profile), on d70b0692
+
+Reviewers: code-reviewer, ui-validator (dark, AX3, German). No blocking finding. Fixed in 46087be6.
+
+| # | Finding | From | Decision |
+|---|---|---|---|
+| CR1 | A failed Restore hid a stale Plus | code | Fixed: the failure, then the stale notice, the plan, Manage and Restore; the row keeps "as of" |
+| CR2 | "Nothing to restore" guessed from the state | code | Fixed: from `PlusRestoreOutcome`; a cancel shows nothing |
+| CR3 | Demo lost the deletion warning | code | Fixed: Demo always shows the note and the general paragraph with Manage (never claims a renewing subscription) |
+| CR4 | Manage sheet anchor without a stable identity; two `Fmt.date` overloads; preview-only parameter in release | code | Fixed |
+| UV1 | Delete alert not captured | ui | Fixed: en, de, en-AX3, de-AX3, signed in and Demo |
+| UV2 | Slots composite looked dimmed | ui | Fixed: full brightness |
+| UV3 | Dates and the AX3 link gap | ui | Fixed: no break inside a date at AX3 |
+
+## CI
+
+- #188: the strict-warnings build failed on Apple's `SKTestTransaction.h` (deprecated `SKPaymentTransactionState`) when building the StoreKitTest module. Fixed in `Production.xcconfig` for RyftTests only (clang deprecations stay warnings).
+- #189: two string-key lines over SwiftLint's 280-character limit; `swiftlint:disable:next line_length`, as elsewhere in the app.
