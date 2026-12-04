@@ -34,6 +34,7 @@ struct TodayView: View {
     @State private var checkinSheet: CheckinSheetModel?
     @State private var showsCheckinHistory = false
     @State private var recoveryClockChanges = 0
+    @State private var guideOpening: ScoreGuideSection?
     @State private var nutritionOpening: NutritionOpening?
     @State private var showsQuickLog = false
     @State private var quickLogSelection: TodayQuickLogAction?
@@ -90,6 +91,7 @@ struct TodayView: View {
         showsQuickLog = false
         addingActivity = nil
         nutritionOpening = nil
+        guideOpening = nil
     }
     /// The day the journal sheet opens on: nil for yesterday (the card), a reminder's day from its tap.
     @State private var journalDay: String?
@@ -139,9 +141,8 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency) {
-                                    model.open($0)
-                                }
+                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+                                           open: { model.open($0) }, explain: { guideOpening = $0 })
                                 .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.rulerToTiles)
                                 .coachMarkTarget(.physiology)
                                 .id(CoachMarkTarget.physiology)
@@ -209,6 +210,9 @@ struct TodayView: View {
                 }
                 // The journal reminder's tap (`/journal/<day>`), also one that launched the app.
                 .onChange(of: screens.router.requestedJournalDay, initial: true) { _, day in openRequestedJournal(day) }
+                .navigationDestination(item: $guideOpening) { opening in
+                    RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
+                }
                 .navigationDestination(item: $nutritionOpening) { opening in
                     NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil)
                 }
@@ -398,26 +402,10 @@ struct TodayView: View {
             .modifier(gaugeEntranceConsumer(day.orbit))
     }
 
-    /// Row 7: "Readiness · High" and "▲ +11 vs 7 d", 10 apart, centred; stacked at accessibility sizes. Hidden from
-    /// VoiceOver: the gauge says both.
     private func labelRow(_ day: TodayContent) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
-        return layout {
-            Text(verbatim: day.readinessLabel)
-                .font(.ryft(.label))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let delta = day.readinessDelta {
-                DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"), font: .ryft(.label),
-                           referenceColor: DeltaLabel.color(delta, spec: .readiness))
-            }
+        TodayOrbitLabelRow(label: day.readinessLabel, delta: day.readinessDelta) {
+            guideOpening = .readiness
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, TodayLayout.gaugeToLabel)
-        .accessibilityHidden(true)
     }
 
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
@@ -557,7 +545,9 @@ struct TodayView: View {
             if showsNutritionEntry { nutritionCard }
             if day.showsTiles {
                 GroupedCard {
-                    NutritionRouteRow(Text("What shapes your scores?"), icon: "info.circle") { RecoveryScoreGuide() }
+                    NutritionRouteRow(Text("What shapes your scores?"), icon: "info.circle") {
+                        RecoveryScoreGuide(content: day.scoreGuide, opening: nil)
+                    }
                 }
             }
             if screens.journal.isLive {

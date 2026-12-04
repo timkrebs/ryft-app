@@ -383,6 +383,16 @@ struct TodayContent {
 
     private var tiles: TodayPresentation.Tiles { presentation.tiles }
 
+    var scoreGuide: ScoreGuideContent {
+        let blocker: CalibrationBlocker?
+        if case .blocked(let resolved) = presentation.note {
+            blocker = resolved
+        } else {
+            blocker = nil
+        }
+        return ScoreGuideContent(score: tiles.source, blocker: blocker)
+    }
+
     /// Says what the gauge shows, about the same day (ui.md §1.5). Empty when today couldn't load and nothing is cached:
     /// the status row and the error card say why, and nothing has been shown to describe (VN2).
     var sentence: String {

@@ -686,6 +686,17 @@
         }
       }
     },
+    "%@, all out" : {
+      "comment" : "Orbit VoiceOver when strain is 18 or higher. Appends the band to the full spoken strain description.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, maximal"
+          }
+        }
+      }
+    },
     "%@, from %lld days up to %@." : {
       "localizations" : {
         "en" : {
@@ -3751,6 +3762,17 @@
         }
       }
     },
+    "0 to 21. Higher means more load; 18 and up is all out. A full ring means all out, not a goal." : {
+      "comment" : "Score guide: Strain scale and meaning of the full ring.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 bis 21. Je höher der Wert, desto größer die Belastung. Ab 18 ist sie maximal. Ein voller Ring steht für maximale Belastung und ist kein Ziel."
+          }
+        }
+      }
+    },
     "0 h" : {
       "comment" : "Sleep's duration ruler: the scale's start, zero hours.",
       "localizations" : {
@@ -3817,6 +3839,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch 1 Woche Daten bis zum vollständigen RYFT Age. Bis dahin ist die Spanne größer."
+          }
+        }
+      }
+    },
+    "1 to 100. Higher is better." : {
+      "comment" : "Score guide: Scale for Readiness and Recovery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bis 100. Je höher, desto besser."
           }
         }
       }
@@ -10523,6 +10556,17 @@
         }
       }
     },
+    "How much you slept against how much sleep you needed." : {
+      "comment" : "Score guide: What Sleep measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel du im Verhältnis zu deinem Schlafbedarf geschlafen hast."
+          }
+        }
+      }
+    },
     "How recovered do you feel?" : {
       "comment" : "Morning check-in freshness question.",
       "localizations" : {
@@ -10572,6 +10616,17 @@
         }
       }
     },
+    "How your body is doing overnight against your own usual levels." : {
+      "comment" : "Score guide: What Recovery measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie es deinem Körper nachts im Vergleich zu deinen üblichen Werten geht."
+          }
+        }
+      }
+    },
     "HRV %lld milliseconds, lowest %lld and highest %lld over the last 7 days" : {
       "comment" : "VoiceOver on Today's Recovery tile: the HRV sparkline, the shown day's value and the week's range.",
       "localizations" : {
@@ -10579,6 +10634,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HRV %lld Millisekunden. Tiefstwert %lld und Höchstwert %lld in den letzten 7 Tagen"
+          }
+        }
+      }
+    },
+    "HRV above your usual level and a resting heart rate below your usual level tend to raise it." : {
+      "comment" : "Score guide: Readings associated with a higher Recovery score.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine höhere HRV und ein niedrigerer Ruhepuls als gewöhnlich gehen meist mit einem höheren Erholungswert einher."
           }
         }
       }
@@ -12436,6 +12502,17 @@
         }
       }
     },
+    "Need" : {
+      "comment" : "Score guide: Label for the sleep duration needed that night.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafbedarf"
+          }
+        }
+      }
+    },
     "need %@" : {
       "comment" : "Sleep's duration ruler, the middle label: the night's sleep need as hours:minutes (\"need 8:18\").",
       "localizations" : {
@@ -12709,6 +12786,28 @@
         }
       }
     },
+    "No HRV has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+      "comment" : "Score guide: The day is missing HRV.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine Nächte ist bei RYFT keine HRV angekommen. Wenn hier ein Erholungswert steht, beruht er auf den anderen verfügbaren Daten."
+          }
+        }
+      }
+    },
+    "No HRV or resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+      "comment" : "Score guide: The day is missing both HRV and resting heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine Nächte sind bei RYFT weder HRV noch Ruhepuls angekommen. Wenn hier ein Erholungswert steht, beruht er auf den anderen verfügbaren Daten."
+          }
+        }
+      }
+    },
     "No matches" : {
       "localizations" : {
         "de" : {
@@ -12791,6 +12890,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch kein Wert für Tagesform auf der Skala von 0 bis 100"
+          }
+        }
+      }
+    },
+    "No resting heart rate has reached RYFT from your nights. A Recovery shown here uses the other inputs that arrived." : {
+      "comment" : "Score guide: The day is missing resting heart rate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine Nächte ist bei RYFT kein Ruhepuls angekommen. Wenn hier ein Erholungswert steht, beruht er auf den anderen verfügbaren Daten."
           }
         }
       }
@@ -14118,12 +14228,24 @@
         }
       }
     },
-    "Readiness combines Recovery and sleep performance. High strain yesterday can lower it when today’s recovery is low." : {
+    "Readiness and Recovery" : {
+      "comment" : "Score guide: Title of the opening comparison card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform verbindet Erholung und Schlafleistung. Hohe Belastung am Vortag kann den Wert senken, wenn du dich heute weniger gut erholt hast."
+            "value" : "Tagesform und Erholung"
+          }
+        }
+      }
+    },
+    "Readiness combines Recovery and sleep performance. High strain yesterday can lower it when today's Recovery is low." : {
+      "comment" : "Score guide: Inputs that move Readiness.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tagesform verbindet Erholung und Schlafleistung. Hohe Belastung am Vortag kann die Tagesform senken, wenn die Erholung heute niedrig ist."
           }
         }
       }
@@ -14134,6 +14256,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kontext zur Tagesform"
+          }
+        }
+      }
+    },
+    "Readiness is today's overall score: it combines Recovery with last night's sleep performance." : {
+      "comment" : "Score guide: Readiness in the opening comparison card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tagesform ist dein Gesamtwert für heute: Sie verbindet die Erholung mit der Schlafleistung der letzten Nacht."
           }
         }
       }
@@ -14285,12 +14418,13 @@
         }
       }
     },
-    "Recovery combines your overnight HRV, resting heart rate, breathing rate and sleep performance. HRV above your usual level and a resting heart rate below your usual level tend to raise the score." : {
+    "Recovery compares last night's HRV, resting heart rate and breathing rate with your usual levels, together with your sleep performance." : {
+      "comment" : "Score guide: Recovery in the opening comparison card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Erholung berücksichtigt deine nächtliche Herzfrequenzvariabilität, den Ruhepuls, die Atemfrequenz und die Schlafleistung. Liegt deine HRV über und dein Ruhepuls unter dem persönlichen Basiswert, steigt der Wert meist."
+            "value" : "Die Erholung vergleicht HRV, Ruhepuls und Atemfrequenz der letzten Nacht mit deinen üblichen Werten und bezieht deine Schlafleistung ein."
           }
         }
       }
@@ -15744,6 +15878,17 @@
         }
       }
     },
+    "Sleep performance is the time you slept as a share of your need. Higher means closer to your full need." : {
+      "comment" : "Score guide: How to read Sleep performance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schlafleistung zeigt, welchen Anteil deines Schlafbedarfs du gedeckt hast. Je höher der Wert, desto näher bist du an deinem vollen Bedarf."
+          }
+        }
+      }
+    },
     "Sleep regularity" : {
       "localizations" : {
         "en" : {
@@ -15801,6 +15946,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeitraum"
+          }
+        }
+      }
+    },
+    "Slept" : {
+      "comment" : "Score guide: Label for time asleep.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlafen"
           }
         }
       }
@@ -16000,16 +16156,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Belastung wird angezeigt, sobald RYFT diese Aktivität erhalten hat."
-          }
-        }
-      }
-    },
-    "Strain reflects the intensity and duration of your heart-rate activity plus logged strength work. Higher values mean more load accumulated today." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Belastung berücksichtigt Intensität und Dauer der Aktivitäten mit gemessenem Puls sowie erfasstes Krafttraining. Höhere Werte zeigen mehr Belastung im Tagesverlauf."
           }
         }
       }
@@ -16626,6 +16772,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der letzte Eintrag zeigt die ausgewählte Nacht"
+          }
+        }
+      }
+    },
+    "The load of your day: the intensity and duration of your heart-rate activity plus logged strength work." : {
+      "comment" : "Score guide: What Strain measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Belastung deines Tages: Intensität und Dauer deiner Aktivitäten mit gemessenem Puls sowie erfasstes Krafttraining."
           }
         }
       }
@@ -22535,6 +22692,17 @@
         }
       }
     },
+    "Time at higher heart rates, longer sessions and logged strength work add to it through the day." : {
+      "comment" : "Score guide: What adds to Strain through the day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit bei höherem Puls, längere Einheiten und erfasstes Krafttraining erhöhen die Belastung im Laufe des Tages."
+          }
+        }
+      }
+    },
     "Time in bed. RYFT can't see your sleep stages for this entry." : {
       "comment" : "Add sleep: the duration is the time in bed; no stages for a typed-in night.",
       "localizations" : {
@@ -25308,6 +25476,17 @@
         }
       }
     },
+    "Your need starts from your baseline and grows after high strain and with sleep debt; a nap lowers the next night's need." : {
+      "comment" : "Score guide: How the served sleep need differs from the baseline.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlafbedarf geht von deinem Grundbedarf aus und steigt nach hoher Belastung und bei Schlafdefizit. Ein Nickerchen senkt den Bedarf für die nächste Nacht."
+          }
+        }
+      }
+    },
     "Your next import asks about every exercise again. Imported workouts and plans stay as they are." : {
       "comment" : "Profile → Data: what clearing the remembered matches does.",
       "localizations" : {
@@ -25395,6 +25574,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Zahlen"
+          }
+        }
+      }
+    },
+    "Your overall score for the day." : {
+      "comment" : "Score guide: What Readiness measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gesamtwert für den Tag."
           }
         }
       }
