@@ -13,13 +13,26 @@ actor MockStoreKitClient: StoreKitClient {
     private nonisolated func record(_ name: String) { log.withLock { $0.append(name) } }
 
     private(set) var purchases: [Purchase] = []
+    /// The IDs finished, in order, and the versions they were finished as.
     private(set) var finished: [UInt64] = []
+    private(set) var finishedVersions: [PlusTransactionVersion] = []
     private(set) var syncCount = 0
     private var offered: [PlusProduct] = []
     private var queued: [PlusTransaction] = []
     private var entitlements: [PlusTransaction] = []
     private var purchaseAnswers: [Result<PlusPurchaseResult, Error>] = []
-    private let stream = AsyncStream<PlusTransaction>.makeStream()
+
+    private struct Subscribers {
+        var next = 0
+        var live: [Int: AsyncStream<PlusTransaction>.Continuation] = [:]
+        var terminated = 0
+    }
+
+    /// Each `updates()` is its own subscription, as `Transaction.updates` is: `emit` reaches the live ones.
+    private nonisolated let subscribers = OSAllocatedUnfairLock(initialState: Subscribers())
+    /// `updates()` subscriptions not yet terminated, and the ones whose stream terminated (the listener cancelled).
+    nonisolated var liveSubscriptions: Int { subscribers.withLock { $0.live.count } }
+    nonisolated var terminatedSubscriptions: Int { subscribers.withLock { $0.terminated } }
 
     func setProducts(_ products: [PlusProduct]) { offered = products }
     func setUnfinished(_ transactions: [PlusTransaction]) { queued = transactions }
@@ -45,12 +58,26 @@ actor MockStoreKitClient: StoreKitClient {
 
     nonisolated func updates() -> AsyncStream<PlusTransaction> {
         record("updates")
-        return stream.stream
+        let (stream, continuation) = AsyncStream<PlusTransaction>.makeStream()
+        let id = subscribers.withLock {
+            $0.next += 1
+            $0.live[$0.next] = continuation
+            return $0.next
+        }
+        continuation.onTermination = { [subscribers] _ in
+            subscribers.withLock {
+                $0.live[id] = nil
+                $0.terminated += 1
+            }
+        }
+        return stream
     }
 
+    /// A newer version of a queued ID (a revocation) replaces it, as `Transaction.unfinished` brings the latest.
     func emit(_ transaction: PlusTransaction) {
+        queued.removeAll { $0.id == transaction.id }
         queued.append(transaction)
-        stream.continuation.yield(transaction)
+        for continuation in subscribers.withLock({ Array($0.live.values) }) { continuation.yield(transaction) }
     }
 
     func unfinished() async -> [PlusTransaction] {
@@ -69,9 +96,13 @@ actor MockStoreKitClient: StoreKitClient {
         if let syncError { throw syncError }
     }
 
-    func finish(_ transactionID: UInt64) async {
+    /// As `LiveStoreKitClient`: StoreKit finishes per ID, so once a newer version of it is queued (a revocation), an older
+    /// version's finish does nothing.
+    func finish(_ version: PlusTransactionVersion) async {
         record("finish")
-        finished.append(transactionID)
-        queued.removeAll { $0.id == transactionID }
+        if let latest = queued.last(where: { $0.id == version.id }), latest.version != version { return }
+        finished.append(version.id)
+        finishedVersions.append(version)
+        queued.removeAll { $0.id == version.id }
     }
 }

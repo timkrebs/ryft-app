@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-ci-warnings strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -75,7 +75,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-entitlements check-mark-svg
+lint: check-entitlements check-mark-svg check-ci-warnings
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
@@ -125,6 +125,13 @@ shard-weights:
 # Ryft/Health/HealthKitManager+Status.swift (ADR 0002). Run after editing the JSON.
 trackers:
 	python3 scripts/trackers.py --write
+
+# The build log's warning check (ios.yml → Build for testing) against fixtures: StoreKitTest's SDK deprecation alone
+# passes, a deprecation in a repository header fails.
+check-ci-warnings:
+	sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/storekit-sdk-only.log > /dev/null
+	if sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/repository-deprecation.log > /dev/null; then \
+		echo "ci-warnings.sh passed a log with a repository warning"; exit 1; fi
 
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:

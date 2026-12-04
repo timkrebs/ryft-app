@@ -23,13 +23,18 @@ One Apple ID's transactions can belong to another RYFT account.
    **Ordering:** a POST's `200` is written only if no `GET /v1/me` answer was stored while the POST was out
    (`UserChange` counts the fetched users stored when it was taken). If one was, the GET may have read the user before
    or after the platform took the transaction, so neither is known to be newer: the answer isn't written and `/v1/me`
-   is read again (`.latest`). A GET still running when the answer comes is superseded instead. StoreKit finishes the
+   is read again by a GET that starts after the answer (`.changed(since:)`); one still in flight then is superseded
+   (not joined, not stored). A GET still running when the answer comes is superseded in the written case too. StoreKit finishes the
    transaction either way, since the platform accepted it.
 3. **A transaction is finished only on a final server answer:** `200` and the three 409 codes. Every other outcome
    leaves it unfinished, for StoreKit to bring back next launch. A delivery is the account, the transaction ID and
-   its revocation date (a revocation with a posted ID is a new one). Not the JWS: StoreKit re-signs it on every read. The listener, the sweep and a purchase send it at most once per account
+   its revocation date (a revocation with a posted ID is a new one). Not the JWS: StoreKit re-signs it on every read.
+   StoreKit finishes per ID, so `finish` names that version, and the live adapter finishes only while it's the newest
+   read for its ID: a purchase's `200` can't acknowledge a revocation that arrived while its POST was out. The listener, the sweep and a purchase send it at most once per account
    session, with in-launch retries from `RetryPolicy`; an explicit Restore sends every matching entitlement the platform
-   hasn't confirmed for this account. With `plus.enabled` off nothing touches StoreKit, the token or the POST.
+   hasn't confirmed for this account. A delivery kept by a missing route (an uncoded `404`) is sent again once the route
+   lock clears (flags, config or account change). With `plus.enabled` off nothing touches StoreKit, the token or the
+   POST: the listener is cancelled, and each attempt's last check reads the flag (one stopped there counts as unsent).
 4. **StoreKit sits behind `StoreKitClient`, which deals only in value types** (`PlusTransaction` carries the JWS
    strings), so unit tests fake it. Real `SKTestSession` runs test the live implementation.
 5. **One feature check:** `PlusStore.access(_:)`, computed by a pure resolver from the flag, `PlusConfig.features` and

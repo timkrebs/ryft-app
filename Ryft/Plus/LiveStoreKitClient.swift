@@ -3,7 +3,7 @@ import StoreKit
 
 actor LiveStoreKitClient: StoreKitClient {
     private var loadedProducts: [String: Product] = [:]
-    private var transactions: [UInt64: Transaction] = [:]
+    private var transactions = LatestTransactions<Transaction>()
 
     func products(for ids: [String]) async throws -> [PlusProduct] {
         let products = try await Product.products(for: ids)
@@ -57,8 +57,8 @@ actor LiveStoreKitClient: StoreKitClient {
 
     func sync() async throws { try await AppStore.sync() }
 
-    func finish(_ transactionID: UInt64) async {
-        guard let transaction = transactions.removeValue(forKey: transactionID) else { return }
+    func finish(_ version: PlusTransactionVersion) async {
+        guard let transaction = transactions.take(version) else { return }
         await transaction.finish()
     }
 
@@ -69,7 +69,8 @@ actor LiveStoreKitClient: StoreKitClient {
         switch result {
         case .verified:
             verified = true
-            transactions[transaction.id] = transaction
+            transactions.read(transaction, as: PlusTransactionVersion(id: transaction.id,
+                                                                      revocationDate: transaction.revocationDate))
             renewal = await transaction.subscriptionStatus?.renewalInfo.jwsRepresentation
         case .unverified:
             verified = false
