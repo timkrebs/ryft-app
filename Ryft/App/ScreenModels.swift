@@ -12,6 +12,7 @@ final class ScreenModels {
     let strain: StrainViewModel
     let insights: InsightsViewModel
     let profile: ProfileViewModel
+    let plus: PlusStore
     /// Bedtime & wake: tonight's bedtime, the reminder and the wake alarm.
     let bedtime: BedtimePlanner
     /// Baseline sleep need, maximum heart rate, birth year: onboarding, Sleep and Profile.
@@ -55,6 +56,9 @@ final class ScreenModels {
         let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
         self.homeSync = homeSync
         self.state = state
+        let plus = PlusStore(state: state)
+        self.plus = plus
+        state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
         self.sync = sync
         self.trainSync = trainSync
         self.library = library

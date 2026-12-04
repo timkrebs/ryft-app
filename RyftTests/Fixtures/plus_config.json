@@ -1,0 +1,14 @@
+{
+  "product_ids": [
+    "dev.timkrebs.ryft.plus.monthly",
+    "dev.timkrebs.ryft.plus.yearly"
+  ],
+  "subscription_group_id": "21480001",
+  "features": {
+    "coach.note": true,
+    "coach.weekly_review": true,
+    "coach.proposals": true,
+    "coach.ask": true,
+    "nutrition.photo": true
+  }
+}
