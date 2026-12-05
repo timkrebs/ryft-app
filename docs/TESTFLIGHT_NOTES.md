@@ -6,7 +6,7 @@ notes for the selected build before inviting the German-language beta cohort.
 
 ## Public beta — What to Test (en + de)
 
-Character counts (the text between the `text` fences): en 1,000, de 1,121. Each is under App Store Connect's 4,000-character limit.
+Character counts (the text between the `text` fences): en 1,211, de 1,374. Each is under App Store Connect's 4,000-character limit.
 
 Add the suggested-range line when RFT-193 ships.
 

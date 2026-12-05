@@ -175,11 +175,23 @@ struct ScoreGuideRoutesTests {
     @Test("A tile's ⓘ target leaves the title: its last letter opens the tile, the ⓘ the guide",
           arguments: [ScoreGuideSection.recovery, .sleep, .strain], Size.allCases)
     func theTileTargetLeavesTheTitle(_ section: ScoreGuideSection, _ size: Size) async throws {
-        let tiles = TodayTilesContent(Self.board())
+        try await tileTargetLeavesTheTitle(section, size, scenario: .watch)
+    }
+
+    /// An earlier day's longer strain title ("Strain · Yesterday") at the largest standard size: the one-line row keeps
+    /// the value clear of the ⓘ's target, or the tile stacks.
+    @Test("The strain ⓘ target stays short of the value with an earlier day's title", arguments: [Size.standard, .xxxLarge])
+    func theStrainTargetClearsTheValueOnAnEarlierDay(_ size: Size) async throws {
+        try #require(TodayTilesContent(Self.board(.pending)).strain != nil, "the pending board shows the previous day's strain")
+        try await tileTargetLeavesTheTitle(.strain, size, scenario: .pending)
+    }
+
+    private func tileTargetLeavesTheTitle(_ section: ScoreGuideSection, _ size: Size, scenario: TodayScenario) async throws {
+        let tiles = TodayTilesContent(Self.board(scenario))
         let title = section == .strain ? tiles.strainLabel : section.title
         let titleWidth = naturalWidth(Text(verbatim: title).ryftGlowLabelStyle().lineLimit(1), size)
         let glyphWidth = naturalWidth(ScoreGuideButton.glyph, size)
-        try await today(size: size, height: size == .ax3 ? 6000 : 2600) { w in
+        try await today(scenario, size: size, height: size == .ax3 ? 6000 : 2600) { w in
             let tile = try node(w, "today.tile.\(section.rawValue)").frame
             let target = try node(w, "today.guide.\(section.rawValue)").frame
             let padding = GlowTileSpec.padding(for: section == .strain ? .strain : .twoUp)

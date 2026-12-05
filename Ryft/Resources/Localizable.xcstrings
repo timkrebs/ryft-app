@@ -14245,7 +14245,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform verbindet Erholung (60 %) und Schlafleistung (40 %). Fehlt der Schlaf oder ist er geschätzt, beruht sie allein auf der Erholung."
+            "value" : "Die Tagesform verbindet Erholung (60 %) und Schlafleistung (40 %). Fehlt der Schlaf oder ist er geschätzt, geht sie allein von der Erholung aus."
           }
         }
       }
@@ -14277,7 +14277,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform ist dein Gesamtwert für heute: 60 % Erholung und 40 % Schlafleistung der letzten Nacht. Fehlt der Schlaf oder ist er geschätzt, beruht sie allein auf der Erholung."
+            "value" : "Die Tagesform ist dein Gesamtwert für heute: 60 % Erholung und 40 % Schlafleistung der letzten Nacht. Fehlt der Schlaf oder ist er geschätzt, geht sie allein von der Erholung aus."
           }
         }
       }

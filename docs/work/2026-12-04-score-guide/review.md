@@ -28,6 +28,34 @@ Reviewed commit 8466d0f9; fixes in the second commit.
   in 14 pt padding under a 24 pt radius, where the sparkline is. Sizing the title for a 44 pt slot reshuffled the tiles
   and let the title shrink. The hit target is an overlay, so no row grows for it.
 
+## Codex r1 (on 54e154c), fix round
+Every finding was checked with a test that failed on 54e154c before the fix:
+- **High, Readiness opened above its section:** `ScoreGuideRoutesTests` (Readiness heading at 326 pt, Recovery's Back
+  at y −453). All four routes now anchor their section once it's laid out, VoiceOver lands on the section heading after
+  the push, and the plain row opens at the top.
+- **Pending orbit had no entry:** `thePendingOrbitOffersReadiness`. The ⓘ now follows "Scoring your night…".
+- **Hit area covered the tile titles:** `theTileTargetLeavesTheTitle` / `theOrbitTargetLeavesTheLabelRow`. The target
+  now starts at the glyph and reaches trailing. The strain row keeps 44 pt before its value, or it stacks
+  (`theStrainTargetClearsTheValueOnAnEarlierDay`).
+- **Readiness, Recovery and Sleep copy (EN, DE):** follows `internal/scoring`, with assertions in `ScoreGuideTests`.
+- **No-HRV note missing during calibration:** fixed, with a `.blockedEarly` assertion.
+- **Sleep minutes:** the guide uses the tile's minutes.
+- **VoiceOver dropped all-out Strain:** `WidgetNocturneTests` and `TodayNocturneTests`.
+- **TestFlight notes:** no "sends everything" claim. Product names appear only as data sources from `trackers.json`.
+
+Review of the fix round:
+- **code-reviewer, blocking, fixed:** `OrbitGaugeTodayTests` still expected the old `.night` speech.
+- **code-reviewer, should-fix, fixed:** the strain value's clearance.
+- **code-reviewer, nit, fixed:** the German "beruht sie allein" now reads "geht sie allein … aus".
+- **ui-validator:** nothing blocking. The German "40 / %" break is fixed with no-break spaces.
+
+### Decisions
+- **Pinned header, guide only (`SubpageScaffold(pinsHeader:)`).** This departs from DG-6, where a pushed page's header
+  scrolls with the page. The brief needs Back visible while the page opens part-way down. Every other page keeps DG-6.
+- **Garmin Connect and Oura stay in the public notes.** They are named only as data sources, which the brief allows
+  because the catalog names them. Codex asked for generic wording.
+- **Sleep debt and naps stay in the Sleep copy.** The served `sleep_need_debt_min` / `sleep_need_nap_min` back them.
+
 ## Local test runs (iPhone 18 Pro simulator, iOS 27.2)
 These pass: ScoreGuideTests, TodayNocturneTests, OrbitGaugeBandTests, and the rest of NocturneTodaySleepA11yTests and
 TodayTwoUpTileTests.
@@ -35,3 +63,11 @@ TodayTwoUpTileTests.
 Three tests fail locally, and fail the same way on an unmodified origin/main build here, because this checkout has no
 Satoshi fonts (`make fonts` was refused): the AX3 tile width (350.67), "no caption below 80 %" and "pair captions alike".
 CI fetches the fonts.
+
+**Update, fix round:** Satoshi is now installed in this worktree. Every class touched in that round passes locally, one
+class at a time:
+- `TodayTwoUpTileTests`, which covers the three tests above;
+- `ScoreGuideRoutesTests`, `ScoreGuideTests`, `WidgetNocturneTests`, `OrbitGaugeLockedWidgetTests`;
+- `TodayNocturneTests`, `NocturneTodaySleepA11yTests`.
+
+`make lint` is green.

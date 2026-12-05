@@ -622,7 +622,8 @@ struct TodayStrainTile: View {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
                             label.fixedSize()
-                            Spacer(minLength: TodayLayout.tileRowGap)
+                            // The guide's 44 pt target reaches past the title's ⓘ: keep the value clear of it, or stack.
+                            Spacer(minLength: ScoreGuideButton.targetSize)
                             value
                             caption.padding(.leading, TodayLayout.strainCaptionGap)
                         }
