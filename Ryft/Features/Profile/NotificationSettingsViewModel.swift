@@ -97,8 +97,9 @@ final class NotificationSettingsViewModel {
     /// on-device fallback can run, which is behind the same flag (`ReminderScheduler`'s gate), so it's never sent without
     /// a switch to turn it off (Codex #167 r2 (1)).
     var rolloutSwitches: [NotificationCategory] { remindersEnabled ? [.syncStale] : [] }
-    /// While `push.enabled` rolls out, the rest: rows to read.
-    var rolloutRows: [NotificationCategory] { NotificationCategory.allCases.filter { !rolloutSwitches.contains($0) } }
+    /// While `push.enabled` rolls out, the rest of the categories the account is served: rows to read (never the app's own
+    /// list, so "Plan changes" only while the server lists `COACH_GUARDRAIL`).
+    var rolloutRows: [NotificationCategory] { prefs.shownCategories.filter { !rolloutSwitches.contains($0) } }
 
     enum Permission: Equatable {
         case notAsked, denied, allowed
@@ -223,7 +224,8 @@ final class NotificationSettingsViewModel {
         case .syncStale:
             return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.")
         case .coachGuardrail:
-            return String(localized: "When today's plan changes because of your fuel, once per stretch. Not during quiet hours.")
+            // Quiet hours win (owner, 2026-12-04): nothing here promises a later delivery.
+            return String(localized: "When today's plan changes because of your fuel. Not sent during quiet hours.")
         }
     }
 
