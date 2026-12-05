@@ -46,3 +46,21 @@ No blocking findings.
 
 Fixes: `965f3e9c`, `aec994d1`, `2ff888c6`, `71a8fed3`; each behaviour fix test-first. Shots re-captured in
 `previews/pr-b/` (local, not committed).
+
+## PR C (`feat/coach-guardrail-setup`), round 1 (read-only: code-reviewer, security-privacy-reviewer; lead on the shots)
+
+No blocking findings. Push strings match API.md exactly (EN, DE, `manual`, no argument); the placeholder carries no
+value; toggles come only from the served keys (`shownCategories`); `allOn` has the four base categories.
+
+| # | Finding | From | Severity | Fix |
+|---|---|---|---|---|
+| C1 | Setup opened offline: the goal profile is never read, Next stays disabled with no message | code | should-fix | re-read when the network returns; offline notice with Try again |
+| C2 | The weight-held notice offers "Review consent" even when agreeing can't help | code | should-fix | `canHelp` in the notice; otherwise one line, no button |
+| C3 | A `422` for `COACH_GUARDRAIL` (flag off, cached user still lists it) shows "couldn't save" forever | code | should-fix | a refused category reads the user again, the row drops out |
+| C4 | `set(_:on:)` would PATCH a category the server didn't list | security | should-fix | early return |
+| C5 | `canGoNext` didn't check the account | security | should-fix | `isCurrent`; birth-year branch checks the account before failing |
+| C6 | Done waits forever on a failed re-read; the profile read overwrote a tapped goal; request G13 already answered | code | nit | a Done line without timing; the tapped goal wins; G13 removed |
+
+Fixes: `d322409b`, `92c0500a`, `ed5eb9b7`, `36fdc66e`; each behaviour fix test-first. Shots (before the fixes, the
+fixes change no captured layout) in `previews/pr-c/` (local): Today guardrail, setup 1–3, notification settings, EN/DE,
+default/AX3.

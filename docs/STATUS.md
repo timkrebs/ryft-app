@@ -18,6 +18,29 @@
   `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
   (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
 
+## 2026-12-05 · Coach A4 step 5: guardrail state, "Set up your coach", the two notifications (RFT-171)
+
+**Done (PR `feat/coach-guardrail-setup`, stacked on step 4)**
+- Guardrail: the "Fuel first" panel under Fuel on Today (no new view; calm, no warning colour or icon); the Why sheet's
+  Fuel section names it.
+- "Set up your coach": a sheet of up to three steps from `setup.missing` (goal; height, weight, birth year; done), from
+  the card's no-plan Fuel row and the Nutrition row. Existing writes only: `PATCH /v1/me` (birth year, weight through the
+  body-details consent hold) and the goal profile, now on `PlatformAPI`. No entry without `nutrition_access`. No Plus ask.
+- Notifications: `NotificationCategory.coachGuardrail`; the "Plan changes" row only when `GET /v1/me` lists the key;
+  a lock-screen placeholder without a value; `MORNING_SCORE_BODY_BRIEF`, `COACH_GUARDRAIL_TITLE`, `COACH_GUARDRAIL_BODY`
+  in the main table (EN + DE exactly as API.md, `manual`, no argument).
+
+**The build that carries the push strings:** the first TestFlight build archived from `main` after the whole A4 stack
+(#183, #184, #194, #195 and this PR) is merged. Its number is the UTC archive time `yyyyMMdd.HHmmss` (nightly at
+01:00 UTC, or `release.yml`). Until testers run a build at or above that number, `today.recommendation` stays off for
+them: an older build shows the raw key.
+
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-c/` (local). Push delivery
+needs a device and the APNs key (not tested).
+
+**Open:** CB8 (which stored weight/height satisfy `setup.missing`), CB9 (the goal-profile PUT's required fields) in
+`docs/API_REQUESTS.md`.
+
 ## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
 
 **Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and
