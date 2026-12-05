@@ -14,6 +14,29 @@ formats themselves.
 - No area fill (6 % at most), no glow, no shadow, no gradient.
 - Bars use corner radius ≤ 2 and stage colours for sleep.
 
+## Status days
+
+A day the user marked with a status (`Trend.status_periods`: sick, injured, travelling, on a
+break) is shown, never counted (RFT-171, design note §3):
+
+- **Marks.** A line segment touching a marked day is dotted (`ChartStyle.statusLine`, the
+  line's width, series colour; `TrendLine` dash `[0.1, 3]`). No marker on a marked day; today's,
+  if marked, is hollow. A marked bar has no fill and a 1 pt outline in its own colour.
+- **Bracket.** `StatusBracketStrip` under the x-axis labels spans the marked days (positions
+  from the `ChartProxy`), 1 pt `textSecondary`, 5 pt end ticks, none where the period runs past
+  the window, the status word under it when it fits; otherwise the legend names it. The card's
+  small line gets an 8 pt strip without labels.
+- **Not counted.** Marked days are left out of Avg, Min and Max, the usual range (the 7-value
+  minimum counts what is left), "vs 7 d"'s prior mean, the scrub's "vs average" and VoiceOver's
+  average. A recomputed average is rounded to one decimal with `Rounding.rule`. With no marked
+  day holding a value in the window, the served `avg`, `min`, `max` stay verbatim. The platform
+  baseline is unchanged. When the newest value is marked the change reads "Status day".
+- **Not colour alone.** The legend ("Outlined days have a status and are left out of Avg, Min
+  and Max.") and VoiceOver ("3 days with a status are left out of the average.", then each
+  span) say it. The audio graph lists the counted points only.
+- The status word shows only here, in the status sheet and in the data export: never on the
+  brief card, a push, analytics or a log.
+
 ## Axes
 
 - Axes are always visible. The y axis is trailing, with 3–5 nice ticks: 1 / 2 / 2.5 /

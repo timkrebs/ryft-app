@@ -7352,6 +7352,23 @@
         }
       }
     },
+    "coach.consent.review" : {
+      "comment" : "Coach: the text button that opens the consent screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zustimmung ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review consent"
+          }
+        }
+      }
+    },
     "coach.deficit.halved" : {
       "comment" : "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).",
       "extractionState" : "extracted_with_value",
@@ -8000,6 +8017,23 @@
         }
       }
     },
+    "coach.fuel.delta.dated" : {
+      "comment" : "Coach Fuel row of a brief that is not today's: its plan against the day before's (signed kcal, e.g. +250; that day's short date, e.g. Sat 16 Jan).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal gegenüber dem Plan für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kcal vs the plan for %@"
+          }
+        }
+      }
+    },
     "coach.fuel.delta.down.a11y" : {
       "comment" : "VoiceOver, coach Fuel row: today's plan is lower than yesterday's by this much.",
       "extractionState" : "extracted_with_value",
@@ -8018,6 +8052,23 @@
         }
       }
     },
+    "coach.fuel.delta.down.a11y.dated" : {
+      "comment" : "VoiceOver, coach Fuel row of a brief that is not today's: its plan is lower than the day before's (that day's long date, e.g. Saturday 16 January) by this much.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien weniger als der Plan für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kilocalories fewer than the plan for %@"
+          }
+        }
+      }
+    },
     "coach.fuel.delta.up.a11y" : {
       "comment" : "VoiceOver, coach Fuel row: today's plan is higher than yesterday's by this much.",
       "extractionState" : "extracted_with_value",
@@ -8032,6 +8083,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Kilokalorien mehr als der gestrige Plan"
+          }
+        }
+      }
+    },
+    "coach.fuel.delta.up.a11y.dated" : {
+      "comment" : "VoiceOver, coach Fuel row of a brief that is not today's: its plan is higher than the day before's (that day's long date, e.g. Saturday 16 January) by this much.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Kilokalorien mehr als der Plan für %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kilocalories more than the plan for %@"
           }
         }
       }
@@ -8737,13 +8805,31 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Rest up. Your training range is paused until you change your status."
+            "value" : "Your training range is paused until you change your status."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ruhe dich aus. Dein Trainingsbereich ist pausiert, bis du deinen Status änderst."
+            "value" : "Dein Trainingsbereich ist pausiert, bis du deinen Status änderst."
+          }
+        }
+      }
+    },
+    "coach.line.paused.dated" : {
+      "comment" : "Coach card and Why sheet for a past brief: the day the training range was paused.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training range was paused on %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingsbereich war am %@ pausiert."
           }
         }
       }
@@ -10026,7 +10112,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ruhiger"
+            "value" : "Leichter"
           }
         }
       }
@@ -10080,7 +10166,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erholen"
+            "value" : "Regenerieren"
           }
         }
       }
@@ -10369,6 +10455,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Bereich, solange dein Status gesetzt ist"
+          }
+        }
+      }
+    },
+    "coach.train.noRange.paused.dated" : {
+      "comment" : "Coach Train row caption on the day of a past pause.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bereich am %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range on %@"
           }
         }
       }
@@ -19903,6 +20007,421 @@
         }
       }
     },
+    "status.name.injured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verletzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Injured"
+          }
+        }
+      }
+    },
+    "status.name.normal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Status"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No status"
+          }
+        }
+      }
+    },
+    "status.name.normal.detail" : {
+      "comment" : "Status sheet: the detail under No status while a status is set. Earlier days keep their status.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beendet deinen Status ab heute. Frühere Tage behalten ihn."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ends your status from today. Earlier days keep it."
+          }
+        }
+      }
+    },
+    "status.name.onBreak" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auszeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a break"
+          }
+        }
+      }
+    },
+    "status.name.sick" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krank"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sick"
+          }
+        }
+      }
+    },
+    "status.name.travelling" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Reisen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travelling"
+          }
+        }
+      }
+    },
+    "status.now.label" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        }
+      }
+    },
+    "status.now.open" : {
+      "comment" : "Status sheet, under Now: the current status (the user's own word, e.g. Travelling) with no end date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · bis du es änderst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · until you change it"
+          }
+        }
+      }
+    },
+    "status.now.until" : {
+      "comment" : "Status sheet, under Now: the current status (the user's own word, e.g. Travelling) and its last day (e.g. Sat 14 Dec).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · bis %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · until %@"
+          }
+        }
+      }
+    },
+    "status.sheet.title" : {
+      "comment" : "Status sheet: the title (the user tells RYFT how today is: sick, injured, travelling, on a break).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "status.until.date" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis zu einem Datum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until a date"
+          }
+        }
+      }
+    },
+    "status.until.label" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzter Tag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last day"
+          }
+        }
+      }
+    },
+    "status.until.open" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis ich es ändere"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Until I change it"
+          }
+        }
+      }
+    },
+    "status.when.title" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitraum"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When"
+          }
+        }
+      }
+    },
+    "status.announce.removed" : {
+      "comment" : "VoiceOver announcement after No status was saved and the sheet closed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status entfernt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status removed."
+          }
+        }
+      }
+    },
+    "status.announce.set" : {
+      "comment" : "VoiceOver announcement after a status was saved and the sheet closed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status gespeichert. Dein Trainingsbereich ist pausiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status saved. Your training range is paused."
+          }
+        }
+      }
+    },
+    "status.consent.notYet" : {
+      "comment" : "Status sheet: RYFT refused the status for consent, and no privacy policy that names it exists yet, so agreeing can't help. Nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für einen Status braucht es ein Datenschutz-Update, das noch nicht erschienen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setting a status needs a privacy update that isn't out yet."
+          }
+        }
+      }
+    },
+    "status.consent.notice" : {
+      "comment" : "Status sheet: RYFT refused the status for consent; agreeing to the newer policy can help. Nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Speichern eines Status brauchst du deine Zustimmung zu einer Datenschutzerklärung, die ihn nennt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving a status needs your consent to a privacy policy that names it."
+          }
+        }
+      }
+    },
+    "status.error" : {
+      "comment" : "Status sheet: RYFT refused the write or was busy (too many requests). Nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte deinen Status nicht speichern. Es wurde nichts geändert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT couldn't save your status. Nothing was changed."
+          }
+        }
+      }
+    },
+    "status.error.date" : {
+      "comment" : "Status sheet: RYFT refused the last day (out of range). Nothing was saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Datum kann nicht verwendet werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That date can't be used."
+          }
+        }
+      }
+    },
+    "status.error.unsure" : {
+      "comment" : "Status sheet: the write got no answer or a server error (5xx), so it may or may not have saved. Try again sends the same status.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat deinen Status möglicherweise nicht gespeichert. Versuche es gleich erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT may not have saved your status. Try again in a moment."
+          }
+        }
+      }
+    },
+    "status.footer" : {
+      "comment" : "Status sheet: the footnote under the options. Descriptive only, no advice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Status pausiert den heutigen Trainingsbereich und lässt diese Tage aus den Durchschnitten deiner Trends heraus. RYFT beurteilt deine Gesundheit nicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A status pauses today's training range and keeps these days out of your trend averages. RYFT doesn't assess your health."
+          }
+        }
+      }
+    },
+    "status.offline" : {
+      "comment" : "Status sheet: the iPhone is offline; nothing is saved or queued.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. RYFT kann deinen Status erst ändern, wenn du wieder online bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You're offline. RYFT can't change your status until you're back online."
+          }
+        }
+      }
+    },
+    "status.read.failed" : {
+      "comment" : "Status sheet: the current status is unavailable and Save waits. Followed by Try again when online.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte deinen aktuellen Status nicht lesen und kann ihn deshalb noch nicht ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT couldn't read your current status, so it can't be changed yet."
+          }
+        }
+      }
+    },
+    "status.read.loading" : {
+      "comment" : "Status sheet: RYFT is reading the current status and Save waits.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein aktueller Status wird gelesen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading your current status…"
+          }
+        }
+      }
+    },
     "summary.volume.tonnes" : {
       "comment" : "Workout summary, the Volume tile: the unit after a volume of 10 tonnes or more (\"12.4 t\").",
       "localizations" : {
@@ -20067,6 +20586,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sync-Problem"
+          }
+        }
+      }
+    },
+    "sync.resource.athlete_status" : {
+      "comment" : "Profile → Sync details → Loaded data: the read of the status the user sets for the coach (sick, injured, travelling, on a break).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Status"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
           }
         }
       }
@@ -26688,6 +27225,166 @@
         }
       }
     },
+    "trend.status.a11y.days" : {
+      "comment" : "VoiceOver, Insights trend: how many days in the range have a status and are not counted (plural).",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tag mit Status zählt nicht zum Durchschnitt."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Tage mit Status zählen nicht zum Durchschnitt."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld day with a status is left out of the average."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld days with a status are left out of the average."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "trend.status.a11y.span" : {
+      "comment" : "VoiceOver, Insights trend: a status (the user's own word, e.g. Travelling) and its first and last day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ bis %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ from %@ to %@."
+          }
+        }
+      }
+    },
+    "trend.status.a11y.span.open" : {
+      "comment" : "VoiceOver, Insights trend: a status with no end (the user's own word, e.g. On a break) and its first day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ seit %@, ohne Enddatum."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ since %@, no end date."
+          }
+        }
+      }
+    },
+    "trend.status.allMarked" : {
+      "comment" : "Insights trend card note: every valued day in the range has a status, so there is no average.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Durchschnitt: Jeder Tag hat einen Status"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No average: every day has a status"
+          }
+        }
+      }
+    },
+    "trend.status.dayNote" : {
+      "comment" : "Insights trend card: shown instead of the change when the newest value is on a day with a status.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Statustag"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status day"
+          }
+        }
+      }
+    },
+    "trend.status.legend" : {
+      "comment" : "Insights, an open trend card with status days: the legend under the chart.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Markierte Tage haben einen Status und zählen nicht zu Durchschnitt, Min und Max."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked days have a status and are left out of Avg, Min and Max."
+          }
+        }
+      }
+    },
+    "trend.status.span" : {
+      "comment" : "Insights trend legend: a status (the user's own word, e.g. Travelling) and its days, e.g. 10–14 Nov.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · %@"
+          }
+        }
+      }
+    },
+    "trend.status.span.open" : {
+      "comment" : "Insights trend legend: a status with no end (the user's own word, e.g. On a break) and its first day, e.g. 2 Dec.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · seit %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · since %@"
+          }
+        }
+      }
+    },
     "Training" : {
       "comment" : "Profile: the section with training preferences (Advance to the next exercise).",
       "localizations" : {
@@ -33284,6 +33981,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zuletzt: %@ · %@"
+          }
+        }
+      }
+    },
+    "Latest %@" : {
+      "comment" : "VoiceOver: a trend chart's newest value when no day counts for an average.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt %@"
           }
         }
       }

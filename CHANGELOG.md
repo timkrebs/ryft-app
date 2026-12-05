@@ -16,6 +16,8 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
+- The coach status sheet shows when it is reading your current status, retries after reconnecting, and displays the last day in your account's time zone.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.

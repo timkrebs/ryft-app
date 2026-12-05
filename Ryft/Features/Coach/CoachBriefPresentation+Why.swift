@@ -32,7 +32,7 @@ struct CoachWhyContent: Equatable, Sendable {
         let changed: [String]
     }
 
-    /// Paused only: "Your status is set, so today's training range is paused."
+    /// Explains the pause for the brief's day.
     let statusLine: String?
     /// Stale only: the card's dated kicker.
     let staleLine: String?
@@ -52,7 +52,8 @@ extension CoachBriefPresentation {
     }
 
     private var whyStatusLine: String {
-        String(localized: "coach.why.status", defaultValue: "Your status is set, so today's training range is paused.", bundle: bundle,
+        if let dated = datedPausedLine(spoken: true) { return dated }
+        return String(localized: "coach.why.status", defaultValue: "Your status is set, so today's training range is paused.", bundle: bundle,
                locale: locale, comment: "Coach Why sheet: the first line while a status is set (it pauses the training range only).")
     }
 
@@ -491,8 +492,9 @@ extension CoachBriefPresentation {
 
     /// The brief's served day and the day before it, when that is not the reader's today and yesterday (account calendar):
     /// a stale or offline copy. `nil` for today's brief and for a day that does not parse, whose lines keep "today" and
-    /// "yesterday". Both days come from the served `day`; `now` only decides whether to date them.
-    private var datedDays: (day: Date, before: Date)? {
+    /// "yesterday". Both days come from the served `day`; `now` only decides whether to date them. The card's Fuel delta
+    /// reads it too, so the card and the sheet date the same comparison.
+    var datedDays: (day: Date, before: Date)? {
         guard let day = dayDate, let before = calendar.date(byAdding: .day, value: -1, to: day), !isYesterday(before) else {
             return nil
         }

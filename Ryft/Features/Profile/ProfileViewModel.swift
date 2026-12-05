@@ -641,6 +641,16 @@ final class ProfileViewModel {
         // Asked whatever this iPhone's flag says: the platform keeps the weeks while `age.enabled` is off, and a 404 or
         // a failure is said in the file and before sharing (`DataExport.RyftAgeHistory`), never left out silently.
         let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
+        // The status periods (D332), on the export's own binding-guarded read, never through the status sheet's store.
+        // `GET` is outside the beta gate and answered whatever the flag, so it is asked whatever this iPhone's flag says.
+        @MainActor func fetchStatus() async throws -> StatusState {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let answer = try await self.auth.withBoundAccount(owner) { try await api.status() }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return answer
+        }
+        let statusExport: (@MainActor () async throws -> StatusState)? = owner.demo ? nil : fetchStatus
         do {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
@@ -649,7 +659,8 @@ final class ProfileViewModel {
             let archive = try await DataExport.archive(source: state.source, train: api,
                                                        rememberedMatches: ImportMappingStore(env: env).records(),
                                                        activities: api, onPhone: env.activities,
-                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport)
+                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport,
+                                                       status: statusExport)
             try Task.checkCancellation()
             guard owner.isCurrent(in: env) else { return }
             exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),

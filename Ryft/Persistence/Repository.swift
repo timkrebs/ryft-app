@@ -78,6 +78,14 @@ final class Repository {
     @ObservationIgnored private var resubmittedUser = false
     /// Stores whose cached user may not be what the platform holds (`userMayDiffer()`), until a user is stored in them.
     @ObservationIgnored private var userOutdated: Set<StoreID> = []
+    /// Per store: the latest time this phone changed what `GET /v1/trends` answers (`trendsChanged(at:)`, a status write).
+    /// A cached series counts only when its read was asked for at or after it (`trendAskedAt`).
+    @ObservationIgnored private var trendsChangedAt: [StoreID: Date] = [:]
+    /// Per store and series key: when the read whose answer was stored last was asked for (its flight's start).
+    @ObservationIgnored private var trendAskedAt: [StoreID: [String: Date]] = [:]
+    /// Per store: when the confirmed grant last changed (`confirm`). A series asked for before it is stored without its
+    /// status marks (`store(trend:askedAt:)`): the strip ran before it was written.
+    @ObservationIgnored private var grantChangedAt: [StoreID: Date] = [:]
     /// A misuse (`seed` while writes are pending, a preview setter on the live graph): Debug builds stop at it; in the
     /// unit tests' host it fails the test that made it (`Misuse.report`). A test that expects one records it here.
     @ObservationIgnored var onMisuse: (String) -> Void = { Misuse.report($0) }
@@ -301,12 +309,22 @@ final class Repository {
 
     /// A `GET /v1/me` answer asked for at `askedAt`, or this phone's withdrawal (`consent` nil, now): kept unless an
     /// answer asked for later is already kept.
+    /// A change of the grant (nil included, and a first record, whose grant before is unknown) strips the status marks
+    /// from every cached series (`forgetStatusMarks()`), whether or not Insights loaded them, and a trend read asked for
+    /// before now writes none back (`grantChangedAt`).
     private func confirm(_ consent: Consent?, askedAt: Date) {
-        if let kept = confirmedConsentRecord(), askedAt < kept.askedAt { return }
+        let kept = confirmedConsentRecord()
+        if let kept, askedAt < kept.askedAt { return }
         let record = ConfirmedConsent(consent: consent, askedAt: askedAt)
         writtenConsent = (store.epoch.store, record)
         store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
         forget([.user])
+        if kept.map({ $0.consent != consent }) ?? true {
+            let id = store.epoch.store
+            let changed = now
+            if let last = grantChangedAt[id], last >= changed {} else { grantChangedAt[id] = changed }
+            forgetStatusMarks()
+        }
     }
 
     func sleepRange(_ kind: SleepRangeKind) -> SleepRange? {
@@ -476,19 +494,26 @@ final class Repository {
         try await refreshHistory(from: from, to: to, mode: force ? .latest : .ifStale)
     }
 
+    /// Cached and fresh → no request (`.ifStale`, `Policy.trend`), unless this phone changed the trends since that copy was
+    /// asked for (`trendsChanged(at:)`): then it asks, and a read in flight that was asked before the change doesn't answer
+    /// it (`.changed(since:)`, one shared follow-up).
     func refreshTrend(_ metric: TrendMetric, _ range: TrendRange, mode: ReadMode = .ifStale,
                       userInitiated: Bool = false) async throws {
         let key = Self.trendKey(metric, range)
+        let storeID = store.epoch.store
+        let changedAt = trendsChangedAt[storeID]
         if mode == .ifStale {
             var d = FetchDescriptor<CachedTrend>(predicate: #Predicate { $0.key == key })
             d.fetchLimit = 1
-            if fresh((try? context.fetch(d))?.first?.fetchedAt, ttl: policy.trend) { return }
+            let askedAfterChange = changedAt.map { changed in trendAskedAt[storeID]?[key].map { $0 >= changed } ?? false }
+            if fresh((try? context.fetch(d))?.first?.fetchedAt, ttl: policy.trend), askedAfterChange ?? true { return }
         }
-        _ = try await scheduled(ReadKey(.trends, id: key), mode: mode, userInitiated: userInitiated,
-                                fetch: { [env] in try await env.api.trends(metric: metric, range: range) },
-                                store: { [weak self] in
-                                    await self?.store(trend: $0, metric: metric, range: range).committed()
-                                })
+        let effective: ReadMode = if mode == .ifStale, let changedAt { .changed(since: changedAt) } else { mode }
+        _ = try await env.reads.run(ReadKey(.trends, id: key), mode: effective, userInitiated: userInitiated,
+                                    storeAsked: { [weak self] (trend: TrendSeries, asked: Date) in
+                                        await self?.store(trend: trend, metric: metric, range: range, askedAt: asked)
+                                            .committed()
+                                    }, { [env] in try await env.api.trends(metric: metric, range: range) })
     }
 
     func refreshTrend(_ metric: TrendMetric, _ range: TrendRange, force: Bool) async throws {
@@ -822,6 +847,19 @@ final class Repository {
         submit(.trend(trend, key: Self.trendKey(metric, range)))
     }
 
+    /// The same for a read asked for at `askedAt` (its flight's start): whether it answers `trendsChanged(at:)`. One asked
+    /// for before the confirmed grant last changed (`grantChangedAt`) keeps its series but not its status marks (§3.4):
+    /// they were served under the old grant, and the strip has already run.
+    @discardableResult
+    func store(trend: TrendSeries, metric: TrendMetric, range: TrendRange, askedAt: Date) -> WriteTicket {
+        let key = Self.trendKey(metric, range)
+        let id = store.epoch.store
+        if let kept = trendAskedAt[id]?[key], kept > askedAt {} else { trendAskedAt[id, default: [:]][key] = askedAt }
+        var trend = trend
+        if let changed = grantChangedAt[id], askedAt < changed { trend.statusPeriods = nil }
+        return submit(.trend(trend, key: key))
+    }
+
     /// Replaces the cards (the platform's list is the whole truth).
     @discardableResult
     func store(insights: [Insight]) -> WriteTicket { submit(.insights(insights)) }
@@ -977,6 +1015,23 @@ final class Repository {
     @discardableResult
     func markTrendsStale() -> WriteTicket { submit(.markTrendsStale) }
 
+    /// This phone changed what `GET /v1/trends` answers at `at` (a status write: `status_periods`, design note §1.5):
+    /// every cached series counts as stale even inside its TTL, so the next `refreshTrend(.ifStale)` asks (Insights'
+    /// `load()`, Today's readiness week), and a read in flight asked before `at` doesn't answer it. On disk too
+    /// (`markTrendsStale`), so a relaunch asks as well. The precedent is `userMayDiffer()`. `at` is on `env.clock`.
+    @discardableResult
+    func trendsChanged(at: Date) -> WriteTicket {
+        let id = store.epoch.store
+        if let kept = trendsChangedAt[id], kept >= at {} else { trendsChangedAt[id] = at }
+        return submit(.markTrendsStale)
+    }
+
+    /// Strips `status_periods` from every cached series, loaded or not, and marks them stale (design note §3.4): the
+    /// confirmed grant changed (`confirm`, a remote or this phone's withdrawal, a new grant to a version that may not name
+    /// the status), so no mark read under the old grant stays on disk. A wipe removes the series anyway.
+    @discardableResult
+    func forgetStatusMarks() -> WriteTicket { submit(.forgetTrendStatusMarks) }
+
     /// Nightly (`BGProcessingTask`): days beyond a year, workouts and Train
     /// documents nobody opened for 30 days, series older than a week. What's
     /// gone is fetched again when needed. Returns once it's committed, after `completionWait` at most, and at once when
@@ -1021,6 +1076,9 @@ final class Repository {
         lastUserChange = nil
         bodyFieldsHeard = nil
         resubmittedUser = false
+        trendsChangedAt = [:]
+        trendAskedAt = [:]
+        grantChangedAt = [:]
         workoutRatingWrites = [:]
         forget(Kind.allCases)
         // A wipe's writer goes now, not at the next write: its context registered the account's rows.
@@ -1166,6 +1224,7 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
     case sleepRange   // GET /v1/sleep
     case activities   // GET /v1/activities?from&to, one local day (My Day)
     case coachBrief   // GET /v1/coach/brief (Today's brief card, behind today.recommendation); one key per owner
+    case athleteStatus // GET /v1/me/status (the coach's status sheet, behind today.recommendation); one key per owner
 
     var priority: RequestBudget.Priority { self == .today || self == .syncStatus ? .high : .normal }
 
@@ -1184,6 +1243,9 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
         case .activities: return String(localized: "Activities")
         case .coachBrief: return String(localized: "sync.resource.coach_brief", defaultValue: "Coach brief",
                                         comment: "Profile → Sync details → Loaded data: the coach's daily brief on Today.")
+        // The resource only: never the status itself, its dates or whether one is set.
+        case .athleteStatus: return String(localized: "sync.resource.athlete_status", defaultValue: "Status",
+                                           comment: "Profile → Sync details → Loaded data: the read of the status the user sets for the coach (sick, injured, travelling, on a break).")
         case .day, .sleepRange, .recovery: return nil
         }
     }

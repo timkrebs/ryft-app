@@ -35,6 +35,9 @@ enum ReadModelWrite: Sendable {
     case forgetActivity(UUID, strip: [String], hint: String?)
     /// Every cached series refetches the next time it's shown (new scores came in).
     case markTrendsStale
+    /// The confirmed grant changed (design note §3.4): every cached series loses its `status_periods` and refetches the
+    /// next time it's shown. A row that can't be read is removed (it could hold marks, and no read can use it).
+    case forgetTrendStatusMarks
     /// Nightly: days before `dayCutoff`, workouts unopened since `month`, series older than `week`, and the
     /// activities of the days that go. Train's documents are the main context's (`Repository.compact`).
     case compact(dayCutoff: Date, month: Date, week: Date)
@@ -170,10 +173,41 @@ enum ReadModelWrites {
             d.fetchLimit = 500
             for row in (try? context.fetch(d)) ?? [] { row.fetchedAt = .distantPast }
             receipt.kinds.insert(.trends)
+        case .forgetTrendStatusMarks:
+            if forgetStatusMarks(in: context) { receipt.kinds.insert(.trends) }
         case .compact(let cutoffDay, let month, let week):
             receipt.removed += compact(before: cutoffDay, month: month, week: week, in: context)
             receipt.kinds.formUnion([.days, .trends, .workouts, .activities])
         }
+    }
+
+    // MARK: trends
+
+    /// `forgetTrendStatusMarks`: rewrites each cached series that holds a status period without them, stale; removes a
+    /// row that can't be read. Whether anything changed.
+    private static func forgetStatusMarks(in context: ModelContext) -> Bool {
+        var d = FetchDescriptor<CachedTrend>()
+        d.fetchLimit = 500
+        var changed = false
+        for row in (try? context.fetch(d)) ?? [] {
+            guard var series = WireCoding.decode(TrendSeries.self, row.data) else {
+                context.delete(row)
+                changed = true
+                continue
+            }
+            // `[]` (none served) holds nothing: the row stays as it is, fresh.
+            guard let marks = series.statusPeriods, !marks.isEmpty else { continue }
+            series.statusPeriods = nil
+            guard let data = WireCoding.encode(series) else {
+                context.delete(row)
+                changed = true
+                continue
+            }
+            row.data = data
+            row.fetchedAt = .distantPast
+            changed = true
+        }
+        return changed
     }
 
     // MARK: days

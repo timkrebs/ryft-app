@@ -146,6 +146,8 @@ struct ValueChip: View {
     private let kind: Kind
 
     @Environment(\.locale) private var locale
+    @Environment(\.calendar) private var calendar
+    @Environment(\.timeZone) private var timeZone
 
     init(_ text: Text) {
         kind = .text(text)
@@ -160,7 +162,8 @@ struct ValueChip: View {
         case .text(let text):
             chip(text)
         case .date(let label, let selection, let range, let components):
-            chip(Text(verbatim: Self.format(selection.wrappedValue, components: components, locale: locale)))
+            chip(Text(verbatim: Self.format(selection.wrappedValue, components: components, locale: locale,
+                                            calendar: calendar, timeZone: timeZone)))
                 .accessibilityHidden(true)
                 .overlay { picker(label, selection: selection, range: range, components: components) }
         }
@@ -197,9 +200,10 @@ struct ValueChip: View {
     }
 
     /// "Nov 18, 2026" for a date, "10:12 AM" for a time (the locale's order and clock), both for a date and time.
-    nonisolated static func format(_ date: Date, components: DatePickerComponents, locale: Locale) -> String {
-        let day = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
-        let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+    nonisolated static func format(_ date: Date, components: DatePickerComponents, locale: Locale,
+                                  calendar: Calendar = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent) -> String {
+        let day = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone)
+        let time = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: timeZone)
         switch (components.contains(.date), components.contains(.hourAndMinute)) {
         case (true, true): return "\(date.formatted(day)) \(date.formatted(time))"
         case (false, true): return date.formatted(time)

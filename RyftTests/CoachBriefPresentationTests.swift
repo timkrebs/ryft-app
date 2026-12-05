@@ -135,7 +135,7 @@ struct CoachBriefPresentationTests {
 
     @Test("the line per fixture, by the order of §3.5", arguments: [
         (MockCoach.Scenario.calibrating, "Your baseline is still building."),
-        (.paused, "Rest up. Your training range is paused until you change your status."),
+        (.paused, "Your training range is paused until you change your status."),
         (.guardrail, "Your fuel has been under your plan since Sat 16 Jan."),
         (.nullRecovery, "There is no recovery yet today."),
         (.noFoodLog, "Recovery is high. Your load is as usual."),
@@ -331,6 +331,47 @@ struct CoachBriefPresentationTests {
         let row = try Support.presentation(.nullRecovery).fuelRow
         #expect(row.delta == "\u{2212}240 kcal vs yesterday's plan")
         #expect(row.accessibilityLabel.hasSuffix("240 kilocalories fewer than yesterday's plan."))
+    }
+
+    /// RFT-171 (design note §5): a stale brief's Fuel delta compares its own day with the day before it, by date, on the
+    /// card and in both VoiceOver lines; "yesterday's plan" would be the reader's yesterday.
+    @Test("a stale brief's Fuel delta is dated", arguments: ["en_GB", "de_DE"])
+    func staleFuelDeltaLineIsDated(identifier: String) throws {
+        // Fixture 8: the brief is Jan 17, read on Jan 18; its plan is compared with Jan 16's.
+        func stale(_ energy: Int) throws -> BriefRowContent {
+            let brief = try Support.edited("coach-brief-stale") {
+                Support.update(&$0, "fuel") {
+                    $0["delta"] = ["energy_kcal": energy, "carb_g": 0, "protein_g": 0, "fat_g": 0, "reason": "deficit_loosened"]
+                        as [String: Any]
+                }
+            }
+            return Support.presentation(brief, locale: Locale(identifier: identifier)).fuelRow
+        }
+        let locale = Locale(identifier: identifier)
+        let before = Support.date(year: 2027, month: 1, day: 16)
+        let p = try Support.presentation(.stale, locale: locale)
+        let short = p.shortDate(before)
+        let long = p.longDate(before)
+        let readerDays = ["yesterday", "today", "gestern", "gestrig", "heute"]
+
+        let up = try stale(250)
+        let down = try stale(-240)
+        let upDelta = try #require(up.delta)
+        let downDelta = try #require(down.delta)
+        #expect(upDelta.contains(short) && downDelta.contains(short), "\(upDelta) / \(downDelta)")
+        #expect(up.accessibilityLabel.contains(long), "\(up.accessibilityLabel)")
+        #expect(down.accessibilityLabel.contains(long), "\(down.accessibilityLabel)")
+        for text in [upDelta, downDelta, up.accessibilityLabel, down.accessibilityLabel] {
+            #expect(!readerDays.contains { text.localizedCaseInsensitiveContains($0) }, "\(text)")
+        }
+        if identifier == "en_GB" {
+            #expect(Support.plain(upDelta) == "+250 kcal vs the plan for Sat 16 Jan")
+            #expect(Support.plain(downDelta) == "\u{2212}240 kcal vs the plan for Sat 16 Jan")
+            #expect(up.accessibilityLabel.hasSuffix("250 kilocalories more than the plan for Saturday 16 January."))
+            #expect(down.accessibilityLabel.hasSuffix("240 kilocalories fewer than the plan for Saturday 16 January."))
+        }
+        // A fresh brief keeps "yesterday's plan".
+        #expect(try Support.presentation(.mara).fuelRow.delta == "+90 kcal vs yesterday's plan")
     }
 
     @Test func nothingLoggedIsSaidOnceAndTheRowKeepsThePlan() throws {
@@ -742,6 +783,36 @@ struct CoachBriefPresentationTests {
     @Test func onlyAGuardrailStateHasAPanel() throws {
         for scenario in Support.allScenarios where scenario != .guardrail {
             #expect(try Support.presentation(scenario).guardrail == nil, "\(scenario)")
+        }
+    }
+
+    /// A historical pause has a short date on the card and a long date for VoiceOver.
+    @Test(arguments: ["en_GB", "de_DE"])
+    func aDatedPausedLineSaysItsDay(identifier: String) throws {
+        let locale = Locale(identifier: identifier)
+        // Fixture 4 is Jan 18; read on Jan 20.
+        let p = try Support.presentation(.paused, now: Support.date(year: 2027, month: 1, day: 20), locale: locale)
+        let day = Support.date(year: 2027, month: 1, day: 18)
+        #expect(p.line.contains(p.shortDate(day)), "\(p.line)")
+        #expect(p.headerAccessibilityLabel.contains(p.longDate(day)), "\(p.headerAccessibilityLabel)")
+        #expect(p.why.statusLine?.contains(p.longDate(day)) == true)
+        #expect(p.trainRow.captions.contains { $0.contains(p.shortDate(day)) })
+        let today = try Support.presentation(.paused, locale: locale)
+        #expect(p.line != today.line)
+        if identifier == "en_GB" {
+            #expect(Support.plain(p.line) == "Your training range was paused on Mon 18 Jan.")
+            #expect(today.line == "Your training range is paused until you change your status.")
+        }
+    }
+
+    @Test func historicalStatusControlUsesTodaysStatus() throws {
+        let paused = try Support.brief(MockCoach.Scenario.paused.fixtureName)
+        let now = Support.date(year: 2027, month: 1, day: 19)
+        for isSet in [nil, false, true] as [Bool?] {
+            let card = CoachBriefPresentation(paused, strainSoFar: nil, now: now, calendar: Support.calendar,
+                                              locale: Support.locale, statusIsSet: isSet).card
+            let expected = isSet == true ? "Your status is set. Change it." : "Feeling off? Set a status."
+            #expect(card.status.accessibilityLabel == expected)
         }
     }
 
