@@ -18,4 +18,11 @@ struct AccountClock {
         let date = calendar.date(byAdding: .day, value: days, to: date) ?? date
         return SleepDialMath.pathDate(date, tzOffsetSec: timeZone.secondsFromGMT(for: date))
     }
+
+    /// Coaching uses the birth year as age evidence in the account's calendar.
+    func establishesAdulthood(birthYear: Int, at date: Date) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return birthYear <= calendar.component(.year, from: date) - 18
+    }
 }

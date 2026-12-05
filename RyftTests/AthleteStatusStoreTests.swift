@@ -288,6 +288,31 @@ struct AthleteStatusStoreTests {
         #expect(opened == 1)
     }
 
+    /// Review A17 (PR C): while the consent notice is up for a status other than "No status", Save is disabled (a save
+    /// would be refused again); "No status" stays saveable; a new grant (an agreement on the consent screen) lets it go.
+    @Test func consentNoticeDisablesSaveButNotNoStatus() async {
+        let rig = StatusRig()
+        rig.api.statusConsentNamed = false
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        model.select(.sick)
+        #expect(model.canSave)
+        #expect(await model.save() == false)
+        #expect(model.notice == .consent(canHelp: false))
+        #expect(!model.canSave, "a save would be refused again")
+        model.select(.injured)
+        #expect(!model.canSave, "any status but No status: still refused")
+        #expect(await model.save() == false)
+        #expect(rig.writes == 1, "nothing more is sent")
+
+        model.select(.normal)
+        #expect(model.canSave, "No status is never refused for consent")
+        model.select(.sick)
+        #expect(!model.canSave)
+
+        rig.env.confirmedConsent = { StatusRig.otherGrant }
+        #expect(model.canSave, "a new grant: Save can go again")
+    }
+
     // MARK: failures
 
     @Test func fieldErrorKeepsTheSheet() async {

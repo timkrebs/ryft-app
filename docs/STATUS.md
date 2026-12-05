@@ -18,6 +18,34 @@
   `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
   (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
 
+## 2026-12-05 · Coach A4 step 5: guardrail state, "Set up your coach", the two notifications (RFT-171)
+
+**Done (PR `feat/coach-guardrail-setup`, stacked on step 4)**
+- Guardrail: the "Fuel first" panel under Fuel on Today (no new view; calm, no warning colour or icon); the Why sheet's
+  Fuel section names it.
+- "Set up your coach": the card's no-plan Fuel row and the Nutrition row open the steps indicated by `setup.missing`.
+  The sheet confirms adulthood with `PATCH /v1/me` before writing the goal profile, and offers the Nutrition-to-Recovery
+  enrollment for body mass. A fresh goal-profile GET prompts for confirmation or reload after an intervening change.
+- Notifications: `NotificationCategory.coachGuardrail`; the "Plan changes" row only when `GET /v1/me` lists the key;
+  a lock-screen placeholder without a value; `MORNING_SCORE_BODY_BRIEF`, `COACH_GUARDRAIL_TITLE`, `COACH_GUARDRAIL_BODY`
+  in the main table (EN + DE exactly as API.md, `manual`, no argument).
+  After the PR #196 review, the page refreshes `GET /v1/me` on entry and follows later user refreshes while edits are pending.
+
+**The build that carries the push strings:** the first TestFlight build archived from `main` after the whole A4 stack
+(#183, #184, #194, #195 and this PR) is merged. Its number is the UTC archive time `yyyyMMdd.HHmmss` (nightly at
+01:00 UTC, or `release.yml`). Until testers run a build at or above that number, `today.recommendation` stays off for
+them: an older build shows the raw key.
+
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-c/` (local). Push delivery
+needs a device and the APNs key (not tested).
+
+**PR #196 review verification:** simulator only (iOS 27.2, 1 worker): CoachSetupModelTests, PushAndDeepLinkTests,
+ProfileSubpages(Shots/Writes)Tests, NotificationsAccountTests, NotificationsReminderPageTests, FeatureFlagsTests and
+the coach brief/rows suites passed; CoachSetupUITests 7/7; `make lint` green.
+
+**Open:** CB8 / G10 (document the fields that clear `setup.missing`, and the coaching age rule: the app assumes 18), CB9 (partial goal-profile writes) and CB12
+(conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+
 ## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
 
 **Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and

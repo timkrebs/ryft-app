@@ -8,8 +8,8 @@ import UserNotifications
 struct PushCategoryPlaceholderTests {
     @Test("Every category has a placeholder saying what kind it is, with no number in it; no actions, no title shown")
     func placeholders() throws {
-        #expect(Set(PushCategories.ids) == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "ACTIVITY_SCORED",
-                                            "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
+        #expect(Set(PushCategories.ids) == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL",
+                                            "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER", "WAKE"])
         for category in PushCategories.all {
             let text = category.hiddenPreviewsBodyPlaceholder
             #expect(!text.isEmpty, "\(category.identifier)")

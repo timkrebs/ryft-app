@@ -203,6 +203,12 @@ final class CoachBriefModel {
         return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
     }
 
+    /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): "Set up your
+    /// coach", the consent screen only when agreeing can help (`ConsentState.policyConsentCanHelp`), or nothing.
+    var setupEntry: CoachSetupEntry? {
+        brief?.setupEntry(consentCanHelp: env.consent.policyConsentCanHelp())
+    }
+
     /// What a mapping is made from.
     private struct PresentationKey: Equatable {
         let brief: CoachBrief

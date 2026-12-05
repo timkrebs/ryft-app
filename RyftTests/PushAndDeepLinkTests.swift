@@ -229,8 +229,8 @@ struct PushMessageTests {
 
     @Test func categoriesIncludeTheLocalBedtimeReminder() {
         let ids = Set(PushCategories.all.map(\.identifier))
-        #expect(ids == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "ACTIVITY_SCORED", "BEDTIME", "JOURNAL_REMINDER",
-                        "WAKE"])
+        #expect(ids == ["MORNING_SCORE", "SESSION_SCORED", "PR", "SYNC_STALE", "COACH_GUARDRAIL", "ACTIVITY_SCORED", "BEDTIME",
+                        "JOURNAL_REMINDER", "WAKE"])
         // No actions yet: a tap opens the app.
         let withActions = PushCategories.all.filter { !$0.actions.isEmpty }
         #expect(withActions.isEmpty)
@@ -527,6 +527,96 @@ struct NotificationSettingsViewModelTests {
         await model.set(.syncStale, on: false)
         #expect(model.isOn(.syncStale))
         #expect(model.failure != nil)
+    }
+
+    @Test func review196_4OpeningRefreshAddsPlanChangesSwitch() async {
+        setGuardrailRollout(true)
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+        let reads = api.count("me")
+        await model.load()
+        #expect(api.count("me") == reads + 1)
+        #expect(model.showsSwitches && model.prefs.shownCategories.contains(.coachGuardrail))
+        #expect(model.isOn(.coachGuardrail))
+        await model.set(.coachGuardrail, on: false)
+        #expect(!model.isOn(.coachGuardrail))
+        #expect(api.prefs.categories[NotificationCategory.coachGuardrail.rawValue] == false)
+    }
+
+    @Test func review196_4OpenScreenAdoptsRolloutDuringPendingEdit() async throws {
+        setGuardrailRollout(false)
+        await model.load()
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+
+        let hold = RequestHold()
+        api.beforePatchNotifications = { await hold.wait() }
+        let edit = Task { await model.set(.pr, on: false) }
+        #expect(await eventually { hold.waiting == 1 })
+        #expect(model.saving && !model.isOn(.pr))
+
+        setGuardrailRollout(true)
+        do {
+            try await state.repository.refreshUser(mode: .latest)
+        } catch {
+            hold.release()
+            await edit.value
+            throw error
+        }
+        #expect(state.user?.notifications.isOn(.pr) == true, "the server has not applied the edit yet")
+        #expect(await eventually { model.prefs.shownCategories.contains(.coachGuardrail) })
+        #expect(model.showsSwitches && model.isOn(.coachGuardrail))
+        #expect(model.saving && !model.isOn(.pr), "the edit stays visible over the refreshed preferences")
+
+        hold.release()
+        await edit.value
+        #expect(!model.isOn(.pr) && model.prefs.shownCategories.contains(.coachGuardrail))
+    }
+
+    private func setGuardrailRollout(_ enabled: Bool) {
+        let config = api.remoteConfig
+        var flags = config.flags
+        flags[FeatureFlag.todayRecommendation.rawValue] = enabled
+        api.remoteConfig = RemoteConfig(flags: flags, evaluatedAt: config.evaluatedAt, ttlSec: config.ttlSec,
+                                        privacyPolicyVersion: config.privacyPolicyVersion, privacyPolicyUrl: config.privacyPolicyUrl)
+    }
+
+    /// The cached `GET /v1/me` still lists `COACH_GUARDRAIL`, but `today.recommendation` went off since for the account,
+    /// so the `PATCH` naming it is refused with `422`: the user is read again and the row drops out, with nothing left
+    /// saying it couldn't save (RFT-171 review C3).
+    @Test func aCategoryRefusedAfterTheServerStoppedListingItDropsOut() async {
+        setGuardrailRollout(false)
+        var user = MockData.user
+        var categories = NotificationPrefs.allOn.categories
+        categories[NotificationCategory.coachGuardrail.rawValue] = true
+        user.notifications = NotificationPrefs(categories: categories, quietHours: nil)
+        state.user = user
+        let screen = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: state.env))
+        #expect(screen.prefs.shownCategories.contains(.coachGuardrail))
+        let reads = api.count("me")
+        await screen.set(.coachGuardrail, on: false)
+        #expect(api.count("patchNotifications") == 1)
+        await screen.asking?.value
+        #expect(api.count("me") == reads + 1)
+        #expect(!screen.prefs.shownCategories.contains(.coachGuardrail))
+        #expect(screen.failure == nil)
+    }
+
+    /// A refused change to a category the server still lists stays said after the read (RFT-171 review C3).
+    @Test func aRefusedCategoryTheServerStillListsKeepsItsFailure() async {
+        api.failNext = APIError.http(422, "")
+        await model.set(.pr, on: false)
+        await model.asking?.value
+        #expect(model.isOn(.pr))
+        #expect(model.prefs.shownCategories.contains(.pr))
+        #expect(model.failure != nil)
+    }
+
+    /// A category the last `GET /v1/me` didn't list is never sent (RFT-171 review C4).
+    @Test func aCategoryTheServerDoesNotListIsNeverSent() async {
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+        await model.set(.coachGuardrail, on: false)
+        #expect(api.count("patchNotifications") == 0)
+        #expect(model.prefs.categories[NotificationCategory.coachGuardrail.rawValue] == nil)
+        #expect(model.failure == nil)
     }
 
     @Test func quietHoursStartAtTheDefaultAndCanMove() async {

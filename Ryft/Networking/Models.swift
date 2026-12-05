@@ -2013,8 +2013,13 @@ extension AnalyticsConfig {
     }
 }
 
+/// Every category the app knows, in the order the settings list them. Which of them the account is served is the keys of
+/// `User.notifications.categories` (`NotificationPrefs.shownCategories`), never this list: `COACH_GUARDRAIL` is served
+/// only while `today.recommendation` is on for the account, and `PATCH /v1/me/notifications` answers `422` for it
+/// otherwise (API.md → Push notifications).
 enum NotificationCategory: String, Codable, CaseIterable, Identifiable {
     case morningScore = "MORNING_SCORE", sessionScored = "SESSION_SCORED", pr = "PR", syncStale = "SYNC_STALE"
+    case coachGuardrail = "COACH_GUARDRAIL"
     var id: String { rawValue }
 }
 
@@ -2027,10 +2032,18 @@ struct NotificationPrefs: Codable, Hashable {   // User.notifications, PATCH /v1
     let categories: [String: Bool]    // keyed by NotificationCategory.rawValue
     let quietHours: QuietHours?
 
-    /// The platform's default: every category on, no quiet hours.
+    /// The platform's default for a user without `notifications` (an older server, no user yet): the four base categories
+    /// on, no quiet hours. Never `COACH_GUARDRAIL`: only a server that serves it lists it.
     static let allOn = NotificationPrefs(
-        categories: Dictionary(uniqueKeysWithValues: NotificationCategory.allCases.map { ($0.rawValue, true) }),
+        categories: Dictionary(uniqueKeysWithValues: [NotificationCategory.morningScore, .sessionScored, .pr, .syncStale]
+            .map { ($0.rawValue, true) }),
         quietHours: nil)
+
+    /// The categories to show a switch for: the server's keys the app knows, in the app's order. A key the app doesn't
+    /// know is skipped; a case the server doesn't list gets no switch.
+    var shownCategories: [NotificationCategory] {
+        NotificationCategory.allCases.filter { categories[$0.rawValue] != nil }
+    }
 
     func isOn(_ c: NotificationCategory) -> Bool { categories[c.rawValue] ?? true }
 }
@@ -3864,7 +3877,7 @@ enum NutritionTrainingGoal: String, Codable, CaseIterable, Identifiable, Sendabl
     var id: Self { self }
 }
 
-struct NutritionGoalProfile: Codable, Sendable {
+struct NutritionGoalProfile: Codable, Equatable, Sendable {
     var goal: NutritionTrainingGoal
     var raceDate: String?
     var heightCm: Double

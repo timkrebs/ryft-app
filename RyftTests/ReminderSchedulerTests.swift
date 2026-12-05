@@ -1558,7 +1558,8 @@ struct ReminderCodexRound2Tests {
             #expect(armed && model.mode == .rollingOut)
             #expect(model.rolloutSwitches == [.syncStale] && !model.rolloutRows.contains(.syncStale))
         }
-        if !reminders { #expect(model.rolloutSwitches.isEmpty && model.rolloutRows == NotificationCategory.allCases) }
+        // The rows to read are the served categories (`shownCategories`), never the app's own list (PR C).
+        if !reminders { #expect(model.rolloutSwitches.isEmpty && model.rolloutRows == model.prefs.shownCategories) }
     }
 
     /// (1) The rollout page's switch saves the category, as the rolled-out page's does.

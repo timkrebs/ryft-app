@@ -205,11 +205,20 @@ struct CoachBriefWhyPresentationTests {
         #expect(!line.contains("more carbohydrate"), "\(line)")
     }
 
-    @Test func theGuardrailsChangesJoinTheFuelLines() throws {
-        let lines = try section(.fuel, of: .guardrail).lines
-        #expect(lines.suffix(4) == ["Today's range is the lighter one.", "Your deficit is paused.", "Your energy target is raised.",
-                                    "Carbohydrate has a minimum today."])
-        #expect(lines.contains("+80 kcal vs yesterday's plan."))
+    /// Steps 3–5 design-spec §6: the Fuel section opens with the card's own "Fuel first" panel (one content, one set of
+    /// strings), so the sheet names it; what it changed is said there, not again in the lines.
+    @Test func theFuelSectionNamesFuelFirst() throws {
+        let presentation = try Support.presentation(.guardrail)
+        let fuel = try section(.fuel, of: .guardrail)
+        let panel = try #require(fuel.guardrail)
+        #expect(panel == presentation.guardrail)
+        #expect(panel.title == "Fuel first")
+        #expect(panel.changes == ["Today's range is the lighter one.", "Your deficit is paused.", "Your energy target is raised.",
+                                  "Carbohydrate has a minimum today."])
+        #expect(fuel.lines.allSatisfy { !panel.changes.contains($0) }, "\(fuel.lines)")
+        #expect(fuel.lines.contains("+80 kcal vs yesterday's plan."))
+        #expect(try section(.fuel, of: .mara).guardrail == nil)
+        #expect(try section(.training, of: .guardrail).guardrail == nil)
     }
 
     @Test func nothingLoggedEndsTheFuelLinesWithTheRuleSaidOnce() throws {
@@ -358,8 +367,8 @@ struct CoachBriefWhyPresentationTests {
     @Test func leversAreBehavioursInServedOrderAtMostTwo() throws {
         #expect(try Support.presentation(.jonas).why.levers
             == ["Eat to your plan for 2 days.", "Keep to your sleep window tonight: 21:15–21:45."])
-        #expect(try Support.presentation(.guardrail).why.levers
-            == ["Eat to your plan.", "Keep to your sleep window tonight: 21:30–22:00."])
+        // The guardrail's "What brings it back" is "Eat to your plan.": its panel says it, so the levers don't again (§6).
+        #expect(try Support.presentation(.guardrail).why.levers == ["Keep to your sleep window tonight: 21:30–22:00."])
         #expect(try Support.presentation(.mara).why.levers.isEmpty)
         let three = try Support.edited("coach-brief-jonas-ease") {
             $0["levers"] = [["code": "easy_day", "days": NSNull()], ["code": "check_in", "days": NSNull()],

@@ -9,6 +9,8 @@ struct NutritionTab: View {
     @Environment(\.locale) private var locale
     /// The coach row's Why sheet, open at Fuel.
     @State private var whyOpening: CoachWhyOpening?
+    /// "Set up your coach", from the no-plan row (one opening each).
+    @State private var setupSheet: CoachSetupModel?
 
     var body: some View {
         NavigationStack {
@@ -17,10 +19,14 @@ struct NutritionTab: View {
         // The brief behind the coach row: Today's trigger, joining its flight (Nutrition first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
         .coachWhySheet($whyOpening, model: screens.coachBrief)
+        .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
+        // Another account or Demo data: the sheet goes (what it saved stays saved).
+        .onChange(of: AccountBinding(state.env)) { _, _ in setupSheet = nil }
     }
 
     /// The brief's Fuel slice (`CoachBriefModel.row`); the diary shows it on today only. Its tap opens the Why sheet at
-    /// Fuel, or, without a plan while consent is missing and agreeing can help (`CoachBriefModel.row`), the consent screen.
+    /// Fuel, or without a plan what Today's "Set up" opens (`CoachBrief.setupEntry`): the setup sheet, or the consent
+    /// screen while consent is missing and agreeing can help.
     private var coachRow: CoachRowSlot? {
         let onboarding = screens.onboarding
         let model = screens.coachBrief
@@ -29,6 +35,7 @@ struct NutritionTab: View {
                 CoachRowSlot(content: content) {
                     switch content.opens {
                     case .consent: onboarding.show(.consent)
+                    case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: state, locale: locale)
                     case .why: whyOpening = CoachWhyOpening(section: .fuel)
                     }
                 }
