@@ -1,0 +1,4 @@
+{ "aps": { "alert": { "title-loc-key": "COACH_GUARDRAIL_TITLE", "loc-key": "COACH_GUARDRAIL_BODY", "loc-args": [] },
+           "sound": "default", "category": "COACH_GUARDRAIL", "thread-id": "COACH_GUARDRAIL",
+           "mutable-content": 1 },
+  "ryft": { "category": "COACH_GUARDRAIL", "day": "2027-01-18", "url": "https://ryftlab.de/day/2027-01-18" } }

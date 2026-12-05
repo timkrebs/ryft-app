@@ -207,6 +207,7 @@ final class NotificationSettingsViewModel {
         case .sessionScored: return String(localized: "Workout scored")
         case .pr: return String(localized: "Records")
         case .syncStale: return String(localized: "No new data")
+        case .coachGuardrail: return String(localized: "Plan changes")
         }
     }
 
@@ -221,6 +222,8 @@ final class NotificationSettingsViewModel {
             return String(localized: "When a session sets a record and Workout scored is off.")
         case .syncStale:
             return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.")
+        case .coachGuardrail:
+            return String(localized: "When today's plan changes because of your fuel, once per stretch. Not during quiet hours.")
         }
     }
 
