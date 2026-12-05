@@ -1,4 +1,4 @@
-.PHONY: test-guide-shots orbit-shots configbuild test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -207,6 +207,7 @@ focused-shots: config
 GUIDE_DESTINATION ?= name=iPhone 18 Pro
 GUIDE_LANG ?= en
 GUIDE_SHOTS ?= $(abspath build/guide-shots)
+.PHONY: test-guide-shots
 test-guide-shots: config
 	mkdir -p $(GUIDE_SHOTS)/$(GUIDE_LANG)
 	TEST_RUNNER_SCORE_GUIDE_SHOTS_DIR=$(GUIDE_SHOTS)/$(GUIDE_LANG) xcodebuild -scheme Ryft -testPlan Unit \
