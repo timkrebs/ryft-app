@@ -128,7 +128,7 @@ struct TrendStatusDaysTests {
         #expect(TrendCardContent.usualRange(month).band != 50...50, "and would widen it otherwise")
 
         let card = TrendCardContent.make(.readiness, range: .month, series: month, monthly: month, isLoading: false,
-                                         today: Self.today, statusPeriods: periods)
+                                         today: Self.today, statusPeriods: periods, monthlyStatusPeriods: periods)
         #expect(card.band == 50...50)
 
         // Fewer than 7 counted values before the newest: "needs 7 days".

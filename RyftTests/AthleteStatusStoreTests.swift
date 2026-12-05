@@ -544,6 +544,34 @@ struct AthleteStatusStoreTests {
         withExtendedLifetime(model) {}
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func reconnect_194_1_resolvesAnUncertainWrite(_ matches: Bool) async throws {
+        let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
+        model.select(.sick)
+
+        let monitor = rig.env.connectivityMonitor
+        rig.api.beforePutStatus = { await MainActor.run { monitor.update(false) } }
+        rig.api.losesNextStatusAnswer = APIError.transport(URLError(.networkConnectionLost))
+        #expect(await model.save() == false)
+        try #require(await eventually { model.readState == .unavailable && rig.api.storedStatus.first?.status == .sick })
+        #expect(rig.reads == 1 && written.at.isEmpty, "the write committed, but no reconciliation read left")
+        guard case .failed(.noAnswer, _) = model.notice else { Issue.record("the save is uncertain"); return }
+
+        if !matches { try await rig.api.deleteStatus() }
+        monitor.update(true)
+        try #require(await eventually { model.readState == .available && model.notice == nil })
+        #expect(model.stored?.status == (matches ? .sick : .normal))
+        #expect(model.announcement == (matches ? model.setAnnouncement : nil))
+        #expect(written.at == (matches ? [rig.clock.now()] : []), "a match refreshes the brief, scores and trends once")
+        #expect(rig.writes == 1 && rig.reads == 2)
+        await rig.store.open()
+        #expect(written.at.count == (matches ? 1 : 0), "the next read cannot reconcile the write again")
+    }
+
     /// A switch between entering the API client and obtaining a bearer cancels the write before transport.
     @Test(.timeLimit(.minutes(1)))
     func aWriteNeverLeavesWithTheNextAccountsBearer() async throws {
@@ -612,7 +640,7 @@ struct AthleteStatusStoreTests {
         #expect(answered, "the write doesn't wait for the read asked before it")
         #expect(result.value == .saved, "RYFT stored it, as a read after the write shows: \(String(describing: result.value))")
         #expect(rig.reads == readsBefore + 2, "the earlier read and one after the write")
-        #expect(store.state?.shows(StatusPut(status: c.sent)) == true, "the earlier answer doesn't show over it")
+        #expect(store.state?.shows(StatusPut(status: c.sent, from: rig.day())) == true, "the earlier answer doesn't show over it")
     }
 
     /// A failed reconciliation leaves the outcome uncertain even when the old status matches the draft.
@@ -660,6 +688,54 @@ struct AthleteStatusStoreTests {
                                  calendar: model.calendar, timeZone: model.calendar.timeZone) == "Jan 18, 2027")
         #expect(await model.save())
         #expect(rig.api.storedStatus.first?.until == "2027-01-18")
+    }
+
+    @Test func staleSheet_194_2_cannotSaveAfterAccountMidnight() async throws {
+        let rig = StatusRig()
+        let zone = "Europe/Berlin"
+        rig.api.recoveryTimeZone = zone
+        rig.clock.set(CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 23, minute: 59))
+        let store = AthleteStatusStore(env: rig.env, accountClock: { AccountClock(accountTimeZone: zone) })
+        let model = AthleteStatusSheetModel(store: store)
+        await model.load()
+        model.select(.sick)
+        try #require(model.canSave)
+
+        rig.clock.advance(by: .seconds(60))
+
+        // Even a fresh snapshot from another caller cannot make yesterday's sheet eligible to write.
+        let today = try #require(await store.open())
+        #expect(today == .empty && store.accountToday == "2027-01-19")
+        #expect(!model.canSave)
+        #expect(await model.save(), "an old sheet closes without saving")
+        #expect(rig.writes == 0)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func dispatchedWrite_194_2_keepsTheConfirmedDayAcrossMidnight() async throws {
+        let rig = StatusRig()
+        let zone = "Europe/Berlin"
+        rig.api.recoveryTimeZone = zone
+        let beforeMidnight = CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 23, minute: 59)
+        rig.clock.set(beforeMidnight)
+        let store = AthleteStatusStore(env: rig.env, accountClock: { AccountClock(accountTimeZone: zone) })
+        let model = AthleteStatusSheetModel(store: store)
+        await model.load()
+        model.select(.sick)
+        model.setEndsOnDate(true)
+        model.setLastDay(beforeMidnight)
+        let hold = RequestHold()
+        rig.api.beforePutStatus = { await hold.wait() }
+        defer { hold.release() }
+        let saving = Task { await model.save() }
+        try #require(await eventually { hold.waiting == 1 })
+        rig.clock.advance(by: .seconds(60))
+        hold.release()
+
+        #expect(await saving.value)
+        #expect(rig.api.storedStatus.first?.from == "2027-01-18")
+        #expect(rig.api.storedStatus.first?.until == "2027-01-18")
+        #expect(store.state?.status == .normal, "the next day is outside the saved period")
     }
 
     /// After clearing, Today's refreshes keep requesting the explicit account day.
