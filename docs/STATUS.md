@@ -31,6 +31,14 @@ Fitness and Sleep use the account day for row placement, and a dated Nutrition r
 **Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
 CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
 
+The final PR #195 review round covers late meal saves, reconciliation after an edit timeout, account time zone changes,
+and the coach brief's account-midnight refresh on a visible tab.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, NutritionDayLayoutTests, CoachRowsTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, InsightsDataTests, TrendStatusDaysTests, 242 tests passed; each new
+test fails with its fix reverted; `make lint` green.
+**Known residual (deferred):** when the account's day is ahead of the phone's, the Fitness and Sleep pickers stop at the
+phone's today, so the account's day and its coach row can't be reached there until the pickers use the account day.
+
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
 Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.

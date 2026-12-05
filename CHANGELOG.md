@@ -203,6 +203,8 @@ Store "What's New".
 ### Fixed
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
   Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
+- The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
+  save preserves a newer draft, and loading a meal after an edit times out refreshes the diary and brief if the edit saved.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.
