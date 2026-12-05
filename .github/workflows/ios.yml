@@ -135,18 +135,191 @@ jobs:
         if: env.RUN == 'true'
         run: make style
 
+  # MAC_POOL=free, Unit + UISmoke (docs/CI.md → Free runner): one macos-26 builds for testing, then each test process
+  # runs on a macos-26 of its own with one simulator (two simulators on one 3-core runner hung, run 47481280668), and
+  # "Build, unit tests, UI smoke" below is the gate on ubuntu. A manual Full run on the free pool stays in that job.
+  free-build:
+    name: "Free runner: build for testing"
+    needs: changes
+    if: ${{ !cancelled() && vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    env:
+      POOL: free
+      XCODE_FALLBACK_MAJOR: "26"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Package cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/SourcePackages
+          # The same hosted key as the test job's (AppleDouble entries in the Mac's archive, see there).
+          key: spm-${{ runner.os }}-hosted-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Build for testing
+        # As in the test job: ad hoc signing, strict warnings, every compile error in one run. A simulator of its own
+        # (created, not booted) so the build is for its one architecture, as the test jobs' devices are.
+        run: |
+          set -o pipefail
+          unset XCODE_XCCONFIG_FILE
+          mkdir -p build
+          destination=$(sh scripts/ci-simulator.sh)
+          xcodebuild build-for-testing -scheme Ryft -destination "$destination" -IDEBuildingContinueBuildingAfterErrors=YES \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            RYFT_STRICT_WARNINGS=YES | tee build/build.log
+          ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
+      - name: Pack the test products
+        # A tar, not the folder: an artifact's zip drops the executable bit of the apps' binaries.
+        run: |
+          ls build/DerivedData/Build/Products/*.xctestrun
+          tar -cf build/test-products.tar -C build/DerivedData/Build Products
+          ls -lh build/test-products.tar
+      - name: Test products
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-products-${{ github.run_attempt }}
+          path: build/test-products.tar
+          retention-days: 1
+
+  free-tests:
+    name: "Free runner: ${{ matrix.process }}"
+    needs: [changes, free-build]
+    if: ${{ !cancelled() && needs.free-build.result == 'success' }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Unit in 3 shards (scripts/ci-shard-weights.json; one serial shard of everything took 58:39, run 47469617858)
+        # and UI smoke: ~20 min of tests each.
+        process: [unit-1, unit-2, unit-3, ui-1]
+    env:
+      POOL: free
+      XCODE_FALLBACK_MAJOR: "26"
+      FULL: "false"
+      CI_ONLY: ${{ matrix.process }}
+      UNIT_SHARDS: "3"
+      UI_WORKERS: "1"
+      UI_MODE: shards
+      CI_ENUMERATE_TIMEOUT: "900"
+      # One test at a time with 180 s each (docs/CI.md → Free runner): in parallel on 3 cores hosted tests starved.
+      CI_UNIT_SERIAL: "1"
+      CI_UNIT_TIME_ALLOWANCE: "180"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-products-${{ github.run_attempt }}
+          path: build
+      - name: Unpack the test products
+        run: |
+          mkdir -p build/DerivedData/Build
+          tar -xf build/test-products.tar -C build/DerivedData/Build
+          rm build/test-products.tar
+      - name: Simulator
+        run: sh scripts/ci-test.sh devices
+      - name: Tests
+        id: tests
+        timeout-minutes: 50
+        run: exec sh scripts/ci-test.sh run
+      - name: Test failures
+        if: failure()
+        run: |
+          for bundle in build/Unit-*.xcresult build/UISmoke-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            xcrun xcresulttool get test-results summary --path "$bundle" --compact | python3 -c '
+          import json, sys
+          def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
+              s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+          try:
+              failures = json.load(sys.stdin).get("testFailures", [])
+          except ValueError:
+              failures = []
+          for f in failures:
+              title = sys.argv[1] + ": " + f.get("testName", "?")
+              print("::error title=%s::%s" % (esc(title, True), esc(f.get("failureText", ""))))' \
+              "$(basename "$bundle" .xcresult)"
+          done
+      - name: Coverage of the shard
+        if: startsWith(matrix.process, 'unit-') && steps.tests.outcome == 'success'
+        # The gate unions the shards' lines (scripts/coverage-union.py).
+        run: |
+          bundle="build/Unit-${CI_ONLY#unit-}.xcresult"
+          xcrun xccov view --report --json "$bundle" > "build/coverage-$(basename "$bundle" .xcresult).json"
+      - name: Coverage artifact
+        if: startsWith(matrix.process, 'unit-') && steps.tests.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.process }}-${{ github.run_attempt }}
+          path: build/coverage-Unit-*.json
+          retention-days: 1
+      - name: Test times
+        if: always() && steps.tests.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          bundles=()
+          for bundle in build/Unit-*.xcresult build/UISmoke-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then echo "No test result bundles to time."; exit 0; fi
+          python3 scripts/ci-test-times.py --summary "$GITHUB_STEP_SUMMARY" --json build/test-times.json "${bundles[@]}"
+      - name: Test times artifact
+        if: always() && steps.tests.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-times-${{ matrix.process }}-${{ github.run_attempt }}
+          path: build/test-times.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Failure attachments
+        if: failure()
+        continue-on-error: true
+        run: |
+          for bundle in build/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            out="build/attachments/$(basename "$bundle" .xcresult)"
+            mkdir -p "$out"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" --only-failures \
+              || echo "::warning::No attachments exported from $bundle"
+          done
+      - name: Results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ matrix.process }}-${{ github.run_attempt }}
+          path: |
+            build/*.xcresult
+            build/retries
+            build/attachments
+            build/logs
+          retention-days: 7
+
   test:
     name: Build, unit tests, UI smoke
-    needs: changes
+    needs: [changes, free-build, free-tests]
     if: ${{ !cancelled() }}
-    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
-    # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for the whole job, the same per-test limits.
+    # The free pool's Unit + UISmoke run (SPLIT below) is the jobs above; this job is then their gate on ubuntu.
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free') || (vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr'))) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for a manual Full run there, the same per-test
+    # limits. The gate waits for the free jobs above (needs), so its own minutes are seconds.
     timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && 180 || 75 }}
     env:
       FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
       # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
       MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
-      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
+      # The free pool's Unit + UISmoke run: free-build and free-tests did the work, this job checks their results.
+      GATE: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') && !(vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr')) }}
       # The macOS pool this job landed on (same rule as runs-on): avrea, free (GitHub's macos-26) or mac. The Mac's
       # housekeeping (disk floor, earlier simulators, the simulator cleanup) runs only on `mac`.
       POOL: ${{ inputs.runner == 'avrea' && 'avrea' || vars.MAC_POOL == 'free' && 'free' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea' || 'mac' }}
@@ -181,8 +354,37 @@ jobs:
         if: env.MAC_OFF == 'true'
         run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
       - name: Nothing to build
-        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true' && env.GATE != 'true'
         run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
+      - name: Free runner jobs
+        if: env.GATE == 'true'
+        # Red unless the build and every test process passed: failed, cancelled or skipped (a failed build skips them).
+        env:
+          BUILD: ${{ needs.free-build.result }}
+          TESTS: ${{ needs.free-tests.result }}
+        run: |
+          echo "Free runner: build for testing $BUILD, test processes (unit-1..3, ui-1) $TESTS."
+          if [ "$BUILD" != success ] || [ "$TESTS" != success ]; then
+            echo "::error::The free runner's build ($BUILD) or a test process ($TESTS) did not pass; see the Free runner jobs."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.GATE == 'true'
+        with:
+          persist-credentials: false
+      - name: Shard coverage
+        if: env.GATE == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-unit-*-${{ github.run_attempt }}
+          path: build
+          merge-multiple: true
+      - name: Coverage of the free runner
+        if: env.GATE == 'true'
+        # The union of the three shards' lines (scripts/coverage-union.py), against the floor as on the Mac.
+        run: |
+          python3 scripts/coverage-union.py --out build/coverage.json build/coverage-Unit-*.json
+          python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
       - name: Fork pull request
         if: env.FORK == 'true'
         run: |
