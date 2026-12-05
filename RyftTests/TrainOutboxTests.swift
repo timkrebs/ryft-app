@@ -775,12 +775,13 @@ extension TrainSyncTests {
         #expect(try store.context.fetchCount(FetchDescriptor<PendingTrainOp>()) == 0)
     }
 
-    /// Discarded while its `PUT` is out: the answer writes nothing, and the session stays gone.
+    /// Discarded while its `PUT` is out: the answer writes nothing locally. The `DELETE` goes after it to erase the copy.
     @Test func aDiscardMidPutWritesNothing() async throws {
         let outbox = makeOutbox()
         let a = session("A")
+        let id = a.id
         outbox.sessionChanged(a)
-        TrainStubURLProtocol.script([.hold])
+        TrainStubURLProtocol.script([.hold, .status(204, Data())])
         let replay = Task { await outbox.flush() }
         #expect(await eventually { TrainStubURLProtocol.requests.count == 1 })
         outbox.discard(a)
@@ -789,19 +790,19 @@ extension TrainSyncTests {
         await settled(outbox)
         #expect(try store.context.fetchCount(FetchDescriptor<LocalSession>()) == 0)
         #expect(try store.context.fetchCount(FetchDescriptor<LocalSet>()) == 0)
-        #expect(store.pendingOps().isEmpty && sent == ["PUT \(path(a.id))"])
+        #expect(store.pendingOps().isEmpty && sent == ["PUT \(path(id))", "DELETE \(path(id))"])
     }
 
-    /// The same while the platform answers the `PUT` with its newer copy (`409`, an exercise this one doesn't have):
-    /// nothing of it is merged into the discarded session, and no merge round follows.
+    /// A `409` answering a discarded workout's `PUT` leaves local rows alone. The `DELETE` goes next to erase the copy.
     @Test func aDiscardMidPutConflictWritesNothing() async throws {
         let outbox = makeOutbox()
         let a = session("A")
+        let id = a.id
         outbox.sessionChanged(a)
         var server = a.wire
         server.exercises.append(SessionExercise(exerciseId: MockTrain.squat.id, position: 1,
                                                 sets: [SessionSet(setIndex: 0, reps: 5, weightKg: 100)]))
-        TrainStubURLProtocol.script([.holdThen(409, try APIClient.jsonEncoder.encode(server))])
+        TrainStubURLProtocol.script([.holdThen(409, try APIClient.jsonEncoder.encode(server)), .status(204, Data())])
         let replay = Task { await outbox.flush() }
         #expect(await eventually { TrainStubURLProtocol.requests.count == 1 })
         outbox.discard(a)
@@ -811,7 +812,7 @@ extension TrainSyncTests {
         #expect(try store.context.fetchCount(FetchDescriptor<LocalSession>()) == 0)
         #expect(try store.context.fetchCount(FetchDescriptor<LocalSessionExercise>()) == 0)
         #expect(try store.context.fetchCount(FetchDescriptor<LocalSet>()) == 0)
-        #expect(store.pendingOps().isEmpty && sent == ["PUT \(path(a.id))"])
+        #expect(store.pendingOps().isEmpty && sent == ["PUT \(path(id))", "DELETE \(path(id))"])
     }
 
     /// Discarded while its `complete` is out: the answer (this session's own copy, by its ids) writes nothing and the

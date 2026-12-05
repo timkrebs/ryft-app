@@ -5,15 +5,15 @@ import Testing
 
 // After a refused save, the first read sees what the rollback restored (`TrainStore.rollBack`). Below iOS 27 SwiftData's
 // next fetch after a rollback of deletes missed those rows, whatever it fetched: the outbox then read a refused discard's
-// workout as discarded. Both tests fail on iOS 26 with a bare `context.rollback()` and pass either way on iOS 27, so
-// only a run on an iOS 26 simulator (the free runner's 26.5) guards this. Synthetic values only.
+// workout as discarded. The first two tests fail on iOS 26 with a bare `context.rollback()` and pass either way on
+// iOS 27, so only a run on iOS 26 guards this. Synthetic values only.
 @Suite("Train: the first read after a rollback")
 @MainActor
 struct TrainRollbackReadTests {
     private let a = WipeValues.accountA.uuidString
 
     /// A deleted workout whose save the store refuses: rolled back, the very first fetch (its exercises, a model the
-    /// delete only cascaded to) has its rows, and the outbox's lookup finds the workout.
+    /// delete only cascaded to) has its rows, and the session lookup finds the workout.
     @Test func theFirstFetchAfterARefusedDeleteHasTheRestoredRows() throws {
         let disk = try StoreOnDisk()
         let store: TrainStore = disk.store
@@ -27,7 +27,7 @@ struct TrainRollbackReadTests {
 
         let exercises = try store.context.fetch(FetchDescriptor<LocalSessionExercise>())
         #expect(exercises.count == 2, "the first fetch after the rollback")
-        #expect(store.storedSession(id: id) != nil, "the outbox's lookup")
+        #expect(store.storedSession(id: id) != nil, "the session lookup")
         #expect(!store.context.hasChanges)
     }
 
@@ -50,5 +50,37 @@ struct TrainRollbackReadTests {
         #expect(disk.store.unpark(account: a) == 1)
         #expect(disk.store.session(id: id) != nil)
         #expect(disk.store.pendingOps().map(\.kind) == [.put])
+    }
+
+    /// A failed session read leaves the original PUT in the file so replay can send it when reads recover.
+    @Test func aSessionReadFailureKeepsTheOriginalPutQueued() async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let session = disk.session(checked: true)
+        let id = session.id
+        session.owner = a
+        store.enqueue(.put, sessionID: id, account: a)
+        let original = try #require(store.pendingOps().first).persistentModelID
+        let platform = SideTrainSource(.empty)
+        let side = SideSwitch([a: platform], start: a)
+        let outbox = TrainSyncService(store: store, remote: { side.source }, owner: { side.owner },
+                                      monitorsNetwork: false, defaults: UserDefaults.isolated())
+        outbox.gate = { _ in nil }
+
+        try disk.hide(.localSession)
+        #expect(throws: (any Error).self) { try store.context.fetch(FetchDescriptor<LocalSession>()) }
+        await outbox.flush()
+        #expect(platform.order.isEmpty)
+        let fresh = ModelContext(store.container)
+        let queued = try fresh.fetch(FetchDescriptor<PendingTrainOp>())
+        #expect(queued.map(\.persistentModelID) == [original] && queued.map(\.kind) == [.put])
+        #expect(outbox.pendingCount == 1)
+
+        try disk.bringBack(.localSession)
+        let restored = try #require(store.session(id: id))
+        #expect(restored.lastAttempt == nil)
+        await outbox.flush()
+        #expect(platform.order == [.put] && platform.putDocuments.map(\.id) == [id])
+        #expect(try ModelContext(store.container).fetchCount(FetchDescriptor<PendingTrainOp>()) == 0)
     }
 }

@@ -123,15 +123,12 @@ final class TrainStore {
         }
     }
 
-    /// After a refused save: the context holds the file again, and every read after this sees it. Every rollback goes
-    /// through here.
+    /// After a refused save, restore the context from the file and settle its reads. Every rollback goes through here.
     ///
     /// SwiftData below iOS 27 (seen on 26.1 and 26.5; 27.2 is right): after a rollback that took back deletes, the next
     /// fetch through the context, of whatever model, misses the rows the rollback restored; the fetch after it sees
-    /// them. That first read would be the outbox's `storedSession(id:)` after a refused discard, which reads a missing
-    /// session as discarded and drops its ops, so the workout would never reach the server. Any one fetch takes it (a
-    /// count of another model did, on 26.1); a count of each model is the margin, on this failure path only. On iOS 27
-    /// they're plain counts.
+    /// them. A count of another model settled it on 26.1, so try a count of each model on this path. If reads still fail,
+    /// replay keeps the queued ops and confirms empty session lookups before treating them as discards.
     func rollBack() {
         context.rollback()
         for model in Self.models { settle(model) }
@@ -182,12 +179,16 @@ final class TrainStore {
         storedSession(id: id).flatMap { readScope().admits($0) ? $0 : nil }
     }
 
-    /// `session(id:)` without `readScope`: the outbox's lookup. Its ops are bound to their owners already, and a session
-    /// it can't see would read as discarded, its ops dropped.
+    /// Best-effort lookup for display and counts. Replay uses `fetchStoredSession(id:)` to tell an error from a miss.
     func storedSession(id: UUID) -> LocalSession? {
+        try? fetchStoredSession(id: id)
+    }
+
+    /// The replay's lookup skips `readScope` because ops are already bound. A read error must keep the op queued.
+    func fetchStoredSession(id: UUID) throws -> LocalSession? {
         var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.id == id && $0.parkedFor == nil })
         d.fetchLimit = 1
-        return (try? context.fetch(d))?.first
+        return try context.fetch(d).first
     }
 
     /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`), nor
@@ -337,6 +338,8 @@ final class TrainStore {
     }
 
     func dequeue(_ op: PendingTrainOp) {
+        // A discard can already have removed this op while its request was out.
+        guard op.modelContext != nil else { return }
         context.delete(op)
         save()
     }
