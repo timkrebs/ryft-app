@@ -42,6 +42,15 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
    - **Desired shape.** `consent.grant_id` (opaque string, a new value per grant row), additive. The app would compare it
      in place of `granted_at`.
    - **Screens.** None directly: Today's brief card and Why sheet, after a withdrawal and a new agreement.
+8. **CB10: which privacy versions name the status (P2).** A non-normal `PUT /v1/me/status` answers `403
+   consent_required` until the account consents to a version that names the status (D332). The app sends the user to
+   the consent screen only when agreeing can help, so it needs the list (like `NamesProfileBody`), or a field in
+   `GET /v1/config` → the policy in force names the status. Until then the sheet shows one inline line and never the
+   consent screen (`ConsentState.statusVersions` is empty). Screens: the status sheet (`coach/status-sheet`).
+9. **CB11: `Trend` `avg`, `min`, `max` without status days (P3).** Plan 13.8 leaves status days out of averages. The
+   served `avg`/`min`/`max` include them, so the app recomputes from the points when a status day is in the window
+   (served values verbatim otherwise). Desired: additive `avg_excl_status`, `min_excl_status`, `max_excl_status` (or the
+   served values already excluding them), so the app and the web agree. Screens: Insights (`coach/trend-with-status`).
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
 
