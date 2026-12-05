@@ -10027,6 +10027,24 @@
         }
       }
     },
+    "coach.setup.consent.notYet" : {
+      "comment" : "Coach setup: the consent RYFT holds is to the current privacy policy, which doesn't name weight, so agreeing can't help. Nothing was stored; the value stays on this iPhone for the session.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your weight is kept on this device for now. Saving it needs a privacy update that isn't out yet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gewicht bleibt vorerst auf diesem Gerät. Zum Speichern braucht es ein Datenschutz-Update, das noch nicht erschienen ist."
+          }
+        }
+      }
+    },
     "coach.setup.consent.notice" : {
       "comment" : "Coach setup: the weight waits for a consent that names it; nothing was stored, the value is kept.",
       "extractionState" : "extracted_with_value",
@@ -10095,6 +10113,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Er erscheint gleich unter Heute."
+          }
+        }
+      }
+    },
+    "coach.setup.done.pending.later" : {
+      "comment" : "Coach setup, done: the brief couldn't be read again (offline, busy, gated). What saved stays saved; no promise of when the plan shows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It appears on Today once it's ready."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er erscheint unter Heute, sobald er fertig ist."
           }
         }
       }
