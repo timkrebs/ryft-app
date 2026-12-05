@@ -368,7 +368,9 @@ struct OrbitGaugeLockedWidgetTests {
         let score = try #require(Self.snapshots[0])
         #expect(ReadinessSnapshot.speech(score, redacted: false)
                 == .score(readiness: 71, values: OrbitGaugeValues(readiness: 71, recovery: 0.71, sleep: 0.88, strain: 9.6)))
-        #expect(ReadinessSnapshot.speech(Self.snapshots[1], redacted: false) == .night(.pending, previous: 64))
+        // A pending night reads the previous day's ring it draws (RFT-194).
+        let drawn = try #require(Self.snapshots[1]?.gauge?.drawnValues)
+        #expect(ReadinessSnapshot.speech(Self.snapshots[1], redacted: false) == .night(.pending, previous: 64, values: drawn))
         #expect(ReadinessSnapshot.speech(Self.snapshots[3], redacted: false) == .baselines(nights: 3, required: 7))
         #expect(ReadinessSnapshot.speech(nil, redacted: false) == .openApp)
     }

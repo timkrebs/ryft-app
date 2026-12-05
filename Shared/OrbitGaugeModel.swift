@@ -22,6 +22,7 @@ struct OrbitGaugeValues: Hashable, Sendable {
     var strainBand: ClosedRange<Double>?
 
     static let strainScale = 21.0
+    static let strainAllOutFrom = 18.0
 
     init(readiness: Int? = nil, recovery: Double? = nil, sleep: Double? = nil, strain: Double? = nil,
          strainBand: ClosedRange<Double>? = nil) {

@@ -68,20 +68,24 @@ enum SubpageNavigation {
 /// - The back swipe pops the page (`InteractivePopGesture`), as with the system bar.
 /// - `isSheet`: 26 from the sheet's top edge, the sheet's background is `background` and its grabber shows.
 /// - Identifiers: `subpage.back`, `subpage.close`, and `subpage.header` for a pushed page's title.
+/// - `pinsHeader`: a pushed page that opens part-way down (the score guide at a score's section) keeps its header above the
+///   scroll, as a sheet's root does, so Back stays in reach wherever it opens; every other pushed page scrolls it (DG-6).
 struct SubpageScaffold<Trailing: View, Content: View>: View {
     private let title: Text
     private let navigation: SubpageNavigation
     private let isSheet: Bool
+    private let pinsHeader: Bool
     private let trailing: Trailing
     private let content: Content
 
     @Environment(\.dismiss) private var dismiss
 
-    init(_ title: Text, navigation: SubpageNavigation = .back(), isSheet: Bool = false,
+    init(_ title: Text, navigation: SubpageNavigation = .back(), isSheet: Bool = false, pinsHeader: Bool = false,
          @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
         self.title = title
         self.navigation = navigation
         self.isSheet = isSheet
+        self.pinsHeader = pinsHeader
         self.trailing = trailing()
         self.content = content()
     }
@@ -100,6 +104,17 @@ struct SubpageScaffold<Trailing: View, Content: View>: View {
             VStack(spacing: 0) {
                 SheetHeader(title, closeLabel: label, onClose: action.handler) { sheetTrailing }
                     .closeIdentifier("\(SubpageSpec.identifierPrefix).close")
+                    .frame(maxWidth: SubpageSpec.maxContentWidth)
+                    .padding(.horizontal, SubpageSpec.sidePadding)
+                    .padding(.top, isSheet ? SubpageSpec.sheetTopInset : 0)
+                    .frame(maxWidth: .infinity)
+                scroll(topInset: 0) { EmptyView() }
+                    .underPinnedHeader()
+            }
+        } else if pinsHeader {
+            // The pushed header pinned the same way: the page scrolls under it, so Back is never scrolled away.
+            VStack(spacing: 0) {
+                pageHeader
                     .frame(maxWidth: SubpageSpec.maxContentWidth)
                     .padding(.horizontal, SubpageSpec.sidePadding)
                     .padding(.top, isSheet ? SubpageSpec.sheetTopInset : 0)
@@ -177,8 +192,10 @@ struct SubpageScaffold<Trailing: View, Content: View>: View {
 
 extension SubpageScaffold where Trailing == EmptyView {
     /// A subpage without trailing buttons.
-    init(_ title: Text, navigation: SubpageNavigation = .back(), isSheet: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(title, navigation: navigation, isSheet: isSheet, trailing: { EmptyView() }, content: content)
+    init(_ title: Text, navigation: SubpageNavigation = .back(), isSheet: Bool = false, pinsHeader: Bool = false,
+         @ViewBuilder content: () -> Content) {
+        self.init(title, navigation: navigation, isSheet: isSheet, pinsHeader: pinsHeader, trailing: { EmptyView() },
+                  content: content)
     }
 }
 

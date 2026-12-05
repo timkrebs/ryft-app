@@ -331,11 +331,29 @@ struct WidgetNocturneTests {
         #expect(ReadinessSnapshot.speech(nil, redacted: true) == .name)
     }
 
+    @Test("VoiceOver: a night awaited carries the previous ring's scores (all out included); locked says only the name")
+    func spokenPreviousRing() {
+        var s = Self.snapshot(.pending)
+        s.orbit?.strain = 21
+        let speech = ReadinessSnapshot.speech(s, redacted: false)
+        #expect(speech != .night(.pending, previous: 64), "the drawn previous ring's scores go with the night: \(speech)")
+        let drawn = OrbitGaugeValues(readiness: 64, recoveryScore: 71, sleepPerformance: 88, strain: 21)
+        #expect(speech == .night(.pending, previous: 64, values: drawn))
+        #expect(s.gauge?.drawnValues == drawn, "what VoiceOver reads is what the orbit draws")
+        #expect((drawn.strain ?? 0) >= OrbitGaugeValues.strainAllOutFrom, "the widget's `Words.scores` reads it as all out")
+        #expect(ReadinessSnapshot.speech(s, redacted: true) == .name)
+        // Without the orbit (an older file), nothing is drawn and nothing more is read.
+        var older = Self.snapshot(.pending, orbit: false)
+        older.previousReadiness = 64
+        #expect(ReadinessSnapshot.speech(older, redacted: false) == .night(.pending, previous: 64))
+    }
+
     @Test("VoiceOver: a stale snapshot is a night awaited with the last readiness, and says its age; locked says neither")
     func spokenAge() {
         let stale = Self.written(daysAgo: 1)
         let shown = stale.asOf(Self.today)
-        #expect(ReadinessSnapshot.speech(shown, redacted: false) == .night(.waitingForSleep, previous: 71))
+        #expect(ReadinessSnapshot.speech(shown, redacted: false) == .night(.waitingForSleep, previous: 71, values: shown.gauge?.drawnValues))
+        #expect(shown.gauge?.drawnValues != nil, "the turned-over day's orbit is drawn, so it is read")
         #expect(ReadinessSnapshot.speech(shown, redacted: true) == .name)
         let age = WidgetAge.of(stale, at: Self.today, calendar: Self.calendar)
         #expect(ReadinessWidgetLook.line(shown, age: age, redacted: false).age == .yesterday)
