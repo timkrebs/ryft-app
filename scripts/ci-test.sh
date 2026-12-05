@@ -303,6 +303,10 @@ relaunch() {
   bundle=$(bundle_of "$1")
   if [ -e "$bundle" ]; then mv "$bundle" "$out/retries/$1-try1.xcresult"; fi
   retried="$retried $1"
+  if [ -n "$only" ]; then
+    launch_only
+    return
+  fi
   case "$1" in
     unit-*)
       k=${1#unit-}
@@ -501,6 +505,14 @@ launch_ui_shard() {
   launch "ui-$shard" "$@"
 }
 
+# A selected shard uses the one device that listed its tests, even when its shard number is greater than one.
+launch_only() {
+  case "$only" in
+    unit-*) launch_unit "${only#unit-}" "$unit_udid" ;;
+    ui-*) launch_ui_shard "${only#ui-}" "$ui_udid" ;;
+  esac
+}
+
 sample_memory() {
   disk=$(disk_free_gb)
   if [ -n "$disk" ]; then
@@ -598,10 +610,7 @@ run_tests() {
   started_at=$(date +%s)
   ui_launched=false
   if [ -n "$only" ]; then
-    case "$only" in
-      unit-*) launch_unit "${only#unit-}" "$(nth 1 $UNIT_DEVICES)" ;;
-      ui-*) launch_ui_shard "${only#ui-}" "$(nth 1 $UI_DEVICES)" ;;
-    esac
+    launch_only
     ui_launched=true
   else
     shard=1
