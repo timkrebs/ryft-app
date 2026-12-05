@@ -8816,6 +8816,24 @@
         }
       }
     },
+    "coach.line.paused.dated" : {
+      "comment" : "Coach card and Why sheet for a past brief: the day the training range was paused.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training range was paused on %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingsbereich war am %@ pausiert."
+          }
+        }
+      }
+    },
     "coach.line.recoveryHigh" : {
       "comment" : "Coach card line: recovery is in its high band.",
       "extractionState" : "extracted_with_value",
@@ -10527,6 +10545,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kein Bereich, solange dein Status gesetzt ist"
+          }
+        }
+      }
+    },
+    "coach.train.noRange.paused.dated" : {
+      "comment" : "Coach Train row caption on the day of a past pause.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Bereich am %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "No range on %@"
           }
         }
       }
@@ -20438,6 +20474,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You're offline. RYFT can't change your status until you're back online."
+          }
+        }
+      }
+    },
+    "status.read.failed" : {
+      "comment" : "Status sheet: the current status is unavailable and Save waits. Followed by Try again when online.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte deinen aktuellen Status nicht lesen und kann ihn deshalb noch nicht ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT couldn't read your current status, so it can't be changed yet."
+          }
+        }
+      }
+    },
+    "status.read.loading" : {
+      "comment" : "Status sheet: RYFT is reading the current status and Save waits.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein aktueller Status wird gelesen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reading your current status…"
           }
         }
       }

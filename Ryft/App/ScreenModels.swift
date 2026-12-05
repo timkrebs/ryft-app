@@ -128,7 +128,7 @@ final class ScreenModels {
         athleteStatus.written = { [weak coachBrief, weak state] at in
             guard let state else { return }
             state.repository.trendsChanged(at: at)
-            Task { await coachBrief?.load(userInitiated: true, scoresUpdatedAt: at) }
+            coachBrief?.refreshAfterStatusChange(at: at)
             Task { try? await state.refreshDays([], includeToday: true) }
         }
         // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has

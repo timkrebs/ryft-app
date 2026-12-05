@@ -69,6 +69,65 @@ private final class Written {
     var at: [Date] = []
 }
 
+/// A value a task sets when it finishes.
+@MainActor
+private final class Box<T> {
+    var value: T?
+}
+
+/// Answers every request with one scripted reply and records it (its own state: other suites' stubs run in parallel).
+private final class BoundStatusURLProtocol: URLProtocol {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var reply: (status: Int, body: Data) = (200, Data())
+    nonisolated(unsafe) private static var seen: [URLRequest] = []
+
+    static func script(status: Int, body: Data) {
+        lock.withLock { reply = (status, body); seen = [] }
+    }
+
+    static var requests: [URLRequest] { lock.withLock { seen } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let reply = Self.lock.withLock { () -> (status: Int, body: Data) in
+            Self.seen.append(request)
+            return Self.reply
+        }
+        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1",
+                                       headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: reply.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+/// The account's bearer, handed out only once the test lets it: the window in which another account can be published.
+private final class HeldTokens: AccessTokenProvider, @unchecked Sendable {
+    let auth: AuthService
+    let hold = RequestHold()
+
+    init(auth: AuthService) { self.auth = auth }
+
+    func accessToken() async throws -> String {
+        await hold.wait()
+        return try await auth.accessToken()
+    }
+
+    func refreshedAccessToken() async throws -> String { try await auth.refreshedAccessToken() }
+    func rejectedAfterRefresh() async { await auth.rejectedAfterRefresh() }
+}
+
+/// A write that may have saved, with an older read out: who stored what, what the write sends, what RYFT holds after it.
+struct LostAnswerCase: Sendable, CustomTestStringConvertible {
+    let before: StatusInput?
+    let sent: StatusInput
+    var testDescription: String { "\(before.map(\.rawValue) ?? "none") → \(sent.rawValue)" }
+}
+
 @Suite("Athlete status store")
 @MainActor
 struct AthleteStatusStoreTests {
@@ -214,6 +273,7 @@ struct AthleteStatusStoreTests {
 
         var opened = 0
         let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"), openConsent: { opened += 1 })
+        await model.load()
         model.select(.injured)
         #expect(await model.save() == false)
         #expect(model.notice == .consent(canHelp: true))
@@ -245,6 +305,7 @@ struct AthleteStatusStoreTests {
 
         rig.api.faults["putStatus"] = .init(.status(422, retryAfter: nil), times: 1)
         let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
         model.select(.travelling)
         model.setEndsOnDate(true)
         #expect(await model.save() == false, "the sheet stays open")
@@ -383,7 +444,7 @@ struct AthleteStatusStoreTests {
         rig.clock.advance(by: .seconds(1))
         #expect(await store.set(.sick, until: nil) == .saved)
         hold.release()
-        await reading.value
+        #expect(await reading.value == nil)
         #expect(store.current?.status == .sick, "the older answer doesn't overwrite the write's")
 
         // The next opening reads again, and takes its answer.
@@ -446,6 +507,197 @@ struct AthleteStatusStoreTests {
         #expect(store.state == nil, "A's answer never shows for B")
         #expect(written.at.isEmpty, "and nothing is read again for B")
         #expect(store.availability == .unknown)
+    }
+
+    /// A failed read leaves the current status unknown, even with an older answer in memory.
+    @Test func aStatusNotReadCantBeOverwritten() async throws {
+        let rig = StatusRig()
+        await rig.store.open()
+        try await rig.stored(.injured)
+        rig.api.faults["status"] = .init(.status(400, retryAfter: nil), times: 1)
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        #expect(model.readState == .loading && model.selection == nil)
+        await model.load()
+        #expect(model.readState == .unavailable && model.selection == nil && model.stored == nil)
+        model.select(.sick)
+        #expect(!model.canSave)
+        #expect(await model.save() == false)
+        #expect(rig.writes == 1)
+
+        await model.load(userInitiated: true)
+        #expect(model.readState == .available && model.stored?.status == .injured)
+        #expect(model.selection == .sick && model.canSave, "retry keeps the draft")
+    }
+
+    /// Reconnecting loads the status into a sheet opened offline.
+    @Test(.timeLimit(.minutes(1)))
+    func reconnectingReadsTheStatus() async throws {
+        let rig = StatusRig(online: false)
+        try await rig.stored(.injured)
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
+        #expect(rig.reads == 0 && model.readState == .unavailable && model.selection == nil)
+        rig.env.connectivityMonitor.update(true)
+        #expect(await eventually(timeout: .seconds(5)) { model.stored?.status == .injured }, "read on reconnecting")
+        #expect(model.selection == .injured)
+        #expect(rig.reads == 1)
+        withExtendedLifetime(model) {}
+    }
+
+    /// A switch between entering the API client and obtaining a bearer cancels the write before transport.
+    @Test(.timeLimit(.minutes(1)))
+    func aWriteNeverLeavesWithTheNextAccountsBearer() async throws {
+        let a = UUID(), b = UUID()
+        let client = MockAuthClient(session: .preview(id: a, accessToken: "token-a"))
+        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        let auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
+                               wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in })
+        let tokens = HeldTokens(auth: auth)
+        BoundStatusURLProtocol.script(status: 200, body: try Fixture.data("status-state"))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [BoundStatusURLProtocol.self]
+        let live = APIClient(session: URLSession(configuration: config), tokens: tokens, sleep: { _ in },
+                             baseURL: URL(string: "https://api.test")!, status: APIStatus(),
+                             settings: Settings(defaults: defaults))
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: live,
+                                 demoAPI: MockPlatformAPI(), auth: auth, persistence: TrainStore(inMemory: true),
+                                 clock: TestClock(), notifier: MockNotifier(),
+                                 flags: StaticFlags([.todayRecommendation: true]), connectivity: .preview(online: true),
+                                 defaults: defaults, demoOverride: false)
+        env.confirmedConsent = { StatusRig.grant }
+        let store = AthleteStatusStore(env: env)
+        try #require(await eventually { auth.accountID == a.uuidString })
+
+        let writing = Task { await store.set(.sick, until: nil) }
+        let waiting = await eventually(timeout: .seconds(5)) { tokens.hold.waiting == 1 }
+        defer { tokens.hold.release() }
+        try #require(waiting, "the write waits for its bearer")
+        client.signInSession = .preview(id: b, accessToken: "token-b")
+        _ = await auth.logIn(email: "alex@example.com", password: "0123456789")
+        try #require(auth.accountID == b.uuidString)
+        tokens.hold.release()
+
+        #expect(await writing.value == .dropped)
+        #expect(BoundStatusURLProtocol.requests.isEmpty, "A's write never reaches transport")
+        #expect(store.state == nil)
+    }
+
+    /// The post-write read decides even when the earlier request started at the same clock instant.
+    @Test(.timeLimit(.minutes(1)), arguments: [LostAnswerCase(before: nil, sent: .sick),
+                                               LostAnswerCase(before: .sick, sent: .normal)])
+    func aLostAnswerIsJudgedByAReadAfterTheWrite(_ c: LostAnswerCase) async throws {
+        let rig = StatusRig()
+        if let before = c.before { try await rig.stored(before) }
+        await rig.store.open()
+        let readsBefore = rig.reads
+
+        // A read asked before the write: it has answered the old state, and the answer is on its way.
+        let hold = RequestHold()
+        rig.api.beforeStatus = { await hold.wait() }
+        let store = rig.store
+        let earlier = Task { await store.open() }
+        #expect(await eventually { hold.waiting == 1 })
+        rig.api.beforeStatus = nil
+
+        rig.api.losesNextStatusAnswer = APIError.transport(URLError(.timedOut))
+        let result = Box<AthleteStatusWriteResult>()
+        let writing = Task { result.value = await store.set(c.sent, until: nil) }
+        let answered = await eventually(timeout: .seconds(5)) { result.value != nil }
+        hold.release()
+        await writing.value
+        #expect(await earlier.value == nil)
+
+        #expect(answered, "the write doesn't wait for the read asked before it")
+        #expect(result.value == .saved, "RYFT stored it, as a read after the write shows: \(String(describing: result.value))")
+        #expect(rig.reads == readsBefore + 2, "the earlier read and one after the write")
+        #expect(store.state?.shows(StatusPut(status: c.sent)) == true, "the earlier answer doesn't show over it")
+    }
+
+    /// A failed reconciliation leaves the outcome uncertain even when the old status matches the draft.
+    @Test func noReadAfterTheWriteKeepsItUncertain() async throws {
+        let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        try await rig.stored(.sick)
+        await rig.store.open()
+        try #require(rig.store.current?.status == .sick)
+
+        rig.api.faults["putStatus"] = .init(.timeout, times: 1)
+        rig.api.faults["status"] = .init(.status(400, retryAfter: nil), times: 1)
+        let result = await rig.store.set(.sick, until: nil)
+        guard case .failed(let failure, _) = result else {
+            Issue.record("no fresh answer: not saved, not refused: \(result)")
+            return
+        }
+        #expect(failure.rereads, "it may have saved: never \"Nothing was changed\"")
+        #expect(written.at.isEmpty, "nothing is told on the strength of an old answer")
+    }
+
+    @Test func lastDayChipAndSaveUseTheAccountDate() async throws {
+        let rig = StatusRig()
+        let accountZone = "America/Los_Angeles"
+        let accountClock = AccountClock(accountTimeZone: accountZone)
+        var accountCalendar = Calendar(identifier: .gregorian)
+        accountCalendar.timeZone = accountClock.timeZone
+        let accountNoon = try #require(accountCalendar.date(from: DateComponents(year: 2027, month: 1, day: 18, hour: 12)))
+        rig.clock.set(accountNoon)
+        rig.api.recoveryTimeZone = accountZone
+        let store = AthleteStatusStore(env: rig.env, accountClock: { accountClock })
+        let locale = Locale(identifier: "en_US")
+        let model = AthleteStatusSheetModel(store: store, locale: locale)
+        await model.load()
+        model.select(.travelling)
+        model.setEndsOnDate(true)
+        model.setLastDay(accountNoon)
+
+        var phoneCalendar = Calendar(identifier: .gregorian)
+        phoneCalendar.timeZone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        #expect(ValueChip.format(model.lastDay, components: .date, locale: locale,
+                                 calendar: phoneCalendar, timeZone: phoneCalendar.timeZone) == "Jan 19, 2027")
+        #expect(ValueChip.format(model.lastDay, components: .date, locale: locale,
+                                 calendar: model.calendar, timeZone: model.calendar.timeZone) == "Jan 18, 2027")
+        #expect(await model.save())
+        #expect(rig.api.storedStatus.first?.until == "2027-01-18")
+    }
+
+    /// After clearing, Today's refreshes keep requesting the explicit account day.
+    @Test(.timeLimit(.minutes(1)))
+    func aWriteReadsTheBriefOfTheAccountsToday() async throws {
+        let rig = StatusRig()
+        rig.api.coachBriefScenario = .stale
+        // The platform's day in the account's zone (the fixture user's), whatever the simulator's.
+        rig.api.recoveryTimeZone = "Europe/Berlin"
+        rig.clock.set(CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 0, minute: 15))
+        try await rig.stored(.sick)
+        let state = AppState(env: rig.env)
+        var user = try Fixture.decode(User.self, "me")
+        user.consent = StatusRig.grant
+        _ = await state.repository.store(fetchedUser: user, askedAt: rig.clock.now()).committed()
+        let sync = SyncService.ungated(env: state.env)
+        let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: state.env.clock)
+        let screens = ScreenModels(state: state, sync: sync, coordinator: coordinator, store: TrainPreview.store,
+                                   library: TrainPreview.library, apiStatus: APIStatus())
+        let today = screens.coachBrief.accountToday
+        #expect(today == "2027-01-18")
+        await screens.coachBrief.load()
+        try #require(screens.coachBrief.brief?.day == today && screens.coachBrief.brief?.stance.resolved == .paused,
+                     "today's brief, paused")
+
+        rig.clock.advance(by: .seconds(5))
+        #expect(await screens.athleteStatus.set(.normal, until: nil) == .saved)
+        #expect(await eventually(timeout: .seconds(5)) { rig.api.coachBriefDays.count == 2 }, "the brief is read again")
+        #expect(rig.api.coachBriefDays == [nil, today])
+        #expect(await eventually(timeout: .seconds(5)) {
+            screens.coachBrief.brief?.day == today && screens.coachBrief.brief?.stance.resolved != .paused
+        }, "today's brief, no longer paused; never yesterday's")
+
+        rig.clock.advance(by: .seconds(5))
+        await screens.coachBrief.load(userInitiated: true)
+        #expect(rig.api.coachBriefDays == [nil, today, today])
+        #expect(screens.coachBrief.brief?.day == today)
+        withExtendedLifetime(screens) {}
     }
 
     @Test func forgetAndWithdrawalClearMemory() async throws {

@@ -786,6 +786,36 @@ struct CoachBriefPresentationTests {
         }
     }
 
+    /// A historical pause has a short date on the card and a long date for VoiceOver.
+    @Test(arguments: ["en_GB", "de_DE"])
+    func aDatedPausedLineSaysItsDay(identifier: String) throws {
+        let locale = Locale(identifier: identifier)
+        // Fixture 4 is Jan 18; read on Jan 20.
+        let p = try Support.presentation(.paused, now: Support.date(year: 2027, month: 1, day: 20), locale: locale)
+        let day = Support.date(year: 2027, month: 1, day: 18)
+        #expect(p.line.contains(p.shortDate(day)), "\(p.line)")
+        #expect(p.headerAccessibilityLabel.contains(p.longDate(day)), "\(p.headerAccessibilityLabel)")
+        #expect(p.why.statusLine?.contains(p.longDate(day)) == true)
+        #expect(p.trainRow.captions.contains { $0.contains(p.shortDate(day)) })
+        let today = try Support.presentation(.paused, locale: locale)
+        #expect(p.line != today.line)
+        if identifier == "en_GB" {
+            #expect(Support.plain(p.line) == "Your training range was paused on Mon 18 Jan.")
+            #expect(today.line == "Your training range is paused until you change your status.")
+        }
+    }
+
+    @Test func historicalStatusControlUsesTodaysStatus() throws {
+        let paused = try Support.brief(MockCoach.Scenario.paused.fixtureName)
+        let now = Support.date(year: 2027, month: 1, day: 19)
+        for isSet in [nil, false, true] as [Bool?] {
+            let card = CoachBriefPresentation(paused, strainSoFar: nil, now: now, calendar: Support.calendar,
+                                              locale: Support.locale, statusIsSet: isSet).card
+            let expected = isSet == true ? "Your status is set. Change it." : "Feeling off? Set a status."
+            #expect(card.status.accessibilityLabel == expected)
+        }
+    }
+
     @Test func statusControl() throws {
         #expect(try Support.presentation(.mara).card.status.accessibilityLabel == "Feeling off? Set a status.")
         let paused = try Support.presentation(.paused).card.status

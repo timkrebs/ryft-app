@@ -32,7 +32,7 @@ struct CoachWhyContent: Equatable, Sendable {
         let changed: [String]
     }
 
-    /// Paused only: "Your status is set, so today's training range is paused."
+    /// Explains the pause for the brief's day.
     let statusLine: String?
     /// Stale only: the card's dated kicker.
     let staleLine: String?
@@ -52,7 +52,8 @@ extension CoachBriefPresentation {
     }
 
     private var whyStatusLine: String {
-        String(localized: "coach.why.status", defaultValue: "Your status is set, so today's training range is paused.", bundle: bundle,
+        if let dated = datedPausedLine(spoken: true) { return dated }
+        return String(localized: "coach.why.status", defaultValue: "Your status is set, so today's training range is paused.", bundle: bundle,
                locale: locale, comment: "Coach Why sheet: the first line while a status is set (it pauses the training range only).")
     }
 

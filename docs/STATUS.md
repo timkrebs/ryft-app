@@ -39,10 +39,17 @@ Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
   usual range and "vs 7 d"; served values verbatim when no status day is in the window.
 - The data export adds the periods from `GET /v1/me/status`.
 - A stale brief's Fuel delta line is dated. German stance words: „Leichter“ (ease), „Regenerieren“ (recover).
+- PR #194 review fixes bind status writes to the sheet's account and confirm uncertain writes with a fresh read.
+  Saving refreshes the brief for the account day. Historical pauses show their date, and the card uses today's
+  confirmed status when it is known. The sheet uses the account calendar for the Last day chip and waits for a successful
+  status read before Save. Retry and reconnect preserve the draft.
 
 **Verified:** simulator only (iPhone 18 Pro). Unit and UI tests one class at a time; review shots in
 `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-a/` (local, not committed), dark, default and AX3, EN and DE.
 Not compared with the canvas (owner).
+
+The PR #194 review fixes passed on the iOS 27.2 simulator (iPhone 18 Pro, one worker): the status store, brief model,
+brief presentation and Nocturne foundation suites, 151 tests, plus `make lint`. The updated previews are not captured yet.
 
 **Open**
 - Removing past status periods (a Profile → Data "Status history" row with `DELETE /v1/me/status`) before any privacy

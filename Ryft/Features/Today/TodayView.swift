@@ -620,7 +620,8 @@ struct TodayView: View {
     /// control opens the status sheet while a status can be set (the gate on, no `404` verdict): six elements, five without.
     @ViewBuilder
     private func coachBriefCard(_ day: TodayContent) -> some View {
-        if !day.hero.isImporting, let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card {
+        if !day.hero.isImporting, let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale,
+                                                                   statusIsSet: athleteStatus.isSet)?.card {
             BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
                       onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
                       onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
