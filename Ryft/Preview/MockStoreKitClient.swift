@@ -41,9 +41,13 @@ actor MockStoreKitClient: StoreKitClient {
     /// What the next `sync()` throws (the sign-in sheet cancelled, the store unreachable); nil succeeds.
     func setSyncError(_ error: Error?) { syncError = error }
     private var syncError: Error?
+    /// What `products(for:)` throws (the App Store unreachable); nil answers with the products set.
+    func setProductsError(_ error: Error?) { productsError = error }
+    private var productsError: Error?
 
     func products(for ids: [String]) async throws -> [PlusProduct] {
         record("products")
+        if let productsError { throw productsError }
         return ids.compactMap { id in offered.first { $0.id == id } }
     }
 
