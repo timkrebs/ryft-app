@@ -559,6 +559,11 @@ struct OrbitGaugePreviewBoard: View {
 
     private let columns = [GridItem(.adaptive(minimum: OrbitGauge.Size.large.frame), spacing: 6, alignment: .top)]
 
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `columns` (docs/CI.md → Free runner).
+    init(parts: [Part] = Part.allCases) {
+        self.parts = parts
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             ForEach(parts, id: \.self) { part in

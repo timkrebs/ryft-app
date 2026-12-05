@@ -140,6 +140,77 @@ preview macros alone would move the failure into the app target. The job's "Trac
 the traced architecture, Rosetta, and the slices of the plugin server, the macro libraries and `xcodebuild`. Read
 it from the first manual run on the MacBook (`gh workflow run security.yml --ref <branch>`) before changing the build.
 
+### Free runner (`MAC_POOL=free`)
+Decided 2026-12-04: while the MacBook is off, app CI runs on GitHub's free standard runner `macos-26` (3 cores, 7 GB;
+free for a public repository). Never the `xcode-27` larger runner: it's billed.
+
+- **The switch** is one repository variable: `gh variable set MAC_POOL -R timkrebs/ryft-app -b free`. Back to the Mac:
+  `gh variable delete MAC_POOL -R timkrebs/ryft-app`. Unset, or any other value, keeps everything above as it is.
+- **What it moves.** `ios.yml`'s Lint, Build/unit/UI smoke and Contract on pull requests, pushes to `main` and manual
+  runs go to `macos-26`, whatever `PR_POOL` says (a manual `-f runner=avrea` still goes to Avrea). The fork check stays
+  first in every `runs-on`; the required check names don't change.
+- **Its Xcode.** `macos-26` has no Xcode 27 (the newest on 2026-11-29: Xcode 26.6 with the iOS 26.5 simulator). The
+  jobs set `XCODE_FALLBACK_MAJOR=26`, and `scripts/select-xcode.sh` takes the pinned 27.2 if the image has it, otherwise
+  the newest Xcode 26, and prints every installed Xcode and its choice; `xcodebuild -version` follows in the setup step,
+  the simulator's runtime in the `ci-simulator:` line. `.xcode-version` stays 27.2: the Mac and shipping use it.
+- **What stays on the Mac.** The TestFlight nightly (`nightly.yml`) and CodeQL skip with a notice, and so does
+  `ios.yml`'s own nightly (the `Full` plan and the contract against the platform's current API.md). `release.yml`
+  refuses before it tags anything: a release PR that lands meanwhile is released by re-running its run once the Mac is
+  back.
+- **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
+- **Jobs: one build, four test runners, one gate.** Pull requests, `main` and manual `plans=pr` runs split Unit + UI
+  smoke over parallel jobs, one simulator per runner (two simulators on one 3-core runner hung before the test runner
+  connected, run 47481280668):
+  1. `Free runner: build for testing` (`free-build`): `build-for-testing` for one created (not booted) simulator, strict
+     warnings as above, then `build/DerivedData/Build/Products` (the `.xctestrun` files and `Debug-iphonesimulator`) as
+     a tar in the artifact `test-products-<attempt>` (one day; a tar because an artifact's zip drops the apps'
+     executable bits).
+  2. `Free runner: unit-1`, `unit-2`, `unit-3`, `ui-1` (`free-tests`, a matrix, `fail-fast: false`): each on a
+     `macos-26` of its own unpacks the products, boots one simulator and runs `test-without-building` for its process
+     only: `CI_ONLY=unit-<k>` or `ui-<k>` (`scripts/ci-test.sh`: `devices` makes just the main device, `run` lists only
+     that plan, assigns the 3 unit shards from `scripts/ci-shard-weights.json` as always, and starts only that
+     process; no merge). A unit shard uploads its `xccov` JSON (`coverage-unit-<k>-<attempt>`); a red one its bundle,
+     logs and failure attachments (`test-results-<process>-<attempt>`).
+  3. `Build, unit tests, UI smoke`, the required check, keeps its name and runs on `ubuntu-latest` after both: red
+     unless the build and every test process passed (failed, cancelled or skipped all count), then the union of the
+     shards' coverage (`scripts/coverage-union.py`) against the floor.
+  A manual Full run on the free pool (`plans=full`) still runs in that one job on `macos-26`, as below; the Mac's and
+  Avrea's path is unchanged.
+- **Concurrency and time.** In the one-job path (manual Full): unit in 2 shards, then UI smoke with 1 worker; the job
+  may take 180 minutes, the Unit + UI smoke step 120 and the Full plan 150 (the Mac: 75, 40 and 45). Split: the build
+  job 75, each test job 60 (its tests 50), the gate waits for them. Each test keeps its own `.timeLimit`. Each unit
+  shard runs its tests **one at a time** (`CI_UNIT_SERIAL=1`, `-parallel-testing-enabled NO`), with a 180 s allowance per test
+  (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once,
+  hosted tests got no layout sample in 40 s, six were stopped at 60 s and timing tests (`ReadModelCompletionWaitTests`)
+  lost their races; one serial shard took 58:39 of a 118-minute job (run 47469617858).
+  The unsigned build there has no App Group, so the first open of `TrainStore.shared` falls back to memory only after
+  ~33 s of CoreData diagnostics; `HostedWindow.run` opens it before any window, so no hosted wait pays for it.
+  Listing a plan's tests may take 900 s
+  (`CI_ENUMERATE_TIMEOUT`; the Mac: 300): the Unit listing launches the app as test host, and on 3 cores it passed 300 s.
+  A build there takes 25-40 minutes from clean, and continues after the first compile error, to report them all.
+- **Its own package cache** (`spm-macOS-hosted-…`). The Mac's and Avrea's archive carries macOS AppleDouble entries;
+  `macos-26` unpacked them as `._*.h` files in posthog-ios's vendored libwebp, whose module then failed to build
+  ("source file is not valid UTF-8", run 47328389840).
+- **Beta Xcodes** on the image are never chosen (`*beta*`, `*Release_Candidate*`, `*_RC*` in the app's name).
+- **Both toolchains compile the app.** Swift 6.2 (Xcode 26) makes a struct's memberwise init private when any stored
+  property is private, even one with a default, and gave up type-checking some long expressions. The fixes are plain
+  Swift that means the same on 27.2: explicit inits (`NutritionReadCache`, `GoogleSignInButton`, `ProfileDeveloperGroup`,
+  `OrbitGaugePreviewBoard`), the scene body as two statements and its URL check as a function (`RyftApp`), and in tests:
+  typed locals where an expectation compared an Optional with literal arithmetic or chained untyped literals
+  (`TrainMathTests`, `TodayNocturneTests` and about twenty more), and `self.` where `let x = try #require(x(…))` made
+  Swift 6.2 read `x` as the constant (`LaunchStageTests`, `PlanBuilderNameTests`). No `#if compiler`.
+- **Tests on iOS 26.5.** Tests calibrated on iOS 27 skip only below iOS 27, with the reason in the skip; they keep
+  running on the Mac. The ones with `#available(iOS 27, *)` branches (`PresentedRootTests`,
+  `ReadModelContextFactsTests`, `TrainStoreWipeTests`) already check what holds on the OS at hand and run everywhere.
+  The traits are in `RyftTests/Support/CalibratedOnIOS27.swift`: `.calibratedOnIOS27("why")` (skips below iOS 27) and
+  `.needsIOS27SDK("why")` (skips when the app was built with an older SDK, read from the host's `DTPlatformVersion`;
+  Xcode 27.2, which ships, always runs it). Skipped below iOS 27: none. Skipped on an Xcode 26 build:
+  `MyDayNocturneTests/offlineMessage` (Try again under 44 pt in both runs on Xcode 26.6; 44 pt when built with Xcode
+  27.2 and run on iOS 26.1). Never skipped: a privacy, consent, sync, read-model or auth test.
+  Open on iOS 26.5: `TrainResidualRiskTests/aDiscardTheStoreRefusesKeepsTheWorkoutAndARetryPersistsBoth` (after a
+  refused discard, `context.rollback()` brings the ops back but the main context no longer fetches the session; likely
+  SwiftData below iOS 27, not a race; to be fixed in Train's sync, not skipped).
+
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac
 (`docs/work/2026-11-29-ci-hosted-runners/report.md` on the draft branch `ci/hosted-macos-runner`). Three measures keep

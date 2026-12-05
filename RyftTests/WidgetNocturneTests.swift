@@ -549,8 +549,10 @@ struct WidgetNocturneTests {
             for (n, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
                 if let match = line.firstMatch(of: declaration), let type = match.output[1].substring { owner = String(type) }
                 let code = line.split(separator: "//", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-                #expect(!code.contains("Theme.signal") && !code.contains(#"Color("Signal")"#) && !code.contains(#"Color("OnSignal")"#),
-                        "\(name):\(n + 1): Volt spelled outside Brand.signal")
+                // One Bool first: inside #expect, the three-way && was slow to type-check (Xcode 26 gives up).
+                let spelled: Bool = code.contains("Theme.signal") || code.contains(#"Color("Signal")"#)
+                    || code.contains(#"Color("OnSignal")"#)
+                #expect(!spelled, "\(name):\(n + 1): Volt spelled outside Brand.signal")
                 if code.contains("static let signal = Color(") {
                     #expect(owner == "Brand", "\(name):\(n + 1)")
                 } else if code.contains("Brand.signal") {
@@ -566,6 +568,8 @@ struct WidgetNocturneTests {
         let match = try #require(brand.firstMatch(of: hex))
         let channels = (1...3).compactMap { match.output[$0].substring.flatMap { Int($0, radix: 16) } }
         let theme = NocturneTokenTests.resolve(Theme.signal)
-        #expect(channels == [theme.r, theme.g, theme.b].map { Int(($0 * 255).rounded()) })
+        let themeComponents: [Double] = [theme.r, theme.g, theme.b] // typed: slow to infer on Xcode 26
+        let themeChannels: [Int] = themeComponents.map { (value: Double) -> Int in Int((value * 255).rounded()) }
+        #expect(channels == themeChannels)
     }
 }

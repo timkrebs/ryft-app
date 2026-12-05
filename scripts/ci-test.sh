@@ -11,6 +11,10 @@ ui_mode=${UI_MODE:-clones}
 # not), so the hosted unit tests don't share the CPU with the UI apps (the Mac, docs/CI.md → Tests).
 ui_start=${UI_START:-with-unit}
 dry_run=${CI_TEST_DRY_RUN:-0}
+# One process of the run on this machine: unit-<k> (of UNIT_SHARDS) or ui-<k> (of UI_WORKERS, UI_MODE=shards). ios.yml's
+# free pool runs each in a job of its own, one simulator per runner (two on one 3-core macos-26 hung, run 47481280668):
+# `devices` makes only the main device, `run` lists only that process's plan and starts only it. Empty: every process.
+only=${CI_ONLY:-}
 # Overridden only by `make lint` ("python3 scripts/ci-test-fake-xcodebuild.py", split into words where it's used;
 # scripts/ci-lint-cases.sh) to test the shard checks and the retry without a simulator.
 xcodebuild=${CI_TEST_XCODEBUILD:-xcodebuild}
@@ -132,7 +136,10 @@ devices() {
   ui_devices=
   boot_devices=$main_device
   shutdown_devices=
-  if [ "${FULL:-false}" != true ]; then
+  if [ -n "$only" ]; then
+    # One process, one simulator: it runs on the main device.
+    ui_devices=$main_device
+  elif [ "${FULL:-false}" != true ]; then
     # Unit devices of their own even for one shard: UI smoke runs at the same time on the main device.
     if [ "$unit_shards" -ge 1 ]; then
       unit_devices=
@@ -296,6 +303,10 @@ relaunch() {
   bundle=$(bundle_of "$1")
   if [ -e "$bundle" ]; then mv "$bundle" "$out/retries/$1-try1.xcresult"; fi
   retried="$retried $1"
+  if [ -n "$only" ]; then
+    launch_only
+    return
+  fi
   case "$1" in
     unit-*)
       k=${1#unit-}
@@ -384,9 +395,14 @@ enumerate_plans() {
   fi
   # Listing launches the test runner, so it can hit the same launch flakes as a test process: each listing gets
   # CI_ENUMERATE_TIMEOUT seconds (default 300; it takes 30-55), and one more try only for a simulator start that
-  # failed (listing_retryable).
+  # failed (listing_retryable). CI_ONLY: only its own plan.
+  case "$only" in
+    unit-*) kinds=unit ;;
+    ui-*) kinds=ui ;;
+    *) kinds="unit ui" ;;
+  esac
   for attempt in 1 2; do
-    for kind in unit ui; do
+    for kind in $kinds; do
       [ -s "$out/shards/$kind-plan.json" ] && continue
       if [ "$attempt" = 2 ]; then
         if ! listing_retryable "$kind"; then
@@ -402,14 +418,25 @@ enumerate_plans() {
     done
     wait_enumerations
     [ "$dry_run" = 1 ] && return 0
-    [ -s "$out/shards/unit-plan.json" ] && [ -s "$out/shards/ui-plan.json" ] && break
+    listed=true
+    for kind in $kinds; do
+      [ -s "$out/shards/$kind-plan.json" ] || listed=false
+    done
+    [ "$listed" = true ] && break
   done
-  for kind in unit ui; do
+  for kind in $kinds; do
     if [ ! -s "$out/shards/$kind-plan.json" ]; then
       tail -n 30 "$out/logs/enumerate-$kind.log" 2>/dev/null || true
       fail "could not list the $kind plan's tests (xcodebuild -enumerate-tests, log above)"
     fi
   done
+  case " $kinds " in *" unit "*) assign_unit ;; esac
+  case " $kinds " in *" ui "*) assign_ui ;; esac
+}
+
+# Every unit shard's share of the listed Unit plan (all of them, also when CI_ONLY runs one: the check is that they
+# split the plan exactly once).
+assign_unit() {
   set --
   shard=1
   while [ "$shard" -le "$unit_shards" ]; do
@@ -418,6 +445,9 @@ enumerate_plans() {
   done
   python3 scripts/ci-shard-check.py assign --enumeration "$out/shards/unit-plan.json" --out "$out/shards" "$@" \
     || fail "the unit shards don't split the Unit plan exactly once (above)"
+}
+
+assign_ui() {
   if [ "$ui_mode" = shards ]; then
     set --
     shard=1
@@ -440,6 +470,14 @@ launch_unit() {
   set -- $xcodebuild test-without-building -xctestrun "$unit_plan" -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "$out/DD-unit-$shard" -collect-test-diagnostics never \
     -parallel-testing-worker-count 1 -resultBundlePath "$bundle"
+  # The free runner (3 cores, ios.yml with MAC_POOL=free): CI_UNIT_SERIAL=1 runs the tests one at a time (in parallel,
+  # run 47455804904 had ~19 tests at once and hosted tests ran out of time with no polls); CI_UNIT_TIME_ALLOWANCE
+  # replaces Unit.xctestplan's 60 s allowance. Unset on the Mac: the plan's settings.
+  if [ "${CI_UNIT_SERIAL:-0}" = 1 ]; then set -- "$@" -parallel-testing-enabled NO; fi
+  if [ -n "${CI_UNIT_TIME_ALLOWANCE:-}" ]; then
+    set -- "$@" -test-timeouts-enabled YES -default-test-execution-time-allowance "$CI_UNIT_TIME_ALLOWANCE" \
+      -maximum-test-execution-time-allowance "$CI_UNIT_TIME_ALLOWANCE"
+  fi
   while IFS= read -r arg; do
     set -- "$@" "$arg"
   done < "$out/shards/unit-$shard.args"
@@ -465,6 +503,14 @@ launch_ui_shard() {
     set -- "$@" "$arg"
   done < "$out/shards/ui-$shard.args"
   launch "ui-$shard" "$@"
+}
+
+# A selected shard uses the one device that listed its tests, even when its shard number is greater than one.
+launch_only() {
+  case "$only" in
+    unit-*) launch_unit "${only#unit-}" "$unit_udid" ;;
+    ui-*) launch_ui_shard "${only#ui-}" "$ui_udid" ;;
+  esac
 }
 
 sample_memory() {
@@ -531,14 +577,18 @@ run_tests() {
   products=${CI_TEST_PRODUCTS:-$out/DerivedData/Build/Products}
   unit_plan=$(find_xctestrun Unit)
   ui_plan=$(find_xctestrun UISmoke)
-  if [ "$ui_mode" = shards ]; then
+  if [ -n "$only" ]; then
+    [ -n "${UNIT_DEVICES:-}" ] && [ -n "${UI_DEVICES:-}" ] || fail "UNIT_DEVICES and UI_DEVICES are missing"
+  elif [ "$ui_mode" = shards ]; then
     set -- ${UI_DEVICES:-}
     [ "$#" -eq "$ui_workers" ] || fail "expected $ui_workers UDIDs in UI_DEVICES, got $#"
   else
     [ -n "${UI_DEVICE:-}" ] || fail "UI_DEVICE is missing"
   fi
-  set -- ${UNIT_DEVICES:-}
-  [ "$#" -eq "$unit_shards" ] || fail "expected $unit_shards UDIDs in UNIT_DEVICES, got $#"
+  if [ -z "$only" ]; then
+    set -- ${UNIT_DEVICES:-}
+    [ "$#" -eq "$unit_shards" ] || fail "expected $unit_shards UDIDs in UNIT_DEVICES, got $#"
+  fi
 
   if [ "$dry_run" != 1 ]; then
     rm -rf "$out/Unit.xcresult" "$out"/Unit-*.xcresult "$out/UISmoke.xcresult" "$out"/UISmoke-*.xcresult \
@@ -558,15 +608,20 @@ run_tests() {
   enumerate_plans
 
   started_at=$(date +%s)
-  shard=1
-  for udid do
-    launch_unit "$shard" "$udid"
-    shard=$((shard + 1))
-  done
   ui_launched=false
-  if [ "$ui_start" = with-unit ]; then
-    launch_uis
+  if [ -n "$only" ]; then
+    launch_only
     ui_launched=true
+  else
+    shard=1
+    for udid do
+      launch_unit "$shard" "$udid"
+      shard=$((shard + 1))
+    done
+    if [ "$ui_start" = with-unit ]; then
+      launch_uis
+      ui_launched=true
+    fi
   fi
 
   retried=
@@ -655,7 +710,7 @@ run_tests() {
     cat "$out/logs/$name.log"
     printf '\n::endgroup::\n'
   done
-  if [ "$unit_shards" -gt 1 ] && ! merge_units; then
+  if [ -z "$only" ] && [ "$unit_shards" -gt 1 ] && ! merge_units; then
     printf '::error::ci-test: could not merge unit result bundles\n'
     unit_status=failed
   fi
@@ -706,6 +761,19 @@ esac
 case "$ui_start" in
   with-unit|after-unit) ;;
   *) fail "UI_START must be with-unit or after-unit" ;;
+esac
+case "$only" in
+  '') ;;
+  unit-*)
+    k=${only#unit-}
+    case "$k" in ''|0*|*[!0-9]*) fail "CI_ONLY must be unit-<k> or ui-<k>" ;; esac
+    [ "$k" -le "$unit_shards" ] || fail "CI_ONLY=$only, but UNIT_SHARDS is $unit_shards" ;;
+  ui-*)
+    k=${only#ui-}
+    case "$k" in ''|0*|*[!0-9]*) fail "CI_ONLY must be unit-<k> or ui-<k>" ;; esac
+    [ "$ui_mode" = shards ] || fail "CI_ONLY=$only needs UI_MODE=shards"
+    [ "$k" -le "$ui_workers" ] || fail "CI_ONLY=$only, but UI_WORKERS is $ui_workers" ;;
+  *) fail "CI_ONLY must be unit-<k> or ui-<k>" ;;
 esac
 
 case "${1:-}" in

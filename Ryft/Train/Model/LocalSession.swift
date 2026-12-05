@@ -27,7 +27,7 @@ final class LocalSession {
     var deletedExerciseIDs: [UUID] = []
     /// Finished offline; `POST …/complete` runs on reconnect ("will sync").
     var pendingCompletion = false
-    /// The server has a copy (a discard then needs a `DELETE`).
+    /// The server confirmed it has a copy. A discard needs a `DELETE` for this or for a possible copy (`putTarget`).
     var uploaded = false
     /// Whose session it is (an account's ID or `TrainSyncService.demoOwner`), recorded when it starts.
     /// Nil for sessions from before RFT-124.
@@ -42,6 +42,9 @@ final class LocalSession {
     /// Whose platform has it: the binding its uploads went to (an account's ID, or `TrainSyncService.demoOwner` for
     /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2: the signed-in account's.
     var uploadedTo: String?
+    /// The binding that may have received a `PUT`, saved before sending so a discard can queue erasure before the answer.
+    /// Optional so older stores open with nil.
+    var putTarget: String?
     /// `[PersonalRecord]` returned by the completion.
     var prsData: Data?
     /// The running rest timer, so it survives the app being killed.
