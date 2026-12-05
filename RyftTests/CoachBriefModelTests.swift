@@ -170,8 +170,9 @@ struct CoachBriefModelTests {
         await rig.model.load()
         #expect(rig.document != nil)
 
+        // Pull to refresh (an automatic trigger with nothing newer is answered by the brief read: B2).
         rig.api.coachBriefLive = false
-        await rig.model.load()
+        await rig.model.load(userInitiated: true)
         #expect(rig.calls == 2)
         #expect(rig.model.availability == .notLive)
         #expect(rig.model.brief == nil)
@@ -196,7 +197,7 @@ struct CoachBriefModelTests {
 
         // Another account (or Demo data): asked again too.
         rig.api.coachBriefLive = false
-        await rig.model.load()
+        await rig.model.load(userInitiated: true)
         #expect(rig.model.availability == .notLive)
         rig.model.forget()
         rig.api.coachBriefLive = true
@@ -220,14 +221,16 @@ struct CoachBriefModelTests {
         await rig.model.load()
         let shown = try #require(rig.model.brief)
 
+        // Automatic reads with something newer (a score written since): they would ask.
         rig.api.failure = APIError.http(503, "", requestID: "req-1", retryAfter: 60)
-        await rig.model.load()
+        rig.clock.advance(by: .seconds(1))
+        await rig.model.load(scoresUpdatedAt: rig.clock.now())
         #expect(rig.calls == 2)
         #expect(rig.model.brief == shown, "the brief shown before stays")
 
         // Within the Retry-After: an automatic read sends nothing, the user's own does.
         rig.clock.advance(by: .seconds(5))
-        await rig.model.load()
+        await rig.model.load(scoresUpdatedAt: rig.clock.now())
         #expect(rig.calls == 2)
         rig.api.failure = nil
         await rig.model.load(userInitiated: true)
@@ -277,7 +280,8 @@ struct CoachBriefModelTests {
 
         // The morning input lands: Today's day is rewritten (`lastUpdated`), the next read is today's.
         rig.api.coachBriefScenario = .mara
-        await rig.model.load()
+        rig.clock.advance(by: .seconds(60))
+        await rig.model.load(scoresUpdatedAt: rig.clock.now())
         #expect(rig.model.brief?.day == rig.day())
         #expect(!rig.model.isDated)
     }
@@ -998,5 +1002,116 @@ struct CoachBriefModelTests {
                                              structureV2: true, showsToday: true))
         #expect(row.kicker.hasPrefix("From yesterday"), "\(row.kicker)")
         #expect(row.captions.isEmpty, "band only")
+    }
+
+    // MARK: PR B review, fix round 1
+
+    /// B1: the no-plan row with `consent` missing offers the consent screen only when agreeing can help (a fresh policy
+    /// in force that the confirmed grant isn't to, `ConsentState.policyConsentCanHelp`); otherwise it opens the Why
+    /// sheet at Fuel, with the Why hint. A brief is shown only under a confirmed grant, so usually it can't.
+    @Test func theNoPlanRowOffersConsentOnlyWhenAgreeingCanHelp() async throws {
+        let rig = Rig(online: false)
+        let base = MockCoach.brief(.notSetUp, day: rig.day(), stale: false, now: rig.clock.now())
+        rig.seed(base.with(setup: CoachSetup(state: .notStarted, missing: [.goal, .consent])))
+        await rig.model.load()
+        let locale = MockCoach.locale
+        func fuel() throws -> CoachRowContent {
+            try #require(rig.model.row(.fuel, locale: locale, structureV2: true, showsToday: true))
+        }
+
+        // No policy answer: never guessed.
+        #expect(try fuel().opens == .why)
+        #expect(try fuel().accessibilityHint == "Opens how today was decided")
+
+        // The account's grant is to the version in force: the consent screen has nothing to add.
+        rig.policy(Rig.grant.policyVersion)
+        #expect(try fuel().opens == .why)
+        #expect(try fuel().accessibilityHint == "Opens how today was decided")
+
+        // A newer version in force: agreeing to it helps.
+        rig.policy("2027-01-15")
+        #expect(try fuel().opens == .consent)
+        #expect(try fuel().accessibilityHint == "Opens your consent")
+
+        // This phone agreed and waits for RYFT's word: showing the screen again would loop.
+        rig.env.consent.consented(to: "2027-01-15", at: rig.clock.now())
+        #expect(try fuel().opens == .why)
+    }
+
+    /// B2: Today → Fitness → Nutrition → Sleep, one after another with nothing newer: one `GET`. A later
+    /// `scoresUpdatedAt`, the account's midnight or a pull to refresh reads again.
+    @Test func sequentialTabSwitchesReadOnce() async throws {
+        let rig = Rig()
+        let at = rig.clock.now()
+        for _ in 0..<4 {
+            await rig.model.load(scoresUpdatedAt: at)
+            rig.clock.advance(by: .seconds(5))
+        }
+        #expect(rig.calls == 1, "the tabs reuse the brief Today read")
+
+        rig.clock.advance(by: .seconds(60))
+        let later = rig.clock.now()
+        await rig.model.load(scoresUpdatedAt: later)
+        #expect(rig.calls == 2, "a newer score reads again")
+        await rig.model.load(scoresUpdatedAt: later)
+        #expect(rig.calls == 2)
+
+        await rig.model.load(userInitiated: true, scoresUpdatedAt: later)
+        #expect(rig.calls == 3, "pull to refresh always reads")
+
+        rig.clock.advance(by: .seconds(24 * 60 * 60))
+        await rig.model.load(scoresUpdatedAt: later)
+        #expect(rig.calls == 4, "the account's midnight reads again")
+        #expect(rig.model.brief?.day == rig.model.accountToday)
+    }
+
+    /// B2: without a score write (`scoresUpdatedAt` nil) the tabs still share one read; a brief restored from the disk
+    /// (another launch) is read again once, and a new grant reads again.
+    @Test(.timeLimit(.minutes(1)))
+    func aRestoredBriefIsReadAgainOnceAndANewGrantReadsAgain() async throws {
+        let rig = Rig()
+        let state = rig.appState()
+        try await rig.storeMe(state, consent: rig.consentA)
+        let model = CoachBriefModel(env: rig.env)
+        rig.seed(day: rig.day(), grant: rig.consentA)
+        await model.load()
+        #expect(rig.calls == 1, "a copy from the disk is refreshed")
+        await model.load()
+        await model.load()
+        #expect(rig.calls == 1, "nothing newer: no second read")
+
+        let before = model.owner
+        rig.clock.advance(by: .seconds(60))
+        let regrant = Consent(policyVersion: "2027-01-15", grantedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        try await rig.storeMe(state, consent: regrant)
+        #expect(await eventually { model.owner != before }, "the new grant moves the owner")
+        await model.load()
+        #expect(rig.calls == 2, "a brief read under the old grant doesn't answer for the new one")
+        await model.load()
+        #expect(rig.calls == 2)
+        withExtendedLifetime(state) {}
+    }
+}
+
+private extension Rig {
+    /// A cached brief as an earlier read under `grant` left it.
+    func seed(_ brief: CoachBrief, grant: Consent? = Rig.grant) {
+        store.saveDocument(CoachBriefModel.Cached(account: env.auth.accountID, brief: brief, fetchedAt: clock.now(), grant: grant),
+                           key: Repository.coachBriefKey, at: clock.now())
+    }
+
+    /// The policy in force, as a fresh `GET /v1/config` answer.
+    func policy(_ version: String) {
+        env.consent.received(RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 21_600, privacyPolicyVersion: version),
+                             at: clock.now(), binding: AccountBinding(env))
+    }
+}
+
+private extension CoachBrief {
+    /// The same brief with another `setup` (a combination no fixture carries).
+    func with(setup: CoachSetup) -> CoachBrief {
+        CoachBrief(day: day, asOf: asOf, stale: stale, setup: setup, stance: stance, train: train, fuel: fuel,
+                   recover: recover, reasons: reasons, confidence: confidence, calibration: calibration,
+                   guardrails: guardrails, yesterday: yesterday, levers: levers)
     }
 }

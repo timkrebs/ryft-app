@@ -34,19 +34,20 @@ struct CoachRowsTests {
     @Test func theKickerNamesTodaysBriefAndTheStance() throws {
         let jonas = try Support.presentation(.jonas)
         for slice in Self.slices {
-            #expect(jonas.coachRow(slice).kicker == "Today's brief · Ease", "\(slice)")
+            // The no-break space keeps the separator on the first line when the kicker wraps (AX3: never "· Ease").
+            #expect(jonas.coachRow(slice).kicker == "Today's brief\u{00A0}· Ease", "\(slice)")
             #expect(jonas.coachRow(slice).accessibilityLabel.hasPrefix("Today's brief, Ease."), "\(slice)")
             #expect(jonas.coachRow(slice).accessibilityHint == "Opens how today was decided", "\(slice)")
         }
         let german = try Support.presentation(.jonas, locale: Locale(identifier: "de_DE"))
-        #expect(german.coachRow(.fitness).kicker == "Heutiger Überblick · Leichter", "the owner's stance word")
+        #expect(german.coachRow(.fitness).kicker == "Heutiger Überblick\u{00A0}· Leichter", "the owner's stance word")
     }
 
     @Test func anUnknownStanceReadsHold() throws {
         let brief = try Support.edited("coach-brief-mara-build") { $0["stance"] = "taper" }
         let p = Support.presentation(brief, strainSoFar: 12.4)
         for slice in Self.slices {
-            #expect(p.coachRow(slice).kicker == "Today's brief · Hold", "\(slice)")
+            #expect(Support.plain(p.coachRow(slice).kicker) == "Today's brief · Hold", "\(slice)")
         }
     }
 
@@ -93,7 +94,7 @@ struct CoachRowsTests {
     @Test func pausedFitnessHasNoRangeAndNutritionKeepsItsPlan() throws {
         let p = try Support.presentation(.paused)
         let fitness = p.coachRow(.fitness)
-        #expect(fitness.kicker == "Today's brief · Paused")
+        #expect(Support.plain(fitness.kicker) == "Today's brief · Paused")
         #expect(fitness.value == "–")
         #expect(fitness.ruler?.zone == nil, "the pending ruler")
         #expect(fitness.captions == ["No range while your status is set"])
@@ -208,14 +209,29 @@ struct CoachRowsTests {
         #expect(row.accessibilityHint == "Opens how today was decided")
     }
 
-    @Test func noPlanWithConsentMissingOpensTheConsentScreen() throws {
+    @Test func noPlanWithConsentMissingOpensTheConsentScreenWhenAgreeingCanHelp() throws {
+        let brief = try Support.edited("coach-brief-not-set-up") {
+            $0["setup"] = ["state": "not_started", "missing": ["goal", "consent"]]
+        }
+        let row = Support.presentation(brief).coachRow(.nutrition, consentCanHelp: true)
+        #expect(row.opens == .consent)
+        #expect(row.accessibilityHint == "Opens your consent")
+        let german = Support.presentation(brief, locale: Locale(identifier: "de_DE")).coachRow(.nutrition, consentCanHelp: true)
+        #expect(german.accessibilityHint == "Öffnet deine Zustimmung")
+    }
+
+    /// PR B review B1: agreeing can't help (the grant is to the version in force, no fresh policy, Demo): the row opens
+    /// the Why sheet at Fuel and promises no consent screen.
+    @Test func noPlanWithConsentMissingOpensTheWhySheetWhenAgreeingCantHelp() throws {
         let brief = try Support.edited("coach-brief-not-set-up") {
             $0["setup"] = ["state": "not_started", "missing": ["goal", "consent"]]
         }
         let row = nutrition(brief)
-        #expect(row.opens == .consent)
-        #expect(row.accessibilityHint == "Opens your consent")
-        #expect(nutrition(brief, locale: Locale(identifier: "de_DE")).accessibilityHint == "Öffnet deine Zustimmung")
+        #expect(row.opens == .why)
+        #expect(row.accessibilityHint == "Opens how today was decided")
+        #expect(!row.accessibilityHint.contains("consent"))
+        #expect(Support.presentation(try Support.brief("coach-brief-not-set-up")).coachRow(.nutrition, consentCanHelp: true).opens
+            == .why, "consent not missing: the Why sheet, whatever the consent state")
     }
 
     // MARK: Sleep
@@ -223,7 +239,11 @@ struct CoachRowsTests {
     @Test func sleepShowsTheWindowAndWhenItAppears() throws {
         let row = try Support.presentation(.jonas).coachRow(.sleep)
         #expect(row.value == "21:15–21:45")
-        #expect(row.captions == ["Sleep need 8:15 · wake 06:30"])
+        // The noun above says "Sleep window"; the caption says "Need", as VoiceOver does.
+        // A no-break space before the "·", as in the kicker.
+        #expect(row.captions == ["Need 8:15\u{00A0}· wake 06:30"])
+        let german = try Support.presentation(.jonas, locale: Locale(identifier: "de_DE")).coachRow(.sleep)
+        #expect(german.captions == ["Bedarf 8:15\u{00A0}· Aufwachen 06:30"])
         #expect(row.ruler?.needle == nil)
         let none = Support.presentation(MockCoach.noWindowBrief).coachRow(.sleep)
         #expect(none.value == "–")
@@ -242,5 +262,28 @@ struct CoachRowsTests {
                 }
             }
         }
+    }
+}
+
+/// Fitness's coach row says "so far" from the score the hero shows (PR B review B3): the detail's, else the day's cached
+/// score, with that score's day.
+@Suite("Coach rows: Fitness's strain so far")
+@MainActor
+struct StrainCoachRowTests {
+    @Test func theRowsStrainIsTheHeros() async throws {
+        let state = AppState(env: .test())
+        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        let day = DayFormat.string(from: vm.date)
+        await state.repository.store(scores: [DailyScore(day: day, strain: 9.3)]).committed()
+        #expect(vm.detail == nil, "no detail cached: the hero shows the day's score")
+        #expect(vm.strain == 9.3)
+        #expect(vm.strainSoFar == CoachBriefModel.DayStrain(day: day, value: 9.3), "the hero's number, not \"Not scored\"")
+    }
+
+    @Test func noStrainIsNoneSoFar() async throws {
+        let state = AppState(env: .test())
+        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        #expect(vm.strain == nil)
+        #expect(vm.strainSoFar == nil)
     }
 }

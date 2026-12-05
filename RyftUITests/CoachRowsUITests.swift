@@ -20,7 +20,35 @@ final class CoachRowsUITests: XCTestCase {
         app.descendants(matching: .any)[identifier].firstMatch
     }
 
-    /// Taps the tab's row and checks the Why sheet opens with `section` in its upper half, then closes it.
+    /// Polls `condition` (a tenth of a second apart) until it holds or `timeout` passes; true when it held.
+    private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while !condition() {
+            guard Date() < deadline else { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return true
+    }
+
+    /// Waits until `element`'s frame is the same on two looks in a row: a drag's deceleration or the sheet's scroll to a
+    /// section has settled.
+    private func waitForStillness(of element: XCUIElement) {
+        var last = CGRect.null
+        let still = waitUntil(wait) {
+            let frame = element.exists ? element.frame : .null
+            defer { last = frame }
+            return !frame.isNull && frame == last
+        }
+        XCTAssertTrue(still, "\(element) settled")
+    }
+
+    /// The Why sheet's title in the pinned header: the scrolling body starts under it.
+    private func sheetTitle(in app: XCUIApplication) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@", "How today was decided")).firstMatch
+    }
+
+    /// Taps the tab's row and checks the Why sheet opens with `section` in its upper half, its header clear of the pinned
+    /// header's edge (the body's 12 pt gap under it, PR B review B4), then closes it.
     private func openRow(_ slice: String, expecting section: String, in app: XCUIApplication) {
         let row = element("coach.row.\(slice)", in: app)
         XCTAssertTrue(row.waitForExistence(timeout: wait), "the \(slice) row")
@@ -32,10 +60,19 @@ final class CoachRowsUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: wait), "the Why sheet")
         let target = element("coach.why.section.\(section)", in: app)
         XCTAssertTrue(target.waitForExistence(timeout: wait), section)
-        // The sheet scrolls to the section after its first layout (250 ms, `CoachWhySheet`).
-        sleep(2)
+        let title = sheetTitle(in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: wait), "the sheet's title")
+        // The sheet scrolls to the section after its first layout (`CoachWhySheet`): wait for it to arrive and settle.
+        XCTAssertTrue(waitUntil(wait) { target.frame.minY < app.frame.height * 0.4 },
+                      "opened at \(section): \(target.frame), screen \(app.frame)")
+        waitForStillness(of: target)
         XCTAssertGreaterThanOrEqual(target.frame.minY, 0, "\(section) on screen: \(target.frame)")
         XCTAssertLessThan(target.frame.minY, app.frame.height * 0.4, "opened at \(section): \(target.frame), screen \(app.frame)")
+        // The scroll view starts about 10 under the title; its top 12 is the pinned band once scrolled. Before B4 the header
+        // sat at the scroll view's top, under the band (title + 10). Now it is at least the body's 12 under that top: at
+        // rest for the first section (title + 22), 12 under the band's rule for a scrolled one (title + 34).
+        XCTAssertGreaterThanOrEqual(target.frame.minY, title.frame.maxY + 20,
+                                    "\(section)'s header clear of the pinned header: \(target.frame), title \(title.frame)")
         let close = app.buttons["coach.why.close"]
         XCTAssertTrue(close.exists, "a visible Close")
         close.tap()
@@ -133,16 +170,17 @@ final class CoachRowsUITests: XCTestCase {
 
     /// Each tab's row in place (the block above it on screen), then its bottom on screen at AX3, and the sheet it opens.
     private func shootTheRows(_ setting: ShotSetting) {
-        for (tab, slice) in [("strain", "fitness"), ("sleep", "sleep"), ("nutrition", "nutrition")] {
+        for (tab, slice, section) in [("strain", "fitness", "training"), ("sleep", "sleep", "recovery"),
+                                      ("nutrition", "nutrition", "fuel")] {
             let app = launchForShots(setting, tab: tab)
             let row = element("coach.row.\(slice)", in: app)
             XCTAssertTrue(row.waitForExistence(timeout: wait), "the \(slice) row")
             bringUp(row, to: app.frame.height * 0.3, in: app)
-            sleep(1)
+            waitForStillness(of: row)
             shot(slice, setting)
             if row.frame.maxY > app.tabBar.frame.minY - 8 {
                 bringUp(row, to: 110, in: app)
-                sleep(1)
+                waitForStillness(of: row)
                 shot("\(slice)-whole", setting)
                 // AX3: a row taller than the screen; its last caption above the tab bar.
                 var tries = 0
@@ -150,12 +188,16 @@ final class CoachRowsUITests: XCTestCase {
                     drag(app, by: min(400, row.frame.maxY - app.tabBar.frame.minY + 40))
                     tries += 1
                 }
-                sleep(1)
+                waitForStillness(of: row)
                 shot("\(slice)-end", setting)
             }
             row.tap()
             XCTAssertTrue(element("coach.why.sheet", in: app).waitForExistence(timeout: wait), "the Why sheet")
-            sleep(1)
+            // Opened at the row's section: shot once the sheet has scrolled there and settled.
+            let target = element("coach.why.section.\(section)", in: app)
+            XCTAssertTrue(target.waitForExistence(timeout: wait), section)
+            XCTAssertTrue(waitUntil(wait) { target.frame.minY < app.frame.height * 0.4 }, "opened at \(section)")
+            waitForStillness(of: target)
             shot("\(slice)-sheet", setting)
             app.terminate()
         }
