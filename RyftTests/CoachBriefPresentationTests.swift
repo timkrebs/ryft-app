@@ -798,7 +798,9 @@ struct CoachBriefPresentationTests {
         let jonas = try Support.presentation(.jonas)
         #expect(jonas.coachRow(.fitness).kicker == "Today's brief · Ease")
         #expect(jonas.coachRow(.fitness).value == "6.7–10.7")
-        #expect(jonas.coachRow(.fitness).accessibilityLabel == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21.")
+        // Steps 3–5 §5: the strain so far in words too (the rows draw no needle).
+        #expect(jonas.coachRow(.fitness).accessibilityLabel
+            == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
         #expect(jonas.coachRow(.nutrition).value == "2,900")
         #expect(jonas.coachRow(.nutrition).tag == "Deficit halved today")
         #expect(jonas.coachRow(.nutrition).accessibilityLabel.hasPrefix(

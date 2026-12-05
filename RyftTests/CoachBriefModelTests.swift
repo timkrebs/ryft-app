@@ -911,4 +911,92 @@ struct CoachBriefModelTests {
         #expect(model.brief?.stale == false)
         withExtendedLifetime(state) {}
     }
+
+    // MARK: the coach rows (steps 3–5 design note §5, §8.2 PR B)
+
+    /// Today and a tab with a coach row (Fitness opened first by a deep link) trigger the read at once through the shared
+    /// `coachBriefLoad`: one request, and the three rows read that brief with no read of their own.
+    @Test(.timeLimit(.minutes(1)))
+    func rowsAndTodayShareOneFlight() async throws {
+        let rig = Rig()
+        let hold = RequestHold()
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        let model = rig.model
+        let updatedAt = rig.clock.now()
+        let today = Task { await model.load(scoresUpdatedAt: updatedAt) }
+        #expect(await eventually { hold.waiting == 1 }, "Today's read is out")
+        let fitness = Task { await model.load(scoresUpdatedAt: updatedAt) }
+        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 }, "the tab joined it")
+        hold.release()
+        await today.value
+        await fitness.value
+        for section in [CoachWhySection.training, .fuel, .recovery] {
+            #expect(model.row(section, strainSoFar: rig.strain(12.4), locale: MockCoach.locale, structureV2: true,
+                              showsToday: true) != nil, "\(section)")
+        }
+        #expect(rig.calls == 1)
+    }
+
+    /// The tabs' trigger is Today's: the same inputs make the same key, and a tab without a row (`app.structure_v2` off)
+    /// has a key of its own that asks nothing.
+    @Test func aTabsLoadKeyIsTodays() async {
+        let rig = Rig()
+        let at = rig.clock.now()
+        #expect(CoachBriefLoadKey(model: rig.model, scoresUpdatedAt: at, online: true)
+            == CoachBriefLoadKey(model: rig.model, scoresUpdatedAt: at, online: true, active: true))
+        #expect(CoachBriefLoadKey(model: rig.model, scoresUpdatedAt: at, online: true, active: false).active == false)
+    }
+
+    @Test func aRowNeedsStructureV2TheTabsTodayAndAShownBrief() async throws {
+        let rig = Rig()
+        await rig.model.load()
+        let model = rig.model
+        let locale = MockCoach.locale
+        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: true, showsToday: true) != nil)
+        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: false, showsToday: true) == nil,
+                "app.structure_v2 off")
+        for section in [CoachWhySection.training, .fuel, .recovery] {
+            #expect(model.row(section, locale: locale, structureV2: true, showsToday: false) == nil, "\(section) on a past day")
+        }
+        #expect(model.row(.yesterday, locale: locale, structureV2: true, showsToday: true) == nil)
+
+        // The card hidden: the brief's flag off, or a brief too old to show.
+        let off = Rig(flags: [.structureV2: true])
+        off.seed(day: off.day())
+        await off.model.load()
+        #expect(off.model.row(.fuel, locale: locale, structureV2: true, showsToday: true) == nil, "today.recommendation off")
+        let old = Rig(online: false)
+        old.seed(day: old.day(-2))
+        await old.model.load()
+        #expect(old.model.brief == nil)
+        #expect(old.model.row(.recovery, locale: locale, structureV2: true, showsToday: true) == nil, "no brief shown")
+    }
+
+    /// Fitness's strain of another day than the brief's (the tab still on an earlier score, or already on a later one):
+    /// the range alone, no "so far". The brief's own day says it in words; no row ever draws the needle.
+    @Test(arguments: [1, -1])
+    func anotherDaysStrainGivesTheFitnessRowTheRangeAlone(_ shift: Int) async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day())
+        await rig.model.load()
+        let locale = MockCoach.locale
+        let other = try #require(rig.model.row(.training, strainSoFar: rig.strain(12.4, shift: shift), locale: locale,
+                                               structureV2: true, showsToday: true))
+        #expect(other.captions.isEmpty)
+        #expect(other.ruler?.needle == nil)
+        let same = try #require(rig.model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: true,
+                                              showsToday: true))
+        #expect(same.captions == ["12.4 so far · in the range"])
+        #expect(same.ruler?.needle == nil, "the rows draw no needle")
+    }
+
+    @Test func aDatedBriefDatesTheRowsAndDropsSoFar() async throws {
+        let rig = Rig(online: false)
+        rig.seed(day: rig.day(-1))
+        await rig.model.load()
+        let row = try #require(rig.model.row(.training, strainSoFar: rig.strain(9.0, shift: -1), locale: MockCoach.locale,
+                                             structureV2: true, showsToday: true))
+        #expect(row.kicker.hasPrefix("From yesterday"), "\(row.kicker)")
+        #expect(row.captions.isEmpty, "band only")
+    }
 }
