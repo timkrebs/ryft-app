@@ -16,6 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
 - Behind the coach's brief and the new tab layout (not on for anyone yet): Fitness, Nutrition and Sleep each show today's slice of the brief, the suggested strain range with your strain so far, the fuel plan with its macros and why it changed, and tonight's sleep window. Tapping one opens "How today was decided" at that part.
 - Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
