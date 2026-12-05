@@ -164,6 +164,9 @@ jobs:
       UI_START: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && 'with-unit' || 'after-unit' }}
       # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
       UI_MODE: shards
+      # Listing a plan's tests launches the test host: 30-55 s on the Mac, more than ci-test.sh's 300 s on the free
+      # macos-26 (run 47449978020). Empty elsewhere, so the script's default stays.
+      CI_ENUMERATE_TIMEOUT: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '900' || '' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:

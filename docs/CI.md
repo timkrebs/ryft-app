@@ -160,7 +160,9 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
 - **Concurrency and time.** Unit in 1 shard, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
   3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
-  40 and 45); each test keeps its own limit from the test plans.
+  40 and 45); each test keeps its own limit from the test plans. Listing a plan's tests may take 900 s
+  (`CI_ENUMERATE_TIMEOUT`; the Mac: 300): the Unit listing launches the app as test host, and on 3 cores it passed 300 s.
+  A build there takes 25-40 minutes from clean, and continues after the first compile error, to report them all.
 - **Its own package cache** (`spm-macOS-hosted-…`). The Mac's and Avrea's archive carries macOS AppleDouble entries;
   `macos-26` unpacked them as `._*.h` files in posthog-ios's vendored libwebp, whose module then failed to build
   ("source file is not valid UTF-8", run 47328389840).
@@ -168,8 +170,10 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Both toolchains compile the app.** Swift 6.2 (Xcode 26) makes a struct's memberwise init private when any stored
   property is private, even one with a default, and gave up type-checking some long expressions. The fixes are plain
   Swift that means the same on 27.2: explicit inits (`NutritionReadCache`, `GoogleSignInButton`, `ProfileDeveloperGroup`,
-  `OrbitGaugePreviewBoard`), the scene body as two statements and its URL check as a function (`RyftApp`), and typed
-  locals in four tests. No `#if compiler`.
+  `OrbitGaugePreviewBoard`), the scene body as two statements and its URL check as a function (`RyftApp`), and in tests:
+  typed locals where an expectation compared an Optional with literal arithmetic or chained untyped literals
+  (`TrainMathTests`, `TodayNocturneTests` and about twenty more), and `self.` where `let x = try #require(x(…))` made
+  Swift 6.2 read `x` as the constant (`LaunchStageTests`, `PlanBuilderNameTests`). No `#if compiler`.
 - **Tests on iOS 26.5.** Tests calibrated on iOS 27 skip only below iOS 27, with the reason in the skip; they keep
   running on the Mac. The ones with `#available(iOS 27, *)` branches (`PresentedRootTests`,
   `ReadModelContextFactsTests`, `TrainStoreWipeTests`) already check what holds on the OS at hand and run everywhere.
