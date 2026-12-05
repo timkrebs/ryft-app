@@ -223,6 +223,39 @@ struct RepositoryTrendStatusTests {
         #expect(rig.repo.trend(.hrv, .month)?.statusPeriods?.map(\.status) == [.injured])
     }
 
+    /// §3.4: a read asked under the old grant that answers after a change of the grant keeps its series but not its marks
+    /// (the strip ran before it was written), on disk and in memory.
+    @Test(.timeLimit(.minutes(1)))
+    func aTrendReadInFlightAcrossAGrantChangeKeepsNoMarks() async throws {
+        let rig = TrendRig()
+        try await rig.storeMe(TrendRig.grantA)
+        try await rig.putStatus(.sick, from: -1)
+        let hold = RequestHold()
+        let api = rig.api
+        api.beforeTrends = { [api] in if api.count("trends") == 1 { await hold.wait() } }
+        let repo = rig.repo
+        let reading = Task { try await repo.refreshTrend(.hrv, .month) }
+        #expect(await eventually { hold.waiting == 1 }, "the read is out")
+
+        rig.clock.advance(by: .seconds(60))
+        try await rig.storeMe(nil)
+        await rig.repo.settled()
+        hold.release()
+        try await reading.value
+        await rig.repo.settled()
+
+        let onDisk = try #require(try rig.rows()["hrv-30d"]?.series)
+        #expect(onDisk.statusPeriods == nil, "asked before the change: no marks written")
+        #expect(!onDisk.points.isEmpty, "the values stay")
+        #expect(rig.repo.trend(.hrv, .month)?.statusPeriods == nil)
+
+        // A read asked after the change keeps what it is served.
+        rig.clock.advance(by: .seconds(60))
+        try await rig.repo.refreshTrend(.hrv, .month, mode: .latest)
+        #expect(rig.api.count("trends") == 2)
+        #expect(try rig.rows()["hrv-30d"]?.series?.statusPeriods?.map(\.status) == [.sick])
+    }
+
     /// A read that joins the flight asked before the change gets one shared follow-up, not the old answer.
     @Test(.timeLimit(.minutes(1)))
     func aReadDuringTheOldFlightGetsAFollowUp() async throws {

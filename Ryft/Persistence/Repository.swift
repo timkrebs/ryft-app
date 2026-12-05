@@ -83,6 +83,9 @@ final class Repository {
     @ObservationIgnored private var trendsChangedAt: [StoreID: Date] = [:]
     /// Per store and series key: when the read whose answer was stored last was asked for (its flight's start).
     @ObservationIgnored private var trendAskedAt: [StoreID: [String: Date]] = [:]
+    /// Per store: when the confirmed grant last changed (`confirm`). A series asked for before it is stored without its
+    /// status marks (`store(trend:askedAt:)`): the strip ran before it was written.
+    @ObservationIgnored private var grantChangedAt: [StoreID: Date] = [:]
     /// A misuse (`seed` while writes are pending, a preview setter on the live graph): Debug builds stop at it; in the
     /// unit tests' host it fails the test that made it (`Misuse.report`). A test that expects one records it here.
     @ObservationIgnored var onMisuse: (String) -> Void = { Misuse.report($0) }
@@ -307,7 +310,8 @@ final class Repository {
     /// A `GET /v1/me` answer asked for at `askedAt`, or this phone's withdrawal (`consent` nil, now): kept unless an
     /// answer asked for later is already kept.
     /// A change of the grant (nil included, and a first record, whose grant before is unknown) strips the status marks
-    /// from every cached series (`forgetStatusMarks()`), whether or not Insights loaded them.
+    /// from every cached series (`forgetStatusMarks()`), whether or not Insights loaded them, and a trend read asked for
+    /// before now writes none back (`grantChangedAt`).
     private func confirm(_ consent: Consent?, askedAt: Date) {
         let kept = confirmedConsentRecord()
         if let kept, askedAt < kept.askedAt { return }
@@ -315,7 +319,12 @@ final class Repository {
         writtenConsent = (store.epoch.store, record)
         store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
         forget([.user])
-        if kept.map({ $0.consent != consent }) ?? true { forgetStatusMarks() }
+        if kept.map({ $0.consent != consent }) ?? true {
+            let id = store.epoch.store
+            let changed = now
+            if let last = grantChangedAt[id], last >= changed {} else { grantChangedAt[id] = changed }
+            forgetStatusMarks()
+        }
     }
 
     func sleepRange(_ kind: SleepRangeKind) -> SleepRange? {
@@ -838,12 +847,16 @@ final class Repository {
         submit(.trend(trend, key: Self.trendKey(metric, range)))
     }
 
-    /// The same for a read asked for at `askedAt` (its flight's start): whether it answers `trendsChanged(at:)`.
+    /// The same for a read asked for at `askedAt` (its flight's start): whether it answers `trendsChanged(at:)`. One asked
+    /// for before the confirmed grant last changed (`grantChangedAt`) keeps its series but not its status marks (§3.4):
+    /// they were served under the old grant, and the strip has already run.
     @discardableResult
     func store(trend: TrendSeries, metric: TrendMetric, range: TrendRange, askedAt: Date) -> WriteTicket {
         let key = Self.trendKey(metric, range)
         let id = store.epoch.store
         if let kept = trendAskedAt[id]?[key], kept > askedAt {} else { trendAskedAt[id, default: [:]][key] = askedAt }
+        var trend = trend
+        if let changed = grantChangedAt[id], askedAt < changed { trend.statusPeriods = nil }
         return submit(.trend(trend, key: key))
     }
 
@@ -1065,6 +1078,7 @@ final class Repository {
         resubmittedUser = false
         trendsChangedAt = [:]
         trendAskedAt = [:]
+        grantChangedAt = [:]
         workoutRatingWrites = [:]
         forget(Kind.allCases)
         // A wipe's writer goes now, not at the next write: its context registered the account's rows.

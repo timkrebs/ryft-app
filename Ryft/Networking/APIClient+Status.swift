@@ -4,9 +4,13 @@ extension APIClient {
     /// `GET /v1/me/status` (API.md → the status switch, D332): today's status and **every** stored period. Outside the beta
     /// gate (never `invite_required`) and answered whatever the flag, so a stored status can always be seen. A `404`
     /// without a `code` is a server that doesn't serve the route yet (`isEndpointMissing`): hide the switch.
+    ///
+    /// Reports no gate (review A6): a gate is the account's and `GET /v1/me/sync` reports it; a read made for Profile's
+    /// switch or the data export must not close every upload gate or put up the consent screen on its own. The failure
+    /// still reaches Sync details, and the caller sees the `403` with its code.
     func status() async throws -> StatusState {
-        // Reports gates: the contract refuses GET with no gate of its own, so any gate code here is the account's.
-        try await send("GET", path: "/v1/me/status", body: Optional<Int>.none)
+        let answer = try await exchange("GET", path: "/v1/me/status", body: Optional<Int>.none, reportsGates: false)
+        return try Self.decode(StatusState.self, from: answer)
     }
 
     /// `PUT /v1/me/status`: paints `[from, until]` with the status (`normal`: "no status"), answers the new state. The same

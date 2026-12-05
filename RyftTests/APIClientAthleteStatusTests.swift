@@ -41,7 +41,7 @@ private final class GateLog {
 }
 
 /// The status switch's gate rule on the live client (design note K1): a status `PUT`'s `403` never moves an app-wide gate,
-/// while `GET` and `DELETE` report gates like any other route. Not `APIClientStatusTests` (the HTTP-status suite).
+/// nor does the status read (`GET`, review A6); `DELETE` reports gates like any other route. Not `APIClientStatusTests` (the HTTP-status suite).
 @Suite("APIClient: the athlete status and the gates", .serialized)
 @MainActor
 struct APIClientAthleteStatusTests {
@@ -95,20 +95,44 @@ struct APIClientAthleteStatusTests {
         #expect(status.gates.isEmpty && !status.inviteBlocked && log.calls.isEmpty)
     }
 
-    /// `GET` and `DELETE` keep reporting (the contract refuses them for no gate of their own): the control for the test
-    /// above, so it can't pass by a stub that never reports anything.
-    @Test func getAndDeleteReportGates() async throws {
-        let read = APIStatus()
-        let readLog = observed(read)
-        AthleteStatusURLProtocol.script(status: 403, body: codeBody("consent_required"))
-        await #expect(throws: APIError.self) { _ = try await client(read).status() }
-        #expect(read.gates == [.consentRequired])
-        #expect(readLog.calls.map(\.0) == [.consentRequired])
+    /// Review A6: the read (Profile's switch, the data export) moves no gate either. A gate is the account's and
+    /// `GET /v1/me/sync` reports it; the export's read must not close every upload gate on its own.
+    @Test(arguments: [APIErrorCode.consentRequired, .inviteRequired])
+    func getStatus403DoesNotReportGates(_ code: APIErrorCode) async throws {
+        let status = APIStatus()
+        let log = observed(status)
+        AthleteStatusURLProtocol.script(status: 403, body: codeBody(code.rawValue))
+        await #expect {
+            _ = try await client(status).status()
+        } throws: { error in
+            let e = error as? APIError
+            return e?.status == 403 && e?.gate == code && e?.requestID == "01a15a69-7142-7a8b-aba2-c099a5fcd1e4"
+        }
+        #expect(status.gates.isEmpty)
+        #expect(log.calls.isEmpty, "no gate moves")
+        #expect(!status.inviteBlocked)
+        #expect(status.failures.first?.code == code.rawValue, "still recorded for Sync details")
+    }
 
+    /// A served `GET` decodes the state and reports nothing.
+    @Test func getStatusAnswerDecodes() async throws {
+        let status = APIStatus()
+        let log = observed(status)
+        AthleteStatusURLProtocol.script(status: 200, body: try Fixture.data("status-state"))
+        let state = try await client(status).status()
+        #expect(state == (try Fixture.decode(StatusState.self, "status-state")))
+        #expect(status.gates.isEmpty && log.calls.isEmpty)
+    }
+
+    /// `DELETE` keeps reporting (the contract refuses it for no gate of its own): the control for the tests above, so
+    /// they can't pass by a stub that never reports anything.
+    @Test func deleteReportsGates() async throws {
         let erase = APIStatus()
+        let log = observed(erase)
         AthleteStatusURLProtocol.script(status: 403, body: codeBody("consent_required"))
         await #expect(throws: APIError.self) { try await client(erase).deleteStatus() }
         #expect(erase.gates == [.consentRequired])
+        #expect(log.calls.map(\.0) == [.consentRequired])
     }
 
     /// A served `PUT` decodes the state and reports nothing (no warn-mode header reaches the gates either).

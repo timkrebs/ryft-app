@@ -61,6 +61,25 @@ struct MockStatusMarksTests {
         #expect(try await api.putStatus(StatusPut(status: .normal)).status == .normal)
     }
 
+    /// Review A7: a stored period pauses Demo's brief only while the platform would use it, as it serves the marks: the
+    /// flag `today.recommendation` on and a consent that names the status. Off or unnamed, the brief is the scenario's.
+    @Test func aStoredPeriodPausesTheBriefOnlyWhileFlagAndConsentAllowIt() async throws {
+        let api = api()
+        let scenario = try await api.coachBrief(day: nil).stance
+        try #require(scenario != .paused)
+        try await put(api, .sick, from: -1, until: nil)
+        #expect(try await api.coachBrief(day: nil).stance == .paused, "the control: flag on, consent named")
+
+        api.statusConsentNamed = false
+        #expect(try await api.coachBrief(day: nil).stance == scenario, "unnamed consent: not paused")
+        #expect(try await api.coachBrief(day: day(-1)).stance == scenario)
+
+        api.statusConsentNamed = true
+        api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 21_600,
+                                        privacyPolicyVersion: MockData.policyVersion)
+        #expect(try await api.coachBrief(day: nil).stance == scenario, "flag off: not paused")
+    }
+
     /// A server without the switch sends no key at all.
     @Test func noSwitchServesNoKey() async throws {
         let api = api()

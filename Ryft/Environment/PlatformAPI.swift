@@ -1016,8 +1016,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
         if !coachBriefLive { throw APIError.http(404, "not found") }
         if let coachBriefOverride { return coachBriefOverride }
-        // A status set in Demo pauses the brief (fixture 4) on the days it covers.
-        let paused = lock.withLock { statusPeriods.hasStatus(on: day ?? clock.day(at: now)) }
+        // A status set in Demo pauses the brief (fixture 4) on the days it covers, only while the platform would use it
+        // (as `statusMarks`): `today.recommendation` on and a consent that names the status (review A7).
+        let uses = remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true && statusConsentNamed
+        let paused = uses && lock.withLock { statusPeriods.hasStatus(on: day ?? clock.day(at: now)) }
         let scenario = paused ? MockCoach.Scenario.paused : coachBriefScenario
         guard let day else { return MockCoach.brief(scenario, on: now, clock: clock) }
         return MockCoach.brief(scenario, day: day, stale: false, now: now)
