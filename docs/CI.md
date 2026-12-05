@@ -158,10 +158,28 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
   refuses before it tags anything: a release PR that lands meanwhile is released by re-running its run once the Mac is
   back.
 - **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
-- **Concurrency and time.** Unit in 2 shards, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
-  3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
-  40 and 45); each test keeps its own `.timeLimit`. Each unit shard runs its tests **one at a time**
-  (`CI_UNIT_SERIAL=1`, `-parallel-testing-enabled NO`), so two run at once, with a 180 s allowance per test
+- **Jobs: one build, four test runners, one gate.** Pull requests, `main` and manual `plans=pr` runs split Unit + UI
+  smoke over parallel jobs, one simulator per runner (two simulators on one 3-core runner hung before the test runner
+  connected, run 47481280668):
+  1. `Free runner: build for testing` (`free-build`): `build-for-testing` for one created (not booted) simulator, strict
+     warnings as above, then `build/DerivedData/Build/Products` (the `.xctestrun` files and `Debug-iphonesimulator`) as
+     a tar in the artifact `test-products-<attempt>` (one day; a tar because an artifact's zip drops the apps'
+     executable bits).
+  2. `Free runner: unit-1`, `unit-2`, `unit-3`, `ui-1` (`free-tests`, a matrix, `fail-fast: false`): each on a
+     `macos-26` of its own unpacks the products, boots one simulator and runs `test-without-building` for its process
+     only: `CI_ONLY=unit-<k>` or `ui-<k>` (`scripts/ci-test.sh`: `devices` makes just the main device, `run` lists only
+     that plan, assigns the 3 unit shards from `scripts/ci-shard-weights.json` as always, and starts only that
+     process; no merge). A unit shard uploads its `xccov` JSON (`coverage-unit-<k>-<attempt>`); a red one its bundle,
+     logs and failure attachments (`test-results-<process>-<attempt>`).
+  3. `Build, unit tests, UI smoke`, the required check, keeps its name and runs on `ubuntu-latest` after both: red
+     unless the build and every test process passed (failed, cancelled or skipped all count), then the union of the
+     shards' coverage (`scripts/coverage-union.py`) against the floor.
+  A manual Full run on the free pool (`plans=full`) still runs in that one job on `macos-26`, as below; the Mac's and
+  Avrea's path is unchanged.
+- **Concurrency and time.** In the one-job path (manual Full): unit in 2 shards, then UI smoke with 1 worker; the job
+  may take 180 minutes, the Unit + UI smoke step 120 and the Full plan 150 (the Mac: 75, 40 and 45). Split: the build
+  job 75, each test job 60 (its tests 50), the gate waits for them. Each test keeps its own `.timeLimit`. Each unit
+  shard runs its tests **one at a time** (`CI_UNIT_SERIAL=1`, `-parallel-testing-enabled NO`), with a 180 s allowance per test
   (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once,
   hosted tests got no layout sample in 40 s, six were stopped at 60 s and timing tests (`ReadModelCompletionWaitTests`)
   lost their races; one serial shard took 58:39 of a 118-minute job (run 47469617858).
