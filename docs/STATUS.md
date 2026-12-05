@@ -1,4 +1,10 @@
-# Status — 2026-12-04
+# Status — 2026-12-05
+
+## 2026-12-05 · Analytics ask over the tabs, PR #199
+
+- Done. The buttons and swipe belong to the session that opened the question. An answer stays on this iPhone for
+  that account until deletion. The question waits for tab sheets to close, and a late gate preserves a swipe decline.
+- Open. Build and unit tests, including the hosted Today presentation test, need a run in Xcode.
 
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 

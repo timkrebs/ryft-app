@@ -836,6 +836,7 @@ final class AuthService {
             return false
         }
         let reason = SignOutReason.accountDeleted(background: !result.authUserDeleted)
+        if let account { defaults.removeObject(forKey: Analytics.answerKey(account)) }
         if session == nil {
             // The session ended while the platform deleted (a concurrent final 401), and nothing else happened since:
             // the deletion's notice and wipe. If another account came and went meanwhile, the notice isn't its, and a
@@ -1069,7 +1070,9 @@ final class AuthService {
         if let account = wipe.account, wipe.reason?.isDeletion == true {
             defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
             defaults.removeObject(forKey: RecoveryCheckinStore.erasuresKey(account))
+            defaults.removeObject(forKey: Analytics.answerKey(account))
         }
+        Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)
         return wiped
@@ -1167,9 +1170,6 @@ final class AuthService {
             Settings.shared.clearPerUserState()
             // The App Attest key is the account's: its Keychain item now, then its token and any renewal (ADR 0023).
             AppAttestor.live.wipe()
-            // The usage analytics answer is the person's: whoever signs in next is asked, with a new id. Here too, not
-            // only in `AppState.wiped`, because a wipe resumed at launch runs before that hook is bound.
-            Analytics.forgetAnswer(defaults: .standard)
             liveNotificationStep(wipe)
             #if canImport(AlarmKit)
             if #available(iOS 26.0, *) { AlarmKitWake.cancelAll() }

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -12,20 +13,31 @@ private struct AskRig {
     let status = APIStatus()
     let flags: StaticFlags
     let model: OnboardingCoordinator
+    let sink = FakeAnalyticsSink()
+    let store = TrainStore(inMemory: true)
+    let state: AppState
+    private let client: MockAuthClient
 
     init(api: MockPlatformAPI = MockPlatformAPI(), flag: Bool = true, demo: Bool = false,
-         defaults: UserDefaults? = nil, auth: AuthService? = nil) {
+         defaults: UserDefaults? = nil, auth: AuthService? = nil, account: UUID = UUID()) {
         let defaults = defaults ?? AnalyticsRig.freshDefaults()
         let clock = TestClock()
         api.now = { clock.now() }
         flags = StaticFlags([.analyticsEnabled: flag], analytics: AnalyticsFixture.config)
-        env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
-                             auth: auth ?? AnalyticsRig.signedInAuth(), persistence: TrainStore(inMemory: true),
+        let settings = Settings(defaults: defaults)
+        client = MockAuthClient(session: .preview(id: account))
+        let auth = auth ?? AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
+                                       deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                                       postAppleAuthorization: { _ in })
+        env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api,
+                             auth: auth, persistence: store,
                              clock: clock, notifier: MockNotifier(), flags: flags, connectivity: .preview(online: true),
-                             defaults: defaults, demoOverride: demo, analyticsSink: FakeAnalyticsSink())
+                             defaults: defaults, demoOverride: demo, analyticsSink: sink)
         env.reads.random = { $0.lowerBound }
         env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)
-        model = OnboardingCoordinator(state: AppState(env: env), apiStatus: status) {}
+        state = AppState(env: env)
+        model = OnboardingCoordinator(state: state, apiStatus: status) {}
+        state.bindAccountHooks(auth, apiStatus: status)
     }
 
     var analytics: Analytics { env.analytics }
@@ -39,6 +51,21 @@ private struct AskRig {
         let next = AskRig(defaults: env.defaults, auth: env.auth)
         await next.model.check()
         return next
+    }
+
+    func signIn(_ account: UUID) async {
+        client.signInSession = .preview(id: account)
+        #expect(await env.auth.logIn(email: "alex@example.com", password: "0123456789"))
+        await model.check()
+    }
+
+    func presentAsk() throws -> (AfterFirstRunPresenter, AfterFirstRunPresenter.Sheet) {
+        try #require(model.showsAnalyticsAsk)
+        let presenter = AfterFirstRunPresenter()
+        presenter.update(.init(kind: .analyticsAsk, account: AccountBinding(env)))
+        let shown = try #require(presenter.current)
+        presenter.didAppear(shown.id)
+        return (presenter, shown)
     }
 }
 
@@ -54,14 +81,15 @@ struct AnalyticsAskTests {
         #expect(rig.model.showsAnalyticsAsk)
     }
 
-    @Test func sharingClosesTheAskAndDismissalKeepsTheYes() async {
+    @Test func sharingClosesTheAskAndDismissalKeepsTheYes() async throws {
         let rig = AskRig()
         await rig.reachTabs()
-        #expect(rig.model.showsAnalyticsAsk)
+        let (presenter, shown) = try rig.presentAsk()
+        let binding = presenter.binding(onboarding: rig.model, env: rig.env)
 
-        rig.analytics.setOptIn(true)
+        presenter.analyticsStep(for: shown, onboarding: rig.model).answerAction(true)()
         #expect(!rig.model.showsAnalyticsAsk)
-        rig.model.dismissAnalyticsAsk()
+        binding.wrappedValue = nil
         #expect(rig.analytics.optIn == .optedIn)
 
         let next = await rig.relaunch()
@@ -82,17 +110,139 @@ struct AnalyticsAskTests {
         #expect(next.analytics.optIn == .optedOut && !next.model.showsAnalyticsAsk)
     }
 
-    @Test func swipingDeclinesTheAskAcrossRelaunch() async {
+    @Test func aSwipeStillDeclinesWhenAGateIsQueued() async throws {
         let rig = AskRig()
         await rig.reachTabs()
-        #expect(rig.model.showsAnalyticsAsk)
+        let (presenter, shown) = try rig.presentAsk()
+        let swipe = presenter.binding(onboarding: rig.model, env: rig.env)
 
-        rig.model.dismissAnalyticsAsk()
+        rig.status.observe([.consentRequired], enforced: true)
+        let gate = try #require(rig.model.sheetStep)
+        let nextGate = AfterFirstRunPresenter.Request(kind: .gate(gate), account: AccountBinding(rig.env))
+        presenter.update(nextGate)
+        #expect(swipe.wrappedValue == nil && rig.analytics.optIn == nil)
+
+        swipe.wrappedValue = nil
         #expect(rig.analytics.optIn == .optedOut && !rig.model.showsAnalyticsAsk)
+        presenter.didDismiss(shown.id, next: nextGate)
+        #expect(presenter.current?.request == nextGate)
+        presenter.binding(onboarding: rig.model, env: rig.env).wrappedValue = nil
+        #expect(rig.model.sheetStep == nil && !rig.model.showsAnalyticsAsk)
 
         let next = await rig.relaunch()
         #expect(!next.model.isFirstRun)
         #expect(next.analytics.optIn == .optedOut && !next.model.showsAnalyticsAsk)
+    }
+
+    @Test func staleButtonsKeepTheNextAccountAndProfileAnswerIntact() async throws {
+        let account = UUID()
+        let rig = AskRig(account: account)
+        await rig.reachTabs()
+        let (presenter, shown) = try rig.presentAsk()
+        let step = presenter.analyticsStep(for: shown, onboarding: rig.model)
+        let share = step.answerAction(true)
+        let decline = step.answerAction(false)
+
+        await rig.signIn(UUID())
+        await rig.reachTabs()
+        share()
+        decline()
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.analytics.optIn == nil && rig.model.showsAnalyticsAsk)
+        #expect(rig.sink.starts.isEmpty && rig.sink.captures.isEmpty)
+
+        let (nextPresenter, nextShown) = try rig.presentAsk()
+        let nextShare = nextPresenter.analyticsStep(for: nextShown, onboarding: rig.model).answerAction(true)
+        rig.analytics.setOptIn(false) // Profile's switch answers before the closing sheet's action arrives.
+        nextShare()
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.analytics.optIn == .optedOut)
+        #expect(rig.sink.starts.isEmpty && rig.sink.captures.isEmpty)
+
+        await rig.signIn(account)
+        share()
+        #expect(rig.analytics.optIn == nil && rig.model.showsAnalyticsAsk)
+        #expect(rig.sink.starts.isEmpty)
+    }
+
+    @Test func answersBelongToTheirAccountsAcrossSignOutExpiryAndDeletion() async {
+        let a = UUID(), b = UUID()
+        let defaults = AnalyticsRig.freshDefaults()
+        defaults.set("in", forKey: Analytics.optInKey)
+        let rig = AskRig(defaults: defaults, account: a)
+        await rig.reachTabs()
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.model.showsAnalyticsAsk && rig.sink.starts.isEmpty)
+        #expect(defaults.object(forKey: Analytics.optInKey) == nil)
+        rig.analytics.setOptIn(false)
+        await rig.env.auth.signOut()
+
+        await rig.signIn(b)
+        await rig.reachTabs()
+        #expect(rig.model.showsAnalyticsAsk && rig.analytics.optIn == nil)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.isEmpty)
+        rig.analytics.setOptIn(true)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.count == 1)
+
+        await rig.env.auth.signOut(reason: .sessionExpired)
+        #expect(rig.sink.queued.isEmpty && rig.analytics.running == nil && rig.analytics.optIn == nil)
+        #expect(rig.sink.forgets > 0 && defaults.object(forKey: Analytics.optInKey) == nil)
+        await rig.signIn(a)
+        #expect(!rig.model.isFirstRun && !rig.model.showsAnalyticsAsk && rig.analytics.optIn == .optedOut)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.count == 1)
+
+        await rig.signIn(b)
+        #expect(!rig.model.showsAnalyticsAsk && rig.analytics.optIn == .optedIn)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.count == 2 && rig.sink.starts.map(\.newID) == [true, true])
+        #expect(await rig.env.auth.deleteAccount())
+
+        await rig.signIn(b)
+        #expect(rig.model.showsAnalyticsAsk && rig.analytics.optIn == nil)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.count == 2)
+    }
+
+    @Test func theAskWaitsForTodaysSyncDetailsToClose() async throws {
+        let rig = AskRig(flag: false)
+        let sync = SyncService(env: rig.env)
+        let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: rig.state, sync: sync), clock: rig.env.clock)
+        let screens = ScreenModels(state: rig.state, sync: sync, coordinator: coordinator,
+                                   store: rig.store, library: TrainPreview.library, apiStatus: rig.status)
+        let onboarding = screens.onboarding
+        onboarding.reachedTabs()
+        await onboarding.check()
+        let presenter = AfterFirstRunPresenter()
+        let today = TodayView()
+            .afterFirstRunSheet(presenter, onboarding: onboarding, env: rig.env,
+                                gate: { onboarding.sheetStep }, allowsAsk: { true })
+            .environment(screens)
+            .environment(rig.env.settings)
+            .environment(\.appEnvironment, rig.env)
+            .environment(\.tabPresentations, rig.env.tabPresentations)
+
+        try await HostedWindow.run(width: 390, height: 844, today) { w in
+            screens.today.showsSyncDetails = true
+            try await w.wait("Sync details") {
+                w.presentedNodes()?.contains { $0.identifier == "syncDetails.state" } == true
+            }
+            rig.flags.overrides[.analyticsEnabled] = true
+            #expect(onboarding.showsAnalyticsAsk)
+            try await w.settle()
+            #expect(presenter.current == nil)
+
+            screens.today.showsSyncDetails = false
+            try await w.wait("the analytics question") {
+                w.presentedNodes()?.contains { $0.identifier == "analytics.decline" } == true
+            }
+            let decline = try #require(w.presentedNodes()?.first { $0.identifier == "analytics.decline" })
+            decline.activate()
+            try await w.wait("the question closes") { w.presentedNodes() == nil && presenter.current == nil }
+            #expect(rig.analytics.optIn == .optedOut && !onboarding.showsAnalyticsAsk)
+        }
     }
 
     @Test(arguments: AnalyticsAskGate.allCases)

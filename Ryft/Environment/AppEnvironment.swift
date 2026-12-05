@@ -26,6 +26,7 @@ final class AppEnvironment {
     let flags: FeatureFlagProvider
     /// Small per-install preferences (dismissed insights, UI state). Tests get their own suite.
     let defaults: UserDefaults
+    let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
@@ -54,9 +55,9 @@ final class AppEnvironment {
     /// Opt-in usage analytics: the answer, the gate and the only door to the sink (analytics design.md).
     lazy var analytics = Analytics(sink: analyticsSink, flags: flags, defaults: defaults,
                                    isDemo: { [weak self] in self?.isDemo ?? false },
-                                   isSignedIn: { [weak self] in
-                                       guard let auth = self?.auth else { return false }
-                                       return auth.isSignedIn && !auth.isLeaving
+                                   accountID: { [weak self] in
+                                       guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                       return auth.session?.user.id.uuidString
                                    },
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
     /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none

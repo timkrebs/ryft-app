@@ -310,8 +310,7 @@ struct RyftApp: App {
                 .task(priority: .utility) {
                     await LaunchSignpost.afterFirstFrame()
                     await auth.finishOwedWipe(train: trainCoordinator, bedtime: screens.bedtime)
-                    // Usage analytics from the cached config (its sink starts only if the user opted in), after an
-                    // owed wipe has forgotten the last account's answer.
+                    // Reapply the signed-in account's answer after any owed wipe.
                     env.analytics.reevaluate()
                     // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
@@ -543,6 +542,7 @@ struct RootView: View {
             content
             #endif
         }
+        .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
         .environment(\.reportProblemDestination, reportProblem)
         // A sheet or cover never slides over the launch sequence: it skips it, or hands off at once (ADR 0017).
@@ -553,7 +553,7 @@ struct RootView: View {
 
     /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
     private var presentsSomething: Bool {
-        presentsOtherRoot || showsAnalyticsAsk
+        presentsOtherRoot || env.tabPresentations.isOccupied || (allowsAnalyticsAsk && onboarding.showsAnalyticsAsk)
     }
 
     /// Every root sheet or cover but the analytics question.
@@ -563,10 +563,9 @@ struct RootView: View {
             || state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil
     }
 
-    /// The analytics question over the tabs (`OnboardingCoordinator.showsAnalyticsAsk`): it waits, never stacks, while
-    /// any other sheet or cover is up, the root's and those the tabs present (body details, a workout's start or summary).
-    private var showsAnalyticsAsk: Bool {
-        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro && onboarding.showsAnalyticsAsk
+    /// Also wait for root requests that are still opening.
+    private var allowsAnalyticsAsk: Bool {
+        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro
             && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
     }
 
@@ -613,7 +612,11 @@ struct RootView: View {
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
                 case .signedIn where onboarding.showsAnalyticsStep:
-                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics))
+                    let account = AccountBinding(env)
+                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics), answer: { share in
+                        guard onboarding.showsAnalyticsStep else { return }
+                        onboarding.answerAnalytics(share, for: account)
+                    })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where needsHealthIntro:
                     HealthPermissionView(progress: onboarding.progress(for: .health),
@@ -693,37 +696,16 @@ struct RootView: View {
     }
 
     private var tabBar: some View {
-        let shown = tabsOnboardingSheet
-        let account = AccountBinding(env)
-        return RootTabs()
+        RootTabs()
             // The training import: one cover for My Plans, Profile → Data and "Open in" (ui.md §2). While the Profile
             // sheet is up (`app.structure_v2`) it presents them itself: a presenter under a sheet can't.
             .importPresentations(screens.importer, active: !state.showsProfile)
             // From now on this account's gates are sheets, not the full-screen flow.
             .onAppear { onboarding.reachedTabs() }
-            .afterFirstRunSheet(Binding(get: { tabsOnboardingSheet }, set: { newValue in
-                // Only a dismissal of the current sheet can answer it.
-                guard newValue == nil, shown == tabsOnboardingSheet, account.isCurrent(in: env) else { return }
-                switch shown {
-                case .gate: onboarding.sheetStep = nil
-                case .analyticsAsk: onboarding.dismissAnalyticsAsk()
-                case nil: break
-                }
-            }), onboarding: onboarding)
+            .afterFirstRunSheet(onboarding: onboarding, env: env,
+                                gate: { state.showsProfile ? nil : onboardingSheetStep },
+                                allowsAsk: { allowsAnalyticsAsk })
     }
-
-    /// One presenter over the tabs, with gates ahead of the analytics question.
-    private var tabsOnboardingSheet: AfterFirstRunSheet? {
-        if !state.showsProfile, let step = onboardingSheetStep { return .gate(step) }
-        return showsAnalyticsAsk ? .analyticsAsk : nil
-    }
-}
-
-private enum AfterFirstRunSheet: Hashable, Identifiable {
-    case gate(OnboardingCoordinator.Step)
-    case analyticsAsk
-
-    var id: Self { self }
 }
 
 extension View {
@@ -739,22 +721,11 @@ extension View {
 private extension View {
     /// Profile can present gates while its own sheet is up.
     func onboardingGateSheet(_ onboarding: OnboardingCoordinator) -> some View {
-        afterFirstRunSheet(Binding(get: { onboarding.sheetStep.map(AfterFirstRunSheet.gate) },
-                                   set: { if $0 == nil { onboarding.sheetStep = nil } }), onboarding: onboarding)
-    }
-
-    func afterFirstRunSheet(_ item: Binding<AfterFirstRunSheet?>, onboarding: OnboardingCoordinator) -> some View {
-        sheet(item: item) { shown in
-            Group {
-                switch shown {
-                case .gate(let step):
-                    OnboardingStepView(step: step, model: onboarding)
-                        .interactiveDismissDisabled(!onboarding.canDefer(step))
-                case .analyticsAsk:
-                    AnalyticsOptInStepView(progress: nil, isSheet: true)
-                }
-            }
-            .presentedRoot()
+        sheet(item: Binding(get: { onboarding.sheetStep },
+                            set: { if $0 == nil { onboarding.sheetStep = nil } })) { step in
+            OnboardingStepView(step: step, model: onboarding)
+                .interactiveDismissDisabled(!onboarding.canDefer(step))
+                .presentedRoot()
         }
     }
 }

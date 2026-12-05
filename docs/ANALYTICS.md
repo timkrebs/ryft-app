@@ -4,11 +4,12 @@ How RYFT counts how the app is used, what it never counts, and how a feature add
 `docs/work/2026-11-20-analytics/design.md` (phase 1: the seam, gate and opt-in). Phase 2, the SDK adapter, is #137 and
 ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md`.
 
-## The rules (the user's decisions of 2026-11-16 and 2026-11-27)
+## The rules
 
-1. **Opt-in, per install.** Nothing is sent, queued or kept before a yes, and nothing is on by default, in the beta
-   too (TDDDG §25(1), GDPR Art. 6(1)(a)). The answer lives in `defaults` (`analytics.optIn`), never next to an account
-   id. Sign-out forgets it. Opting out stops sending at once and deletes the queue.
+1. **Opt-in, per account on this install.** Only a yes from the signed-in account allows analytics to start. The
+   answer lives in local defaults under that account's ID. It survives sign-out and session expiry and is removed
+   on account deletion. Older install-wide answers are discarded because their owner is unknown. Opting out stops
+   sending at once and deletes the queue.
 2. **An anonymous per-install ID, nothing else.** It's random, it's deleted on opt-out and on sign-out, and it isn't
    derived from the account. No `identify`, `alias`, `group` or `register`, no hashed user id as `distinct_id`, and no
    server-side events.
@@ -26,7 +27,7 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `AnalyticsEvent` | Every event is a case with typed parameters: closed `AnalyticsToken` enums, bucket enums with total initialisers, and `Bool`. No case takes a `String`, `Int`, `Double` or `Date`, so feature code can't pass free text. | `AnalyticsEventTests.payloadsAreTokensOnly` |
 | `AnalyticsCatalog` | The allow-list: every event name, its keys and each key's allowed values, in one table. It also lists the SDK's lifecycle events and `$` keys that the sink's `beforeSend` keeps. | `AnalyticsAllowListTests`: catalogue == `everyCase`, in both directions |
 | `Analytics.deliver` | Before the gate, `AnalyticsCatalog.check` refuses an unknown event, an unknown, missing or deny-listed key, a value not on its key's list, and any unsafe value (email-like, longer than 40, not `^[a-z0-9_+]{1,40}$`). A refusal never reaches the sink. In Debug it asserts; the message names the event and key, never the value. | `AnalyticsAllowListTests` (the deny-list) |
-| the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the user opted in, someone is signed in and demo mode is off. | `AnalyticsGateTests` |
+| the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the signed-in account opted in and demo mode is off. | `AnalyticsGateTests`, `AnalyticsAskTests` |
 | `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` asserts it produces exactly this, and `start` starts nothing if it doesn't (Release fails closed). | `AnalyticsSDKSettingsTests`, `PostHogConfigurationTests` |
 | `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. It runs `AnalyticsCatalog.check` again on our events' own keys (key, value and event together), keeps `sdkPropertyKeys` besides them, keeps only `sdkPropertyKeys` on `sdkEventNames`, and drops the whole event on any `isDeniedKey` key. | `PostHogConfigurationTests` |
 | `PostHogFence` (#137) | The SDK's network gets only `POST https://eu.i.posthog.com/batch`, and only while started. | #137's `PostHogSinkTests` |

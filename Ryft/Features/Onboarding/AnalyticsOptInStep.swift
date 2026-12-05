@@ -6,12 +6,12 @@ import SwiftUI
 /// sheet over the tabs (`isSheet`, `OnboardingCoordinator.showsAnalyticsAsk`; owner decision 2026-12-02). Never part of the
 /// health-data consent. The first run's frame (the lock-up, the title, the lead), one card of four titled `OnboardingPoint`s, the
 /// footnote, and two equal outline pills: no primary, nothing pre-selected, no symbol, nothing teal. Pinned below the accessibility
-/// sizes, so both answers are always on screen; from AX1 they end the page. Both buttons answer, and "Not now" is an answer
-/// (`Analytics.setOptIn(false)`), so the question never comes back; the sheet's swipe counts as "Not now" too. Any answer holds
-/// until sign-out; Profile → Privacy changes it.
+/// sizes, so both answers are always on screen; from AX1 they end the page. A swipe counts as "Not now".
+/// Profile → Privacy can change the account's answer.
 struct AnalyticsOptInStepView: View {
     var progress: FirstRunProgress?
     var isSheet = false
+    var answer: (Bool) -> Void = { _ in }
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var legal: LegalPage?
@@ -23,17 +23,16 @@ struct AnalyticsOptInStepView: View {
 
     var body: some View {
         let inline = typeSize.isAccessibilitySize
-        let analytics = env.analytics
         // One page whatever the size, the answers placed by a conditional: a text-size change across AX1 moves them and
         // keeps the page (and its scroll position). Two branches would be two views, and the page would start again.
-        page(answersInline: inline, analytics: analytics)
+        page(answersInline: inline)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !inline { PinnedActionBar { answers(analytics) } }
+                if !inline { PinnedActionBar { answers } }
             }
             .safariSheet($legal)
     }
 
-    private func page(answersInline: Bool, analytics: Analytics) -> some View {
+    private func page(answersInline: Bool) -> some View {
         OnboardingScreen(title: Text("Share usage analytics?"),
                          lead: Text("This is separate from your health-data consent. It stays off unless you say yes."),
                          showsLockup: !isSheet, dismissible: isSheet, progress: progress) {
@@ -58,20 +57,24 @@ struct AnalyticsOptInStepView: View {
                 .ryftLink()
                 .accessibilityIdentifier("analytics.policy")
             if answersInline {
-                answers(analytics)
+                answers
                     .padding(.top, OnboardingSpec.primaryGap)
             }
         }
     }
 
     /// Share, then Not now: the same outline pill, the same size, `PinnedBarSpec.spacing` apart. A consent is not a funnel.
-    private func answers(_ analytics: Analytics) -> some View {
+    private var answers: some View {
         VStack(spacing: PinnedBarSpec.spacing) {
-            PillButton(Text("Share usage analytics"), style: .secondary) { analytics.setOptIn(true) }
+            PillButton(Text("Share usage analytics"), style: .secondary, action: answerAction(true))
                 .accessibilityIdentifier("analytics.share")
-            PillButton(Text("Not now"), style: .secondary) { analytics.setOptIn(false) }
+            PillButton(Text("Not now"), style: .secondary, action: answerAction(false))
                 .accessibilityIdentifier("analytics.decline")
         }
+    }
+
+    func answerAction(_ share: Bool) -> () -> Void {
+        { answer(share) }
     }
 }
 
@@ -91,15 +94,13 @@ struct AnalyticsStepPreview: View {
 
 /// The sheet on its own preview graph (`-RyftScreen analytics-ask`).
 struct AnalyticsAskPreview: View {
-    @State private var env = AppEnvironment.preview(
-        defaults: UserDefaults(suiteName: "ryft.preview.analytics-ask.\(UUID().uuidString)"))
+    @State private var env = AppEnvironment.preview()
     @State private var showsAsk = true
 
     var body: some View {
         Theme.background.ignoresSafeArea()
-            .sheet(isPresented: Binding(get: { showsAsk && env.analytics.optIn == nil },
-                                        set: { showsAsk = $0 })) {
-                AnalyticsOptInStepView(progress: nil, isSheet: true)
+            .sheet(isPresented: $showsAsk) {
+                AnalyticsOptInStepView(isSheet: true, answer: { _ in showsAsk = false })
                     .environment(\.appEnvironment, env)
                     .presentedRoot()
             }

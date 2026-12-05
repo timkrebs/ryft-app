@@ -16,7 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
-- If you've finished setup and haven't answered the usage analytics question, RYFT asks once over the tabs when usage analytics is available.
+- If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.

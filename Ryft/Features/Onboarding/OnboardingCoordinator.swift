@@ -445,10 +445,10 @@ final class OnboardingCoordinator {
             && accountHint == nil && sheetStep == nil && isDue(.analytics)
     }
 
-    /// A swipe counts as "Not now" while the question is unanswered.
-    func dismissAnalyticsAsk() {
-        guard env.analytics.optIn == nil else { return }
-        env.analytics.setOptIn(false)
+    func answerAnalytics(_ share: Bool, for account: AccountBinding) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving,
+              env.analytics.optIn == nil else { return }
+        env.analytics.setOptIn(share)
     }
 
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a
