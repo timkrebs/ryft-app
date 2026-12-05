@@ -9775,6 +9775,24 @@
         }
       }
     },
+    "coach.row.consent.hint" : {
+      "comment" : "VoiceOver hint on the Nutrition tab's coach row without a fuel plan while consent is missing: it opens the consent screen.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens your consent"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet deine Zustimmung"
+          }
+        }
+      }
+    },
     "coach.row.fitness.a11y" : {
       "comment" : "VoiceOver, coach Fitness row: the suggested strain range.",
       "extractionState" : "extracted_with_value",
@@ -9789,6 +9807,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Belastungsbereich %1$@ bis %2$@ von 21"
+          }
+        }
+      }
+    },
+    "coach.row.fitness.noun" : {
+      "comment" : "Coach Fitness row: the caption naming the value above it (today's suggested strain range).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain range"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsbereich"
           }
         }
       }
@@ -9829,6 +9865,24 @@
         }
       }
     },
+    "coach.row.nutrition.noun" : {
+      "comment" : "Coach Nutrition row: the caption naming the value above it (today's energy target).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fuel plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energieplan"
+          }
+        }
+      }
+    },
     "coach.row.sleep.a11y" : {
       "comment" : "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.",
       "extractionState" : "extracted_with_value",
@@ -9843,6 +9897,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlaffenster %1$@ bis %2$@. Bedarf %3$@, Aufwachen um %4$@."
+          }
+        }
+      }
+    },
+    "coach.row.sleep.noun" : {
+      "comment" : "Coach Sleep row: the caption naming the value above it (tonight's bedtime window).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sleep window"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaffenster"
           }
         }
       }
