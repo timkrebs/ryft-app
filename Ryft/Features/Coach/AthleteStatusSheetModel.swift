@@ -86,8 +86,19 @@ final class AthleteStatusSheetModel: Identifiable {
     var hasChanges: Bool { stored.map { $0 != draft } ?? touched }
 
     var canSave: Bool {
-        !saving && !isOffline && hasChanges && store.canSetStatus && store.owns(owner) && !store.writing
+        !saving && !isOffline && hasChanges && store.canSetStatus && store.owns(owner) && !store.writing && !consentHolds
     }
+
+    /// The consent notice is up for a status other than "No status", and the account's consent hasn't changed since the
+    /// refusal: a save would be refused again (review A17). "No status" is never refused for consent, so it stays saveable;
+    /// a new grant (the consent screen's agreement) lets Save go again.
+    var consentHolds: Bool {
+        guard case .consent = notice, selection != .normal, let refusedUnder else { return false }
+        return refusedUnder == store.currentGrant
+    }
+
+    /// The account's consent when RYFT refused the status for consent (`.some(nil)`: none, as in Demo).
+    @ObservationIgnored private var refusedUnder: Consent??
 
     /// The days the end may be: today … today + 180, each at noon in the account's zone.
     var lastDayRange: ClosedRange<Date> {
@@ -168,6 +179,7 @@ final class AthleteStatusSheetModel: Identifiable {
         case .notAvailable, .dropped:
             return true
         case .consentRequired(let canHelp):
+            refusedUnder = .some(store.currentGrant)
             notice = .consent(canHelp: canHelp)
         case .invalidDate(let details):
             notice = .invalidDate(details: details)
@@ -256,6 +268,7 @@ extension AthleteStatusSheetModel {
             setEndsOnDate(true)
             setLastDay(day)
         }
+        if case .consent = notice { refusedUnder = .some(store.currentGrant) }
         self.notice = notice
         self.saving = saving
         return self
