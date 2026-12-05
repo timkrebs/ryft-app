@@ -371,7 +371,7 @@ struct PlusIntroductionContent: View {
                     .foregroundStyle(Theme.textSecondary)
             }
             .fixedSize(horizontal: false, vertical: true)
-            PlusPlanCard(plus: plus, productName: productName(plus.product))
+            PlusPlanCard(summary: PlusPlanSummary(plus: plus, productName: productName(plus.product)))
             if !features.included.isEmpty {
                 VStack(alignment: .leading, spacing: PlusIntroductionSpec.headingGap) {
                     Text("Included now", comment: "Heading over the features RYFT Plus includes today, in the active view.")
@@ -451,37 +451,59 @@ struct PlusFeatureCard: View {
     }
 }
 
-/// The plan summary (A11; Profile's Plus page shares it in step 3): the subscription's name, when it renews or ends, and a
-/// test purchase marked as one.
+/// The plan summary (A11, and Profile's Plus page, B2): the subscription's name, when it renews or ends, and a test purchase
+/// marked as one; under it the page's footers, one sentence each.
 struct PlusPlanCard: View {
-    let plus: Plus
-    /// StoreKit's name for `plus.product` (`PlusStore.displayName(forProduct:)`), nil when not loaded.
-    var productName: String?
+    let summary: PlusPlanSummary
+    /// Already localized (`PlusCopy.footer`).
+    var footers: [String] = []
 
-    /// The product's name; "RYFT Plus" for a grant or a product not loaded (never a raw product ID).
+    @Environment(\.locale) private var locale
+
     private var name: Text {
-        if plus.source != .grant, let productName {
-            return Text(verbatim: productName)
+        switch summary.name {
+        case .product(let name):
+            return Text(verbatim: name)
+        case .ryftPlus:
+            return Text("RYFT Plus",
+                        comment: "Name of the subscription; not translated. The sheet's title, Profile's row and page title, and the name shown for a grant.")
+        case .notActive:
+            return Text("Not active", comment: "Profile → RYFT Plus: the subscription row's value when the user has no Plus.")
         }
-        return Text("RYFT Plus",
-                    comment: "Name of the subscription; not translated. The sheet's title, Profile's row and page title, and the name shown for a grant.")
     }
 
     var body: some View {
-        GroupedCard {
-            GroupedRow.value(Text("Subscription",
-                                  comment: "Heading over the subscription choices in the Plus introduction. Also the row title on Profile's Plus page. Not \"plan\": that means a training plan in this app."),
-                             value: name)
-            if let expiresAt = plus.expiresAt {
-                GroupedRow.value(plus.willRenew
-                                 ? Text("Renews on", comment: "RYFT Plus plan summary: row title. The value is the date.")
-                                 : Text("Ends on", comment: "RYFT Plus plan summary: row title when the subscription will not renew. The value is the date."),
-                                 value: Text(expiresAt, format: .dateTime.day().month(.abbreviated).year()))
+        if footers.isEmpty {
+            GroupedCard { rows }
+        } else {
+            GroupedCard(nil) { rows } footer: {
+                FooterStack {
+                    ForEach(footers, id: \.self) { GroupFooter(Text(verbatim: $0)) }
+                }
             }
-            if plus.environment == .sandbox {
-                GroupedRow.value(Text("Purchase", comment: "RYFT Plus plan summary: row title; its value is \"Test purchase\"."),
-                                 value: Text("Test purchase", comment: "Value for a RYFT Plus purchase made with an Apple test account."))
-            }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        GroupedRow.value(Text("Subscription",
+                              comment: "Heading over the subscription choices in the Plus introduction. Also the row title on Profile's Plus page. Not \"plan\": that means a training plan in this app."),
+                         value: name, identifier: "plus.plan.subscription")
+        switch summary.term {
+        case .renews(let date):
+            GroupedRow.value(Text("Renews on", comment: "RYFT Plus plan summary: row title. The value is the date."),
+                             value: Text(verbatim: PlusCopy(locale: locale).shownDate(date)), identifier: "plus.plan.term")
+                .spokenValue(Text(verbatim: Fmt.spokenDate(date, locale: locale)))
+        case .ends(let date):
+            GroupedRow.value(Text("Ends on", comment: "RYFT Plus plan summary: row title when the subscription will not renew. The value is the date."),
+                             value: Text(verbatim: PlusCopy(locale: locale).shownDate(date)), identifier: "plus.plan.term")
+                .spokenValue(Text(verbatim: Fmt.spokenDate(date, locale: locale)))
+        case nil:
+            EmptyView()
+        }
+        if summary.isTestPurchase {
+            GroupedRow.value(Text("Purchase", comment: "RYFT Plus plan summary: row title; its value is \"Test purchase\"."),
+                             value: Text("Test purchase", comment: "Value for a RYFT Plus purchase made with an Apple test account."),
+                             identifier: "plus.plan.purchase")
         }
     }
 }

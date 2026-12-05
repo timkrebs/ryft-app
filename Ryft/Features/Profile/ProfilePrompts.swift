@@ -15,6 +15,8 @@ final class ProfilePrompts {
     /// Demo data switched off while workouts logged in the demo exist: what the confirmation counts (ADR 0019).
     var confirmDemoExit: DemoWorkouts?
     var editing: BodySetting?
+    /// Apple's subscription settings (RYFT Plus): from the Plus page, the Account footer or the delete alert.
+    var showsManageSubscriptions = false
 
     func confirmLogOut(_ model: ProfileViewModel) {
         unsentAtLogOut = model.unconfirmedActivities

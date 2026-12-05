@@ -8126,6 +8126,17 @@
         }
       }
     },
+    "Deleting your account doesn't cancel an App Store subscription." : {
+      "comment" : "Footer under the Account card, next to Delete account. A link \"Manage subscription\" follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Konto löschst, wird ein Abonnement im App Store nicht gekündigt."
+          }
+        }
+      }
+    },
     "Deletions kept" : {
       "localizations" : {
         "de" : {
@@ -8899,6 +8910,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endet am"
+          }
+        }
+      }
+    },
+    "Ends on %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row when the subscription will not renew. 1: a date, e.g. 19 Dec 2027.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet am %@"
           }
         }
       }
@@ -12294,6 +12316,17 @@
         }
       }
     },
+    "Manage subscription" : {
+      "comment" : "Row on Profile → RYFT Plus, link on Account, and alert button. Opens Apple's subscription settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement verwalten"
+          }
+        }
+      }
+    },
     "Mandsager et al., JAMA Network Open, 2018" : {
       "localizations" : {
         "en" : {
@@ -13718,6 +13751,17 @@
         }
       }
     },
+    "Opens Apple's subscription settings" : {
+      "comment" : "VoiceOver hint of \"Manage subscription\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Abo-Einstellungen von Apple"
+          }
+        }
+      }
+    },
     "Opens history" : {
       "comment" : "VoiceOver hint on the last-time card of an exercise's page.",
       "localizations" : {
@@ -14106,6 +14150,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plus konnte noch nicht aktiviert werden. Dein Kauf ist bei Apple sicher, und RYFT versucht es beim nächsten Öffnen erneut."
+          }
+        }
+      }
+    },
+    "Plus is included with your account." : {
+      "comment" : "Footer on Profile → RYFT Plus when Plus was granted to the account rather than bought.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus ist in deinem Konto enthalten."
+          }
+        }
+      }
+    },
+    "Plus stays on until then and won't renew unless you subscribe again." : {
+      "comment" : "Footer on Profile → RYFT Plus when the subscription ends and won't renew.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus bleibt bis dahin aktiv und verlängert sich nicht, außer du abonnierst erneut."
           }
         }
       }
@@ -14768,6 +14834,17 @@
         }
       }
     },
+    "Renews on %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row. 1: a date, e.g. 19 Dec 2027.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlängert sich am %@"
+          }
+        }
+      }
+    },
     "Replace %@" : {
       "comment" : "Title of the sheet that replaces an exercise mid-workout. 1: exercise name.",
       "localizations" : {
@@ -15214,6 +15291,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT ist gerade nicht erreichbar. Dein Kauf ist bei Apple sicher, und Plus wird aktiviert, sobald RYFT ihn bestätigen kann. Versuche es später erneut."
+          }
+        }
+      }
+    },
+    "RYFT can't confirm your Plus right now. Your last check showed it active until %@. Plus stays off until RYFT can confirm it." : {
+      "comment" : "Notice on Profile → RYFT Plus when RYFT could not confirm Plus. 1: a date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT kann dein Plus gerade nicht bestätigen. Bei der letzten Prüfung war es bis %@ aktiv. Plus bleibt aus, bis RYFT es bestätigen kann."
           }
         }
       }
@@ -16917,6 +17005,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Testkauf"
+          }
+        }
+      }
+    },
+    "Test purchases aren't charged." : {
+      "comment" : "Footer on Profile → RYFT Plus under a test purchase (an Apple test account).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testkäufe werden nicht abgerechnet."
           }
         }
       }
@@ -18781,6 +18880,28 @@
         }
       }
     },
+    "Not active" : {
+      "comment" : "Profile → RYFT Plus: the subscription row's value when the user has no Plus.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv"
+          }
+        }
+      }
+    },
+    "Not active yet" : {
+      "comment" : "Detail line on Profile's RYFT Plus row after a purchase that has not been activated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht aktiv"
+          }
+        }
+      }
+    },
     "Not allowed in iOS Settings." : {
       "localizations" : {
         "de" : {
@@ -18841,6 +18962,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch nicht bestätigt: %@"
+          }
+        }
+      }
+    },
+    "Not confirmed · as of %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row when RYFT could not confirm Plus. 1: the date it was last known to be active.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt · Stand %@"
           }
         }
       }
@@ -20772,6 +20904,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sportarten suchen"
+          }
+        }
+      }
+    },
+    "See what Plus adds" : {
+      "comment" : "Row on Profile → RYFT Plus for a user without Plus: opens the introduction to RYFT Plus.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen, was Plus bringt"
           }
         }
       }
@@ -31635,6 +31778,28 @@
         }
       }
     },
+    "Payment needs attention" : {
+      "comment" : "Detail line on Profile's RYFT Plus row while Apple retries a payment (billing grace period).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlung braucht Aufmerksamkeit"
+          }
+        }
+      }
+    },
+    "Payment needs attention. Plus stays on while Apple tries again." : {
+      "comment" : "Notice on Profile → RYFT Plus during the billing grace period.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlung braucht Aufmerksamkeit. Plus bleibt aktiv, während Apple es erneut versucht."
+          }
+        }
+      }
+    },
     "peak %lld" : {
       "comment" : "A label that displays the peak BPM.",
       "isCommentAutoGenerated" : true,
@@ -34667,6 +34832,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine RYFT-Daten wurden gelöscht. Die Anmeldung wird im Hintergrund entfernt."
+          }
+        }
+      }
+    },
+    "Your RYFT Plus subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in the App Store first." : {
+      "comment" : "Second paragraph of the \"Delete your RYFT account?\" alert, shown only when the user has an App Store subscription that renews.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein RYFT-Plus-Abonnement wird von Apple abgerechnet und läuft nach dem Löschen des Kontos weiter. Kündige es vorher im App Store."
           }
         }
       }
