@@ -195,7 +195,9 @@ final class NotificationSettingsViewModel {
 
     func isOn(_ category: NotificationCategory) -> Bool { prefs.isOn(category) }
 
+    /// Only a category the last `GET /v1/me` listed is sent: one the server didn't list would be refused (`422`).
     func set(_ category: NotificationCategory, on: Bool) async {
+        guard prefs.categories[category.rawValue] != nil else { return }
         var categories = prefs.categories
         categories[category.rawValue] = on
         await save(NotificationPatch(categories: [category.rawValue: on]),
@@ -332,8 +334,11 @@ final class NotificationSettingsViewModel {
             guard mine == saves else { return }
             prefs = confirmed
             failure = failed
+            // A `422` for a category: the account may no longer be served it (`COACH_GUARDRAIL` after the flag went off while
+            // the cached `GET /v1/me` still lists it). Read the user again, so the row drops out (RFT-171 review C3).
+            let refusedCategory = (error as? APIError)?.status == 422 && !(patch.categories ?? [:]).isEmpty
             // Offline the question would wait for the network: the mark is enough.
-            guard failed.kind.rereads, state.isDemo || state.env.connectivity.isOnline else { return }
+            guard failed.kind.rereads || refusedCategory, state.isDemo || state.env.connectivity.isOnline else { return }
             // The page shows what RYFT holds, asked again outside this turn, so the switches don't wait for the question (and
             // the next save doesn't either). That's the read-back an earlier unsure save needed too: unsure until its answer
             // is in.
@@ -378,8 +383,8 @@ final class NotificationSettingsViewModel {
         unsure = false
         confirmed = held
         prefs = held
-        // It did save: nothing to say.
-        if patch.isHeld(by: held) { failure = nil }
+        // It did save, or RYFT no longer lists what it changed (its row is gone): nothing to say.
+        if patch.isHeld(by: held) || patch.isUnlisted(in: held) { failure = nil }
     }
 
     // MARK: the account
@@ -440,6 +445,12 @@ private extension NotificationPatch {
         let categoriesHeld = (categories ?? [:]).allSatisfy { (prefs.categories[$0.key] ?? true) == $0.value }
         guard let quietHours else { return categoriesHeld }
         return categoriesHeld && quietHours == prefs.quietHours
+    }
+
+    /// A change to categories only, none of which `prefs` lists any more: no row is left to say it failed.
+    func isUnlisted(in prefs: NotificationPrefs) -> Bool {
+        guard quietHours == nil, let categories, !categories.isEmpty else { return false }
+        return categories.keys.allSatisfy { prefs.categories[$0] == nil }
     }
 }
 

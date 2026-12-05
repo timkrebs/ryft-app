@@ -529,6 +529,50 @@ struct NotificationSettingsViewModelTests {
         #expect(model.failure != nil)
     }
 
+    /// The cached `GET /v1/me` still lists `COACH_GUARDRAIL`, but `today.recommendation` went off since for the account,
+    /// so the `PATCH` naming it is refused with `422`: the user is read again and the row drops out, with nothing left
+    /// saying it couldn't save (RFT-171 review C3).
+    @Test func aCategoryRefusedAfterTheServerStoppedListingItDropsOut() async {
+        var flags = api.remoteConfig.flags
+        flags[FeatureFlag.todayRecommendation.rawValue] = false
+        api.remoteConfig = RemoteConfig(flags: flags, evaluatedAt: .now, ttlSec: 21_600,
+                                        privacyPolicyVersion: api.remoteConfig.privacyPolicyVersion,
+                                        privacyPolicyUrl: api.remoteConfig.privacyPolicyUrl)
+        var user = MockData.user
+        var categories = NotificationPrefs.allOn.categories
+        categories[NotificationCategory.coachGuardrail.rawValue] = true
+        user.notifications = NotificationPrefs(categories: categories, quietHours: nil)
+        state.user = user
+        let screen = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: state.env))
+        #expect(screen.prefs.shownCategories.contains(.coachGuardrail))
+        let reads = api.count("me")
+        await screen.set(.coachGuardrail, on: false)
+        #expect(api.count("patchNotifications") == 1)
+        await screen.asking?.value
+        #expect(api.count("me") == reads + 1)
+        #expect(!screen.prefs.shownCategories.contains(.coachGuardrail))
+        #expect(screen.failure == nil)
+    }
+
+    /// A refused change to a category the server still lists stays said after the read (RFT-171 review C3).
+    @Test func aRefusedCategoryTheServerStillListsKeepsItsFailure() async {
+        api.failNext = APIError.http(422, "")
+        await model.set(.pr, on: false)
+        await model.asking?.value
+        #expect(model.isOn(.pr))
+        #expect(model.prefs.shownCategories.contains(.pr))
+        #expect(model.failure != nil)
+    }
+
+    /// A category the last `GET /v1/me` didn't list is never sent (RFT-171 review C4).
+    @Test func aCategoryTheServerDoesNotListIsNeverSent() async {
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+        await model.set(.coachGuardrail, on: false)
+        #expect(api.count("patchNotifications") == 0)
+        #expect(model.prefs.categories[NotificationCategory.coachGuardrail.rawValue] == nil)
+        #expect(model.failure == nil)
+    }
+
     @Test func quietHoursStartAtTheDefaultAndCanMove() async {
         #expect(!model.quietHoursOn)
         await model.setQuietHours(on: true)
