@@ -300,6 +300,58 @@ struct NutritionDayLayoutTests {
         #expect(NutritionOverviewURLProtocol.requests.isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func aConfirmedNutritionWriteRefreshesTheBriefAfterAnOlderFlight() async throws {
+        let (clock, platform, diary, brief) = try makeCoachedDiary()
+        let scoresUpdatedAt = clock.now()
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(platform.count("coachBrief") == 1)
+
+        let holdOlderRead = RequestHold()
+        let holdFreshRead = RequestHold()
+        defer {
+            holdOlderRead.release()
+            holdFreshRead.release()
+        }
+        platform.beforeCoachBrief = { [platform] in
+            let call = platform.count("coachBrief")
+            if call == 2 {
+                await holdOlderRead.wait()
+                platform.coachBriefScenario = .guardrail
+            } else {
+                await holdFreshRead.wait()
+                platform.coachBriefScenario = .jonas
+            }
+        }
+        let older = Task { await brief.load(userInitiated: true, scoresUpdatedAt: scoresUpdatedAt) }
+        try #require(await eventually { holdOlderRead.waiting == 1 })
+        clock.advance(by: .seconds(1))
+        diary.move(-1)
+        await diary.reload()
+        holdOlderRead.release()
+        await older.value
+
+        try #require(await eventually { holdFreshRead.waiting == 1 })
+        #expect(brief.brief?.stance == .build, "the older flight did not replace the brief")
+        holdFreshRead.release()
+        #expect(await eventually { brief.brief?.stance == .ease })
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(platform.count("coachBrief") == 3)
+    }
+
+    @Test func nutritionPullToRefreshReadsTheBriefWithUnchangedScores() async throws {
+        let (clock, platform, diary, brief) = try makeCoachedDiary()
+        let scoresUpdatedAt = clock.now()
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(brief.brief?.stance == .build)
+        platform.coachBriefScenario = .jonas
+
+        await diary.refreshCoachBrief(scoresUpdatedAt: scoresUpdatedAt)
+
+        #expect(platform.count("coachBrief") == 2)
+        #expect(brief.brief?.stance == .ease)
+    }
+
     @Test func editorRouteKeepsThePresetAndComparesByID() {
         let route = NutritionMealEditorRoute(mealType: .breakfast)
         var copy = route
@@ -327,16 +379,32 @@ struct NutritionDayLayoutTests {
 
     private func makeOverview(hold: Bool = false, auth: AuthService? = nil) throws
         -> (TestClock, NutritionDiaryModel, NutritionOverviewModel) {
-        NutritionOverviewURLProtocol.reset(hold: hold)
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [NutritionOverviewURLProtocol.self]
-        let api = APIClient(session: URLSession(configuration: config), tokens: FakeTokens(),
-                            baseURL: URL(string: "https://nutrition-overview.test"))
+        let api = diaryAPI(hold: hold)
         let clock = TestClock(now: Self.today)
         let env = AppEnvironment.test(clock: clock, auth: auth, flags: [.nutritionEnabled: true])
         let account = try #require(env.auth.accountID)
         let model = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
         return (clock, model, NutritionOverviewModel(model: model, api: api))
+    }
+
+    private func makeCoachedDiary() throws -> (TestClock, MockPlatformAPI, NutritionDiaryModel, CoachBriefModel) {
+        let clock = TestClock(now: Self.today)
+        let platform = MockPlatformAPI()
+        let env = AppEnvironment.test(api: platform, clock: clock, flags: [.nutritionEnabled: true, .todayRecommendation: true])
+        let grant = Consent(policyVersion: "2026-12-01", grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        let brief = CoachBriefModel(env: env)
+        let account = try #require(env.auth.accountID)
+        let diary = NutritionDiaryModel(env: env, api: diaryAPI(), account: account, timezone: "UTC", coachBrief: brief)
+        return (clock, platform, diary, brief)
+    }
+
+    private func diaryAPI(hold: Bool = false) -> APIClient {
+        NutritionOverviewURLProtocol.reset(hold: hold)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [NutritionOverviewURLProtocol.self]
+        return APIClient(session: URLSession(configuration: config), tokens: FakeTokens(),
+                         baseURL: URL(string: "https://nutrition-overview.test"))
     }
 }
 

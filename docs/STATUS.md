@@ -26,6 +26,11 @@ kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel
 (`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
 **Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
 
+After the PR #195 review, confirmed Nutrition writes, Nutrition pull-to-refresh and reconnects revalidate the shared brief.
+Fitness and Sleep use the account day for row placement, and a dated Nutrition row omits today's deficit tag.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
+
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
 Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.

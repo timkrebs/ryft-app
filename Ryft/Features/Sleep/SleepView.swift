@@ -44,9 +44,10 @@ struct SleepView: View {
 
     private var model: SleepViewModel { screens.sleep }
 
-    /// The brief's Recovery slice in Day mode on the latest night only (D17: not in Week, Month or Bedtime).
+    /// The brief's Recovery slice in Day mode on the account's current day.
     private var coachRow: CoachRowSlot? {
-        screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2, showsToday: model.isToday)
+        screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
+                               displayedDay: DayFormat.string(from: model.date))
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
     }
 

@@ -72,8 +72,8 @@ extension CoachBriefPresentation {
 
     // MARK: Nutrition
 
-    /// The plan's kcal and macros, the noun, the deficit tag (halved, paused), the Why sheet's delta line (the rest-day rule
-    /// from served deltas only, dated on a stale brief) and, while fuel isn't counted yet, why. Without a plan: "–", the
+    /// The plan's kcal and macros, the noun, today's deficit tag (halved, paused), the Why sheet's delta line (the rest-day
+    /// rule from served deltas only, dated on a stale brief) and, while fuel isn't counted yet, why. Without a plan: "–", the
     /// no-plan line and what to add; with consent missing the whole row opens the consent screen, but only when agreeing
     /// can help (`consentCanHelp`): otherwise the Why sheet at Fuel, as every other row.
     private func nutritionCoachRow(consentCanHelp: Bool) -> CoachRowContent {
@@ -92,7 +92,7 @@ extension CoachBriefPresentation {
         let kcal = Fmt.integer(Double(fuel.energyKcal), locale: locale)
         let noun = String(localized: "coach.row.nutrition.noun", defaultValue: "Fuel plan", bundle: bundle, locale: locale,
                           comment: "Coach Nutrition row: the caption naming the value above it (today's energy target).")
-        let tag = deficitTag(fuel.deficit)
+        let tag = brief.stale ? nil : deficitTag(fuel.deficit)
         let notCounted = Self.confidenceKind(brief.confidence.fuel) == .missing ? notCountedLine : nil
         let captions = [deltaLine(fuel), notCounted].compactMap { $0 }
         let spokenPlan = String(localized: "coach.row.nutrition.a11y", defaultValue: "Fuel plan \(kcal) kilocalories",

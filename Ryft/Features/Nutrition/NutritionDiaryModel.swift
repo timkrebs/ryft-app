@@ -238,6 +238,8 @@ final class NutritionDiaryModel {
     let timezone: String
     let account: String?
     @ObservationIgnored private let env: AppEnvironment?
+    private let binding: AccountBinding?
+    private let coachBrief: CoachBriefModel?
     private(set) var date: Date
     private(set) var daily: NutritionDaily?
     private(set) var meals: [NutritionMeal] = []
@@ -270,11 +272,13 @@ final class NutritionDiaryModel {
     @ObservationIgnored private var foods = NutritionReadCache<FoodDetailKey, NutritionFoodDetail>(lifetime: 300, capacity: 20)
     @ObservationIgnored private var catalogGeneration = 0
 
-    init(env: AppEnvironment, api: APIClient, account: String, timezone: String) {
+    init(env: AppEnvironment, api: APIClient, account: String, timezone: String, coachBrief: CoachBriefModel? = nil) {
         self.env = env
         self.api = api
         self.account = account
         self.timezone = timezone
+        self.coachBrief = coachBrief
+        binding = AccountBinding(env)
         date = env.clock.now()
         pending = env.accountDocuments?.document(NutritionMealWrite.self, key: "nutrition.pending.\(account)")
     }
@@ -284,6 +288,8 @@ final class NutritionDiaryModel {
         env = nil
         api = nil
         account = nil
+        binding = nil
+        coachBrief = nil
         timezone = TimeZone.current.identifier
         date = .now
         daily = preview
@@ -333,6 +339,7 @@ final class NutritionDiaryModel {
     /// After every Nutrition write; a goals write passes what the server returned, so the targets shown are the new
     /// ones even if the next goals read fails.
     func reload(savedGoals goals: NutritionGoals? = nil) async {
+        refreshCoachAfterWrite()
         writes += 1
         if let goals { savedGoals = SavedGoals(writes: writes, targets: goals.targets) }
         if daily != nil { dailyIsStale = true }
@@ -340,6 +347,16 @@ final class NutritionDiaryModel {
         readID = UUID()
         loading = false
         await load()
+    }
+
+    func refreshCoachAfterWrite() {
+        guard let env, binding?.isCurrent(in: env) == true else { return }
+        coachBrief?.refreshAfterNutritionWrite(at: now)
+    }
+
+    func refreshCoachBrief(scoresUpdatedAt: Date?) async {
+        guard let env, binding?.isCurrent(in: env) == true else { return }
+        await coachBrief?.load(userInitiated: true, scoresUpdatedAt: scoresUpdatedAt)
     }
 
     func load(more: Bool = false, force: Bool = false) async {
