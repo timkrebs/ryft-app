@@ -1,7 +1,8 @@
 // The quiet entry from a score on Today to its section of "What shapes your scores?" (RFT-194): an ⓘ after the orbit's
 // label row, after each tile's title and after "Scoring your night…". The glyph takes only its own width in the layout;
 // the 44 × 44 tap target is an overlay that starts at the glyph's leading edge and reaches trailing, never back over the
-// words before it (a tap on a title's last letter opens the tile), so no row grows for it. In a 2-up tile the glyph takes
+// words before it (a tap on a title's last letter opens the tile), so no row grows for it; under the orbit, stacked at
+// accessibility sizes, the glyph's line is the target's 44 pt high, so it never reaches the words above. In a 2-up tile the glyph takes
 // the room the series had beside the title, so the series sits under the title (the arrangement larger text already had).
 import SwiftUI
 
@@ -42,14 +43,18 @@ extension View {
     }
 }
 
-/// The glyph in a row, with the button laid over it: the row measures the glyph alone.
+/// The glyph in a row, with the button laid over it: beside words the row measures the glyph alone. `stacked`: the glyph
+/// on its own line under the words (accessibility sizes), which reserves the target's full 44 pt height with the glyph
+/// centred in it, so the target never reaches up over the line above.
 struct ScoreGuideInlineButton: View {
     let section: ScoreGuideSection
+    var stacked = false
     let action: () -> Void
 
     var body: some View {
         ScoreGuideButton.glyph
             .hidden()
+            .frame(minHeight: stacked ? ScoreGuideButton.targetSize : nil)
             .scoreGuideTarget(section, action: action)
     }
 }
@@ -142,10 +147,42 @@ struct TodayOrbitLabelRow: View {
                            referenceColor: DeltaLabel.color(delta, spec: .readiness))
                     .accessibilityHidden(true)
             }
-            ScoreGuideInlineButton(section: .readiness, action: explain)
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, TodayLayout.gaugeToLabel)
+    }
+}
+
+/// The pending orbit's "Scoring your night…" and the ⓘ, as the label row has them: side by side, stacked at accessibility
+/// sizes. The title is hidden from VoiceOver (the gauge's value says it); the ⓘ is its own element.
+struct TodayPendingTitleLine: View {
+    let title: String
+    let explain: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
+        layout {
+            Text(verbatim: title)
+                .font(.ryft(.label))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityHidden(true)
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
+        }
+    }
+}
+
+#Preview("Today pending title · default and AX1") {
+    DarkPreview {
+        VStack(spacing: 40) {
+            TodayPendingTitleLine(title: "Scoring your night…") {}
+            TodayPendingTitleLine(title: "Scoring your night…") {}
+                .environment(\.dynamicTypeSize, .accessibility1)
+        }
     }
 }
 

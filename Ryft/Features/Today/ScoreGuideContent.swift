@@ -34,15 +34,29 @@ struct ScoreGuideContent {
         let values: [Value]
     }
 
-    let comparisonTitle = String(localized: "Readiness and Recovery")
-    // `internal/scoring`: Readiness = 0.6 × Recovery + 0.4 × sleep performance, Recovery alone without a scored night;
-    // minus up to 10 points when yesterday's Strain was above 14 and today's Recovery is below 50.
-    let comparison = [
-        String(localized: "Readiness is today's overall score: 60% Recovery and 40% last night's sleep performance. When sleep is missing or estimated, it starts from Recovery alone."),
-        Self.readinessStrainAdjustment,
-        String(localized: "Recovery compares last night's HRV and resting heart rate with your usual levels, and also weighs your breathing rate and sleep performance."),
-    ]
+    let comparisonTitle: String
+    // `internal/scoring`: Readiness = round(0.6 × Recovery + 0.4 × sleep performance), Recovery alone without a measured
+    // night (none, or `sleep_estimated`); minus up to 10 points, growing from yesterday's Strain 14 to 21, when that Strain
+    // was above 14 and today's Recovery is below 50; kept within 1–100. An estimated night is no Recovery input either.
+    let comparison: [String]
     let sections: [Section]
+
+    /// The guide's words in `locale`'s language and its numbers in `locale`'s formats. In the app that is the app's own
+    /// language and the region's formats (`Locale.current`, as `String(localized:)`); tests ask for German.
+    struct Words {
+        let locale: Locale
+
+        func callAsFunction(_ resource: LocalizedStringResource) -> String {
+            var resource = resource
+            resource.locale = locale
+            return String(localized: resource)
+        }
+
+        /// "82%", in German "82 %" with a no-break space.
+        func percent(_ value: Int) -> String {
+            value.formatted(.percent.locale(locale))
+        }
+    }
 
     /// What Today's tiles show for Recovery, Sleep and which day, so the guide never says more or less than the tiles:
     /// no Recovery beside the baselines counter, the check-in estimate with its source, the night's minutes from the
@@ -60,77 +74,87 @@ struct ScoreGuideContent {
     }
 
     /// `shown` nil: the row's own values, as today's (tests, previews).
-    init(score: DailyScore?, blocker: CalibrationBlocker? = nil, shown: Shown? = nil) {
+    init(score: DailyScore?, blocker: CalibrationBlocker? = nil, shown: Shown? = nil, locale: Locale = .current) {
+        let w = Words(locale: locale)
+        // A night with only time in bed: its Sleep values are shown as estimates and it is no input to Recovery or
+        // Readiness (`sleep_estimated`).
+        let sleepEstimated = score?.sleepEstimated == true
+        let estimatedSleep = sleepEstimated ? w("Estimated from time in bed") : nil
         let sleepPerformance = score?.sleepPerformance.map {
-            Value(title: String(localized: "Sleep performance"), text: Self.percent($0))
+            Value(title: w("Sleep performance"), text: w.percent($0), detail: estimatedSleep)
         }
-        let dayTitle = shown?.day ?? String(localized: "Today")
+        let dayTitle = shown?.day ?? w("Today")
         let recovery = shown.map(\.recovery) ?? score?.recovery
         let estimate = recovery == nil ? nil : shown?.recoveryConfidence
         let sleptMinutes = shown.map(\.sleepMinutes) ?? score?.sleepActualMin
-        let higherIsBetter = String(localized: "1 to 100. Higher is better.")
+        let strainAdjustment = Self.readinessStrainAdjustment(w)
+        comparisonTitle = w("Readiness and Recovery")
+        comparison = [
+            w("Readiness is today's overall score: 60% Recovery and 40% last night's sleep performance. Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone."),
+            strainAdjustment,
+            w("Recovery compares last night's HRV and resting heart rate with your usual levels, and also weighs your breathing rate and the sleep performance of a measured night."),
+        ]
+        let readinessFromRecovery = sleepEstimated && score?.readiness != nil
+        let recoveryWithoutSleep = sleepEstimated && recovery != nil && estimate == nil
         sections = [
             Section(id: .readiness,
-                    measures: String(localized: "Your overall score for the day."),
-                    scale: higherIsBetter,
-                    inputs: String(localized: "Readiness blends Recovery (60%) and sleep performance (40%). When sleep is missing or estimated, it starts from Recovery alone.")
-                        + " " + Self.readinessStrainAdjustment,
+                    measures: w("Your overall score for the day."),
+                    scale: w("1 to 100. Higher is better."),
+                    inputs: w("Readiness blends Recovery (60%) and sleep performance (40%). Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone.")
+                        + " " + strainAdjustment,
+                    notes: readinessFromRecovery
+                        ? [w("The night's sleep was only estimated from time in bed, so this Readiness starts from Recovery alone.")] : [],
                     values: score?.readiness.map { [Value(title: dayTitle, text: $0.formatted())] } ?? []),
             Section(id: .recovery,
-                    measures: String(localized: "How your body is doing overnight against your own usual levels."),
-                    scale: higherIsBetter,
+                    measures: w("How your body is doing overnight against your own usual levels."),
+                    scale: w("1 to 100. Higher is better: 67 and up is high, 34 to 66 moderate, under 34 low. RYFT needs 7 days to learn your baseline; until then Recovery is still calibrating."),
                     // swiftlint:disable:next line_length
-                    inputs: String(localized: "HRV above your usual level, a resting heart rate below your usual level and better sleep performance raise it; a higher breathing rate lowers it. Recovery needs at least one of HRV, resting heart rate or breathing rate: sleep alone gives no Recovery."),
-                    notes: (estimate == nil ? [] : [Self.checkInNote])
-                        + Self.recoveryNotes(Self.missingSignals(score, blocker: blocker), blocker: blocker),
+                    inputs: w("HRV above your usual level, a resting heart rate below your usual level and better sleep performance raise it; a higher breathing rate lowers it. Only measured sleep counts: a night estimated from time in bed leaves sleep out. Recovery needs at least one of HRV, resting heart rate or breathing rate: sleep alone gives no Recovery."),
+                    notes: (estimate == nil ? [] : [w("This Recovery is estimated from your morning check-in, not scored overnight.")])
+                        + (recoveryWithoutSleep
+                           ? [w("The night's sleep was only estimated from time in bed, so this Recovery leaves it out.")] : [])
+                        + Self.recoveryNotes(Self.missingSignals(score, blocker: blocker), blocker: blocker, w),
                     values: [
-                        recovery.map { Value(title: dayTitle, text: Self.percent($0), detail: estimate.map(RecoveryRing.source)) },
-                        Self.measurement(String(localized: "Heart rate variability"), score?.hrvMs, baseline: score?.hrvBaselineMs, unit: "ms"),
-                        Self.measurement(String(localized: "Resting heart rate"), score?.rhr, baseline: score?.rhrBaseline, unit: "bpm"),
-                        Self.measurement(String(localized: "Breathing rate"), score?.respRate, unit: "/min"),
-                        sleepPerformance,
+                        recovery.map { Value(title: dayTitle, text: w.percent($0), detail: estimate.map(RecoveryRing.source)) },
+                        Self.measurement(w("Heart rate variability"), score?.hrvMs, baseline: score?.hrvBaselineMs, unit: "ms", w),
+                        Self.measurement(w("Resting heart rate"), score?.rhr, baseline: score?.rhrBaseline, unit: "bpm", w),
+                        Self.measurement(w("Breathing rate"), score?.respRate, unit: "/min", w),
+                        sleepEstimated ? nil : sleepPerformance,
                     ].compactMap { $0 }),
             Section(id: .sleep,
-                    measures: String(localized: "How much you slept against how much sleep you needed."),
-                    scale: String(localized: "Sleep performance is the time you slept as a share of your need, from 0 to 100%."),
+                    measures: w("How much you slept against how much sleep you needed."),
+                    scale: w("Sleep performance is the time you slept as a share of your need, from 0 to 100%."),
                     // The need's served terms (`sleep_need_*_min`): base + strain + debt − nap; the strain term is
                     // 3 minutes per point of the day's Strain, at most 60 (`internal/scoring`).
-                    inputs: String(localized: "Your need starts from your baseline. Each point of a day's Strain adds 3 minutes to the following night's need, at most 60. Sleep debt adds to it; a nap lowers it."),
+                    inputs: w("Your need starts from your baseline. Each point of a day's Strain adds 3 minutes to the following night's need, at most 60. Sleep debt adds to it; a nap lowers it."),
                     values: [
-                        Self.duration(String(localized: "Slept"), sleptMinutes),
-                        Self.duration(String(localized: "Need"), score?.sleepNeedMin),
+                        Self.duration(w("Slept"), sleptMinutes, detail: estimatedSleep, w),
+                        Self.duration(w("Need"), score?.sleepNeedMin, w),
                         sleepPerformance,
                     ].compactMap { $0 }),
             Section(id: .strain,
-                    measures: String(localized: "The load of your day: the intensity and duration of your heart-rate activity plus logged strength work."),
-                    scale: String(localized: "0 to 21. Higher means more load; 18 and up is all out. A full ring means all out, not a goal."),
-                    inputs: String(localized: "Time at higher heart rates, longer sessions and logged strength work add to it through the day."),
+                    measures: w("The load of your day: the intensity and duration of your heart-rate activity plus logged strength work."),
+                    scale: w("0 to 21. Higher means more load; 18 and up is all out. A full ring means all out, not a goal."),
+                    inputs: w("Time at higher heart rates, longer sessions and logged strength work add to it through the day."),
                     values: score?.strain.map {
                         [Value(title: dayTitle, text: "\(Fmt.strain($0)) \(TodayStrainBand($0).caption)")]
                     } ?? []),
         ]
     }
 
-    private static func percent(_ value: Int) -> String { String(localized: "\(value)%") }
-
-    private static func duration(_ title: String, _ minutes: Int?) -> Value? {
+    private static func duration(_ title: String, _ minutes: Int?, detail: String? = nil, _ w: Words) -> Value? {
         guard let minutes else { return nil }
-        return Value(title: title, text: "\(Fmt.clock(minutes: minutes)) \(String(localized: "h"))")
+        return Value(title: title, text: "\(Fmt.clock(minutes: minutes)) \(w("h"))", detail: detail)
     }
 
-    private static func measurement(_ title: String, _ value: Double?, baseline: Double? = nil, unit: String) -> Value? {
+    private static func measurement(_ title: String, _ value: Double?, baseline: Double? = nil, unit: String, _ w: Words) -> Value? {
         guard let value else { return nil }
         return Value(title: title, text: "\(NutritionDisplay.number(value)) \(unit)",
-                     detail: baseline.map { String(localized: "Usual: \(NutritionDisplay.number($0)) \(unit)") })
+                     detail: baseline.map { w("Usual: \(NutritionDisplay.number($0)) \(unit)") })
     }
 
-    private static var readinessStrainAdjustment: String {
-        String(localized: "Readiness can lose up to 10 points when yesterday's Strain was above 14 and today's Recovery is below 50.")
-    }
-
-    /// Under a check-in estimate, whose value detail is the tile's source ("From your check-in").
-    private static var checkInNote: String {
-        String(localized: "This Recovery is estimated from your morning check-in, not scored overnight.")
+    private static func readinessStrainAdjustment(_ w: Words) -> String {
+        w("When yesterday's Strain was above 14 and today's Recovery is below 50, Readiness loses up to 10 points: the loss grows as that Strain goes from 14 to 21. Readiness always stays between 1 and 100.")
     }
 
     /// The row's `calibrating_reason` names them; a `short_history` row names none, so the resolved blocker's (N1 early)
@@ -143,19 +167,19 @@ struct ScoreGuideContent {
     }
 
     /// About Recovery from the nights only: a check-in estimate doesn't use these inputs.
-    private static func recoveryNotes(_ signals: [CalibrationSignal], blocker: CalibrationBlocker?) -> [String] {
+    private static func recoveryNotes(_ signals: [CalibrationSignal], blocker: CalibrationBlocker?, _ w: Words) -> [String] {
         let missing: String
         switch signals {
         case [.hrv]:
-            missing = String(localized: "No HRV has reached RYFT from your nights.")
+            missing = w("No HRV has reached RYFT from your nights.")
         case [.hrv, .restingHR]:
-            missing = String(localized: "No HRV or resting heart rate has reached RYFT from your nights.")
+            missing = w("No HRV or resting heart rate has reached RYFT from your nights.")
         case [.restingHR]:
-            missing = String(localized: "No resting heart rate has reached RYFT from your nights.")
+            missing = w("No resting heart rate has reached RYFT from your nights.")
         default:
             return []
         }
-        let note = missing + " " + String(localized: "Recovery from your nights uses the other inputs that arrived.")
+        let note = missing + " " + w("Recovery from your nights uses the other inputs that arrived.")
         if let blocker, blocker.source.isKnownNotToSend { return [note, blocker.text] }
         return [note]
     }

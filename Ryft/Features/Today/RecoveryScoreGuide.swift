@@ -12,30 +12,32 @@ struct RecoveryScoreGuide: View {
     @AccessibilityFocusState private var focusedHeading: ScoreGuideSection?
     @State private var didScroll = false
     @State private var didFocus = false
+    /// The last section's and the footer's heights, each with the gap above it, as laid out. Sizes only: a position would
+    /// move with the runout it sets and never settle.
+    @State private var lastSectionHeight: CGFloat?
+    @State private var footerHeight: CGFloat?
+
+    /// From the last section's top to the end of the groups: what the page has under it without the runout.
+    private var lastSectionToEnd: CGFloat? {
+        guard let lastSectionHeight, let footerHeight else { return nil }
+        return lastSectionHeight + footerHeight
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             SubpageScaffold(Text("What shapes your scores?"), pinsHeader: true) {
-                // Each group carries the gap above it, so a section anchored at the top keeps that gap under the pinned
-                // header's edge (12 of the 18) and its heading is never under it.
                 VStack(alignment: .leading, spacing: 0) {
-                    GroupedCard(Text(verbatim: content.comparisonTitle)) {
-                        ForEach(content.comparison, id: \.self) { prose(Text(verbatim: $0)) }
-                    }
-                    ForEach(content.sections, id: \.id) { section in
-                        sectionGroup(section)
-                            .padding(.top, GroupedListSpec.groupSpacing)
-                            .id(section.id)
-                            // The opening section scrolls to the top once it has been laid out: no guessed delay, and no
-                            // animation (Reduce Motion or not, the page opens there).
-                            .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { laidOut in
-                                guard laidOut, section.id == opening, !didScroll else { return }
-                                didScroll = true
-                                proxy.scrollTo(section.id, anchor: .top)
+                    groups(proxy)
+                    // Opened at a section: room under the last one, so its heading reaches the pinned header like every
+                    // other section's (Strain, the last, is short; without a score shorter still). The viewport less what
+                    // follows the last section's top and the page's bottom padding; until that is measured, a viewport.
+                    if opening != nil {
+                        Color.clear
+                            .containerRelativeFrame(.vertical) { viewport, _ in
+                                max(0, viewport - (lastSectionToEnd ?? 0) - SubpageSpec.bottomPadding)
                             }
+                            .accessibilityHidden(true)
                     }
-                    GroupFooter(Text("Nutrition-to-Recovery scores your logged food, timing and fueling around training. Coaching uses these entries to adjust fueling targets and give context to changes in your overnight readings."))
-                        .padding(.top, GroupedListSpec.groupSpacing)
                 }
             }
         }
@@ -48,6 +50,34 @@ struct RecoveryScoreGuide: View {
                 focusedHeading = opening
             }
             .accessibilityHidden(true)
+        }
+    }
+
+    /// The comparison card, the sections and the footer. Each group carries the gap above it, so a section anchored at the
+    /// top keeps that gap under the pinned header's edge (12 of the 18) and its heading is never under it.
+    private func groups(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupedCard(Text(verbatim: content.comparisonTitle)) {
+                ForEach(content.comparison, id: \.self) { prose(Text(verbatim: $0)) }
+            }
+            ForEach(content.sections, id: \.id) { section in
+                sectionGroup(section)
+                    .padding(.top, GroupedListSpec.groupSpacing)
+                    .id(section.id)
+                    // The opening section scrolls to the top once it has been laid out: no guessed delay, and no
+                    // animation (Reduce Motion or not, the page opens there).
+                    .onGeometryChange(for: Bool.self) { $0.size.height > 0 } action: { laidOut in
+                        guard laidOut, section.id == opening, !didScroll else { return }
+                        didScroll = true
+                        proxy.scrollTo(section.id, anchor: .top)
+                    }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        if section.id == content.sections.last?.id { lastSectionHeight = height }
+                    }
+            }
+            GroupFooter(Text("Nutrition-to-Recovery scores your logged food, timing and fueling around training. Coaching uses these entries to adjust fueling targets and give context to changes in your overnight readings."))
+                .padding(.top, GroupedListSpec.groupSpacing)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
         }
     }
 

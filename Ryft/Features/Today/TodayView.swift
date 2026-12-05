@@ -16,7 +16,6 @@ struct TodayView: View {
     @Environment(TrainCoordinator.self) private var train
     @Environment(Settings.self) private var settings
     @Environment(\.appEnvironment) private var env
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -427,18 +426,7 @@ struct TodayView: View {
                         .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                 }
-                // The title and the ⓘ as the label row has them: side by side, stacked at accessibility sizes. The
-                // glyph lays out at its own size, so the line keeps the title's height.
-                let titleLine = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
-                titleLine {
-                    Text(day.pendingTitle)
-                        .font(.ryft(.label))
-                        .foregroundStyle(Theme.textPrimary)
-                        .accessibilityHidden(true)
-                    ScoreGuideInlineButton(section: .readiness) { guideOpening = .readiness }
-                }
+                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
                 // None while a card under the gauge says it (the night hint).
                 if !day.pendingDetail.isEmpty {
                     Text(day.pendingDetail)

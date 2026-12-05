@@ -4,7 +4,8 @@ import Testing
 
 @Suite("Score guide content and strain")
 struct ScoreGuideTests {
-    private let board = ScoreGuideContent(score: MockData.todayScore)
+    /// In English and a US region: the values' formats follow the region (`percentValuesFollowTheLocale`).
+    private let board = ScoreGuideContent(score: MockData.todayScore, locale: Locale(identifier: "en_US"))
 
     @Test func sectionOrderAndReadinessScore() throws {
         #expect(board.sections.map(\.id) == [.readiness, .recovery, .sleep, .strain])
@@ -51,7 +52,8 @@ struct ScoreGuideTests {
         let recovery = try #require(withheld.sections.first { $0.id == .recovery })
         #expect(recovery.values.first?.title == "Heart rate variability", "no Recovery row where the tile shows –")
 
-        let estimated = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: 61, recoveryConfidence: .low))
+        let estimated = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: 61, recoveryConfidence: .low),
+                                          locale: Self.english)
         let estimate = try #require(estimated.sections.first { $0.id == .recovery }?.values.first)
         #expect(estimate.text == "61%" && estimate.detail == RecoveryRing.source(.low))
         #expect(estimated.sections.first { $0.id == .recovery }?.notes.first
@@ -146,6 +148,88 @@ struct ScoreGuideTests {
         #expect(sleep.inputs.contains("adds 3 minutes") && sleep.inputs.contains("at most 60"), "\(sleep.inputs)")
     }
 
+    // MARK: Codex r2
+
+    private static let english = Locale(identifier: "en_US")
+    private static let german = Locale(identifier: "de_DE")
+
+    private func section(_ id: ScoreGuideSection, _ content: ScoreGuideContent) throws -> ScoreGuideContent.Section {
+        try #require(content.sections.first { $0.id == id })
+    }
+
+    /// Everything a section says, in reading order.
+    private func words(_ id: ScoreGuideSection, _ content: ScoreGuideContent) throws -> String {
+        let s = try section(id, content)
+        return ([s.measures, s.scale, s.inputs] + s.notes).joined(separator: " ")
+    }
+
+    /// r2 #2: Readiness names how the strain adjustment grows and its bounds; Recovery its 7 baseline days and its bands.
+    @Test("Readiness and Recovery say the adjustment, the bounds, the baseline and the bands", arguments: [true, false])
+    func readinessAndRecoveryCopyIsComplete(_ isGerman: Bool) throws {
+        let content = ScoreGuideContent(score: MockData.todayScore, locale: isGerman ? Self.german : Self.english)
+        let readiness = try words(.readiness, content)
+        let card = content.comparison.joined(separator: " ")
+        let adjustment = isGerman
+            ? ["bis zu 10 Punkte", "über 14", "unter 50", "von 14 bis 21", "zwischen 1 und 100"]
+            : ["up to 10 points", "above 14", "below 50", "from 14 to 21", "between 1 and 100"]
+        for phrase in adjustment {
+            #expect(readiness.contains(phrase), "Readiness: \(phrase) in \(readiness)")
+            #expect(card.contains(phrase), "the card: \(phrase) in \(card)")
+        }
+        let recovery = try words(.recovery, content)
+        let bands = isGerman ? ["7 Tage", "ab 67 hoch", "34 bis 66 moderat", "unter 34 niedrig"]
+                             : ["7 days", "67 and up is high", "34 to 66 moderate", "under 34 low"]
+        for phrase in bands { #expect(recovery.contains(phrase), "Recovery: \(phrase) in \(recovery)") }
+        let measured = isGerman ? "Es zählt nur gemessener Schlaf" : "Only measured sleep counts"
+        #expect(readiness.contains(measured) && recovery.contains(measured) && card.contains(measured), "\(measured)")
+    }
+
+    /// r2 #3: `sleep_estimated` decodes when present, false when absent, and survives the day cache.
+    @Test func sleepEstimatedDecodesOnlyWhenPresent() throws {
+        let estimated = try Fixture.decode(DailyScore.self, "daily_score_estimated_sleep")
+        #expect(estimated.sleepEstimated)
+        #expect(try !Fixture.decode(DailyScore.self, "daily_score").sleepEstimated, "an absent key is a measured night")
+        let cached = try APIClient.jsonDecoder.decode(DailyScore.self, from: APIClient.jsonEncoder.encode(estimated))
+        #expect(cached.sleepEstimated)
+    }
+
+    /// r2 #3: a night with only time in bed keeps its Sleep values, labelled as estimated, and is not a Recovery input; the
+    /// Readiness says it came from Recovery alone.
+    @Test("An estimated night: labelled in Sleep, out of Recovery, Readiness from Recovery alone", arguments: [true, false])
+    func anEstimatedNightIsNotARecoveryInput(_ isGerman: Bool) throws {
+        let score = try Fixture.decode(DailyScore.self, "daily_score_estimated_sleep")
+        let content = ScoreGuideContent(score: score, locale: isGerman ? Self.german : Self.english)
+        let estimatedLabel = isGerman ? "Aus der Zeit im Bett geschätzt" : "Estimated from time in bed"
+        let sleep = try section(.sleep, content)
+        // Slept and the performance are the night's estimates; the need isn't.
+        try #require(sleep.values.count == 3)
+        #expect(sleep.values.map(\.detail) == [estimatedLabel, nil, estimatedLabel], "\(sleep.values)")
+        let recovery = try section(.recovery, content)
+        #expect(recovery.values.count == 4, "the Recovery, HRV, resting heart rate, breathing rate; no sleep: \(recovery.values)")
+        #expect(!recovery.values.map(\.title).contains(sleep.values[2].title), "\(recovery.values)")
+        let readiness = try section(.readiness, content)
+        let fromRecovery = isGerman ? "geht diese Tagesform allein von der Erholung aus" : "this Readiness starts from Recovery alone"
+        #expect(readiness.notes.contains { $0.contains(fromRecovery) }, "\(readiness.notes)")
+    }
+
+    /// r2 #3: a measured night (the key absent) stays a Recovery input, with no estimate label or note.
+    @Test func aMeasuredNightStaysARecoveryInput() throws {
+        let content = ScoreGuideContent(score: try Fixture.decode(DailyScore.self, "daily_score"), locale: Self.english)
+        let recovery = try section(.recovery, content)
+        #expect(recovery.values.map(\.title).last == "Sleep performance", "\(recovery.values)")
+        #expect(try section(.sleep, content).values.allSatisfy { $0.detail == nil })
+        #expect(try section(.readiness, content).notes.isEmpty)
+    }
+
+    /// r2 #5: the value rows' percent in the region's format: a no-break space before % in German.
+    @Test func percentValuesFollowTheLocale() throws {
+        let german = ScoreGuideContent(score: MockData.todayScore, locale: Self.german)
+        #expect(try section(.recovery, german).values.first?.text == "82\u{00A0}%")
+        #expect(try section(.sleep, german).values.last?.text == "94\u{00A0}%")
+        let english = ScoreGuideContent(score: MockData.todayScore, locale: Self.english)
+        #expect(try section(.recovery, english).values.first?.text == "82%")
+    }
+
     /// F9b: the strain tile keeps its band beside an earlier day or "calibrating".
     @Test func strainTileKeepsAllOutBesideTheDayOrCalibrating() {
         let value = Fmt.strain(21)
@@ -186,7 +270,7 @@ struct ScoreGuideTodayTests {
         let content = Self.content(base, presentation: presentation)
         let recovery = try #require(content.scoreGuide.sections.first { $0.id == .recovery })
         let value = try #require(recovery.values.first)
-        #expect(value.text == "61%")
+        #expect(value.text == Self.percent(61), "in the region's format, as Today builds it")
         #expect(value.detail == RecoveryRing.source(.medium))
         #expect(recovery.notes.contains("This Recovery is estimated from your morning check-in, not scored overnight."),
                 "\(recovery.notes)")
@@ -201,7 +285,7 @@ struct ScoreGuideTodayTests {
         }
         #expect(blocker.signals == [.hrv])
         let recovery = try #require(content.scoreGuide.sections.first { $0.id == .recovery })
-        #expect(recovery.values.first?.text == "71%", "the Recovery is displayed")
+        #expect(recovery.values.first?.text == Self.percent(71), "the Recovery is displayed")
         #expect(recovery.notes.first?.hasPrefix("No HRV has reached RYFT from your nights.") == true, "\(recovery.notes)")
         #expect(recovery.notes.contains("Garmin Connect doesn't share HRV with Apple Health."), "\(recovery.notes)")
     }
@@ -215,6 +299,11 @@ struct ScoreGuideTodayTests {
         #expect(content.sleepMinutes == 452)
         let sleep = try #require(content.scoreGuide.sections.first { $0.id == .sleep })
         #expect(sleep.values.first == ScoreGuideContent.Value(title: String(localized: "Slept"), text: "7:32 h"), "\(sleep.values)")
+    }
+
+    /// Today builds the guide in the device's region (this simulator's may be German: "61 %").
+    private static func percent(_ value: Int) -> String {
+        ScoreGuideContent.Words(locale: .current).percent(value)
     }
 
     private static func content(_ base: TodayContent, presentation: TodayPresentation,

@@ -56,6 +56,39 @@ Review of the fix round:
   because the catalog names them. Codex asked for generic wording.
 - **Sleep debt and naps stay in the Sleep copy.** The served `sleep_need_debt_min` / `sleep_need_nap_min` back them.
 
+## Codex r2 (on 4dc6980), the last fix round
+Each fix has a test that failed on 4dc6980 plus this round's no-behaviour refactor (a `locale` on `ScoreGuideContent`, the
+pending title line as `TodayPendingTitleLine`). The red log is `build/r2-red.log` (not committed).
+1. **Strain's ⓘ opened in Sleep.** `eachRouteOpensAtItsSection` now runs scored and with no score at 390 × 844, with no
+   "at the end" escape. Red: Strain (both) and Sleep (no score); from Today, Strain. Fix: opened at a section, the guide
+   has room under the last one: the viewport less the last section's and the footer's heights. It measures sizes only;
+   measuring a position in a named space looped ("Geometry action is cycling") and stalled the test.
+2. **Copy, EN and DE.** `readinessAndRecoveryCopyIsComplete` (both languages) needs these phrases: the adjustment's 14
+   to 21, up to 10 points, between 1 and 100, Recovery's 7 days and its bands, and "only measured sleep counts".
+3. **Estimated sleep.** `sleep_estimated` is decoded (absent → false) and survives the day cache
+   (`sleepEstimatedDecodesOnlyWhenPresent`, fixture `daily_score_estimated_sleep.json`, built from the brief's contract
+   summary because `../plattform` isn't readable from this session). `anEstimatedNightIsNotARecoveryInput` (EN, DE):
+   Slept and the performance carry "Estimated from time in bed", Recovery has no sleep row, and Readiness says it starts
+   from Recovery alone. `aMeasuredNightStaysARecoveryInput` covers the absent key.
+4. **The ⓘ covered the stacked title.** `theStackedTargetLeavesTheWordsAbove` (AX1, pending and settled) hosts the row
+   under a marker, measures the words from the top, and taps their last line (not the guide) and the glyph (the guide).
+   Fix: stacked, the glyph's line is 44 pt high.
+5. **German %.** `percentValuesFollowTheLocale`: "82 %" with a no-break space. The value rows use `IntegerFormatStyle`'s
+   percent in the region's format. `%lld%%` is gone from the catalog (only the guide used it).
+
+Review of the round:
+- **code-reviewer, should-fix, fixed:** "Readiness is Recovery alone" contradicted the strain adjustment that follows it.
+  The text now says "starts from", as the German does.
+- **code-reviewer, should-fix, fixed:** the German now says "Basiswerte … ermitteln", as the rest of the app does.
+- **code-reviewer, nits:** fixed the always-true glyph check and the missing `#Preview` for `TodayPendingTitleLine`.
+  **Kept:** the data export now writes `sleep_estimated` (false when absent), because it exports the score as stored.
+
+### Decisions
+- **Numbers follow the region, words the app language.** On this simulator (English app, German region) the guide shows
+  "82 %". That is the app's rule (`OrbitGaugeBandTests`). The older tests that built the guide with `Locale.current` now
+  pass `en_US`, or compare against the region's format.
+- **The runout only when opened at a section.** From the plain row the page ends at the footer, as before.
+
 ## Local test runs (iPhone 18 Pro simulator, iOS 27.2)
 These pass: ScoreGuideTests, TodayNocturneTests, OrbitGaugeBandTests, and the rest of NocturneTodaySleepA11yTests and
 TodayTwoUpTileTests.

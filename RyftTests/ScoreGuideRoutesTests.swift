@@ -41,8 +41,10 @@ struct ScoreGuideRoutesTests {
 
     // MARK: hosting
 
-    private func guide(_ opening: ScoreGuideSection?, _ size: Size, body: (HostedWindow) async throws -> Void) async throws {
-        let content = Self.board().scoreGuide
+    /// `scored` false: a day without a score, so every section is at its shortest (Strain with no value is the last).
+    private func guide(_ opening: ScoreGuideSection?, _ size: Size, scored: Bool = true,
+                       body: (HostedWindow) async throws -> Void) async throws {
+        let content = scored ? Self.board().scoreGuide : ScoreGuideContent(score: nil)
         let page = NavigationStack { RecoveryScoreGuide(content: content, opening: opening) }
             .environment(\.locale, Locale(identifier: "en_US"))
         try await HostedWindow.run(width: Self.width, height: Self.phoneHeight, typeSize: size.typeSize,
@@ -83,7 +85,7 @@ struct ScoreGuideRoutesTests {
     // MARK: 1. every route opens at its section
 
     /// Back on screen (not under the status bar), the heading `title` under the header and no further down than the content's
-    /// gap at rest, or, for a section too near the end to reach the top, fully visible with the page scrolled to its end.
+    /// gap at rest: every section, the last one too, reaches the top (the page has the room under it).
     private func expectOpensAt(_ title: String, in w: HostedWindow, _ context: String) throws {
         let nodes = w.nodes()
         let back = try node(w, "subpage.back")
@@ -99,19 +101,20 @@ struct ScoreGuideRoutesTests {
         #expect(heading.frame.minY >= underHeader - 0.5,
                 "the heading is under the header: heading \(heading.frame.minY), header ends \(underHeader) – \(context)")
         let scroll = try #require(w.pageScrollView(), "the page's scroll view – \(context)")
-        let viewport = scroll.convert(scroll.bounds, to: w.window)
         let maxOffset = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
-        let atEnd = scroll.contentOffset.y >= maxOffset - 1
-        let anchored = heading.frame.minY <= underHeader + SubpageSpec.contentGap + 2
-        #expect(anchored || (atEnd && heading.frame.maxY <= viewport.maxY),
+        #expect(heading.frame.minY <= underHeader + SubpageSpec.contentGap + 2,
                 "the heading at the top: heading \(heading.frame.minY), header ends \(underHeader), offset \(scroll.contentOffset.y) of \(maxOffset) – \(context)")
     }
 
+    /// On a 390 × 844 phone, scored or not: a day without a score has the shortest sections, so Strain, the last, has the
+    /// least page under it.
     @Test("Each score's route opens the guide at its own section, under the header, Back on screen",
           arguments: ScoreGuideSection.allCases, [Size.standard, .ax3])
     func eachRouteOpensAtItsSection(_ section: ScoreGuideSection, _ size: Size) async throws {
-        try await guide(section, size) { w in
-            try expectOpensAt(section.title, in: w, "\(section) at \(size)")
+        for scored in [true, false] {
+            try await guide(section, size, scored: scored) { w in
+                try expectOpensAt(section.title, in: w, "\(section) at \(size), \(scored ? "scored" : "no score")")
+            }
         }
     }
 
@@ -210,6 +213,60 @@ struct ScoreGuideRoutesTests {
                 let valueMinX = tile.maxX - padding.trailing - caption - TodayLayout.strainCaptionGap - value
                 #expect(target.maxX <= valueMinX + 0.5, "short of the strain value: target \(target), value from \(valueMinX)")
             }
+        }
+    }
+
+    // MARK: 4. stacked at accessibility sizes: the target clear of the words above the glyph
+
+    /// The size of `view` at AX1 offered `width`, as the hosted window lays it out.
+    private func ax1Size(_ view: some View, width: CGFloat) -> CGSize {
+        let host = UIHostingController(rootView: view.previewEnvironment().environment(\.dynamicTypeSize, .accessibility1))
+        host.traitOverrides.preferredContentSizeCategory = .accessibilityMedium
+        return host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+    }
+
+    /// From AX1 the words stack over the ⓘ, 2 apart: "Scoring your night…" on the pending orbit; "Readiness · High" and the
+    /// change on the settled one. A tap on the last line of words is not the guide's; a tap on the glyph is. The row is laid
+    /// out alone under a marker, so where the words are is measured from the top, not from the target.
+    @Test("Stacked at AX1: a tap on the words above the ⓘ isn't the guide's, a tap on the ⓘ is", arguments: [true, false])
+    func theStackedTargetLeavesTheWordsAbove(_ pending: Bool) async throws {
+        let day = Self.board()
+        let title = pending ? Self.board(.pending).pendingTitle : day.readinessLabel
+        let delta = try #require(day.readinessDelta, "the board has a change against 7 days")
+        let row = VStack(spacing: 0) {
+            Rectangle().fill(.red).frame(height: 20)
+                .accessibilityElement().accessibilityLabel(Text(verbatim: "marker")).accessibilityIdentifier("marker")
+            if pending {
+                TodayPendingTitleLine(title: title) {}
+            } else {
+                TodayOrbitLabelRow(label: title, delta: delta) {}
+            }
+            Spacer(minLength: 0)
+        }
+        .environment(\.locale, Locale(identifier: "en_US"))
+        let titleHeight = ax1Size(Text(verbatim: title).font(.ryft(.label)).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true), width: Self.width).height
+        let deltaHeight = ax1Size(DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"),
+                                             font: .ryft(.label), referenceColor: DeltaLabel.color(delta, spec: .readiness)),
+                                  width: Self.width).height
+        let glyphWidth = ax1Size(ScoreGuideButton.glyph, width: .greatestFiniteMagnitude).width
+        try await HostedWindow.run(width: Self.width, height: Self.phoneHeight, typeSize: .accessibility1,
+                                   category: .accessibilityMedium, row) { w in
+            try await w.wait("the ⓘ") { w.nodes().contains { $0.identifier == "today.guide.readiness" } }
+            try await w.settle()
+            let top = try node(w, "marker").frame.maxY + (pending ? 0 : TodayLayout.gaugeToLabel)
+            let target = try node(w, "today.guide.readiness").frame
+            let centre = w.window.bounds.midX
+            var words = [("the title", top + titleHeight)]
+            if !pending { words.append(("the change", top + titleHeight + TodayLayout.pendingLineGap + deltaHeight)) }
+            for (what, bottom) in words {
+                let tap = CGPoint(x: centre, y: bottom - 2)
+                #expect(!target.contains(tap), "a tap on \(what)'s last line \(tap) isn't the guide's: target \(target)")
+            }
+            // The glyph sits at the target's leading edge, centred in its height (`scoreGuideTarget`), so a tap on it is the
+            // guide's: the target is the full 44 pt, and the glyph is centred under the words.
+            #expect(target.height >= ScoreGuideButton.targetSize - 0.5, "a 44 pt target: \(target)")
+            #expect(abs(target.minX + glyphWidth / 2 - centre) <= 0.5, "the ⓘ under the words: \(target.minX), centre \(centre)")
         }
     }
 

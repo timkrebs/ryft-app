@@ -14,8 +14,10 @@ struct ScoreGuideShotsTests {
         case guideRecovery = "guide-recovery"
         case guideSleep = "guide-sleep"
         case guideStrain = "guide-strain"
+        case guideStrainNoScore = "guide-strain-no-score"
         case todayTiles = "today-tiles"
         case orbitLabel = "orbit-label"
+        case pendingLabel = "pending-label"
     }
 
     enum TextSize: String, CaseIterable, Sendable {
@@ -95,6 +97,10 @@ struct ScoreGuideShotsTests {
             NavigationStack {
                 RecoveryScoreGuide(content: board().scoreGuide, opening: .strain)
             }
+        case .guideStrainNoScore:
+            NavigationStack {
+                RecoveryScoreGuide(content: ScoreGuideContent(score: nil), opening: .strain)
+            }
         case .todayTiles:
             TodayTiles(content: TodayTilesContent(board()), open: { _ in }, explain: { _ in })
                 .padding(Theme.Metrics.screenPadding)
@@ -103,6 +109,14 @@ struct ScoreGuideShotsTests {
             VStack(spacing: 0) {
                 OrbitGauge(mode: day.orbit, size: .hero, showsCaption: false)
                 TodayOrbitLabelRow(label: day.readinessLabel, delta: day.readinessDelta) {}
+            }
+            .padding(Theme.Metrics.screenPadding)
+        case .pendingLabel:
+            let day = board(.pending)
+            VStack(spacing: 0) {
+                OrbitGauge(mode: day.orbit, size: .hero, showsCaption: false)
+                TodayPendingTitleLine(title: day.pendingTitle) {}
+                    .padding(.top, TodayLayout.gaugeToLabel)
             }
             .padding(Theme.Metrics.screenPadding)
         }

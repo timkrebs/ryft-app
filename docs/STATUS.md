@@ -11,8 +11,13 @@
 - Visible: the ⓘ takes the room the series had beside a 2-up title, so the sparkline and the dots sit under the title
   from the default size; the first-week "calibrating" pair grows from 124 to about 136 pt.
 - Open: the readiness sentence comes from the guide's audited footer and the audit's formula test; `SCORING.md` was not
-  readable from this session. The suggested-range line waits for RFT-193. Scroll-to-section is checked in the shots
-  suite only, not on a pushed page in the simulator. Simulator only, nothing on a device.
+  readable from this session. The suggested-range line waits for RFT-193. Simulator only, nothing on a device.
+- 2026-12-05, Codex r2 (the last round): every section, Strain without a score too, opens at the top on a 390 × 844
+  phone (room under the last section). Readiness says how the strain adjustment grows (14 to 21, up to 10) and that it
+  stays within 1–100; Recovery its 7 baseline days and bands. `sleep_estimated` (an existing `DailyScore` field) is
+  decoded: an estimated night is labelled in Sleep and left out of Recovery and Readiness. The stacked ⓘ under the
+  orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
+  no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
 
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 
