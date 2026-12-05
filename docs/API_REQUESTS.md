@@ -62,9 +62,6 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
 12. **G11: `nutrition_access` is undefined (question).** API.md lists it in `setup.missing` but not what grants it. The app
     offers no setup while it is missing (nothing in the app can fix it) and only names it in the Fuel line. Desired: its
     meaning, and what the user can do.
-13. **G13: a `COACH_GUARDRAIL` push in quiet hours (question).** Dropped, or sent when they end? The settings row says "Not
-    sent during quiet hours." (owner, 2026-12-04) and promises no later delivery. Desired: API.md → Push notifications says
-    which.
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
 
