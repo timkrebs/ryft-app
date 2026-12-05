@@ -167,7 +167,8 @@ struct LaunchStageTests {
     @Test("The last frame is laid out as the rule says: mark centred, wordmark 28 pt under the box, tagline 64 pt up",
           arguments: screens)
     private func theLastFrameIsWhereTheRuleSays(_ screen: Screen) throws {
-        let raster = try #require(raster(stage(1), size: screen.size))
+        // `self.`: in #require, Xcode 26's Swift took `raster` for the constant being declared.
+        let raster = try #require(self.raster(stage(1), size: screen.size))
         let layout = layout(raster, size: screen.size)
         let box = Stage.markRect(in: screen.size)
 
@@ -305,7 +306,7 @@ struct LaunchStageTests {
     @Test func theHoldDrawsThreeArcsThreeDotsAndTheTracks() throws {
         let size = CGSize(width: 402, height: 874)
         let box = Stage.markRect(in: size)
-        let raster = try #require(raster(stage(0.26), size: size))
+        let raster = try #require(self.raster(stage(0.26), size: size)) // `self.`: see theLastFrameIsWhereTheRuleSays
         let f = Frame(t: 0.26, palette: LaunchFrameTests.palette)
         let unit = Stage.markSide / 100
         func point(_ radius: Double, _ degrees: Double) -> CGPoint {

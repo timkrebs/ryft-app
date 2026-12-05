@@ -409,7 +409,8 @@ struct TrainHistoryTests {
             // The name opens the exercise's page.
             let first = try #require(heads.first)
             first.activate()
-            try await w.wait("the exercise page") { ids(w).contains("exerciseDetail.numeral") }
+            let numeralID: String = "exerciseDetail.numeral" // typed: slow to infer on Xcode 26
+            try await w.wait("the exercise page") { () -> Bool in ids(w).contains(numeralID) }
         }
     }
 
