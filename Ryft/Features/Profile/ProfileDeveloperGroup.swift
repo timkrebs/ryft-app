@@ -11,6 +11,11 @@ struct ProfileDeveloperGroup: View {
     @Environment(Settings.self) private var settings
     private let apiStatus = APIStatus.shared
 
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `apiStatus` (docs/CI.md → Free runner).
+    init(model: ProfileViewModel) {
+        self.model = model
+    }
+
     var body: some View {
         // Held as Demo data is (D6, security review N-1): another platform or another credential mid-way would end the
         // withdrawal unsent, or send it somewhere else.

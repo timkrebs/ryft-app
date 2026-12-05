@@ -2204,7 +2204,7 @@ struct OnboardingDecisionTests {
         (Facts(reported: [.consentRequired]), [.consent]),
         // "About you" answered or skipped once.
         (Facts(userKnown: true, consentVersion: "v2", policyVersion: "v2", aboutYouDone: true), []),
-    ])
+    ] as [(Facts, [OnboardingCoordinator.Step])]) // typed: 3.6 s to infer on Xcode 27, too long for Xcode 26
     func missing(facts: Facts, expected: [OnboardingCoordinator.Step]) {
         #expect(OnboardingCoordinator.missing(facts) == expected)
     }
