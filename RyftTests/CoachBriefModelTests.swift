@@ -290,6 +290,35 @@ struct CoachBriefModelTests {
         #expect(!rig.model.isDated)
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func relaunch_194_3_keepsThePostStatusBriefForTheAccountDay() async throws {
+        let rig = Rig()
+        let today = rig.day()
+        let yesterday = MockCoach.brief(.mara, day: rig.day(-1), stale: true, now: rig.clock.now())
+        let api = rig.api
+        api.beforeCoachBrief = { [api] in
+            // Until morning input arrives, the undated request falls back despite the active status.
+            api.coachBriefOverride = api.coachBriefDays.last == .some(nil) ? yesterday : nil
+        }
+        await rig.model.load()
+        #expect(rig.model.brief?.day == yesterday.day)
+
+        _ = try await api.putStatus(StatusPut(status: .sick, from: today))
+        rig.model.refreshAfterStatusChange(at: rig.clock.now())
+        try #require(await eventually { rig.document?.brief.day == today && rig.document?.brief.stance.resolved == .paused })
+
+        let relaunched = CoachBriefModel(env: rig.env)
+        await relaunched.load()
+        #expect(api.coachBriefDays == [nil, today, today])
+        #expect(relaunched.brief?.day == today && relaunched.brief?.stance.resolved == .paused)
+        #expect(rig.document?.brief.day == today && rig.document?.brief.stance.resolved == .paused)
+
+        rig.clock.advance(by: .seconds(86_400))
+        api.beforeCoachBrief = nil
+        await CoachBriefModel(env: rig.env).load()
+        #expect(api.coachBriefDays == [nil, today, today, nil], "the dated requirement expires at account midnight")
+    }
+
     @Test func aDatedBriefGetsNoStrainSoFar() async throws {
         let rig = Rig(online: false)
         rig.seed(day: rig.day(-1))

@@ -1,13 +1,16 @@
 // The status sheet (design-spec §2, artboard `coach/status-sheet`): opened only from the brief card's status control. Five
-// rows in the user's own words, an optional last day, one Save. From is always today (no back-dating in A4, lead
-// decision); a `PUT` of the same status from today joins the running period. The status word is shown here and never on
-// the card behind it (D12).
+// rows in the user's own words, an optional last day, one Save. From is the account day confirmed in the sheet; a `PUT`
+// of the same status from that day joins the running period. The status word is shown here and never on the card behind
+// it (D12).
+import Combine
 import SwiftUI
+import UIKit
 
 struct AthleteStatusSheet: View {
     @Bindable var model: AthleteStatusSheetModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var clockChanges = 0
 
     /// The rows, in the spec's order.
     private static let options: [StatusInput] = [.normal, .sick, .injured, .travelling, .onBreak]
@@ -18,11 +21,7 @@ struct AthleteStatusSheet: View {
     var body: some View {
         SheetFrame(Text(verbatim: title), closeLabel: Text(verbatim: closeTitle)) {
             PillButton(Text(verbatim: saveTitle), size: .compact, systemImage: PillButton.Icon.confirm, busy: model.saving) {
-                guard await model.save() else { return }
-                if let announcement = model.announcement {
-                    AccessibilityNotification.Announcement(announcement).post()
-                }
-                dismiss()
+                await save()
             }
             .disabled(!model.canSave)
             .accessibilityIdentifier("status.save")
@@ -48,6 +47,19 @@ struct AthleteStatusSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("status.sheet")
         .task { await model.load() }
+        .task(id: clockChanges) {
+            await model.waitForDayChange()
+            if !Task.isCancelled, model.dayChanged { dismiss() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            clockChanges += 1
+        }
+        .onChange(of: model.calendar.timeZone) { _, _ in clockChanges += 1 }
+        .onChange(of: model.announcement) { _, announcement in
+            guard let announcement else { return }
+            AccessibilityNotification.Announcement(announcement).post()
+            dismiss()
+        }
     }
 
     // MARK: blocks
@@ -172,16 +184,13 @@ struct AthleteStatusSheet: View {
             case .failed(let failure, let details):
                 InlineMessage(message: model.failureMessage(failure),
                               systemImage: "exclamationmark.circle", details: details,
-                              retry: { _ = await retry() }, identifier: "status.error")
+                              retry: { await save() }, identifier: "status.error")
             }
         }
     }
 
-    private func retry() async -> Bool {
-        guard await model.save() else { return false }
-        if let announcement = model.announcement { AccessibilityNotification.Announcement(announcement).post() }
-        dismiss()
-        return true
+    private func save() async {
+        if await model.save(), model.announcement == nil { dismiss() }
     }
 
     // MARK: words

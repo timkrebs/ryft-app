@@ -35,6 +35,7 @@ final class AthleteStatusSheetModel: Identifiable {
     let id = UUID()
     let store: AthleteStatusStore
     let owner: AthleteStatusStore.Owner
+    let confirmedDay: String
     let locale: Locale
     /// The strings in `locale`'s language (`Bundle.strings(for:)`), as the coach's mapper has them.
     let bundle: Bundle
@@ -54,11 +55,13 @@ final class AthleteStatusSheetModel: Identifiable {
     @ObservationIgnored private var connectivityWatch: ObservationWatch?
     @ObservationIgnored private var wasOffline: Bool
     @ObservationIgnored private var readVersion = 0
+    @ObservationIgnored private var saveAttempt: UUID?
 
     /// `openConsent`: the consent screen (`OnboardingCoordinator.show(.consent)`), offered only when it can help.
     init(store: AthleteStatusStore, locale: Locale = .current, openConsent: @escaping () -> Void = {}) {
         self.store = store
         owner = store.owner
+        confirmedDay = store.accountToday
         self.locale = locale
         bundle = .strings(for: locale)
         self.openConsent = openConsent
@@ -70,13 +73,13 @@ final class AthleteStatusSheetModel: Identifiable {
     // MARK: what the sheet shows
 
     var calendar: Calendar { store.calendar }
-    var today: String { store.accountToday }
+    var dayChanged: Bool { store.accountToday != confirmedDay }
     var isOffline: Bool { !store.online }
     /// The "When" group: only for a status other than `No status`.
     var showsWhen: Bool { selection.map { $0 != .normal } ?? false }
 
     private var confirmedState: StatusState? {
-        guard readState == .available, !isOffline, store.owns(owner) else { return nil }
+        guard readState == .available, !isOffline, !dayChanged, store.owns(owner) else { return nil }
         return store.state
     }
 
@@ -102,7 +105,7 @@ final class AthleteStatusSheetModel: Identifiable {
 
     /// The days the end may be: today … today + 180, each at noon in the account's zone.
     var lastDayRange: ClosedRange<Date> {
-        let start = noon(of: today) ?? lastDay
+        let start = noon(of: confirmedDay) ?? lastDay
         let end = calendar.date(byAdding: .day, value: Self.maxDaysAhead, to: start) ?? start
         return start...end
     }
@@ -167,6 +170,10 @@ final class AthleteStatusSheetModel: Identifiable {
         await readCurrentStatus(userInitiated: userInitiated)
     }
 
+    func waitForDayChange() async {
+        await store.waitForDayChange(from: confirmedDay)
+    }
+
     private func connectivityChanged() {
         let offline = isOffline
         guard wasOffline != offline else { return }
@@ -182,7 +189,7 @@ final class AthleteStatusSheetModel: Identifiable {
     }
 
     private func readCurrentStatus(userInitiated: Bool = false, fresh: Bool = false) async {
-        guard store.owns(owner) else { return }
+        guard store.owns(owner), !dayChanged else { return }
         guard !isOffline else {
             readState = .unavailable
             return
@@ -192,20 +199,30 @@ final class AthleteStatusSheetModel: Identifiable {
         readState = .loading
         if !touched { selection = nil }
         let state = await store.open(userInitiated: userInitiated, fresh: fresh)
-        guard !Task.isCancelled, store.owns(owner), version == readVersion else { return }
+        guard !Task.isCancelled, store.owns(owner), !dayChanged, version == readVersion else { return }
         readState = state == nil || isOffline ? .unavailable : .available
         if !touched { adopt() }
     }
 
-    /// Returns true when the sheet can close: saved, or the control went (`404`), or the answer isn't this sheet's.
+    /// Returns true when the sheet can close: saved, the day moved on, the control went (`404`), or the answer isn't this
+    /// sheet's.
     func save() async -> Bool {
+        if dayChanged { return true }
         guard canSave, let draft else { return false }
+        let attempt = UUID()
+        saveAttempt = attempt
         saving = true
         notice = nil
         defer { saving = false }
-        switch await store.set(draft.status, until: draft.until, for: owner) {
+        let result = await store.set(draft.status, until: draft.until, for: owner, confirmedDay: confirmedDay) { [weak self] matches in
+            guard let self, self.saveAttempt == attempt, !self.dayChanged else { return }
+            self.saveAttempt = nil
+            self.notice = nil
+            if matches { self.announceSaved(draft) }
+        }
+        switch result {
         case .saved:
-            announcement = draft.status == .normal ? removedAnnouncement : setAnnouncement
+            announceSaved(draft)
             return true
         case .notAvailable, .dropped:
             return true
@@ -214,11 +231,11 @@ final class AthleteStatusSheetModel: Identifiable {
         case .invalidDate(let details):
             notice = .invalidDate(details: details)
         case .failed(let failure, let details):
-            notice = .failed(failure, details: details)
+            if saveAttempt == attempt { notice = .failed(failure, details: details) }
         case .offline, .busy:
             break
         }
-        return false
+        return announcement != nil
     }
 
     /// "Review consent": the consent screen, only when agreeing can help.
@@ -268,7 +285,7 @@ final class AthleteStatusSheetModel: Identifiable {
     }
 
     private var defaultLastDay: Date {
-        let start = noon(of: today) ?? store.now
+        let start = noon(of: confirmedDay) ?? store.now
         return calendar.date(byAdding: .day, value: Self.defaultDaysAhead, to: start) ?? start
     }
 
@@ -278,8 +295,13 @@ final class AthleteStatusSheetModel: Identifiable {
     }
 
     private func clearFailure() {
+        saveAttempt = nil
         if case .consent = notice { return }
         notice = nil
+    }
+
+    private func announceSaved(_ draft: Draft) {
+        announcement = draft.status == .normal ? removedAnnouncement : setAnnouncement
     }
 
     /// A served status as the request's: the five the app knows; anything else is `on_break` (API.md).

@@ -26,6 +26,8 @@ final class CoachBriefModel {
         let fetchedAt: Date
         /// Nil for Demo, which has no account consent.
         let grant: Consent?
+        /// The account day that needs a dated read after a status write, even on relaunch.
+        var statusRefreshDay: String? = nil
     }
 
     /// The strain the Train needle shows and the account's day it is for (`TodayContent.strainSoFar`): drawn only
@@ -300,7 +302,7 @@ final class CoachBriefModel {
             switch read.value {
             case .brief(let brief):
                 availability = .live
-                store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant))
+                store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant, statusRefreshDay: refresh?.day))
                 answered = (owner, read.asked)
             case .notLive:
                 availability = .notLive
@@ -377,6 +379,9 @@ final class CoachBriefModel {
             return
         }
         cached = disk
+        if statusRefresh == nil, let day = disk.statusRefreshDay, day == accountToday {
+            statusRefresh = StatusRefresh(day: day)
+        }
     }
 
     /// The brief in memory was read under a grant that is no longer the account's (a withdrawal here or on another
@@ -413,6 +418,7 @@ final class CoachBriefModel {
             env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
         }
         generation += 1
+        statusRefresh = nil
         availability = .unknown
     }
 
