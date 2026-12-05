@@ -149,7 +149,7 @@ struct AthleteStatusSheet: View {
                                               locale: locale, comment: "Status sheet: RYFT refused the last day (out of range). Nothing was saved."),
                               systemImage: "exclamationmark.circle", details: details, identifier: "status.error")
             case .failed(let failure, let details):
-                InlineMessage(message: failure == .noAnswer ? failure.saveMessage : errorMessage,
+                InlineMessage(message: model.failureMessage(failure),
                               systemImage: "exclamationmark.circle", details: details,
                               retry: { _ = await retry() }, identifier: "status.error")
             }
@@ -182,11 +182,6 @@ struct AthleteStatusSheet: View {
     private var reviewConsentTitle: String {
         String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale,
                comment: "Coach: the text button that opens the consent screen.")
-    }
-
-    private var errorMessage: String {
-        String(localized: "status.error", defaultValue: "RYFT couldn't save your status. Nothing was changed.", bundle: bundle,
-               locale: locale, comment: "Status sheet: the write failed (server error, too many requests). Nothing was saved.")
     }
 }
 

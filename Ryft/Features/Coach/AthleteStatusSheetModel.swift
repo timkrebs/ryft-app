@@ -192,6 +192,19 @@ final class AthleteStatusSheetModel: Identifiable {
                locale: locale, comment: "VoiceOver announcement after a status was saved and the sheet closed.")
     }
 
+    /// The failure notice's sentence (review A2). No answer or a `5xx`: it may have saved, and the re-read didn't show it
+    /// (one that does closes the sheet as saved), so it says "may not have saved". "Nothing was changed" only where that
+    /// is true: `429`, a refusal, nothing sent.
+    func failureMessage(_ failure: SettingsWriteFailure) -> String {
+        if failure.rereads {
+            return String(localized: "status.error.unsure", defaultValue: "RYFT may not have saved your status. Try again in a moment.",
+                          bundle: bundle, locale: locale,
+                          comment: "Status sheet: the write got no answer or a server error (5xx), so it may or may not have saved. Try again sends the same status.")
+        }
+        return String(localized: "status.error", defaultValue: "RYFT couldn't save your status. Nothing was changed.", bundle: bundle,
+                      locale: locale, comment: "Status sheet: RYFT refused the write or was busy (too many requests). Nothing was saved.")
+    }
+
     var removedAnnouncement: String {
         String(localized: "status.announce.removed", defaultValue: "Status removed.", bundle: bundle, locale: locale,
                comment: "VoiceOver announcement after No status was saved and the sheet closed.")

@@ -9,7 +9,8 @@ import OSLog
 
 /// What a status write came to (design note §1.3).
 enum AthleteStatusWriteResult: Equatable, Sendable {
-    /// `200`: RYFT stored it; the brief, today's scores and the trends read again (`AthleteStatusStore.written`).
+    /// `200`, or a write that may have saved whose re-read shows it stored: the brief, today's scores and the trends read
+    /// again (`AthleteStatusStore.written`).
     case saved
     /// `404` without a `code`: the flag is off for the account (a status other than `normal`) or the server doesn't serve
     /// the route. The control goes; nothing local is dropped.
@@ -63,6 +64,9 @@ final class AthleteStatusStore {
     private(set) var writing = false
     /// A write was stored, at `env.clock`'s time (`ScreenModels`: the brief, today's scores and the trends read again).
     @ObservationIgnored var written: (@MainActor (Date) -> Void)?
+    /// Writes stored so far, and when the last was: a read asked before it answers for an older state (review A3).
+    @ObservationIgnored private var storedWrites = 0
+    @ObservationIgnored private var lastStoredWriteAt: Date?
     /// The gate as last seen: any change lets a verdict go.
     @ObservationIgnored private var lastEnabled: Bool?
     @ObservationIgnored private var enabledWatch: ObservationWatch?
@@ -117,14 +121,19 @@ final class AthleteStatusStore {
     /// One read of today's status and the stored periods, when the sheet opens. The gate off sends nothing; a `404`
     /// without a code is caught inside the flight (the scheduler records a success) and hides the control; offline the
     /// scheduler sends nothing and the sheet works from what it has.
+    ///
+    /// A read never overwrites a write that was stored after it was asked (review A3): it joins only a `GET` started at
+    /// or after the last stored write (`.changed(since:)`), and an opening that began before that write drops its answer.
     func open() async {
         noteEnabled()
         guard enabled, !Task.isCancelled, availability != .notServed, availability != .notWritable else { return }
         let owner = self.owner
         let api = env.api
+        let askedAfter = storedWrites
+        let mode: ReadMode = lastStoredWriteAt.map { .changed(since: $0) } ?? .latest
         do {
             let read = try await env.reads.run(ReadKey(.athleteStatus, id: String(owner.generation)),
-                                               mode: .latest) { () async throws -> Read in
+                                               mode: mode) { () async throws -> Read in
                 guard self.owns(owner), self.enabled else { throw ReadScheduler.NotSent() }
                 do {
                     return .state(try await api.status())
@@ -132,7 +141,7 @@ final class AthleteStatusStore {
                     return .notServed
                 }
             }
-            guard !Task.isCancelled, owns(owner), enabled, let read else { return }
+            guard !Task.isCancelled, owns(owner), enabled, storedWrites == askedAfter, let read else { return }
             switch read {
             case .state(let answer): accept(answer)
             case .notServed: judge(.notServed)
@@ -147,7 +156,9 @@ final class AthleteStatusStore {
 
     /// `PUT /v1/me/status` from today (`from` is never sent: A4 doesn't back-date), open or `until` a day in the account's
     /// zone. One attempt, an answer within `SettingsWrite.deadline`. `PUT` is idempotent, so a write that may have saved
-    /// reads `GET` again and the sheet offers Try again with the same body.
+    /// (no answer, `5xx`) reads `GET` again: showing what was sent, it is saved; showing anything else than before the
+    /// write, the brief, today and the trends are told all the same (review A1); otherwise the sheet offers Try again with
+    /// the same body.
     func set(_ input: StatusInput, until: String?) async -> AthleteStatusWriteResult {
         noteEnabled()
         guard enabled else { return .dropped }
@@ -159,11 +170,11 @@ final class AthleteStatusStore {
         let body = StatusPut(status: input, until: input == .normal ? nil : until)
         writing = true
         defer { if owns(owner) { writing = false } }
+        let before = state
         do {
             let answer = try await SettingsWrite.answer(in: env) { try await api.putStatus(body) }
             guard !Task.isCancelled, owns(owner) else { return .dropped }
-            accept(answer)
-            written?(env.clock.now())
+            stored(answer)
             return .saved
         } catch where error.isCancellation {
             return .dropped
@@ -183,7 +194,14 @@ final class AthleteStatusStore {
             }
             let failure = SettingsWriteFailure(error)
             // It may have saved, or RYFT holds something else than the sheet shows: ask again before answering.
-            if failure.rereads { await open() }
+            guard failure.rereads else { return .failed(failure, details: error.diagnosticDetails) }
+            await open()
+            guard !Task.isCancelled, owns(owner) else { return .dropped }
+            if let after = state, after.shows(body) {
+                stored(after)
+                return .saved
+            }
+            if let after = state, after != before { written?(env.clock.now()) }
             return .failed(failure, details: error.diagnosticDetails)
         }
     }
@@ -198,6 +216,8 @@ final class AthleteStatusStore {
         fetchedAt = nil
         verdict = nil
         writing = false
+        storedWrites = 0
+        lastStoredWriteAt = nil
     }
 
     // MARK: private
@@ -211,6 +231,16 @@ final class AthleteStatusStore {
         state = answer
         fetchedAt = now
         judge(.live)
+    }
+
+    /// RYFT stored a write (its answer, or a re-read that shows it): a read asked before now doesn't overwrite it, and the
+    /// brief, today's scores and the trends read again.
+    private func stored(_ answer: StatusState) {
+        let at = env.clock.now()
+        accept(answer)
+        storedWrites += 1
+        lastStoredWriteAt = at
+        written?(at)
     }
 
     private func judge(_ availability: Availability) {
@@ -237,6 +267,16 @@ final class AthleteStatusStore {
             status \(what, privacy: .public) failed: status \(apiError?.status ?? 0, privacy: .public) \
             request \(apiError?.requestID ?? "-", privacy: .public)
             """)
+    }
+}
+
+extension StatusState {
+    /// Today reads as `body` painted it from today: its status and its last day (`normal`: no status today). A re-read
+    /// after a write that may have saved decides by it.
+    func shows(_ body: StatusPut) -> Bool {
+        if body.status == .normal { return status.isNormal }
+        guard !status.isNormal, let current, current.status == body.status.status else { return false }
+        return current.until == body.until
     }
 }
 

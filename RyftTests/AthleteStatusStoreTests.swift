@@ -253,15 +253,69 @@ struct AthleteStatusStoreTests {
         #expect(model.canSave, "and can be sent again")
     }
 
-    /// No answer in time (it may have saved): `GET` is asked again before the sheet answers.
+    /// No answer in time (it may have saved): `GET` is asked again before the sheet answers. It shows what was sent, so the
+    /// write counts as saved, and the brief, today's scores and the trends are told (review A1).
     @Test func noAnswerRereads() async {
         let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        rig.api.losesNextStatusAnswer = APIError.transport(URLError(.timedOut))
+        let result = await rig.store.set(.travelling, until: rig.day(3))
+        #expect(result == .saved, "the re-read shows the sent status: \(result)")
+        #expect(rig.writes == 1, "Try again isn't needed")
+        #expect(rig.reads == 1, "read again")
+        #expect(rig.store.current?.status == .travelling && rig.store.current?.until == rig.day(3))
+        #expect(rig.store.availability == .live)
+        #expect(!rig.store.writing)
+        #expect(written.at == [rig.clock.now()], "the brief reads again, trends go stale, Today revalidates")
+    }
+
+    /// No answer, and the re-read shows nothing was stored and nothing else changed: not saved, and nothing is told.
+    @Test func noAnswerNotStoredTellsNothing() async {
+        let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        await rig.store.open()
         rig.api.faults["putStatus"] = .init(.timeout, times: 1)
         let result = await rig.store.set(.sick, until: nil)
         if case .failed(.noAnswer, _) = result {} else { Issue.record("no answer: \(result)") }
-        #expect(rig.reads == 1, "read again")
-        #expect(rig.store.availability == .live)
-        #expect(!rig.store.writing)
+        #expect(rig.reads == 2, "read again")
+        #expect(rig.store.state == .empty)
+        #expect(written.at.isEmpty, "the state is as it was: nothing to read again")
+    }
+
+    /// The re-read shows a state other than before the write (another device's): not this write's, so it failed, but the
+    /// brief and the trends are told all the same.
+    @Test func rereadShowingAnotherChangeTellsTheBrief() async throws {
+        let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        await rig.store.open()
+        try await rig.stored(.injured)
+        rig.api.faults["putStatus"] = .init(.status(500, retryAfter: nil), times: 1)
+        let result = await rig.store.set(.sick, until: nil)
+        if case .failed(.serverError, _) = result {} else { Issue.record("server error: \(result)") }
+        #expect(rig.store.current?.status == .injured)
+        #expect(written.at == [rig.clock.now()])
+    }
+
+    /// A `5xx` after the write went through: the re-read shows it stored, so it is saved and told (review A1, A2).
+    @Test func serverErrorThatSavedIsSaved() async {
+        let rig = StatusRig()
+        let written = Written()
+        rig.store.written = { written.at.append($0) }
+        rig.api.losesNextStatusAnswer = APIError.http(503, "unavailable")
+        #expect(await rig.store.set(.sick, until: nil) == .saved)
+        #expect(rig.reads == 1)
+        #expect(rig.store.current?.status == .sick)
+        #expect(written.at == [rig.clock.now()])
+
+        // No status, the same way: the re-read shows none.
+        rig.clock.advance(by: .seconds(60))
+        rig.api.losesNextStatusAnswer = APIError.http(502, "bad gateway")
+        #expect(await rig.store.set(.normal, until: nil) == .saved)
+        #expect(rig.store.state?.status.isNormal == true)
+        #expect(written.at.count == 2)
     }
 
     /// `5xx` reads again as well (`SettingsWriteFailure.rereads`); `429` changed nothing, so nothing is asked.
@@ -275,6 +329,68 @@ struct AthleteStatusStoreTests {
         let busy = await rig.store.set(.sick, until: nil)
         if case .failed(.busy, _) = busy {} else { Issue.record("busy: \(busy)") }
         #expect(rig.reads == 1)
+    }
+
+    /// The sheet: a write whose answer was lost but whose re-read shows the draft stored closes as saved, with the
+    /// announcement (review A2).
+    @Test func sheetTakesARereadShowingTheDraftAsSaved() async {
+        let rig = StatusRig()
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
+        model.select(.sick)
+        rig.api.losesNextStatusAnswer = APIError.http(500, "internal")
+        #expect(await model.save(), "the sheet closes")
+        #expect(model.announcement == model.setAnnouncement)
+        #expect(model.notice == nil)
+    }
+
+    /// The sheet's words for a write that failed: "Nothing was changed" only where it's true (`429`, a refusal); a `5xx` or
+    /// no answer may have saved, and Try again stays live after the re-read (review A2).
+    @Test func sheetSaysNothingChangedOnlyWhereItsTrue() async {
+        let rig = StatusRig()
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
+        model.select(.sick)
+
+        rig.api.faults["putStatus"] = .init(.status(503, retryAfter: nil), times: 1)
+        #expect(await model.save() == false)
+        guard case .failed(let failure, _) = model.notice else { Issue.record("a failure shows"); return }
+        #expect(failure == .serverError)
+        let unsure = model.failureMessage(failure)
+        #expect(!unsure.contains("Nothing was changed"), "a 5xx may have saved: \(unsure)")
+        #expect(unsure.contains("may not have saved"))
+        #expect(model.canSave, "Try again can go")
+        #expect(!model.failureMessage(.noAnswer).contains("Nothing was changed"))
+
+        for failure in [SettingsWriteFailure.busy, .refused] {
+            #expect(model.failureMessage(failure).contains("Nothing was changed"), "\(failure)")
+        }
+    }
+
+    // MARK: reads and writes in flight
+
+    /// A `GET` answered before a write landed comes back after it: it doesn't overwrite the write's answer (review A3).
+    @Test(.timeLimit(.minutes(1)))
+    func aReadAskedBeforeAWriteDoesntOverwriteIt() async {
+        let rig = StatusRig()
+        let hold = RequestHold()
+        rig.api.beforeStatus = { await hold.wait() }
+        let store = rig.store
+        let reading = Task { await store.open() }
+        #expect(await eventually { hold.waiting == 1 }, "the read has answered no status; the answer is on its way")
+        rig.api.beforeStatus = nil
+
+        rig.clock.advance(by: .seconds(1))
+        #expect(await store.set(.sick, until: nil) == .saved)
+        hold.release()
+        await reading.value
+        #expect(store.current?.status == .sick, "the older answer doesn't overwrite the write's")
+
+        // The next opening reads again, and takes its answer.
+        rig.clock.advance(by: .seconds(1))
+        await store.open()
+        #expect(rig.reads == 2)
+        #expect(store.current?.status == .sick)
     }
 
     @Test func offlineSendsNothing() async {

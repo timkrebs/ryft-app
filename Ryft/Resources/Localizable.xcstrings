@@ -20268,7 +20268,7 @@
       }
     },
     "status.error" : {
-      "comment" : "Status sheet: the write failed (server error, too many requests). Nothing was saved.",
+      "comment" : "Status sheet: RYFT refused the write or was busy (too many requests). Nothing was saved.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20297,6 +20297,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That date can't be used."
+          }
+        }
+      }
+    },
+    "status.error.unsure" : {
+      "comment" : "Status sheet: the write got no answer or a server error (5xx), so it may or may not have saved. Try again sends the same status.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT hat deinen Status möglicherweise nicht gespeichert. Versuche es gleich erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT may not have saved your status. Try again in a moment."
           }
         }
       }

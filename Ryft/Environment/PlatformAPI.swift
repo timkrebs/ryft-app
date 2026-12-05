@@ -246,7 +246,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var beforeCoachBrief: (@Sendable () async -> Void)?
     /// Runs as each `PUT /v1/me/status` arrives, before it answers (tests switch the account while the write is out).
     var beforePutStatus: (@Sendable () async -> Void)?
-    /// Runs as each `GET /v1/me/status` arrives, before it answers (tests switch the account while the export reads it).
+    /// Runs as each `GET /v1/me/status` has been read, before its answer goes back (tests switch the account while the
+    /// export reads it, or hold an answer on its way while a write lands).
     var beforeStatus: (@Sendable () async -> Void)?
     /// Runs as each `GET /v1/trends` arrives, before it answers (tests change the trends while a read is out).
     var beforeTrends: (@Sendable () async -> Void)?
@@ -268,6 +269,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         set { lock.withLock { lostDeleteAnswer = newValue } }
     }
     private var lostDeleteAnswer: Error?
+    /// The next `PUT /v1/me/status` is stored, then answered with this error: a response lost on the way, or a `5xx` after
+    /// the write went through.
+    var losesNextStatusAnswer: Error? {
+        get { lock.withLock { lostStatusAnswer } }
+        set { lock.withLock { lostStatusAnswer = newValue } }
+    }
+    private var lostStatusAnswer: Error?
     /// Sets an answer as another device would (tests).
     func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
     #endif
@@ -1029,12 +1037,14 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func status() async throws -> StatusState {
         try enter("status")
+        if !statusLive { throw APIError.http(404, "not found") }
+        let today = recoveryClock.day(at: now())
+        // Read now, answered after the hold: what a write landing meanwhile changes isn't in this answer.
+        let answer = lock.withLock { statusPeriods.state(today: today) }
         #if DEBUG
         if let hold = beforeStatus { await hold() }
         #endif
-        if !statusLive { throw APIError.http(404, "not found") }
-        let today = recoveryClock.day(at: now())
-        return lock.withLock { statusPeriods.state(today: today) }
+        return answer
     }
 
     /// The platform's checks in its order (API.md → the status switch): `400` malformed body or date, `422` outside the
@@ -1068,10 +1078,14 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
             }
             guard statusConsentNamed else { throw APIError.http(403, "consent required", code: .consentRequired) }
         }
-        return lock.withLock {
+        let stored = lock.withLock {
             statusPeriods.paint(body.status.status, from: from, until: body.until, now: now)
             return statusPeriods.state(today: today)
         }
+        #if DEBUG
+        if let lost = lock.withLock({ () -> Error? in defer { lostStatusAnswer = nil }; return lostStatusAnswer }) { throw lost }
+        #endif
+        return stored
     }
 
     func deleteStatus() async throws {
