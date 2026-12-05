@@ -15,9 +15,11 @@ final class TrainStore {
                                    checksLaunchOrder: true)
 
     static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "train")
-    static let schema = Schema([LocalSession.self, LocalSessionExercise.self, LocalSet.self,
-                                CachedExercise.self, CachedPlan.self, PendingTrainOp.self,
-                                ImportMapping.self, PendingImport.self] + readModels + activityModels)
+    /// Every model the container holds: the schema, and what `rollBack` settles.
+    static let models: [any PersistentModel.Type] = [LocalSession.self, LocalSessionExercise.self, LocalSet.self,
+                                                     CachedExercise.self, CachedPlan.self, PendingTrainOp.self,
+                                                     ImportMapping.self, PendingImport.self] + readModels + activityModels
+    static let schema = Schema(models)
 
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
@@ -121,6 +123,21 @@ final class TrainStore {
         }
     }
 
+    /// After a refused save, restore the context from the file and settle its reads. Every rollback goes through here.
+    ///
+    /// SwiftData below iOS 27 (seen on 26.1 and 26.5; 27.2 is right): after a rollback that took back deletes, the next
+    /// fetch through the context, of whatever model, misses the rows the rollback restored; the fetch after it sees
+    /// them. A count of another model settled it on 26.1, so try a count of each model on this path. If reads still fail,
+    /// replay keeps the queued ops and confirms empty session lookups before treating them as discards.
+    func rollBack() {
+        context.rollback()
+        for model in Self.models { settle(model) }
+    }
+
+    private func settle<T: PersistentModel>(_ model: T.Type) {
+        _ = try? context.fetchCount(FetchDescriptor<T>())
+    }
+
     // MARK: sessions
 
     /// Whose sessions Train's reads may show (RFT-124, Codex round 6). While an account's wipe is owed (it failed, and
@@ -162,12 +179,16 @@ final class TrainStore {
         storedSession(id: id).flatMap { readScope().admits($0) ? $0 : nil }
     }
 
-    /// `session(id:)` without `readScope`: the outbox's lookup. Its ops are bound to their owners already, and a session
-    /// it can't see would read as discarded, its ops dropped.
+    /// Best-effort lookup for display and counts. Replay uses `fetchStoredSession(id:)` to tell an error from a miss.
     func storedSession(id: UUID) -> LocalSession? {
+        try? fetchStoredSession(id: id)
+    }
+
+    /// The replay's lookup skips `readScope` because ops are already bound. A read error must keep the op queued.
+    func fetchStoredSession(id: UUID) throws -> LocalSession? {
         var d = FetchDescriptor<LocalSession>(predicate: #Predicate { $0.id == id && $0.parkedFor == nil })
         d.fetchLimit = 1
-        return (try? context.fetch(d))?.first
+        return try context.fetch(d).first
     }
 
     /// The workout being logged, if any (the newest one if several survived). Never a parked one (`parkedFor`), nor
@@ -317,6 +338,8 @@ final class TrainStore {
     }
 
     func dequeue(_ op: PendingTrainOp) {
+        // A discard can already have removed this op while its request was out.
+        guard op.modelContext != nil else { return }
         context.delete(op)
         save()
     }
@@ -633,7 +656,7 @@ final class TrainStore {
         }
         for exercise in exercises { context.delete(exercise) }
         guard save() else {
-            context.rollback()
+            rollBack()
             Self.log.error("Train: expired parked workouts weren't deleted; the next launch tries again")
             return false
         }

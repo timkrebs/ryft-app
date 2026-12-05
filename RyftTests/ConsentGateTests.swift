@@ -1260,7 +1260,9 @@ struct ConsentTrainTests {
         sync.sessionChanged(second)
         await sync.flush()
         #expect(api.count("putSession") == 0) // the second op never overtakes the first
-        #expect(store.pendingOps().map(\.sessionId) == [first.id, second.id])
+        let queuedIDs: [UUID] = store.pendingOps().map(\.sessionId) // typed: slow to infer on Xcode 26
+        let expectedIDs: [UUID] = [first.id, second.id]
+        #expect(queuedIDs == expectedIDs)
     }
 
     @Test func aWithdrawalMidQueueHoldsTheNextOp() async {
