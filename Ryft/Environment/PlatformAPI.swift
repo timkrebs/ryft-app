@@ -246,6 +246,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var beforeCoachBrief: (@Sendable () async -> Void)?
     /// Runs as each `PUT /v1/me/status` arrives, before it answers (tests switch the account while the write is out).
     var beforePutStatus: (@Sendable () async -> Void)?
+    /// Runs as each `GET /v1/me/status` arrives, before it answers (tests switch the account while the export reads it).
+    var beforeStatus: (@Sendable () async -> Void)?
     /// Runs as each `GET /v1/trends` arrives, before it answers (tests change the trends while a read is out).
     var beforeTrends: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
@@ -1025,6 +1027,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     func status() async throws -> StatusState {
         try enter("status")
+        #if DEBUG
+        if let hold = beforeStatus { await hold() }
+        #endif
         if !statusLive { throw APIError.http(404, "not found") }
         let today = recoveryClock.day(at: now())
         return lock.withLock { statusPeriods.state(today: today) }
