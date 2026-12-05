@@ -111,7 +111,7 @@ private struct CoachWhyBody: View {
             }
             ForEach(why.sections, id: \.title) { section in
                 CoachWhySectionView(section: section, presentation: presentation, words: words)
-                    .id(CoachWhySection(section.id))
+                    .whyAnchor(CoachWhySection(section.id))
             }
             if let yesterday = why.yesterday, !(yesterday.target + yesterday.happened + yesterday.changed).isEmpty {
                 // "Yesterday", or the day before the brief's own day when that isn't yesterday (a stale brief's).
@@ -122,7 +122,7 @@ private struct CoachWhyBody: View {
                         block(words.changed, yesterday.changed)
                     }
                 }
-                .id(CoachWhySection.yesterday)
+                .whyAnchor(.yesterday)
             }
             if !why.levers.isEmpty {
                 CoachWhyGroup(title: words.levers, trailing: nil, identifier: "coach.why.section.levers") {
@@ -160,6 +160,30 @@ private struct CoachWhyBody: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// Where the sheet scrolls to for a section (a row's opening, PR B review B4): a clear strip right above the section, laid
+/// out in the gap before it (the negative padding gives that height back, so nothing moves). Scrolled to the top, the strip
+/// takes the pinned header's band (`SheetFrame`'s `underPinnedHeader`, 12, over the scroll view's top) and the body's own
+/// gap under it (`SheetFrameSpec.bodyGap`): the section's title and its measured/estimated word sit 12 under the band's
+/// rule, as the body's first line sits under the header at rest, at any text size. Today's card opens at the top (no
+/// section) and never scrolls.
+private enum CoachWhyAnchor {
+    static let height = PinnedBarSpec.topPadding + SheetFrameSpec.bodyGap
+}
+
+private extension View {
+    func whyAnchor(_ section: CoachWhySection) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: CoachWhyAnchor.height)
+                .id(section)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            self
+        }
+        .padding(.top, -CoachWhyAnchor.height)
     }
 }
 
