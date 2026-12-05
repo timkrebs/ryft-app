@@ -28,3 +28,21 @@ Round 1 fixes: `62c16759` (A4, A6, A7; sync-engineer), `a0cffaa0` (A1–A3), `d0
 `63bfe2c2` (A12 review shots; ios-developer). Each behaviour fix has a test that was red on the old code. Shots (30,
 EN/DE, default/AX3) in `previews/pr-a/` (local, not committed), checked by the lead: sheet, consent notice, paused
 card, Insights legend and Avg/Min/Max.
+
+## PR B (`feat/coach-rows`), round 1 (read-only: code-reviewer, ui-validator on the shots)
+
+No blocking findings.
+
+| # | Finding | From | Severity | Fix |
+|---|---|---|---|---|
+| B0 | Fitness row: "12.4 so far" with no needle | lead | — | as designed (spec D15: the hero ruler above carries the needle; the row says it in words, under the same day rule as the needle) |
+| B1 | The no-plan Nutrition row's consent tap could do nothing (the coordinator didn't see consent missing) | code | should-fix | consent path and hint only when agreeing can help (`ConsentState.policyConsentCanHelp`), else the Why sheet at Fuel |
+| B2 | Every tab switch sent a new `GET /v1/coach/brief` | code | should-fix | a non-user load returns early for the same owner and `since`; a newer score or midnight still reads |
+| B3 | The row and the hero could read different strain values | code | should-fix | the row takes the hero's score and day |
+| B4 | Why sheet opened at a section hid the header under the pinned bar | ui | should-fix | a 24 pt anchor above each section |
+| B5 | Sleep caption repeated "Sleep need" | ui | should-fix | `coach.row.sleep.caption` "Need … · wake …" / „Bedarf … · Aufwachen …“ |
+| B6 | At AX3 the kicker's "·" started a line | ui | nit | no-break space before the separator (EN, DE) |
+| B7 | Fixed `sleep()` in UI tests | code | nit | waits on conditions |
+
+Fixes: `965f3e9c`, `aec994d1`, `2ff888c6`, `71a8fed3`; each behaviour fix test-first. Shots re-captured in
+`previews/pr-b/` (local, not committed).

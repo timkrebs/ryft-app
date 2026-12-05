@@ -12,6 +12,8 @@ struct StrainView: View {
     @State private var autoOpen = UserDefaults.standard.bool(forKey: "RyftOpenWorkout")
     /// The Add activity sheet for the shown day.
     @State private var adding: AddActivityModel?
+    /// The coach row's Why sheet, open at Training.
+    @State private var whyOpening: CoachWhyOpening?
 
     private var model: StrainViewModel { screens.strain }
 
@@ -23,6 +25,9 @@ struct StrainView: View {
                 .trainDestinations()
         }
         .sheet(item: $adding) { AddActivitySheet(model: $0).presentedRoot() }
+        // The brief behind the coach row: Today's trigger, joining its flight (Fitness first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief)
         .task(id: TaskKey(date: model.date, refreshed: state.lastUpdated)) {
             await model.load()
             guard !Task.isCancelled else { return }
@@ -58,7 +63,15 @@ struct StrainView: View {
                                  isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine,
                                  fitness: StrainViewModel.fitnessSections(detail: model.detail, score: model.fitnessScore,
                                                                          structureV2: state.structureV2,
-                                                                         look: board.look, locale: locale))
+                                                                         look: board.look, locale: locale),
+                                 coachRow: coachRow)
+    }
+
+    /// The brief's Training slice, today only (`CoachBriefModel.row`); its tap opens the Why sheet at Training.
+    private var coachRow: CoachRowSlot? {
+        screens.coachBrief.row(.training, strainSoFar: model.strainSoFar, locale: locale, structureV2: state.structureV2,
+                               displayedDay: DayFormat.string(from: model.date))
+            .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .training) } }
     }
 
     private var actions: StrainActions {
@@ -91,6 +104,8 @@ struct StrainPageContent {
     /// Under the header on another day: "Mon 16 Nov"; nil today.
     var dateLine: String?
     var fitness: FitnessSections? = nil
+    /// The coach row under the tiles (`app.structure_v2`, today, the brief shown); nil hides it, no placeholder kept.
+    var coachRow: CoachRowSlot? = nil
 
     /// The date line for `day`: nil today, else its short date ("Mon 16 Nov").
     static func dateLine(_ day: Date, today: Date, calendar: Calendar = .current) -> String? {
@@ -119,6 +134,8 @@ struct StrainPage: View {
     var structureV2 = false
     /// Previews and tests; nil follows the system.
     var reduceTransparency: Bool?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScreenScaffold(showsHeader: false) {
@@ -152,6 +169,12 @@ struct StrainPage: View {
                 zones
                 StrainTiles(board: content.board)
                     .padding(.top, StrainLayout.tilesGap)
+                // Today's brief, the Training slice: 12 under the tiles, the sections 24 under it.
+                if structureV2, let coach = content.coachRow {
+                    CoachRow(coach.content, action: coach.open)
+                        .padding(.top, StrainLayout.tilesGap)
+                        .transition(.opacity)
+                }
                 if structureV2, let fitness = content.fitness {
                     if let load = fitness.load {
                         FitnessLoadSection(load: load)
@@ -173,6 +196,8 @@ struct StrainPage: View {
                 activities
                     .padding(.top, content.showsTrain ? StrainLayout.sectionGap : StrainLayout.activitiesGap)
             }
+            // The coach row comes and goes with 250 ms opacity, what is below moving with it; a cut under Reduce Motion.
+            .animation(Theme.Motion.respecting(reduceMotion), value: content.coachRow != nil)
         }
     }
 
@@ -385,6 +410,21 @@ enum StrainPreview {
     NavigationStack { StrainPage(content: StrainPreview.fitnessContent(), structureV2: true) }
         .previewEnvironment(.preview(flags: [.structureV2: true]))
 }
+
+/// Fitness with today's brief (steps 3–5 §5): the Training slice after the tiles, before Load.
+@MainActor private func fitnessWithCoachRow(_ scenario: MockCoach.Scenario, locale: Locale = MockCoach.locale) -> some View {
+    var content = StrainPreview.fitnessContent()
+    content.coachRow = CoachRowSlot(content: MockCoach.presentation(scenario, locale: locale).coachRow(.fitness)) {}
+    return NavigationStack { StrainPage(content: content, structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .environment(\.locale, locale)
+}
+
+#Preview("Fitness · coach row") { fitnessWithCoachRow(.jonas) }
+#Preview("Fitness · coach row · AX3") {
+    fitnessWithCoachRow(.mara).environment(\.dynamicTypeSize, .accessibility3)
+}
+#Preview("Fitness · coach row · German") { fitnessWithCoachRow(.jonas, locale: Locale(identifier: "de_DE")) }
 
 #Preview("Fitness · new account") {
     NavigationStack { StrainPage(content: StrainPreview.fitnessContent(detail: MockData.fitnessNewAccount), structureV2: true) }

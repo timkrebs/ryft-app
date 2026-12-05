@@ -16,6 +16,7 @@ Store "What's New".
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
 
 ### Added
+- Behind the coach's brief and the new tab layout (not on for anyone yet): Fitness, Nutrition and Sleep each show today's slice of the brief, the suggested strain range with your strain so far, the fuel plan with its macros and why it changed, and tonight's sleep window. Tapping one opens "How today was decided" at that part.
 - Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
 - The coach status sheet shows when it is reading your current status, retries after reconnecting, and displays the last day in your account's time zone.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
@@ -200,6 +201,8 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
+  Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.

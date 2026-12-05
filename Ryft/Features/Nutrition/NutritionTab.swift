@@ -4,10 +4,35 @@ import SwiftUI
 struct NutritionTab: View {
     @Binding var mealEditor: NutritionMealEditorRoute?
 
+    @Environment(AppState.self) private var state
+    @Environment(ScreenModels.self) private var screens
+    @Environment(\.locale) private var locale
+    /// The coach row's Why sheet, open at Fuel.
+    @State private var whyOpening: CoachWhyOpening?
+
     var body: some View {
         NavigationStack {
-            NutritionEntryView(tabMealEditor: $mealEditor)
+            NutritionEntryView(tabMealEditor: $mealEditor, coachRow: coachRow, coachBrief: screens.coachBrief)
         }
+        // The brief behind the coach row: Today's trigger, joining its flight (Nutrition first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief)
+    }
+
+    /// The brief's Fuel slice (`CoachBriefModel.row`); the diary shows it on today only. Its tap opens the Why sheet at
+    /// Fuel, or, without a plan while consent is missing and agreeing can help (`CoachBriefModel.row`), the consent screen.
+    private var coachRow: CoachRowSlot? {
+        let onboarding = screens.onboarding
+        let model = screens.coachBrief
+        return model.row(.fuel, locale: locale, structureV2: state.structureV2, displayedDay: model.accountToday)
+            .map { content in
+                CoachRowSlot(content: content) {
+                    switch content.opens {
+                    case .consent: onboarding.show(.consent)
+                    case .why: whyOpening = CoachWhyOpening(section: .fuel)
+                    }
+                }
+            }
     }
 
     static var header: some View {
@@ -18,6 +43,23 @@ struct NutritionTab: View {
 #Preview("Nutrition tab · Demo") {
     NutritionTab(mealEditor: .constant(nil))
         .previewEnvironment(.preview(flags: [.structureV2: true]))
+}
+
+#Preview("Nutrition tab · Demo, coach row") {
+    NutritionTab(mealEditor: .constant(nil))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+}
+
+#Preview("Nutrition tab · Demo, coach row · AX3") {
+    NutritionTab(mealEditor: .constant(nil))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Nutrition tab · Demo, coach row · German") {
+    NutritionTab(mealEditor: .constant(nil))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .environment(\.locale, Locale(identifier: "de_DE"))
 }
 
 #if DEBUG

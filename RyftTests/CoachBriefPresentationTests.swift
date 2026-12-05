@@ -591,7 +591,7 @@ struct CoachBriefPresentationTests {
         let p = try Support.presentation(.mara)
         #expect(p.kicker == "Today's brief")
         #expect(p.why.staleLine == nil)
-        #expect(p.coachRow(.fitness).kicker == "Today's brief · Build")
+        #expect(Support.plain(p.coachRow(.fitness).kicker) == "Today's brief · Build")
         #expect(!p.headerAccessibilityLabel.contains("From"))
     }
 
@@ -826,15 +826,17 @@ struct CoachBriefPresentationTests {
 
     @Test func coachRowsSpeakTheSpecsSentences() throws {
         let jonas = try Support.presentation(.jonas)
-        #expect(jonas.coachRow(.fitness).kicker == "Today's brief · Ease")
+        #expect(Support.plain(jonas.coachRow(.fitness).kicker) == "Today's brief · Ease")
         #expect(jonas.coachRow(.fitness).value == "6.7–10.7")
-        #expect(jonas.coachRow(.fitness).accessibilityLabel == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21.")
+        // Steps 3–5 §5: the strain so far in words too (the rows draw no needle).
+        #expect(jonas.coachRow(.fitness).accessibilityLabel
+            == "Today's brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range.")
         #expect(jonas.coachRow(.nutrition).value == "2,900")
         #expect(jonas.coachRow(.nutrition).tag == "Deficit halved today")
         #expect(jonas.coachRow(.nutrition).accessibilityLabel.hasPrefix(
             "Today's brief, Ease. Fuel plan 2,900 kilocalories. Protein 182 grams, carbohydrate 398 grams, fat 64 grams."))
         #expect(jonas.coachRow(.sleep).value == "21:15–21:45")
-        #expect(jonas.coachRow(.sleep).captions == ["Sleep need 8:15 · wake 06:30"])
+        #expect(jonas.coachRow(.sleep).captions.map(Support.plain) == ["Need 8:15 · wake 06:30"])
         #expect(jonas.coachRow(.sleep).accessibilityLabel
             == "Today's brief, Ease. Sleep window 21:15 to 21:45. Need 8 hours 15 minutes, wake at 06:30.")
         #expect(jonas.coachRow(.sleep).accessibilityHint == "Opens how today was decided")

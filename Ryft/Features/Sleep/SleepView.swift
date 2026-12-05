@@ -38,8 +38,18 @@ enum SleepLayout {
 struct SleepView: View {
     @Environment(AppState.self) private var state
     @Environment(ScreenModels.self) private var screens
+    @Environment(\.locale) private var locale
+    /// The coach row's Why sheet, open at Recovery.
+    @State private var whyOpening: CoachWhyOpening?
 
     private var model: SleepViewModel { screens.sleep }
+
+    /// The brief's Recovery slice in Day mode on the account's current day.
+    private var coachRow: CoachRowSlot? {
+        screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
+                               displayedDay: DayFormat.string(from: model.date))
+            .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,7 +59,8 @@ struct SleepView: View {
                 case .day:
                     SleepDay(board: model.board, sleep: model.sleep, score: model.score, night: model.date,
                              numeralStyle: model.numeralStyle, showsHealthHint: model.hasNoHealthData,
-                             failure: model.failure, retry: { await model.load() }, signIn: { await model.signIn() })
+                             failure: model.failure, retry: { await model.load() }, signIn: { await model.signIn() },
+                             coachRow: coachRow)
                 case .week, .month:
                     SleepRangeSection(board: model.rangeBoard, numeralStyle: model.numeralStyle,
                                       showsHealthHint: model.hasNoHealthData, notice: notice,
@@ -73,6 +84,9 @@ struct SleepView: View {
                           plannerOnline: model.mode == .plan ? model.isOnline : nil)) {
             await model.load(bedtime: screens.bedtime)
         }
+        // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief)
     }
 
     /// Today's calm card under the picker outside Day, while reads fail or the data is old.
@@ -221,6 +235,8 @@ struct SleepDay: View {
     var retry: (() async -> Void)?
     /// A signed-out failure's button instead of Try again.
     var signIn: (() async -> Void)?
+    /// Today's brief, the Recovery slice, on the latest night (`app.structure_v2`); nil hides it, no placeholder kept.
+    var coachRow: CoachRowSlot?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -243,11 +259,18 @@ struct SleepDay: View {
                 HealthAccessHint()
                     .padding(.top, SleepLayout.cardGap)
             }
+            if let coachRow {
+                CoachRow(coachRow.content, action: coachRow.open)
+                    .padding(.top, SleepLayout.cardGap)
+                    .transition(.opacity)
+            }
             if let sleep, board.look == .night {
                 SleepNightCards(sleep: sleep, score: score)
                     .padding(.top, SleepLayout.cardGap)
             }
         }
+        // The coach row comes and goes with 250 ms opacity, the cards below moving with it; a cut under Reduce Motion.
+        .animation(Theme.Motion.respecting(reduceMotion), value: coachRow != nil)
     }
 
     /// The time asleep as the hero numeral, unlit "0:00" without one; a new night or value cross-fades (250 ms, none

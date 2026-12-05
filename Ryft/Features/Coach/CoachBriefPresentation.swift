@@ -5,7 +5,7 @@
 // shift, change, effect or signal is skipped; an unknown quality is drawn as missing (a pillar) or estimated (a reason).
 import Foundation
 
-/// `CoachBriefPresentation(brief, strainSoFar:, now:, calendar:, locale:)` then read `card`, the rows, `coachRow(_:)` or
+/// `CoachBriefPresentation(brief, strainSoFar:, now:, calendar:, locale:)` then read `card`, the rows, `coachRow(_:)` (+Rows) or
 /// `why`. Pure and `Sendable`: no view, no actor, no clock of its own.
 struct CoachBriefPresentation: Sendable {
     let brief: CoachBrief
@@ -92,7 +92,7 @@ struct CoachBriefPresentation: Sendable {
     }
 
     /// The stale suffix VoiceOver adds to the header: "From yesterday, Sunday 17 January."
-    private var staleSpoken: String? {
+    var staleSpoken: String? {
         guard brief.stale, let day = dayDate else { return nil }
         let date = longDate(day)
         return isYesterday(day)
@@ -107,7 +107,7 @@ struct CoachBriefPresentation: Sendable {
                comment: "Coach card: beside the kicker, opens how today was decided.")
     }
 
-    private var whyHint: String {
+    var whyHint: String {
         String(localized: "coach.card.why.hint", defaultValue: "Opens how today was decided", bundle: bundle, locale: locale,
                comment: "VoiceOver hint on the coach card's stance and on a coach row.")
     }
@@ -265,28 +265,11 @@ struct CoachBriefPresentation: Sendable {
             }
         } else if let sofar = strainSoFar, sofar.isFinite {
             needle = sofar
-            let value = strain(sofar)
-            // Compared as shown, one decimal (`Fmt.strain`'s rule): 15.24 reads "15.2" and is in a range up to 15.2.
-            let shown = sofar.servedRounded(toPlaces: 1)
-            if shown < range.min {
-                caption = String(localized: "coach.train.below", defaultValue: "\(value) so far · below the range", bundle: bundle, locale: locale,
-                                 comment: "Coach Train row caption: today's strain so far is below the suggested range.")
-                spoken = [spokenRange, String(localized: "coach.train.a11y.below", defaultValue: "\(value) so far, below the range",
-                                              bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, below the range.")]
-            } else if shown > range.max {
-                caption = String(localized: "coach.train.above", defaultValue: "\(value) so far · above the range", bundle: bundle, locale: locale,
-                                 comment: "Coach Train row caption: today's strain so far is above the suggested range.")
-                spoken = [spokenRange, String(localized: "coach.train.a11y.above", defaultValue: "\(value) so far, above the range",
-                                              bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, above the range.")]
-            } else {
-                caption = String(localized: "coach.train.inside", defaultValue: "\(value) so far · in the range", bundle: bundle, locale: locale,
-                                 comment: "Coach Train row caption: today's strain so far is inside the suggested range.")
-                spoken = [spokenRange, String(localized: "coach.train.a11y.inside", defaultValue: "\(value) so far, in the range",
-                                              bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, in the range.")]
-            }
+            let words = soFarWords(sofar, in: range)
+            caption = words.caption
+            spoken = [spokenRange, words.spoken]
         } else {
-            caption = String(localized: "coach.train.notScored", defaultValue: "Not scored yet today", bundle: bundle, locale: locale,
-                             comment: "Coach Train row caption: no strain scored yet today.")
+            caption = notScoredCaption
             spoken = [spokenRange, caption]
         }
         return BriefRowContent(pillar: .train, label: label, value: "\(lo)–\(hi)", unit: strainUnit,
@@ -294,8 +277,37 @@ struct CoachBriefPresentation: Sendable {
                                captions: [caption], actionTitle: nil, accessibilityLabel: Self.sentences([label] + spoken))
     }
 
+    /// Today's strain so far against the served range, as the Train row and the Fitness coach row say it: the caption
+    /// ("12.4 so far · in the range") and its spoken form ("12.4 so far, in the range").
+    func soFarWords(_ sofar: Double, in range: CoachRange) -> (caption: String, spoken: String) {
+        let value = strain(sofar)
+        // Compared as shown, one decimal (`Fmt.strain`'s rule): 15.24 reads "15.2" and is in a range up to 15.2.
+        let shown = sofar.servedRounded(toPlaces: 1)
+        if shown < range.min {
+            return (String(localized: "coach.train.below", defaultValue: "\(value) so far · below the range", bundle: bundle, locale: locale,
+                           comment: "Coach Train row caption: today's strain so far is below the suggested range."),
+                    String(localized: "coach.train.a11y.below", defaultValue: "\(value) so far, below the range",
+                           bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, below the range."))
+        }
+        if shown > range.max {
+            return (String(localized: "coach.train.above", defaultValue: "\(value) so far · above the range", bundle: bundle, locale: locale,
+                           comment: "Coach Train row caption: today's strain so far is above the suggested range."),
+                    String(localized: "coach.train.a11y.above", defaultValue: "\(value) so far, above the range",
+                           bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, above the range."))
+        }
+        return (String(localized: "coach.train.inside", defaultValue: "\(value) so far · in the range", bundle: bundle, locale: locale,
+                       comment: "Coach Train row caption: today's strain so far is inside the suggested range."),
+                String(localized: "coach.train.a11y.inside", defaultValue: "\(value) so far, in the range",
+                       bundle: bundle, locale: locale, comment: "VoiceOver, coach Train row: strain so far, in the range."))
+    }
+
+    var notScoredCaption: String {
+        String(localized: "coach.train.notScored", defaultValue: "Not scored yet today", bundle: bundle, locale: locale,
+               comment: "Coach Train row caption: no strain scored yet today.")
+    }
+
     /// Why there is no range, and whether the row offers "Check in" (the brief's `levers` hold `check_in`).
-    private var noRangeCaption: (String, Bool) {
+    var noRangeCaption: (String, Bool) {
         if stance == .paused {
             if let day = datedDays?.day {
                 let date = shortDate(day)
@@ -323,12 +335,12 @@ struct CoachBriefPresentation: Sendable {
                comment: "Coach: the link that opens the morning check-in.")
     }
 
-    private var strainUnit: String {
+    var strainUnit: String {
         String(localized: "coach.train.unit", defaultValue: "of 21", bundle: bundle, locale: locale,
                comment: "Coach Train row: the unit after the strain range (the 0 to 21 scale).")
     }
 
-    private func strainRuler(zone: ClosedRange<Double>?, needle: Double?, compact: Bool = false) -> BriefRulerContent {
+    func strainRuler(zone: ClosedRange<Double>?, needle: Double?, compact: Bool = false) -> BriefRulerContent {
         BriefRulerContent(range: 0...Self.strainScaleMax, zone: zone, needle: needle,
                           tickCount: compact ? RulerScale.Ticks.strainCompact : RulerScale.Ticks.strain,
                           labels: compact ? [] : [Fmt.integer(0, locale: locale), Fmt.integer(Self.strainScaleMax, locale: locale)],
@@ -388,11 +400,11 @@ struct CoachBriefPresentation: Sendable {
                                accessibilityLabel: Self.sentences(spoken))
     }
 
-    private var kcalUnit: String {
+    var kcalUnit: String {
         String(localized: "coach.fuel.kcal", defaultValue: "kcal", bundle: bundle, locale: locale, comment: "Coach Fuel row: the energy unit.")
     }
 
-    private func macros(_ fuel: CoachFuel) -> [MacroContent] {
+    func macros(_ fuel: CoachFuel) -> [MacroContent] {
         let grams = String(localized: "coach.macro.grams", defaultValue: "g", bundle: bundle, locale: locale,
                            comment: "Coach Fuel row: the unit after a macro's grams.")
         return [
@@ -408,13 +420,13 @@ struct CoachBriefPresentation: Sendable {
         ]
     }
 
-    private func spokenMacros(_ fuel: CoachFuel) -> String {
+    func spokenMacros(_ fuel: CoachFuel) -> String {
         String(localized: "coach.fuel.macros.a11y",
                defaultValue: "Protein \(fuel.proteinG) grams, carbohydrate \(fuel.carbG) grams, fat \(fuel.fatG) grams",
                bundle: bundle, locale: locale, comment: "VoiceOver, coach Fuel row: the three macros in grams.")
     }
 
-    private func deficitTag(_ deficit: CoachDeficit) -> String? {
+    func deficitTag(_ deficit: CoachDeficit) -> String? {
         switch deficit {
         case .loosened:
             String(localized: "coach.fuel.tag.halved", defaultValue: "Deficit halved today", bundle: bundle, locale: locale,
@@ -491,7 +503,7 @@ struct CoachBriefPresentation: Sendable {
                                actionTitle: nil, accessibilityLabel: Self.sentences([label, spoken]))
     }
 
-    private var noWindowLines: [String] {
+    var noWindowLines: [String] {
         [String(localized: "coach.recover.none", defaultValue: "No sleep window yet", bundle: bundle, locale: locale,
                 comment: "Coach Recover row: there is no sleep window."),
          String(localized: "coach.recover.none.why", defaultValue: "It appears once RYFT knows your usual wake time.",
@@ -503,7 +515,9 @@ struct CoachBriefPresentation: Sendable {
         let from: String
         let to: String
         let wake: String
-        /// "Sleep need 7:45 · wake 06:45".
+        /// The sleep need, hours:minutes: "7:45".
+        let need: String
+        /// "Sleep need 7:45 · wake 06:45" (the card's Recover row; a coach row says "Need …" under its noun).
         let caption: String
         let spokenNeed: String
         /// Minutes after midnight of `day`, a time before noon counted on the next day; `nil` when a time does not parse.
@@ -521,7 +535,7 @@ struct CoachBriefPresentation: Sendable {
         var toMinute = Self.eveningMinute(r.bedtimeTo)
         if let f = fromMinute, let t = toMinute, t < f { toMinute = t + 1440 }
         if fromMinute == nil || toMinute == nil { fromMinute = nil; toMinute = nil }
-        return SleepWindow(from: from, to: to, wake: wake, caption: caption,
+        return SleepWindow(from: from, to: to, wake: wake, need: need, caption: caption,
                            spokenNeed: Fmt.spokenDuration(minutes: r.needMin, locale: locale),
                            fromMinute: fromMinute, toMinute: toMinute)
     }
@@ -544,7 +558,7 @@ struct CoachBriefPresentation: Sendable {
         return (start, end)
     }
 
-    private func sleepRuler(_ window: SleepWindow?, compact: Bool = false) -> BriefRulerContent {
+    func sleepRuler(_ window: SleepWindow?, compact: Bool = false) -> BriefRulerContent {
         let (startHour, endHour) = Self.sleepDomain(fromMinute: window?.fromMinute, toMinute: window?.toMinute)
         let span = Double((endHour - startHour) * 60)
         var zone: ClosedRange<Double>?
@@ -786,65 +800,11 @@ struct CoachBriefPresentation: Sendable {
         }
     }
 
-    // MARK: - Coach rows (design-spec §10)
-
-    func coachRow(_ slice: CoachRowContent.Slice) -> CoachRowContent {
-        let kickerText = brief.stale ? kicker
-            : String(localized: "coach.card.kicker.stance", defaultValue: "Today's brief · \(stanceWord)", bundle: bundle, locale: locale,
-                     comment: "Coach row: the kicker with the stance word, e.g. Today's brief · Ease.")
-        let spokenKicker = staleSpoken
-            ?? String(localized: "coach.row.kicker.a11y", defaultValue: "Today's brief, \(stanceWord).", bundle: bundle, locale: locale,
-                      comment: "VoiceOver, coach row: said first; the stance word.")
-        switch slice {
-        case .fitness:
-            guard let range = brief.train.strainTarget, let zone = RulerScale.zone(lo: range.min, hi: range.max) else {
-                let caption = noRangeCaption.0
-                return CoachRowContent(slice: slice, kicker: kickerText, value: Fmt.placeholder, unit: nil,
-                                       ruler: strainRuler(zone: nil, needle: nil, compact: true), macros: [], tag: nil,
-                                       captions: [caption], accessibilityLabel: Self.sentences([spokenKicker, caption]),
-                                       accessibilityHint: whyHint)
-            }
-            let lo = strain(range.min), hi = strain(range.max)
-            let spoken = String(localized: "coach.row.fitness.a11y", defaultValue: "Strain range \(lo) to \(hi) of 21",
-                                bundle: bundle, locale: locale, comment: "VoiceOver, coach Fitness row: the suggested strain range.")
-            return CoachRowContent(slice: slice, kicker: kickerText, value: "\(lo)–\(hi)", unit: strainUnit,
-                                   ruler: strainRuler(zone: zone, needle: nil, compact: true), macros: [], tag: nil,
-                                   captions: [], accessibilityLabel: Self.sentences([spokenKicker, spoken]),
-                                   accessibilityHint: whyHint)
-        case .nutrition:
-            guard let fuel = brief.fuel else {
-                let captions = [noPlanLine, setupLine].compactMap { $0 }
-                return CoachRowContent(slice: slice, kicker: kickerText, value: Fmt.placeholder, unit: nil, ruler: nil,
-                                       macros: [], tag: nil, captions: captions,
-                                       accessibilityLabel: Self.sentences([spokenKicker] + captions), accessibilityHint: whyHint)
-            }
-            let kcal = Fmt.integer(Double(fuel.energyKcal), locale: locale)
-            let tag = deficitTag(fuel.deficit)
-            let spoken = String(localized: "coach.row.nutrition.a11y", defaultValue: "Fuel plan \(kcal) kilocalories",
-                                bundle: bundle, locale: locale, comment: "VoiceOver, coach Nutrition row: the day's energy target.")
-            return CoachRowContent(slice: slice, kicker: kickerText, value: kcal, unit: kcalUnit, ruler: nil,
-                                   macros: macros(fuel), tag: tag, captions: [],
-                                   accessibilityLabel: Self.sentences([spokenKicker, spoken, spokenMacros(fuel), tag ?? ""]),
-                                   accessibilityHint: whyHint)
-        case .sleep:
-            guard let window = sleepWindow else {
-                let captions = noWindowLines
-                return CoachRowContent(slice: slice, kicker: kickerText, value: Fmt.placeholder, unit: nil,
-                                       ruler: sleepRuler(nil, compact: true), macros: [], tag: nil, captions: captions,
-                                       accessibilityLabel: Self.sentences([spokenKicker] + captions), accessibilityHint: whyHint)
-            }
-            let spoken = String(localized: "coach.row.sleep.a11y",
-                                defaultValue: "Sleep window \(window.from) to \(window.to). Need \(window.spokenNeed), wake at \(window.wake)",
-                                bundle: bundle, locale: locale, comment: "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.")
-            return CoachRowContent(slice: slice, kicker: kickerText, value: "\(window.from)–\(window.to)", unit: nil,
-                                   ruler: sleepRuler(window, compact: true), macros: [], tag: nil, captions: [window.caption],
-                                   accessibilityLabel: Self.sentences([spokenKicker, spoken]), accessibilityHint: whyHint)
-        }
-    }
+    // Coach rows (design-spec §10, steps 3–5 §5): `CoachBriefPresentation+Rows.swift`.
 
     // MARK: - Helpers
 
-    private func strain(_ value: Double) -> String { Fmt.strain(value, locale: locale) }
+    func strain(_ value: Double) -> String { Fmt.strain(value, locale: locale) }
 
     /// "+250", "−640": always signed, the minus the typographic one (as `Fmt.clock`), grouped in the locale.
     func signedInteger(_ value: Double) -> String {
