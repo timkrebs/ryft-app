@@ -366,8 +366,7 @@ struct MyDayNocturneTests {
         MyDayContent(day: MockMyDay.today, isToday: true, phase: .offline, items: [])
     }
 
-    @Test("Offline with nothing saved, the card and the screen say so with Try again, no outline rows",
-          .needsIOS27SDK("the iOS 26.5 SDK (Xcode 26.6) gives Try again's button less than its 44 pt"))
+    @Test("Offline with nothing saved, the card and the screen say so with Try again, no outline rows")
     func offlineMessage() async throws {
         let views: [(String, AnyView)] = [("card", AnyView(card(Self.offlineContent))),
                                           ("screen", AnyView(page(Self.offlineContent)))]
@@ -377,7 +376,11 @@ struct MyDayNocturneTests {
                 let nodes = w.nodes()
                 #expect(nodes.contains { $0.label == "My Day appears once you're online." }, "\(name): \(nodes.map(\.label))")
                 let retry = try #require(nodes.first { $0.identifier == "myday.offline.retry" }, "\(name)")
-                #expect(retry.label == "Try again" && retry.frame.height >= 44)
+                #expect(retry.label == "Try again")
+                // The iOS 26.5 SDK reports a Try again button frame shorter than 44 pt.
+                if CalibratedOnIOS27.builtWithIOS27SDK {
+                    #expect(retry.frame.height >= 44)
+                }
                 #expect(!nodes.contains { $0.identifier == "myday.loading" }, "\(name): no outline rows")
             }
         }

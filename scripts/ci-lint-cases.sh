@@ -112,6 +112,11 @@ run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="
 [ "$status" -eq 0 ] && [ "$(retries)" = 3 ] && grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$dir/out.txt" \
   && [ -d "$dir/build/retries/unit-1-try1.xcresult" ] && [ -d "$dir/build/retries/ui-2-try1.xcresult" ] && r=ok || r=bad
 check "a start without tests is started once more, its first bundle kept" "$r"
+run_tests UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards CI_ONLY=unit-2 UNIT_DEVICES=m1 UI_DEVICES=m1 FAKE_XCODEBUILD_FIRST=unstarted
+[ "$status" -eq 0 ] && [ "$(retries)" = 1 ] && grep -q '^Destination: platform=iOS Simulator,id=m1$' \
+  "$dir/build/logs/unit-2-try1.log" && grep -q '^Destination: platform=iOS Simulator,id=m1$' \
+  "$dir/build/logs/unit-2.log" && r=ok || r=bad
+check "unit-2 alone retries on the same simulator" "$r"
 run_tests UNIT_SHARDS=1 UI_WORKERS=2 UI_MODE=shards UNIT_DEVICES=u1 UI_DEVICES="i1 i2" FAKE_XCODEBUILD_FIRST=started
 [ "$status" -ne 0 ] && [ "$(retries)" = 0 ] && r=ok || r=bad
 check "a test started (log): red, no retry" "$r"
