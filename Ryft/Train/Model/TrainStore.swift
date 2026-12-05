@@ -15,9 +15,11 @@ final class TrainStore {
                                    checksLaunchOrder: true)
 
     static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "train")
-    static let schema = Schema([LocalSession.self, LocalSessionExercise.self, LocalSet.self,
-                                CachedExercise.self, CachedPlan.self, PendingTrainOp.self,
-                                ImportMapping.self, PendingImport.self] + readModels + activityModels)
+    /// Every model the container holds: the schema, and what `rollBack` settles.
+    static let models: [any PersistentModel.Type] = [LocalSession.self, LocalSessionExercise.self, LocalSet.self,
+                                                     CachedExercise.self, CachedPlan.self, PendingTrainOp.self,
+                                                     ImportMapping.self, PendingImport.self] + readModels + activityModels
+    static let schema = Schema(models)
 
     let container: ModelContainer
     var context: ModelContext { container.mainContext }
@@ -119,6 +121,24 @@ final class TrainStore {
             Self.log.error("Train save failed: \(e.domain, privacy: .public) \(e.code, privacy: .public)")
             return false
         }
+    }
+
+    /// After a refused save: the context holds the file again, and every read after this sees it. Every rollback goes
+    /// through here.
+    ///
+    /// SwiftData below iOS 27 (seen on 26.1 and 26.5; 27.2 is right): after a rollback that took back deletes, the next
+    /// fetch through the context, of whatever model, misses the rows the rollback restored; the fetch after it sees
+    /// them. That first read would be the outbox's `storedSession(id:)` after a refused discard, which reads a missing
+    /// session as discarded and drops its ops, so the workout would never reach the server. Any one fetch takes it (a
+    /// count of another model did, on 26.1); a count of each model is the margin, on this failure path only. On iOS 27
+    /// they're plain counts.
+    func rollBack() {
+        context.rollback()
+        for model in Self.models { settle(model) }
+    }
+
+    private func settle<T: PersistentModel>(_ model: T.Type) {
+        _ = try? context.fetchCount(FetchDescriptor<T>())
     }
 
     // MARK: sessions
@@ -633,7 +653,7 @@ final class TrainStore {
         }
         for exercise in exercises { context.delete(exercise) }
         guard save() else {
-            context.rollback()
+            rollBack()
             Self.log.error("Train: expired parked workouts weren't deleted; the next launch tries again")
             return false
         }

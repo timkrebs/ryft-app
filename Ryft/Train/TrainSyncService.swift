@@ -736,7 +736,7 @@ final class TrainSyncService {
         store.context.delete(s)
         guard store.save() else {
             // Nothing of it reached the file, and nothing else was pending: the session and its ops come back as they were.
-            store.context.rollback()
+            store.rollBack()
             TrainStore.log.error("Train: a discard wasn't saved; the workout stays")
             return .notSaved
         }
