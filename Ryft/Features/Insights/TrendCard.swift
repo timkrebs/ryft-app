@@ -218,7 +218,7 @@ private struct TrendCardStatusPreviews: View {
 
     private func card(_ metric: TrendMetric, range: TrendRange = .month, _ periods: [StatusPeriod]) -> TrendCardContent {
         .make(metric, range: range, series: MockData.trend(metric, range: range), monthly: MockData.trend(metric, range: .month),
-              isLoading: false, today: today, statusPeriods: periods)
+              isLoading: false, today: today, statusPeriods: periods, monthlyStatusPeriods: periods)
     }
 
     var body: some View {

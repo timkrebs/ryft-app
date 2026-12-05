@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import Testing
 @testable import Ryft
 
@@ -67,6 +68,9 @@ private struct Rig {
 
     var flags: StaticFlags? { env.flags as? StaticFlags }
     var calls: Int { api.count("coachBrief") }
+    var hasBriefJoiner: Bool {
+        env.reads.inFlight.contains { $0.resource == .coachBrief && env.reads.joiners(for: $0) == 1 }
+    }
 
     /// The account's day `shift` days from today, as the model and the mock compute it.
     func day(_ shift: Int = 0) -> String { accountClock.day(at: clock.now(), shifting: shift) }
@@ -288,6 +292,35 @@ struct CoachBriefModelTests {
         await rig.model.load(scoresUpdatedAt: rig.clock.now())
         #expect(rig.model.brief?.day == rig.day())
         #expect(!rig.model.isDated)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func relaunch_194_3_keepsThePostStatusBriefForTheAccountDay() async throws {
+        let rig = Rig()
+        let today = rig.day()
+        let yesterday = MockCoach.brief(.mara, day: rig.day(-1), stale: true, now: rig.clock.now())
+        let api = rig.api
+        api.beforeCoachBrief = { [api] in
+            // Until morning input arrives, the undated request falls back despite the active status.
+            api.coachBriefOverride = api.coachBriefDays.last == .some(nil) ? yesterday : nil
+        }
+        await rig.model.load()
+        #expect(rig.model.brief?.day == yesterday.day)
+
+        _ = try await api.putStatus(StatusPut(status: .sick, from: today))
+        rig.model.refreshAfterStatusChange(at: rig.clock.now())
+        try #require(await eventually { rig.document?.brief.day == today && rig.document?.brief.stance.resolved == .paused })
+
+        let relaunched = CoachBriefModel(env: rig.env)
+        await relaunched.load()
+        #expect(api.coachBriefDays == [nil, today, today])
+        #expect(relaunched.brief?.day == today && relaunched.brief?.stance.resolved == .paused)
+        #expect(rig.document?.brief.day == today && rig.document?.brief.stance.resolved == .paused)
+
+        rig.clock.advance(by: .seconds(86_400))
+        api.beforeCoachBrief = nil
+        await CoachBriefModel(env: rig.env).load()
+        #expect(api.coachBriefDays == [nil, today, today, nil], "the dated requirement expires at account midnight")
     }
 
     @Test func aDatedBriefGetsNoStrainSoFar() async throws {
@@ -668,14 +701,13 @@ struct CoachBriefModelTests {
         #expect(rig.model.brief?.stale == false)
     }
 
-    /// A flight asked before the account's midnight doesn't answer for the new day: a trigger after it gets a follow-up,
-    /// with no newer scores (`scoresUpdatedAt` nil).
+    /// The new day's read starts while yesterday's is still out, and yesterday's late answer leaves today's brief in place.
     @Test(.timeLimit(.minutes(1)))
-    func aFlightAcrossTheAccountsMidnightGetsAFollowUp() async throws {
+    func aFlightAcrossTheAccountsMidnightDoesNotBlockOrReplaceTheNewDay() async throws {
         let rig = Rig()
         let api = rig.api
         let hold = RequestHold()
-        rig.api.coachBriefScenario = .stale
+        defer { hold.release() }
         rig.api.beforeCoachBrief = { [api] in
             let call = api.count("coachBrief")
             if call == 1 { await hold.wait() }
@@ -683,19 +715,16 @@ struct CoachBriefModelTests {
         }
         let model = rig.model
         let first = Task { await model.load() }
-        #expect(await eventually { hold.waiting == 1 }, "asked on the old day")
+        try #require(await eventually { hold.waiting == 1 }, "asked on the old day")
 
         rig.clock.advance(by: .seconds(24 * 60 * 60))
-        let started = Started()
-        let second = Task {
-            started.value = true
-            await model.load()
-        }
-        #expect(await eventually { started.value })
+        let second = Task { await model.load() }
+        #expect(await eventually(timeout: .seconds(5)) { model.brief?.day == model.accountToday },
+                "the new day's read finishes while yesterday's is still out")
         hold.release()
         await first.value
         await second.value
-        #expect(rig.calls == 2, "the new day asks after the old day's flight")
+        #expect(rig.calls == 2)
         #expect(rig.model.brief?.day == rig.model.accountToday)
     }
 
@@ -745,7 +774,7 @@ struct CoachBriefModelTests {
 
         rig.clock.advance(by: .seconds(60))
         let second = Task { await model.load(scoresUpdatedAt: updatedAt) }
-        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 }, "joined")
+        #expect(await eventually { rig.hasBriefJoiner }, "joined")
         hold.release()
         await first.value
         await second.value
@@ -934,7 +963,7 @@ struct CoachBriefModelTests {
         let today = Task { await model.load(scoresUpdatedAt: updatedAt) }
         #expect(await eventually { hold.waiting == 1 }, "Today's read is out")
         let fitness = Task { await model.load(scoresUpdatedAt: updatedAt) }
-        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 }, "the tab joined it")
+        #expect(await eventually { rig.hasBriefJoiner }, "the tab joined it")
         hold.release()
         await today.value
         await fitness.value
@@ -1091,6 +1120,66 @@ struct CoachBriefModelTests {
         #expect(rig.model.brief?.day == rig.model.accountToday)
     }
 
+    @Test func timeZoneWest_195_4_hidesTheFutureBriefAndReadsInTheNewZone() async {
+        let now = CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 2, minute: 30)
+        let rig = Rig(clock: TestClock(now: now))
+        var zone = "UTC"
+        rig.api.recoveryTimeZone = zone
+        let model = CoachBriefModel(env: rig.env, accountClock: { AccountClock(accountTimeZone: zone) })
+
+        await model.load()
+        #expect(model.brief?.day == "2027-01-18")
+        #expect(rig.calls == 1)
+
+        zone = "America/Los_Angeles"
+        rig.api.recoveryTimeZone = zone
+        #expect(model.accountToday == "2027-01-17")
+        #expect(model.brief == nil, "the former account day is now in the future")
+        await model.load()
+        #expect(rig.calls == 2)
+        #expect(model.brief?.day == "2027-01-17")
+
+        // The current brief is still eligible and the last read began after midnight in both zones.
+        zone = "Pacific/Honolulu"
+        rig.api.recoveryTimeZone = zone
+        rig.api.coachBriefScenario = .jonas
+        #expect(model.accountToday == "2027-01-17")
+        #expect(model.brief?.day == "2027-01-17")
+        await model.load()
+        #expect(rig.calls == 3, "a same-day time zone change requires a fresh read too")
+        #expect(model.brief?.stance == .ease)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func idleTab_195_5_observesAccountMidnightAndReadsAgain() async throws {
+        let midnight = CoachBriefTestSupport.date(year: 2027, month: 1, day: 19, hour: 0, minute: 0)
+        let clock = TestClock(now: midnight.addingTimeInterval(-30))
+        let rig = Rig(clock: clock, accountTimeZone: "Europe/Berlin")
+        rig.api.recoveryTimeZone = "Europe/Berlin"
+        let model = rig.model
+        let visible = Task { await model.loadWhileVisible(scoresUpdatedAt: nil) }
+        defer { visible.cancel() }
+
+        try #require(await eventually(timeout: .seconds(5)) {
+            model.brief?.day == "2027-01-18" && clock.pendingDeadlines.contains(midnight)
+        })
+        #expect(rig.calls == 1)
+        await confirmation("accountToday changes at the account's midnight") { dayChanged in
+            withObservationTracking { _ = model.accountToday } onChange: { dayChanged() }
+            clock.advance(by: .seconds(60))
+            #expect(await eventually(timeout: .seconds(5)) {
+                rig.calls == 2 && model.brief?.day == "2027-01-19"
+            })
+            #expect(model.accountToday == "2027-01-19")
+        }
+
+        let nextMidnight = CoachBriefTestSupport.date(year: 2027, month: 1, day: 20, hour: 0, minute: 0)
+        #expect(await eventually(timeout: .seconds(5)) { clock.pendingDeadlines.contains(nextMidnight) })
+        visible.cancel()
+        await visible.value
+        #expect(!clock.pendingDeadlines.contains(nextMidnight))
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func reconnectRevalidatesTheBriefAndTabsShareTheRead() async throws {
         let rig = Rig()
@@ -1113,7 +1202,7 @@ struct CoachBriefModelTests {
         let today = Task { await rig.model.load(scoresUpdatedAt: scoresUpdatedAt) }
         try #require(await eventually { hold.waiting == 1 })
         let fitness = Task { await rig.model.load(scoresUpdatedAt: scoresUpdatedAt) }
-        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 })
+        #expect(await eventually { rig.hasBriefJoiner })
 
         hold.release()
         await today.value

@@ -51,6 +51,22 @@ final class AthleteStatusStore {
         let grant: Consent?
     }
 
+    /// A write that may have saved, until a read answers for the account that sent it. `body.from` is the confirmed day,
+    /// even when the read answers on a later day.
+    private final class PendingWrite {
+        let body: StatusPut
+        let owner: Owner
+        let before: StatusState?
+        var matches: Bool?
+        var reconciled: ((Bool) -> Void)?
+
+        init(body: StatusPut, owner: Owner, before: StatusState?) {
+            self.body = body
+            self.owner = owner
+            self.before = before
+        }
+    }
+
     private static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "status")
 
     private let env: AppEnvironment
@@ -59,6 +75,7 @@ final class AthleteStatusStore {
     /// The last answer for this account day (`GET` or `PUT`), memory only.
     private var snapshot: (state: StatusState, owner: Owner, day: String, fetchedAt: Date)?
     private var verdict: Verdict?
+    @ObservationIgnored private var pendingWrite: PendingWrite?
     /// A write is out (one at a time).
     private(set) var writing = false
     /// A write was stored, at `env.clock`'s time (`ScreenModels`: the brief, today's scores and the trends read again).
@@ -98,6 +115,17 @@ final class AthleteStatusStore {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = accountClock().timeZone
         return calendar
+    }
+
+    /// An open sheet belongs to one day. Wake at midnight in the account's calendar.
+    func waitForDayChange(from day: String) async {
+        while !Task.isCancelled {
+            let instant = now
+            guard accountClock().day(at: instant) == day,
+                  let midnight = calendar.dateInterval(of: .day, for: instant)?.end else { return }
+            do { try await env.clock.sleep(for: .seconds(midnight.timeIntervalSince(instant))) }
+            catch { return }
+        }
     }
 
     var availability: Availability {
@@ -153,7 +181,7 @@ final class AthleteStatusStore {
                   accountToday == day, let read else { return nil }
             switch read {
             case .state(let answer):
-                accept(answer, day: day)
+                reconcile(answer, owner: owner, day: day)
                 return answer
             case .notServed:
                 judge(.notServed)
@@ -167,32 +195,32 @@ final class AthleteStatusStore {
 
     // MARK: the write
 
-    /// `PUT /v1/me/status` from today (`from` is never sent: A4 doesn't back-date), open or `until` a day in the account's
-    /// zone. One attempt, an answer within `SettingsWrite.deadline`. `PUT` is idempotent, so a write that may have saved
-    /// (no answer, `5xx`) reads `GET` again: showing what was sent, it is saved; showing anything else than before the
-    /// write, the brief, today and the trends are told all the same (review A1); otherwise the sheet offers Try again with
-    /// the same body.
-    func set(_ input: StatusInput, until: String?, for sheetOwner: Owner? = nil) async -> AthleteStatusWriteResult {
+    /// `PUT /v1/me/status` from the account day confirmed by the sheet. A write that may have saved is checked by a
+    /// fresh `GET`, or by the next successful read if none answers now. `reconciled` tells an open sheet that later result.
+    func set(_ input: StatusInput, until: String?, for sheetOwner: Owner? = nil, confirmedDay: String? = nil,
+             reconciled: ((Bool) -> Void)? = nil) async -> AthleteStatusWriteResult {
         noteEnabled()
         let owner = sheetOwner ?? self.owner
-        guard owns(owner), enabled else { return .dropped }
+        let day = confirmedDay ?? accountToday
+        guard owns(owner), enabled, day == accountToday else { return .dropped }
         guard canSetStatus else { return .notAvailable }
         guard !writing else { return .busy }
         guard online else { return .offline }
-        let day = accountToday
         let api = env.api
-        let body = StatusPut(status: input, until: input == .normal ? nil : until)
+        let body = StatusPut(status: input, from: day, until: input == .normal ? nil : until)
         writing = true
         defer { if owns(owner) { writing = false } }
         let before = state
         do {
             let answer = try await SettingsWrite.answer(in: env) {
-                guard self.owns(owner), self.canSetStatus else { throw CancellationError() }
+                guard self.owns(owner), self.canSetStatus, self.accountToday == day else { throw CancellationError() }
                 if owner.binding.demo { return try await api.putStatus(body) }
                 return try await self.env.auth.withBoundAccount(owner.binding) { try await api.putStatus(body) }
             }
             guard !Task.isCancelled, owns(owner) else { return .dropped }
-            stored(answer, day: day)
+            pendingWrite = nil
+            let today = accountToday
+            stored(day == today ? answer : answer.onDay(today), day: today)
             return .saved
         } catch where error.isCancellation {
             return .dropped
@@ -211,15 +239,14 @@ final class AthleteStatusStore {
                 return .invalidDate(details: error.diagnosticDetails)
             }
             let failure = SettingsWriteFailure(error)
-            // It may have saved, or RYFT holds something else than the sheet shows: ask again before answering.
             guard failure.rereads else { return .failed(failure, details: error.diagnosticDetails) }
-            let after = await open(fresh: true)
+            let pending = PendingWrite(body: body, owner: owner, before: before)
+            pendingWrite = pending
+            readVersion += 1
+            await open()
             guard !Task.isCancelled, owns(owner) else { return .dropped }
-            if let after, day == accountToday, after.shows(body) {
-                stored(after, day: day)
-                return .saved
-            }
-            if let after, after != before { written?(env.clock.now()) }
+            if pending.matches == true { return .saved }
+            if pending.matches == nil { pending.reconciled = reconciled }
             return .failed(failure, details: error.diagnosticDetails)
         }
     }
@@ -232,6 +259,7 @@ final class AthleteStatusStore {
         generation += 1
         snapshot = nil
         verdict = nil
+        pendingWrite = nil
         writing = false
         readVersion = 0
     }
@@ -246,6 +274,23 @@ final class AthleteStatusStore {
     private func accept(_ answer: StatusState, day: String) {
         snapshot = (answer, owner, day, now)
         judge(.live)
+    }
+
+    /// Only a read started after the uncertain write can settle it (`readVersion`). A different answer replaces the
+    /// snapshot and still refreshes dependent data if it changed.
+    private func reconcile(_ answer: StatusState, owner: Owner, day: String) {
+        guard let pending = pendingWrite else { return accept(answer, day: day) }
+        pendingWrite = nil
+        guard pending.owner == owner else { return accept(answer, day: day) }
+        let matches = answer.shows(pending.body)
+        pending.matches = matches
+        if matches {
+            stored(answer, day: day)
+        } else {
+            accept(answer, day: day)
+            if answer != pending.before { written?(now) }
+        }
+        pending.reconciled?(matches)
     }
 
     /// RYFT stored a write (its answer, or a re-read that shows it): a read asked before now doesn't overwrite it, and the
@@ -285,12 +330,17 @@ final class AthleteStatusStore {
 }
 
 extension StatusState {
-    /// Today reads as `body` painted it from today: its status and its last day (`normal`: no status today). A re-read
-    /// after a write that may have saved decides by it.
+    /// The stored periods cover the confirmed day through the requested end, allowing an earlier start of the same status.
     func shows(_ body: StatusPut) -> Bool {
-        if body.status == .normal { return status.isNormal }
-        guard !status.isNormal, let current, current.status == body.status.status else { return false }
-        return current.until == body.until
+        guard let from = body.from else { return false }
+        if body.status == .normal { return !periods.contains { ($0.until ?? from) >= from } }
+        return periods.contains { $0.covers(from) && $0.status == body.status.status && $0.until == body.until }
+    }
+
+    /// The period list spans both account days when a write answers across midnight.
+    fileprivate func onDay(_ day: String) -> StatusState {
+        let current = periods.first { $0.covers(day) }
+        return StatusState(status: current?.status ?? .normal, current: current, periods: periods)
     }
 }
 

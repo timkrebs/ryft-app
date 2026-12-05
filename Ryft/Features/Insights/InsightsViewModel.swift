@@ -125,10 +125,12 @@ final class InsightsViewModel {
     func card(_ metric: TrendMetric, isStale: Bool? = nil, showsMarks: Bool? = nil) -> TrendCardContent {
         let own = state.cachedTrend(metric, range: range)
         let month = metric.hasBand ? (range == .month ? own : state.cachedTrend(metric, range: .month)) : nil
-        let periods = (showsMarks ?? showsStatusMarks) ? Self.periods(own, month) : []
+        let marks = showsMarks ?? showsStatusMarks
         return TrendCardContent.make(metric, range: range, series: own, monthly: month,
                                      isLoading: trendsPending || state.isLoading,
-                                     isStale: isStale ?? cardsAreStale, today: state.env.clock.now(), statusPeriods: periods)
+                                     isStale: isStale ?? cardsAreStale, today: state.env.clock.now(),
+                                     statusPeriods: marks ? own?.statusPeriods ?? [] : [],
+                                     monthlyStatusPeriods: marks ? month?.statusPeriods ?? [] : [])
     }
 
     /// The cached status marks count (design note §3.1): `today.recommendation` on (its kill switch too), no withdrawal
@@ -139,12 +141,6 @@ final class InsightsViewModel {
         let consent = env.consent
         return env.coachBriefEnabled && !consent.withdrawalInFlight && consent.withdrawalUnresolvedSince == nil
             && consent.withdrawnAt == nil && (env.isDemo || env.confirmedConsent() != nil)
-    }
-
-    /// The periods of the range's series and of the 30 days behind its usual range, once each.
-    private static func periods(_ own: TrendSeries?, _ month: TrendSeries?) -> [StatusPeriod] {
-        var seen = Set<String>()
-        return ((own?.statusPeriods ?? []) + (month?.statusPeriods ?? [])).filter { seen.insert($0.id).inserted }
     }
 
     /// Readiness, HRV and time asleep (the board's), then the other eleven under "More trends": every metric, so every deep

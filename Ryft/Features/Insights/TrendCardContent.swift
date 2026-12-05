@@ -136,11 +136,11 @@ struct TrendCardContent: Identifiable, Equatable {
     ///   - isLoading: this page's read hasn't answered: a missing series is pending, not "Not loaded".
     ///   - isStale: the page has a refresh issue: the note gives the data's last day instead.
     ///   - today: the window's last day when the series names none.
-    ///   - statusPeriods: the status periods to mark (`InsightsViewModel` passes them only while the gate and the grant
-    ///     stand); `[]` marks nothing and keeps the served figures.
+    ///   - statusPeriods: the selected series' periods for the chart and statistics, while the gate and grant stand.
+    ///   - monthlyStatusPeriods: the monthly series' periods for the usual range, under the same gate and grant.
     static func make(_ metric: TrendMetric, range: TrendRange, series: TrendSeries?, monthly: TrendSeries?,
                      isLoading: Bool, isStale: Bool = false, today: Date,
-                     statusPeriods: [StatusPeriod] = []) -> TrendCardContent {
+                     statusPeriods: [StatusPeriod] = [], monthlyStatusPeriods: [StatusPeriod] = []) -> TrendCardContent {
         let end = series?.to.flatMap(DayFormat.date(from:)) ?? today
         let points = series?.points ?? []
         let byDay = Dictionary(points.compactMap { p in p.value.map { (p.day, $0) } }, uniquingKeysWith: { _, new in new })
@@ -151,7 +151,7 @@ struct TrendCardContent: Identifiable, Equatable {
         // the usual range.
         let statusDays = TrendStatusDays(periods: statusPeriods, window: window)
         let marked = Self.marked(points, statusPeriods).union(statusDays.days)
-        let monthlyMarked = Self.marked(monthly?.points ?? [], statusPeriods)
+        let monthlyMarked = Self.marked(monthly?.points ?? [], monthlyStatusPeriods)
         let latestIsStatusDay = latest.map { marked.contains($0.day) } ?? false
         let stats = TrendStatusDays.stats(points: points, avg: series?.avg, min: series?.min, max: series?.max, marked: marked)
         let usual = metric.hasBand ? Self.usualRange(monthly, excluding: monthlyMarked) : .unavailable
