@@ -252,7 +252,7 @@ struct AnalyticsOnboardingStepTests {
 
     // MARK: A8
 
-    @Test func accountsPastOnboardingAreNotPrompted() async {
+    @Test func accountsPastOnboardingDoNotSeeTheFirstRunStep() async {
         let rig = StepRig()
         rig.model.reachedTabs() // this account reached the tabs on this phone (first run done)
         await rig.model.check()
@@ -275,7 +275,7 @@ struct AnalyticsOnboardingStepTests {
         #expect(rig.analytics.showsToggle)
     }
 
-    @Test func aSignOutThatForgetsTheAnswerDoesNotBringTheQuestionBackToThoseWhoArePastTheirFirstRun() async {
+    @Test func aSignOutThatForgetsTheAnswerDoesNotBringBackTheFirstRunStep() async {
         let rig = StepRig()
         await rig.finishTheStepsBeforeTheQuestion()
         rig.analytics.setOptIn(true)
@@ -284,7 +284,7 @@ struct AnalyticsOnboardingStepTests {
 
         #expect(rig.analytics.optIn == nil)
         #expect(!rig.model.showsAnalyticsStep)
-        #expect(rig.analytics.showsToggle, "the way in is Profile → Privacy")
+        #expect(rig.analytics.showsToggle, "Profile → Privacy still offers the switch")
     }
 
     @Test func theProfileToggleStillOptsInAfterTheFirstRun() async {

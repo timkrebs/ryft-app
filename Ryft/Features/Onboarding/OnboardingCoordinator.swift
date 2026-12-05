@@ -413,8 +413,8 @@ final class OnboardingCoordinator {
     /// valid destination). RootView puts it before Apple Health. Not tied to `Settings.healthIntroDone`: that is per
     /// install and turns true by itself when iOS already asked (another account's first run on this phone), which would
     /// skip the question for an account that never saw it. Its own step, never part of the consent; an answer either way
-    /// ends it, and an account past its first run is never asked here (Profile → Privacy). Observable through what it
-    /// reads.
+    /// ends it. An account past its first run is asked once over the tabs instead (`showsAnalyticsAsk`). Observable
+    /// through what it reads.
     var showsAnalyticsStep: Bool {
         phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
             && mayRoute(.analytics)
@@ -435,6 +435,20 @@ final class OnboardingCoordinator {
             // Swiped away: "not now" for this session (the invite gate can't be, see `canDefer`).
             if newValue == nil, let shown = sheetStep, canDefer(shown) { deferred.insert(shown) }
         }
+    }
+
+    /// The usage analytics question for an account past its first run that never answered it (accounts onboarded before
+    /// `analytics.enabled` went on; owner decision 2026-12-02): once, as a sheet over the tabs, after the account hint and
+    /// any gate sheet (`sheetStep`) have had their turn. RootView also holds it while another sheet or cover is up.
+    var showsAnalyticsAsk: Bool {
+        phase == .ready && !isFirstRun && !env.isDemo && env.auth.isSignedIn && !env.auth.isLeaving
+            && accountHint == nil && sheetStep == nil && isDue(.analytics)
+    }
+
+    /// A swipe counts as "Not now" while the question is unanswered.
+    func dismissAnalyticsAsk() {
+        guard env.analytics.optIn == nil else { return }
+        env.analytics.setOptIn(false)
     }
 
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a

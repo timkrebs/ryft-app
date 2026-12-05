@@ -288,8 +288,7 @@ final class Analytics {
     }
 
     /// Every wipe (sign-out, deletion, a final 401, another account; `AppState.wiped`): the id resets, the queue goes,
-    /// and the answer is forgotten, so whoever signs in next is asked in their own first run (or, past it, sets it in
-    /// Profile → Privacy).
+    /// and the answer is forgotten, so whoever signs in next can answer in their own first run or over the tabs.
     func accountLeft() {
         setResetOwed(true)
         stopAndForget()
@@ -304,8 +303,8 @@ final class Analytics {
         defaults.set(true, forKey: resetOwedKey)
     }
 
-    /// The question (the onboarding's own step before Apple Health, on the first run: `OnboardingCoordinator
-    /// .showsAnalyticsStep`): only where an answer means something.
+    /// The question (the first run's own step before Apple Health, `OnboardingCoordinator.showsAnalyticsStep`, or past it
+    /// once as a sheet over the tabs, `.showsAnalyticsAsk`): only where an answer means something.
     var showsPrompt: Bool {
         let inputs = currentInputs
         return optIn == nil && inputs.canSend && inputs.available
