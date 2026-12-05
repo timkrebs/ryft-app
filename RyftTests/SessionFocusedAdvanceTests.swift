@@ -233,7 +233,9 @@ struct SessionFocusedAdvanceTests {
         r.controller.setWarmups(expanded: true, for: r.row)
         let rows = r.controller.tableRows(of: r.row)
         #expect(rows.first?.id == added.id && rows.count == 4)
-        #expect(rows.dropFirst().map(\.id) == r.row.orderedSets.dropLast().map(\.id))
+        let shownAfter: [UUID] = rows.dropFirst().map(\.id) // typed: slow to infer on Xcode 26
+        let storedBefore: [UUID] = r.row.orderedSets.dropLast().map(\.id)
+        #expect(shownAfter == storedBefore)
     }
 
     @Test func nextRowGoesDownTheTableAndNeverUp() {

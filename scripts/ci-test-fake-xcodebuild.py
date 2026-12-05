@@ -112,6 +112,7 @@ if "-enumerate-tests" in args:
     print("** TEST EXECUTE SUCCEEDED **")
     sys.exit(0)
 
+print(f"Destination: {value('-destination')}")
 only = [a.split(":", 1)[1] for a in args if a.startswith("-only-testing:")]
 skip = [a.split(":", 1)[1] for a in args if a.startswith("-skip-testing:")]
 selected = [t for t in tests if (not only or matches(only, t)) and not matches(skip, t)]
