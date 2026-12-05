@@ -33,13 +33,17 @@ private final class SwitchableFlags: FeatureFlagProvider {
 @MainActor
 private struct Rig {
     let api = MockPlatformAPI()
-    let clock = TestClock()
+    let clock: TestClock
     let store = TrainStore(inMemory: true)
     let env: AppEnvironment
     let model: CoachBriefModel
+    private let accountClock: AccountClock
 
     init(flags: [FeatureFlag: Bool] = [.todayRecommendation: true], online: Bool = true, demo: Bool = false,
-         provider: FeatureFlagProvider? = nil) {
+         provider: FeatureFlagProvider? = nil, clock: TestClock = TestClock(), accountTimeZone: String? = nil) {
+        self.clock = clock
+        let accountClock = AccountClock(accountTimeZone: accountTimeZone)
+        self.accountClock = accountClock
         if demo || provider != nil {
             let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
             api.now = { [clock] in clock.now() }
@@ -55,7 +59,7 @@ private struct Rig {
         // The account's confirmed consent, as a stored `GET /v1/me` would have it (`AppState` wires the real one; the
         // tests about the stored user use it through `appState()`).
         env.confirmedConsent = { Rig.grant }
-        model = CoachBriefModel(env: env)
+        model = CoachBriefModel(env: env, accountClock: { accountClock })
     }
 
     /// The account's consent to the policy in force: what every read is asked under unless a test says otherwise.
@@ -65,7 +69,7 @@ private struct Rig {
     var calls: Int { api.count("coachBrief") }
 
     /// The account's day `shift` days from today, as the model and the mock compute it.
-    func day(_ shift: Int = 0) -> String { AccountClock(accountTimeZone: nil).day(at: clock.now(), shifting: shift) }
+    func day(_ shift: Int = 0) -> String { accountClock.day(at: clock.now(), shifting: shift) }
 
     /// Today's tiles' strain so far, of the account's day `shift` days from today (`TodayContent.strainSoFar`).
     func strain(_ value: Double, shift: Int = 0) -> CoachBriefModel.DayStrain {
@@ -936,7 +940,7 @@ struct CoachBriefModelTests {
         await fitness.value
         for section in [CoachWhySection.training, .fuel, .recovery] {
             #expect(model.row(section, strainSoFar: rig.strain(12.4), locale: MockCoach.locale, structureV2: true,
-                              showsToday: true) != nil, "\(section)")
+                              displayedDay: rig.day()) != nil, "\(section)")
         }
         #expect(rig.calls == 1)
     }
@@ -956,24 +960,46 @@ struct CoachBriefModelTests {
         await rig.model.load()
         let model = rig.model
         let locale = MockCoach.locale
-        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: true, showsToday: true) != nil)
-        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: false, showsToday: true) == nil,
+        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: true, displayedDay: rig.day()) != nil)
+        #expect(model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: false, displayedDay: rig.day()) == nil,
                 "app.structure_v2 off")
         for section in [CoachWhySection.training, .fuel, .recovery] {
-            #expect(model.row(section, locale: locale, structureV2: true, showsToday: false) == nil, "\(section) on a past day")
+            #expect(model.row(section, locale: locale, structureV2: true, displayedDay: rig.day(-1)) == nil, "\(section) on a past day")
         }
-        #expect(model.row(.yesterday, locale: locale, structureV2: true, showsToday: true) == nil)
+        #expect(model.row(.yesterday, locale: locale, structureV2: true, displayedDay: rig.day()) == nil)
 
         // The card hidden: the brief's flag off, or a brief too old to show.
         let off = Rig(flags: [.structureV2: true])
         off.seed(day: off.day())
         await off.model.load()
-        #expect(off.model.row(.fuel, locale: locale, structureV2: true, showsToday: true) == nil, "today.recommendation off")
+        #expect(off.model.row(.fuel, locale: locale, structureV2: true, displayedDay: off.day()) == nil, "today.recommendation off")
         let old = Rig(online: false)
         old.seed(day: old.day(-2))
         await old.model.load()
         #expect(old.model.brief == nil)
-        #expect(old.model.row(.recovery, locale: locale, structureV2: true, showsToday: true) == nil, "no brief shown")
+        #expect(old.model.row(.recovery, locale: locale, structureV2: true, displayedDay: old.day()) == nil, "no brief shown")
+    }
+
+    @Test(arguments: [
+        ("America/Los_Angeles", "UTC", "2027-01-17", "2027-01-18"),
+        ("UTC", "America/Los_Angeles", "2027-01-18", "2027-01-17"),
+    ])
+    func fitnessAndSleepRowsUseTheAccountDayAcrossMidnightSkew(accountZone: String, phoneZone: String,
+                                                              accountDay: String, phoneDay: String) async throws {
+        let now = CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 1, minute: 30)
+        let rig = Rig(online: false, clock: TestClock(now: now), accountTimeZone: accountZone)
+        rig.seed(day: accountDay)
+        await rig.model.load()
+
+        var phoneCalendar = Calendar(identifier: .gregorian)
+        phoneCalendar.timeZone = try #require(TimeZone(identifier: phoneZone))
+        let phoneToday = DayFormat.string(from: phoneCalendar.startOfDay(for: now), calendar: phoneCalendar)
+        #expect(phoneToday == phoneDay)
+        #expect(rig.model.accountToday == accountDay)
+        for section in [CoachWhySection.training, .recovery] {
+            #expect(rig.model.row(section, locale: MockCoach.locale, structureV2: true, displayedDay: phoneToday) == nil)
+            #expect(rig.model.row(section, locale: MockCoach.locale, structureV2: true, displayedDay: accountDay) != nil)
+        }
     }
 
     /// Fitness's strain of another day than the brief's (the tab still on an earlier score, or already on a later one):
@@ -985,11 +1011,11 @@ struct CoachBriefModelTests {
         await rig.model.load()
         let locale = MockCoach.locale
         let other = try #require(rig.model.row(.training, strainSoFar: rig.strain(12.4, shift: shift), locale: locale,
-                                               structureV2: true, showsToday: true))
+                                               structureV2: true, displayedDay: rig.day()))
         #expect(other.captions.isEmpty)
         #expect(other.ruler?.needle == nil)
         let same = try #require(rig.model.row(.training, strainSoFar: rig.strain(12.4), locale: locale, structureV2: true,
-                                              showsToday: true))
+                                              displayedDay: rig.day()))
         #expect(same.captions == ["12.4 so far · in the range"])
         #expect(same.ruler?.needle == nil, "the rows draw no needle")
     }
@@ -999,7 +1025,7 @@ struct CoachBriefModelTests {
         rig.seed(day: rig.day(-1))
         await rig.model.load()
         let row = try #require(rig.model.row(.training, strainSoFar: rig.strain(9.0, shift: -1), locale: MockCoach.locale,
-                                             structureV2: true, showsToday: true))
+                                             structureV2: true, displayedDay: rig.day()))
         #expect(row.kicker.hasPrefix("From yesterday"), "\(row.kicker)")
         #expect(row.captions.isEmpty, "band only")
     }
@@ -1016,7 +1042,7 @@ struct CoachBriefModelTests {
         await rig.model.load()
         let locale = MockCoach.locale
         func fuel() throws -> CoachRowContent {
-            try #require(rig.model.row(.fuel, locale: locale, structureV2: true, showsToday: true))
+            try #require(rig.model.row(.fuel, locale: locale, structureV2: true, displayedDay: rig.day()))
         }
 
         // No policy answer: never guessed.
@@ -1063,6 +1089,38 @@ struct CoachBriefModelTests {
         await rig.model.load(scoresUpdatedAt: later)
         #expect(rig.calls == 4, "the account's midnight reads again")
         #expect(rig.model.brief?.day == rig.model.accountToday)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func reconnectRevalidatesTheBriefAndTabsShareTheRead() async throws {
+        let rig = Rig()
+        let scoresUpdatedAt = rig.clock.now()
+        await rig.model.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(rig.model.brief?.stance == .build)
+        let beforeDisconnect = CoachBriefLoadKey(model: rig.model, scoresUpdatedAt: scoresUpdatedAt, online: true)
+
+        rig.env.connectivityMonitor.update(false)
+        await rig.model.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(rig.calls == 1)
+        #expect(rig.model.brief?.stance == .build)
+
+        let hold = RequestHold()
+        defer { hold.release() }
+        rig.api.coachBriefScenario = .jonas
+        rig.api.beforeCoachBrief = { await hold.wait() }
+        rig.env.connectivityMonitor.update(true)
+        #expect(CoachBriefLoadKey(model: rig.model, scoresUpdatedAt: scoresUpdatedAt, online: true) != beforeDisconnect)
+        let today = Task { await rig.model.load(scoresUpdatedAt: scoresUpdatedAt) }
+        try #require(await eventually { hold.waiting == 1 })
+        let fitness = Task { await rig.model.load(scoresUpdatedAt: scoresUpdatedAt) }
+        #expect(await eventually { rig.env.reads.joiners(for: ReadKey(.coachBrief, id: "0")) == 1 })
+
+        hold.release()
+        await today.value
+        await fitness.value
+        #expect(rig.model.brief?.stance == .ease)
+        await rig.model.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(rig.calls == 2, "the next tab reuses the reconnect read")
     }
 
     /// B2: without a score write (`scoresUpdatedAt` nil) the tabs still share one read; a brief restored from the disk

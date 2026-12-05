@@ -70,7 +70,7 @@ struct StrainView: View {
     /// The brief's Training slice, today only (`CoachBriefModel.row`); its tap opens the Why sheet at Training.
     private var coachRow: CoachRowSlot? {
         screens.coachBrief.row(.training, strainSoFar: model.strainSoFar, locale: locale, structureV2: state.structureV2,
-                               showsToday: model.isToday)
+                               displayedDay: DayFormat.string(from: model.date))
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .training) } }
     }
 

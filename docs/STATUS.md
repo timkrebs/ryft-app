@@ -49,6 +49,11 @@ kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel
 (`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
 **Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
 
+After the PR #195 review, confirmed Nutrition writes, Nutrition pull-to-refresh and reconnects revalidate the shared brief.
+Fitness and Sleep use the account day for row placement, and a dated Nutrition row omits today's deficit tag.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
+
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
 Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
@@ -62,10 +67,17 @@ Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
   usual range and "vs 7 d"; served values verbatim when no status day is in the window.
 - The data export adds the periods from `GET /v1/me/status`.
 - A stale brief's Fuel delta line is dated. German stance words: „Leichter“ (ease), „Regenerieren“ (recover).
+- PR #194 review fixes bind status writes to the sheet's account and confirm uncertain writes with a fresh read.
+  Saving refreshes the brief for the account day. Historical pauses show their date, and the card uses today's
+  confirmed status when it is known. The sheet uses the account calendar for the Last day chip and waits for a successful
+  status read before Save. Retry and reconnect preserve the draft.
 
 **Verified:** simulator only (iPhone 18 Pro). Unit and UI tests one class at a time; review shots in
 `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-a/` (local, not committed), dark, default and AX3, EN and DE.
 Not compared with the canvas (owner).
+
+The PR #194 review fixes passed on the iOS 27.2 simulator (iPhone 18 Pro, one worker): the status store, brief model,
+brief presentation and Nocturne foundation suites, 151 tests, plus `make lint`. The updated previews are not captured yet.
 
 **Open**
 - Removing past status periods (a Profile → Data "Status history" row with `DELETE /v1/me/status`) before any privacy

@@ -14,7 +14,7 @@ struct NutritionTab: View {
 
     var body: some View {
         NavigationStack {
-            NutritionEntryView(tabMealEditor: $mealEditor, coachRow: coachRow)
+            NutritionEntryView(tabMealEditor: $mealEditor, coachRow: coachRow, coachBrief: screens.coachBrief)
         }
         // The brief behind the coach row: Today's trigger, joining its flight (Nutrition first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
@@ -29,7 +29,8 @@ struct NutritionTab: View {
     /// screen while consent is missing and agreeing can help.
     private var coachRow: CoachRowSlot? {
         let onboarding = screens.onboarding
-        return screens.coachBrief.row(.fuel, locale: locale, structureV2: state.structureV2, showsToday: true)
+        let model = screens.coachBrief
+        return model.row(.fuel, locale: locale, structureV2: state.structureV2, displayedDay: model.accountToday)
             .map { content in
                 CoachRowSlot(content: content) {
                     switch content.opens {

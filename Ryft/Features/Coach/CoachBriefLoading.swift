@@ -15,6 +15,7 @@ struct CoachBriefLoadKey: Equatable {
     let accountDay: String
     let scoresUpdatedAt: Date?
     let online: Bool
+    let reconnects: Int
     let active: Bool
 
     @MainActor
@@ -24,6 +25,7 @@ struct CoachBriefLoadKey: Equatable {
         accountDay = model.accountToday
         self.scoresUpdatedAt = scoresUpdatedAt
         self.online = online
+        reconnects = model.reconnects
         self.active = active
     }
 }

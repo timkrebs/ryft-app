@@ -233,7 +233,8 @@ struct TodayView: View {
                 // The journal reminder's tap (`/journal/<day>`), also one that launched the app.
                 .onChange(of: screens.router.requestedJournalDay, initial: true) { _, day in openRequestedJournal(day) }
                 .navigationDestination(item: $nutritionOpening) { opening in
-                    NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil)
+                    NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil,
+                                       coachBrief: coachBrief)
                 }
                 .onChange(of: showsNutritionEntry) { _, available in if !available { nutritionOpening = nil } }
                 .onChange(of: env.auth.accountID) { _, _ in resetLogging() }
@@ -629,7 +630,8 @@ struct TodayView: View {
     private func coachBriefCard(_ day: TodayContent) -> some View {
         let setup = coachBrief.setupEntry
         if !day.hero.isImporting,
-           let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card(setup: setup) {
+           let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale,
+                                              statusIsSet: athleteStatus.isSet)?.card(setup: setup) {
             BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
                       onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
                       onSetup: setup.map { entry in { openSetup(entry) } },

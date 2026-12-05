@@ -196,6 +196,30 @@ struct CoachRowsTests {
         #expect(try nutrition(Support.brief("coach-brief-mara-build")).tag == nil, "no tag while it runs as planned")
     }
 
+    @Test(arguments: [
+        ("loosened", "Deficit halved today", "Defizit heute halbiert"),
+        ("paused", "Deficit paused today", "Defizit heute pausiert"),
+    ])
+    func staleNutritionBriefOmitsTheDeficitTagInEnglishAndGerman(deficit: String, english: String, german: String) throws {
+        func brief(_ fixture: String) throws -> CoachBrief {
+            try Support.edited(fixture) {
+                Support.update(&$0, "fuel") { $0["deficit"] = deficit }
+            }
+        }
+        let currentBrief = try brief("coach-brief-mara-build")
+        let staleBrief = try brief("coach-brief-stale")
+        for (localeID, tag) in [("en_GB", english), ("de_DE", german)] {
+            let locale = Locale(identifier: localeID)
+            let current = nutrition(currentBrief, locale: locale)
+            #expect(current.tag == tag)
+            #expect(current.accessibilityLabel.contains(tag))
+
+            let stale = nutrition(staleBrief, locale: locale)
+            #expect(stale.tag == nil)
+            #expect(!stale.accessibilityLabel.contains(tag))
+        }
+    }
+
     @Test func fuelNotCountedYetSaysWhyOnTheScreenWhereFoodIsLogged() throws {
         let row = try Support.presentation(.noFoodLog).coachRow(.nutrition)
         #expect(row.captions.last == "Fuel counts once 2 of your last 3 days are logged.")
