@@ -9,8 +9,6 @@ struct ProfileView: View {
     @State private var prompts = ProfilePrompts()
     @State private var legal: LegalPage?
     @State private var path: NavigationPath
-    /// The identity row's tap: Sync details, pushed.
-    @State private var showsSyncDetails = false
 
     private var model: ProfileViewModel { screens.profile }
     private let onDone: (() -> Void)?
@@ -31,8 +29,9 @@ struct ProfileView: View {
             ScreenScaffold(showsHeader: false) {
                 page
             }
+            // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound
+            // stack re-rendered the pushed page on every frame (thousands of body passes after one tap, 2026-12-04).
             .navigationDestination(for: ProfileRoute.self) { destination($0) }
-            .navigationDestination(isPresented: $showsSyncDetails) { SyncDetailsView(model: model.syncDetails) }
         }
         .environment(prompts)
         .safariSheet($legal)
@@ -159,7 +158,7 @@ struct ProfileView: View {
             } else {
                 ScreenHeader(title: Text("Profile"))
             }
-            ProfileIdentitySection(showsSyncDetails: $showsSyncDetails)
+            ProfileIdentitySection(openSyncDetails: openSyncDetails)
                 .padding(.top, L.headerToIdentity)
             // The RYFT Plus slot stays hidden until StoreKit ships (ProfileRowFacts.showsPlus).
             ForEach(ProfileRows.groups(facts)) { entry in
@@ -209,6 +208,9 @@ struct ProfileView: View {
 
     // MARK: - subpages
 
+    /// The identity row's and Devices & sync's status line's tap.
+    private func openSyncDetails() { path.append(ProfileRoute.syncDetails) }
+
     @ViewBuilder private func destination(_ route: ProfileRoute) -> some View {
         switch route {
         case .body: ProfilePageView(page: .body)
@@ -218,7 +220,7 @@ struct ProfileView: View {
         case .training: ProfilePageView(page: .training)
         case .privacyAndData: ProfilePageView(page: .privacyAndData)
         case .whatsNew: ProfilePageView(page: .whatsNew)
-        case .devices: ProfileDevicesAndSyncPage()
+        case .devices: ProfileDevicesAndSyncPage(openSyncDetails: openSyncDetails)
         case .syncDetails: SyncDetailsView(model: model.syncDetails)
         case .notifications: NotificationSettingsView()
         case .journal: JournalSettingsView(store: screens.journal)
@@ -268,14 +270,15 @@ extension ProfileRowFacts {
 /// The identity row, reading the sync's line in its own body: the line changes with every sync step, and only this row
 /// shows it, so the page's groups don't re-render for it.
 private struct ProfileIdentitySection: View {
-    @Binding var showsSyncDetails: Bool
+    /// Pushes `ProfileRoute.syncDetails`.
+    let openSyncDetails: () -> Void
     @Environment(ScreenModels.self) private var screens
 
     var body: some View {
         let model = screens.profile
         let status = model.status(line: screens.today.syncLine)
         ProfileIdentityRow(identity: model.identity, status: status) {
-            if model.tapStatus(status.tap) { showsSyncDetails = true }
+            if model.tapStatus(status.tap) { openSyncDetails() }
         }
     }
 }

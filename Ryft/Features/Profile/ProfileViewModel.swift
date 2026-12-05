@@ -730,6 +730,13 @@ final class SyncDetailsModel {
     private(set) var hasQueuedRun = false
     private(set) var copied = false
 
+    #if DEBUG
+    /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
+    /// store). Not observed, so counting doesn't render.
+    @ObservationIgnored private(set) var bodyPasses = 0
+    func countBodyPass() { bodyPasses += 1 }
+    #endif
+
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, apiStatus: APIStatus? = nil,
          onboarding: OnboardingCoordinator? = nil) {
         self.state = state
