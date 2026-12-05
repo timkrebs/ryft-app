@@ -344,7 +344,8 @@ struct ListSheetsNocturneTests {
             #expect(w.node("All muscles", exactly: true)?.isSelected == false)
 
             #expect(try #require(w.node(MockTrain.bench.name, exactly: true)).activate())
-            #expect(picked?.id == MockTrain.bench.id)
+            let benchID: UUID = MockTrain.bench.id // typed: slow to infer on Xcode 26
+            #expect(picked?.id == benchID)
         }
     }
 
@@ -480,7 +481,8 @@ struct ListSheetsNocturneTests {
             // Save writes the sheet's text: changed underneath after the sheet came up, the notes take the sheet's again.
             bench.notes = "Elbows in"
             #expect(try #require(w.node("Save", exactly: true)).activate())
-            #expect(bench.notes == "Pause on the chest")
+            let sheetsNotes: String = "Pause on the chest"
+            #expect(bench.notes == sheetsNotes)
         }
     }
 

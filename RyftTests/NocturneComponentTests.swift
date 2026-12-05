@@ -805,7 +805,8 @@ import Testing
         // The colon column is drawn, unlit: x₀ = 33 + 7 = 40, so its centre is x 42.5 on all seven rows.
         let colon = cells.unlit.filter { $0.x > 39 && $0.x < 46 }
         #expect(colon.count == 7 && colon.allSatisfy { $0.x == 42.5 }, "\(colon)")
-        #expect(colon.map(\.y) == (0..<7).map { CGFloat($0) * 7 + 2.5 })
+        let rows: [CGFloat] = (0..<7).map { CGFloat($0) * 7 + 2.5 } // typed: slow to infer inside #expect on Xcode 26
+        #expect(colon.map(\.y) == rows)
         #expect(cells.size == CGSize(width: 125, height: 47))
     }
 

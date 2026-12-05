@@ -122,7 +122,11 @@ final class RefreshResilienceUITests: XCTestCase {
         let app = launch(fault: "/v1/days/today=503,/v1/days=503")
         let issueLine = app.buttons["today.syncLine.issue"]
         XCTAssertTrue(issueLine.waitForExistence(timeout: 20), "the line points to the card")
+        // As in testNothingCachedAndFailingShowsTheCardAndItsDetails: the line's words first, then the tap. Tapped as
+        // soon as it existed, the line didn't scroll the card into view on the free macos-26 (run 47455804904, 2 of 2).
+        wait(for: "label BEGINSWITH \"Couldn't load today\"", on: issueLine, timeout: 5, "the line's words")
         issueLine.tap()
+        XCTAssertTrue(element(app, "today.refreshIssue").waitForExistence(timeout: 5), "the card")
         let details = app.buttons["refreshIssue.details"]
         wait(for: "isHittable == true", on: details, timeout: 5, "the card scrolled into view")
         details.tap()

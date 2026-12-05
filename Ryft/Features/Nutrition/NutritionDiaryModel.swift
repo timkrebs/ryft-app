@@ -7,6 +7,12 @@ struct NutritionReadCache<Key: Hashable, Value> {
     let lifetime: TimeInterval
     let capacity: Int
 
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `entries` (docs/CI.md → Free runner).
+    init(lifetime: TimeInterval, capacity: Int) {
+        self.lifetime = lifetime
+        self.capacity = capacity
+    }
+
     func value(for key: Key, at now: Date) -> Value? {
         guard let entry = entries[key], (0..<lifetime).contains(now.timeIntervalSince(entry.at)) else { return nil }
         return entry.value
