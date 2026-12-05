@@ -147,6 +147,8 @@ struct TrendCard: View {
                        statusLegend: content.statusDays.isEmpty ? nil : TrendStatusDays.legend(),
                        statusSpoken: content.statusSpoken,
                        statusIdentifier: "insights.trend.\(content.metric.rawValue).status")
+                // A container of its own, so the identifier names it and doesn't replace the status legend's.
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("insights.trend.\(content.metric.rawValue).chart")
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
