@@ -60,6 +60,13 @@ final class CoachBriefModel {
     @ObservationIgnored private var consentWatch: ObservationWatch?
     /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
     @ObservationIgnored private var memo: (key: PresentationKey, value: CoachBriefPresentation)?
+    /// Once the status changes, all reads for that account day use the same explicit date.
+    @ObservationIgnored private var statusRefresh: StatusRefresh?
+
+    private struct StatusRefresh: Equatable {
+        let day: String
+        let id = UUID()
+    }
 
     init(env: AppEnvironment, accountClock: @escaping () -> AccountClock = { AccountClock(accountTimeZone: nil) }) {
         self.env = env
@@ -147,7 +154,7 @@ final class CoachBriefModel {
     /// another day (the tiles still on an earlier score, or already on a later one) goes as `scoreIsOtherDay`, the range
     /// alone. Mapped again only when the brief, the strain so far and its day, the locale or the account's day (and
     /// zone) changed: the mapper reads `now` only for the day.
-    func presentation(strainSoFar: DayStrain?, locale: Locale) -> CoachBriefPresentation? {
+    func presentation(strainSoFar: DayStrain?, locale: Locale, statusIsSet: Bool? = nil) -> CoachBriefPresentation? {
         guard let brief else { return nil }
         let today = accountToday
         let dated = brief.day < today
@@ -155,11 +162,11 @@ final class CoachBriefModel {
         let calendar = calendar
         let key = PresentationKey(brief: brief, strainSoFar: !dated && sameDay ? strainSoFar?.value : nil,
                                   scoreIsOtherDay: strainSoFar != nil && !sameDay, locale: locale.identifier,
-                                  accountToday: today, timeZone: calendar.timeZone.identifier)
+                                  accountToday: today, timeZone: calendar.timeZone.identifier, statusIsSet: statusIsSet)
         if let memo, memo.key == key { return memo.value }
         let value = CoachBriefPresentation(dated ? brief.markedStale : brief, strainSoFar: key.strainSoFar,
                                            now: now, calendar: calendar, locale: locale,
-                                           scoreIsOtherDay: key.scoreIsOtherDay)
+                                           scoreIsOtherDay: key.scoreIsOtherDay, statusIsSet: key.statusIsSet)
         memo = (key, value)
         return value
     }
@@ -172,9 +179,24 @@ final class CoachBriefModel {
         let locale: String
         let accountToday: String
         let timeZone: String
+        let statusIsSet: Bool?
     }
 
     // MARK: the read
+
+    func refreshAfterStatusChange(at: Date) {
+        let refresh = StatusRefresh(day: accountToday)
+        statusRefresh = refresh
+        let owner = self.owner
+        Task { [weak self] in
+            guard let self, self.owns(owner), self.statusRefresh == refresh, self.accountToday == refresh.day else { return }
+            await self.load(userInitiated: true, scoresUpdatedAt: at)
+        }
+    }
+
+    private func statusRefresh(for day: String) -> StatusRefresh? {
+        statusRefresh?.day == day ? statusRefresh : nil
+    }
 
     /// One read of the brief, or nothing: the gate off sends nothing (and lets the next "on" probe again), `notLive` on
     /// this binding sends nothing, offline the scheduler sends nothing and the cached brief stays. `userInitiated` (pull
@@ -192,6 +214,9 @@ final class CoachBriefModel {
         dropIfGrantChanged()
         guard availability != .notLive, !isWithdrawing else { return }
         let owner = self.owner
+        let today = accountToday
+        let refresh = statusRefresh(for: today)
+        let id = refresh.map { "\(owner.generation):\($0.day):\($0.id)" } ?? String(owner.generation)
         let api = env.api
         // The grant the read is asked under: its answer is kept only while it is still the account's.
         let grant = confirmedGrant
@@ -200,13 +225,14 @@ final class CoachBriefModel {
         guard env.isDemo || grant != nil else { return }
         let since = max(scoresUpdatedAt ?? .distantPast, calendar.startOfDay(for: now))
         do {
-            let read = try await env.reads.run(ReadKey(.coachBrief, id: String(owner.generation)),
+            let read = try await env.reads.run(ReadKey(.coachBrief, id: id),
                                                mode: .changed(since: since),
                                                userInitiated: userInitiated) { () async throws -> Read in
                 // Every attempt: the owner, the gate and the consent it was asked under.
                 guard self.owns(owner), self.enabled, self.mayAsk(under: grant) else { throw ReadScheduler.NotSent() }
+                guard self.statusRefresh(for: self.accountToday) == refresh else { throw CancellationError() }
                 do {
-                    return .brief(try await api.coachBrief(day: nil))
+                    return .brief(try await api.coachBrief(day: refresh?.day))
                 } catch where Self.isNotServed(error) {
                     // Inside the flight: the scheduler records a success, not a failure (as the recovery status).
                     return .notLive
@@ -215,7 +241,8 @@ final class CoachBriefModel {
             // The answer is taken only by the owner that asked, with the gate still open and the grant it was asked
             // under still the account's: anything else drops it, unsaved (a withdrawal also bumps the owner,
             // `consentWithdrawn`). Signed in, a read asked with no confirmed grant is never kept.
-            guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant), let read else { return }
+            guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant), let read,
+                  statusRefresh(for: accountToday) == refresh else { return }
             switch read {
             case .brief(let brief):
                 availability = .live
@@ -224,7 +251,7 @@ final class CoachBriefModel {
                 availability = .notLive
             }
         } catch {
-            guard owns(owner), !error.isCancellation else { return }
+            guard owns(owner), statusRefresh(for: accountToday) == refresh, !error.isCancellation else { return }
             if error.gate != nil {
                 availability = .gated
             } else if availability == .gated {
@@ -246,6 +273,7 @@ final class CoachBriefModel {
         restored = false
         cached = nil
         memo = nil
+        statusRefresh = nil
         availability = .unknown
     }
 

@@ -22,12 +22,15 @@ struct CoachBriefPresentation: Sendable {
     /// Today's score read belongs to another day than today: the Train row shows the range only, with no needle and no
     /// "not scored yet" (PR #184, finding 2).
     let scoreIsOtherDay: Bool
+    /// Today's status from `AthleteStatusStore.isSet`, or nil while unknown.
+    let statusIsSet: Bool?
 
     init(_ brief: CoachBrief, strainSoFar: Double?, now: Date, calendar: Calendar = .current, locale: Locale = .current,
-         scoreIsOtherDay: Bool = false) {
+         scoreIsOtherDay: Bool = false, statusIsSet: Bool? = nil) {
         self.brief = brief
         self.strainSoFar = strainSoFar
         self.scoreIsOtherDay = scoreIsOtherDay
+        self.statusIsSet = statusIsSet
         self.now = now
         self.calendar = calendar
         self.locale = locale
@@ -110,7 +113,18 @@ struct CoachBriefPresentation: Sendable {
     }
 
     var headerAccessibilityLabel: String {
-        Self.sentences([stanceWord, line, staleSpoken ?? ""])
+        if let datedPausedLine = datedPausedLine(spoken: true) {
+            return Self.sentences([stanceWord, datedPausedLine])
+        }
+        return Self.sentences([stanceWord, line, staleSpoken ?? ""])
+    }
+
+    func datedPausedLine(spoken: Bool = false) -> String? {
+        guard stance == .paused, let day = datedDays?.day else { return nil }
+        let date = spoken ? longDate(day) : shortDate(day)
+        return String(localized: "coach.line.paused.dated", defaultValue: "Your training range was paused on \(date).",
+                      bundle: bundle, locale: locale,
+                      comment: "Coach card and Why sheet for a past brief: the day the training range was paused.")
     }
 
     // MARK: - The one line (design-spec §3.5)
@@ -192,8 +206,9 @@ struct CoachBriefPresentation: Sendable {
     }
 
     private var pausedLine: String {
+        if let dated = datedPausedLine() { return dated }
         // Descriptive only (D11): no advice, which would be wrong for a traveller and borders on a medical instruction.
-        String(localized: "coach.line.paused", defaultValue: "Your training range is paused until you change your status.",
+        return String(localized: "coach.line.paused", defaultValue: "Your training range is paused until you change your status.",
                bundle: bundle, locale: locale,
                comment: "Coach card line under the stance word Paused: a status is set, so the training range is paused (fuel and sleep stay). Descriptive only, no advice.")
     }
@@ -282,6 +297,11 @@ struct CoachBriefPresentation: Sendable {
     /// Why there is no range, and whether the row offers "Check in" (the brief's `levers` hold `check_in`).
     private var noRangeCaption: (String, Bool) {
         if stance == .paused {
+            if let day = datedDays?.day {
+                let date = shortDate(day)
+                return (String(localized: "coach.train.noRange.paused.dated", defaultValue: "No range on \(date)",
+                               bundle: bundle, locale: locale, comment: "Coach Train row caption on the day of a past pause."), false)
+            }
             return (String(localized: "coach.train.noRange.paused", defaultValue: "No range while your status is set",
                            bundle: bundle, locale: locale, comment: "Coach Train row caption: no strain range while a status is set."), false)
         }
@@ -663,9 +683,10 @@ struct CoachBriefPresentation: Sendable {
 
     // MARK: - Status control (design-spec §6)
 
+    /// Uses the current status when known, or today's stance when the brief is current.
     var status: BriefStatusContent {
         let prompt: String, action: String
-        if stance == .paused {
+        if statusIsSet ?? (datedDays == nil && stance == .paused) {
             prompt = String(localized: "coach.status.paused", defaultValue: "Your status is set.", bundle: bundle, locale: locale,
                             comment: "Coach card: the status control while a status is set (followed by the link Change it).")
             action = String(localized: "coach.status.change", defaultValue: "Change it", bundle: bundle, locale: locale,

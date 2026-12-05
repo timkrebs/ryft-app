@@ -7,6 +7,8 @@ import Observation
 @MainActor
 @Observable
 final class AthleteStatusSheetModel: Identifiable {
+    enum ReadState { case loading, available, unavailable }
+
     /// What the pinned notice says (design-spec §2.4); offline is derived (`isOffline`), never stored.
     enum Notice: Equatable {
         /// `403 consent_required`. `canHelp`: "Review consent" opens the consent screen; otherwise an inline line only.
@@ -38,16 +40,20 @@ final class AthleteStatusSheetModel: Identifiable {
     let bundle: Bundle
     private let openConsent: () -> Void
 
-    private(set) var selection: StatusInput
-    private(set) var endsOnDate: Bool
+    private(set) var selection: StatusInput?
+    private(set) var endsOnDate = false
     /// The last day, at noon in the account's zone.
-    private(set) var lastDay: Date
+    private(set) var lastDay = Date.distantPast
+    private(set) var readState: ReadState = .loading
     private(set) var saving = false
     private(set) var notice: Notice?
     /// What VoiceOver announces once the sheet closes on a saved write.
     private(set) var announcement: String?
     /// The user changed something: a read that answers later doesn't move the draft.
     private var touched = false
+    @ObservationIgnored private var connectivityWatch: ObservationWatch?
+    @ObservationIgnored private var wasOffline: Bool
+    @ObservationIgnored private var readVersion = 0
 
     /// `openConsent`: the consent screen (`OnboardingCoordinator.show(.consent)`), offered only when it can help.
     init(store: AthleteStatusStore, locale: Locale = .current, openConsent: @escaping () -> Void = {}) {
@@ -56,11 +62,9 @@ final class AthleteStatusSheetModel: Identifiable {
         self.locale = locale
         bundle = .strings(for: locale)
         self.openConsent = openConsent
-        selection = .normal
-        endsOnDate = false
-        lastDay = Date.distantPast
+        wasOffline = !store.online
         lastDay = defaultLastDay
-        adopt()
+        if wasOffline { readState = .unavailable }
     }
 
     // MARK: what the sheet shows
@@ -69,21 +73,28 @@ final class AthleteStatusSheetModel: Identifiable {
     var today: String { store.accountToday }
     var isOffline: Bool { !store.online }
     /// The "When" group: only for a status other than `No status`.
-    var showsWhen: Bool { selection != .normal }
+    var showsWhen: Bool { selection.map { $0 != .normal } ?? false }
+
+    private var confirmedState: StatusState? {
+        guard readState == .available, !isOffline, store.owns(owner) else { return nil }
+        return store.state
+    }
 
     /// The stored status as the sheet edits it; `nil` while RYFT's answer is unknown (pending or failed).
     var stored: Draft? {
-        guard let state = store.state else { return nil }
-        guard let current = state.current, !state.status.isNormal else { return Draft(status: .normal, until: nil) }
-        return Draft(status: Self.input(current.status), until: current.until)
+        guard let state = confirmedState else { return nil }
+        return Draft(status: Self.input(state.status), until: state.status.isNormal ? nil : state.current?.until)
     }
 
-    var draft: Draft {
-        Draft(status: selection, until: selection != .normal && endsOnDate ? DayFormat.string(from: lastDay, calendar: calendar) : nil)
+    var draft: Draft? {
+        guard let selection else { return nil }
+        return Draft(status: selection, until: showsWhen && endsOnDate ? DayFormat.string(from: lastDay, calendar: calendar) : nil)
     }
 
-    /// Something differs from what is stored; with the stored state unknown, once the user changed something.
-    var hasChanges: Bool { stored.map { $0 != draft } ?? touched }
+    var hasChanges: Bool {
+        guard let stored, let draft else { return false }
+        return stored != draft
+    }
 
     var canSave: Bool {
         !saving && !isOffline && hasChanges && store.canSetStatus && store.owns(owner) && !store.writing
@@ -98,7 +109,7 @@ final class AthleteStatusSheetModel: Identifiable {
 
     /// "Travelling · until Sat 14 Dec", "Travelling · until you change it"; `nil` without a current status.
     var nowLine: String? {
-        guard let state = store.state, !state.status.isNormal, let current = state.current else { return nil }
+        guard let state = confirmedState, !state.status.isNormal, let current = state.current else { return nil }
         let name = AthleteStatusWords.name(current.status, locale: locale)
         guard let until = current.until, let day = noon(of: until) else {
             return String(localized: "status.now.open", defaultValue: "\(name) · until you change it", bundle: bundle, locale: locale,
@@ -111,13 +122,13 @@ final class AthleteStatusSheetModel: Identifiable {
 
     /// The "No status" row's detail, while a status is current.
     var normalDetail: String? {
-        guard store.state?.current != nil, store.state?.status.isNormal == false else { return nil }
+        guard let state = confirmedState, state.current != nil, !state.status.isNormal else { return nil }
         return String(localized: "status.name.normal.detail", defaultValue: "Ends your status from today. Earlier days keep it.",
                       bundle: bundle, locale: locale,
                       comment: "Status sheet: the detail under No status while a status is set. Earlier days keep their status.")
     }
 
-    /// "Sat 14 Dec" (the locale's order and words), as the chip's accessibility value reads it too.
+    /// "Sat 14 Dec" (the locale's order and words).
     func shortDate(_ date: Date) -> String {
         date.formatted(Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
             .weekday(.abbreviated).day().month(.abbreviated))
@@ -147,21 +158,52 @@ final class AthleteStatusSheetModel: Identifiable {
         clearFailure()
     }
 
-    /// The sheet opened: RYFT's state is read once, and taken into the draft unless the user already changed it.
-    func load() async {
-        await store.open()
-        guard !touched, store.owns(owner) else { return }
-        adopt()
+    func load(userInitiated: Bool = false) async {
+        if connectivityWatch == nil {
+            wasOffline = isOffline
+            connectivityWatch = ObservationWatch(read: { [weak self] in _ = self?.isOffline },
+                                                  changed: { [weak self] in self?.connectivityChanged() })
+        }
+        await readCurrentStatus(userInitiated: userInitiated)
+    }
+
+    private func connectivityChanged() {
+        let offline = isOffline
+        guard wasOffline != offline else { return }
+        wasOffline = offline
+        if offline {
+            readVersion += 1
+            readState = .unavailable
+            if !touched { selection = nil }
+        } else {
+            readState = .loading
+            Task { [weak self] in await self?.readCurrentStatus(fresh: true) }
+        }
+    }
+
+    private func readCurrentStatus(userInitiated: Bool = false, fresh: Bool = false) async {
+        guard store.owns(owner) else { return }
+        guard !isOffline else {
+            readState = .unavailable
+            return
+        }
+        readVersion += 1
+        let version = readVersion
+        readState = .loading
+        if !touched { selection = nil }
+        let state = await store.open(userInitiated: userInitiated, fresh: fresh)
+        guard !Task.isCancelled, store.owns(owner), version == readVersion else { return }
+        readState = state == nil || isOffline ? .unavailable : .available
+        if !touched { adopt() }
     }
 
     /// Returns true when the sheet can close: saved, or the control went (`404`), or the answer isn't this sheet's.
     func save() async -> Bool {
-        guard canSave else { return false }
-        let draft = draft
+        guard canSave, let draft else { return false }
         saving = true
         notice = nil
         defer { saving = false }
-        switch await store.set(draft.status, until: draft.until) {
+        switch await store.set(draft.status, until: draft.until, for: owner) {
         case .saved:
             announcement = draft.status == .normal ? removedAnnouncement : setAnnouncement
             return true
@@ -251,6 +293,10 @@ extension AthleteStatusSheetModel {
     /// Previews: the sheet in a state a write would leave it in.
     func previewing(notice: Notice? = nil, saving: Bool = false, select input: StatusInput? = nil,
                     until: String? = nil) -> AthleteStatusSheetModel {
+        if store.state != nil {
+            readState = .available
+            adopt()
+        }
         if let input { select(input) }
         if let until, let day = noon(of: until) {
             setEndsOnDate(true)

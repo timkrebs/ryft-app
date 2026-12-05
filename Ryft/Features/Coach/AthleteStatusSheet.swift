@@ -30,6 +30,7 @@ struct AthleteStatusSheet: View {
             notice
         } content: {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
+                readNotice
                 if let now = model.nowLine { nowBlock(now) }
                 statusCard
                 if model.showsWhen {
@@ -50,6 +51,26 @@ struct AthleteStatusSheet: View {
     }
 
     // MARK: blocks
+
+    @ViewBuilder private var readNotice: some View {
+        switch model.readState {
+        case .loading:
+            InlineMessage(message: String(localized: "status.read.loading", defaultValue: "Reading your current status…",
+                                          bundle: bundle, locale: locale,
+                                          comment: "Status sheet: RYFT is reading the current status and Save waits."),
+                          systemImage: "arrow.trianglehead.clockwise", identifier: "status.read.loading")
+        case .unavailable:
+            InlineMessage(message: String(localized: "status.read.failed",
+                                          defaultValue: "RYFT couldn't read your current status, so it can't be changed yet.",
+                                          bundle: bundle, locale: locale,
+                                          comment: "Status sheet: the current status is unavailable and Save waits. Followed by Try again when online."),
+                          systemImage: "exclamationmark.circle",
+                          retry: model.isOffline ? nil : { await model.load(userInitiated: true) },
+                          identifier: "status.read.failed")
+        case .available:
+            EmptyView()
+        }
+    }
 
     /// "Now" then "Travelling · until Sat 14 Dec".
     private func nowBlock(_ line: String) -> some View {
@@ -209,9 +230,15 @@ private enum StatusSheetPreview {
                       env: AppEnvironment? = nil,
                       _ edit: (AthleteStatusSheetModel) -> AthleteStatusSheetModel = { $0 }) -> some View {
         let model = AthleteStatusSheetModel(store: .preview(state, env: env), locale: locale)
-        return AthleteStatusSheet(model: edit(model))
+        return AthleteStatusSheet(model: edit(model.previewing()))
             .environment(\.locale, locale)
             .preferredColorScheme(.dark)
+    }
+
+    static func unavailable() -> some View {
+        let env = AppEnvironment.preview(flags: [.todayRecommendation: true])
+        (env.api as? MockPlatformAPI)?.faults["status"] = .init(.status(400, retryAfter: nil), times: 1)
+        return sheet(nil, env: env) { $0.previewing(select: .injured) }
     }
 }
 
@@ -241,6 +268,7 @@ private enum StatusSheetPreview {
 #Preview("Status sheet · offline") {
     StatusSheetPreview.sheet(nil, env: .preview(online: false, flags: [.todayRecommendation: true], demo: false))
 }
+#Preview("Status sheet · read unavailable") { StatusSheetPreview.unavailable() }
 #Preview("Status sheet · failed with Details") {
     StatusSheetPreview.sheet(.empty) {
         $0.previewing(notice: .failed(.serverError, details: "HTTP 503 · Request ID 01JF8Z3K"), select: .onBreak)
