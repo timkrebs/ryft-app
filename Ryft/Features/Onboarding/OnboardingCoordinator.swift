@@ -600,7 +600,7 @@ final class OnboardingCoordinator {
         let unsettled = consent.pendingAgreement
         // A withdrawal without an answer the same way: every check asks, `/v1/me` asked for after it (security review
         // round 3, S-2).
-        let unresolved = consent.withdrawalUnresolvedSince
+        let unresolved = [consent.withdrawalUnresolvedSince, consent.analyticsWithdrawalHoldSince].compactMap { $0 }.max()
         if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
         let binding = AccountBinding(env)
@@ -757,9 +757,8 @@ final class OnboardingCoordinator {
     /// From no account (the launch's first check, a sign-in) it stays: a link opened at launch is the launch account's,
     /// and one that arrived signed out waits in `DeepLinkRouter.pending` until after this switch.
     func switchAccount(_ account: String?) {
-        // Another account, or none: the previous account's withdrawal without an answer ends with it (security review
-        // round 3, S-2). Never from no account: the launch's first check keeps the launch account's.
-        if let old = self.account, old != account { consent.endUnresolvedWithdrawal(of: old) }
+        // The previous account's upload hold ends when it leaves. The launch's first check keeps its account's hold.
+        if let old = self.account, old != account { consent.endUploadWithdrawal(of: old) }
         if self.account != nil {
             if self.account != account { bodySettings.forgetAccount() }
             apiStatus.resetGates()
@@ -1064,8 +1063,8 @@ final class OnboardingCoordinator {
             // Written before the DELETE leaves, so an app killed while it's out holds every upload after a relaunch and in a
             // background launch (security review round 4). A 204 records the withdrawal and removes it (`withdrew`), a refusal
             // that left the consent as it was removes it below, and no answer moves it to when the attempt ended.
-            let account = self.env.auth.accountID
             let earlier = self.consent.withdrawalUnresolvedSince
+            let earlierAnalytics = self.consent.analyticsWithdrawalHoldSince
             self.consent.withdrawalUnresolved(since: self.env.clock.now())
             // Usage analytics counts the attempt as a withdrawal until its outcome is recorded on this phone, whatever a
             // `GET /v1/me` stored meanwhile shows (it may end the hold above). Ended at each outcome below, once recorded,
@@ -1114,13 +1113,9 @@ final class OnboardingCoordinator {
                 reread = true
             } catch where !error.isCancellation {
                 // RYFT answered no, or nothing left this iPhone: the consent is as it was, and this attempt's hold goes. An
-                // earlier withdrawal's, still without an answer, stays. The account the attempt began for, never the one here
-                // now.
-                if let earlier, self.env.auth.accountID == account {
-                    self.consent.withdrawalUnresolved(since: earlier)
-                } else if let account {
-                    self.consent.endUnresolvedWithdrawal(of: account)
-                }
+                // earlier withdrawal's, still without an answer, stays. A late refusal leaves the hold for a fresh read.
+                try self.answered(sent)
+                self.consent.setWithdrawalHolds(upload: earlier, analytics: earlierAnalytics)
                 requestOut = false
                 self.consent.withdrawalRequestEnded()
                 throw error

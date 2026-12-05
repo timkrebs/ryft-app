@@ -44,14 +44,16 @@ struct AnalyticsDestination: Hashable, Sendable, CustomStringConvertible, Custom
 /// Opt-in, anonymous product analytics (design.md "Product analytics, phase 1"): the one owner of the answer, the
 /// running destination and the owed reset. Events are sent only while three facts hold, read from the newest config
 /// (`FeatureFlagProvider.newest`): `analytics.enabled` is on, the config has a valid `analytics`, and the user opted
-/// in; never in demo mode, while a sign-out is under way, or while a withdrawal of consent is unresolved. When any stops
+/// in; never in demo mode, while a sign-out is under way, or while a consent withdrawal holds analytics. When any stops
 /// holding, the sink stops and drops its queue at once. An event while the gate is closed is dropped, never kept for
 /// later: that would be collecting before consent. The events a newer privacy version added
 /// (`AnalyticsCatalog.policyNamedEvents`) also need the consent and the policy in force to name them (`policyCovers`);
 /// otherwise they are dropped and the sink keeps running for the rest, after dropping its queue if it may hold one of
 /// them (`reevaluate`).
 ///
-/// Each account's answer stays on this install. Signing out clears the SDK's queue and random ID.
+/// Each account's answer stays on this install until confirmed deletion. Auth restores an older install-wide answer
+/// only for the same account with no owed wipe. Signing out clears the SDK's queue and random ID. A consent withdrawal
+/// can keep analytics closed for that account across sign-out, expiry and relaunch.
 @MainActor
 @Observable
 final class Analytics {
@@ -68,10 +70,9 @@ final class Analytics {
         /// The version in force as last heard: `GET /v1/config` → `privacy_policy_version` (`ConsentState
         /// .latestPolicyVersion`), so a server rollback to an older text stops the events at the next config fetch.
         var inForce: String?
-        /// Consent was withdrawn on this phone (`ConsentState.withdrawnAt`), or a withdrawal was sent with no answer yet
-        /// (`withdrawalUnresolvedSince`), which may have been recorded: consent counts as absent for every event, not
-        /// only the policy-named ones. The gate stays closed until a new agreement or RYFT's word ends it, across
-        /// relaunches (both are kept in `defaults`).
+        /// A withdrawal is in flight, recorded (`ConsentState.withdrawnAt`) or unresolved
+        /// (`analyticsWithdrawalHoldSince`). This closes the gate for every event. The stored holds survive sign-out
+        /// and relaunch until a new agreement or RYFT's word ends them.
         var consentWithdrawn = false
 
         static let unknown = PolicyStanding(consented: nil, inForce: nil)
@@ -144,8 +145,6 @@ final class Analytics {
         self.accountID = accountID
         self.policy = policy
         self.onRefused = onRefused
-        // The old answer has no owner. Drop the SDK's ID and queue before the next start too.
-        if defaults.object(forKey: Self.optInKey) != nil { Self.clearInstallOptIn(defaults: defaults) }
     }
 
     // MARK: the gate
@@ -295,6 +294,17 @@ final class Analytics {
     func accountLeft() {
         Self.clearInstallOptIn(defaults: defaults)
         stopAndForget()
+    }
+
+    /// Auth decides ownership before publishing a restored session. Reset the old SDK ID and queue before any start.
+    nonisolated static func resolveInstallOptIn(defaults: UserDefaults, account: String? = nil) {
+        guard let legacy = defaults.object(forKey: optInKey) else { return }
+        defaults.set(true, forKey: resetOwedKey)
+        if let account, let value = legacy as? String, OptIn(rawValue: value) != nil,
+           defaults.object(forKey: answerKey(account)) == nil {
+            defaults.set(value, forKey: answerKey(account))
+        }
+        defaults.removeObject(forKey: optInKey)
     }
 
     /// A wipe can run at launch before the analytics owner exists.

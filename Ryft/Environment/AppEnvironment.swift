@@ -68,7 +68,7 @@ final class AppEnvironment {
     /// phone, and the policy in force as last heard. A withdrawal, answered or not yet, closes analytics altogether, and
     /// so does one whose `DELETE` is still out, whatever a `GET /v1/me` stored meanwhile shows.
     var analyticsPolicy: Analytics.PolicyStanding {
-        let withdrawn = consent.withdrawnAt != nil || consent.withdrawalUnresolvedSince != nil
+        let withdrawn = consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil
             || consent.withdrawalInFlight
         return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
                      consentWithdrawn: withdrawn)

@@ -8,8 +8,10 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 
 1. **Opt-in, per account on this install.** Only a yes from the signed-in account allows analytics to start. The
    answer lives in local defaults under that account's ID. It survives sign-out and session expiry and is removed
-   on account deletion. Older install-wide answers are discarded because their owner is unknown. Opting out stops
-   sending at once and deletes the queue.
+   after RYFT confirms account deletion. On upgrade, auth moves a valid older install-wide answer to the restored
+   account when it matches the owner recorded before sign-in and no wipe is owed. An existing account answer takes
+   precedence. Auth removes the older key after that one decision, including on a signed-out launch. Opting out
+   stops sending at once and deletes the queue.
 2. **An anonymous per-install ID, nothing else.** It's random, it's deleted on opt-out and on sign-out, and it isn't
    derived from the account. No `identify`, `alias`, `group` or `register`, no hashed user id as `distinct_id`, and no
    server-side events.
@@ -27,7 +29,7 @@ ADR 0026. The allow-list is in `docs/work/2026-11-27-analytics-allowlist/plan.md
 | `AnalyticsEvent` | Every event is a case with typed parameters: closed `AnalyticsToken` enums, bucket enums with total initialisers, and `Bool`. No case takes a `String`, `Int`, `Double` or `Date`, so feature code can't pass free text. | `AnalyticsEventTests.payloadsAreTokensOnly` |
 | `AnalyticsCatalog` | The allow-list: every event name, its keys and each key's allowed values, in one table. It also lists the SDK's lifecycle events and `$` keys that the sink's `beforeSend` keeps. | `AnalyticsAllowListTests`: catalogue == `everyCase`, in both directions |
 | `Analytics.deliver` | Before the gate, `AnalyticsCatalog.check` refuses an unknown event, an unknown, missing or deny-listed key, a value not on its key's list, and any unsafe value (email-like, longer than 40, not `^[a-z0-9_+]{1,40}$`). A refusal never reaches the sink. In Debug it asserts; the message names the event and key, never the value. | `AnalyticsAllowListTests` (the deny-list) |
-| the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the signed-in account opted in and demo mode is off. | `AnalyticsGateTests`, `AnalyticsAskTests` |
+| the gate | Sends only while `analytics.enabled` is on, the config has a valid destination, the signed-in account opted in, demo mode is off and no consent withdrawal holds analytics. | `AnalyticsGateTests`, `AnalyticsAskTests` |
 | `AnalyticsSDKSettings.required` | The SDK settings the design allows (below). The adapter's `configuration(for:)` asserts it produces exactly this, and `start` starts nothing if it doesn't (Release fails closed). | `AnalyticsSDKSettingsTests`, `PostHogConfigurationTests` |
 | `PostHogSink` `beforeSend` (#137) | Drops any event or key the catalogue doesn't list, including whatever a later SDK adds. It runs `AnalyticsCatalog.check` again on our events' own keys (key, value and event together), keeps `sdkPropertyKeys` besides them, keeps only `sdkPropertyKeys` on `sdkEventNames`, and drops the whole event on any `isDeniedKey` key. | `PostHogConfigurationTests` |
 | `PostHogFence` (#137) | The SDK's network gets only `POST https://eu.i.posthog.com/batch`, and only while started. | #137's `PostHogSinkTests` |
@@ -84,9 +86,14 @@ privacy 2026-11-28 §7. They go only while the account's current consent (`GET /
 and the policy in force (`GET /v1/config` → `privacy_policy_version`) are both in
 `AnalyticsCatalog.namingPolicyVersions`, an exact list like the server's. This is in addition to the flag, the config
 and the opt-in. An older consent, an older text in force (a server rollback) or either version unknown drops them before
-the sink, and the rest keeps flowing. A withdrawal of consent on this phone, answered or still unanswered, closes the
-gate for every event. A later policy that still names them adds its
-version to the list in its app PR. A new event that a policy has not named yet goes into `policyNamedEvents`.
+the sink, and the rest keeps flowing. A withdrawal of consent on this phone closes the gate for every event. An
+unanswered withdrawal holds analytics for that account across sign-out, expiry and relaunch. A stored
+`GET /v1/me` asked for at or after the hold can settle it after the withdrawal request ends. If the clock moved back
+past the hold, any stored answer can settle it. A response without consent to the latest policy records a
+withdrawal before ending the unresolved hold. A confirmed withdrawal also records it. A definite refusal in the
+same session restores any earlier hold. A new agreement clears the hold, and confirmed account deletion removes it.
+A later policy that still names the events adds its version to the list in its app PR. A new event that a policy
+has not named yet goes into `policyNamedEvents`.
 `recovery_checkin` (#153) is gated the same way, with an empty list: the published §7 of 2026-11-28 and of 2026-12-01
 lists onboarding, screens, the first sync, features, errors, food search, Quick log, the per-sync events and the
 lifecycle events, not the check-in (the proposed text below, which does, wasn't published that way). It stays listed,

@@ -1,4 +1,14 @@
-# Status — 2026-12-05
+# Status — 2026-12-06
+
+## 2026-12-06 · Analytics consent paths, PR #199
+
+- Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent
+  withdrawal holds analytics through sign-out, expiry and relaunch. A failed deletion keeps the answer, even when
+  expiry starts a wipe.
+- Checked on the iOS 27.2 simulator (1 worker): `AnalyticsAskTests` and the analytics, consent, withdrawal-hold,
+  auth, wipe, gate-sweep and first-run suites (538 tests); each new test fails with its fix reverted. `make lint`.
+  One AX3 import-card layout check in `NocturneGateSweepHostedTests` fails; this change touches no UI.
+- Simulator only: no device run.
 
 ## 2026-12-05 · Analytics ask over the tabs, PR #199
 

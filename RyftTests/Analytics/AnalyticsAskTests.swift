@@ -19,14 +19,16 @@ private struct AskRig {
     private let client: MockAuthClient
 
     init(api: MockPlatformAPI = MockPlatformAPI(), flag: Bool = true, demo: Bool = false,
-         defaults: UserDefaults? = nil, auth: AuthService? = nil, account: UUID = UUID()) {
+         defaults: UserDefaults? = nil, auth: AuthService? = nil, account: UUID = UUID(), client: MockAuthClient? = nil) {
         let defaults = defaults ?? AnalyticsRig.freshDefaults()
         let clock = TestClock()
         api.now = { clock.now() }
         flags = StaticFlags([.analyticsEnabled: flag], analytics: AnalyticsFixture.config)
         let settings = Settings(defaults: defaults)
-        client = MockAuthClient(session: .preview(id: account))
+        let client = client ?? MockAuthClient(session: .preview(id: account))
+        self.client = client
         let auth = auth ?? AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
+                                       launchNotificationStep: { _ in },
                                        deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                        postAppleAuthorization: { _ in })
         env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api,
@@ -53,10 +55,10 @@ private struct AskRig {
         return next
     }
 
-    func signIn(_ account: UUID) async {
+    func signIn(_ account: UUID, check: Bool = true) async {
         client.signInSession = .preview(id: account)
         #expect(await env.auth.logIn(email: "alex@example.com", password: "0123456789"))
-        await model.check()
+        if check { await model.check() }
     }
 
     func presentAsk() throws -> (AfterFirstRunPresenter, AfterFirstRunPresenter.Sheet) {
@@ -204,6 +206,146 @@ struct AnalyticsAskTests {
         #expect(rig.model.showsAnalyticsAsk && rig.analytics.optIn == nil)
         rig.analytics.track(.screenViewed(.today))
         #expect(rig.sink.captures.count == 2)
+    }
+
+    @Test(arguments: [true, false], [false, true])
+    func restoresTheSameAccountsLegacyAnswer(_ share: Bool, _ alreadyAnswered: Bool) async {
+        let account = UUID()
+        let defaults = AnalyticsRig.freshDefaults()
+        let previous = AskRig(defaults: defaults, account: account)
+        previous.model.reachedTabs()
+        if alreadyAnswered { previous.analytics.setOptIn(!share) }
+        let legacy: Analytics.OptIn = share ? .optedIn : .optedOut
+        defaults.set(legacy.rawValue, forKey: Analytics.optInKey)
+
+        let upgraded = AskRig(defaults: defaults, account: account)
+        #expect(defaults.object(forKey: Analytics.optInKey) == nil)
+        await upgraded.model.check()
+        #expect(!upgraded.model.isFirstRun && !upgraded.model.showsAnalyticsAsk)
+        let expected = alreadyAnswered ? !share : share
+        #expect(upgraded.analytics.optIn == (expected ? .optedIn : .optedOut))
+        upgraded.analytics.track(.screenViewed(.today))
+        #expect(upgraded.sink.captures.count == (expected ? 1 : 0))
+    }
+
+    @Test func aSignedOutUpgradeDiscardsTheLegacyAnswerBeforeSignIn() async {
+        let account = UUID()
+        let defaults = AnalyticsRig.freshDefaults()
+        let previous = AskRig(defaults: defaults, account: account)
+        previous.model.reachedTabs()
+        defaults.set("in", forKey: Analytics.optInKey)
+
+        let upgraded = AskRig(defaults: defaults, client: MockAuthClient())
+        #expect(await eventually { upgraded.env.auth.state == .signedOut })
+        #expect(defaults.object(forKey: Analytics.optInKey) == nil)
+        #expect(defaults.bool(forKey: Analytics.resetOwedKey))
+        await upgraded.signIn(account)
+        #expect(upgraded.analytics.optIn == nil && upgraded.model.showsAnalyticsAsk)
+    }
+
+    @Test func anOwedWipeDiscardsTheLegacyAnswerEvenWhenLaunchClearsTheDebt() async throws {
+        let account = UUID()
+        let defaults = AnalyticsRig.freshDefaults()
+        let settings = Settings(defaults: defaults)
+        let ledger = WipeLedger(file: nil)
+        let client = MockAuthClient(session: .preview(id: account))
+        let auth = AuthService(client: client, settings: settings, defaults: defaults,
+                               wipeLocalData: { _ in false }, ledger: ledger)
+        let previous = AskRig(defaults: defaults, auth: auth, client: client)
+        await previous.reachTabs()
+        await auth.rejectedAfterRefresh()
+        await previous.signIn(account)
+        try #require(auth.owedWipe?.publishedOver == true)
+        defaults.set("in", forKey: Analytics.optInKey)
+
+        let nextAuth = AuthService(client: MockAuthClient(session: .preview(id: account)), settings: settings,
+                                   defaults: defaults, wipeLocalData: { _ in true }, ledger: ledger)
+        let upgraded = AskRig(defaults: defaults, auth: nextAuth)
+        #expect(nextAuth.isSignedIn && nextAuth.owedWipe == nil)
+        #expect(defaults.object(forKey: Analytics.optInKey) == nil)
+        await upgraded.model.check()
+        #expect(upgraded.analytics.optIn == nil && upgraded.model.showsAnalyticsAsk)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func signingBackInKeepsAnUnansweredWithdrawalHeld(_ expires: Bool, _ stillConsented: Bool) async throws {
+        let account = UUID()
+        let api = MockPlatformAPI()
+        let rig = AskRig(api: api, account: account)
+        await rig.reachTabs()
+        rig.analytics.setOptIn(true)
+        rig.analytics.track(.screenViewed(.today))
+        try #require(rig.sink.captures.count == 1)
+
+        api.faults["revokeConsent"] = .init(.timeout)
+        if !stillConsented { api.beforeRevokeConsent = { api.accountConsent = nil } }
+        api.faults["me"] = .init(.status(404, retryAfter: nil))
+        let reads = api.count("me")
+        #expect(await rig.model.withdrawConsent() == false)
+        #expect(api.count("me") == reads + 1)
+        try #require(rig.env.consent.withdrawalUnresolvedSince != nil && rig.env.consent.withdrawnAt == nil)
+        #expect(rig.sink.queued.isEmpty)
+
+        if expires { await rig.env.auth.rejectedAfterRefresh() } else { await rig.env.auth.signOut() }
+        rig.model.switchAccount(nil)
+        await rig.signIn(account, check: false)
+        rig.model.switchAccount(rig.env.auth.accountID)
+        #expect(rig.env.consent.withdrawalUnresolvedSince == nil)
+        #expect(rig.analytics.optIn == .optedIn)
+        rig.analytics.track(.screenViewed(.today))
+        #expect(rig.sink.captures.count == 1 && rig.analytics.running == nil)
+
+        let next = AskRig(api: api, defaults: rig.env.defaults, account: account)
+        await next.model.check()
+        next.analytics.track(.screenViewed(.today))
+        #expect(next.sink.starts.isEmpty && next.sink.captures.isEmpty)
+        try #require(next.env.consent.latestPolicyVersion != nil)
+
+        // A refused retry restores the earlier hold, even after the upload hold has gone.
+        api.faults["revokeConsent"] = .init(.status(503, retryAfter: nil))
+        #expect(await next.model.withdrawConsent() == false)
+        #expect(next.env.consent.analyticsWithdrawalHoldSince != nil && next.env.consent.withdrawalUnresolvedSince == nil)
+
+        api.faults["me"] = nil
+        await next.model.check(force: true)
+        #expect(next.env.consent.analyticsWithdrawalHoldSince == nil)
+        #expect((next.env.consent.withdrawnAt == nil) == stillConsented)
+        next.analytics.track(.screenViewed(.today))
+        #expect(next.sink.captures.count == (stillConsented ? 1 : 0))
+    }
+
+    @Test func expiryDuringFailedDeletionKeepsTheAnswerThroughAnOwedWipe() async {
+        let account = UUID()
+        let defaults = AnalyticsRig.freshDefaults()
+        let ledger = WipeLedger(file: nil)
+        let response = Gate()
+        let auth = AuthService(client: MockAuthClient(session: .preview(id: account)), settings: Settings(defaults: defaults),
+                               defaults: defaults, wipeLocalData: { _ in false }, deleteRemoteAccount: {
+            await response.wait()
+            throw APIError.http(503, "database unavailable")
+        }, ledger: ledger)
+        let rig = AskRig(defaults: defaults, auth: auth)
+        await rig.reachTabs()
+        rig.analytics.setOptIn(false)
+
+        let deleting = Task { await auth.deleteAccount() }
+        #expect(await eventually { auth.isDeletingAccount })
+        await auth.rejectedAfterRefresh()
+        #expect(!auth.isSignedIn)
+        #expect(ledger.entry?.wipe.reason == .accountDeleted(background: false))
+        #expect(ledger.entry?.wipe.trainParking == nil)
+        #expect(defaults.string(forKey: Analytics.answerKey(account.uuidString)) == Analytics.OptIn.optedOut.rawValue)
+        await response.open()
+        #expect(await deleting.value == false)
+
+        let client = MockAuthClient()
+        let relaunched = AuthService(client: client, settings: Settings(defaults: defaults),
+                                     defaults: defaults, wipeLocalData: { _ in true }, ledger: ledger)
+        #expect(relaunched.owedWipe == nil)
+        let next = AskRig(defaults: defaults, auth: relaunched, client: client)
+        #expect(await eventually { relaunched.state == .signedOut })
+        await next.signIn(account)
+        #expect(next.analytics.optIn == .optedOut && !next.model.showsAnalyticsAsk)
     }
 
     @Test func theAskWaitsForTodaysSyncDetailsToClose() async throws {
