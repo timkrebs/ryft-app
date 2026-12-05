@@ -177,8 +177,9 @@ struct RyftApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // The launch sequence over the root, never instead of it (ADR 0017).
-            LaunchHost(model: launch) { RootView() }
+            // The launch sequence over the root, never instead of it (ADR 0017). Two statements, not one chain: Swift 6.2
+            // (Xcode 26) gave up type-checking the whole chain in reasonable time (docs/CI.md → Free runner).
+            let root = LaunchHost(model: launch) { RootView() }
                 .environment(\.appEnvironment, env)
                 .environment(screens)
                 .environment(settings)
@@ -309,6 +310,7 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+            root
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.
                 .task(priority: .utility) {
@@ -358,7 +360,7 @@ struct RyftApp: App {
                         return
                     }
                     // The active system authentication session owns provider completions.
-                    if GoogleOAuth.isReturnPath(url) || (url.scheme == "ryft" && url.host == "connect") { return }
+                    if Self.ownedByAuthSession(url) { return }
                     if trainCoordinator.handle(url) { return }
                     Task {
                         if await screens.router.open(url) { return }
@@ -449,6 +451,15 @@ struct RyftApp: App {
                 BackgroundWork.scheduleCompaction()
             }
         }
+    }
+
+    /// A provider completion (Google, or `ryft://connect`): the active system authentication session owns it. A function
+    /// of its own: inline in `.onOpenURL`, Swift 6.2 (Xcode 26) timed out type-checking it (docs/CI.md → Free runner).
+    private static func ownedByAuthSession(_ url: URL) -> Bool {
+        if GoogleOAuth.isReturnPath(url) { return true }
+        let scheme: String? = url.scheme
+        let host: String? = url.host
+        return scheme == "ryft" && host == "connect"
     }
 
     /// Queued sessions go up first (waited for 3 s at most: a slow upload goes on); then the

@@ -112,6 +112,44 @@ struct TrainResidualRiskTests {
         #expect(file.ops.map(\.kind) == [.delete] && file.ops.map(\.account) == [SideSwitch.alex])
     }
 
+    /// The first PUT can land even after a refused discard and a successful retry. The retry saves its binding's DELETE,
+    /// and replay waits for the PUT to answer before sending it.
+    @Test func aDiscardRetryErasesTheCopyFromAHeldFirstPut() async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let platform = SideTrainSource(.empty, holding: [.put])
+        let side = SideSwitch([SideSwitch.alex: platform])
+        let outbox = TrainSyncService(store: store, remote: { side.source }, owner: { side.owner }, debounce: Self.debounce,
+                                      monitorsNetwork: false, defaults: UserDefaults.isolated())
+        outbox.gate = { _ in nil }
+        let id = unsentWorkout(of: SideSwitch.alex, in: disk)
+        let session = try #require(store.session(id: id))
+
+        let replay = Task { await outbox.flush() }
+        defer { platform.release() }
+        try #require(await eventually { platform.order == [.put] })
+
+        try disk.refuseDeletes(of: .localSession)
+        #expect(outbox.discard(session) == .notSaved)
+        let restored = try #require(store.session(id: id))
+        #expect(!restored.uploaded)
+        #expect(try inFile(store).ops.map(\.kind) == [.put])
+
+        try disk.allowDeletes()
+        #expect(outbox.discard(restored) == .discarded)
+        let file = try inFile(store)
+        #expect(file.sessions.isEmpty)
+        #expect(file.ops.map(\.kind) == [.delete])
+        #expect(file.ops.map(\.sessionId) == [id] && file.ops.map(\.account) == [SideSwitch.alex])
+        #expect(platform.order == [.put])
+
+        platform.release()
+        await replay.value
+        #expect(platform.order == [.put, .discard])
+        #expect(try inFile(store).ops.isEmpty)
+        #expect(try await platform.sessions(from: .distantPast, to: .distantFuture).isEmpty)
+    }
+
     // MARK: 3. parked data's 30 days
 
     /// A workout parked 31 days ago goes at launch, with its exercises and sets; one parked 29 days ago stays, and A gets

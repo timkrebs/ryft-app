@@ -420,7 +420,10 @@ struct StrainStateTests {
 @Suite("Workout detail (§P5-12 test 27)")
 struct WorkoutBoardTests {
     private func detail(_ w: Workout, hr: [HRPoint]? = nil, zones: [Double] = [4, 24, 20, 0, 0]) -> WorkoutDetail {
-        let points = hr ?? (0...52).map { HRPoint(t: w.start.addingTimeInterval(Double($0) * 60), bpm: 104 + Double($0 % 12) * 5) }
+        let points: [HRPoint] = hr ?? (0...52).map { (i: Int) -> HRPoint in // typed: slow to infer on Xcode 26
+            let bpm: Double = 104 + Double(i % 12) * 5
+            return HRPoint(t: w.start.addingTimeInterval(Double(i) * 60), bpm: bpm)
+        }
         return WorkoutDetail(workout: w, hr: points, zoneMin: zones, trimp: 114)
     }
 

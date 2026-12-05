@@ -12,6 +12,12 @@ struct GoogleSignInButton: View {
     private let labelColor = Color(red: 31 / 255, green: 31 / 255, blue: 31 / 255)
     private let borderColor = Color(red: 116 / 255, green: 119 / 255, blue: 117 / 255)
 
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of the colours (docs/CI.md → Free runner).
+    init(title: LocalizedStringKey, action: @escaping @MainActor () async -> Void) {
+        self.title = title
+        self.action = action
+    }
+
     var body: some View {
         Button {
             Task { await action() }

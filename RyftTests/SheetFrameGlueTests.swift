@@ -118,7 +118,8 @@ struct SheetFrameGlueTests {
             #expect(w.nodes().filter { $0.identifier?.hasPrefix("restChoice.") == true }.count == RestChoices.presets.count)
             // The rows pad themselves: 20 from the side, as before the shared frame.
             let first = try #require(w.nodes().first { $0.identifier == "restChoice.\(RestChoices.presets[0])" }).frame
-            #expect(abs(first.minX - Theme.Metrics.screenPadding) < 1, "\(first)")
+            let sideGap: CGFloat = first.minX - Theme.Metrics.screenPadding // typed: slow to infer on Xcode 26
+            #expect(abs(sideGap) < 1, "\(first)")
         }
     }
 

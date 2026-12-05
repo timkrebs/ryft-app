@@ -248,7 +248,9 @@ struct RyftTabBarTests {
             let content = w.nodes().filter { $0.identifier?.hasPrefix("tab.") != true && $0.label != "Tab bar" }
                 .filter { $0.frame.maxY > 0 && $0.frame.minY < w.window.bounds.height }
             let lowest = try #require(content.max { $0.frame.maxY < $1.frame.maxY })
-            #expect(lowest.frame.maxY <= barTop + 0.5, "'\(lowest.label)' ends at \(lowest.frame.maxY), under the bar's top \(barTop)")
+            let lowestEnd: CGFloat = lowest.frame.maxY // typed: slow to infer on Xcode 26
+            let underTheBar: String = "'\(lowest.label)' ends at \(lowestEnd), under the bar's top \(barTop)"
+            #expect(lowestEnd <= barTop + 0.5, "\(underTheBar)")
         }
     }
 
