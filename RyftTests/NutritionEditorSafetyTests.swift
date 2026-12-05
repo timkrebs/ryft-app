@@ -136,7 +136,9 @@ struct NutritionEditorSafetyTests {
         #expect(half.weightG == 59)
         let carbs = try #require(half.amounts[.carbs], "carbohydrates_total counts as carbohydrates")
         #expect(abs(carbs - 22.84 * 59 / 100) < 1e-9)
-        #expect(abs((half.amounts[.energy] ?? 0) - 89 * 59 / 100) < 1e-9)
+        let halfEnergy: Double = half.amounts[.energy] ?? 0 // typed: slow to infer on Xcode 26
+        let expectedEnergy: Double = 89 * 59 / 100
+        #expect(abs(halfEnergy - expectedEnergy) < 1e-9)
         #expect(NutritionNutrient(catalogCode: "carbohydrates_total") == .carbs)
         #expect(NutritionNutrient(catalogCode: "carbohydrates") == .carbs && NutritionNutrient(catalogCode: "fat") == .fat)
     }

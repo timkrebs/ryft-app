@@ -20,11 +20,18 @@ struct TodayNocturneTests {
     /// `n` scored days before today, oldest first: HRV 50 + offset (so the week has a range), 7:00 asleep of an 8:00 need
     /// (short, 87.5 %), yesterday 76 · 75 % · 7:10 · 0.9.
     private func history(_ n: Int = 30, vitals: Bool = true) -> [DailyScore] {
-        (1...n).reversed().map { offset in
-            DailyScore(day: dayKey(-offset), readiness: offset == 1 ? 76 : 70, recovery: offset == 1 ? 75 : 60,
-                       strain: offset == 1 ? 0.9 : 8, sleepNeedMin: 480, sleepActualMin: offset == 1 ? 430 : 420,
-                       hrvMs: vitals ? Double(50 + offset) : nil, rhr: vitals ? 50 : nil, baselineDays: 30,
-                       computedAt: DayFormat.shift(now, days: -offset))
+        // Typed locals: as one untyped expression, Xcode 26 couldn't type-check it (docs/CI.md → Free runner).
+        (1...n).reversed().map { (offset: Int) -> DailyScore in
+            let yesterday: Bool = offset == 1
+            let readiness: Int = yesterday ? 76 : 70
+            let recovery: Int = yesterday ? 75 : 60
+            let strain: Double = yesterday ? 0.9 : 8
+            let asleep: Int = yesterday ? 430 : 420
+            let hrv: Double? = vitals ? Double(50 + offset) : nil
+            let rhr: Double? = vitals ? 50 : nil
+            return DailyScore(day: dayKey(-offset), readiness: readiness, recovery: recovery, strain: strain, sleepNeedMin: 480,
+                              sleepActualMin: asleep, hrvMs: hrv, rhr: rhr, baselineDays: 30,
+                              computedAt: DayFormat.shift(now, days: -offset))
         }
     }
 

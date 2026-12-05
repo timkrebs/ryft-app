@@ -294,7 +294,9 @@ extension TrainSyncTests {
             + [.echo, .status(200, try Fixture.data("train_session_completed"))])
         await outbox.flush()
 
-        #expect(sent == Array(repeating: "PUT \(path(a.id))", count: 3) + ["PUT \(path(b.id))", "POST \(path(a.id, "/complete"))"])
+        let retried: [String] = Array(repeating: "PUT \(path(a.id))", count: 3) // typed: slow to infer on Xcode 26
+        let thenOn: [String] = ["PUT \(path(b.id))", "POST \(path(a.id, "/complete"))"]
+        #expect(sent == retried + thenOn)
         let attempt = try #require(a.lastAttempt)
         #expect(attempt.status == 409 && attempt.requestID == "req-409-3" && attempt.isRefusal)
         #expect(outbox.state(of: a.id) == .failed(attempt))

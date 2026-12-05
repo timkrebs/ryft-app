@@ -58,7 +58,8 @@ struct StrainHostedTests {
             #expect(row.traits.contains(.button))
             #expect(nodes.contains { $0.label == "Activities" && $0.traits.contains(.header) })
             let title = try #require(nodes.first { $0.label == "Strain" && $0.traits.contains(.header) })
-            #expect(title.value == String(localized: "Today"), "the header names the shown day")
+            let todayWord: String = String(localized: "Today") // typed: slow to infer on Xcode 26
+            #expect(title.value == todayWord, "the header names the shown day")
         }
     }
 
