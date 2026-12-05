@@ -14,6 +14,7 @@ Store "What's New".
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
+- A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.

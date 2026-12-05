@@ -76,6 +76,9 @@ final class PendingTrainOp {
     /// Whose op it is: the account's ID, or `TrainSyncService.demoOwner` for demo data. It goes only through that
     /// binding's client (ADR 0008). Nil for ops queued before this build: the signed-in account's.
     var account: String?
+    /// Codex r2 on #197, finding 1. Current writes record the target before sending. Nil marks a legacy write that
+    /// could already have reached its account without leaving that record.
+    var tracksPutTarget: Bool?
     /// `UploadAttempt`: the platform refused an `exercise` op, which has no session to hold it. The op stays, passed
     /// over, until Retry on a session that uses the exercise, or the exercise is created again. Added in O2: optional,
     /// so the store migrates lightweight (`TrainOutboxSchemaUpgradeTests`).
@@ -92,6 +95,11 @@ final class PendingTrainOp {
 
     /// Nil for a kind a later build queued (ADR 0022 §8): kept and passed over, never read as another kind.
     var kind: Kind? { Kind(rawValue: kindRaw) }
+
+    var writesSession: Bool { kind == .put || kind == .complete }
+
+    /// Codex r2 on #197, finding 2. A bound account's `DELETE` survives wipes until replay settles it or the account is deleted.
+    var isAccountErasure: Bool { kind == .delete && account != nil && account != TrainSyncService.demoOwner }
 
     var lastAttempt: UploadAttempt? {
         get { WireCoding.decode(UploadAttempt.self, lastAttemptData) }

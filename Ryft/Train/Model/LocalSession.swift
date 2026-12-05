@@ -45,6 +45,9 @@ final class LocalSession {
     /// The binding that may have received a `PUT`, saved before sending so a discard can queue erasure before the answer.
     /// Optional so older stores open with nil.
     var putTarget: String?
+    /// Codex r2 on #197, finding 1. Keep evidence of older writes when recovery or parking replaces their ops.
+    /// Optional so older stores open with nil.
+    var legacyWriteEvidenceData: Data?
     /// `[PersonalRecord]` returned by the completion.
     var prsData: Data?
     /// The running rest timer, so it survives the app being killed.
@@ -86,6 +89,38 @@ final class LocalSession {
     var lastAttempt: UploadAttempt? {
         get { WireCoding.decode(UploadAttempt.self, lastAttemptData) }
         set { lastAttemptData = newValue.flatMap { WireCoding.encode($0) } }
+    }
+
+    struct LegacyWriteEvidence: Codable, Equatable {
+        var accounts: Set<String> = []
+        var unbound = false
+    }
+
+    func legacyWriteEvidence(in ops: [PendingTrainOp]) -> LegacyWriteEvidence {
+        var evidence = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        for op in ops where op.sessionId == id && op.writesSession && op.tracksPutTarget == nil {
+            if let account = op.account {
+                if !uploaded, putTarget == nil, account != TrainSyncService.demoOwner {
+                    evidence.accounts.insert(account)
+                }
+            } else {
+                evidence.unbound = true
+            }
+        }
+        return evidence
+    }
+
+    /// Save this with the queue change so a rewrite can't erase the only evidence of a possible server copy.
+    func preserveLegacyWrites(in ops: [PendingTrainOp], resolvedBy owner: String? = nil) {
+        var evidence = legacyWriteEvidence(in: ops)
+        if evidence.unbound, let owner {
+            evidence.unbound = false
+            if owner != TrainSyncService.demoOwner { evidence.accounts.insert(owner) }
+        }
+        let previous = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        if evidence != previous {
+            legacyWriteEvidenceData = evidence == LegacyWriteEvidence() ? nil : WireCoding.encode(evidence)
+        }
     }
 
     var allSets: [LocalSet] { exercises.flatMap(\.sets) }

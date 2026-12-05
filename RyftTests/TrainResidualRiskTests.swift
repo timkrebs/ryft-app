@@ -230,3 +230,170 @@ struct TrainResidualRiskTests {
         #expect(rig.ledgerOnDisk?.wipe.workoutsParkedAt == rig.clock.now(), "a retry after a kill dates it the same")
     }
 }
+
+// These on-disk regressions share the serialized Train sync suite's scripted transport.
+extension TrainSyncTests {
+    /// Codex r2 on #197, finding 1. A legacy write can leave a server copy for its owner. An ambiguous legacy workout
+    /// stays for a claim. A current PUT that never started and a legacy demo PUT need no erasure.
+    @Test func aDiscardBeforeUpgradeReplayErasesTheLegacyPutForItsAccount() async throws {
+        let disk = try StoreOnDisk()
+        let account = WipeValues.accountA.uuidString
+        let workout = UUID(), legacyUnbound = UUID(), ambiguous = UUID(), demo = UUID()
+        try { () throws in
+            let store: TrainStore = disk.store
+            let rows: [(id: UUID, owner: String?, account: String?)] = [
+                (workout, account, account), (legacyUnbound, account, nil), (ambiguous, nil, nil),
+                (demo, TrainSyncService.demoOwner, TrainSyncService.demoOwner),
+            ]
+            for (offset, (id, owner, account)) in rows.enumerated() {
+                let session = LocalSession(id: id, title: "Test workout")
+                session.owner = owner
+                store.context.insert(session)
+                let op = PendingTrainOp(seq: offset + 1, kind: .put, sessionId: id, account: account)
+                if account == nil { op.createdAt = TrainSyncService.ownerRequired - 1 }
+                store.context.insert(op)
+            }
+            try #require(store.save())
+        }()
+
+        disk.relaunch()
+        let store: TrainStore = disk.store
+        // Read from the relaunched container: an identifier from the first one doesn't compare equal across containers.
+        let unboundID = try #require(store.pendingOps().first { $0.sessionId == ambiguous }).persistentModelID
+        let outbox = TrainSyncService(store: store, remote: { [api] in api }, owner: { account },
+                                      monitorsNetwork: false, defaults: .isolated(), clock: TestClock())
+        outbox.gate = { _ in nil }
+        let old = try #require(store.storedSession(id: workout))
+        let unboundOwned = try #require(store.storedSession(id: legacyUnbound))
+        let unclaimed = try #require(store.storedSession(id: ambiguous))
+        let demoSession = try #require(store.storedSession(id: demo))
+        #expect(!old.uploaded && old.putTarget == nil)
+        #expect(await eventually { outbox.pendingCount == 2 && outbox.quarantinedCount == 1 })
+
+        TrainStubURLProtocol.script([.offline])
+        try #require(outbox.discard(old) == .discarded)
+        try #require(outbox.discard(unboundOwned) == .discarded)
+        #expect(outbox.discard(unclaimed) == .blocked)
+        try #require(store.pendingOps().contains { $0.kind == .delete && $0.sessionId == workout })
+        try #require(await eventually { !outbox.isOnline && !outbox.isFlushing })
+        #expect(Set(TrainStubURLProtocol.requests.map { "\($0.method) \($0.path)" }) == ["DELETE \(path(workout))"])
+
+        let fresh = ModelContext(store.container)
+        let ops = try fresh.fetch(FetchDescriptor<PendingTrainOp>(sortBy: [SortDescriptor(\.seq)]))
+        #expect(ops.map(\.kind) == [.put, .put, .delete, .delete])
+        #expect(ops.map(\.sessionId) == [ambiguous, demo, workout, legacyUnbound])
+        #expect(ops.map(\.account) == [nil, TrainSyncService.demoOwner, account, account])
+        #expect(ops.first?.persistentModelID == unboundID)
+        #expect(Set(try fresh.fetch(FetchDescriptor<LocalSession>()).map(\.id)) == [ambiguous, demo])
+        #expect(outbox.quarantinedCount == 1)
+
+        TrainStubURLProtocol.reset()
+        TrainStubURLProtocol.script([.status(204, Data()), .status(204, Data())])
+        await outbox.flush()
+        #expect(TrainStubURLProtocol.requests.map { "\($0.method) \($0.path)" }
+                == ["DELETE \(path(workout))", "DELETE \(path(legacyUnbound))"])
+
+        let current = SessionFactory.empty(owner: account, in: store)
+        store.enqueue(.put, sessionID: current.id, account: account)
+        #expect(outbox.discard(current) == .discarded)
+        let currentUnowned = SessionFactory.empty(in: store)
+        let currentID = currentUnowned.id
+        store.enqueue(.put, sessionID: currentID)
+        let currentWrite = try #require(store.pendingOps().first { $0.sessionId == currentID })
+        currentWrite.createdAt = TrainSyncService.ownerRequired + 1
+        #expect(currentWrite.tracksPutTarget == true && !TrainSyncService.belongs(currentWrite, to: account))
+        #expect(outbox.discard(currentUnowned) == .discarded)
+        #expect(outbox.discard(demoSession) == .discarded)
+        let afterDiscard = ModelContext(store.container)
+        #expect(try afterDiscard.fetch(FetchDescriptor<PendingTrainOp>()).map(\.persistentModelID) == [unboundID])
+        #expect(try afterDiscard.fetch(FetchDescriptor<LocalSession>()).map(\.id) == [ambiguous])
+    }
+
+    /// Codex r2 on #197, finding 2. A discarded workout's only remaining row survives expiry, an owed wipe and
+    /// sign-out. It sends only when its account returns. Success or refusal releases the reset guard.
+    @Test(arguments: [204, 404, 422])
+    func aDiscardedWorkoutsErasureSurvivesExpiryAndSignOut(_ status: Int) async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let account = WipeValues.accountA.uuidString, other = WipeValues.accountB.uuidString
+        let otherPlatform = SideTrainSource(.empty), demoPlatform = SideTrainSource(.empty)
+        let side = SideSwitch([other: otherPlatform, TrainSyncService.demoOwner: demoPlatform], start: account)
+        let outbox = TrainSyncService(store: store, remote: { [api] in
+            side.owner == account ? api : side.source
+        }, owner: { side.owner }, monitorsNetwork: false, defaults: .isolated(), clock: TestClock())
+        outbox.gate = { _ in nil }
+        let session = disk.session(checked: true)
+        let id = session.id
+        session.owner = account
+        session.uploaded = true
+        session.uploadedTo = account
+        try #require(store.save())
+
+        TrainStubURLProtocol.script([.offline])
+        try #require(outbox.discard(session) == .discarded)
+        await outbox.flush()
+        #expect(TrainStubURLProtocol.requests.map { "\($0.method) \($0.path)" } == ["DELETE \(path(id))"])
+        #expect(!outbox.isOnline)
+        outbox.accountChanged()
+
+        func checkErasureOnDisk() throws {
+            let fresh = ModelContext(store.container)
+            let kept = try fresh.fetch(FetchDescriptor<PendingTrainOp>())
+            try #require(kept.count == 1)
+            #expect(kept.first?.kind == .delete && kept.first?.account == account && kept.first?.sessionId == id)
+            #expect(try fresh.fetchCount(FetchDescriptor<LocalSession>()) == 0)
+            #expect(StoreReset.holdsParkedWork(store: disk.url))
+        }
+        try checkErasureOnDisk()
+        store.enqueue(.delete, sessionID: UUID())
+        store.enqueue(.delete, sessionID: UUID(), account: TrainSyncService.demoOwner)
+
+        let expiry = AuthService.Wipe(reason: .sessionExpired, account: account, since: WipeValues.earlier)
+        try #require(store.wipe(expiry))
+        try checkErasureOnDisk()
+        try #require(store.wipe(expiry.narrowed()))
+        try #require(store.wipe())
+        try #require(store.deleteExpiredParked(now: WipeValues.earlier + 31 * 86_400))
+        try checkErasureOnDisk()
+
+        TrainStubURLProtocol.reset()
+        for owner in [other, TrainSyncService.demoOwner] {
+            side.owner = owner
+            outbox.accountChanged()
+            await outbox.flush()
+            #expect(outbox.pendingCount == 0)
+        }
+        #expect(otherPlatform.order.isEmpty && demoPlatform.order.isEmpty && TrainStubURLProtocol.requests.isEmpty)
+        try checkErasureOnDisk()
+
+        side.owner = account
+        TrainStubURLProtocol.script([.status(status, Data())])
+        outbox.accountChanged()
+        #expect(await eventually { TrainStubURLProtocol.requests.count == 1 && !outbox.isFlushing })
+        #expect(TrainStubURLProtocol.requests.map { "\($0.method) \($0.path)" } == ["DELETE \(path(id))"])
+        #expect(try ModelContext(store.container).fetchCount(FetchDescriptor<PendingTrainOp>()) == 0)
+        #expect(!StoreReset.holdsParkedWork(store: disk.url))
+    }
+
+    /// Codex r2 on #197, finding 2. Account deletion settles its erasures, so only another account's erasure keeps the guard.
+    @Test(arguments: [false, true])
+    func accountDeletionDropsOnlyItsTrainErasures(_ keepOther: Bool) throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let account = WipeValues.accountA.uuidString, other = WipeValues.accountB.uuidString
+        let otherWorkout = UUID()
+        try #require(store.markParkedWork())
+        store.enqueue(.delete, sessionID: UUID(), account: account)
+        if keepOther { store.enqueue(.delete, sessionID: otherWorkout, account: other) }
+        try #require(StoreReset.holdsParkedWork(store: disk.url))
+
+        let deletion = AuthService.Wipe(reason: .accountDeleted(background: false), account: account, since: WipeValues.now)
+        try #require(store.wipe(deletion))
+
+        let ops = try ModelContext(store.container).fetch(FetchDescriptor<PendingTrainOp>())
+        #expect(ops.map(\.kind) == (keepOther ? [.delete] : []))
+        #expect(ops.map(\.account) == (keepOther ? [other] : []))
+        #expect(ops.map(\.sessionId) == (keepOther ? [otherWorkout] : []))
+        #expect(StoreReset.holdsParkedWork(store: disk.url) == keepOther)
+    }
+}
