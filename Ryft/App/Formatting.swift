@@ -1,18 +1,34 @@
 // Shared formatting: API day strings and the display strings every screen uses.
 // Anything nil renders as the placeholder "–".
 import Foundation
+import os
 
 /// `YYYY-MM-DD` day strings in the device's current time zone.
 enum DayFormat {
-    private static let formatter = formatter(timeZone: .autoupdatingCurrent)
+    private static let formatter = makeFormatter(timeZone: .autoupdatingCurrent)
 
-    private static func formatter(timeZone: TimeZone) -> DateFormatter {
+    /// One formatter per time zone, made on first use and never changed after (review A8: a trend card's marks made
+    /// several per render). Callers run on any thread: the lock guards the dictionary, and a `DateFormatter` that is never
+    /// mutated after it is made is safe to use from several threads at once (iOS 7+), as `formatter` above always was.
+    private static let byZone = OSAllocatedUnfairLock(uncheckedState: [String: DateFormatter]())
+
+    private static func makeFormatter(timeZone: TimeZone) -> DateFormatter {
         let f = DateFormatter()
         f.calendar = Calendar(identifier: .gregorian)
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = timeZone
         f.dateFormat = "yyyy-MM-dd"
         return f
+    }
+
+    /// The cached formatter for `timeZone` (keyed by its identifier).
+    private static func formatter(timeZone: TimeZone) -> DateFormatter {
+        byZone.withLockUnchecked { cache in
+            if let cached = cache[timeZone.identifier] { return cached }
+            let made = makeFormatter(timeZone: timeZone)
+            cache[timeZone.identifier] = made
+            return made
+        }
     }
 
     static func string(from date: Date) -> String {

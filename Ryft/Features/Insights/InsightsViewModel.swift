@@ -121,11 +121,11 @@ final class InsightsViewModel {
     /// One metric's card for the selected range: two cached reads at most (the range's series, and the 30-day one behind a
     /// usual range). Nothing cached is pending while this page's read of the range, or any other read (`AppState.isLoading`),
     /// runs; "Not loaded" after.
-    /// `isStale`: `cardsAreStale`, read once for all cards.
-    func card(_ metric: TrendMetric, isStale: Bool? = nil) -> TrendCardContent {
+    /// `isStale`: `cardsAreStale`, and `showsMarks`: `showsStatusMarks`, each read once for all cards.
+    func card(_ metric: TrendMetric, isStale: Bool? = nil, showsMarks: Bool? = nil) -> TrendCardContent {
         let own = state.cachedTrend(metric, range: range)
         let month = metric.hasBand ? (range == .month ? own : state.cachedTrend(metric, range: .month)) : nil
-        let periods = showsStatusMarks ? Self.periods(own, month) : []
+        let periods = (showsMarks ?? showsStatusMarks) ? Self.periods(own, month) : []
         return TrendCardContent.make(metric, range: range, series: own, monthly: month,
                                      isLoading: trendsPending || state.isLoading,
                                      isStale: isStale ?? cardsAreStale, today: state.env.clock.now(), statusPeriods: periods)
@@ -154,7 +154,8 @@ final class InsightsViewModel {
 
     private func cards(_ metrics: [TrendMetric]) -> [TrendCardContent] {
         let stale = cardsAreStale
-        return metrics.map { card($0, isStale: stale) }
+        let showsMarks = showsStatusMarks
+        return metrics.map { card($0, isStale: stale, showsMarks: showsMarks) }
     }
 
     func isExpanded(_ metric: TrendMetric) -> Bool { expanded.contains(metric) }

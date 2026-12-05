@@ -47,7 +47,7 @@ struct TrendCard: View {
                       bandOpacity: content.style.bandOpacity, isPending: content.isPending,
                       accessibilityLabel: Text(content.chartLabel),
                       spokenLatest: content.latest.map { Text(content.spec.text($0)) },
-                      statusMask: content.statusMask, statusSpans: content.statusDays.marks())
+                      statusMask: content.statusMask, statusSpans: content.statusMarks)
                 .padding(.top, InsightsLayout.valueToChart)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,8 +143,8 @@ struct TrendCard: View {
             TrendChart(points: content.points, spec: content.spec, window: ChartWindow(days: content.days), end: content.end,
                        baseline: content.baseline, band: content.band, showsHeader: false,
                        height: InsightsLayout.detailChartHeight, color: content.style.line,
-                       statusNames: content.statusDays.names(), statusSpans: content.statusDays.marks(),
-                       statusLegend: content.statusDays.isEmpty ? nil : TrendStatusDays.legend(),
+                       statusNames: content.statusNames, statusSpans: content.statusMarks,
+                       statusLegend: content.statusLegend,
                        statusSpoken: content.statusSpoken,
                        statusIdentifier: "insights.trend.\(content.metric.rawValue).status")
                 // A container of its own, so the identifier names it and doesn't replace the status legend's.

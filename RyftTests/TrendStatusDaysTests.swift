@@ -160,6 +160,61 @@ struct TrendStatusDaysTests {
         #expect(content.statusMask == [false, false, false, false, false, false, true])
     }
 
+    /// What the card draws from the status days is worked out once, in `make`, not in each `body` (review A8).
+    @Test func cardPrecomputesWhatItDraws() {
+        let periods = [period(.travelling, -10, -6), period(.sick, -2, nil)]
+        let month = series(points(Array(repeating: 60, count: 30)), range: .month, avg: 60, min: 60, max: 60)
+        let content = TrendCardContent.make(.hrv, range: .month, series: month, monthly: month, isLoading: false,
+                                            today: Self.today, statusPeriods: periods)
+        #expect(content.statusMarks == content.statusDays.marks())
+        #expect(content.statusMarks.count == 2)
+        #expect(content.statusNames == content.statusDays.names())
+        #expect(content.statusLegend == TrendStatusDays.legend())
+        #expect(content.statusMask == content.statusDays.mask)
+
+        let plain = TrendCardContent.make(.hrv, range: .month, series: month, monthly: month, isLoading: false,
+                                          today: Self.today)
+        #expect(plain.statusMarks.isEmpty && plain.statusNames.isEmpty && plain.statusMask.isEmpty)
+        #expect(plain.statusLegend == nil)
+    }
+
+    /// Line charts draw status days dotted: the legend says "Marked", not "Outlined" (review A10).
+    @Test func legendSaysMarked() {
+        #expect(TrendStatusDays.legend(locale: Locale(identifier: "en_GB"))
+                == "Marked days have a status and are left out of Avg, Min and Max.")
+        #expect(TrendStatusDays.legend(locale: Locale(identifier: "de_DE"))
+                == "Markierte Tage haben einen Status und zählen nicht zu Durchschnitt, Min und Max.")
+    }
+
+    /// `DayFormat` keeps one formatter per time zone: the days read the same in every zone, from any thread (review A8).
+    @Test func dayFormatPerZoneStaysRight() async throws {
+        let instant = try #require(ISO8601DateFormatter().date(from: "2026-11-20T23:30:00Z"))
+        func calendar(_ id: String) -> Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: id) ?? .gmt
+            return calendar
+        }
+        #expect(DayFormat.string(from: instant, calendar: calendar("Europe/Berlin")) == "2026-11-21")
+        #expect(DayFormat.string(from: instant, calendar: calendar("America/New_York")) == "2026-11-20")
+        #expect(DayFormat.string(from: instant, calendar: calendar("Europe/Berlin")) == "2026-11-21", "the cache keeps zones apart")
+        #expect(DayFormat.date(from: "2026-02-30", calendar: calendar("Asia/Tokyo")) == nil, "a malformed day stays nil")
+
+        let zones = ["Europe/Berlin", "America/New_York", "Asia/Tokyo", "Pacific/Auckland"]
+        let results = await withTaskGroup(of: Bool.self) { group in
+            for index in 0..<200 {
+                let zone = zones[index % zones.count]
+                group.addTask { @Sendable in
+                    var cal = Calendar(identifier: .gregorian)
+                    cal.timeZone = TimeZone(identifier: zone) ?? .gmt
+                    let day = DayFormat.string(from: instant, calendar: cal)
+                    return DayFormat.date(from: day, calendar: cal).map { DayFormat.string(from: $0, calendar: cal) } == day
+                }
+            }
+            return await group.reduce(into: [Bool]()) { $0.append($1) }
+        }
+        #expect(results.allSatisfy { $0 } && results.count == 200)
+    }
+
     // MARK: VoiceOver
 
     @Test func voiceOverNamesTheSpan() throws {

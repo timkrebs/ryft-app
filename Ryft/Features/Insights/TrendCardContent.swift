@@ -98,15 +98,19 @@ struct TrendCardContent: Identifiable, Equatable {
     let max: Double?
     /// The days in the window the user marked with a status (`Trend.status_periods`): drawn outlined with a bracket, left out
     /// of Avg, Min, Max, the usual range and "vs 7 d". `.none` without one (or with the gate off).
-    var statusDays: TrendStatusDays = .none
+    let statusDays: TrendStatusDays
     /// The newest value is on a marked day: the change reads "Status day" instead.
-    var latestIsStatusDay = false
+    let latestIsStatusDay: Bool
     /// Every valued day in the window is marked: no average.
-    var allMarked = false
+    let allMarked: Bool
+    /// What the charts draw from `statusDays`, worked out once in `make` and not in each `body` (review A8): one flag per
+    /// entry of `values` (`[]` without status days), the brackets, the scrub readout's words per day, the legend's sentence.
+    let statusMask: [Bool]
+    let statusMarks: [StatusSpanMark]
+    let statusNames: [String: String]
+    let statusLegend: String?
 
     var title: String { metric.title }
-    /// One flag per entry of `values`: marked or not.
-    var statusMask: [Bool] { statusDays.isEmpty ? [] : statusDays.mask }
     var spec: MetricSpec { metric.spec }
 
     /// The usual range needs this many values before the newest one in the 30-day series.
@@ -160,7 +164,11 @@ struct TrendCardContent: Identifiable, Equatable {
                             stats: stats),
             points: points, end: end, baseline: metric.hasBaseline ? series?.baseline : nil,
             avg: stats.avg, min: stats.min, max: stats.max,
-            statusDays: statusDays, latestIsStatusDay: latestIsStatusDay, allMarked: stats.allMarked)
+            statusDays: statusDays, latestIsStatusDay: latestIsStatusDay, allMarked: stats.allMarked,
+            statusMask: statusDays.isEmpty ? [] : statusDays.mask,
+            statusMarks: statusDays.isEmpty ? [] : statusDays.marks(),
+            statusNames: statusDays.isEmpty ? [:] : statusDays.names(),
+            statusLegend: statusDays.isEmpty ? nil : TrendStatusDays.legend())
     }
 
     /// The days of `points` a status period covers.
