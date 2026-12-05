@@ -1,5 +1,5 @@
-// The coach's daily brief for Today and (step 4) the tabs' coach rows (RFT-171, design note §1–§3): one owner, shared
-// through `ScreenModels`. It reads `GET /v1/coach/brief` through `env.reads` (one retry layer, ADR 0001), keeps the
+// The coach's daily brief for Today and the tabs' coach rows (RFT-171, design note §1–§3, steps 3–5 §5): one owner, shared
+// through `ScreenModels`, read through one trigger (`coachBriefLoad`, `CoachBriefLoading.swift`). It reads `GET /v1/coach/brief` through `env.reads` (one retry layer, ADR 0001), keeps the
 // account's last brief as a `CachedDocument` (offline-first; Demo writes none), and derives what is shown: nothing while
 // the gate is off or the route isn't served, the brief while it is today's or yesterday's, dated when it isn't today's.
 // No brief value ever goes into a log, an analytics event or Sync details: only the resource, the status, the request ID.
@@ -162,6 +162,24 @@ final class CoachBriefModel {
                                            scoreIsOtherDay: key.scoreIsOtherDay)
         memo = (key, value)
         return value
+    }
+
+    /// A tab's coach row (design note §5, the gate in one place): nil unless `app.structure_v2` is on (the shown flag), the
+    /// tab shows the account's today (Fitness, Sleep and Nutrition can show another day) and the brief is shown (the same
+    /// one the card shows: no read of its own). Training → Fitness, Fuel → Nutrition, Recovery → Sleep. `strainSoFar`:
+    /// Fitness's own score of the shown day, under `presentation`'s rule (no "so far" on a dated brief or another day's
+    /// score); the rows draw no needle.
+    func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
+             showsToday: Bool) -> CoachRowContent? {
+        guard structureV2, showsToday else { return nil }
+        let slice: CoachRowContent.Slice
+        switch section {
+        case .training: slice = .fitness
+        case .fuel: slice = .nutrition
+        case .recovery: slice = .sleep
+        case .yesterday: return nil
+        }
+        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice)
     }
 
     /// What a mapping is made from.

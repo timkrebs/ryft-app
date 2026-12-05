@@ -119,6 +119,21 @@ enum MockCoach {
                           guardrails: [], yesterday: m.yesterday, levers: [])
     }
 
+    /// Mara's day as a rest day: the plan 288 kcal lower than yesterday's, with less carbohydrate and the same protein (a
+    /// served `0`), as #183's rest-day line says it.
+    static var restDayBrief: CoachBrief {
+        let m = Scenario.mara.brief
+        let fuel = m.fuel.map { f in
+            CoachFuel(energyKcal: 2107, proteinG: f.proteinG, carbG: 232, fatG: f.fatG, deficit: f.deficit,
+                      deficitReason: f.deficitReason, deficitSignals: f.deficitSignals, sessionClass: .rest,
+                      sessionClassSource: CoachSessionClassSource(rawValue: "none"),
+                      delta: CoachFuelDelta(energyKcal: -288, proteinG: 0, carbG: -68, fatG: 0, reason: .sessionClass))
+        }
+        return CoachBrief(day: m.day, asOf: m.asOf, stale: false, setup: m.setup, stance: m.stance, train: m.train,
+                          fuel: fuel, recover: m.recover, reasons: m.reasons, confidence: m.confidence, calibration: nil,
+                          guardrails: [], yesterday: m.yesterday, levers: m.levers)
+    }
+
     /// The guardrail example as served, with `clears_when.days` 2, and with only a change code the app doesn't know.
     static var guardrailBriefs: [CoachBrief] {
         let g = Scenario.guardrail.brief

@@ -13,6 +13,7 @@ struct TodayView: View {
     var reduceTransparency: Bool?
 
     @Environment(ScreenModels.self) private var screens
+    @Environment(AppState.self) private var appState
     @Environment(TrainCoordinator.self) private var train
     @Environment(Settings.self) private var settings
     @Environment(\.appEnvironment) private var env
@@ -45,23 +46,8 @@ struct TodayView: View {
 
     private enum NutritionOpening: Hashable { case diary, meal }
 
-    /// When the brief is read (design note §3): Today appears, the binding or the gate changes, midnight, today's score
-    /// written by its detail or a history read (`scoresUpdatedAt`, Codex r2, 5), coming back online. Overlapping triggers join one flight (`ReadScheduler`).
-    private struct CoachBriefLoadKey: Equatable {
-        let owner: CoachBriefModel.Owner
-        let enabled: Bool
-        let accountDay: String
-        let scoresUpdatedAt: Date?
-        let online: Bool
-    }
-
     private var coachBrief: CoachBriefModel { screens.coachBrief }
     private var athleteStatus: AthleteStatusStore { screens.athleteStatus }
-
-    private var coachBriefLoadKey: CoachBriefLoadKey {
-        CoachBriefLoadKey(owner: coachBrief.owner, enabled: coachBrief.enabled, accountDay: coachBrief.accountToday,
-                          scoresUpdatedAt: model.scoresUpdatedAt, online: env.connectivity.isOnline)
-    }
 
     private struct RecoveryLoadKey: Equatable {
         let owner: RecoveryCheckinStore.Owner
@@ -223,9 +209,9 @@ struct TodayView: View {
                     if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
                 }
                 .task(id: recoveryLoadKey) { await recovery.load() }
-                // The coach brief (`today.recommendation`): nothing is sent while the gate is off. A read out from before
-                // Today's data last changed doesn't answer this trigger: it gets a read of its own after it.
-                .task(id: coachBriefLoadKey) { await coachBrief.load(scoresUpdatedAt: model.scoresUpdatedAt) }
+                // The coach brief (`today.recommendation`): nothing is sent while the gate is off. The tabs with a coach
+                // row share this trigger and join its flight (`CoachBriefLoading.swift`).
+                .coachBriefLoad(coachBrief, state: appState)
                 .coachWhySheet($whyOpening, model: coachBrief)
                 .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
                 // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
