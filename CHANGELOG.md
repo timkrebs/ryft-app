@@ -17,6 +17,7 @@ Store "What's New".
 
 ### Added
 - Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
+- Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.
 - Behind the coach's brief and the new tab layout (not on for anyone yet): Fitness, Nutrition and Sleep each show today's slice of the brief, the suggested strain range with your strain so far, the fuel plan with its macros and why it changed, and tonight's sleep window. Tapping one opens "How today was decided" at that part.
 - Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
 - The coach status sheet shows when it is reading your current status, retries after reconnecting, and displays the last day in your account's time zone.

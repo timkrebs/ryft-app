@@ -2,10 +2,7 @@ import Foundation
 import Testing
 @testable import Ryft
 
-// "Set up your coach" (RFT-171, steps 3–5 design-spec §7, design note §6): the steps come from `setup.missing`, the entry
-// from the no-plan brief (consent wins, nutrition access hides it), the writes are the goal profile (read-modify-write) and
-// `PATCH /v1/me` through the body editor (its consent hold applies), each saved write reads the brief again, and a partial
-// success keeps what saved and sends only the rest on Try again. Demo goes through on the mock to a plan.
+// Coach setup uses the brief, the body settings editor and the Nutrition-to-Recovery enrollment.
 
 @MainActor
 @Suite("Coach setup")
@@ -16,17 +13,10 @@ struct CoachSetupModelTests {
     private let state: AppState
     private let onboarding: OnboardingCoordinator
     private let brief: CoachBriefModel
-    private let opened = Opened()
-
-    /// How often the sheet asked for the consent screen.
-    private final class Opened { var consent = 0 }
-
-    /// The first policy version that names sex and weight (API.md, D337).
-    private nonisolated static let bodyPolicy = "2026-12-01"
 
     init() {
         api.coachBriefScenario = .notSetUp
-        env = .test(api: api, clock: clock, flags: [.todayRecommendation: true])
+        env = .test(api: api, clock: clock, flags: [.todayRecommendation: true, .nutritionEnabled: true])
         state = AppState(env: env)
         onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
         brief = CoachBriefModel(env: env)
@@ -34,16 +24,8 @@ struct CoachSetupModelTests {
 
     // MARK: rig
 
-    /// Signed in under a consent to the policy that names weight; `bodyList`: given on the screen that lists it (#170), so
-    /// the editor sends a weight; otherwise it holds it for the consent screen. Then the brief is read once.
-    private func signedIn(bodyList: Bool = true) async throws {
-        api.remoteConfig.privacyPolicyVersion = Self.bodyPolicy
-        api.accountConsent = Consent(policyVersion: Self.bodyPolicy, grantedAt: MockData.consentedAt)
+    private func signedIn() async throws {
         await onboarding.check()
-        if bodyList {
-            env.consent.consented(to: Self.bodyPolicy, at: clock.now(), settled: true, list: ConsentState.bodyDetailsList,
-                                  grant: MockData.consentedAt)
-        }
         await brief.load(userInitiated: true)
         _ = try #require(brief.brief, "the brief isn't shown")
     }
@@ -64,9 +46,8 @@ struct CoachSetupModelTests {
 
     private func model() throws -> CoachSetupModel {
         let missing = try #require(brief.brief?.setup.missing)
-        let opened = opened
         return CoachSetupModel(missing: missing, state: state, brief: brief, body: onboarding.bodySettings,
-                               locale: Locale(identifier: "en_GB")) { opened.consent += 1 }
+                               locale: Locale(identifier: "en_GB"))
     }
 
     /// The stored profile a setup merges onto: everything but goal and height set.
@@ -82,11 +63,11 @@ struct CoachSetupModelTests {
 
     @Test func stepsFromMissing() {
         func steps(_ codes: [String]) -> [CoachSetupStep] { CoachSetupStep.steps(from: codes.map(CoachSetupNeed.init(rawValue:))) }
-        #expect(steps(["goal", "height", "weight"]) == [.goal, .body([.height, .weight]), .done])
+        #expect(steps(["goal", "height", "weight"]) == [.goal, .body([.height]), .recovery, .done])
         #expect(steps(["goal"]) == [.goal, .done])
         // The body numbers in the sheet's order, whatever the served order.
-        #expect(steps(["birth_year", "weight"]) == [.body([.weight, .birthYear]), .done])
-        #expect(steps(["weight", "goal", "birth_year", "height"]) == [.goal, .body([.height, .weight, .birthYear]), .done])
+        #expect(steps(["birth_year", "weight"]) == [.body([.birthYear]), .recovery, .done])
+        #expect(steps(["weight", "goal", "birth_year", "height"]) == [.goal, .body([.height, .birthYear]), .recovery, .done])
         // Consent, nutrition access and codes the app doesn't know are no step.
         #expect(steps(["goal", "consent", "nutrition_access", "sweat_rate"]) == [.goal, .done])
         #expect(steps(["consent"]).isEmpty)
@@ -137,6 +118,51 @@ struct CoachSetupModelTests {
         #expect(model.notice == nil)
     }
 
+    @Test func review196_1ConfirmsBirthYearBeforeGoalProfile() async throws {
+        serve(missing: ["birth_year", "goal"])
+        api.goalProfileRequiresAdult = true
+        try await signedIn()
+        let model = try model()
+        await model.load()
+        model.select(.marathon)
+        await model.next()
+        model.birthYear = 1990
+        model.height = "181"
+        let hold = RequestHold()
+        api.beforePatchMe = { await hold.wait() }
+        let save = Task { await model.save() }
+        #expect(await eventually { hold.waiting == 1 })
+        #expect(api.count("saveNutritionGoalProfile") == 0, "the age PATCH must be confirmed before the PUT")
+        hold.release()
+        await save.value
+
+        #expect(api.mePatches.last?.birthYear == 1990)
+        #expect(api.count("saveNutritionGoalProfile") == 1)
+        #expect(api.goalProfilePuts.last?.goal == .marathon)
+        #expect(model.saved == [.birthYear, .goalProfile])
+        #expect(model.step == .done && model.notice == nil)
+        await awaitRereads(model)
+    }
+
+    @Test func review196_1AccountMinimumIsBelowCoachingAge() async throws {
+        serve(missing: ["birth_year", "goal"])
+        api.goalProfileRequiresAdult = true
+        try await signedIn()
+        let model = try model()
+        let youngest = OnboardingCoordinator.latestBirthYear(now: clock.now())
+        #expect(model.birthYears.contains(youngest))
+        await model.load()
+        model.select(.marathon)
+        await model.next()
+        model.birthYear = youngest
+        model.height = "181"
+        await model.save()
+
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        #expect(model.notice == .coachingAge)
+        #expect(model.step == .body([.height, .birthYear]))
+    }
+
     @Test func goalProfileReadModifyWrite() async throws {
         serve(missing: ["goal"])
         api.goalProfile = Self.stored
@@ -184,29 +210,54 @@ struct CoachSetupModelTests {
         #expect(model.step == .done)
     }
 
-    @Test func briefRereadsAfterEachWrite() async throws {
-        // The mock clears what the setup wrote (G10's reading): goal and height by the profile, weight by `PATCH /v1/me`.
-        api.goalProfile = nil
+    @Test func review196_2OnlyRecoveryEnrollmentClearsWeight() async throws {
+        let missingBefore = try await api.coachBrief(day: nil).setup.missing
+        #expect(missingBefore.contains(.weight))
+        _ = try await api.patchMe(UserPatch(weightKg: .some(72.4)))
+        let afterAccountWeight = try await api.coachBrief(day: nil)
+        #expect(afterAccountWeight.setup.missing.contains(.weight))
+
         try await signedIn()
         let model = try model()
-        // The clock moves while the weight is on its way, so its re-read is asked after the profile's.
-        api.beforePatchMe = { [clock] in clock.advance(by: .seconds(1)) }
         await model.load()
-        #expect(model.steps == [.goal, .body([.height, .weight]), .done])
-        let before = api.count("coachBrief")
         model.select(.marathon)
         await model.next()
         model.height = "181"
-        model.weight = "72.4"
-        #expect(model.done == .pending)
         await model.save()
-        #expect(model.rereads.count == 2)
+        #expect(model.step == .recovery)
+        await model.loadRecovery()
+        #expect(model.recovery.values["mass"] == "72.4")
+        #expect(api.count("saveNutritionRecoveryProfile") == 0, "opening the form does not opt in")
         await awaitRereads(model)
-        #expect(api.count("coachBrief") >= before + 2)
-        #expect(api.mePatches.contains { $0.weightKg == .some(72.4) })
-        #expect(model.step == .done)
-        #expect(model.done == .ready)
+
+        clock.advance(by: .seconds(1))
+        let briefsBeforeEnrollment = api.count("coachBrief")
+        await model.saveRecovery()
+        await awaitRereads(model)
+        let profile = try await api.nutritionRecoveryProfile()
+        #expect(profile?.bodyMassKg == 72.4)
+        #expect(api.mePatches.filter { $0.weightKg != nil }.count == 1, "only the initial account weigh-in")
+        #expect(api.count("coachBrief") == briefsBeforeEnrollment + 1)
+        #expect(model.rereads.count == 2)
+        #expect(model.step == .done && model.done == .ready)
         #expect(brief.brief?.fuel != nil)
+
+        try await api.deleteNutritionRecoveryProfile()
+        let afterOptOut = try await api.coachBrief(day: nil)
+        #expect(afterOptOut.setup.missing.contains(.weight))
+    }
+
+    @Test func review196_2RecoveryEnrollmentRequiresFullNutritionAccess() async throws {
+        serve(missing: ["weight"])
+        try await signedIn()
+        let flags = try #require(env.flags as? StaticFlags)
+        flags.overrides = [.todayRecommendation: true, .nutritionDiaryEnabled: true]
+        let model = try model()
+        await model.loadRecovery()
+        await model.saveRecovery()
+        #expect(!model.recovery.hasAccess)
+        #expect(api.count("nutritionRecoveryProfile") == 0)
+        #expect(api.count("saveNutritionRecoveryProfile") == 0)
     }
 
     @Test func partialSuccessKeepsWhatSaved() async throws {
@@ -217,59 +268,119 @@ struct CoachSetupModelTests {
         await model.load()
         model.select(.hypertrophy)
         await model.next()
-        model.weight = "70"
-        api.faults["patchMe"] = FaultInjection.Rule(.status(500, retryAfter: nil))
         await model.save()
-        // The profile saved; the weight didn't: the sheet stays on the step with the failure, and Done waits.
+        await model.loadRecovery()
+        model.recovery.values["mass"] = "70"
+        api.faults["saveNutritionRecoveryProfile"] = FaultInjection.Rule(.status(500, retryAfter: nil))
+        await model.saveRecovery()
         #expect(model.saved == [.goalProfile])
         #expect(api.goalProfilePuts.count == 1)
-        guard case .failed = model.notice else {
-            Issue.record("expected a failure notice, got \(String(describing: model.notice))")
-            return
-        }
-        #expect(model.step == .body([.height, .weight]))
-        // Try again sends only what isn't saved.
-        api.faults["patchMe"] = nil
-        await model.retry()
+        #expect(model.recovery.failure != nil)
+        #expect(model.step == .recovery)
+
+        api.faults["saveNutritionRecoveryProfile"] = nil
+        await model.saveRecovery()
         #expect(api.goalProfilePuts.count == 1)
-        #expect(api.mePatches.last?.weightKg == .some(70))
         #expect(model.saved == [.goalProfile, .weight])
         #expect(model.step == .done)
         await awaitRereads(model)
-        // The served brief still has no plan (the override): Done says what is missing.
         #expect(model.done == .partial)
     }
 
-    @Test func aHeldWeightShowsTheConsentNoticeAndHoldsSave() async throws {
-        serve(missing: ["weight"])
-        try await signedIn(bodyList: false)
+    @Test func review196_3SurfacesChangedFieldsBeforeConfirmingWrite() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
         let model = try model()
-        model.weight = "70"
-        await model.save()
-        #expect(!api.mePatches.contains { $0.setsBodyDetails })
-        #expect(model.notice == .consent(canHelp: true))
-        #expect(model.consentHolds)
-        #expect(!model.canSave)
-        #expect(model.step == .body([.weight]))
-        model.reviewConsent()
-        #expect(opened.consent == 1)
+        await model.load()
+        model.select(.hypertrophy)
+        var newer = Self.stored
+        newer.raceDate = "2027-05-09"
+        newer.hrMax = 192
+        api.goalProfile = newer
+        await model.next()
+
+        let conflict = try #require(model.profileConflict)
+        #expect(conflict.latest == newer)
+        let words = CoachSetupWords(bundle: model.bundle, locale: model.locale)
+        let message = words.conflict(from: model.profile, to: conflict.latest)
+        #expect(message.contains("Race day") && message.contains("Maximum heart rate (bpm)"))
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        #expect(!model.canGoNext)
+
+        await model.confirmGoalProfileWrite()
+        newer.goal = .hypertrophy
+        #expect(api.goalProfilePuts == [newer])
+        #expect(model.profileConflict == nil && model.step == .done)
+        await awaitRereads(model)
     }
 
-    /// The consent RYFT holds is to the policy in force (MockData's), and that version doesn't name weight: the editor keeps
-    /// it on this phone, and agreeing again can't help, so the notice is one line without "Review consent" (review C2).
-    @Test func aWeightTheCurrentPolicyCantCoverOffersNoConsentScreen() async throws {
-        serve(missing: ["weight"])
-        await onboarding.check()
-        await brief.load(userInitiated: true)
+    @Test func review196_3DeletionDoesNotRecreateAndReloadAdoptsAbsence() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
         let model = try model()
-        model.weight = "70"
+        await model.load()
+        model.select(.hypertrophy)
+        api.goalProfile = nil
+        await model.next()
+
+        let conflict = try #require(model.profileConflict)
+        #expect(conflict.latest == nil)
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        await model.reloadGoalProfile()
+        #expect(model.profile == nil && model.profileConflict == nil)
+        #expect(model.height.isEmpty)
+        #expect(model.steps == [.goal, .body([.height]), .done])
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+    }
+
+    @Test func review196_3ReloadAdoptsLatestGoalAndHeight() async throws {
+        serve(missing: ["goal", "height"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        await model.load()
+        model.select(.hypertrophy)
+        await model.next()
+        model.height = "190"
+        var newer = Self.stored
+        newer.goal = .cyclingRace
+        newer.heightCm = 177
+        api.goalProfile = newer
         await model.save()
-        #expect(!api.mePatches.contains { $0.setsBodyDetails })
-        #expect(model.notice == .consent(canHelp: false))
-        #expect(model.consentHolds)
-        #expect(!model.canSave)
-        model.reviewConsent()
-        #expect(opened.consent == 0)
+        #expect(model.profileConflict?.latest == newer)
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        newer.heightCm = 178
+        api.goalProfile = newer
+        await model.reloadGoalProfile()
+
+        #expect(model.profile == newer && model.profileConflict == nil)
+        #expect(model.goal == .cyclingRace && model.heightValue == 178)
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+    }
+
+    @Test func review196_3ConfirmationRechecksForAnotherChange() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        await model.load()
+        model.select(.hypertrophy)
+        var newer = Self.stored
+        newer.hrRest = 52
+        api.goalProfile = newer
+        await model.next()
+        #expect(model.profileConflict?.latest == newer)
+        api.goalProfile = nil
+        await model.confirmGoalProfileWrite()
+        let deleted = try #require(model.profileConflict)
+        #expect(deleted.latest == nil)
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        await model.confirmGoalProfileWrite()
+        #expect(api.count("saveNutritionGoalProfile") == 1)
+        #expect(api.goalProfile?.goal == .hypertrophy)
+        await awaitRereads(model)
     }
 
     /// Next on the goal step only while the sheet is still the account's that opened it, as Save (review C5).
@@ -382,7 +493,6 @@ struct CoachSetupModelTests {
         demoAPI.coachBriefScenario = .notSetUp
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         demoAPI.now = { [clock] in clock.now() }
-        demoAPI.beforePatchMe = { [clock] in clock.advance(by: .seconds(1)) }
         let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: demoAPI,
                                  demoAPI: demoAPI, auth: .preview(), persistence: TrainStore(inMemory: true), clock: clock,
                                  notifier: MockNotifier(), flags: StaticFlags([.todayRecommendation: true]),
@@ -397,14 +507,17 @@ struct CoachSetupModelTests {
         let model = CoachSetupModel(missing: missing, state: state, brief: brief, body: onboarding.bodySettings,
                                     locale: Locale(identifier: "en_GB"))
         await model.load()
-        // The account's weight prefills the field, from Apple Health as the mock user has it; nothing is read from Health.
-        #expect(model.weight == "78.2")
-        #expect(model.weightFromHealth)
         model.select(.hypertrophy)
         await model.next()
         model.height = "180"
         #expect(model.canSave)
         await model.save()
+        await awaitRereads(model)
+        #expect(model.step == .recovery)
+        await model.loadRecovery()
+        #expect(model.recovery.values["mass"] == "78.2")
+        clock.advance(by: .seconds(1))
+        await model.saveRecovery()
         await awaitRereads(model)
         #expect(model.done == .ready)
         #expect(brief.brief?.fuel != nil)

@@ -9991,6 +9991,24 @@
         }
       }
     },
+    "coach.setup.age" : {
+      "comment" : "Coach setup: the selected birth year does not establish adulthood.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Coaching is available from age 18."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching ist ab 18 Jahren verfügbar."
+          }
+        }
+      }
+    },
     "coach.setup.birthYear" : {
       "comment" : "Coach setup, in a list: the account's birth year.",
       "extractionState" : "extracted_with_value",
@@ -10028,7 +10046,7 @@
       }
     },
     "coach.setup.body.title" : {
-      "comment" : "Coach setup, step body (height, weight, birth year): the heading.",
+      "comment" : "Coach setup, step body (height and birth year): the heading.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -10045,38 +10063,92 @@
         }
       }
     },
-    "coach.setup.consent.notYet" : {
-      "comment" : "Coach setup: the consent RYFT holds is to the current privacy policy, which doesn't name weight, so agreeing can't help. Nothing was stored; the value stays on this iPhone for the session.",
+    "coach.setup.conflict.changed" : {
+      "comment" : "Coach setup: %@ names the fields that changed since the profile was read.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Your weight is kept on this device for now. Saving it needs a privacy update that isn't out yet."
+            "value" : "Your training goal profile changed in these fields.\n%@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Gewicht bleibt vorerst auf diesem Gerät. Zum Speichern braucht es ein Datenschutz-Update, das noch nicht erschienen ist."
+            "value" : "Diese Felder in deinem Trainingszielprofil wurden geändert.\n%@"
           }
         }
       }
     },
-    "coach.setup.consent.notice" : {
-      "comment" : "Coach setup: the weight waits for a consent that names it; nothing was stored, the value is kept.",
+    "coach.setup.conflict.created" : {
+      "comment" : "Coach setup: a profile now exists.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Saving your weight needs your consent to a privacy policy that names it."
+            "value" : "A training goal profile was created while setup was open."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Speichern deines Gewichts brauchst du deine Zustimmung zu einer Datenschutzerklärung, die es nennt."
+            "value" : "Während der Einrichtung wurde ein Trainingszielprofil erstellt."
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.deleted" : {
+      "comment" : "Coach setup: the profile was removed while the sheet was open.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training goal profile was removed. Saving will create a new profile."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingszielprofil wurde gelöscht. Beim Speichern wird ein neues Profil erstellt."
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.reload" : {
+      "comment" : "Coach setup: load the current profile and discard the goal and height drafts.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reload profile"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil neu laden"
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.save" : {
+      "comment" : "Coach setup: confirm saving the draft after seeing a concurrent change.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save anyway"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem speichern"
           }
         }
       }

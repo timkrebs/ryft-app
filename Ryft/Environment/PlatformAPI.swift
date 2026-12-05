@@ -68,6 +68,11 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// `PUT /v1/users/goal-profile`: replaces the whole profile (callers read, change, write) and answers it as stored.
     func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile
 
+    // Nutrition-to-Recovery enrollment. Live: `APIClient+Nutrition.swift`.
+    func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile?
+    func saveNutritionRecoveryProfile(_ profile: NutritionRecoveryProfile) async throws -> NutritionRecoveryProfile
+    func deleteNutritionRecoveryProfile() async throws
+
     // Journal (M5). `404` until the platform deploys it: callers hide the feature.
     /// `GET /v1/behaviors`.
     func behaviors() async throws -> [Behavior]
@@ -1063,16 +1068,16 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
     }
 
-    /// Demo's "Set up your coach" (RFT-171): what the setup wrote clears its codes from `setup.missing`, as the steps 3–5
-    /// design note reads G10 (a goal profile clears `goal` and `height`, `PATCH /v1/me` `birth_year` and `weight`). With
-    /// nothing left, the brief is Mara's, a fuel plan; otherwise the same brief, still without one, missing the rest.
+    /// Demo's "Set up your coach" (RFT-171): the goal profile clears `goal` and `height`, an adult birth year on
+    /// `/v1/me` clears `birth_year`, and the Nutrition-to-Recovery profile clears `weight`. With nothing left, the
+    /// brief is Mara's, with a fuel plan.
     private func settingUp(_ brief: CoachBrief, ready: (MockCoach.Scenario) -> CoachBrief) -> CoachBrief {
         guard brief.fuel == nil, brief.setup.state.resolved != .ready, !brief.setup.missing.isEmpty else { return brief }
-        let (profile, patches) = lock.withLock { (storedGoalProfile, mePatches) }
+        let (profile, recovery, year) = lock.withLock { (storedGoalProfile, storedRecoveryProfile, patchedUser?.birthYear) }
         var cleared: Set<CoachSetupNeed> = []
         if profile != nil { cleared.formUnion([.goal, .height]) }
-        if patches.contains(where: { $0.birthYear != nil }) { cleared.insert(.birthYear) }
-        if patches.contains(where: { ($0.weightKg ?? nil) != nil }) { cleared.insert(.weight) }
+        if let year, recoveryClock.establishesAdulthood(birthYear: year, at: now()) { cleared.insert(.birthYear) }
+        if recovery != nil { cleared.insert(.weight) }
         let missing = brief.setup.missing.filter { !cleared.contains($0) }
         guard missing != brief.setup.missing else { return brief }
         guard missing.isEmpty else {
@@ -1168,6 +1173,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         set { lock.withLock { storedGoalProfile = newValue } }
     }
     private var storedGoalProfile: NutritionGoalProfile?
+    /// Turn on when exercising the platform's age prerequisite with a mock account that starts without a birth year.
+    var goalProfileRequiresAdult = false
     /// Every profile `PUT /v1/users/goal-profile` took, in order.
     var goalProfilePuts: [NutritionGoalProfile] { lock.withLock { savedGoalProfiles } }
     private var savedGoalProfiles: [NutritionGoalProfile] = []
@@ -1194,11 +1201,41 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
             try Task.checkCancellation()
         }
         #endif
-        return lock.withLock {
+        let clock = recoveryClock, today = now()
+        return try lock.withLock {
+            if goalProfileRequiresAdult {
+                guard let year = (patchedUser ?? MockData.user).birthYear,
+                      clock.establishesAdulthood(birthYear: year, at: today) else {
+                    throw APIError.http(422, "insufficient age evidence")
+                }
+            }
             storedGoalProfile = profile
             savedGoalProfiles.append(profile)
             return profile
         }
+    }
+
+    // MARK: Nutrition-to-Recovery
+
+    private var storedRecoveryProfile: NutritionRecoveryProfile?
+
+    func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile? {
+        try enter("nutritionRecoveryProfile")
+        return lock.withLock { storedRecoveryProfile }
+    }
+
+    func saveNutritionRecoveryProfile(_ profile: NutritionRecoveryProfile) async throws -> NutritionRecoveryProfile {
+        try enter("saveNutritionRecoveryProfile")
+        try Task.checkCancellation()
+        return lock.withLock {
+            storedRecoveryProfile = profile
+            return profile
+        }
+    }
+
+    func deleteNutritionRecoveryProfile() async throws {
+        try enter("deleteNutritionRecoveryProfile")
+        lock.withLock { storedRecoveryProfile = nil }
     }
 
     #if DEBUG

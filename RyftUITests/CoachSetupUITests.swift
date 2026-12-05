@@ -98,7 +98,7 @@ final class CoachSetupUITests: XCTestCase {
         XCTAssertTrue(waitUntil(wait) { next.isEnabled }, "Next with a goal")
         next.tap()
 
-        // 2 Body: height and weight (the weight prefilled from the account), Save once both are valid.
+        // 2 Body: save the height before opening the recovery enrollment.
         XCTAssertTrue(app.staticTexts["A few numbers"].waitForExistence(timeout: wait))
         let field = app.textFields["coach.setup.height"]
         XCTAssertTrue(field.waitForExistence(timeout: wait), "the height field")
@@ -108,7 +108,15 @@ final class CoachSetupUITests: XCTestCase {
         XCTAssertTrue(waitUntil(wait) { save.isEnabled }, "Save with every field valid")
         save.tap()
 
-        // 3 Done: the brief read again has a plan.
+        let recovery = app.buttons["coach.setup.recovery.save"]
+        XCTAssertTrue(recovery.waitForExistence(timeout: wait), "the recovery profile enrollment")
+        app.reveal(recovery)
+        XCTAssertTrue(app.staticTexts[
+            "Saving opts in to contextual scoring and recovery calibration. Optional values use Platform defaults."
+        ].exists)
+        recovery.tap()
+
+        // Done: the brief read after enrollment has a plan.
         XCTAssertTrue(element("coach.setup.done", in: app).waitForExistence(timeout: wait), "Done")
         XCTAssertTrue(element("coach.setup.plan", in: app).waitForExistence(timeout: wait), "the fuel plan")
         app.buttons["coach.setup.finish"].tap()
@@ -208,7 +216,7 @@ final class CoachSetupUITests: XCTestCase {
         app.terminate()
     }
 
-    /// Setup from Nutrition's row: 1 Goal (chosen), 2 Body (height typed), 3 Done.
+    /// Setup from Nutrition’s row: Goal, Body, Recovery profile, then Done.
     private func shootTheSetup(_ setting: ShotSetting) {
         let app = launchForShots(setting, scenario: "notSetUp", extra: ["-RyftTab", "nutrition"])
         let row = element("coach.row.nutrition", in: app)
@@ -226,13 +234,17 @@ final class CoachSetupUITests: XCTestCase {
         next.tap()
         let field = app.textFields["coach.setup.height"]
         XCTAssertTrue(field.waitForExistence(timeout: wait))
-        // Shot before the keyboard: the height still empty (Save waits for it), the weight prefilled from the account.
+        // Shot before the keyboard: the height is still empty and Save waits for it.
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         shot("setup-2-body", setting)
         field.tap()
         field.typeText("180")
         shot("setup-2-body-typed", setting)
         app.buttons["coach.setup.save"].tap()
+        let recovery = app.buttons["coach.setup.recovery.save"]
+        XCTAssertTrue(recovery.waitForExistence(timeout: wait))
+        app.reveal(recovery)
+        recovery.tap()
         XCTAssertTrue(element("coach.setup.plan", in: app).waitForExistence(timeout: wait))
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         shot("setup-3-done", setting)

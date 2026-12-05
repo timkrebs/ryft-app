@@ -1,5 +1,5 @@
 // "Set up your coach" (RFT-171, steps 3–5 design-spec §7.2–§7.3, artboards `coach/setup-1-goal`, `-2-body`, `-3-done`): one
-// sheet, up to three steps from the brief's `setup.missing`, a step rule on top, a heading, a lead, the controls and a
+// sheet with steps from the brief's `setup.missing`, a step rule on top, a heading, a lead, the controls and a
 // pinned bar. Step changes cross-fade in 250 ms (a cut under Reduce Motion) and VoiceOver moves to the new heading. Close
 // discards what was typed and keeps what was saved. Nothing in the flow mentions Plus.
 import SwiftUI
@@ -16,6 +16,19 @@ struct CoachSetupFlow: View {
     static let goals: [NutritionTrainingGoal] = [.hypertrophy, .marathon, .cyclingRace, .recomposition]
 
     var body: some View {
+        ScrollViewReader { scroll in
+            frame.onChange(of: model.profileConflict) { _, conflict in
+                if conflict != nil { scroll.scrollTo("coach.setup.conflict", anchor: .top) }
+            }
+        }
+        .presentationDetents([.large])
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("coach.setup.sheet")
+        .task { await model.load() }
+        .onChange(of: model.index) { _, _ in headingFocused = true }
+    }
+
+    private var frame: some View {
         SheetFrame(Text(verbatim: words.title), closeLabel: Text(verbatim: words.close)) {
             EmptyView()
         } pinned: {
@@ -24,6 +37,11 @@ struct CoachSetupFlow: View {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
                 StepRule(step: model.stepNumber, count: model.stepCount)
                     .accessibilityIdentifier("coach.setup.step")
+                if let conflict = model.profileConflict {
+                    InlineMessage(message: words.conflict(from: conflict.previous, to: conflict.latest),
+                                  systemImage: "arrow.triangle.2.circlepath", identifier: "coach.setup.conflict")
+                        .id("coach.setup.conflict")
+                }
                 stepBody
                     .id(model.index)
                     .transition(.opacity)
@@ -35,11 +53,6 @@ struct CoachSetupFlow: View {
         .closeIdentifier("coach.setup.close")
         .pinnedBar { bar }
         .interactiveDismissDisabled(model.saving)
-        .presentationDetents([.large])
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("coach.setup.sheet")
-        .task { await model.load() }
-        .onChange(of: model.index) { _, _ in headingFocused = true }
     }
 
     // MARK: steps
@@ -48,6 +61,7 @@ struct CoachSetupFlow: View {
         switch model.step {
         case .goal: goalStep
         case .body(let fields): bodyStep(fields)
+        case .recovery: recoveryStep
         case .done: doneStep
         }
     }
@@ -93,11 +107,6 @@ struct CoachSetupFlow: View {
                         NutritionInputRow(title: Text(verbatim: words.height), value: $model.height, numeric: true)
                             .accessibilityIdentifier("coach.setup.height")
                     }
-                case .weight:
-                    GroupedCard(footer: weightFooter) {
-                        NutritionInputRow(title: Text(verbatim: words.weight), value: $model.weight, numeric: true)
-                            .accessibilityIdentifier("coach.setup.weight")
-                    }
                 case .birthYear:
                     GroupedCard {
                         GroupedRow.menu(Text(verbatim: words.birthYear),
@@ -111,15 +120,35 @@ struct CoachSetupFlow: View {
                                 Text(verbatim: words.birthYear)
                             }
                         }
+                        .disabled(model.saved.contains(.birthYear))
                     }
                 }
             }
         }
     }
 
-    private var weightFooter: Text? {
-        if model.weightInvalid { return Text(verbatim: BodyWeight.rangeMessage) }
-        return model.weightFromHealth ? Text(verbatim: words.fromHealth) : nil
+    private var recoveryStep: some View {
+        let enrollment = model.recovery
+        return VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
+            heading(words.recoveryTitle, lead: nil)
+            if !enrollment.hasAccess {
+                InlineMessage(message: words.nutritionUnavailable, systemImage: "fork.knife")
+            } else if enrollment.loaded {
+                NutritionRecoveryFields(enrollment: enrollment)
+                PillButton(Text("Save recovery profile"), systemImage: PillButton.Icon.confirm, busy: enrollment.busy) {
+                    await model.saveRecovery()
+                }
+                .disabled(!enrollment.canSave)
+                .accessibilityIdentifier("coach.setup.recovery.save")
+            } else {
+                PillButton(Text("Load profile"), style: .secondary, busy: enrollment.busy) { await model.loadRecovery() }
+                    .disabled(!enrollment.online)
+            }
+            if let message = enrollment.failure {
+                InlineMessage(message: message, systemImage: "exclamationmark.circle", details: enrollment.details)
+            }
+        }
+        .task(id: enrollment.online && enrollment.hasAccess) { await model.loadRecovery() }
     }
 
     @ViewBuilder private var doneStep: some View {
@@ -146,6 +175,20 @@ struct CoachSetupFlow: View {
     // MARK: the pinned bar and the notice
 
     @ViewBuilder private var bar: some View {
+        if model.profileConflict != nil {
+            PillButton(Text(verbatim: words.saveAnyway), busy: model.saving) { await model.confirmGoalProfileWrite() }
+                .disabled(!model.canResolveConflict)
+                .accessibilityIdentifier("coach.setup.conflict.confirm")
+            Button { Task { await model.reloadGoalProfile() } } label: { Text(verbatim: words.reload) }
+                .ryftLink()
+                .disabled(!model.canResolveConflict)
+                .accessibilityIdentifier("coach.setup.conflict.reload")
+        } else {
+            stepBar
+        }
+    }
+
+    @ViewBuilder private var stepBar: some View {
         switch model.step {
         case .goal:
             PillButton(Text(verbatim: words.next), busy: model.saving) { await model.next() }
@@ -165,6 +208,8 @@ struct CoachSetupFlow: View {
                     .disabled(model.saving)
                     .accessibilityIdentifier("coach.setup.back")
             }
+        case .recovery:
+            EmptyView()
         case .done:
             PillButton(Text(verbatim: words.done), systemImage: PillButton.Icon.confirm) { dismiss() }
                 .accessibilityIdentifier("coach.setup.finish")
@@ -176,17 +221,11 @@ struct CoachSetupFlow: View {
             InlineMessage(message: words.offline, systemImage: "wifi.exclamationmark", identifier: "coach.setup.offline")
         } else if let notice = model.notice {
             switch notice {
-            case .consent(let canHelp):
-                if canHelp {
-                    InlineMessage(message: words.consentNotice, systemImage: "hand.raised", identifier: "coach.setup.consent",
-                                  action: (title: words.reviewConsent, perform: { model.reviewConsent() }),
-                                  actionIdentifier: "coach.setup.consent.review")
-                } else {
-                    InlineMessage(message: words.consentNotYet, systemImage: "hand.raised", identifier: "coach.setup.consent")
-                }
+            case .coachingAge:
+                InlineMessage(message: words.coachingAge, systemImage: "info.circle", identifier: "coach.setup.age")
             case .failed(let details):
                 InlineMessage(message: words.error, systemImage: "exclamationmark.circle", details: details,
-                              retry: { await model.retry() }, identifier: "coach.setup.error")
+                              retry: model.profileConflict == nil ? { await model.retry() } : nil, identifier: "coach.setup.error")
             }
         }
     }
@@ -211,7 +250,7 @@ struct CoachSetupWords {
     }
     var bodyTitle: String {
         String(localized: "coach.setup.body.title", defaultValue: "A few numbers", bundle: bundle, locale: locale,
-               comment: "Coach setup, step body (height, weight, birth year): the heading.")
+               comment: "Coach setup, step body (height and birth year): the heading.")
     }
     var bodyLead: String {
         String(localized: "coach.setup.body.lead", defaultValue: "These let RYFT size your fuel plan.", bundle: bundle, locale: locale,
@@ -246,20 +285,65 @@ struct CoachSetupWords {
         String(localized: "coach.setup.offline", defaultValue: "You're offline. Setup needs a connection.", bundle: bundle,
                locale: locale, comment: "Coach setup: the iPhone is offline; nothing is sent.")
     }
-    var consentNotice: String {
-        String(localized: "coach.setup.consent.notice",
-               defaultValue: "Saving your weight needs your consent to a privacy policy that names it.", bundle: bundle,
-               locale: locale, comment: "Coach setup: the weight waits for a consent that names it; nothing was stored, the value is kept.")
+    var coachingAge: String {
+        String(localized: "coach.setup.age", defaultValue: "Coaching is available from age 18.", bundle: bundle, locale: locale,
+               comment: "Coach setup: the selected birth year does not establish adulthood.")
     }
-    var consentNotYet: String {
-        String(localized: "coach.setup.consent.notYet",
-               defaultValue: "Your weight is kept on this device for now. Saving it needs a privacy update that isn't out yet.",
-               bundle: bundle, locale: locale,
-               comment: "Coach setup: the consent RYFT holds is to the current privacy policy, which doesn't name weight, so agreeing can't help. Nothing was stored; the value stays on this iPhone for the session.")
+    var reload: String {
+        String(localized: "coach.setup.conflict.reload", defaultValue: "Reload profile", bundle: bundle, locale: locale)
     }
-    var reviewConsent: String {
-        String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale,
-               comment: "Coach: the text button that opens the consent screen.")
+    var saveAnyway: String {
+        String(localized: "coach.setup.conflict.save", defaultValue: "Save anyway", bundle: bundle, locale: locale)
+    }
+
+    /// Name the fields that differ from the opening profile. Creation and deletion have their own messages.
+    func conflict(from original: NutritionGoalProfile?, to latest: NutritionGoalProfile?) -> String {
+        guard let latest else {
+            return String(localized: "coach.setup.conflict.deleted",
+                          defaultValue: "Your training goal profile was removed. Saving will create a new profile.",
+                          bundle: bundle, locale: locale)
+        }
+        guard let original else {
+            return String(localized: "coach.setup.conflict.created",
+                          defaultValue: "A training goal profile was created while setup was open.",
+                          bundle: bundle, locale: locale)
+        }
+
+        var fields: [String] = []
+        if original.goal != latest.goal { fields.append(String(localized: "Goal", bundle: bundle, locale: locale)) }
+        if original.heightCm != latest.heightCm { fields.append(height) }
+        if original.raceDate != latest.raceDate { fields.append(String(localized: "Race day", bundle: bundle, locale: locale)) }
+        if original.bodyFatPct != latest.bodyFatPct {
+            fields.append(String(localized: "Body fat (%)", bundle: bundle, locale: locale))
+        }
+        if original.ftpW != latest.ftpW { fields.append(String(localized: "Cycling FTP (W)", bundle: bundle, locale: locale)) }
+        if original.hrMax != latest.hrMax {
+            fields.append(String(localized: "Maximum heart rate (bpm)", bundle: bundle, locale: locale))
+        }
+        if original.hrRest != latest.hrRest {
+            fields.append(String(localized: "Resting heart rate (bpm)", bundle: bundle, locale: locale))
+        }
+        if original.gutTrained != latest.gutTrained {
+            fields.append(String(localized: "Gut-trained for endurance fueling", bundle: bundle, locale: locale))
+        }
+        if original.recreational != latest.recreational {
+            fields.append(String(localized: "Recreational athlete", bundle: bundle, locale: locale))
+        }
+        if original.sweatNaMgPerL != latest.sweatNaMgPerL {
+            fields.append(String(localized: "Sweat sodium (mg/L)", bundle: bundle, locale: locale))
+        }
+        if original.goalAdjustment != latest.goalAdjustment {
+            fields.append(latest.goal == .hypertrophy
+                          ? String(localized: "Preferred surplus (%)", bundle: bundle, locale: locale)
+                          : String(localized: "Preferred deficit (%)", bundle: bundle, locale: locale))
+        }
+        if original.trainLow != latest.trainLow {
+            fields.append(String(localized: "Allow low-carbohydrate Zone 2 sessions", bundle: bundle, locale: locale))
+        }
+        let list = fields.formatted(.list(type: .and).locale(locale))
+        return String(localized: "coach.setup.conflict.changed",
+                      defaultValue: "Your training goal profile changed in these fields.\n\(list)",
+                      bundle: bundle, locale: locale)
     }
 
     // Existing keys (the Nutrition editor's and About you's words).
@@ -270,10 +354,12 @@ struct CoachSetupWords {
     var done: String { String(localized: "Done", bundle: bundle, locale: locale) }
     var notNow: String { String(localized: "Not now", bundle: bundle, locale: locale) }
     var height: String { String(localized: "Height (cm)", bundle: bundle, locale: locale) }
-    var weight: String { String(localized: "Weight (kg)", bundle: bundle, locale: locale) }
+    var recoveryTitle: String { String(localized: "Recovery profile", bundle: bundle, locale: locale) }
+    var nutritionUnavailable: String {
+        String(localized: "Nutrition isn't available for this account yet.", bundle: bundle, locale: locale)
+    }
     var birthYear: String { String(localized: "Birth year", bundle: bundle, locale: locale) }
     var notSet: String { String(localized: "Not set", bundle: bundle, locale: locale) }
-    var fromHealth: String { String(localized: "From Apple Health", bundle: bundle, locale: locale) }
     var heightRange: String { String(localized: "Enter valid numbers in the selected units.", bundle: bundle, locale: locale) }
 
     func goal(_ goal: NutritionTrainingGoal) -> String {
@@ -346,61 +432,54 @@ private struct CoachSetupPreview: View {
     CoachSetupPreview { $0.previewing(goal: .marathon) }.environment(\.dynamicTypeSize, .accessibility3)
 }
 #Preview("Setup · 1 goal · German") { CoachSetupPreview(locale: Locale(identifier: "de_DE")) }
-#Preview("Setup · 2 body, all three") {
+#Preview("Setup · 2 body, height and birth year") {
     CoachSetupPreview(missing: [.goal, .height, .weight, .birthYear]) {
-        $0.previewing(step: 1, goal: .hypertrophy, height: "182", weight: "78.2", birthYear: 1990)
+        $0.previewing(step: 1, goal: .hypertrophy, height: "182", birthYear: 1990)
     }
 }
 #Preview("Setup · 2 body, one field") { CoachSetupPreview(missing: [.birthYear]) { $0.previewing(step: 0) } }
 #Preview("Setup · 2 body, invalid value") {
-    CoachSetupPreview { $0.previewing(step: 1, goal: .marathon, height: "302", weight: "7") }
+    CoachSetupPreview { $0.previewing(step: 1, goal: .marathon, height: "302") }
 }
 #Preview("Setup · 2 body · AX3 · German") {
     CoachSetupPreview(missing: [.goal, .height, .weight, .birthYear], locale: Locale(identifier: "de_DE")) {
-        $0.previewing(step: 1, goal: .marathon, height: "176", weight: "70,5", birthYear: 1988)
+        $0.previewing(step: 1, goal: .marathon, height: "176", birthYear: 1988)
     }
     .environment(\.dynamicTypeSize, .accessibility3)
 }
-#Preview("Setup · 2 body, consent notice · German") {
-    CoachSetupPreview(locale: Locale(identifier: "de_DE")) {
-        $0.previewing(step: 1, notice: .consent(canHelp: true), goal: .marathon, height: "176", weight: "70,5",
-                      saved: [.goalProfile])
-    }
+#Preview("Setup · Recovery profile · German") {
+    CoachSetupPreview(missing: [.weight], locale: Locale(identifier: "de_DE"))
 }
-#Preview("Setup · 2 body, consent can't help") {
-    CoachSetupPreview {
-        $0.previewing(step: 1, notice: .consent(canHelp: false), goal: .marathon, height: "176", weight: "70.5",
-                      saved: [.goalProfile])
-    }
+#Preview("Setup · Birth year below coaching age") {
+    CoachSetupPreview(missing: [.birthYear]) { $0.previewing(notice: .coachingAge) }
 }
 #Preview("Setup · 2 body, failed with Details") {
     CoachSetupPreview {
-        $0.previewing(step: 1, notice: .failed(details: "HTTP 503 · Request ID 01JF8Z3K"), goal: .marathon, height: "176",
-                      weight: "70.5")
+        $0.previewing(step: 1, notice: .failed(details: "HTTP 503 · Request ID 01JF8Z3K"), goal: .marathon, height: "176")
     }
 }
 #Preview("Setup · offline") { CoachSetupPreview(online: false) }
-#Preview("Setup · 3 done, ready") {
-    CoachSetupPreview(scenario: .mara) { $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantPast) }
+#Preview("Setup · Done, ready") {
+    CoachSetupPreview(scenario: .mara) { $0.previewing(step: 3, saved: [.goalProfile, .weight], rereadAt: .distantPast) }
 }
-#Preview("Setup · 3 done, ready · AX3") {
-    CoachSetupPreview(scenario: .mara) { $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantPast) }
+#Preview("Setup · Done, ready · AX3") {
+    CoachSetupPreview(scenario: .mara) { $0.previewing(step: 3, saved: [.goalProfile, .weight], rereadAt: .distantPast) }
         .environment(\.dynamicTypeSize, .accessibility3)
 }
-#Preview("Setup · 3 done, pending") {
-    CoachSetupPreview { $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantFuture) }
+#Preview("Setup · Done, pending") {
+    CoachSetupPreview { $0.previewing(step: 3, saved: [.goalProfile, .weight], rereadAt: .distantFuture) }
 }
-#Preview("Setup · 3 done, brief not read again") {
+#Preview("Setup · Done, brief not read again") {
     CoachSetupPreview {
-        $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantFuture, rereadUnanswered: true)
+        $0.previewing(step: 3, saved: [.goalProfile, .weight], rereadAt: .distantFuture, rereadUnanswered: true)
     }
 }
-#Preview("Setup · 3 done, partial success") {
-    CoachSetupPreview { $0.previewing(step: 2, saved: [.goalProfile], rereadAt: .distantPast) }
+#Preview("Setup · Done, partial success") {
+    CoachSetupPreview { $0.previewing(step: 3, saved: [.goalProfile], rereadAt: .distantPast) }
 }
-#Preview("Setup · 3 done, partial success · German") {
+#Preview("Setup · Done, partial success · German") {
     CoachSetupPreview(locale: Locale(identifier: "de_DE")) {
-        $0.previewing(step: 2, saved: [.goalProfile], rereadAt: .distantPast)
+        $0.previewing(step: 3, saved: [.goalProfile], rereadAt: .distantPast)
     }
 }
 #endif

@@ -529,15 +529,61 @@ struct NotificationSettingsViewModelTests {
         #expect(model.failure != nil)
     }
 
+    @Test func review196_4OpeningRefreshAddsPlanChangesSwitch() async {
+        setGuardrailRollout(true)
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+        let reads = api.count("me")
+        await model.load()
+        #expect(api.count("me") == reads + 1)
+        #expect(model.showsSwitches && model.prefs.shownCategories.contains(.coachGuardrail))
+        #expect(model.isOn(.coachGuardrail))
+        await model.set(.coachGuardrail, on: false)
+        #expect(!model.isOn(.coachGuardrail))
+        #expect(api.prefs.categories[NotificationCategory.coachGuardrail.rawValue] == false)
+    }
+
+    @Test func review196_4OpenScreenAdoptsRolloutDuringPendingEdit() async throws {
+        setGuardrailRollout(false)
+        await model.load()
+        #expect(!model.prefs.shownCategories.contains(.coachGuardrail))
+
+        let hold = RequestHold()
+        api.beforePatchNotifications = { await hold.wait() }
+        let edit = Task { await model.set(.pr, on: false) }
+        #expect(await eventually { hold.waiting == 1 })
+        #expect(model.saving && !model.isOn(.pr))
+
+        setGuardrailRollout(true)
+        do {
+            try await state.repository.refreshUser(mode: .latest)
+        } catch {
+            hold.release()
+            await edit.value
+            throw error
+        }
+        #expect(state.user?.notifications.isOn(.pr) == true, "the server has not applied the edit yet")
+        #expect(await eventually { model.prefs.shownCategories.contains(.coachGuardrail) })
+        #expect(model.showsSwitches && model.isOn(.coachGuardrail))
+        #expect(model.saving && !model.isOn(.pr), "the edit stays visible over the refreshed preferences")
+
+        hold.release()
+        await edit.value
+        #expect(!model.isOn(.pr) && model.prefs.shownCategories.contains(.coachGuardrail))
+    }
+
+    private func setGuardrailRollout(_ enabled: Bool) {
+        let config = api.remoteConfig
+        var flags = config.flags
+        flags[FeatureFlag.todayRecommendation.rawValue] = enabled
+        api.remoteConfig = RemoteConfig(flags: flags, evaluatedAt: config.evaluatedAt, ttlSec: config.ttlSec,
+                                        privacyPolicyVersion: config.privacyPolicyVersion, privacyPolicyUrl: config.privacyPolicyUrl)
+    }
+
     /// The cached `GET /v1/me` still lists `COACH_GUARDRAIL`, but `today.recommendation` went off since for the account,
     /// so the `PATCH` naming it is refused with `422`: the user is read again and the row drops out, with nothing left
     /// saying it couldn't save (RFT-171 review C3).
     @Test func aCategoryRefusedAfterTheServerStoppedListingItDropsOut() async {
-        var flags = api.remoteConfig.flags
-        flags[FeatureFlag.todayRecommendation.rawValue] = false
-        api.remoteConfig = RemoteConfig(flags: flags, evaluatedAt: .now, ttlSec: 21_600,
-                                        privacyPolicyVersion: api.remoteConfig.privacyPolicyVersion,
-                                        privacyPolicyUrl: api.remoteConfig.privacyPolicyUrl)
+        setGuardrailRollout(false)
         var user = MockData.user
         var categories = NotificationPrefs.allOn.categories
         categories[NotificationCategory.coachGuardrail.rawValue] = true
