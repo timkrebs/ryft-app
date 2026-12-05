@@ -1,6 +1,6 @@
-// "Set up your coach" (RFT-171): one opening of the setup sheet. The brief's `setup.missing` determines its steps.
-// An adult birth year is confirmed through `PATCH /v1/me` before the goal profile is written. Weight is collected
-// through the Nutrition-to-Recovery enrollment. Each confirmed write revalidates the brief.
+// "Set up your coach" (RFT-171): one opening of the setup sheet. The brief supplies its missing steps and the opening
+// goal profile read reconciles the goal and height. An eligible birth year is confirmed before writing the goal profile.
+// Weight is collected through the Nutrition-to-Recovery enrollment. Each confirmed write revalidates the brief.
 import Foundation
 import Observation
 import OSLog
@@ -17,7 +17,7 @@ enum CoachSetupField: Equatable, Hashable, Sendable, CaseIterable {
 }
 
 /// One screen of the sheet.
-enum CoachSetupStep: Equatable, Sendable {
+enum CoachSetupStep: Hashable, Sendable {
     case goal
     /// Only the missing ones, in `CoachSetupField`'s order.
     case body([CoachSetupField])
@@ -96,11 +96,11 @@ final class CoachSetupModel: Identifiable {
     enum Done: Equatable {
         /// The read hasn't answered yet.
         case pending
-        /// A fuel plan.
+        /// A fuel plan for the account's current day.
         case ready
         /// Answered, still no plan: what the next brief misses.
         case partial
-        /// The read came back without a brief (offline, a `429` hold, a gate, a failure): no promise of when the plan shows.
+        /// The read ended without a brief for the account's current day: no promise of when the plan shows.
         case unanswered
     }
 
@@ -198,7 +198,7 @@ final class CoachSetupModel: Identifiable {
     var heightInvalid: Bool { !height.trimmingCharacters(in: .whitespaces).isEmpty && heightValue == nil }
     /// Next on the goal step: a goal chosen, the profile read (the write merges onto it), the account that opened the sheet.
     var canGoNext: Bool {
-        goal != nil && profileRead && canWrite && profileConflict == nil
+        step == .goal && goal != nil && profileRead && canWrite && profileConflict == nil
     }
 
     /// Save on the body step: every shown field valid, the profile read when the goal profile is written.
@@ -226,11 +226,22 @@ final class CoachSetupModel: Identifiable {
         guard let since = rereadSince, let cached = brief.cached, cached.fetchedAt >= since, let shown = brief.brief else {
             return rereadUnanswered ? .unanswered : .pending
         }
+        guard shown.day == brief.accountToday else { return .unanswered }
         return shown.fuel != nil ? .ready : .partial
     }
 
     /// The brief's mapper for the Done screen (the Fuel row as on Today, the "Add …" line), in this sheet's locale.
-    var presentation: CoachBriefPresentation? { brief.presentation(strainSoFar: nil, locale: locale) }
+    var presentation: CoachBriefPresentation? {
+        guard !brief.isDated else { return nil }
+        return brief.presentation(strainSoFar: nil, locale: locale)
+    }
+
+    /// Use the same profile the next write would merge onto when explaining an intentional goal change.
+    var goalChangeSource: NutritionGoalProfile? {
+        guard goalChosen else { return nil }
+        if let profileConflict { return profileConflict.latest }
+        return profile
+    }
 
     // MARK: opening
 
@@ -268,19 +279,27 @@ final class CoachSetupModel: Identifiable {
             profile = read
             profileRead = true
             profileConflict = nil
-            var required = missing
-            if read == nil {
-                if !required.contains(.goal) { required.append(.goal) }
-                if !required.contains(.height) { required.append(.height) }
-            }
-            steps = CoachSetupStep.steps(from: required)
             if reloading {
                 goalChosen = false
                 height = ""
                 index = 0
             }
+            var required = missing
+            if let read {
+                // Edits made while the opening read was out can still be saved as explicit changes.
+                if !goalChosen || goal == read.goal { required.removeAll { $0 == .goal } }
+                if Self.heightRange.contains(read.heightCm), height.isEmpty || height == formattedHeight(read.heightCm) {
+                    required.removeAll { $0 == .height }
+                }
+            } else {
+                if !required.contains(.goal) { required.append(.goal) }
+                if !required.contains(.height) { required.append(.height) }
+            }
+            let remaining = CoachSetupStep.steps(from: required)
+            steps = remaining.isEmpty ? [.done] : remaining
             if !goalChosen { goal = read?.goal ?? NutritionTrainingGoal(state.user?.goal) }
             if height.isEmpty, let read { height = formattedHeight(read.heightCm) }
+            if step == .done { refreshBrief() }
         } catch {
             guard isCurrent, !error.isCancellation else { return }
             fail(details: error.diagnosticDetails)
@@ -300,8 +319,9 @@ final class CoachSetupModel: Identifiable {
         await recovery.load(prefillMass: mass)
     }
 
-    func saveRecovery() async {
-        guard step == .recovery, canWrite, await recovery.save(), isCurrent, !Task.isCancelled else { return }
+    func saveRecovery(confirmingConflict: Bool = false) async {
+        guard step == .recovery, canWrite, await recovery.save(confirmingConflict: confirmingConflict),
+              isCurrent, !Task.isCancelled else { return }
         written(.weight)
         index += 1
     }
@@ -309,7 +329,7 @@ final class CoachSetupModel: Identifiable {
     // MARK: actions
 
     func select(_ goal: NutritionTrainingGoal) {
-        guard !saving else { return }
+        guard step == .goal, !saving else { return }
         self.goal = goal
         goalChosen = true
     }
@@ -409,7 +429,7 @@ final class CoachSetupModel: Identifiable {
                                                                 ftpW: nil, hrMax: nil, hrRest: nil, gutTrained: false,
                                                                 recreational: true, sweatNaMgPerL: nil, goalAdjustment: nil,
                                                                 trainLow: false)
-                    if changedGoal { next.goal = goal }
+                    if changedGoal { next = next.applyingGoal(goal) }
                     if changedHeight { next.heightCm = cm }
                     return GoalWrite.saved(try await api.saveNutritionGoalProfile(next))
                 }
@@ -444,6 +464,11 @@ final class CoachSetupModel: Identifiable {
     /// A part saved: kept, and the brief read again (`userInitiated`: past a `Retry-After` hold), asked no earlier than now.
     private func written(_ part: Part) {
         saved.insert(part)
+        refreshBrief()
+    }
+
+    /// Read the brief after a write or when the opening goal profile already satisfies the remaining setup.
+    private func refreshBrief() {
         let at = state.env.clock.now()
         rereadSince = at
         rereadUnanswered = false

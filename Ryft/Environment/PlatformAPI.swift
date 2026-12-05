@@ -1218,6 +1218,14 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     // MARK: Nutrition-to-Recovery
 
     private var storedRecoveryProfile: NutritionRecoveryProfile?
+    #if DEBUG
+    /// The next recovery profile PUT stores its replacement before losing the response.
+    var losesNextRecoveryProfileAnswer: Error? {
+        get { lock.withLock { lostRecoveryProfileAnswer } }
+        set { lock.withLock { lostRecoveryProfileAnswer = newValue } }
+    }
+    private var lostRecoveryProfileAnswer: Error?
+    #endif
 
     func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile? {
         try enter("nutritionRecoveryProfile")
@@ -1227,10 +1235,19 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func saveNutritionRecoveryProfile(_ profile: NutritionRecoveryProfile) async throws -> NutritionRecoveryProfile {
         try enter("saveNutritionRecoveryProfile")
         try Task.checkCancellation()
-        return lock.withLock {
+        #if DEBUG
+        let lost = lock.withLock {
             storedRecoveryProfile = profile
-            return profile
+            defer { lostRecoveryProfileAnswer = nil }
+            return lostRecoveryProfileAnswer
         }
+        if let lost { throw lost }
+        #else
+        lock.withLock {
+            storedRecoveryProfile = profile
+        }
+        #endif
+        return profile
     }
 
     func deleteNutritionRecoveryProfile() async throws {

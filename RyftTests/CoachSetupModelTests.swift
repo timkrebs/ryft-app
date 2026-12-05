@@ -19,7 +19,7 @@ struct CoachSetupModelTests {
         env = .test(api: api, clock: clock, flags: [.todayRecommendation: true, .nutritionEnabled: true])
         state = AppState(env: env)
         onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
-        brief = CoachBriefModel(env: env)
+        brief = CoachBriefModel(state: state)
     }
 
     // MARK: rig
@@ -50,10 +50,10 @@ struct CoachSetupModelTests {
                                locale: Locale(identifier: "en_GB"))
     }
 
-    /// The stored profile a setup merges onto: everything but goal and height set.
+    /// The stored profile a setup merges onto, including race settings and optional body inputs.
     private static let stored = NutritionGoalProfile(goal: .marathon, raceDate: "2027-04-11", heightCm: 181, bodyFatPct: 14,
                                                      ftpW: 260, hrMax: 188, hrRest: 48, gutTrained: true, recreational: false,
-                                                     sweatNaMgPerL: 900, goalAdjustment: -5, trainLow: true)
+                                                     sweatNaMgPerL: 900, goalAdjustment: nil, trainLow: true)
 
     private func awaitRereads(_ model: CoachSetupModel) async {
         for task in model.rereads { await task.value }
@@ -163,26 +163,86 @@ struct CoachSetupModelTests {
         #expect(model.step == .body([.height, .birthYear]))
     }
 
-    @Test func goalProfileReadModifyWrite() async throws {
-        serve(missing: ["goal"])
-        api.goalProfile = Self.stored
+    @Test func coachingAge_196_1_rejects18AndAccepts19In2026() async throws {
+        clock.set(try #require(ISO8601DateFormatter().date(from: "2026-07-01T12:00:00Z")))
+        serve(missing: ["birth_year", "goal"])
+        api.goalProfileRequiresAdult = true
         try await signedIn()
         let model = try model()
         await model.load()
-        // Prefilled from the stored profile; Next writes at once (no body step).
-        #expect(model.goal == .marathon)
-        #expect(model.steps == [.goal, .done])
-        model.select(.hypertrophy)
-        #expect(model.canGoNext)
+        model.select(.marathon)
         await model.next()
-        let put = try #require(api.goalProfilePuts.last)
+        model.height = "181"
+
+        model.birthYear = 2008
+        await model.save()
+        #expect(api.mePatches.isEmpty)
+        #expect(api.goalProfilePuts.isEmpty)
+        #expect(model.notice == .coachingAge)
+
+        model.birthYear = 2007
+        await model.save()
+        #expect(api.mePatches.map(\.birthYear) == [2007])
         #expect(api.goalProfilePuts.count == 1)
-        // The goal changed; every other field is the stored profile's.
-        var expected = Self.stored
-        expected.goal = .hypertrophy
-        #expect(put == expected)
+        #expect(model.saved == [.birthYear, .goalProfile])
+        #expect(model.step == .done && model.notice == nil)
+        await awaitRereads(model)
+    }
+
+    @Test func openingProfile_196_2_skipsSatisfiedSteps() async throws {
+        serve(missing: ["goal", "height"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        clock.advance(by: .seconds(1))
+        api.coachBriefOverride = MockCoach.brief(.mara, day: brief.accountToday, stale: false, now: clock.now())
+        await model.load()
+
+        #expect(model.goal == .marathon)
+        #expect(model.steps == [.done])
+        #expect(api.goalProfilePuts.isEmpty)
+        await awaitRereads(model)
+        #expect(model.done == .ready)
+    }
+
+    @Test(arguments: [NutritionTrainingGoal.hypertrophy, .cyclingRace, .recomposition])
+    func goalChange_196_2_clearsOnlyDisallowedFields(_ goal: NutritionTrainingGoal) async throws {
+        serve(missing: ["goal"])
+        var stored = Self.stored
+        if goal == .cyclingRace {
+            stored.goal = .recomposition
+            stored.raceDate = nil
+            stored.goalAdjustment = 0.18
+        } else if goal == .recomposition {
+            stored.goal = .hypertrophy
+            stored.raceDate = nil
+            stored.goalAdjustment = 0.10
+        }
+        api.goalProfile = stored
+        try await signedIn()
+        let model = try model()
+        model.select(goal)
+        await model.load()
+        #expect(model.canGoNext)
+        let source = try #require(model.goalChangeSource)
+        let words = CoachSetupWords(bundle: model.bundle, locale: model.locale)
+        let notices = words.goalChange(from: source, to: goal)
+        switch goal {
+        case .hypertrophy: #expect(notices == ["Changing your goal will clear your race date."])
+        case .cyclingRace: #expect(notices == ["Changing your goal will clear your preferred surplus or deficit."])
+        case .recomposition: #expect(notices.isEmpty)
+        case .marathon: Issue.record("No case uses Marathon as the new goal")
+        }
+        await model.next()
+
+        var expected = stored
+        expected.goal = goal
+        expected.raceDate = nil
+        if goal == .cyclingRace { expected.goalAdjustment = nil }
+        #expect(api.goalProfilePuts == [expected])
         #expect(model.step == .done)
         #expect(api.mePatches.isEmpty)
+        await awaitRereads(model)
     }
 
     @Test func withoutAProfileTheGoalGoesWithAHeightAndTheEditorsDefaults() async throws {
@@ -260,14 +320,93 @@ struct CoachSetupModelTests {
         #expect(api.count("saveNutritionRecoveryProfile") == 0)
     }
 
+    @Test func recoveryRetry_196_3_completesWhenTheLostWriteMatches() async throws {
+        serve(missing: ["weight"])
+        try await signedIn()
+        let model = try model()
+        await model.loadRecovery()
+        model.recovery.values["mass"] = "70"
+        model.recovery.nextWorkout = clock.now().addingTimeInterval(3600.5)
+        model.recovery.hasNextWorkout = true
+        api.losesNextRecoveryProfileAnswer = URLError(.networkConnectionLost)
+        await model.saveRecovery()
+        #expect(model.step == .recovery)
+        #expect(api.count("saveNutritionRecoveryProfile") == 1)
+
+        let reads = api.count("nutritionRecoveryProfile")
+        await model.saveRecovery()
+        #expect(api.count("nutritionRecoveryProfile") == reads + 1)
+        #expect(api.count("saveNutritionRecoveryProfile") == 1)
+        #expect(model.saved == [.weight] && model.step == .done)
+        #expect(model.recovery.profile?.bodyMassKg == 70)
+        await awaitRereads(model)
+    }
+
+    enum RecoveryChange: CaseIterable, Sendable {
+        case edited, optedOut, optedOutDuringConfirmation
+    }
+
+    @Test(arguments: RecoveryChange.allCases)
+    func recoveryRetry_196_3_requiresConfirmationForNewerState(_ change: RecoveryChange) async throws {
+        serve(missing: ["weight"])
+        try await signedIn()
+        let model = try model()
+        await model.loadRecovery()
+        model.recovery.values["mass"] = "70"
+        api.losesNextRecoveryProfileAnswer = URLError(.timedOut)
+        await model.saveRecovery()
+        let attempted = try #require(try await api.nutritionRecoveryProfile())
+        #expect(attempted.bodyMassKg == 70)
+
+        let optedOut = change == .optedOut
+        let latest: NutritionRecoveryProfile?
+        if optedOut {
+            try await api.deleteNutritionRecoveryProfile()
+            latest = nil
+        } else {
+            var edited = attempted
+            edited.bodyMassKg = 82
+            edited.expectedBedtime = "22:00"
+            latest = try await api.saveNutritionRecoveryProfile(edited)
+        }
+        let writes = api.count("saveNutritionRecoveryProfile")
+        let connectivity = try #require(env.connectivity as? ConnectivityMonitor)
+        connectivity.update(false)
+        await model.saveRecovery()
+        connectivity.update(true)
+        await model.saveRecovery()
+
+        #expect(model.step == .recovery && model.saved.isEmpty)
+        #expect(model.recovery.hasSaveConflict && model.recovery.profile == latest)
+        #expect(model.recovery.values["mass"] == (optedOut ? nil : "82"))
+        #expect(model.recovery.bedtime == (optedOut ? "" : "22:00"))
+        #expect(model.recovery.saveConflictMessage != nil)
+        #expect(api.count("saveNutritionRecoveryProfile") == writes)
+        await model.saveRecovery()
+        #expect(api.count("saveNutritionRecoveryProfile") == writes)
+
+        if change == .optedOutDuringConfirmation {
+            // Confirmation for the displayed profile cannot undo a later opt-out.
+            try await api.deleteNutritionRecoveryProfile()
+            await model.saveRecovery(confirmingConflict: true)
+            #expect(model.recovery.hasSaveConflict && model.recovery.profile == nil)
+            #expect(api.count("saveNutritionRecoveryProfile") == writes)
+        }
+        await model.saveRecovery(confirmingConflict: true)
+        #expect(api.count("saveNutritionRecoveryProfile") == writes + 1)
+        #expect(try await api.nutritionRecoveryProfile() == attempted)
+        #expect(model.saved == [.weight] && model.step == .done)
+        await awaitRereads(model)
+    }
+
     @Test func partialSuccessKeepsWhatSaved() async throws {
         serve(missing: ["goal", "height", "weight"])
-        api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
         await model.load()
         model.select(.hypertrophy)
         await model.next()
+        model.height = "181"
         await model.save()
         await model.loadRecovery()
         model.recovery.values["mass"] = "70"
@@ -292,8 +431,8 @@ struct CoachSetupModelTests {
         api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
-        await model.load()
         model.select(.hypertrophy)
+        await model.load()
         var newer = Self.stored
         newer.raceDate = "2027-05-09"
         newer.hrMax = 192
@@ -305,11 +444,14 @@ struct CoachSetupModelTests {
         let words = CoachSetupWords(bundle: model.bundle, locale: model.locale)
         let message = words.conflict(from: model.profile, to: conflict.latest)
         #expect(message.contains("Race day") && message.contains("Maximum heart rate (bpm)"))
+        let source = try #require(model.goalChangeSource)
+        #expect(words.goalChange(from: source, to: .hypertrophy) == ["Changing your goal will clear your race date."])
         #expect(api.count("saveNutritionGoalProfile") == 0)
         #expect(!model.canGoNext)
 
         await model.confirmGoalProfileWrite()
         newer.goal = .hypertrophy
+        newer.raceDate = nil
         #expect(api.goalProfilePuts == [newer])
         #expect(model.profileConflict == nil && model.step == .done)
         await awaitRereads(model)
@@ -320,8 +462,8 @@ struct CoachSetupModelTests {
         api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
-        await model.load()
         model.select(.hypertrophy)
+        await model.load()
         api.goalProfile = nil
         await model.next()
 
@@ -340,15 +482,13 @@ struct CoachSetupModelTests {
         api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
-        await model.load()
         model.select(.hypertrophy)
-        await model.next()
-        model.height = "190"
+        await model.load()
         var newer = Self.stored
         newer.goal = .cyclingRace
         newer.heightCm = 177
         api.goalProfile = newer
-        await model.save()
+        await model.next()
         #expect(model.profileConflict?.latest == newer)
         #expect(api.count("saveNutritionGoalProfile") == 0)
         newer.heightCm = 178
@@ -358,6 +498,7 @@ struct CoachSetupModelTests {
         #expect(model.profile == newer && model.profileConflict == nil)
         #expect(model.goal == .cyclingRace && model.heightValue == 178)
         #expect(api.count("saveNutritionGoalProfile") == 0)
+        await awaitRereads(model)
     }
 
     @Test func review196_3ConfirmationRechecksForAnotherChange() async throws {
@@ -365,8 +506,8 @@ struct CoachSetupModelTests {
         api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
-        await model.load()
         model.select(.hypertrophy)
+        await model.load()
         var newer = Self.stored
         newer.hrRest = 52
         api.goalProfile = newer
@@ -389,6 +530,7 @@ struct CoachSetupModelTests {
         api.goalProfile = Self.stored
         try await signedIn()
         let model = try model()
+        model.select(.hypertrophy)
         await model.load()
         #expect(model.canGoNext)
         await env.auth.signOut()
@@ -413,6 +555,34 @@ struct CoachSetupModelTests {
         #expect(model.done == .unanswered)
     }
 
+    @Test func done_196_4_waitsForTheCurrentAccountDay() async throws {
+        // Just after midnight in the account's zone, while UTC is still on the previous day.
+        clock.set(try #require(ISO8601DateFormatter().date(from: "2026-10-19T10:30:00Z")))
+        await onboarding.check()
+        // Set the account's zone after onboarding has synced the phone's zone.
+        state.user = try await api.patchMe(UserPatch(tz: "Pacific/Kiritimati"))
+        let initial = MockCoach.brief(.notSetUp, day: "2026-10-20", stale: false, now: clock.now())
+        api.coachBriefOverride = Self.brief(initial, missing: [.birthYear])
+        await brief.load(userInitiated: true)
+        #expect(brief.accountToday == "2026-10-20")
+        let model = try model()
+        model.birthYear = 1990
+        clock.advance(by: .seconds(1))
+        api.coachBriefOverride = MockCoach.brief(.jonas, day: "2026-10-19", stale: false, now: clock.now())
+        await model.save()
+        await awaitRereads(model)
+
+        #expect(model.step == .done && model.saved == [.birthYear])
+        #expect(brief.brief?.day == "2026-10-19" && brief.brief?.stale == false && brief.brief?.fuel != nil)
+        #expect(brief.cached?.fetchedAt == clock.now())
+        #expect(model.done == .unanswered && model.presentation == nil)
+
+        clock.advance(by: .seconds(1))
+        api.coachBriefOverride = MockCoach.brief(.jonas, day: "2026-10-20", stale: false, now: clock.now())
+        await brief.load(userInitiated: true, scoresUpdatedAt: clock.now())
+        #expect(model.done == .ready && model.presentation != nil)
+    }
+
     // MARK: offline and Demo
 
     /// Opened offline: nothing is read and Next waits under the offline notice; back online the profile is read without
@@ -431,7 +601,8 @@ struct CoachSetupModelTests {
         #expect(await eventually(timeout: .seconds(3)) { model.profileRead })
         #expect(api.count("nutritionGoalProfile") == 1)
         #expect(model.goal == .marathon)
-        #expect(model.canGoNext)
+        #expect(model.step == .done)
+        await awaitRereads(model)
     }
 
     /// Back online, a read that fails says so with Try again, which reads again (review C1).
@@ -454,7 +625,8 @@ struct CoachSetupModelTests {
         api.faults["nutritionGoalProfile"] = nil
         await model.retry()
         #expect(model.profileRead && model.notice == nil)
-        #expect(model.canGoNext)
+        #expect(model.step == .done)
+        await awaitRereads(model)
     }
 
     /// A goal tapped before the profile answered is the user's choice: the read doesn't overwrite it (review C6).

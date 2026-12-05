@@ -3778,7 +3778,7 @@ struct NutritionGlucoseBatch: Codable, Sendable {
     let samples: [NutritionGlucoseReading]
 }
 
-struct NutritionRecoveryProfile: Codable, Sendable {
+struct NutritionRecoveryProfile: Codable, Equatable, Sendable {
     var bodyMassKg: Double
     var sex: String
     var sweatRateLPerH: Double?

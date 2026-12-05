@@ -219,6 +219,9 @@ final class NutritionRecoveryEnrollment {
     private(set) var failure: String?
     private(set) var details: String?
     private(set) var saved = false
+    private(set) var hasSaveConflict = false
+    /// What the last unanswered PUT tried to store, kept apart from the current profile shown at confirmation.
+    private var unansweredDraft: NutritionRecoveryProfile?
 
     init(env: AppEnvironment, timezone: String, locale: Locale = .current) {
         self.env = env
@@ -232,7 +235,24 @@ final class NutritionRecoveryEnrollment {
         owner.isCurrent(in: env) && (owner.demo || (owner.account != nil && env.flags.nutritionAccess == .full))
     }
     var online: Bool { owner.demo || env.connectivity.isOnline }
-    var canSave: Bool { hasAccess && online && loaded && !busy }
+    private var canSubmit: Bool { hasAccess && online && loaded && !busy }
+    var canSave: Bool { canSubmit && !hasSaveConflict }
+    var canConfirmSave: Bool { canSubmit && hasSaveConflict }
+    var canEdit: Bool { !busy && unansweredDraft == nil }
+    var needsSaveCheck: Bool { unansweredDraft != nil && !hasSaveConflict }
+
+    var saveConflictMessage: String? {
+        guard hasSaveConflict else { return nil }
+        let bundle = Bundle.strings(for: locale)
+        if profile == nil {
+            return String(localized: "nutrition.recovery.retry.off",
+                          defaultValue: "Recovery scoring is off. Turning it on will use the settings you last tried to save.",
+                          bundle: bundle, locale: locale)
+        }
+        return String(localized: "nutrition.recovery.retry.changed",
+                      defaultValue: "Your current recovery profile is shown below. Replacing it will use the settings you last tried to save.",
+                      bundle: bundle, locale: locale)
+    }
 
     /// The stored profile takes precedence over a starting body mass offered by coach setup.
     func load(prefillMass: Double? = nil) async {
@@ -242,27 +262,19 @@ final class NutritionRecoveryEnrollment {
         do {
             let response = try await request { try await $0.nutritionRecoveryProfile() }
             profile = response
-            values = NutritionField.prefill(["mass": response?.bodyMassKg ?? prefillMass, "rate": response?.sweatRateLPerH,
-                                             "sodium": response?.sweatNaMgPerL, "caffeine": response?.caffeineHalfLifeH], locale: locale)
-            if let response {
-                sex = response.sex
-                bedtime = response.expectedBedtime
-                if let next = response.nextWorkoutStartAt {
-                    nextWorkout = next
-                    hasNextWorkout = true
-                }
-            }
+            fill(response, prefillMass: prefillMass)
             loaded = true
-            failure = nil
+            clearFailure()
         } catch { record(error) }
     }
 
-    /// The form describes the opt-in before this explicit save.
-    func save() async -> Bool {
-        guard canSave else { return false }
+    /// An unanswered PUT calls for a GET before any replacement or enrollment is sent again.
+    func save(confirmingConflict: Bool = false) async -> Bool {
+        guard confirmingConflict ? canConfirmSave : canSave else { return false }
         busy = true
         saved = false
         defer { busy = false }
+        if let unansweredDraft { return await reconcile(unansweredDraft, confirmingConflict: confirmingConflict) }
         do {
             let data = try NutritionField.parse(Self.fields, values, locale: locale)
             guard let mass = data["mass"] else { throw NutritionInputError.invalidNumber }
@@ -272,16 +284,86 @@ final class NutritionRecoveryEnrollment {
                 details = nil
                 return false
             }
+            // The request encoder sends whole seconds. Match the timestamp the server actually receives.
+            let next = hasNextWorkout ? Date(timeIntervalSince1970: nextWorkout.timeIntervalSince1970.rounded(.down)) : nil
             let draft = NutritionRecoveryProfile(bodyMassKg: mass, sex: sex, sweatRateLPerH: data["rate"],
                                                  sweatNaMgPerL: data["sodium"], caffeineHalfLifeH: data["caffeine"],
-                                                 expectedBedtime: clock, nextWorkoutStartAt: hasNextWorkout ? nextWorkout : nil)
+                                                 expectedBedtime: clock, nextWorkoutStartAt: next)
+            return await put(draft)
+        } catch {
+            record(error)
+            return false
+        }
+    }
+
+    /// Confirmation covers only the state the form displayed. Check it again before the full replacement.
+    private func reconcile(_ draft: NutritionRecoveryProfile, confirmingConflict: Bool) async -> Bool {
+        do {
+            let current = try await SettingsWrite.answer(in: env) {
+                try await self.request { try await $0.nutritionRecoveryProfile() }
+            }
+            guard hasAccess, !Task.isCancelled else { return false }
+            if let current, current == draft { return finishSave(current) }
+            if confirmingConflict && current == profile { return await put(draft) }
+            profile = current
+            fill(current)
+            hasSaveConflict = true
+            clearFailure()
+        } catch { record(error) }
+        return false
+    }
+
+    func discardSaveConflict() {
+        guard hasSaveConflict, !busy else { return }
+        unansweredDraft = nil
+        hasSaveConflict = false
+        clearFailure()
+    }
+
+    private func put(_ draft: NutritionRecoveryProfile) async -> Bool {
+        do {
             let stored = try await SettingsWrite.answer(in: env) {
                 try await self.request { try await $0.saveNutritionRecoveryProfile(draft) }
             }
             guard hasAccess, !Task.isCancelled else { return false }
-            profile = stored
-            failure = nil
-            saved = true
+            return finishSave(stored)
+        } catch {
+            guard hasAccess else { return false }
+            if SettingsWriteFailure(error) == .noAnswer {
+                if hasSaveConflict { fill(draft) }
+                unansweredDraft = draft
+                hasSaveConflict = false
+                if !error.isCancellation {
+                    failure = SettingsWriteFailure.noAnswer.saveMessage
+                    details = error.diagnosticDetails
+                }
+            } else {
+                record(error)
+            }
+            return false
+        }
+    }
+
+    private func finishSave(_ stored: NutritionRecoveryProfile) -> Bool {
+        profile = stored
+        if hasSaveConflict { fill(stored) }
+        unansweredDraft = nil
+        hasSaveConflict = false
+        clearFailure()
+        saved = true
+        return true
+    }
+
+    func delete() async -> Bool {
+        guard canSave, canEdit else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await request { try await $0.deleteNutritionRecoveryProfile() }
+            profile = nil
+            fill(nil)
+            saved = false
+            clearFailure()
             return true
         } catch {
             record(error)
@@ -289,24 +371,18 @@ final class NutritionRecoveryEnrollment {
         }
     }
 
-    func delete() async -> Bool {
-        guard canSave else { return false }
-        busy = true
-        defer { busy = false }
-        do {
-            try await request { try await $0.deleteNutritionRecoveryProfile() }
-            profile = nil
-            values = [:]
-            bedtime = ""
-            hasNextWorkout = false
-            sex = "unspecified"
-            saved = false
-            failure = nil
-            return true
-        } catch {
-            record(error)
-            return false
-        }
+    private func fill(_ profile: NutritionRecoveryProfile?, prefillMass: Double? = nil) {
+        values = NutritionField.prefill(["mass": profile?.bodyMassKg ?? prefillMass, "rate": profile?.sweatRateLPerH,
+                                         "sodium": profile?.sweatNaMgPerL, "caffeine": profile?.caffeineHalfLifeH], locale: locale)
+        sex = profile?.sex ?? "unspecified"
+        bedtime = profile?.expectedBedtime ?? ""
+        hasNextWorkout = profile?.nextWorkoutStartAt != nil
+        nextWorkout = profile?.nextWorkoutStartAt ?? env.clock.now()
+    }
+
+    private func clearFailure() {
+        failure = nil
+        details = nil
     }
 
     private func request<T: Sendable>(_ operation: (PlatformAPI) async throws -> T) async throws -> T {
@@ -332,7 +408,7 @@ final class NutritionRecoveryEnrollment {
 }
 
 /// The same inputs and enrollment notice wherever the recovery profile is offered.
-struct NutritionRecoveryFields: View {
+private struct NutritionRecoveryFields: View {
     @Bindable var enrollment: NutritionRecoveryEnrollment
 
     var body: some View {
@@ -352,7 +428,46 @@ struct NutritionRecoveryFields: View {
                     .nutritionField()
             }
         }
-        .disabled(enrollment.busy)
+        .disabled(!enrollment.canEdit)
+    }
+}
+
+/// Both entry points show the current server state and the same explicit retry actions.
+struct NutritionRecoveryForm: View {
+    let enrollment: NutritionRecoveryEnrollment
+    var saveIcon: String? = nil
+    var saveIdentifier = "nutrition.recovery.save"
+    let save: (Bool) async -> Void
+
+    var body: some View {
+        if let message = enrollment.saveConflictMessage {
+            InlineMessage(message: message, systemImage: "info.circle")
+        }
+        if !enrollment.hasSaveConflict || enrollment.profile != nil {
+            NutritionRecoveryFields(enrollment: enrollment)
+        }
+        if enrollment.hasSaveConflict {
+            PillButton(confirmationTitle, systemImage: saveIcon, busy: enrollment.busy) { await save(true) }
+                .disabled(!enrollment.canConfirmSave)
+            Button("Discard changes") { enrollment.discardSaveConflict() }
+                .ryftLink()
+                .disabled(enrollment.busy)
+        } else {
+            PillButton(enrollment.needsSaveCheck ? Text("Try again") : Text("Save recovery profile"),
+                       systemImage: enrollment.needsSaveCheck ? PillButton.Icon.retry : saveIcon, busy: enrollment.busy) {
+                await save(false)
+            }
+            .disabled(!enrollment.canSave)
+            .accessibilityIdentifier(saveIdentifier)
+        }
+    }
+
+    private var confirmationTitle: Text {
+        if enrollment.profile == nil {
+            Text(LocalizedStringResource("nutrition.recovery.retry.enroll", defaultValue: "Turn on recovery scoring"))
+        } else {
+            Text(LocalizedStringResource("nutrition.recovery.retry.replace", defaultValue: "Replace recovery profile"))
+        }
     }
 }
 
@@ -370,14 +485,12 @@ private struct NutritionRecoveryEditor: View {
         SubpageScaffold(Text("Recovery profile")) {
             VStack(spacing: GroupedListSpec.groupSpacing) {
                 if enrollment.loaded {
-                    NutritionRecoveryFields(enrollment: enrollment)
-                    PillButton(Text("Save recovery profile"), busy: enrollment.busy) {
-                        if await enrollment.save(), enrollment.hasAccess { await model.reload() }
+                    NutritionRecoveryForm(enrollment: enrollment) { confirmingConflict in
+                        if await enrollment.save(confirmingConflict: confirmingConflict), enrollment.hasAccess { await model.reload() }
                     }
-                    .disabled(!enrollment.canSave)
-                    if enrollment.profile != nil {
+                    if enrollment.profile != nil && !enrollment.hasSaveConflict {
                         PillButton(Text("Turn off recovery scoring"), style: .destructive) { deleting = true }
-                            .disabled(!enrollment.canSave)
+                            .disabled(!enrollment.canSave || !enrollment.canEdit)
                     }
                 } else {
                     PillButton(Text("Load profile"), style: .secondary, busy: enrollment.busy) { await enrollment.load() }
@@ -400,6 +513,34 @@ private struct NutritionRecoveryEditor: View {
         } message: {
             Text("This deletes your recovery profile and its derived night records.")
         }
+    }
+}
+
+extension NutritionTrainingGoal {
+    var allowsRaceDate: Bool { self == .marathon || self == .cyclingRace }
+
+    /// The Nutrition editor's allowed adjustment in percent, when the goal takes one.
+    var adjustmentPercentRange: ClosedRange<Double>? {
+        switch self {
+        case .hypertrophy: 5...15
+        case .recomposition: 10...20
+        case .marathon, .cyclingRace: nil
+        }
+    }
+}
+
+extension NutritionGoalProfile {
+    /// An intentional goal change keeps only fields the Nutrition editor would accept for the new goal.
+    func applyingGoal(_ goal: NutritionTrainingGoal) -> Self {
+        guard self.goal != goal else { return self }
+        var profile = self
+        profile.goal = goal
+        if !goal.allowsRaceDate { profile.raceDate = nil }
+        if let adjustment = goalAdjustment {
+            let range = goal.adjustmentPercentRange.map { ($0.lowerBound / 100)...($0.upperBound / 100) }
+            if range?.contains(adjustment) != true { profile.goalAdjustment = nil }
+        }
+        return profile
     }
 }
 
@@ -428,8 +569,7 @@ private struct NutritionGoalEditor: View {
     @State private var saved = false
     @State private var deleting = false
 
-    private var isRace: Bool { goal == .marathon || goal == .cyclingRace }
-    private var adjustmentRange: ClosedRange<Double> { goal == .hypertrophy ? 5...15 : 10...20 }
+    private var isRace: Bool { goal.allowsRaceDate }
 
     var body: some View {
         SubpageScaffold(Text("Training goal")) {
@@ -519,7 +659,7 @@ private struct NutritionGoalEditor: View {
             try model.needsCurrentAccount()
             let numbers = try NutritionField.parse(Self.fields, values)
             guard let height = numbers["height"] else { throw NutritionInputError.invalidNumber }
-            let fraction = isRace ? nil : try NutritionNumbers.parse(adjustment, in: adjustmentRange).map { $0 / 100 }
+            let fraction = try goal.adjustmentPercentRange.flatMap { try NutritionNumbers.parse(adjustment, in: $0) }.map { $0 / 100 }
             let race = isRace && hasRaceDate ? NutritionDay.key(raceDate, timezone: model.timezone) : nil
             let result = try await api.saveNutritionGoalProfile(
                 .init(goal: goal, raceDate: race, heightCm: height, bodyFatPct: numbers["fat"], ftpW: numbers["ftp"],

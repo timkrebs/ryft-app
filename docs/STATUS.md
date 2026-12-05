@@ -43,8 +43,13 @@ needs a device and the APNs key (not tested).
 ProfileSubpages(Shots/Writes)Tests, NotificationsAccountTests, NotificationsReminderPageTests, FeatureFlagsTests and
 the coach brief/rows suites passed; CoachSetupUITests 7/7; `make lint` green.
 
-**Open:** CB8 / G10 (document the fields that clear `setup.missing`, and the coaching age rule: the app assumes 18), CB9 (partial goal-profile writes) and CB12
-(conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+**Final PR #196 review:** coaching starts in the account calendar year the user turns 19. The opening profile read skips
+satisfied goal and height steps, and intentional goal changes clear disallowed fields after showing what will be cleared.
+Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
+Regression coverage is in `CoachSetupModelTests`.
+
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule), CB9 (partial goal-profile
+writes) and CB12 (conditional goal-profile writes) in `docs/API_REQUESTS.md`.
 
 ## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
 

@@ -25,7 +25,7 @@ struct CoachSetupFlow: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("coach.setup.sheet")
         .task { await model.load() }
-        .onChange(of: model.index) { _, _ in headingFocused = true }
+        .onChange(of: model.step) { _, _ in headingFocused = true }
     }
 
     private var frame: some View {
@@ -42,11 +42,16 @@ struct CoachSetupFlow: View {
                                   systemImage: "arrow.triangle.2.circlepath", identifier: "coach.setup.conflict")
                         .id("coach.setup.conflict")
                 }
+                if let profile = model.goalChangeSource, let goal = model.goal {
+                    ForEach(words.goalChange(from: profile, to: goal), id: \.self) { message in
+                        InlineMessage(message: message, systemImage: "info.circle")
+                    }
+                }
                 stepBody
-                    .id(model.index)
+                    .id(model.step)
                     .transition(.opacity)
             }
-            .animation(Theme.Motion.respecting(reduceMotion), value: model.index)
+            .animation(Theme.Motion.respecting(reduceMotion), value: model.step)
             .disabled(model.saving)
         }
         .closeDisabled(model.saving)
@@ -85,7 +90,7 @@ struct CoachSetupFlow: View {
 
     private var goalStep: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
-            heading(words.goalTitle, lead: words.goalLead)
+            heading(model.profile == nil ? words.goalTitle : words.trainingGoal, lead: words.goalLead)
             GroupedCard {
                 ForEach(Self.goals) { goal in
                     GroupedRow.select(Text(verbatim: words.goal(goal)), isSelected: model.goal == goal,
@@ -134,12 +139,10 @@ struct CoachSetupFlow: View {
             if !enrollment.hasAccess {
                 InlineMessage(message: words.nutritionUnavailable, systemImage: "fork.knife")
             } else if enrollment.loaded {
-                NutritionRecoveryFields(enrollment: enrollment)
-                PillButton(Text("Save recovery profile"), systemImage: PillButton.Icon.confirm, busy: enrollment.busy) {
-                    await model.saveRecovery()
+                NutritionRecoveryForm(enrollment: enrollment, saveIcon: PillButton.Icon.confirm,
+                                      saveIdentifier: "coach.setup.recovery.save") { confirmingConflict in
+                    await model.saveRecovery(confirmingConflict: confirmingConflict)
                 }
-                .disabled(!enrollment.canSave)
-                .accessibilityIdentifier("coach.setup.recovery.save")
             } else {
                 PillButton(Text("Load profile"), style: .secondary, busy: enrollment.busy) { await model.loadRecovery() }
                     .disabled(!enrollment.online)
@@ -271,7 +274,7 @@ struct CoachSetupWords {
     var unansweredLead: String {
         String(localized: "coach.setup.done.pending.later", defaultValue: "It appears on Today once it's ready.", bundle: bundle,
                locale: locale,
-               comment: "Coach setup, done: the brief couldn't be read again (offline, busy, gated). What saved stays saved; no promise of when the plan shows.")
+               comment: "Coach setup, done: today's brief is unavailable. No promise of when the plan shows.")
     }
     var partialTitle: String {
         String(localized: "coach.setup.done.partial", defaultValue: "Almost there", bundle: bundle, locale: locale,
@@ -286,14 +289,30 @@ struct CoachSetupWords {
                locale: locale, comment: "Coach setup: the iPhone is offline; nothing is sent.")
     }
     var coachingAge: String {
-        String(localized: "coach.setup.age", defaultValue: "Coaching is available from age 18.", bundle: bundle, locale: locale,
-               comment: "Coach setup: the selected birth year does not establish adulthood.")
+        String(localized: "coach.setup.age", defaultValue: "Coaching is available from the calendar year you turn 19.",
+               bundle: bundle, locale: locale, comment: "Coach setup: the selected birth year does not meet the coaching age rule.")
     }
     var reload: String {
         String(localized: "coach.setup.conflict.reload", defaultValue: "Reload profile", bundle: bundle, locale: locale)
     }
     var saveAnyway: String {
         String(localized: "coach.setup.conflict.save", defaultValue: "Save anyway", bundle: bundle, locale: locale)
+    }
+
+    /// Name only the stored fields the new goal will clear.
+    func goalChange(from profile: NutritionGoalProfile, to goal: NutritionTrainingGoal) -> [String] {
+        let updated = profile.applyingGoal(goal)
+        var messages: [String] = []
+        if profile.raceDate != updated.raceDate {
+            messages.append(String(localized: "coach.setup.goal.clearsRaceDate",
+                                   defaultValue: "Changing your goal will clear your race date.", bundle: bundle, locale: locale))
+        }
+        if profile.goalAdjustment != updated.goalAdjustment {
+            messages.append(String(localized: "coach.setup.goal.clearsAdjustment",
+                                   defaultValue: "Changing your goal will clear your preferred surplus or deficit.",
+                                   bundle: bundle, locale: locale))
+        }
+        return messages
     }
 
     /// Name the fields that differ from the opening profile. Creation and deletion have their own messages.
@@ -353,6 +372,7 @@ struct CoachSetupWords {
     var back: String { String(localized: "Back", bundle: bundle, locale: locale) }
     var done: String { String(localized: "Done", bundle: bundle, locale: locale) }
     var notNow: String { String(localized: "Not now", bundle: bundle, locale: locale) }
+    var trainingGoal: String { String(localized: "Training goal", bundle: bundle, locale: locale) }
     var height: String { String(localized: "Height (cm)", bundle: bundle, locale: locale) }
     var recoveryTitle: String { String(localized: "Recovery profile", bundle: bundle, locale: locale) }
     var nutritionUnavailable: String {

@@ -9992,19 +9992,19 @@
       }
     },
     "coach.setup.age" : {
-      "comment" : "Coach setup: the selected birth year does not establish adulthood.",
+      "comment" : "Coach setup: the selected birth year does not meet the coaching age rule.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Coaching is available from age 18."
+            "value" : "Coaching is available from the calendar year you turn 19."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coaching ist ab 18 Jahren verfügbar."
+            "value" : "Coaching ist ab dem Kalenderjahr verfügbar, in dem du 19 wirst."
           }
         }
       }
@@ -10208,7 +10208,7 @@
       }
     },
     "coach.setup.done.pending.later" : {
-      "comment" : "Coach setup, done: the brief couldn't be read again (offline, busy, gated). What saved stays saved; no promise of when the plan shows.",
+      "comment" : "Coach setup, done: today's brief is unavailable. No promise of when the plan shows.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
@@ -10275,6 +10275,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dein Ziel"
+          }
+        }
+      }
+    },
+    "coach.setup.goal.clearsAdjustment" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changing your goal will clear your preferred surplus or deficit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Ziel änderst, wird dein eingestellter Kalorienüberschuss oder dein eingestelltes Kaloriendefizit gelöscht."
+          }
+        }
+      }
+    },
+    "coach.setup.goal.clearsRaceDate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changing your goal will clear your race date."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Ziel änderst, wird dein Wettkampfdatum gelöscht."
           }
         }
       }
@@ -17596,6 +17630,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nutrition-to-Recovery bewertet Mahlzeiten, Essenszeiten und die Energiezufuhr rund ums Training. Das Coaching nutzt deine Einträge, um Ernährungsziele anzupassen und nächtliche Messwerte einzuordnen."
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.changed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your current recovery profile is shown below. Replacing it will use the settings you last tried to save."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unten siehst du dein aktuelles Erholungsprofil. Wenn du es ersetzt, werden die Einstellungen übernommen, die du zuletzt speichern wolltest."
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.enroll" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on recovery scoring"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsbewertung einschalten"
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.off" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery scoring is off. Turning it on will use the settings you last tried to save."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Erholungsbewertung ist ausgeschaltet. Beim Einschalten werden die Einstellungen übernommen, die du zuletzt speichern wolltest."
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.replace" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replace recovery profile"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsprofil ersetzen"
           }
         }
       }

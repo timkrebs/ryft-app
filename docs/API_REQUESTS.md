@@ -53,9 +53,8 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
    served values already excluding them), so the app and the web agree. Screens: Insights (`coach/trend-with-status`).
 10. **CB8 / G10: which stored field clears each `setup.missing` code (P2).** PR #196 confirmed that `birth_year` comes
     from `PATCH /v1/me`. The `weight` requirement uses `body_mass_kg` on `PUT /v1/nutrition/n2r/profile`. Account `weight_kg`
-    is independent. The goal profile supplies goal and height. Open: the rule a birth year must meet to establish
-    adulthood; the app assumes account-calendar year − birth year ≥ 18 (`AccountClock.establishesAdulthood`) and
-    checks it before the goal-profile `PUT` (a stricter server rule still answers `422`, shown as a failed save).
+    is independent. The goal profile supplies goal and height. The goal-profile `PUT` requires account-calendar year −
+    birth year ≥ 19. The app checks this before saving the birth year (`AccountClock.establishesAdulthood`).
     Desired: one line per code in API.md, and the age rule. Screens:
     `coach/setup-2-body`, Recovery profile in coach setup, `coach/setup-3-done`.
 11. **CB9: a partial goal-profile write (P3).** The setup changes only goal and height, so it reads the profile and sends
