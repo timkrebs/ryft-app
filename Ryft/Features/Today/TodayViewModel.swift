@@ -390,10 +390,10 @@ struct TodayContent {
         } else {
             blocker = nil
         }
-        // The tiles' day and their Recovery: the guide says no more than the tile (withheld, estimated, earlier day).
-        let shown = ScoreGuideContent.Shown(recovery: recovery,
-                                            recoveryDetail: recoveryConfidence == nil ? nil : RecoveryRing.estimatedCaption,
-                                            day: tilesDimmed ? tileCaption : nil)
+        // The tiles' day, Recovery and night: the guide says what the tiles say (withheld, estimated, the opened night's
+        // minutes, an earlier day).
+        let shown = ScoreGuideContent.Shown(recovery: recovery, recoveryConfidence: recoveryConfidence,
+                                            sleepMinutes: sleepMinutes, day: tilesDimmed ? tileCaption : nil)
         return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
     }
 

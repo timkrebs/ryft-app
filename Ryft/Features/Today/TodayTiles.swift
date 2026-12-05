@@ -196,12 +196,15 @@ struct TodayTilesContent: Equatable {
     }
 
     /// "12.4, Moderate strain, on a scale from 0 to 21. The moderate range is 10 to 14."; another day's or a calibrating
-    /// one's: "0.9, Yesterday, not today's score" / "0.9, calibrating".
+    /// one's keep the band: "21.0, All out, Yesterday, not today's score" / "0.9, Light strain, calibrating".
     var strainSpoken: String {
         guard let strain, let band = strainBand else { return Self.noData(caption) }
         let value = Fmt.strain(strain)
-        if isEarlierDay, let caption { return String(localized: "\(value), \(caption), not today's score") }
-        if let caption { return "\(value), \(caption)" }
+        if isEarlierDay, let caption {
+            return String(localized: "\(value), \(band.spoken), \(caption), not today's score",
+                          comment: "VoiceOver on Today's strain tile for an earlier day: the value (21.0), its band (All out), the day (Yesterday).")
+        }
+        if let caption { return "\(value), \(band.spoken), \(caption)" }
         // The catalog's key keeps its positional form (design.md §P4-9).
         let format = String(localized: "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14.",
                             comment: "VoiceOver on Today's strain tile: the value (12.4), its band (Moderate strain), the scale and the ruler's band.")

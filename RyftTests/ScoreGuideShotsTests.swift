@@ -10,7 +10,10 @@ private let scoreGuideShotsDir = ProcessInfo.processInfo.environment["SCORE_GUID
 struct ScoreGuideShotsTests {
     enum Screen: String, CaseIterable, Sendable {
         case guideTop = "guide-top"
+        case guideReadiness = "guide-readiness"
         case guideRecovery = "guide-recovery"
+        case guideSleep = "guide-sleep"
+        case guideStrain = "guide-strain"
         case todayTiles = "today-tiles"
         case orbitLabel = "orbit-label"
     }
@@ -76,9 +79,21 @@ struct ScoreGuideShotsTests {
             NavigationStack {
                 RecoveryScoreGuide(content: board().scoreGuide, opening: nil)
             }
+        case .guideReadiness:
+            NavigationStack {
+                RecoveryScoreGuide(content: board().scoreGuide, opening: .readiness)
+            }
         case .guideRecovery:
             NavigationStack {
                 RecoveryScoreGuide(content: board(.blockedHRV).scoreGuide, opening: .recovery)
+            }
+        case .guideSleep:
+            NavigationStack {
+                RecoveryScoreGuide(content: board().scoreGuide, opening: .sleep)
+            }
+        case .guideStrain:
+            NavigationStack {
+                RecoveryScoreGuide(content: board().scoreGuide, opening: .strain)
             }
         case .todayTiles:
             TodayTiles(content: TodayTilesContent(board()), open: { _ in }, explain: { _ in })

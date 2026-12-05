@@ -15,7 +15,7 @@ Add the suggested-range line when RFT-193 ships.
 ```text
 Welcome to the RYFT beta, and thank you for testing!
 
-RYFT works best with an Apple Watch. It sends everything the scores use to Apple Health. Wear your watch to bed and check your scores on Today the next morning.
+RYFT works best with an Apple Watch worn to bed. With Fitness Tracking and Track Sleep turned on, it shares the overnight readings Recovery and Sleep use with Apple Health: HRV, resting heart rate, breathing rate and sleep. Strain also counts the strength sessions you log in RYFT. Check your scores on Today the next morning.
 
 WHAT TO TEST
 - Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today. “What shapes your scores?” opens at the score you tapped.
@@ -24,7 +24,7 @@ WHAT TO TEST
 WHAT REACHES APPLE HEALTH
 - Garmin Connect doesn't send HRV, breathing rate or blood oxygen to Apple Health.
 - Oura doesn't send HRV, resting heart rate or blood oxygen to Apple Health.
-- When HRV or resting heart rate is missing, any Recovery score you see uses the other inputs that arrived.
+- When HRV or resting heart rate is missing, a Recovery score uses the other overnight readings that arrived. Sleep alone doesn't give a Recovery score.
 
 FEEDBACK
 Profile → About → Report a problem. Diagnostics are included if you leave them on (never health values), and reports wait while you're offline. TestFlight's own feedback also works: take a screenshot, tap Share Beta Feedback. Tim reads every one.
@@ -35,16 +35,16 @@ Profile → About → Report a problem. Diagnostics are included if you leave th
 ```text
 Willkommen in der RYFT-Beta, und danke, dass du testest!
 
-RYFT funktioniert am besten mit einer Apple Watch. Sie sendet alle Daten, die in die Werte einfließen, an Apple Health. Trag deine Uhr nachts und schau dir am nächsten Morgen deine Werte auf „Heute“ an.
+RYFT funktioniert am besten mit einer Apple Watch, die du nachts trägst. Sind Fitnessdaten und „Schlaf mit Apple Watch aufzeichnen“ aktiviert, teilt sie die nächtlichen Messwerte, die Erholung und Schlaf nutzen, mit Apple Health: HRV, Ruhepuls, Atemfrequenz und Schlaf. In die Belastung zählen auch Krafttrainings, die du in RYFT erfasst. Schau dir am nächsten Morgen deine Werte auf „Heute“ an.
 
 WAS DU TESTEN KANNST
 - Tippe auf „Heute“ auf das ⓘ neben Tagesform, Erholung, Schlaf oder Belastung. „Wie entstehen deine Werte?“ öffnet sich beim gewählten Wert.
 - Schau dir den äußeren Belastungsring im Laufe des Tages an. Ein voller Ring steht für maximale Belastung und ist kein Ziel.
 
 WAS IN APPLE HEALTH ANKOMMT
-- Garmin Connect sendet HRV, Atemfrequenz oder Blutsauerstoff nicht an Apple Health.
-- Oura sendet HRV, Ruhepuls oder Blutsauerstoff nicht an Apple Health.
-- Fehlen HRV oder Ruhepuls, beruht der angezeigte Erholungswert auf den anderen verfügbaren Daten.
+- Garmin Connect sendet HRV, Atemfrequenz und Blutsauerstoff nicht an Apple Health.
+- Oura sendet HRV, Ruhepuls und Blutsauerstoff nicht an Apple Health.
+- Fehlen HRV oder Ruhepuls, beruht ein Erholungswert auf den anderen nächtlichen Messwerten, die angekommen sind. Aus Schlaf allein entsteht kein Erholungswert.
 
 FEEDBACK
 Profil → Über RYFT → Problem melden. Diagnosedaten gehen mit, wenn du sie eingeschaltet lässt (nie Gesundheitswerte), und ohne Verbindung wartet die Meldung. Das Feedback von TestFlight geht auch: Bildschirmfoto machen, „Beta-Feedback teilen“ tippen. Tim liest jede Nachricht.

@@ -425,7 +425,7 @@ struct TodayNocturneTests {
         #expect(c.isEarlierDay && c.recoveryCaption == yesterday && c.caption == yesterday)
         #expect(c.strainLabel == "Strain · \(yesterday)" && c.sleepText == "7:10" && c.recoveryText == "75")
         #expect(c.recoverySpoken.hasPrefix("75\u{00A0}percent, \(yesterday), not today's score"))
-        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(yesterday), not today's score")
+        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(MetricSpec.strainBand(0.9).label), \(yesterday), not today's score")
         // Calibrating (a short history): "calibrating" on all three; Recovery's "–" beside the baselines counter.
         let calibrating = String(localized: "today.tile.calibrating", defaultValue: "calibrating")
         let b = TodayTilesContent(model(today: calibratingRow, history: history(4), status: .scored).content)

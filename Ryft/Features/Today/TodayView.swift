@@ -409,8 +409,9 @@ struct TodayView: View {
     }
 
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
-    /// usual; in the label row's place the day it's from, "Scoring your night…" and when to expect it; then the ruler
-    /// without a needle. VoiceOver hears the title and the day in the gauge's value; the detail is read on its own.
+    /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
+    /// expect it; then the ruler without a needle. VoiceOver hears the title and the day in the gauge's value, then "About
+    /// Readiness"; the detail is read on its own.
     private func pendingHero(_ day: TodayContent) -> some View {
         VStack(spacing: 0) {
             gaugeSlot {
@@ -426,10 +427,18 @@ struct TodayView: View {
                         .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                 }
-                Text(day.pendingTitle)
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityHidden(true)
+                // The title and the ⓘ as the label row has them: side by side, stacked at accessibility sizes. The
+                // glyph lays out at its own size, so the line keeps the title's height.
+                let titleLine = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
+                titleLine {
+                    Text(day.pendingTitle)
+                        .font(.ryft(.label))
+                        .foregroundStyle(Theme.textPrimary)
+                        .accessibilityHidden(true)
+                    ScoreGuideInlineButton(section: .readiness) { guideOpening = .readiness }
+                }
                 // None while a card under the gauge says it (the night hint).
                 if !day.pendingDetail.isEmpty {
                     Text(day.pendingDetail)

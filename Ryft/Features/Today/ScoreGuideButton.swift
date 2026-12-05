@@ -1,10 +1,12 @@
 // The quiet entry from a score on Today to its section of "What shapes your scores?" (RFT-194): an ⓘ after the orbit's
-// label row and after each tile's title. The glyph takes only its own width in the layout; the 44 × 44 tap target is an
-// overlay centred on it, so the orbit's label row keeps its height. In a 2-up tile the glyph takes the room the series
-// had beside the title, so the series sits under the title (the arrangement larger text already had).
+// label row, after each tile's title and after "Scoring your night…". The glyph takes only its own width in the layout;
+// the 44 × 44 tap target is an overlay that starts at the glyph's leading edge and reaches trailing, never back over the
+// words before it (a tap on a title's last letter opens the tile), so no row grows for it. In a 2-up tile the glyph takes
+// the room the series had beside the title, so the series sits under the title (the arrangement larger text already had).
 import SwiftUI
 
-/// The tap target: 44 × 44, centred on the glyph it covers. Its own VoiceOver element, "About Recovery".
+/// The tap target: at least 44 × 44, the glyph at its leading edge, centred vertically. Its own VoiceOver element,
+/// "About Recovery".
 struct ScoreGuideButton: View {
     let section: ScoreGuideSection
     let action: () -> Void
@@ -21,12 +23,22 @@ struct ScoreGuideButton: View {
     var body: some View {
         Button(action: action) {
             Self.glyph
-                .frame(width: Self.targetSize, height: Self.targetSize)
+                // At least 44: from AX3 the glyph itself is about as wide.
+                .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .fixedSize()
         .accessibilityLabel(Text(verbatim: section.about))
         .accessibilityIdentifier("today.guide.\(section.rawValue)")
+    }
+}
+
+extension View {
+    /// The guide's button over this glyph-sized frame: their leading edges together, centred vertically, the target
+    /// reaching past the frame's trailing edge (and above and below it), never before its leading edge.
+    func scoreGuideTarget(_ section: ScoreGuideSection, action: @escaping () -> Void) -> some View {
+        overlay(alignment: .leading) { ScoreGuideButton(section: section, action: action) }
     }
 }
 
@@ -38,7 +50,7 @@ struct ScoreGuideInlineButton: View {
     var body: some View {
         ScoreGuideButton.glyph
             .hidden()
-            .overlay { ScoreGuideButton(section: section, action: action) }
+            .scoreGuideTarget(section, action: action)
     }
 }
 
@@ -93,7 +105,10 @@ extension View {
                 if let anchor {
                     GeometryReader { proxy in
                         let bounds = proxy[anchor]
-                        ScoreGuideButton(section: section, action: action)
+                        // The glyph's frame where the title drew it, the target from its leading edge.
+                        Color.clear
+                            .frame(width: bounds.width, height: bounds.height)
+                            .scoreGuideTarget(section, action: action)
                             .position(x: bounds.midX, y: bounds.midY)
                     }
                 }
