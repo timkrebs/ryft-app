@@ -716,7 +716,10 @@ struct AthleteStatusStoreTests {
         let rig = StatusRig()
         let zone = "Europe/Berlin"
         rig.api.recoveryTimeZone = zone
+        // 10 s before midnight; the write is answered 20 s later, inside `SettingsWrite.deadline` (25 s), so only the
+        // account day changes while it is out, never the write's outcome.
         let beforeMidnight = CoachBriefTestSupport.date(year: 2027, month: 1, day: 18, hour: 23, minute: 59)
+            .addingTimeInterval(50)
         rig.clock.set(beforeMidnight)
         let store = AthleteStatusStore(env: rig.env, accountClock: { AccountClock(accountTimeZone: zone) })
         let model = AthleteStatusSheetModel(store: store)
@@ -729,7 +732,7 @@ struct AthleteStatusStoreTests {
         defer { hold.release() }
         let saving = Task { await model.save() }
         try #require(await eventually { hold.waiting == 1 })
-        rig.clock.advance(by: .seconds(60))
+        rig.clock.advance(by: .seconds(20))
         hold.release()
 
         #expect(await saving.value)
