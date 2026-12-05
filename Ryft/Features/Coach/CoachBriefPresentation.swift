@@ -495,7 +495,9 @@ struct CoachBriefPresentation: Sendable {
         let from: String
         let to: String
         let wake: String
-        /// "Sleep need 7:45 · wake 06:45".
+        /// The sleep need, hours:minutes: "7:45".
+        let need: String
+        /// "Sleep need 7:45 · wake 06:45" (the card's Recover row; a coach row says "Need …" under its noun).
         let caption: String
         let spokenNeed: String
         /// Minutes after midnight of `day`, a time before noon counted on the next day; `nil` when a time does not parse.
@@ -513,7 +515,7 @@ struct CoachBriefPresentation: Sendable {
         var toMinute = Self.eveningMinute(r.bedtimeTo)
         if let f = fromMinute, let t = toMinute, t < f { toMinute = t + 1440 }
         if fromMinute == nil || toMinute == nil { fromMinute = nil; toMinute = nil }
-        return SleepWindow(from: from, to: to, wake: wake, caption: caption,
+        return SleepWindow(from: from, to: to, wake: wake, need: need, caption: caption,
                            spokenNeed: Fmt.spokenDuration(minutes: r.needMin, locale: locale),
                            fromMinute: fromMinute, toMinute: toMinute)
     }

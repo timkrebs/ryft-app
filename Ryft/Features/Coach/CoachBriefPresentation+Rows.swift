@@ -6,21 +6,25 @@ import Foundation
 
 extension CoachBriefPresentation {
     /// The row for `slice`. Kicker "Today's brief · Ease" (a stance the app doesn't know reads Hold), or the card's dated
-    /// kicker on a stale brief. Pure: the gate (flag, `app.structure_v2`, the tab's day) is `CoachBriefModel.row`'s.
-    func coachRow(_ slice: CoachRowContent.Slice) -> CoachRowContent {
+    /// kicker on a stale brief. Pure: the gate (flag, `app.structure_v2`, the tab's day) is `CoachBriefModel.row`'s, and so
+    /// is `consentCanHelp` (`ConsentState.policyConsentCanHelp`): the no-plan Nutrition row offers the consent screen only
+    /// when agreeing can help.
+    func coachRow(_ slice: CoachRowContent.Slice, consentCanHelp: Bool = false) -> CoachRowContent {
         switch slice {
         case .fitness: fitnessCoachRow
-        case .nutrition: nutritionCoachRow
+        case .nutrition: nutritionCoachRow(consentCanHelp: consentCanHelp)
         case .sleep: sleepCoachRow
         }
     }
 
     // MARK: kicker
 
+    /// A no-break space before the "·" (EN and DE): wrapped at AX3, the separator ends the first line, never starts the
+    /// second.
     private var rowKicker: String {
         brief.stale ? kicker
-            : String(localized: "coach.card.kicker.stance", defaultValue: "Today's brief · \(stanceWord)", bundle: bundle, locale: locale,
-                     comment: "Coach row: the kicker with the stance word, e.g. Today's brief · Ease.")
+            : String(localized: "coach.card.kicker.stance", defaultValue: "Today's brief\u{00A0}· \(stanceWord)", bundle: bundle,
+                     locale: locale, comment: "Coach row: the kicker with the stance word, e.g. Today's brief · Ease.")
     }
 
     /// Said first: "Today's brief, Ease." or, stale, "From yesterday, Sunday 17 January."
@@ -70,11 +74,12 @@ extension CoachBriefPresentation {
 
     /// The plan's kcal and macros, the noun, the deficit tag (halved, paused), the Why sheet's delta line (the rest-day rule
     /// from served deltas only, dated on a stale brief) and, while fuel isn't counted yet, why. Without a plan: "–", the
-    /// no-plan line and what to add; with consent missing the whole row opens the consent screen.
-    private var nutritionCoachRow: CoachRowContent {
+    /// no-plan line and what to add; with consent missing the whole row opens the consent screen, but only when agreeing
+    /// can help (`consentCanHelp`): otherwise the Why sheet at Fuel, as every other row.
+    private func nutritionCoachRow(consentCanHelp: Bool) -> CoachRowContent {
         guard let fuel = brief.fuel else {
             let captions = [noPlanLine, setupLine].compactMap { $0 }
-            let opensConsent = brief.setup.state.resolved != .ready && brief.setup.missing.contains(.consent)
+            let opensConsent = consentCanHelp && brief.setup.state.resolved != .ready && brief.setup.missing.contains(.consent)
             let hint = opensConsent
                 ? String(localized: "coach.row.consent.hint", defaultValue: "Opens your consent", bundle: bundle, locale: locale,
                          comment: "VoiceOver hint on the Nutrition tab's coach row without a fuel plan while consent is missing: it opens the consent screen.")
@@ -100,8 +105,8 @@ extension CoachBriefPresentation {
 
     // MARK: Sleep
 
-    /// Tonight's window with a compact ruler, the noun, then the need and the wake time. Without a window: "–", the pending
-    /// ruler and when it appears.
+    /// Tonight's window with a compact ruler, the noun, then the need and the wake time ("Need 8:15 · wake 06:30": the noun
+    /// above already says sleep, as VoiceOver's "Need"). Without a window: "–", the pending ruler and when it appears.
     private var sleepCoachRow: CoachRowContent {
         guard let window = sleepWindow else {
             let captions = noWindowLines
@@ -114,9 +119,13 @@ extension CoachBriefPresentation {
         let spoken = String(localized: "coach.row.sleep.a11y",
                             defaultValue: "Sleep window \(window.from) to \(window.to). Need \(window.spokenNeed), wake at \(window.wake)",
                             bundle: bundle, locale: locale, comment: "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.")
+        // The kicker's no-break space before the "·": wrapped at AX3, "· wake" never starts a line.
+        let caption = String(localized: "coach.row.sleep.caption", defaultValue: "Need \(window.need)\u{00A0}· wake \(window.wake)",
+                             bundle: bundle, locale: locale,
+                             comment: "Coach Sleep row caption, under the noun Sleep window: the sleep need (hours:minutes) and the wake time.")
         return CoachRowContent(slice: .sleep, kicker: rowKicker, value: "\(window.from)–\(window.to)", unit: nil,
                                ruler: sleepRuler(window, compact: true), macros: [], noun: noun, tag: nil,
-                               captions: [window.caption], accessibilityLabel: Self.sentences([rowSpokenKicker, spoken]),
+                               captions: [caption], accessibilityLabel: Self.sentences([rowSpokenKicker, spoken]),
                                accessibilityHint: whyHint)
     }
 }

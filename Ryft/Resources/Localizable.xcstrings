@@ -7035,13 +7035,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Today's brief · %@"
+            "value" : "Today's brief · %@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Heutiger Überblick · %@"
+            "value" : "Heutiger Überblick · %@"
           }
         }
       }
@@ -9897,6 +9897,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlaffenster %1$@ bis %2$@. Bedarf %3$@, Aufwachen um %4$@."
+          }
+        }
+      }
+    },
+    "coach.row.sleep.caption" : {
+      "comment" : "Coach Sleep row caption, under the noun Sleep window: the sleep need (hours:minutes) and the wake time.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Need %1$@ · wake %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedarf %1$@ · Aufwachen %2$@"
           }
         }
       }

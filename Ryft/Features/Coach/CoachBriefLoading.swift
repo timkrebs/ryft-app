@@ -1,8 +1,9 @@
 // When the coach brief is read (RFT-171, design note §3 and steps 3–5 §5): one trigger for Today and every tab that
 // shows a coach row (Fitness, Nutrition, Sleep), so a user who opens a tab first (a deep link, `-RyftTab`) gets the brief
 // too. `.task` runs only for the view on screen; overlapping triggers join the one flight (`ReadKey(.coachBrief, id:
-// generation)`, `ReadMode.changed(since:)`), so there is still one request. The rules about the gate, consent and the
-// grant stay `CoachBriefModel.load`'s.
+// generation)`, `ReadMode.changed(since:)`), so there is still one request; one after another (a tab switch), the brief
+// already read with nothing newer answers it (`CoachBriefModel.load`). The rules about the gate, consent and the grant
+// stay `CoachBriefModel.load`'s.
 import SwiftUI
 
 /// What re-runs the read: the view appears, the binding or the gate changes, midnight (the account's day), today's score

@@ -6,12 +6,13 @@ import SwiftUI
 struct CoachRowContent: Equatable, Sendable {
     enum Slice: String, Equatable, Sendable { case fitness, nutrition, sleep }
 
-    /// What a tap opens: the Why sheet at the slice's section, or (Nutrition without a plan, consent missing) the consent
-    /// screen.
+    /// What a tap opens: the Why sheet at the slice's section, or (Nutrition without a plan, consent missing, and agreeing
+    /// can help: `ConsentState.policyConsentCanHelp`) the consent screen.
     enum Opens: Equatable, Sendable { case why, consent }
 
     let slice: Slice
-    /// "Today's brief · Ease", or stale "From yesterday · Sun 17 Jan".
+    /// "Today's brief · Ease" (a no-break space before the "·", so a wrap never starts a line with it), or stale
+    /// "From yesterday · Sun 17 Jan".
     let kicker: String
     /// "6.7–10.7", "2,900", "21:15–21:45", or "–".
     let value: String
@@ -23,7 +24,7 @@ struct CoachRowContent: Equatable, Sendable {
     /// What the value is, the first caption: "Strain range", "Fuel plan", "Sleep window"; nil on an empty slice ("–").
     let noun: String?
     let tag: String?
-    /// "12.4 so far · in the range", "Sleep need 8:15 · wake 06:30", the delta line, or the slice's empty line(s).
+    /// "12.4 so far · in the range", "Need 8:15 · wake 06:30", the delta line, or the slice's empty line(s).
     let captions: [String]
     /// "Today's brief, Ease. Strain range 6.7 to 10.7 of 21. 2.4 so far, below the range."
     let accessibilityLabel: String

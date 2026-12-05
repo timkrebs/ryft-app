@@ -58,6 +58,10 @@ final class CoachBriefModel {
     /// Watches the account's confirmed consent (the stored `GET /v1/me`) and this phone's withdrawal: a copy read under a
     /// grant that is no longer the account's goes from the disk and memory, whether or not Today is on screen.
     @ObservationIgnored private var consentWatch: ObservationWatch?
+    /// The owner whose read put the shown brief in memory, and the time that read was asked no earlier than (the load's
+    /// `since`): a later trigger with nothing newer is answered by it (`load`). Never from the disk: a restored copy is
+    /// read again once.
+    @ObservationIgnored private var answered: (owner: Owner, since: Date)?
     /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
     @ObservationIgnored private var memo: (key: PresentationKey, value: CoachBriefPresentation)?
 
@@ -168,7 +172,8 @@ final class CoachBriefModel {
     /// tab shows the account's today (Fitness, Sleep and Nutrition can show another day) and the brief is shown (the same
     /// one the card shows: no read of its own). Training → Fitness, Fuel → Nutrition, Recovery → Sleep. `strainSoFar`:
     /// Fitness's own score of the shown day, under `presentation`'s rule (no "so far" on a dated brief or another day's
-    /// score); the rows draw no needle.
+    /// score); the rows draw no needle. The no-plan Nutrition row offers the consent screen only when agreeing can help
+    /// (`ConsentState.policyConsentCanHelp`): a brief is shown only under a confirmed grant, so mostly it opens the Why sheet.
     func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
              showsToday: Bool) -> CoachRowContent? {
         guard structureV2, showsToday else { return nil }
@@ -179,7 +184,8 @@ final class CoachBriefModel {
         case .recovery: slice = .sleep
         case .yesterday: return nil
         }
-        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice)
+        let consentCanHelp = slice == .nutrition && env.consent.policyConsentCanHelp()
+        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
     }
 
     /// What a mapping is made from.
@@ -201,7 +207,8 @@ final class CoachBriefModel {
     /// `scoresUpdatedAt`: when today's score was last written, by its detail or a history read
     /// (`AppState.scoresUpdatedAt`). A read already out that was
     /// asked before it, or before the account's midnight, doesn't answer this trigger: it gets one shared follow-up
-    /// (`ReadMode.changed`), so the brief after a new score is never the one asked for before it.
+    /// (`ReadMode.changed`), so the brief after a new score is never the one asked for before it. A trigger with nothing
+    /// newer than the brief this owner read (another tab appearing) sends nothing.
     func load(userInitiated: Bool = false, scoresUpdatedAt: Date? = nil) async {
         guard !Task.isCancelled else { return }
         noteEnabled()
@@ -217,6 +224,14 @@ final class CoachBriefModel {
         // the grant's arrival moves the owner and Today asks then (`consentChanged`).
         guard env.isDemo || grant != nil else { return }
         let since = max(scoresUpdatedAt ?? .distantPast, calendar.startOfDay(for: now))
+        // A tab switch (Today → Fitness → Nutrition → Sleep) is a trigger too: the brief on screen answers it when this
+        // owner read it under the same grant, asked no earlier than `since` (nothing newer: no later score, no midnight),
+        // and the route's last word was that brief (`live`: not a `404` or gate since). Pull to refresh always reads (PR B
+        // review B2).
+        if !userInitiated, availability == .live, let answered, answered.owner == owner, brief != nil, let cached,
+           env.isDemo || Self.sameGrant(cached.grant, grant), answered.since >= since {
+            return
+        }
         do {
             let read = try await env.reads.run(ReadKey(.coachBrief, id: String(owner.generation)),
                                                mode: .changed(since: since),
@@ -238,6 +253,8 @@ final class CoachBriefModel {
             case .brief(let brief):
                 availability = .live
                 store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant))
+                // `.changed(since:)` took only a flight started at or after `since`: the answer was asked no earlier.
+                answered = (owner, since)
             case .notLive:
                 availability = .notLive
             }
@@ -264,6 +281,7 @@ final class CoachBriefModel {
         restored = false
         cached = nil
         memo = nil
+        answered = nil
         availability = .unknown
     }
 

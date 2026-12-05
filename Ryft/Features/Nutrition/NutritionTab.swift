@@ -20,7 +20,7 @@ struct NutritionTab: View {
     }
 
     /// The brief's Fuel slice (`CoachBriefModel.row`); the diary shows it on today only. Its tap opens the Why sheet at
-    /// Fuel, or, without a plan while consent is missing, the consent screen.
+    /// Fuel, or, without a plan while consent is missing and agreeing can help (`CoachBriefModel.row`), the consent screen.
     private var coachRow: CoachRowSlot? {
         let onboarding = screens.onboarding
         return screens.coachBrief.row(.fuel, locale: locale, structureV2: state.structureV2, showsToday: true)

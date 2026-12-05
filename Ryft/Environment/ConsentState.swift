@@ -390,9 +390,17 @@ final class ConsentState {
     /// screen would loop (agree, `PUT`, `403` again): show the inline line instead. False in Demo, signed out, and while
     /// `statusVersions` is empty (every account today, CB10).
     func statusConsentCanHelp() -> Bool {
+        Self.namesAthleteStatus(latestPolicyVersion, in: namedStatusVersions) && policyConsentCanHelp()
+    }
+
+    /// Agreeing on the consent screen can give the account a consent to the policy in force (the coach brief's
+    /// `setup.missing: consent`, PR B review B1; the rule `statusConsentCanHelp` adds its naming check to): the policy in
+    /// force is a fresh answer, RYFT's confirmed grant (`env.confirmedConsent()`) is not to it, and this phone isn't
+    /// already waiting for RYFT's word on its agreement to it. Otherwise the screen has nothing to add, or would loop.
+    /// False in Demo and signed out.
+    func policyConsentCanHelp() -> Bool {
         guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
-              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now()),
-              Self.namesAthleteStatus(latest, in: namedStatusVersions)
+              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now())
         else { return false }
         if unsettledAgreement == latest { return false }
         return env.confirmedConsent()?.policyVersion != latest
