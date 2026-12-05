@@ -27270,13 +27270,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Umrandete Tage haben einen Status und zählen nicht zu Durchschnitt, Min und Max."
+            "value" : "Markierte Tage haben einen Status und zählen nicht zu Durchschnitt, Min und Max."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outlined days have a status and are left out of Avg, Min and Max."
+            "value" : "Marked days have a status and are left out of Avg, Min and Max."
           }
         }
       }

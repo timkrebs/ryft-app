@@ -171,7 +171,7 @@ private struct StatusBracketPreview: View {
             // A one-day span at 90 days, and a word too long for the space before the next bracket.
             StatusBracketStrip(marks: [Self.mark("c", "On a break", before: true), Self.mark("d", "Injured")],
                                positions: StatusBracketPositions(spans: ["c": 0...30, "d": 150...150], plotMaxX: 320))
-            StatusBracketLegend(sentence: "Outlined days have a status and are left out of Avg, Min and Max.",
+            StatusBracketLegend(sentence: "Marked days have a status and are left out of Avg, Min and Max.",
                                 unlabelled: ["On a break · since 2 Dec"])
         }
     }

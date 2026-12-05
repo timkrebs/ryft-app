@@ -1,6 +1,6 @@
 // Status days in a trend (design note §3, design-spec §4; RFT-171): which days of a card's window the user marked with a
 // status (`Trend.status_periods`), the spans a chart brackets, and the window's Avg, Min and Max without them. Pure, so the
-// rules are tested without a view. Status days are drawn (outlined), never counted: they are left out of Avg, Min, Max, the
+// rules are tested without a view. Status days are drawn (dotted or outlined), never counted: they are left out of Avg, Min, Max, the
 // usual range and "vs 7 d" (lead decision, one rule). With no status day holding a value in the window the served figures
 // stay verbatim, so most cards read exactly what the platform sent (CB11 asks the platform to serve them).
 import Foundation
@@ -104,9 +104,10 @@ struct TrendStatusDays: Equatable {
 
     // MARK: words
 
-    /// "Outlined days have a status and are left out of Avg, Min and Max."
+    /// "Marked days have a status and are left out of Avg, Min and Max." Marked, not outlined: a line chart draws the days
+    /// dotted, a bar chart outlined (review A10).
     static func legend(locale: Locale = .current) -> String {
-        String(localized: "trend.status.legend", defaultValue: "Outlined days have a status and are left out of Avg, Min and Max.",
+        String(localized: "trend.status.legend", defaultValue: "Marked days have a status and are left out of Avg, Min and Max.",
                bundle: .strings(for: locale), locale: locale,
                comment: "Insights, an open trend card with status days: the legend under the chart.")
     }
