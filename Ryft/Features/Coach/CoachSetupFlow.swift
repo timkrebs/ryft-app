@@ -132,8 +132,8 @@ struct CoachSetupFlow: View {
                     Card { BriefRow(presentation.fuelRow) }
                         .accessibilityIdentifier("coach.setup.plan")
                 }
-            case .pending:
-                heading(words.pendingTitle, lead: words.pendingLead)
+            case .pending, .unanswered:
+                heading(words.pendingTitle, lead: model.done == .pending ? words.pendingLead : words.unansweredLead)
                 Card { BriefRow(words.pendingFuelRow(label: presentation?.fuelRow.label)) }
             case .partial:
                 heading(words.partialTitle, lead: presentation.map { $0.setupLine ?? $0.noPlanLine })
@@ -176,10 +176,14 @@ struct CoachSetupFlow: View {
             InlineMessage(message: words.offline, systemImage: "wifi.exclamationmark", identifier: "coach.setup.offline")
         } else if let notice = model.notice {
             switch notice {
-            case .consent:
-                InlineMessage(message: words.consentNotice, systemImage: "hand.raised", identifier: "coach.setup.consent",
-                              action: (title: words.reviewConsent, perform: { model.reviewConsent() }),
-                              actionIdentifier: "coach.setup.consent.review")
+            case .consent(let canHelp):
+                if canHelp {
+                    InlineMessage(message: words.consentNotice, systemImage: "hand.raised", identifier: "coach.setup.consent",
+                                  action: (title: words.reviewConsent, perform: { model.reviewConsent() }),
+                                  actionIdentifier: "coach.setup.consent.review")
+                } else {
+                    InlineMessage(message: words.consentNotYet, systemImage: "hand.raised", identifier: "coach.setup.consent")
+                }
             case .failed(let details):
                 InlineMessage(message: words.error, systemImage: "exclamationmark.circle", details: details,
                               retry: { await model.retry() }, identifier: "coach.setup.error")
@@ -225,6 +229,11 @@ struct CoachSetupWords {
         String(localized: "coach.setup.done.pending.body", defaultValue: "It appears on Today in a moment.", bundle: bundle,
                locale: locale, comment: "Coach setup, done, pending: where the plan appears.")
     }
+    var unansweredLead: String {
+        String(localized: "coach.setup.done.pending.later", defaultValue: "It appears on Today once it's ready.", bundle: bundle,
+               locale: locale,
+               comment: "Coach setup, done: the brief couldn't be read again (offline, busy, gated). What saved stays saved; no promise of when the plan shows.")
+    }
     var partialTitle: String {
         String(localized: "coach.setup.done.partial", defaultValue: "Almost there", bundle: bundle, locale: locale,
                comment: "Coach setup, done: the brief still misses something (the line under it says what).")
@@ -241,6 +250,12 @@ struct CoachSetupWords {
         String(localized: "coach.setup.consent.notice",
                defaultValue: "Saving your weight needs your consent to a privacy policy that names it.", bundle: bundle,
                locale: locale, comment: "Coach setup: the weight waits for a consent that names it; nothing was stored, the value is kept.")
+    }
+    var consentNotYet: String {
+        String(localized: "coach.setup.consent.notYet",
+               defaultValue: "Your weight is kept on this device for now. Saving it needs a privacy update that isn't out yet.",
+               bundle: bundle, locale: locale,
+               comment: "Coach setup: the consent RYFT holds is to the current privacy policy, which doesn't name weight, so agreeing can't help. Nothing was stored; the value stays on this iPhone for the session.")
     }
     var reviewConsent: String {
         String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale,
@@ -348,7 +363,14 @@ private struct CoachSetupPreview: View {
 }
 #Preview("Setup · 2 body, consent notice · German") {
     CoachSetupPreview(locale: Locale(identifier: "de_DE")) {
-        $0.previewing(step: 1, notice: .consent, goal: .marathon, height: "176", weight: "70,5", saved: [.goalProfile])
+        $0.previewing(step: 1, notice: .consent(canHelp: true), goal: .marathon, height: "176", weight: "70,5",
+                      saved: [.goalProfile])
+    }
+}
+#Preview("Setup · 2 body, consent can't help") {
+    CoachSetupPreview {
+        $0.previewing(step: 1, notice: .consent(canHelp: false), goal: .marathon, height: "176", weight: "70.5",
+                      saved: [.goalProfile])
     }
 }
 #Preview("Setup · 2 body, failed with Details") {
@@ -367,6 +389,11 @@ private struct CoachSetupPreview: View {
 }
 #Preview("Setup · 3 done, pending") {
     CoachSetupPreview { $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantFuture) }
+}
+#Preview("Setup · 3 done, brief not read again") {
+    CoachSetupPreview {
+        $0.previewing(step: 2, saved: [.goalProfile, .weight], rereadAt: .distantFuture, rereadUnanswered: true)
+    }
 }
 #Preview("Setup · 3 done, partial success") {
     CoachSetupPreview { $0.previewing(step: 2, saved: [.goalProfile], rereadAt: .distantPast) }

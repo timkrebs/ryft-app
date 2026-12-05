@@ -247,7 +247,7 @@ struct CoachSetupModelTests {
         model.weight = "70"
         await model.save()
         #expect(!api.mePatches.contains { $0.setsBodyDetails })
-        #expect(model.notice == .consent)
+        #expect(model.notice == .consent(canHelp: true))
         #expect(model.consentHolds)
         #expect(!model.canSave)
         #expect(model.step == .body([.weight]))
@@ -255,7 +255,115 @@ struct CoachSetupModelTests {
         #expect(opened.consent == 1)
     }
 
+    /// The consent RYFT holds is to the policy in force (MockData's), and that version doesn't name weight: the editor keeps
+    /// it on this phone, and agreeing again can't help, so the notice is one line without "Review consent" (review C2).
+    @Test func aWeightTheCurrentPolicyCantCoverOffersNoConsentScreen() async throws {
+        serve(missing: ["weight"])
+        await onboarding.check()
+        await brief.load(userInitiated: true)
+        let model = try model()
+        model.weight = "70"
+        await model.save()
+        #expect(!api.mePatches.contains { $0.setsBodyDetails })
+        #expect(model.notice == .consent(canHelp: false))
+        #expect(model.consentHolds)
+        #expect(!model.canSave)
+        model.reviewConsent()
+        #expect(opened.consent == 0)
+    }
+
+    /// Next on the goal step only while the sheet is still the account's that opened it, as Save (review C5).
+    @Test func nextWaitsForTheAccountThatOpenedTheSheet() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        await model.load()
+        #expect(model.canGoNext)
+        await env.auth.signOut()
+        #expect(!model.canGoNext)
+        await model.next()
+        #expect(api.goalProfilePuts.isEmpty)
+    }
+
+    /// Done after a brief read that didn't answer (a `429` hold here; offline and gated the same): no promise of timing
+    /// (review C6).
+    @Test func aBriefReadWithoutAnAnswerPromisesNoTiming() async throws {
+        serve(missing: ["birth_year"])
+        try await signedIn()
+        let model = try model()
+        model.birthYear = 1990
+        // The brief on screen was read before the write.
+        clock.advance(by: .seconds(1))
+        api.faults["coachBrief"] = FaultInjection.Rule(.status(429, retryAfter: 60))
+        await ReadScheduler.$automaticRetries.withValue(false) { await model.save() }
+        #expect(model.step == .done)
+        await awaitRereads(model)
+        #expect(model.done == .unanswered)
+    }
+
     // MARK: offline and Demo
+
+    /// Opened offline: nothing is read and Next waits under the offline notice; back online the profile is read without
+    /// another opening (review C1).
+    @Test func openedOfflineReadsTheProfileBackOnline() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        let connectivity = try #require(env.connectivity as? ConnectivityMonitor)
+        connectivity.update(false)
+        await model.load()
+        #expect(api.count("nutritionGoalProfile") == 0)
+        #expect(model.isOffline && !model.canGoNext)
+        connectivity.update(true)
+        #expect(await eventually(timeout: .seconds(3)) { model.profileRead })
+        #expect(api.count("nutritionGoalProfile") == 1)
+        #expect(model.goal == .marathon)
+        #expect(model.canGoNext)
+    }
+
+    /// Back online, a read that fails says so with Try again, which reads again (review C1).
+    @Test func aProfileReadFailingBackOnlineOffersTryAgain() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        let connectivity = try #require(env.connectivity as? ConnectivityMonitor)
+        connectivity.update(false)
+        await model.load()
+        api.faults["nutritionGoalProfile"] = FaultInjection.Rule(.status(503, retryAfter: nil))
+        connectivity.update(true)
+        let failed = await eventually(timeout: .seconds(3)) {
+            if case .failed = model.notice { return true }
+            return false
+        }
+        #expect(failed)
+        #expect(!model.canGoNext)
+        api.faults["nutritionGoalProfile"] = nil
+        await model.retry()
+        #expect(model.profileRead && model.notice == nil)
+        #expect(model.canGoNext)
+    }
+
+    /// A goal tapped before the profile answered is the user's choice: the read doesn't overwrite it (review C6).
+    @Test func aGoalTappedBeforeTheProfileAnswersIsKept() async throws {
+        serve(missing: ["goal"])
+        api.goalProfile = Self.stored
+        try await signedIn()
+        let model = try model()
+        let connectivity = try #require(env.connectivity as? ConnectivityMonitor)
+        connectivity.update(false)
+        await model.load()
+        model.select(.hypertrophy)
+        connectivity.update(true)
+        #expect(await eventually(timeout: .seconds(3)) { model.profileRead })
+        #expect(model.goal == .hypertrophy)
+        await model.next()
+        #expect(api.goalProfilePuts.last?.goal == .hypertrophy)
+        #expect(api.goalProfilePuts.last?.heightCm == Self.stored.heightCm)
+    }
+
 
     @Test func offlineSendsNothing() async throws {
         serve(missing: ["birth_year"])

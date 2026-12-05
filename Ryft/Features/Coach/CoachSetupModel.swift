@@ -78,8 +78,10 @@ extension NutritionTrainingGoal {
 final class CoachSetupModel: Identifiable {
     /// What the pinned notice says (design-spec §7.2). Offline is derived (`isOffline`), never stored.
     enum Notice: Equatable {
-        /// The weight is held for a consent that names it (`BodySettingsEditor`'s hold, a `403 consent_required`).
-        case consent
+        /// The weight waits on this phone (`BodySettingsEditor`'s hold, a `403 consent_required`). `canHelp`: agreeing on the
+        /// consent screen can cover it, so "Review consent" opens it; otherwise the consent RYFT holds is to the policy in
+        /// force and that version doesn't name weight (`consentCurrentWithoutBodyDetails`): one inline line, no button.
+        case consent(canHelp: Bool)
         /// RYFT couldn't save (or read the goal profile): Try again, with the status and request ID as Details.
         case failed(details: String?)
     }
@@ -92,6 +94,8 @@ final class CoachSetupModel: Identifiable {
         case ready
         /// Answered, still no plan: what the next brief misses.
         case partial
+        /// The read came back without a brief (offline, a `429` hold, a gate, a failure): no promise of when the plan shows.
+        case unanswered
     }
 
     /// What has been saved in this opening: kept on Close, never sent again.
@@ -131,6 +135,14 @@ final class CoachSetupModel: Identifiable {
     @ObservationIgnored private(set) var rereads: [Task<Void, Never>] = []
     /// The account's consent when the weight was held: the notice stands until it changes.
     @ObservationIgnored private var heldUnder: Consent??
+    /// The last write's brief read came back without a newer brief (offline, a `429` hold, a gate, a failure).
+    private(set) var rereadUnanswered = false
+    /// Watches the network while the goal profile is unread: back online, it is read without another opening.
+    @ObservationIgnored private var connectivityWatch: ObservationWatch?
+    /// A goal profile read is out: no second one meanwhile.
+    @ObservationIgnored private var readingProfile = false
+    /// The user tapped a goal: the profile's answer doesn't overwrite it.
+    @ObservationIgnored private var goalChosen = false
 
     /// `missing`: the brief's `setup.missing`. `openConsent`: the consent screen (`OnboardingCoordinator.show(.consent)`).
     init(missing: [CoachSetupNeed], state: AppState, brief: CoachBriefModel, body: BodySettingsEditor,
@@ -185,9 +197,9 @@ final class CoachSetupModel: Identifiable {
     /// The weight's prefill came from Apple Health (`From Apple Health` under the field).
     private(set) var weightFromHealth = false
 
-    /// Next on the goal step: a goal chosen, the profile read (the write merges onto it).
+    /// Next on the goal step: a goal chosen, the profile read (the write merges onto it), the account that opened the sheet.
     var canGoNext: Bool {
-        goal != nil && profileRead && !saving && !isOffline && !consentHolds
+        goal != nil && profileRead && !saving && !isOffline && !consentHolds && isCurrent
     }
 
     /// Save on the body step: every shown field valid, the profile read when the goal profile is written.
@@ -206,7 +218,7 @@ final class CoachSetupModel: Identifiable {
 
     /// The weight is held for a consent and nothing changed since: saving again would only hold it again.
     var consentHolds: Bool {
-        guard notice == .consent, let heldUnder else { return false }
+        guard case .consent = notice, let heldUnder else { return false }
         return heldUnder == currentGrant
     }
 
@@ -215,10 +227,11 @@ final class CoachSetupModel: Identifiable {
     /// The goal profile is part of this setup: the goal or the height is missing.
     private var writesGoalProfile: Bool { needsGoal || bodyFields.contains(.height) }
 
-    /// Done: the brief read after the last write. Pending until it answers.
+    /// Done: the brief read after the last write. Pending until it answers; unanswered when it came back without one (a
+    /// later read, Today's, still turns it into a plan or what is missing).
     var done: Done {
         guard let since = rereadSince, let cached = brief.cached, cached.fetchedAt >= since, let shown = brief.brief else {
-            return .pending
+            return rereadUnanswered ? .unanswered : .pending
         }
         return shown.fuel != nil ? .ready : .partial
     }
@@ -231,18 +244,35 @@ final class CoachSetupModel: Identifiable {
     /// The sheet opened: the goal profile is read once when the goal or the height is part of the setup, and the goal and
     /// height prefilled from it (the goal from onboarding's answer otherwise, D304). Without a profile a goal can only be
     /// stored with a height, so the height is asked too. The weight is prefilled from Apple Health, as `BodyDetailsFields`.
+    /// Opened offline, the offline notice stands and the profile is read once the network is back (review C1).
     func load() async {
         if bodyFields.contains(.weight), weight.isEmpty, let prefill = await prefillWeight(), weight.isEmpty {
             weight = BodyWeight.number(prefill.kg, locale: locale)
             weightFromHealth = prefill.fromHealth
         }
         guard writesGoalProfile, !profileRead else { return }
+        watchConnectivity()
         await readProfile()
     }
 
-    /// `GET /v1/users/goal-profile`; a failure says so with Try again (`retryProfile`), and nothing is written meanwhile.
+    private func watchConnectivity() {
+        guard connectivityWatch == nil else { return }
+        connectivityWatch = ObservationWatch(read: { [weak env = state.env] in _ = env?.connectivity.isOnline },
+                                             changed: { [weak self] in self?.connectivityChanged() })
+    }
+
+    /// Back online with the profile unread: read it now (a failure says so with Try again).
+    private func connectivityChanged() {
+        guard !isOffline, writesGoalProfile, !profileRead, !readingProfile else { return }
+        Task { await self.readProfile() }
+    }
+
+    /// `GET /v1/users/goal-profile`; a failure says so with Try again (`retry`), and nothing is written meanwhile. One at a
+    /// time. A goal the user tapped before it answered stays the user's.
     func readProfile() async {
-        guard !isOffline else { return }
+        guard !isOffline, !readingProfile else { return }
+        readingProfile = true
+        defer { readingProfile = false }
         notice = nil
         do {
             let read = try await state.env.api.nutritionGoalProfile()
@@ -250,7 +280,7 @@ final class CoachSetupModel: Identifiable {
             profile = read
             profileRead = true
             if let read {
-                goal = read.goal
+                if !goalChosen { goal = read.goal }
                 if height.isEmpty {
                     // As the Nutrition editor shows it, in this sheet's locale (it parses it back in that locale).
                     height = read.heightCm.formatted(.number.locale(locale).grouping(.never).servedPrecision(.fractionLength(0...6)))
@@ -292,6 +322,7 @@ final class CoachSetupModel: Identifiable {
     func select(_ goal: NutritionTrainingGoal) {
         guard !saving else { return }
         self.goal = goal
+        goalChosen = true
     }
 
     /// Next on the goal step: with a body step to come, on to it (the goal is written with the height there); otherwise
@@ -318,9 +349,9 @@ final class CoachSetupModel: Identifiable {
         await write()
     }
 
-    /// "Review consent" under the weight's notice.
+    /// "Review consent" under the weight's notice, only when agreeing can help.
     func reviewConsent() {
-        guard notice == .consent else { return }
+        guard notice == .consent(canHelp: true) else { return }
         openConsent()
     }
 
@@ -345,7 +376,9 @@ final class CoachSetupModel: Identifiable {
             guard await writeGoalProfile() else { return }
         }
         if bodyFields.contains(.birthYear), !saved.contains(.birthYear), let year = birthYear {
-            guard await body.setBirthYear(year), isCurrent else {
+            let answered = await body.setBirthYear(year)
+            guard isCurrent else { return }
+            guard answered else {
                 fail(details: body.birthYearErrorDetails)
                 return
             }
@@ -355,9 +388,10 @@ final class CoachSetupModel: Identifiable {
             let answered = await body.setWeight(kg)
             guard isCurrent else { return }
             if answered && body.holdsBodyDetails {
-                // Nothing stored: the weight waits on this phone for a consent that names it (the editor's hold).
+                // Nothing stored: the weight waits on this phone (the editor's hold). Agreeing can cover it unless the consent
+                // RYFT holds is to the policy in force and that version doesn't name weight (the editor keeps it here then).
                 heldUnder = .some(currentGrant)
-                notice = .consent
+                notice = .consent(canHelp: !state.env.consent.consentCurrentWithoutBodyDetails(of: state.user))
                 return
             }
             guard answered else {
@@ -402,8 +436,19 @@ final class CoachSetupModel: Identifiable {
         saved.insert(part)
         let at = state.env.clock.now()
         rereadSince = at
+        rereadUnanswered = false
         let brief = brief
-        rereads.append(Task { await brief.load(userInitiated: true, scoresUpdatedAt: at) })
+        rereads.append(Task {
+            await brief.load(userInitiated: true, scoresUpdatedAt: at)
+            self.rereadEnded(at)
+        })
+    }
+
+    /// The read after the write asked `at` ended: still no brief from then on (and no later write's read to wait for), so
+    /// Done stops promising when the plan shows.
+    private func rereadEnded(_ at: Date) {
+        guard rereadSince == at, done == .pending else { return }
+        rereadUnanswered = true
     }
 
     private func fail(details: String?) {
@@ -425,7 +470,8 @@ extension CoachSetupModel {
     /// Previews: the sheet on `step` with a notice, values typed, parts saved.
     func previewing(step: Int? = nil, notice: Notice? = nil, goal: NutritionTrainingGoal? = nil, height: String? = nil,
                     weight: String? = nil, birthYear: Int? = nil, saved: Set<Part> = [], rereadAt: Date? = nil,
-                    profileRead: Bool = true) -> CoachSetupModel {
+                    rereadUnanswered: Bool = false, profileRead: Bool = true) -> CoachSetupModel {
+        self.rereadUnanswered = rereadUnanswered
         if let step { index = step }
         if let goal { self.goal = goal }
         if let height { self.height = height }
