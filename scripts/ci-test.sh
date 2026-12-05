@@ -440,6 +440,14 @@ launch_unit() {
   set -- $xcodebuild test-without-building -xctestrun "$unit_plan" -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "$out/DD-unit-$shard" -collect-test-diagnostics never \
     -parallel-testing-worker-count 1 -resultBundlePath "$bundle"
+  # The free runner (3 cores, ios.yml with MAC_POOL=free): CI_UNIT_SERIAL=1 runs the tests one at a time (in parallel,
+  # run 47455804904 had ~19 tests at once and hosted tests ran out of time with no polls); CI_UNIT_TIME_ALLOWANCE
+  # replaces Unit.xctestplan's 60 s allowance. Unset on the Mac: the plan's settings.
+  if [ "${CI_UNIT_SERIAL:-0}" = 1 ]; then set -- "$@" -parallel-testing-enabled NO; fi
+  if [ -n "${CI_UNIT_TIME_ALLOWANCE:-}" ]; then
+    set -- "$@" -test-timeouts-enabled YES -default-test-execution-time-allowance "$CI_UNIT_TIME_ALLOWANCE" \
+      -maximum-test-execution-time-allowance "$CI_UNIT_TIME_ALLOWANCE"
+  fi
   while IFS= read -r arg; do
     set -- "$@" "$arg"
   done < "$out/shards/unit-$shard.args"

@@ -167,6 +167,11 @@ jobs:
       # Listing a plan's tests launches the test host: 30-55 s on the Mac, more than ci-test.sh's 300 s on the free
       # macos-26 (run 47449978020). Empty elsewhere, so the script's default stays.
       CI_ENUMERATE_TIMEOUT: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '900' || '' }}
+      # The free macos-26 runs the unit tests one at a time with a 180 s allowance per test (ci-test.sh launch_unit). In
+      # parallel there (run 47455804904) ~19 ran at once on 3 cores: hosted tests got no layout sample in 40 s and
+      # six hit Unit.xctestplan's 60 s. Empty elsewhere: the Mac keeps the plan's parallel run and 60 s.
+      CI_UNIT_SERIAL: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || '' }}
+      CI_UNIT_TIME_ALLOWANCE: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '180' || '' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
       FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
     steps:

@@ -160,7 +160,11 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
 - **Concurrency and time.** Unit in 1 shard, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
   3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
-  40 and 45); each test keeps its own limit from the test plans. Listing a plan's tests may take 900 s
+  40 and 45); each test keeps its own `.timeLimit`. Unit tests run **one at a time** (`CI_UNIT_SERIAL=1`,
+  `-parallel-testing-enabled NO`) with a 180 s allowance per test (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the
+  Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once, hosted tests got no layout sample in 40 s, six
+  were stopped at 60 s and timing tests (`ReadModelCompletionWaitTests`) lost their races. Each of those passes alone.
+  Listing a plan's tests may take 900 s
   (`CI_ENUMERATE_TIMEOUT`; the Mac: 300): the Unit listing launches the app as test host, and on 3 cores it passed 300 s.
   A build there takes 25-40 minutes from clean, and continues after the first compile error, to report them all.
 - **Its own package cache** (`spm-macOS-hosted-…`). The Mac's and Avrea's archive carries macOS AppleDouble entries;
@@ -177,7 +181,9 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Tests on iOS 26.5.** Tests calibrated on iOS 27 skip only below iOS 27, with the reason in the skip; they keep
   running on the Mac. The ones with `#available(iOS 27, *)` branches (`PresentedRootTests`,
   `ReadModelContextFactsTests`, `TrainStoreWipeTests`) already check what holds on the OS at hand and run everywhere.
-  Skipped below iOS 27: none so far. Never skipped: a privacy, consent or sync test.
+  The trait for a skip is `.calibratedOnIOS27("why")` (`RyftTests/Support/CalibratedOnIOS27.swift`). Skipped below
+  iOS 27: none so far; every failure on iOS 26.5 so far was the starved runner (above). Never skipped: a privacy,
+  consent, sync, read-model or auth test.
 
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac
