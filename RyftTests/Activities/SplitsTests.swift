@@ -31,7 +31,8 @@ struct SplitsTests {
         let last = splits[3]
         #expect(abs(last.distanceM - 510) < 0.5 && abs(last.durationSec - 170) < 0.2)
         #expect(last.end == fixes[1170].timestamp)
-        #expect(abs(splits.map(\.durationSec).reduce(0, +) - 1170) < 1e-6)
+        let totalSec: Double = splits.map(\.durationSec).reduce(0, +) // typed: slow to infer on Xcode 26
+        #expect(abs(totalSec - 1170) < 1e-6)
     }
 
     /// A remainder under 5 % of a split at Finish is GPS overshoot at a round-number finish, not a split.
@@ -78,7 +79,8 @@ struct SplitsTests {
         let replay = TrackReplay(trail, .gps(.trail, barometer: true))
         let ascents = replay.splits.map { $0.ascentM ?? -1 }
         // 400 m up over the first 4 km (100 m per km), then down.
-        #expect(abs(ascents.prefix(4).reduce(0, +) - 400) < 10, "\(ascents)")
+        let climbed: Double = ascents.prefix(4).reduce(0, +)
+        #expect(abs(climbed - 400) < 10, "\(ascents)")
         #expect(ascents.dropFirst(5).allSatisfy { $0 < 3 }, "\(ascents)")
     }
 

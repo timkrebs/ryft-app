@@ -72,11 +72,14 @@ final class PerformanceTests: XCTestCase {
     /// uploads it: request built and encoded with the app's encoder.
     func testBuildingAFullSyncPage() {
         let start = Date(timeIntervalSince1970: 1_790_000_000)
-        let samples = (0..<20_000).map { i in
-            Sample(type: SampleType.allCases[i % SampleType.allCases.count],
-                   start: start.addingTimeInterval(Double(i) * 60),
-                   end: start.addingTimeInterval(Double(i) * 60 + 5),
-                   value: 50 + Double(i % 40), unit: "count/min", source: "com.apple.health")
+        let types: [SampleType] = SampleType.allCases // typed: slow to infer on Xcode 26
+        let samples: [Sample] = (0..<20_000).map { (i: Int) -> Sample in
+            let offset: Double = Double(i) * 60
+            let value: Double = 50 + Double(i % 40)
+            return Sample(type: types[i % types.count],
+                          start: start.addingTimeInterval(offset),
+                          end: start.addingTimeInterval(offset + 5),
+                          value: value, unit: "count/min", source: "com.apple.health")
         }
         let options = XCTMeasureOptions()
         options.iterationCount = 10

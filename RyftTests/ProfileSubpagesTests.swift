@@ -475,8 +475,12 @@ struct ProfileSubpagesHostedTests {
             return true
         }
         try #require(drew)
-        return stride(from: 0, to: bytes.count, by: 4).reduce(0) { n, i in
-            n + (match(Double(bytes[i]) / 255, Double(bytes[i + 1]) / 255, Double(bytes[i + 2]) / 255) ? 1 : 0)
+        return stride(from: 0, to: bytes.count, by: 4).reduce(0) { (n: Int, i: Int) -> Int in // typed: slow to infer on Xcode 26
+            let red: Double = Double(bytes[i]) / 255
+            let green: Double = Double(bytes[i + 1]) / 255
+            let blue: Double = Double(bytes[i + 2]) / 255
+            let hit: Int = match(red, green, blue) ? 1 : 0
+            return n + hit
         }
     }
 
@@ -738,7 +742,8 @@ struct ProfileSubpagesHostedTests {
             try await w.wait("saved") { store.behavior(id) != nil }
             let platform = try await api.behaviors()
             #expect(platform.filter { $0.name == "Evening walk" }.map(\.id) == [id], "one habit, its id")
-            #expect(store.behaviors.filter { $0.name == "Evening walk" }.count == 1)
+            let storeWalks: [Behavior] = store.behaviors.filter { (behavior: Behavior) -> Bool in behavior.name == "Evening walk" }
+            #expect(storeWalks.count == 1)
         }
     }
 

@@ -36,10 +36,19 @@ jobs:
           if [ -n "$BASE" ]; then range="--log-opts=$BASE..HEAD"; else range=""; fi
           ./gitleaks git --redact --no-banner --config .gitleaks.toml $range .
 
+  # MAC_POOL=free (docs/CI.md → Free runner): the Mac is off and CodeQL stays on it, so it skips with a notice.
+  codeql-mac-off:
+    name: CodeQL (Mac off)
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.MAC_POOL == 'free'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "::notice::MAC_POOL=free, the Mac is off, so CodeQL skips this week. It runs again once the variable is gone (gh variable delete MAC_POOL)."
+
   codeql:
     name: CodeQL (Swift)
-    # Schedule and manual runs only: no pull_request (fork) event ever reaches the self-hosted Mac.
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Schedule and manual runs only: no pull_request (fork) event ever reaches the self-hosted Mac. Not while the Mac
+    # is off (MAC_POOL=free): see codeql-mac-off.
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && vars.MAC_POOL != 'free'
     runs-on: [self-hosted, macOS, ARM64, ryft-mac]
     timeout-minutes: 60
     permissions:

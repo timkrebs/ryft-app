@@ -46,7 +46,8 @@ struct PlanBuilderNameTests {
         try await HostedWindow.run(width: 402, height: 874, bottomInset: 0, typeSize: .accessibility3,
                                    category: .accessibilityExtraLarge, PlanBuilderView(plan: plan)) { w in
             try await w.settle()
-            let field = try #require(field(holding: plan.name, in: w), "the name's field")
+            // `self.`: in #require, Xcode 26's Swift takes `field` for the constant being declared.
+            let field = try #require(self.field(holding: plan.name, in: w), "the name's field")
             let whole = needs(plan.name, width: field.bounds.width)
             let oneLine = needs("U", width: field.bounds.width)
             #expect(whole > oneLine * 1.5, "the name is longer than a line here: \(whole) vs \(oneLine)")
