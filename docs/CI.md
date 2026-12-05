@@ -158,12 +158,15 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
   refuses before it tags anything: a release PR that lands meanwhile is released by re-running its run once the Mac is
   back.
 - **Mac-only steps** skip (`POOL` is `free`, not `mac`): the disk floor, "Earlier simulators" and "Delete the simulator".
-- **Concurrency and time.** Unit in 1 shard, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
+- **Concurrency and time.** Unit in 2 shards, then UI smoke with 1 worker: 2 + 2 would boot four simulators at once on
   3 cores and 7 GB. The job may take 180 minutes, the Unit + UI smoke step 120 and a manual Full plan 150 (the Mac: 75,
-  40 and 45); each test keeps its own `.timeLimit`. Unit tests run **one at a time** (`CI_UNIT_SERIAL=1`,
-  `-parallel-testing-enabled NO`) with a 180 s allowance per test (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the
-  Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once, hosted tests got no layout sample in 40 s, six
-  were stopped at 60 s and timing tests (`ReadModelCompletionWaitTests`) lost their races. Each of those passes alone.
+  40 and 45); each test keeps its own `.timeLimit`. Each unit shard runs its tests **one at a time**
+  (`CI_UNIT_SERIAL=1`, `-parallel-testing-enabled NO`), so two run at once, with a 180 s allowance per test
+  (`CI_UNIT_TIME_ALLOWANCE`; the plan's 60 s on the Mac): in parallel on 3 cores (run 47455804904) about 19 ran at once,
+  hosted tests got no layout sample in 40 s, six were stopped at 60 s and timing tests (`ReadModelCompletionWaitTests`)
+  lost their races; one serial shard took 58:39 of a 118-minute job (run 47469617858).
+  The unsigned build there has no App Group, so the first open of `TrainStore.shared` falls back to memory only after
+  ~33 s of CoreData diagnostics; `HostedWindow.run` opens it before any window, so no hosted wait pays for it.
   Listing a plan's tests may take 900 s
   (`CI_ENUMERATE_TIMEOUT`; the Mac: 300): the Unit listing launches the app as test host, and on 3 cores it passed 300 s.
   A build there takes 25-40 minutes from clean, and continues after the first compile error, to report them all.
@@ -181,9 +184,14 @@ free for a public repository). Never the `xcode-27` larger runner: it's billed.
 - **Tests on iOS 26.5.** Tests calibrated on iOS 27 skip only below iOS 27, with the reason in the skip; they keep
   running on the Mac. The ones with `#available(iOS 27, *)` branches (`PresentedRootTests`,
   `ReadModelContextFactsTests`, `TrainStoreWipeTests`) already check what holds on the OS at hand and run everywhere.
-  The trait for a skip is `.calibratedOnIOS27("why")` (`RyftTests/Support/CalibratedOnIOS27.swift`). Skipped below
-  iOS 27: none so far; every failure on iOS 26.5 so far was the starved runner (above). Never skipped: a privacy,
-  consent, sync, read-model or auth test.
+  The traits are in `RyftTests/Support/CalibratedOnIOS27.swift`: `.calibratedOnIOS27("why")` (skips below iOS 27) and
+  `.needsIOS27SDK("why")` (skips when the app was built with an older SDK, read from the host's `DTPlatformVersion`;
+  Xcode 27.2, which ships, always runs it). Skipped below iOS 27: none. Skipped on an Xcode 26 build:
+  `MyDayNocturneTests/offlineMessage` (Try again under 44 pt in both runs on Xcode 26.6; 44 pt when built with Xcode
+  27.2 and run on iOS 26.1). Never skipped: a privacy, consent, sync, read-model or auth test.
+  Open on iOS 26.5: `TrainResidualRiskTests/aDiscardTheStoreRefusesKeepsTheWorkoutAndARetryPersistsBoth` (after a
+  refused discard, `context.rollback()` brings the ops back but the main context no longer fetches the session; likely
+  SwiftData below iOS 27, not a race; to be fixed in Train's sync, not skipped).
 
 ### Fewer runs on the Mac
 No free GitHub image had Xcode 27.2 on 2026-11-29, so CI went to the Mac

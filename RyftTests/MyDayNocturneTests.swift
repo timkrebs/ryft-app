@@ -366,7 +366,8 @@ struct MyDayNocturneTests {
         MyDayContent(day: MockMyDay.today, isToday: true, phase: .offline, items: [])
     }
 
-    @Test("Offline with nothing saved, the card and the screen say so with Try again, no outline rows")
+    @Test("Offline with nothing saved, the card and the screen say so with Try again, no outline rows",
+          .needsIOS27SDK("the iOS 26.5 SDK (Xcode 26.6) gives Try again's button less than its 44 pt"))
     func offlineMessage() async throws {
         let views: [(String, AnyView)] = [("card", AnyView(card(Self.offlineContent))),
                                           ("screen", AnyView(page(Self.offlineContent)))]

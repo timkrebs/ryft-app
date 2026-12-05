@@ -156,8 +156,9 @@ jobs:
       # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
       # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
       # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet. The free macos-26
-      # (3 cores, 7 GB): 1 + 1, one after the other; 2 + 2 would boot four simulators at once there.
-      UNIT_SHARDS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      # (3 cores, 7 GB): 2 unit shards, each one test at a time (CI_UNIT_SERIAL), then 1 UI worker; one serial shard
+      # took 58:39 of a 118-minute job (run 47469617858), 2 + 2 would boot four simulators at once there.
+      UNIT_SHARDS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '2' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
       UI_WORKERS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
       # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
       # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
@@ -167,9 +168,10 @@ jobs:
       # Listing a plan's tests launches the test host: 30-55 s on the Mac, more than ci-test.sh's 300 s on the free
       # macos-26 (run 47449978020). Empty elsewhere, so the script's default stays.
       CI_ENUMERATE_TIMEOUT: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '900' || '' }}
-      # The free macos-26 runs the unit tests one at a time with a 180 s allowance per test (ci-test.sh launch_unit). In
-      # parallel there (run 47455804904) ~19 ran at once on 3 cores: hosted tests got no layout sample in 40 s and
-      # six hit Unit.xctestplan's 60 s. Empty elsewhere: the Mac keeps the plan's parallel run and 60 s.
+      # The free macos-26 runs each unit shard's tests one at a time (two shards: two at once) with a 180 s allowance per
+      # test (ci-test.sh launch_unit). In parallel there (run 47455804904) ~19 ran at once on 3 cores: hosted tests got
+      # no layout sample in 40 s and six hit Unit.xctestplan's 60 s. Empty elsewhere: the Mac keeps the plan's parallel
+      # run and 60 s.
       CI_UNIT_SERIAL: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || '' }}
       CI_UNIT_TIME_ALLOWANCE: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '180' || '' }}
       # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.

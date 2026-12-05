@@ -79,6 +79,10 @@ final class HostedWindow {
         while busy { try await Task.sleep(for: .milliseconds(25)) }
         busy = true
         defer { busy = false }
+        // The app's store, opened once per test process before any window, not by a view mid-wait: without the App Group
+        // (an unsigned build, as on the free macos-26) CoreData is denied the file and falls back to memory only after ~33 s
+        // of diagnostics on the main thread, which a wait's first check then paid for (run 47469617858: "0 polls in 37.5 s").
+        _ = TrainStore.shared
         let scene = try await windowScene()
         let root = AnyView(content.previewEnvironment().environment(\.dynamicTypeSize, typeSize))
         let hosted = HostedWindow(scene: scene, root: root, size: CGSize(width: width, height: height),
