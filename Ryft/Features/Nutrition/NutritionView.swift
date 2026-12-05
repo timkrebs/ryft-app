@@ -3,9 +3,12 @@ import SwiftUI
 struct NutritionEntryView: View {
     var closeMealEditor: (() -> Void)?
     var tabMealEditor: Binding<NutritionMealEditorRoute?>?
+    /// The tab's coach row (the brief's Fuel slice): the first block, also over the "not available" line (Demo).
+    var coachRow: CoachRowSlot?
 
     @Environment(\.appEnvironment) private var env
     @Environment(AppState.self) private var state
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tabDiary: (scope: Scope, model: NutritionDiaryModel)?
 
     private struct Scope: Hashable {
@@ -23,14 +26,21 @@ struct NutritionEntryView: View {
             let api = env.api as? APIClient
             Group {
                 if let scope, let tabDiary, tabDiary.scope == scope {
-                    NutritionView(model: tabDiary.model, tabMealEditor: tabMealEditor)
+                    NutritionView(model: tabDiary.model, tabMealEditor: tabMealEditor, coachRow: coachRow)
                         .id(scope)
                 } else {
                     ScreenScaffold(showsHeader: false) {
                         NutritionTab.header
-                        if scope == nil || api == nil {
-                            InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
+                        VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
+                            if let coachRow {
+                                CoachRow(coachRow.content, action: coachRow.open)
+                                    .transition(.opacity)
+                            }
+                            if scope == nil || api == nil {
+                                InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
+                            }
                         }
+                        .animation(Theme.Motion.respecting(reduceMotion), value: coachRow != nil)
                     }
                 }
             }
@@ -96,6 +106,8 @@ struct NutritionView: View {
     @State private var confirmingDiscard = false
     @Environment(\.scenePhase) private var scenePhase
     var tabMealEditor: Binding<NutritionMealEditorRoute?>?
+    /// The tab's coach row, shown on today only (`NutritionDayLayoutView`).
+    var coachRow: CoachRowSlot?
 
     var body: some View {
         page
@@ -146,7 +158,8 @@ struct NutritionView: View {
         if let tabMealEditor {
             ScreenScaffold(showsHeader: false, refresh: { await loadDay(force: true) }) {
                 NutritionTab.header
-                NutritionDayLayoutView(model: model, overview: overview, retry: { await loadDay(force: true) }) {
+                NutritionDayLayoutView(model: model, overview: overview, coachRow: coachRow,
+                                       retry: { await loadDay(force: true) }) {
                     editor = $0
                 } pending: {
                     pendingCard

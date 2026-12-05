@@ -116,6 +116,13 @@ final class StrainViewModel {
                     failure: failure, scoring: StrainBoard.DayScoring(scoringState, isToday: isToday))
     }
 
+    /// The coach row's strain so far (steps 3–5 design note §5): the shown day's own score and its `day`, as Today's tiles
+    /// give it. `CoachBriefModel` says "so far" only against a brief of that same day.
+    var strainSoFar: CoachBriefModel.DayStrain? {
+        guard let score = detail?.score, let strain = score.strain else { return nil }
+        return CoachBriefModel.DayStrain(day: score.day, value: strain)
+    }
+
     /// The Fitness sections' score: the day's newest (a range refresh can be newer than the cached detail).
     var fitnessScore: DailyScore? { state.newestScore(for: date) }
 
