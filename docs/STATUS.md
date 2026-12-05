@@ -18,6 +18,14 @@
   `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
   (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
 
+## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
+
+**Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and
+`today.recommendation` (Fitness under the strain tiles, Nutrition first, Sleep in Day mode before the night cards),
+kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel or Recovery. One owner
+(`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
+
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
 Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
