@@ -1057,8 +1057,32 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         let uses = remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true && statusConsentNamed
         let paused = uses && lock.withLock { statusPeriods.hasStatus(on: day ?? clock.day(at: now)) }
         let scenario = paused ? MockCoach.Scenario.paused : coachBriefScenario
-        guard let day else { return MockCoach.brief(scenario, on: now, clock: clock) }
-        return MockCoach.brief(scenario, day: day, stale: false, now: now)
+        let brief = day.map { MockCoach.brief(scenario, day: $0, stale: false, now: now) } ?? MockCoach.brief(scenario, on: now, clock: clock)
+        return settingUp(brief) { ready in
+            day.map { MockCoach.brief(ready, day: $0, stale: false, now: now) } ?? MockCoach.brief(ready, on: now, clock: clock)
+        }
+    }
+
+    /// Demo's "Set up your coach" (RFT-171): what the setup wrote clears its codes from `setup.missing`, as the steps 3–5
+    /// design note reads G10 (a goal profile clears `goal` and `height`, `PATCH /v1/me` `birth_year` and `weight`). With
+    /// nothing left, the brief is Mara's, a fuel plan; otherwise the same brief, still without one, missing the rest.
+    private func settingUp(_ brief: CoachBrief, ready: (MockCoach.Scenario) -> CoachBrief) -> CoachBrief {
+        guard brief.fuel == nil, brief.setup.state.resolved != .ready, !brief.setup.missing.isEmpty else { return brief }
+        let (profile, patches) = lock.withLock { (storedGoalProfile, mePatches) }
+        var cleared: Set<CoachSetupNeed> = []
+        if profile != nil { cleared.formUnion([.goal, .height]) }
+        if patches.contains(where: { $0.birthYear != nil }) { cleared.insert(.birthYear) }
+        if patches.contains(where: { ($0.weightKg ?? nil) != nil }) { cleared.insert(.weight) }
+        let missing = brief.setup.missing.filter { !cleared.contains($0) }
+        guard missing != brief.setup.missing else { return brief }
+        guard missing.isEmpty else {
+            return CoachBrief(day: brief.day, asOf: brief.asOf, stale: brief.stale,
+                              setup: CoachSetup(state: brief.setup.state, missing: missing), stance: brief.stance,
+                              train: brief.train, fuel: nil, recover: brief.recover, reasons: brief.reasons,
+                              confidence: brief.confidence, calibration: brief.calibration, guardrails: brief.guardrails,
+                              yesterday: brief.yesterday, levers: brief.levers)
+        }
+        return ready(.mara)
     }
 
     // MARK: The status switch

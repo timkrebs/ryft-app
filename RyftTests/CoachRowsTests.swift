@@ -201,10 +201,23 @@ struct CoachRowsTests {
         #expect(row.captions.last == "Fuel counts once 2 of your last 3 days are logged.")
     }
 
-    @Test func noPlanOpensTheWhySheetUntilSetupExists() throws {
+    /// PR C: the setup exists, so the no-plan row opens it ("Set up your coach"), and its hint says so.
+    @Test func noPlanOpensSetup() throws {
         let row = try Support.presentation(.notSetUp).coachRow(.nutrition)
         #expect(row.value == "–")
         #expect(row.captions.first == "No fuel plan yet")
+        #expect(row.opens == .setup)
+        #expect(row.accessibilityHint == "Opens setup")
+        let german = try Support.presentation(.notSetUp, locale: Locale(identifier: "de_DE")).coachRow(.nutrition)
+        #expect(german.accessibilityHint == "Öffnet die Einrichtung")
+    }
+
+    /// Without nutrition access no write can make a plan: no setup, the Why sheet as every other row.
+    @Test func noPlanWithoutNutritionAccessOpensTheWhySheet() throws {
+        let brief = try Support.edited("coach-brief-not-set-up") {
+            $0["setup"] = ["state": "incomplete", "missing": ["goal", "nutrition_access"]]
+        }
+        let row = Support.presentation(brief).coachRow(.nutrition, consentCanHelp: true)
         #expect(row.opens == .why)
         #expect(row.accessibilityHint == "Opens how today was decided")
     }
@@ -231,7 +244,7 @@ struct CoachRowsTests {
         #expect(row.accessibilityHint == "Opens how today was decided")
         #expect(!row.accessibilityHint.contains("consent"))
         #expect(Support.presentation(try Support.brief("coach-brief-not-set-up")).coachRow(.nutrition, consentCanHelp: true).opens
-            == .why, "consent not missing: the Why sheet, whatever the consent state")
+            == .setup, "consent not missing: setup, whatever the consent state")
     }
 
     // MARK: Sleep

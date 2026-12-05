@@ -17,6 +17,9 @@ struct CoachWhyContent: Equatable, Sendable {
         let reasons: [ReasonRowContent]
         /// Training while calibrating: the baselines' progress rows.
         let progress: [PillarConfidenceContent.Progress]
+        /// Fuel in a guardrail state: the card's "Fuel first" panel, first in the section (steps 3–5 design-spec §6), so the
+        /// sheet names it; what it changed is said there, not again in `lines`.
+        var guardrail: GuardrailPanelContent? = nil
     }
 
     /// Design-spec §13.8: three small blocks; an empty block is left out.
@@ -103,14 +106,13 @@ extension CoachBriefPresentation {
         if let fuel = brief.fuel {
             if let deficit = deficitSentence(fuel) { lines.append(deficit) }
             if let delta = deltaLine(fuel) { lines.append(delta) }
-            lines += guardrail?.changes ?? []
             if Self.confidenceKind(brief.confidence.fuel) == .missing { lines.append(notCountedLine) }
         } else {
             lines.append(noPlanLine)
             if let setup = setupLine { lines.append(setup) }
         }
         return .init(id: .fuel, title: sectionTitle(.fuel), confidence: confidence.items[2], lines: lines,
-                     reasons: reasons(.fuel), progress: [])
+                     reasons: reasons(.fuel), progress: [], guardrail: guardrail)
     }
 
     private func sectionTitle(_ id: CoachWhyContent.Section.ID) -> String {

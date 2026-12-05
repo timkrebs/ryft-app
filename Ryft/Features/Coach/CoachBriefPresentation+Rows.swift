@@ -74,20 +74,31 @@ extension CoachBriefPresentation {
 
     /// The plan's kcal and macros, the noun, the deficit tag (halved, paused), the Why sheet's delta line (the rest-day rule
     /// from served deltas only, dated on a stale brief) and, while fuel isn't counted yet, why. Without a plan: "–", the
-    /// no-plan line and what to add; with consent missing the whole row opens the consent screen, but only when agreeing
-    /// can help (`consentCanHelp`): otherwise the Why sheet at Fuel, as every other row.
+    /// no-plan line and what to add, and the whole row opens what Today's "Set up" link opens (`CoachBrief.setupEntry`):
+    /// "Set up your coach", or with consent missing the consent screen, but only when agreeing can help
+    /// (`consentCanHelp`). Otherwise the Why sheet at Fuel, as every other row.
     private func nutritionCoachRow(consentCanHelp: Bool) -> CoachRowContent {
         guard let fuel = brief.fuel else {
             let captions = [noPlanLine, setupLine].compactMap { $0 }
-            let opensConsent = consentCanHelp && brief.setup.state.resolved != .ready && brief.setup.missing.contains(.consent)
-            let hint = opensConsent
-                ? String(localized: "coach.row.consent.hint", defaultValue: "Opens your consent", bundle: bundle, locale: locale,
-                         comment: "VoiceOver hint on the Nutrition tab's coach row without a fuel plan while consent is missing: it opens the consent screen.")
-                : whyHint
+            let opens: CoachRowContent.Opens
+            let hint: String
+            switch brief.setupEntry(consentCanHelp: consentCanHelp) {
+            case .consent:
+                opens = .consent
+                hint = String(localized: "coach.row.consent.hint", defaultValue: "Opens your consent", bundle: bundle, locale: locale,
+                              comment: "VoiceOver hint on the Nutrition tab's coach row without a fuel plan while consent is missing: it opens the consent screen.")
+            case .setup:
+                opens = .setup
+                hint = String(localized: "coach.row.setup.hint", defaultValue: "Opens setup", bundle: bundle, locale: locale,
+                              comment: "VoiceOver hint on the Nutrition tab's coach row without a fuel plan: it opens Set up your coach.")
+            case nil:
+                opens = .why
+                hint = whyHint
+            }
             return CoachRowContent(slice: .nutrition, kicker: rowKicker, value: Fmt.placeholder, unit: nil, ruler: nil,
                                    macros: [], noun: nil, tag: nil, captions: captions,
                                    accessibilityLabel: Self.sentences([rowSpokenKicker] + captions), accessibilityHint: hint,
-                                   opens: opensConsent ? .consent : .why)
+                                   opens: opens)
         }
         let kcal = Fmt.integer(Double(fuel.energyKcal), locale: locale)
         let noun = String(localized: "coach.row.nutrition.noun", defaultValue: "Fuel plan", bundle: bundle, locale: locale,

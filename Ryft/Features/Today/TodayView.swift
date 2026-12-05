@@ -43,6 +43,8 @@ struct TodayView: View {
     @State private var whyOpening: CoachWhyOpening?
     /// The status sheet, from the brief card's status control (one opening each).
     @State private var statusSheet: AthleteStatusSheetModel?
+    /// "Set up your coach", from the no-plan Fuel row's "Set up" (one opening each).
+    @State private var setupSheet: CoachSetupModel?
 
     private enum NutritionOpening: Hashable { case diary, meal }
 
@@ -95,6 +97,7 @@ struct TodayView: View {
     private func resetLogging() {
         checkinSheet = nil
         statusSheet = nil
+        setupSheet = nil
         quickLogSelection = nil
         showsQuickLog = false
         addingActivity = nil
@@ -214,6 +217,8 @@ struct TodayView: View {
                 .coachBriefLoad(coachBrief, state: appState)
                 .coachWhySheet($whyOpening, model: coachBrief)
                 .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
+                // Close keeps what saved; another account or Demo data closes it (`resetLogging`).
+                .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
                 // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
                 // local is dropped by it (the brief stays as it was).
                 .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
@@ -618,14 +623,27 @@ struct TodayView: View {
     /// The brief card (`today.recommendation`): the stance and its line open the Why sheet. Today's strain so far drives the
     /// Train needle (none on a dated brief). "Check in" when the brief asks for it and a check-in can be opened. The status
     /// control opens the status sheet while a status can be set (the gate on, no `404` verdict): six elements, five without.
+    /// Without a fuel plan, Fuel's "Set up" opens "Set up your coach", or "Review consent" the consent screen
+    /// (`CoachBriefModel.setupEntry`).
     @ViewBuilder
     private func coachBriefCard(_ day: TodayContent) -> some View {
-        if !day.hero.isImporting, let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card {
+        let setup = coachBrief.setupEntry
+        if !day.hero.isImporting,
+           let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale)?.card(setup: setup) {
             BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
                       onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
+                      onSetup: setup.map { entry in { openSetup(entry) } },
                       onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("coach.card")
+        }
+    }
+
+    /// "Set up" opens the setup sheet over Today; "Review consent" the consent screen.
+    private func openSetup(_ entry: CoachSetupEntry) {
+        switch entry {
+        case .consent: screens.onboarding.show(.consent)
+        case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: appState, locale: locale)
         }
     }
 

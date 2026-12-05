@@ -42,10 +42,14 @@ struct CoachBriefPresentation: Sendable {
 
     // MARK: - The card
 
-    var card: BriefCardContent {
+    var card: BriefCardContent { card(setup: nil) }
+
+    /// The card with the no-plan Fuel row's link for `setup` (`CoachBrief.setupEntry`): "Set up" or "Review consent"
+    /// (design-spec §7.1); the card draws it only with an action.
+    func card(setup: CoachSetupEntry?) -> BriefCardContent {
         BriefCardContent(kicker: kicker, why: whyTitle, stance: stanceWord, line: line,
                          headerAccessibilityLabel: headerAccessibilityLabel, headerAccessibilityHint: whyHint,
-                         train: trainRow, fuel: fuelRow, recover: recoverRow, guardrail: guardrail,
+                         train: trainRow, fuel: fuelRow(setup: setup), recover: recoverRow, guardrail: guardrail,
                          confidence: confidence, status: status)
     }
 
@@ -329,13 +333,28 @@ struct CoachBriefPresentation: Sendable {
 
     // MARK: - Fuel (design-spec §4.2)
 
-    var fuelRow: BriefRowContent {
+    var fuelRow: BriefRowContent { fuelRow(setup: nil) }
+
+    /// "Set up" (the setup sheet) or "Review consent" (the consent screen) under the no-plan lines (design-spec §7.1).
+    func setupActionTitle(_ entry: CoachSetupEntry) -> String {
+        switch entry {
+        case .setup:
+            String(localized: "coach.setup.action", defaultValue: "Set up", bundle: bundle, locale: locale,
+                   comment: "Coach Fuel row without a plan: the link that opens Set up your coach.")
+        case .consent:
+            String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale,
+                   comment: "Coach: the text button that opens the consent screen.")
+        }
+    }
+
+    /// The Fuel row; without a plan, `setup`'s link under the setup line (nil: none).
+    func fuelRow(setup: CoachSetupEntry?) -> BriefRowContent {
         let label = String(localized: "coach.fuel.label", defaultValue: "Fuel", bundle: bundle, locale: locale,
                            comment: "Coach card: the Fuel row's label.")
         guard let fuel = brief.fuel else {
             let captions = [noPlanLine, setupLine].compactMap { $0 }
             return BriefRowContent(pillar: .fuel, label: label, value: Fmt.placeholder, unit: nil, ruler: nil, macros: [],
-                                   tag: nil, delta: nil, captions: captions, actionTitle: nil,
+                                   tag: nil, delta: nil, captions: captions, actionTitle: setup.map(setupActionTitle),
                                    accessibilityLabel: Self.sentences([label] + captions))
         }
         let kcal = Fmt.integer(Double(fuel.energyKcal), locale: locale)
@@ -746,10 +765,12 @@ struct CoachBriefPresentation: Sendable {
 
     // MARK: - Levers (design-spec §13.6)
 
-    /// One sentence per known lever, at most two, served order; none while paused.
+    /// One sentence per known lever, at most two, served order; none while paused. A lever that says what the guardrail
+    /// panel's "What brings it back" says is left out (the Why sheet's Fuel section shows the panel: said once).
     var leverLines: [String] {
         guard stance != .paused else { return [] }
-        return Array(brief.levers.compactMap(leverSentence).prefix(2))
+        let clears = guardrail?.clears
+        return Array(brief.levers.compactMap(leverSentence).filter { $0 != clears }.prefix(2))
     }
 
     func leverSentence(_ step: CoachStep) -> String? {
