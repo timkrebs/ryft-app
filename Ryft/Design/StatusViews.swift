@@ -103,6 +103,8 @@ struct InlineMessage: View {
     var isRetrying = false
     /// "Details" opens something (a sheet) instead of the inline toggle.
     var onDetails: (() -> Void)?
+    /// "Details" as a link in ink, like "Try again", rather than the quiet secondary label (the Plus failure notice).
+    var detailsAsLink = false
     /// Prefix of the buttons' identifiers: "<prefix>.retry", "<prefix>.details", "<prefix>.action".
     var identifier = "inlineMessage"
     /// A plain action, not a retry ("Garmin Connect in the App Store"): a text button in the buttons' row, after "Try
@@ -246,7 +248,12 @@ struct InlineMessage: View {
             .accessibilityIdentifier("\(identifier).details")
         } else if details != nil {
             Button { showDetails.toggle() } label: {
-                Text(showDetails ? "Hide details" : "Details").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                if detailsAsLink {
+                    Text(showDetails ? "Hide details" : "Details").font(.ryft(.button)).foregroundStyle(Theme.textPrimary)
+                        .modifier(InlineMessageLink())
+                } else {
+                    Text(showDetails ? "Hide details" : "Details").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                }
             }
             .modifier(TextButtonFrame(stacked: stacked))
         }
@@ -999,6 +1006,7 @@ struct TrackerSetupCard: View {
     var later: (() -> Void)?
     /// Just my iPhone: "Add a tracker".
     var addTracker: (() -> Void)?
+    var checkSync: (() -> Void)?
 
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -1030,7 +1038,18 @@ struct TrackerSetupCard: View {
                 }
                 if isOpen {
                     Self.hairline
-                    content
+                    if let checkSync {
+                        VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
+                            VStack(alignment: .leading, spacing: 18) { content }
+                            Button(action: checkSync) {
+                                Text("Check sync").fixedSize(horizontal: false, vertical: true)
+                            }
+                            .ryftLink()
+                            .accessibilityIdentifier("trackerSetup.checkSync")
+                        }
+                    } else {
+                        content
+                    }
                 }
             }
         }

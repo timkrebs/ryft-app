@@ -150,7 +150,7 @@ struct StateMachineIntegrationTests {
         health.access = .notAsked
         let env = AppEnvironment.test(health: health)
         env.settings.healthIntroDone = false
-        let vm = HealthOnboardingViewModel(env: env)
+        let vm = HealthOnboardingViewModel(env: env, answered: { _ in })
         #expect(vm.phase == .explain)
         await vm.connect()
         #expect(vm.phase == .firstSync)
@@ -161,7 +161,7 @@ struct StateMachineIntegrationTests {
     @Test func notNowIsDenied() {
         let env = AppEnvironment.test()
         env.settings.healthIntroDone = false
-        let vm = HealthOnboardingViewModel(env: env)
+        let vm = HealthOnboardingViewModel(env: env, answered: { _ in })
         vm.notNow()
         #expect(vm.phase == .denied && env.settings.healthIntroDone)
     }

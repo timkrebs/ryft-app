@@ -68,6 +68,9 @@ final class ProfileViewModel {
     /// never stands in for a signed-in account: its name, email, provider and zone come from the session then.
     private var accountUser: User? { env.isDemo ? nil : state.user }
 
+    /// The account's cached RYFT Plus (nil in Demo data: the demo's person isn't the account).
+    var accountPlus: Plus? { accountUser?.plus }
+
     /// `User.name` → email → "Apple ID".
     var accountTitle: String {
         if let name = accountUser?.name, !name.isEmpty { return name }
@@ -244,6 +247,7 @@ final class ProfileViewModel {
         let deleted = await auth.deleteAccount()
         // Deleted: this phone forgets the account's tracker steps too (what it wore went with the store).
         if let account, auth.accountID != account { onboarding?.forgetTrackerSteps(of: account) }
+        if deleted, let account { PushRegistrar.forgetAnswers(for: account, in: env.defaults) }
         // Not deleted, and still that account: what the deletion held goes up again (the queue stopped for it).
         if !deleted, account != nil, auth.accountID == account, auth.accountChanges == changes {
             await env.uploader.flush()

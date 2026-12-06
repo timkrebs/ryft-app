@@ -54,14 +54,16 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 
 | event | properties | fires when |
 |---|---|---|
-| `onboarding_step` | `step`: invite, consent, about_you, wear, health, tracker_setup, done | an onboarding step shows (after the yes) |
+| `onboarding_step` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup, done | an onboarding step shows (after the yes) |
+| `onboarding_step_result` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup · `result`: continued, skipped, allowed, not_allowed | a first-run step is answered or deferred. Only notifications use allowed and not_allowed, from iOS status. Apple Health records continued or skipped. The event stays out of the sink until a policy version names it. |
 | `health_access_requested` | none | the Apple Health permission sheet is asked for (not what was granted) |
 | `first_sync_completed` | none | the first sync of the install finishes (no counts) |
 | `screen_viewed` | `screen`: the tabs (including `nutrition`), `quick_log`, `profile_sheet`, and 14 other screens (`AnalyticsScreen`) | a screen or sheet appears |
 | `quick_log_action` | `action`: log_meal, scan_barcode, start_workout, add_activity, journal, add_sleep | a row is chosen in the header's Quick log sheet (`add_sleep` also when it opens the morning check-in) |
 | `feature_used` | `feature`: train_session_started, activity_added, sleep_added, journal_saved, session_rpe_saved, sleep_schedule_saved, train_import_finished, data_exported, problem_reported, notifications_allowed, full_resync | the action succeeded (only a session's start: start plus finish would give a workout's duration) |
 | `recovery_checkin` | `action`: opened, saved, skipped | tracked when the morning check-in opens, a save succeeds or is queued, or you tap Skip, but **never sent**: no privacy version names it (see the gate below) |
-| `error_shown` | `status`: a status bucket · `code`: the platform's error code token | an error card or inline failure shows (never its message or request id) |
+| `plus` | `action`: offer_viewed, purchase_started, pending, cancelled, activated, activation_failed, restore_started, restore_finished · `failure`: none (every other action), and on activation_failed could_not_activate, not_confirmed, other_account, unlinked, unavailable, unverified, store_unavailable | Plus offer, purchase, activation and restore transitions. No price, product ID, transaction ID or request ID. The event stays on-device until a privacy version names it. |
+| `error_shown` | `status`: a status bucket · `code`: the platform's error code token, including plus_required, plus_other_account, plus_unlinked and plus_purchase_not_found | an error card or inline failure shows (never its message or request id) |
 | `nutrition_search_completed` | `lookup`: name, barcode · `query_length`: 1_2, 3_5, 6_10, 11_20, 21+ · `results_count`: 0, 1, 2_5, 6_10, 11_20, 21+ · `has_results` · `latency_ms`: lt_250, 250_499, 500_999, 1000_1999, 2000_4999, 5000+ | a food search or barcode lookup returns its first page: once per search, not again when the page reappears, not for a failure or "Load more". Pages and barcode results hold at most 20, so `11_20` includes a full page |
 | `nutrition_food_opened` | `rank_position`: 1 … 10, 10+ · `is_canonical_staple` (the catalogue's generic food, not branded or private) · `has_default_portion` · `has_last_used_portion` | a search result opens the food's detail |
 | `nutrition_food_logged` | `entry_point`: quick_add_button, detail_sheet, barcode, suggestion, private_food · `unit_mode`: curated_portion, last_used_portion, grams, ml · `is_fractional` (e.g. ½ or 1½ portions) | the meal is saved: one event per **distinct** combination among the foods added in that editor, so three quick-added gram foods send one event. The number of foods in a meal is never sent (a per-food event with timestamps would add up to a meal log) |
@@ -69,6 +71,13 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 | `sync_triggered` | `trigger_source`: homescreen_top_right, homescreen_pull_to_refresh, profile_button, auto_foreground (the quiet sync at a foreground more than 5 minutes after the last, and the sync a released gate resumes). `homescreen_pull_to_refresh` is a pull on any tab, and Today's Try again · `previous_state`: up_to_date, stale, error (the sync button's state at the trigger) | a sync starts through `HomeSyncModel`: Today's sync button, pull to refresh, Profile → Sync now, a foreground. A trigger that joins a running sync sends nothing |
 | `sync_completed` | `trigger_source`: as above · `status`: success, failed, skipped (nothing started: offline or no data source), deferred (Apple Health locked), partial (uploaded, but the scores were still pending when the 3-minute wait ended) · `duration_ms`: lt_1000, 1000_4999, 5000_14999, 15000_59999, 60000+ · `connected_providers_count`: 0, 1, 2+ (direct connections listed by `GET /v1/me/sync` → `sources`, never which) | the sync run, its wait for scores included, ends. `duration_ms` is privacy 2026-11-28 §7's "how long the app showed the sync as running": from the trigger to the end of the run, while the sync button spins (its scoring wait included, since #151). This replaces the 2026-11-27 review's C3 reading (the pull spinner's phase only) |
 | `Application Installed`, `Application Opened`, `Application Backgrounded` | the SDK's app version and build, OS name and version, device type, library version, session id | the SDK, only while started |
+
+`onboarding_step_result` has an empty list in `namingPolicyVersions`. Published §7 (2026-11-28 and 2026-12-01)
+covers which step shows. The answers and the notification permission result require a policy version that names them.
+It is tracked during the first run only (not for a gate shown again later as a sheet). A notification grant during the
+first run is tracked as `onboarding_step_result` (held back by the gate) **and** as `feature_used.notifications_allowed`
+(sent, as for grants from Today or Profile; the published §7 names it). Note for the next §7 revision: with
+`onboarding_step` = `notifications` sent, a missing `notifications_allowed` afterwards hints at a first-run decline.
 
 **The privacy-version gate (platform D322).** `quick_log_action`, `sync_triggered` and `sync_completed` are new in
 privacy 2026-11-28 §7. They go only while the account's current consent (`GET /v1/me` → `consent.policy_version`)
@@ -108,6 +117,10 @@ Checked against rule 3 on 2026-11-27: no existing event carries a health value, 
    every new event.
 
 ## For the privacy policy (legal PR #252)
+
+Proposed addition to the event list for a future §7 revision:
+
+> - whether you continued or skipped each onboarding step, and whether iOS allowed notifications when asked.
 
 Proposed text for the policy's "Usage analytics" section, matching what the app does. It's English, as is the rest of
 the policy.

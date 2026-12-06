@@ -32,6 +32,28 @@
   orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
   no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
 
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
+- Done (step 2): the Plus introduction (`Ryft/Features/Plus/`), its quiet teaser row and the product rows; names, prices
+  and periods only from StoreKit; checked against guideline 3.1.2 (table in the PR). Not wired into Today yet: the brief
+  card (#183/#184) isn't on `main`; the two-line hookup is in `plan.md` → Risks.
+- Done (step 3): the Profile slot and the Plus page (plan, renews/ends, grace, test purchase, stale, Manage subscription,
+  Restore with its outcome); the deletion note on Account and Your data, and the delete alert's paragraph for a renewing
+  subscriber.
+- Verified on the simulator only (dark, AX3, German shots; reviews in `review.md`). Device only: Apple's
+  manage-subscriptions sheet, from the page and after the delete alert.
+- Open: the German "Ask" wording for Ask to Buy, pre-existing English words in German Profile ("Given", "Not set",
+  "Email"), the privacy manifest and App Privacy (Purchase History).
+
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 
 - Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,
@@ -96,8 +118,16 @@
   and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
   requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
   first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
-- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
 - Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
+
+## 2026-12-03 · RFT-192 first run, PR 2 (gaps 4, 6, 7)
+
+- Done: one notification primer (`NotificationPrimer`, a lock-screen example with no health value in its title) as a
+  first-run step after Apple Health, only while `push.enabled` and iOS hasn't asked; Today's second chance uses the same
+  component (`PushPrePromptCard` and the first import's question are gone). "Not now" never asks iOS and keeps Today's
+  card out of the same run. Tracker setup: Done is the one pill, Check sync a text action, the lead says when the first
+  sync runs. `onboarding_step_result` (step, result), enum-only, tracked but not sent until a privacy version names it.
+- Device only: the notification prompt after Continue.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 

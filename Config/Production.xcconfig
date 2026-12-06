@@ -43,6 +43,12 @@ INFOPLIST_OTHER_PREPROCESSOR_FLAGS = -traditional
 // file only reaches our own targets.
 RYFT_STRICT_WARNINGS = NO
 SWIFT_TREAT_WARNINGS_AS_ERRORS = $(RYFT_STRICT_WARNINGS)
+// The one exception: Apple's StoreKitTest header (SKTestTransaction.h) uses SKPaymentTransactionState, deprecated in
+// iOS 18, so with warnings as errors the clang build of that SDK module fails. Only the unit tests (which import it for
+// SKTestSession), and only that module's headers: clang reads `StoreKitTest/…` includes as system headers, whose
+// warnings it doesn't report. Every other clang diagnostic, deprecations included, is still an error.
+RYFT_SDK_DEPRECATIONS_RyftTests = -Xcc --system-header-prefix=StoreKitTest/
+OTHER_SWIFT_FLAGS = $(inherited) $(RYFT_SDK_DEPRECATIONS_$(TARGET_NAME))
 
 // The app's global accent: the AccentColor asset, the ink (#F2F1EC). What nobody tints (an alert's buttons, a caret,
 // a control the root's `.tint` doesn't reach) falls back to it, not to system blue (Nocturne gate §1.10). The widget's

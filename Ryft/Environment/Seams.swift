@@ -210,6 +210,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case todayRedesign = "today.redesign"
     // TODO(coach.enabled): reserved; no coach feature yet.
     case coachEnabled = "coach.enabled"
+    case plusEnabled = "plus.enabled"
     case pushEnabled = "push.enabled"
     // TODO(physiology.card): reserved; no physiology card yet.
     case physiologyCard = "physiology.card"
@@ -265,7 +266,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
         case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2,
-             .recoveryCheckin, .ageEnabled: return false
+             .recoveryCheckin, .ageEnabled, .plusEnabled: return false
         }
     }
 }
@@ -284,6 +285,8 @@ protocol FeatureFlagProvider: AnyObject {
     func newest(_ flag: FeatureFlag) -> Bool
     /// The newest answer's `analytics`, pending or shown.
     var newestAnalytics: AnalyticsConfig? { get }
+    var plusConfig: PlusConfig? { get }
+    var newestPlus: PlusConfig? { get }
     /// `newest`, or nil while nothing is known: no answer for this account (or Demo data) cached or arrived, and nothing
     /// overrides it. For what must tell "off" from "not known yet" (the local reminders: unknown never removes).
     func known(_ flag: FeatureFlag) -> Bool?
@@ -303,7 +306,9 @@ extension FeatureFlagProvider {
     }
 }
 
-/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags.
+/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags. Observable as
+/// `FlagStore` is, so what watches the flags (`PlusStore`) sees a test change them.
+@Observable
 final class StaticFlags: FeatureFlagProvider {
     var overrides: [FeatureFlag: Bool] {
         didSet { onNewest?() }
@@ -312,7 +317,10 @@ final class StaticFlags: FeatureFlagProvider {
     var analytics: AnalyticsConfig? {
         didSet { onNewest?() }
     }
-    var onNewest: (@MainActor () -> Void)?
+    var plus: PlusConfig? {
+        didSet { onNewest?() }
+    }
+    @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
     init(_ overrides: [FeatureFlag: Bool] = [:], analytics: AnalyticsConfig? = nil) {
         self.overrides = overrides
@@ -325,6 +333,8 @@ final class StaticFlags: FeatureFlagProvider {
     /// Previews and tests: the compiled defaults count as an answer.
     func known(_ flag: FeatureFlag) -> Bool? { isOn(flag) }
     var newestAnalytics: AnalyticsConfig? { analytics }
+    var plusConfig: PlusConfig? { plus }
+    var newestPlus: PlusConfig? { plus }
 }
 
 // MARK: - web content (ryftlab.de)

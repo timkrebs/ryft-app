@@ -17,6 +17,7 @@ final class AppEnvironment {
     let health: HealthStore
     /// The platform, and the in-memory one served in demo mode. `api` picks per call.
     let liveAPI: PlatformAPI
+    let storeKit: StoreKitClient
     let demoAPI: PlatformAPI
     let auth: AuthService
     let persistence: Persistence
@@ -106,7 +107,8 @@ final class AppEnvironment {
          persistence: Persistence, clock: AppClock, notifier: Notifier, flags: FeatureFlagProvider,
          connectivity: ConnectivityMonitor, defaults: UserDefaults = .standard, demoOverride: Bool? = nil,
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
-         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil) {
+         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil,
+         storeKit: StoreKitClient = MockStoreKitClient()) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
         self.content = content
@@ -115,6 +117,7 @@ final class AppEnvironment {
         self.settings = settings
         self.health = health
         self.liveAPI = liveAPI
+        self.storeKit = storeKit
         self.demoAPI = demoAPI
         self.auth = auth
         self.persistence = persistence
@@ -135,7 +138,7 @@ final class AppEnvironment {
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
-            analyticsSink: AnalyticsSinks.live(), background: .live())
+            analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient())
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true
@@ -177,7 +180,8 @@ final class AppEnvironment {
                      online: Bool = true, content: MockContentSource = MockContentSource(),
                      analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
                      persistence: Persistence? = nil, background: BackgroundAvailability? = nil,
-                     defaults: UserDefaults? = nil) -> AppEnvironment {
+                     defaults: UserDefaults? = nil, storeKit: StoreKitClient = MockStoreKitClient(),
+                     demo: Bool = false) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there. A test of a relaunch passes the first graph's.
@@ -186,8 +190,8 @@ final class AppEnvironment {
             settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
             persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: false,
-            content: content, analyticsSink: analyticsSink, background: background)
+            defaults: defaults, demoOverride: demo,
+            content: content, analyticsSink: analyticsSink, background: background, storeKit: storeKit)
         // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
         env.recoveryGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second
