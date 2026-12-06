@@ -541,6 +541,16 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// D334, D336: minutes with a heart rate outside the day's main night (0 to 1,440; 1,500 on a 25-hour day); the same
     /// `nil` rule as `heartZoneMinutes`.
     var hrMinutesAwake: Int? = nil
+    /// D331, served behind `today.recommendation`: 0–100, how alike the main sleep windows of the last 8 nights were (an
+    /// approximation of the Sleep Regularity Index). Not `sleepConsistency`. `nil` while the flag is off or on too few nights.
+    var sleepRegularity: Int? = nil
+    /// D331: minutes between the sleep midpoint of weekend and weekday nights over the last 28 nights; `nil` as above.
+    var socialJetlagMin: Int? = nil
+    /// D332: the status the user set for `day` (`sick`, `injured`, `travelling`, `on_break`; OPEN, see `AthleteStatus`),
+    /// `nil` for normal, while the flag is off, or without a consent that names the status. Health data: decoded, never
+    /// encoded, so the day cache never keeps one past a withdrawal (like `heartZoneMinutes`); `GET /v1/me/status` is the
+    /// source to show. Not `state`, `scoringState` or `coverage.status`.
+    var athleteStatus: String? = nil
 
     var id: String { day }
     var date: Date { DayFormat.date(from: day) ?? .now }
@@ -562,8 +572,12 @@ struct DailyScore: Codable, Identifiable, Hashable {
          modelVersion: String? = nil, scoringState: ScoringState? = nil,
          baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil,
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
-         hrrBpm: Double? = nil, activeMin: Int? = nil) {
+         hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
+         athleteStatus: String? = nil) {
         self.day = day
+        self.sleepRegularity = sleepRegularity
+        self.socialJetlagMin = socialJetlagMin
+        self.athleteStatus = athleteStatus
         self.baselineHrvDays = baselineHrvDays
         self.baselineRhrDays = baselineRhrDays
         self.calibratingReason = calibratingReason
@@ -609,13 +623,17 @@ struct DailyScore: Codable, Identifiable, Hashable {
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
-             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
+             baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
+             sleepRegularity, socialJetlagMin
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
     /// two from the platform's rows (D336), so this iPhone never stores them (Codex review of the RFT-142 follow-up).
     /// The export writes them itself (`DataExport.Day`).
     private enum HeartZoneKeys: String, CodingKey { case heartZoneMinutes, hrMinutesAwake }
+
+    /// The same for the status (D332): a health value the day cache must not keep.
+    private enum StatusKeys: String, CodingKey { case athleteStatus }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -666,6 +684,10 @@ struct DailyScore: Codable, Identifiable, Hashable {
         let zones = try decoder.container(keyedBy: HeartZoneKeys.self)
         heartZoneMinutes = (try? zones.decodeLenientInt(.heartZoneMinutes)) ?? nil
         hrMinutesAwake = (try? zones.decodeLenientInt(.hrMinutesAwake)) ?? nil
+        // D331, D332: served behind `today.recommendation`; absent or `null` while it is off, and a wrong value costs the field.
+        sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
+        socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
+        athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil
     }
 
     /// The server's state. `null` (an older cached payload) is read like the
@@ -1217,8 +1239,16 @@ struct TrendSeries: Codable, Hashable {
     var min: Double?
     var max: Double?
     var baseline: Double?
+    /// D332, served behind `today.recommendation`: the status periods that overlap `[from, to]`, unclipped, newest `from`
+    /// first, so the chart can mark sick, injured, travelling and break days. `[]` without one, with the flag off or
+    /// without a consent that names the status; `nil` on a server that doesn't send it. Health data, **encoded** (design
+    /// note K2): Insights paints from the cache (`CachedTrend`), so marks that weren't kept would never reach a card.
+    /// `Repository.forgetStatusMarks()` strips them from every cached series when the confirmed grant changes (§3.4).
+    var statusPeriods: [StatusPeriod]? = nil
 
-    init(metric: String, range: String, points: [TrendPoint], avg: Double?, min: Double?, max: Double?, baseline: Double?) {
+    init(metric: String, range: String, points: [TrendPoint], avg: Double?, min: Double?, max: Double?, baseline: Double?,
+         statusPeriods: [StatusPeriod]? = nil) {
+        self.statusPeriods = statusPeriods
         self.metric = metric
         self.range = range
         self.points = points
@@ -1230,7 +1260,27 @@ struct TrendSeries: Codable, Hashable {
 
     enum CodingKeys: String, CodingKey { case metric, range, from, to, points, avg, min, max, baseline }
 
+    private enum StatusKeys: String, CodingKey { case statusPeriods }
+
+    /// The served fields, and `status_periods` when there are any to keep (`nil` writes no key, so it reads back `nil`).
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(metric, forKey: .metric)
+        try c.encode(range, forKey: .range)
+        try c.encodeIfPresent(from, forKey: .from)
+        try c.encodeIfPresent(to, forKey: .to)
+        try c.encode(points, forKey: .points)
+        try c.encodeIfPresent(avg, forKey: .avg)
+        try c.encodeIfPresent(min, forKey: .min)
+        try c.encodeIfPresent(max, forKey: .max)
+        try c.encodeIfPresent(baseline, forKey: .baseline)
+        var status = encoder.container(keyedBy: StatusKeys.self)
+        try status.encodeIfPresent(statusPeriods, forKey: .statusPeriods)
+    }
+
     init(from decoder: Decoder) throws {
+        // A missing or malformed list is `nil`; in a valid list only the periods that fail are skipped.
+        statusPeriods = (try? decoder.container(keyedBy: StatusKeys.self))?.decodeLossyArray(StatusPeriod.self, .statusPeriods)
         let c = try decoder.container(keyedBy: CodingKeys.self)
         metric = try c.decodeIfPresent(String.self, forKey: .metric) ?? ""
         range = try c.decodeIfPresent(String.self, forKey: .range) ?? ""
@@ -1402,13 +1452,14 @@ struct User: Codable, Hashable {
     var weightKg: Double? = nil
     var weightSource: WeightSource? = nil
     var weightMeasuredAt: Date? = nil
+    var plus: Plus? = nil
     // The presence of "goal", including an explicit null, is the server capability.
     var servesBodyFields = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
         case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
-        case goal, sex, weightKg, weightSource, weightMeasuredAt
+        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus
     }
 
     init(id: UUID, name: String, email: String? = nil, provider: String? = nil, tz: String, maxHr: Int,
@@ -1417,7 +1468,8 @@ struct User: Codable, Hashable {
          consent: Consent? = nil, birthYear: Int? = nil, maxHrSource: MaxHRSource = .default,
          sources: [UserSource] = [], accountHint: AccountHint? = nil,
          goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
-         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false) {
+         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil) {
+        self.plus = plus
         self.goal = goal
         self.sex = sex
         self.weightKg = weightKg
@@ -1468,6 +1520,7 @@ struct User: Codable, Hashable {
         weightKg = try c.decodeIfPresent(Double.self, forKey: .weightKg)
         weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
         weightMeasuredAt = try c.decodeIfPresent(Date.self, forKey: .weightMeasuredAt)
+        plus = try? c.decodeIfPresent(Plus.self, forKey: .plus)
         servesBodyFields = c.contains(.goal)
     }
 
@@ -1495,6 +1548,7 @@ struct User: Codable, Hashable {
         try c.encodeIfPresent(weightKg, forKey: .weightKg)
         try c.encodeIfPresent(weightSource, forKey: .weightSource)
         try c.encodeIfPresent(weightMeasuredAt, forKey: .weightMeasuredAt)
+        try c.encodeIfPresent(plus, forKey: .plus)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).
@@ -1520,6 +1574,41 @@ enum SourceKind: String, Codable, CaseIterable, Hashable, Sendable {
 struct Consent: Codable, Hashable, Sendable {
     let policyVersion: String
     let grantedAt: Date
+    /// The grant's identity: `granted_at` exactly as RYFT sent it (microseconds included; `Date` parsing and the store's
+    /// whole-second dates would lose them). The contract has no grant ID (`docs/API_REQUESTS.md`, CB7): a same-version
+    /// grant after a withdrawal is a new row with a later `granted_at`. Kept through the store (`encode(to:)`).
+    let grant: String
+
+    /// Built here (the demo platform, previews, tests): the time as RFC 3339, fractions only when it has some, as the
+    /// platform writes a whole second.
+    init(policyVersion: String, grantedAt: Date) {
+        self.policyVersion = policyVersion
+        self.grantedAt = grantedAt
+        let seconds = grantedAt.timeIntervalSinceReferenceDate
+        grant = Date.ISO8601FormatStyle(includingFractionalSeconds: seconds != seconds.rounded(.down)).format(grantedAt)
+    }
+
+    private enum CodingKeys: String, CodingKey { case policyVersion, grantedAt }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        policyVersion = try c.decode(String.self, forKey: .policyVersion)
+        grantedAt = try c.decode(Date.self, forKey: .grantedAt)
+        grant = try c.decode(String.self, forKey: .grantedAt)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(policyVersion, forKey: .policyVersion)
+        try c.encode(grant, forKey: .grantedAt)
+    }
+
+    /// The same server grant: the same policy version and the same `granted_at` as served.
+    static func == (a: Consent, b: Consent) -> Bool { a.policyVersion == b.policyVersion && a.grant == b.grant }
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(policyVersion)
+        hasher.combine(grant)
+    }
 }
 
 struct UserSource: Codable, Hashable, Sendable {
@@ -1898,8 +1987,76 @@ struct RemoteConfig: Codable, Hashable {   // GET /v1/config
     /// API.md → `app_attest` (AA2, D247): "off" | "warn" | "on", absent before D247. A string, so an unknown
     /// value can't fail the whole config; read it through `appAttestMode`.
     var appAttest: String? = nil
+    var plus: PlusConfig? = nil
 
     var appAttestMode: AppAttestMode? { appAttest.flatMap(AppAttestMode.init(rawValue:)) }
+}
+
+extension RemoteConfig {
+    private enum CodingKeys: String, CodingKey {
+        case flags, evaluatedAt, ttlSec, privacyPolicyVersion, privacyPolicyUrl, analytics, appAttest, plus
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        flags = try c.decode([String: Bool].self, forKey: .flags)
+        evaluatedAt = try c.decode(Date.self, forKey: .evaluatedAt)
+        ttlSec = try c.decode(Int.self, forKey: .ttlSec)
+        privacyPolicyVersion = try c.decodeIfPresent(String.self, forKey: .privacyPolicyVersion)
+        privacyPolicyUrl = try c.decodeIfPresent(String.self, forKey: .privacyPolicyUrl)
+        analytics = try c.decodeIfPresent(AnalyticsConfig.self, forKey: .analytics)
+        appAttest = try c.decodeIfPresent(String.self, forKey: .appAttest)
+        plus = try? c.decodeIfPresent(PlusConfig.self, forKey: .plus)
+    }
+}
+
+enum PlusSource: String, Codable, Hashable, Sendable {
+    case appStore = "app_store", grant
+}
+
+enum PlusEnvironment: String, Codable, Hashable, Sendable {
+    case production, sandbox
+}
+
+/// The platform's entitlement, from the user or a confirmed transaction submission.
+struct Plus: Codable, Hashable, Sendable {
+    let active: Bool
+    let source: PlusSource?
+    let product: String?
+    let expiresAt: Date?
+    let willRenew: Bool
+    let inGrace: Bool
+    let environment: PlusEnvironment?
+}
+
+extension Plus {
+    /// `source` and `environment` are closed enums: a value this build doesn't know reads as nil, and the rest of the
+    /// entitlement (`active` above all) still decodes.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        active = try c.decode(Bool.self, forKey: .active)
+        source = try? c.decodeIfPresent(PlusSource.self, forKey: .source)
+        product = try c.decodeIfPresent(String.self, forKey: .product)
+        expiresAt = try c.decodeIfPresent(Date.self, forKey: .expiresAt)
+        willRenew = try c.decode(Bool.self, forKey: .willRenew)
+        inGrace = try c.decode(Bool.self, forKey: .inGrace)
+        environment = try? c.decodeIfPresent(PlusEnvironment.self, forKey: .environment)
+    }
+}
+
+struct PlusConfig: Codable, Hashable, Sendable {
+    let productIds: [String]
+    let subscriptionGroupId: String?
+    let features: [String: Bool]
+}
+
+struct PlusToken: Codable, Hashable, Sendable {
+    let appAccountToken: UUID
+}
+
+struct PlusTransactionPost: Encodable, Hashable, Sendable {
+    let signedTransaction: String
+    var signedRenewalInfo: String? = nil
 }
 
 /// The server's App Attest mode (`RemoteConfig.app_attest`). Closed, exact match: "OFF" is unknown, read as absent.
@@ -1933,8 +2090,13 @@ extension AnalyticsConfig {
     }
 }
 
+/// Every category the app knows, in the order the settings list them. Which of them the account is served is the keys of
+/// `User.notifications.categories` (`NotificationPrefs.shownCategories`), never this list: `COACH_GUARDRAIL` is served
+/// only while `today.recommendation` is on for the account, and `PATCH /v1/me/notifications` answers `422` for it
+/// otherwise (API.md → Push notifications).
 enum NotificationCategory: String, Codable, CaseIterable, Identifiable {
     case morningScore = "MORNING_SCORE", sessionScored = "SESSION_SCORED", pr = "PR", syncStale = "SYNC_STALE"
+    case coachGuardrail = "COACH_GUARDRAIL"
     var id: String { rawValue }
 }
 
@@ -1947,10 +2109,18 @@ struct NotificationPrefs: Codable, Hashable {   // User.notifications, PATCH /v1
     let categories: [String: Bool]    // keyed by NotificationCategory.rawValue
     let quietHours: QuietHours?
 
-    /// The platform's default: every category on, no quiet hours.
+    /// The platform's default for a user without `notifications` (an older server, no user yet): the four base categories
+    /// on, no quiet hours. Never `COACH_GUARDRAIL`: only a server that serves it lists it.
     static let allOn = NotificationPrefs(
-        categories: Dictionary(uniqueKeysWithValues: NotificationCategory.allCases.map { ($0.rawValue, true) }),
+        categories: Dictionary(uniqueKeysWithValues: [NotificationCategory.morningScore, .sessionScored, .pr, .syncStale]
+            .map { ($0.rawValue, true) }),
         quietHours: nil)
+
+    /// The categories to show a switch for: the server's keys the app knows, in the app's order. A key the app doesn't
+    /// know is skipped; a case the server doesn't list gets no switch.
+    var shownCategories: [NotificationCategory] {
+        NotificationCategory.allCases.filter { categories[$0.rawValue] != nil }
+    }
 
     func isOn(_ c: NotificationCategory) -> Bool { categories[c.rawValue] ?? true }
 }
@@ -2015,6 +2185,10 @@ enum APIErrorCode: String, Codable, CaseIterable, Sendable {
     case connectionLimit = "connection_limit"
     case connectTicketInvalid = "connect_ticket_invalid"
     case connectExpired = "connect_expired"
+    case plusRequired = "plus_required"
+    case plusOtherAccount = "plus_other_account"
+    case plusUnlinked = "plus_unlinked"
+    case plusPurchaseNotFound = "plus_purchase_not_found"
 
     /// The two beta gates (`X-RYFT-Gate`, `SyncStatus.gate`, the onboarding screens). The import and App Attest codes
     /// are not gates.
@@ -2026,8 +2200,19 @@ struct APIErrorBody: Codable {
     let error: String
     /// Closed enum; a code this build doesn't know decodes as `nil`.
     var code: APIErrorCode? = nil
+    /// The code as sent when it looks like one (`^[a-z0-9_]{1,64}$`), else "other": it is logged `.public` and lands in
+    /// Report a problem's diagnostics. Nil when the body has none.
+    var rawCode: String? = nil
+    /// What `rawCode` keeps of a sent code.
+    static func sanitized(_ code: String) -> String {
+        code.utf8.count <= 64 && !code.isEmpty
+            && code.utf8.allSatisfy { (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x5F }
+            ? code : "other"
+    }
     /// Same as the `X-Request-ID` header; optional because a proxy may answer on its own.
     var requestId: String? = nil
+
+    private enum CodingKeys: String, CodingKey { case error, code, requestId }
 
     init(error: String, code: APIErrorCode? = nil, requestId: String? = nil) {
         self.error = error
@@ -2038,7 +2223,8 @@ struct APIErrorBody: Codable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         error = try c.decode(String.self, forKey: .error)
-        code = try? c.decodeIfPresent(APIErrorCode.self, forKey: .code)
+        rawCode = (try? c.decodeIfPresent(String.self, forKey: .code)).map(Self.sanitized)
+        code = rawCode.flatMap(APIErrorCode.init(rawValue:))
         requestId = try c.decodeIfPresent(String.self, forKey: .requestId)
     }
 }
@@ -3685,7 +3871,7 @@ struct NutritionGlucoseBatch: Codable, Sendable {
     let samples: [NutritionGlucoseReading]
 }
 
-struct NutritionRecoveryProfile: Codable, Sendable {
+struct NutritionRecoveryProfile: Codable, Equatable, Sendable {
     var bodyMassKg: Double
     var sex: String
     var sweatRateLPerH: Double?
@@ -3784,7 +3970,7 @@ enum NutritionTrainingGoal: String, Codable, CaseIterable, Identifiable, Sendabl
     var id: Self { self }
 }
 
-struct NutritionGoalProfile: Codable, Sendable {
+struct NutritionGoalProfile: Codable, Equatable, Sendable {
     var goal: NutritionTrainingGoal
     var raceDate: String?
     var heightCm: Double

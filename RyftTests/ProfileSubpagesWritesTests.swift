@@ -234,6 +234,30 @@ struct NotificationSavesTests {
         #expect(model.failure == nil && !model.isOn(.pr))
     }
 
+    @Test("A refusal's read-back cannot undo a later confirmed save")
+    func aLateRefusalReadCannotUndoARetry() async throws {
+        let hold = RequestHold()
+        api.beforeMe = { await hold.wait() }
+        defer { hold.release() }
+        api.failNext = APIError.http(422, "categories: unknown key")
+        await model.set(.pr, on: false)
+        let refusedRead = try #require(model.asking)
+        try #require(await eventually { hold.waiting == 1 })
+
+        api.beforeMe = nil
+        let retry = Task { await model.set(.pr, on: false) }
+        // The first GET has already captured PR on. Keep that answer held until the retry confirms PR off.
+        #expect(await eventually(timeout: .seconds(5)) {
+            !model.saving && state.user?.notifications.isOn(.pr) == false
+        })
+        hold.release()
+        await refusedRead.value
+        await retry.value
+
+        #expect(state.user?.notifications.isOn(.pr) == false)
+        #expect(model.failure == nil && !model.isOn(.pr))
+    }
+
     @Test("No answer and offline have their own words; a quiet-hours failure is marked for its group")
     func noAnswerAndOffline() async {
         api.failNext = APIError.transport(URLError(.timedOut))

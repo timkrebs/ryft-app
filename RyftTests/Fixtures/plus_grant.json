@@ -1,0 +1,9 @@
+{
+  "active": true,
+  "source": "grant",
+  "product": null,
+  "expires_at": "2027-06-30T00:00:00Z",
+  "will_renew": false,
+  "in_grace": false,
+  "environment": null
+}

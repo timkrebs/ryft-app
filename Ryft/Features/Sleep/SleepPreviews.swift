@@ -128,18 +128,23 @@ struct SleepPreviewScene {
 /// Sleep → Day for a scene, as `SleepView` lays it out.
 struct SleepPreviewPage: View {
     let scene: SleepPreviewScene
+    /// Today's brief, the Recovery slice (`app.structure_v2`), or none.
+    var coach: CoachRowContent?
 
-    init(_ night: SleepPreviewScene.Night) {
+    init(_ night: SleepPreviewScene.Night, coach: CoachRowContent? = nil) {
         scene = SleepPreviewScene(night)
+        self.coach = coach
     }
 
     var body: some View {
         NavigationStack {
-            SleepPage(header: scene.header, mode: .constant(.day), modes: SleepMode.allCases, step: { _ in }) {
+            SleepPage(header: scene.header, mode: .constant(.day), modes: SleepMode.allCases, step: { _ in },
+                      structureV2: coach != nil) {
                 SleepDay(board: scene.board, sleep: scene.sleep, score: scene.score, night: scene.date,
                          numeralStyle: scene.numeralStyle, reduceTransparency: scene.reduceTransparency,
                          failure: scene.failure, retry: scene.failure != nil ? {} : nil,
-                         signIn: scene.failure != nil ? {} : nil)
+                         signIn: scene.failure != nil ? {} : nil,
+                         coachRow: coach.map { CoachRowSlot(content: $0) {} })
             }
         }
     }
@@ -164,6 +169,19 @@ private extension View {
 #Preview("Sleep · thin digits") { SleepPreviewPage(.thin).previewEnvironment() }
 #Preview("Sleep · thin digits · AX3") { SleepPreviewPage(.thin).previewEnvironment().ax3() }
 #Preview("Sleep · latest night") { SleepPreviewPage(.latest).previewEnvironment() }
+#Preview("Sleep · coach row") {
+    SleepPreviewPage(.latest, coach: MockCoach.presentation(.jonas).coachRow(.sleep))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+}
+#Preview("Sleep · coach row · AX3") {
+    SleepPreviewPage(.latest, coach: MockCoach.presentation(.mara).coachRow(.sleep))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true])).ax3()
+}
+#Preview("Sleep · coach row · German") {
+    SleepPreviewPage(.latest, coach: MockCoach.presentation(.jonas, locale: Locale(identifier: "de_DE")).coachRow(.sleep))
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .environment(\.locale, Locale(identifier: "de_DE"))
+}
 #Preview("Sleep · latest night · AX3") { SleepPreviewPage(.latest).previewEnvironment().ax3() }
 #Preview("Sleep · oldest night") { SleepPreviewPage(.oldest).previewEnvironment() }
 #Preview("Sleep · oldest night · AX3") { SleepPreviewPage(.oldest).previewEnvironment().ax3() }

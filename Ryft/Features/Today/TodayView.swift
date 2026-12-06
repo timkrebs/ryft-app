@@ -13,6 +13,7 @@ struct TodayView: View {
     var reduceTransparency: Bool?
 
     @Environment(ScreenModels.self) private var screens
+    @Environment(AppState.self) private var appState
     @Environment(TrainCoordinator.self) private var train
     @Environment(Settings.self) private var settings
     @Environment(\.appEnvironment) private var env
@@ -38,8 +39,17 @@ struct TodayView: View {
     @State private var showsQuickLog = false
     @State private var quickLogSelection: TodayQuickLogAction?
     @State private var addingActivity: AddActivityModel?
+    /// The coach brief's Why sheet ("How today was decided"), open at a section or the top.
+    @State private var whyOpening: CoachWhyOpening?
+    /// The status sheet, from the brief card's status control (one opening each).
+    @State private var statusSheet: AthleteStatusSheetModel?
+    /// "Set up your coach", from the no-plan Fuel row's "Set up" (one opening each).
+    @State private var setupSheet: CoachSetupModel?
 
     private enum NutritionOpening: Hashable { case diary, meal }
+
+    private var coachBrief: CoachBriefModel { screens.coachBrief }
+    private var athleteStatus: AthleteStatusStore { screens.athleteStatus }
 
     private struct RecoveryLoadKey: Equatable {
         let owner: RecoveryCheckinStore.Owner
@@ -86,6 +96,8 @@ struct TodayView: View {
 
     private func resetLogging() {
         checkinSheet = nil
+        statusSheet = nil
+        setupSheet = nil
         quickLogSelection = nil
         showsQuickLog = false
         addingActivity = nil
@@ -200,6 +212,17 @@ struct TodayView: View {
                     if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
                 }
                 .task(id: recoveryLoadKey) { await recovery.load() }
+                // The coach brief (`today.recommendation`): nothing is sent while the gate is off. The tabs with a coach
+                // row share this trigger and join its flight (`CoachBriefLoading.swift`).
+                .coachBriefLoad(coachBrief, state: appState)
+                .coachWhySheet($whyOpening, model: coachBrief)
+                .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
+                // Close keeps what saved; another account or Demo data closes it (`resetLogging`).
+                .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
+                // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
+                // local is dropped by it (the brief stays as it was).
+                .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
+                .onChange(of: athleteStatus.canSetStatus) { _, can in if !can { statusSheet = nil } }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await recovery.load() } }
                 }
@@ -213,7 +236,8 @@ struct TodayView: View {
                     RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
                 }
                 .navigationDestination(item: $nutritionOpening) { opening in
-                    NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil)
+                    NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil,
+                                       coachBrief: coachBrief)
                 }
                 .onChange(of: showsNutritionEntry) { _, available in if !available { nutritionOpening = nil } }
                 .onChange(of: env.auth.accountID) { _, _ in resetLogging() }
@@ -307,12 +331,8 @@ struct TodayView: View {
         Group {
             switch day.hero {
             case .importing(let progress):
-                ImportCard(progress: progress, asksForPush: model.showsImportPushPrompt) {
-                    Task { await model.enablePush() }
-                } dismissPush: {
-                    model.dismissPushPrompt()
-                }
-                .accessibilityIdentifier("today.importCard")
+                ImportCard(progress: progress)
+                    .accessibilityIdentifier("today.importCard")
             case .pending:
                 // While scoring, asked again every 15 s, like the line: slow scoring stops the breathing.
                 let ticking = day.facts.scoringSince != nil
@@ -514,16 +534,12 @@ struct TodayView: View {
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
     private func cardsBelow(_ day: TodayContent) -> some View {
         VStack(spacing: TodayLayout.cardGap) {
+            // The coach's brief: first under the tiles, above My Day (13.2, position A). Hidden, nothing takes its place.
+            coachBriefCard(day)
             if model.showsHealthHint { HealthAccessHint(offersConnection: true) }
             if model.showsPushPrompt {
-                PushPrePromptCard {
-                    Task { await model.enablePush() }
-                } dismiss: {
-                    withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) {
-                        model.dismissPushPrompt()
-                    }
-                }
-                .transition(.opacity)
+                NotificationPrimer(style: .card, push: screens.push)
+                    .transition(.opacity)
             }
             if screens.onboarding.showsBodyDetailsPrompt {
                 BodyDetailsPromptCard {
@@ -580,6 +596,47 @@ struct TodayView: View {
             }
             status
         }
+    }
+
+    /// The brief card (`today.recommendation`): the stance and its line open the Why sheet. Today's strain so far drives the
+    /// Train needle (none on a dated brief). "Check in" when the brief asks for it and a check-in can be opened. The status
+    /// control opens the status sheet while a status can be set (the gate on, no `404` verdict): six elements, five without.
+    /// Without a fuel plan, Fuel's "Set up" opens "Set up your coach", or "Review consent" the consent screen
+    /// (`CoachBriefModel.setupEntry`).
+    @ViewBuilder
+    private func coachBriefCard(_ day: TodayContent) -> some View {
+        let setup = coachBrief.setupEntry
+        if !day.hero.isImporting,
+           let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale,
+                                              statusIsSet: athleteStatus.isSet)?.card(setup: setup) {
+            BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
+                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
+                      onSetup: setup.map { entry in { openSetup(entry) } },
+                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("coach.card")
+        }
+    }
+
+    /// "Set up" opens the setup sheet over Today; "Review consent" the consent screen.
+    private func openSetup(_ entry: CoachSetupEntry) {
+        switch entry {
+        case .consent: screens.onboarding.show(.consent)
+        case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: appState, locale: locale)
+        }
+    }
+
+    /// The status sheet over the card. Its "Review consent" opens the consent screen (offered only when agreeing can help).
+    private func openStatus() {
+        let onboarding = screens.onboarding
+        statusSheet = AthleteStatusSheetModel(store: athleteStatus, locale: locale) { onboarding.show(.consent) }
+    }
+
+    /// The morning check-in on its wake day, as the check-in card opens it.
+    private func openCheckin() {
+        guard let status = recovery.sheetStatus else { return }
+        recovery.isPresentingSheet = true
+        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
     }
 
     private func trends(_ day: TodayContent) -> some View {
@@ -822,10 +879,6 @@ private struct CalibrationLinkSheet: View {
 /// real counts and days of the window (no percent it can't back).
 struct ImportCard: View {
     let progress: ImportProgress
-    var asksForPush = false
-    var enablePush: () -> Void = {}
-    var dismissPush: () -> Void = {}
-
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
@@ -857,17 +910,6 @@ struct ImportCard: View {
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                if asksForPush {
-                    Divider().overlay(Theme.separator)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Tell me when my first scores are ready", systemImage: "bell.badge")
-                            .font(.ryft(.callout))
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        PushAskButtons(identifier: "today.importCard.push", enable: enablePush, dismiss: dismissPush)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
             }
         }
     }
@@ -1244,6 +1286,24 @@ private func namelessState() -> AppState {
 #Preview("Today · My Day") { TodayPreview(state: .preview(flags: [.todayMyDay: true])) }
 #Preview("Today · My Day · AX3") { TodayPreview(state: .preview(flags: [.todayMyDay: true]), ax3: true) }
 
+/// Demo data with `today.recommendation` on, serving `scenario`'s brief (MockCoach, moved to today).
+@MainActor
+private func coachBriefState(_ scenario: MockCoach.Scenario) -> AppState {
+    let state = AppState.preview(flags: [.todayRecommendation: true, .todayMyDay: true])
+    (state.env.api as? MockPlatformAPI)?.coachBriefScenario = scenario
+    return state
+}
+
+#Preview("Today · coach brief (Mara)") { TodayPreview(state: coachBriefState(.mara)) }
+#Preview("Today · coach brief (Jonas)") { TodayPreview(state: coachBriefState(.jonas)) }
+#Preview("Today · coach brief (Jonas) · AX3") { TodayPreview(state: coachBriefState(.jonas), ax3: true) }
+/// A status is set: stance Paused, no range, "Your status is set. Change it" (the status word never on the card, D12).
+#Preview("Today · coach brief (paused)") { TodayPreview(state: coachBriefState(.paused)) }
+#Preview("Today · coach brief (paused) · AX3") { TodayPreview(state: coachBriefState(.paused), ax3: true) }
+#Preview("Today · coach brief (paused) · German") {
+    TodayPreview(state: coachBriefState(.paused)).environment(\.locale, Locale(identifier: "de_DE"))
+}
+
 /// The matched move over the Today layout at one moment (design.md §P4-7): the header's lock-up hidden, the gauge's slot
 /// empty, the background and tagline fading by elapsed time; τ 1 is the landing (the overlay is gone after it). The
 /// targets are the header's own, as it reports them to `LaunchHost` in the app.
@@ -1296,8 +1356,7 @@ private struct TodayHandOffPreview: View {
 #Preview("Import, raw night, hint", traits: .sizeThatFitsLayout) {
     DarkPreview {
         VStack(spacing: 16) {
-            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))),
-                       asksForPush: true)
+            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             ImportRow(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             RawNightCard(night: RawNight(asleepMin: 437, bedtime: .now.addingTimeInterval(-8 * 3_600),
                                          wake: .now.addingTimeInterval(-40 * 60), source: "Garmin Connect"))

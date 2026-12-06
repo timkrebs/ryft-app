@@ -16,5 +16,36 @@ extension View {
     func presentedRoot() -> some View {
         tint(Theme.textPrimary)
             .toggleStyle(.ryft)
+            .modifier(TrackTabPresentation())
+    }
+}
+
+@MainActor
+@Observable
+final class TabPresentations {
+    fileprivate var visible: Set<UUID> = []
+    var isOccupied: Bool { !visible.isEmpty }
+}
+
+private struct TabPresentationsKey: EnvironmentKey {
+    static let defaultValue: TabPresentations? = nil
+}
+
+extension EnvironmentValues {
+    var tabPresentations: TabPresentations? {
+        get { self[TabPresentationsKey.self] }
+        set { self[TabPresentationsKey.self] = newValue }
+    }
+}
+
+private struct TrackTabPresentation: ViewModifier {
+    @Environment(\.tabPresentations) private var presentations
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        // The request can clear before the modal finishes closing.
+        content
+            .onAppear { presentations?.visible.insert(id) }
+            .onDisappear { presentations?.visible.remove(id) }
     }
 }

@@ -244,6 +244,8 @@ final class NutritionDiaryModel {
     let timezone: String
     let account: String?
     @ObservationIgnored private let env: AppEnvironment?
+    private let binding: AccountBinding?
+    private let coachBrief: CoachBriefModel?
     private(set) var date: Date
     private(set) var daily: NutritionDaily?
     private(set) var meals: [NutritionMeal] = []
@@ -276,11 +278,13 @@ final class NutritionDiaryModel {
     @ObservationIgnored private var foods = NutritionReadCache<FoodDetailKey, NutritionFoodDetail>(lifetime: 300, capacity: 20)
     @ObservationIgnored private var catalogGeneration = 0
 
-    init(env: AppEnvironment, api: APIClient, account: String, timezone: String) {
+    init(env: AppEnvironment, api: APIClient, account: String, timezone: String, coachBrief: CoachBriefModel? = nil) {
         self.env = env
         self.api = api
         self.account = account
         self.timezone = timezone
+        self.coachBrief = coachBrief
+        binding = AccountBinding(env)
         date = env.clock.now()
         pending = env.accountDocuments?.document(NutritionMealWrite.self, key: "nutrition.pending.\(account)")
     }
@@ -290,6 +294,8 @@ final class NutritionDiaryModel {
         env = nil
         api = nil
         account = nil
+        binding = nil
+        coachBrief = nil
         timezone = TimeZone.current.identifier
         date = .now
         daily = preview
@@ -315,7 +321,7 @@ final class NutritionDiaryModel {
 
     var hasSignedInAccount: Bool {
         guard let env, let account else { return false }
-        return env.auth.accountID == account && !env.isDemo
+        return env.auth.accountID == account && !env.isDemo && binding?.isCurrent(in: env) == true
     }
     var hasCurrentAccount: Bool {
         guard let env else { return false }
@@ -339,6 +345,7 @@ final class NutritionDiaryModel {
     /// After every Nutrition write; a goals write passes what the server returned, so the targets shown are the new
     /// ones even if the next goals read fails.
     func reload(savedGoals goals: NutritionGoals? = nil) async {
+        refreshCoachAfterWrite()
         writes += 1
         if let goals { savedGoals = SavedGoals(writes: writes, targets: goals.targets) }
         if daily != nil { dailyIsStale = true }
@@ -346,6 +353,16 @@ final class NutritionDiaryModel {
         readID = UUID()
         loading = false
         await load()
+    }
+
+    func refreshCoachAfterWrite() {
+        guard let env, binding?.isCurrent(in: env) == true else { return }
+        coachBrief?.refreshAfterNutritionWrite(at: now)
+    }
+
+    func refreshCoachBrief(scoresUpdatedAt: Date?) async {
+        guard let env, binding?.isCurrent(in: env) == true else { return }
+        await coachBrief?.load(userInitiated: true, scoresUpdatedAt: scoresUpdatedAt)
     }
 
     func load(more: Bool = false, force: Bool = false) async {
@@ -462,7 +479,8 @@ final class NutritionDiaryModel {
 
     func create(_ meal: NutritionMealWrite) async throws -> NutritionMeal {
         try needsCurrentAccount()
-        guard let api, let env, let account, let store = env.accountDocuments, !saving else { throw CancellationError() }
+        guard let api, let env, let binding, let account, let store = env.accountDocuments, !saving
+        else { throw CancellationError() }
         guard pending == nil || pending == meal else { throw NutritionInputError.pendingMeal }
         guard !meal.items.isEmpty else { throw NutritionInputError.invalidMeal }
         saving = true
@@ -472,12 +490,26 @@ final class NutritionDiaryModel {
         guard store.document(NutritionMealWrite.self, key: key) == meal else { throw NutritionInputError.storage }
         pending = meal
         guard online else { throw NutritionInputError.offline }
-        let saved = try await api.createNutritionMeal(meal)
+        let saved = try await env.auth.withBoundAccount(binding) { try await api.createNutritionMeal(meal) }
         try needsCurrentAccount()
         catalogUsageChanged()
-        store.removeDocument(key: key)
-        pending = nil
+        clearPending(meal, store: store, key: key)
         return saved
+    }
+
+    /// A PATCH whose response was lost can still advance the revision. A fresh read that finds an advanced
+    /// revision invalidates the same diary and coach data as an acknowledged save.
+    func reconcileMeal(_ current: NutritionMeal) async throws -> NutritionMeal {
+        try needsCurrentAccount()
+        guard let env, let binding, let api else { throw CancellationError() }
+        let latest = try await env.auth.withBoundAccount(binding) { try await api.nutritionMeal(current.id) }
+        try needsCurrentAccount()
+        if latest.revision > current.revision {
+            catalogUsageChanged()
+            await reload()
+            try needsCurrentAccount()
+        }
+        return latest
     }
 
     func discardRejected(_ request: NutritionMealWrite) {
@@ -485,8 +517,15 @@ final class NutritionDiaryModel {
     }
 
     func discardPending() {
-        guard hasCurrentAccount, !saving, let account else { return }
-        env?.accountDocuments?.removeDocument(key: "nutrition.pending.\(account)")
+        guard hasCurrentAccount, !saving, let pending, let account, let store = env?.accountDocuments else { return }
+        clearPending(pending, store: store, key: "nutrition.pending.\(account)")
+    }
+
+    /// Another diary can replace this draft while a save is out. Only remove the request this diary is clearing.
+    private func clearPending(_ meal: NutritionMealWrite, store: Persistence, key: String) {
+        if store.document(NutritionMealWrite.self, key: key)?.clientRequestId == meal.clientRequestId {
+            store.removeDocument(key: key)
+        }
         pending = nil
     }
 }

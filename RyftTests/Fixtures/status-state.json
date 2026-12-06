@@ -1,0 +1,5 @@
+{ "status": "sick",
+  "current": { "status": "sick", "from": "2026-11-29", "until": "2026-12-03", "updated_at": "2026-11-29T07:42:10Z" },
+  "periods": [
+    { "status": "sick", "from": "2026-11-29", "until": "2026-12-03", "updated_at": "2026-11-29T07:42:10Z" },
+    { "status": "travelling", "from": "2026-11-10", "until": "2026-11-14", "updated_at": "2026-11-09T18:03:55Z" } ] }

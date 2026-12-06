@@ -62,7 +62,7 @@ final class PostHogSink: AnalyticsSink {
     @discardableResult
     func start(_ destination: AnalyticsDestination, newID: Bool) -> Bool {
         if sdk != nil { stop() }
-        if newID { forgetFiles() }
+        if newID, !forgetFiles() { return false }
         if defaults.bool(forKey: Self.purgeRequiredKey) {
             guard purgeQueues() else { return false }
             defaults.removeObject(forKey: Self.purgeRequiredKey)
@@ -184,8 +184,14 @@ final class PostHogSink: AnalyticsSink {
     }
 
     /// Everything the SDK keeps: the next setup makes a new anonymous id and a new `$device_id`.
-    func forgetFiles() {
-        try? files.removeItem(at: root)
+    @discardableResult
+    func forgetFiles() -> Bool {
+        do {
+            try files.removeItem(at: root)
+            return true
+        } catch {
+            return Self.isMissing(error)
+        }
     }
 
     // MARK: configuration

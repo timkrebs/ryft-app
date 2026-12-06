@@ -471,7 +471,8 @@ jobs:
       - name: Build for testing
         if: env.RUN == 'true'
         # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
-        # only (Config/Production.xcconfig); the grep catches non-Swift warnings too.
+        # only (Config/Production.xcconfig); scripts/ci-warnings.sh fails on non-Swift warnings in our code too (a bare
+        # `! grep` can't: bash's -e ignores a negated pipeline). `make check-ci-warnings` tests it against fixtures.
         # Signed ad hoc ("Sign to Run Locally": no team, no profile), not unsigned: an unsigned test host has no
         # entitlements, and the simulator's Keychain then answers errSecMissingEntitlement (-34018) to every write,
         # which failed the real-Keychain test of the App Attest key (#128).
@@ -489,7 +490,7 @@ jobs:
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log
-          ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
+          sh scripts/ci-warnings.sh build/build.log
           # Not CompilationCache.noindex: Xcode creates that directory with the cache off too, on the Mac as well.
           cache="avrea-xcode\.xcconfig|ValidateCAS|CAS error|#CompilationCaching"
           if grep -qE "$cache" build/build.log; then
@@ -558,6 +559,20 @@ jobs:
             xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
           fi
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Prime StoreKit
+        if: env.RUN == 'true' && env.FULL == 'true'
+        # On a new simulator the first purchase waits on the system's Apple Account prompt, and no purchase in that
+        # process answers. The next process's purchases do (docs/work/2026-12-03-plus-storekit/review.md). This
+        # throwaway run of the StoreKit suite is that first process. Its result doesn't count: the Full plan runs the
+        # suite again (RYFT_STOREKIT_SESSION_TESTS=1), and every scenario fails there if StoreKit still isn't primed.
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          rm -rf build/StoreKitPrime.xcresult
+          unset XCODE_XCCONFIG_FILE
+          xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
+            -only-testing:RyftTests/PlusStoreKitSessionTests -resultBundlePath build/StoreKitPrime.xcresult || true
       - name: Full test plan
         if: env.RUN == 'true' && env.FULL == 'true'
         timeout-minutes: ${{ env.POOL == 'free' && 150 || 45 }}

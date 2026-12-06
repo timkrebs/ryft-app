@@ -15,6 +15,8 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// `GET /v1/me/nutrition-export`. Each page contains only the account's saved meal snapshots.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage
     /// `GET /v1/config`: feature flags evaluated for the caller.
+    func plusToken() async throws -> PlusToken
+    func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus
     func config() async throws -> RemoteConfig
     /// `POST /v1/devices/{id}/push`.
     func registerPush(deviceID: UUID, _ registration: PushRegistration) async throws
@@ -46,6 +48,32 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     func deleteRecoveryCheckin(date: String) async throws
     func putWorkoutRPE(id: UUID, _ body: WorkoutRPEPut) async throws -> Workout
     func deleteWorkoutRPE(id: UUID) async throws
+
+    // Coach (behind `today.recommendation`). `404` without a `code` while the flag is off or the route isn't served:
+    // callers hide the brief and drop nothing local.
+    /// `GET /v1/coach/brief[?day=]`: `nil` asks for the server's choice (today, or yesterday's with `stale: true`).
+    func coachBrief(day: String?) async throws -> CoachBrief
+
+    // The status switch (D332). `GET` and `DELETE` work whatever the flag (and outside the beta gate); `PUT` of a status
+    // other than `normal` is `404` without a `code` while `today.recommendation` is off, `403 consent_required` without a
+    // consent that names the status.
+    /// `GET /v1/me/status`: today's status and every stored period, newest `from` first.
+    func status() async throws -> StatusState
+    /// `PUT /v1/me/status`: paints `[from, until]` with the status; `normal` paints "no status". Idempotent.
+    func putStatus(_ body: StatusPut) async throws -> StatusState
+    /// `DELETE /v1/me/status`: `204`, removes every stored period.
+    func deleteStatus() async throws
+
+    // The Nutrition goal profile (the coach's goal and height). Live: `APIClient+Nutrition.swift`.
+    /// `GET /v1/users/goal-profile`: `nil` while the account has none.
+    func nutritionGoalProfile() async throws -> NutritionGoalProfile?
+    /// `PUT /v1/users/goal-profile`: replaces the whole profile (callers read, change, write) and answers it as stored.
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile
+
+    // Nutrition-to-Recovery enrollment. Live: `APIClient+Nutrition.swift`.
+    func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile?
+    func saveNutritionRecoveryProfile(_ profile: NutritionRecoveryProfile) async throws -> NutritionRecoveryProfile
+    func deleteNutritionRecoveryProfile() async throws
 
     // Journal (M5). `404` until the platform deploys it: callers hide the feature.
     /// `GET /v1/behaviors`.
@@ -172,9 +200,14 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         on += [.activitiesRecording, .activityLiveHR]
         // The training import, until the PR that turns it on for accounts.
         on += [.trainImport]
+        // The coach brief stays on the platform's allow-list until the January privacy version (D358), and App Review
+        // can open demo data in Release.
+        on += [.todayRecommendation]
         #endif
         return Dictionary(uniqueKeysWithValues: on.map { ($0.rawValue, true) })
     }()
+    /// The account's stored notification settings. `me()` and `patchNotifications` serve them as the platform does:
+    /// `COACH_GUARDRAIL` only while `today.recommendation` is on (`servedPrefs`).
     var prefs = NotificationPrefs.allOn
 
     // The account behind the Beta gates; `me()` reports it, the gates follow it.
@@ -194,6 +227,25 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private(set) var inviteAttempts: [String] = []
     /// `false`: the journal endpoints answer `404`, as before M5 is deployed.
     var journalLive = true
+    /// `false`: `GET /v1/coach/brief` answers `404` without a `code`, as while `today.recommendation` is off for the
+    /// account or before the platform serves the route.
+    var coachBriefLive = true
+    /// Tests set the brief; otherwise `coachBriefScenario`'s example, moved to the account's today.
+    var coachBriefOverride: CoachBrief?
+    /// Which of the contract's examples the demo platform serves: `-RyftCoachBrief jonas` in DEBUG, else Mara (fixture 1).
+    var coachBriefScenario: MockCoach.Scenario = .mara
+    /// The `day` each `GET /v1/coach/brief` asked for, in order (`nil`: none sent).
+    var coachBriefDays: [String?] { lock.withLock { askedBriefDays } }
+    private var askedBriefDays: [String?] = []
+    /// `false`: `GET`/`PUT`/`DELETE /v1/me/status` answer `404` without a `code`, as on a server that doesn't serve them yet.
+    var statusLive = true
+    /// `false`: `PUT` of a status other than `normal` answers `403 consent_required` (the consent doesn't name the status),
+    /// and `GET /v1/trends` serves `status_periods: []`. `-RyftStatusConsent unnamed` (DEBUG) starts Demo that way: every
+    /// account's case until a privacy version names the status (design note §8.3).
+    var statusConsentNamed = true
+    /// The status periods the demo account has stored (API.md → the status switch); the coach brief in Demo follows them.
+    var storedStatus: [StatusPeriod] { lock.withLock { statusPeriods.periods } }
+    private var statusPeriods = MockStatusPeriods()
     private var behaviorList = MockJournal.behaviors
     private var journals: [String: JournalDay] = [:]
     private var checkins: [String: RecoveryCheckin] = [:]
@@ -205,6 +257,15 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     #if DEBUG
     /// Runs as `GET /v1/recovery/status` arrives, before it answers (tests hold a load open with it).
     var beforeRecoveryStatus: (@Sendable () async -> Void)?
+    /// Runs as `GET /v1/coach/brief` arrives, before it answers (tests change the owner or the gate meanwhile).
+    var beforeCoachBrief: (@Sendable () async -> Void)?
+    /// Runs as each `PUT /v1/me/status` arrives, before it answers (tests switch the account while the write is out).
+    var beforePutStatus: (@Sendable () async -> Void)?
+    /// Runs as each `GET /v1/me/status` has been read, before its answer goes back (tests switch the account while the
+    /// export reads it, or hold an answer on its way while a write lands).
+    var beforeStatus: (@Sendable () async -> Void)?
+    /// Runs as each `GET /v1/trends` arrives, before it answers (tests change the trends while a read is out).
+    var beforeTrends: (@Sendable () async -> Void)?
     var beforeRecoveryCheckin: (@Sendable () async -> Void)?
     var afterRecoveryCheckinDispatch: (@Sendable () async throws -> Void)?
     var beforeDeleteRecoveryCheckin: (@Sendable () async -> Void)?
@@ -223,6 +284,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         set { lock.withLock { lostDeleteAnswer = newValue } }
     }
     private var lostDeleteAnswer: Error?
+    /// The next `PUT /v1/me/status` is stored, then answered with this error: a response lost on the way, or a `5xx` after
+    /// the write went through.
+    var losesNextStatusAnswer: Error? {
+        get { lock.withLock { lostStatusAnswer } }
+        set { lock.withLock { lostStatusAnswer = newValue } }
+    }
+    private var lostStatusAnswer: Error?
     /// Sets an answer as another device would (tests).
     func storeCheckin(_ checkin: RecoveryCheckin) { lock.withLock { checkins[checkin.date] = checkin } }
     #endif
@@ -263,6 +331,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         trainImportSource = trainImport ?? MockTrainImportSource()
         #if DEBUG
         faults = FaultInjection.parse(UserDefaults.standard.string(forKey: "RyftFault"))
+        coachBriefScenario = MockCoach.scenario(launchArgument: UserDefaults.standard.string(forKey: "RyftCoachBrief"))
+        statusConsentNamed = Self.statusConsentNamed(launchArgument: UserDefaults.standard.string(forKey: "RyftStatusConsent"))
         #endif
     }
 
@@ -390,6 +460,53 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         }
     }
 
+    var beforePlusToken: (@Sendable () async -> Void)?
+    var beforePostPlusTransaction: (@Sendable (PlusTransactionPost) async -> Void)?
+    var plusTokenAnswers: [Result<PlusToken, Error>] {
+        get { lock.withLock { scriptedPlusTokens } }
+        set { lock.withLock { scriptedPlusTokens = newValue } }
+    }
+    var plusTransactionAnswers: [Result<Plus, Error>] {
+        get { lock.withLock { scriptedPlusTransactions } }
+        set { lock.withLock { scriptedPlusTransactions = newValue } }
+    }
+    var plusPosts: [PlusTransactionPost] { lock.withLock { receivedPlusPosts } }
+
+    private var scriptedPlusTokens: [Result<PlusToken, Error>] = []
+    private var scriptedPlusTransactions: [Result<Plus, Error>] = []
+    private var receivedPlusPosts: [PlusTransactionPost] = []
+
+    /// Runs before a Plus request's attempt check (the live client's token and App Attest waits): tests switch the
+    /// account there, so the check must stop the request.
+    var beforePlusAttempt: (@Sendable () async -> Void)?
+
+    /// APIClient's last word before a Plus attempt leaves (`plusAttemptCheck`), mirrored so tests see it.
+    private func plusAttempt() async throws {
+        await beforePlusAttempt?()
+        if let check = APIClient.plusAttemptCheck { try await check() }
+    }
+
+    func plusToken() async throws -> PlusToken {
+        try await plusAttempt()
+        try enter("plusToken")
+        let answer: Result<PlusToken, Error> = lock.withLock {
+            scriptedPlusTokens.isEmpty ? .failure(APIError.http(404, "")) : scriptedPlusTokens.removeFirst()
+        }
+        await beforePlusToken?()
+        return try answer.get()
+    }
+
+    func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus {
+        try await plusAttempt()
+        lock.withLock { receivedPlusPosts.append(post) }
+        try enter("postPlusTransaction")
+        let answer: Result<Plus, Error> = lock.withLock {
+            scriptedPlusTransactions.isEmpty ? .failure(APIError.http(404, "")) : scriptedPlusTransactions.removeFirst()
+        }
+        await beforePostPlusTransaction?(post)
+        return try answer.get()
+    }
+
     func config() async throws -> RemoteConfig {
         try enter("config")
         await beforeConfig?()
@@ -413,14 +530,34 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// Runs before each `PATCH /v1/me/notifications` answers (tests hold one open with it).
     var beforePatchNotifications: (@Sendable () async -> Void)?
 
+    /// `PATCH /v1/me/notifications` as the platform answers it: `422` for a category the account isn't served (one the
+    /// server doesn't know, or `COACH_GUARDRAIL` while `today.recommendation` is off), nothing stored; else the stored
+    /// settings as served (`servedPrefs`).
     func patchNotifications(_ patch: NotificationPatch) async throws -> NotificationPrefs {
         try enter("patchNotifications")
         await beforePatchNotifications?()
+        var served = Set(NotificationPrefs.allOn.categories.keys)
+        if servesGuardrail { served.insert(NotificationCategory.coachGuardrail.rawValue) }
+        if let unknown = (patch.categories ?? [:]).keys.sorted().first(where: { !served.contains($0) }) {
+            throw APIError.http(422, "unknown category \(unknown)")
+        }
         var categories = prefs.categories
         for (k, v) in patch.categories ?? [:] { categories[k] = v }
         let quiet = patch.quietHours.map { $0 } ?? prefs.quietHours
         prefs = NotificationPrefs(categories: categories, quietHours: quiet)
-        return prefs
+        return servedPrefs(prefs)
+    }
+
+    /// Whether the account is served `COACH_GUARDRAIL`: while `today.recommendation` is on (API.md → Push notifications).
+    private var servesGuardrail: Bool { remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true }
+
+    /// `User.notifications` as the platform serves `stored` (`prefs`): `COACH_GUARDRAIL` (on unless the account turned it
+    /// off) only while it serves the category. Its stored value outlives the flag going off, as on the server.
+    private func servedPrefs(_ stored: NotificationPrefs) -> NotificationPrefs {
+        let key = NotificationCategory.coachGuardrail.rawValue
+        var categories = stored.categories
+        categories[key] = servesGuardrail ? stored.categories[key] ?? true : nil
+        return NotificationPrefs(categories: categories, quietHours: stored.quietHours)
     }
 
     // MARK: Beta gates
@@ -633,6 +770,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     // MARK: screens
 
+    var meAnswer: User? {
+        get { lock.withLock { scriptedMe } }
+        set { lock.withLock { scriptedMe = newValue } }
+    }
+    private var scriptedMe: User?
+
     /// Runs before `me()` answers (tests hold an export's archive open with it, or a read answered before a change).
     var beforeMe: (@Sendable () async -> Void)?
 
@@ -648,8 +791,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         // Read when the request arrives, as the platform reads it: an answer held on its way back is from then.
         let user: User
-        if let patched = lock.withLock({ patchedUser }) {
-            user = withAccount(patched)
+        if let stored = lock.withLock({ scriptedMe ?? patchedUser }) {
+            user = withAccount(stored)
         } else {
             user = withAccount(try await screens.me())
         }
@@ -683,15 +826,15 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     /// Runs before each `PATCH /v1/me` answers (tests hold one open with it).
     var beforePatchMe: (@Sendable () async -> Void)?
 
-    /// The scripted access, consent and hint, and the notification settings (`patchNotifications`), on top of the mock
-    /// user.
+    /// The scripted access, consent and hint, and the notification settings as served (`patchNotifications`), on top of
+    /// the mock user.
     private func withAccount(_ user: User) -> User {
         var u = user
         lock.withLock {
             u.betaAccess = betaAccess
             u.consent = accountConsent
             u.accountHint = accountHint
-            u.notifications = prefs
+            u.notifications = servedPrefs(prefs)
         }
         return u
     }
@@ -745,7 +888,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return detail
     }
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries {
-        try enter("trends"); return try await screens.trends(metric: metric, range: range)
+        try enter("trends")
+        #if DEBUG
+        if let hold = beforeTrends { await hold() }
+        #endif
+        var series = try await screens.trends(metric: metric, range: range)
+        series.statusPeriods = statusMarks(window: range.days, of: series)
+        return series
     }
     func insights() async throws -> [Insight] { try enter("insights"); return try await screens.insights() }
     func age() async throws -> RyftAge { try enter("age"); return try await screens.age() }
@@ -941,6 +1090,233 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         return try await screens.workout(id: id).workout
     }
 
+    // MARK: Coach
+
+    /// The platform's checks in its order (API.md → Coach): `day` not a date `400`, outside today − 13 … today `422`, then
+    /// the flag's `404` without a `code`. Without `day`: today's brief, or yesterday's with `stale: true` for `.stale`.
+    func coachBrief(day: String?) async throws -> CoachBrief {
+        try enter("coachBrief")
+        lock.withLock { askedBriefDays.append(day) }
+        #if DEBUG
+        if let hold = beforeCoachBrief { await hold() }
+        #endif
+        let now = now()
+        let clock = recoveryClock
+        if let day {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = clock.timeZone
+            guard DayFormat.date(from: day, calendar: calendar) != nil else { throw APIError.http(400, "invalid day") }
+            guard (clock.day(at: now, shifting: -13)...clock.day(at: now)).contains(day) else {
+                throw APIError.http(422, "day out of range")
+            }
+        }
+        if !coachBriefLive { throw APIError.http(404, "not found") }
+        if let coachBriefOverride { return coachBriefOverride }
+        // A status set in Demo pauses the brief (fixture 4) on the days it covers, only while the platform would use it
+        // (as `statusMarks`): `today.recommendation` on and a consent that names the status (review A7).
+        let uses = remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true && statusConsentNamed
+        let paused = uses && lock.withLock { statusPeriods.hasStatus(on: day ?? clock.day(at: now)) }
+        let scenario = paused ? MockCoach.Scenario.paused : coachBriefScenario
+        let brief = day.map { MockCoach.brief(scenario, day: $0, stale: false, now: now) } ?? MockCoach.brief(scenario, on: now, clock: clock)
+        return settingUp(brief) { ready in
+            day.map { MockCoach.brief(ready, day: $0, stale: false, now: now) } ?? MockCoach.brief(ready, on: now, clock: clock)
+        }
+    }
+
+    /// Demo's "Set up your coach" (RFT-171): the goal profile clears `goal` and `height`, an adult birth year on
+    /// `/v1/me` clears `birth_year`, and the Nutrition-to-Recovery profile clears `weight`. With nothing left, the
+    /// brief is Mara's, with a fuel plan.
+    private func settingUp(_ brief: CoachBrief, ready: (MockCoach.Scenario) -> CoachBrief) -> CoachBrief {
+        guard brief.fuel == nil, brief.setup.state.resolved != .ready, !brief.setup.missing.isEmpty else { return brief }
+        let (profile, recovery, year) = lock.withLock { (storedGoalProfile, storedRecoveryProfile, patchedUser?.birthYear) }
+        var cleared: Set<CoachSetupNeed> = []
+        if profile != nil { cleared.formUnion([.goal, .height]) }
+        if let year, recoveryClock.establishesAdulthood(birthYear: year, at: now()) { cleared.insert(.birthYear) }
+        if recovery != nil { cleared.insert(.weight) }
+        let missing = brief.setup.missing.filter { !cleared.contains($0) }
+        guard missing != brief.setup.missing else { return brief }
+        guard missing.isEmpty else {
+            return CoachBrief(day: brief.day, asOf: brief.asOf, stale: brief.stale,
+                              setup: CoachSetup(state: brief.setup.state, missing: missing), stance: brief.stance,
+                              train: brief.train, fuel: nil, recover: brief.recover, reasons: brief.reasons,
+                              confidence: brief.confidence, calibration: brief.calibration, guardrails: brief.guardrails,
+                              yesterday: brief.yesterday, levers: brief.levers)
+        }
+        return ready(.mara)
+    }
+
+    // MARK: The status switch
+
+    func status() async throws -> StatusState {
+        try enter("status")
+        if !statusLive { throw APIError.http(404, "not found") }
+        let today = recoveryClock.day(at: now())
+        // Read now, answered after the hold: what a write landing meanwhile changes isn't in this answer.
+        let answer = lock.withLock { statusPeriods.state(today: today) }
+        #if DEBUG
+        if let hold = beforeStatus { await hold() }
+        #endif
+        return answer
+    }
+
+    /// The platform's checks in its order (API.md → the status switch): `400` malformed body or date, `422` outside the
+    /// limits, then `404` without a `code` for a status other than `normal` while `today.recommendation` is off, then `403
+    /// consent_required` for one the consent doesn't name. `normal` is never refused for the flag or the consent.
+    func putStatus(_ body: StatusPut) async throws -> StatusState {
+        try enter("putStatus")
+        #if DEBUG
+        if let hold = beforePutStatus { await hold() }
+        #endif
+        if !statusLive { throw APIError.http(404, "not found") }
+        let clock = recoveryClock
+        let now = now()
+        let today = clock.day(at: now)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = clock.timeZone
+        for day in [body.from, body.until].compactMap({ $0 }) where DayFormat.date(from: day, calendar: calendar) == nil {
+            throw APIError.http(400, "invalid date")
+        }
+        let from = body.from ?? today
+        let isNormal = body.status == .normal
+        guard from <= today, isNormal || from >= (MockStatusPeriods.shift(today, by: -30) ?? from) else {
+            throw APIError.http(422, "from out of range")
+        }
+        if let until = body.until, until < from || until > (MockStatusPeriods.shift(today, by: 180) ?? until) {
+            throw APIError.http(422, "until out of range")
+        }
+        if !isNormal {
+            guard remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true else {
+                throw APIError.http(404, "not found")
+            }
+            guard statusConsentNamed else { throw APIError.http(403, "consent required", code: .consentRequired) }
+        }
+        let stored = lock.withLock {
+            statusPeriods.paint(body.status.status, from: from, until: body.until, now: now)
+            return statusPeriods.state(today: today)
+        }
+        #if DEBUG
+        if let lost = lock.withLock({ () -> Error? in defer { lostStatusAnswer = nil }; return lostStatusAnswer }) { throw lost }
+        #endif
+        return stored
+    }
+
+    func deleteStatus() async throws {
+        try enter("deleteStatus")
+        if !statusLive { throw APIError.http(404, "not found") }
+        lock.withLock { statusPeriods.removeAll() }
+    }
+
+    /// `Trend.status_periods` as the platform serves it (API.md, D332): the stored periods that overlap `[from, to]`,
+    /// unclipped, newest `from` first, while `today.recommendation` is on and the consent names the status; else `[]`;
+    /// `nil` (no key) from a server without the status switch (`statusLive` false). The window is the series' own, or the
+    /// `days` up to the account's today when the series names none.
+    func statusMarks(window days: Int, of series: TrendSeries) -> [StatusPeriod]? {
+        guard statusLive else { return nil }
+        guard remoteConfig.flags[FeatureFlag.todayRecommendation.rawValue] == true, statusConsentNamed else {
+            return []
+        }
+        let to = series.to ?? recoveryClock.day(at: now())
+        let from = series.from ?? MockStatusPeriods.shift(to, by: -(max(days, 1) - 1)) ?? to
+        return lock.withLock { statusPeriods.periods }.filter { $0.from <= to && ($0.until ?? to) >= from }
+    }
+
+    // MARK: The Nutrition goal profile
+
+    /// The account's stored goal profile (`nil`: none, as for a new account and in Demo until the coach's setup saves one).
+    var goalProfile: NutritionGoalProfile? {
+        get { lock.withLock { storedGoalProfile } }
+        set { lock.withLock { storedGoalProfile = newValue } }
+    }
+    private var storedGoalProfile: NutritionGoalProfile?
+    /// Turn on when exercising the platform's age prerequisite with a mock account that starts without a birth year.
+    var goalProfileRequiresAdult = false
+    /// Every profile `PUT /v1/users/goal-profile` took, in order.
+    var goalProfilePuts: [NutritionGoalProfile] { lock.withLock { savedGoalProfiles } }
+    private var savedGoalProfiles: [NutritionGoalProfile] = []
+    #if DEBUG
+    /// Runs as each `GET`/`PUT /v1/users/goal-profile` arrives, with the call's name, before it is read or stored (tests
+    /// hold one open with it and switch the account or the gate meanwhile).
+    var beforeGoalProfile: (@Sendable (String) async -> Void)?
+    #endif
+
+    func nutritionGoalProfile() async throws -> NutritionGoalProfile? {
+        try enter("nutritionGoalProfile")
+        #if DEBUG
+        if let hold = beforeGoalProfile { await hold("nutritionGoalProfile") }
+        #endif
+        return goalProfile
+    }
+
+    /// Stores the whole profile and answers it, as the platform's `PUT` does (no partial update).
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile {
+        try enter("saveNutritionGoalProfile")
+        #if DEBUG
+        if let hold = beforeGoalProfile {
+            await hold("saveNutritionGoalProfile")
+            try Task.checkCancellation()
+        }
+        #endif
+        let clock = recoveryClock, today = now()
+        return try lock.withLock {
+            if goalProfileRequiresAdult {
+                guard let year = (patchedUser ?? MockData.user).birthYear,
+                      clock.establishesAdulthood(birthYear: year, at: today) else {
+                    throw APIError.http(422, "insufficient age evidence")
+                }
+            }
+            storedGoalProfile = profile
+            savedGoalProfiles.append(profile)
+            return profile
+        }
+    }
+
+    // MARK: Nutrition-to-Recovery
+
+    private var storedRecoveryProfile: NutritionRecoveryProfile?
+    #if DEBUG
+    /// The next recovery profile PUT stores its replacement before losing the response.
+    var losesNextRecoveryProfileAnswer: Error? {
+        get { lock.withLock { lostRecoveryProfileAnswer } }
+        set { lock.withLock { lostRecoveryProfileAnswer = newValue } }
+    }
+    private var lostRecoveryProfileAnswer: Error?
+    #endif
+
+    func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile? {
+        try enter("nutritionRecoveryProfile")
+        return lock.withLock { storedRecoveryProfile }
+    }
+
+    func saveNutritionRecoveryProfile(_ profile: NutritionRecoveryProfile) async throws -> NutritionRecoveryProfile {
+        try enter("saveNutritionRecoveryProfile")
+        try Task.checkCancellation()
+        #if DEBUG
+        let lost = lock.withLock {
+            storedRecoveryProfile = profile
+            defer { lostRecoveryProfileAnswer = nil }
+            return lostRecoveryProfileAnswer
+        }
+        if let lost { throw lost }
+        #else
+        lock.withLock {
+            storedRecoveryProfile = profile
+        }
+        #endif
+        return profile
+    }
+
+    func deleteNutritionRecoveryProfile() async throws {
+        try enter("deleteNutritionRecoveryProfile")
+        lock.withLock { storedRecoveryProfile = nil }
+    }
+
+    #if DEBUG
+    /// `-RyftStatusConsent unnamed`: Demo's consent doesn't name the status, so a status `PUT` is `403 consent_required`.
+    static func statusConsentNamed(launchArgument: String?) -> Bool {
+        launchArgument?.lowercased() != "unnamed"
+    }
+    #endif
+
     // MARK: training import (draft)
 
     var publishesTrainImport: Bool { trainImportSource.publishesTrainImport }
@@ -1044,7 +1420,11 @@ enum FaultInjection {
         "/v1/days/today": "day", "/v1/trends": "trends", "/v1/insights": "insights", "/v1/config": "config",
         "/v1/sync": "sync", "/v1/behaviors": "behaviors", "/v1/journal/{day}": "journal",
         "/v1/behaviors/impact": "behaviorImpact", "/v1/plans": "plans", "/v1/plans/today": "planToday",
-        "/v1/exercises": "exercises", "/v1/sleep": "sleep",
+        "/v1/exercises": "exercises", "/v1/sleep": "sleep", "/v1/coach/brief": "coachBrief",
+        // The status switch: one path, three calls (the method leads the key).
+        "/v1/me/status": "status", "PUT /v1/me/status": "putStatus", "DELETE /v1/me/status": "deleteStatus",
+        // The Nutrition goal profile (the coach's setup writes goal and height there).
+        "/v1/users/goal-profile": "nutritionGoalProfile", "PUT /v1/users/goal-profile": "saveNutritionGoalProfile",
         // Activities (draft): the list, an activity's PUT (the upload), a manual sleep's PUT.
         "/v1/activities": "activities", "/v1/activities/{id}": "putActivity", "/v1/sleep/manual/{day}": "putManualSleep",
     ]

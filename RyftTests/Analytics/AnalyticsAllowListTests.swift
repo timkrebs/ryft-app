@@ -136,7 +136,7 @@ struct AnalyticsAllowListTests {
         #expect(rig.refusals.isEmpty)
         // Every event the policy names: the check-in is named by no version (`namingPolicyVersions`), so it never goes.
         let covered = AnalyticsEvent.everyCase.filter { Analytics.policyCovers($0.name, rig.policy.standing) }
-        #expect(!covered.contains { $0.name == "recovery_checkin" })
+        #expect(!covered.contains { $0.name == "recovery_checkin" || $0.name == "onboarding_step_result" })
         #expect(rig.sink.captures.map(\.name) == covered.map(\.name))
     }
 
@@ -355,6 +355,15 @@ struct AnalyticsAllowListTests {
             "is_fractional": bools,
         ])
         #expect(AnalyticsCatalog.events["recovery_checkin"] == ["action": ["opened", "saved", "skipped"]])
+        #expect(AnalyticsCatalog.events["onboarding_step_result"] == [
+            "step": ["invite", "consent", "about_you", "wear", "health", "notifications", "tracker_setup"],
+            "result": ["continued", "skipped", "allowed", "not_allowed"],
+        ])
+        for event in AnalyticsEvent.everyCase {
+            guard case .onboardingStepResult(let step, let result) = event else { continue }
+            #expect(step != .done)
+            if result == .allowed || result == .notAllowed { #expect(step == .notifications) }
+        }
         #expect(AnalyticsCatalog.events["feature_used"]?["feature"]?.contains("session_rpe_saved") == true)
         #expect(AnalyticsCatalog.events["nutrition_diary_reopened"] == ["has_preserved_portion_label": bools])
         let triggers: Set<String> = ["profile_button", "homescreen_top_right", "homescreen_pull_to_refresh", "auto_foreground"]
@@ -366,6 +375,14 @@ struct AnalyticsAllowListTests {
             "duration_ms": ["lt_1000", "1000_4999", "5000_14999", "15000_59999", "60000+"],
             "connected_providers_count": ["0", "1", "2+"],
         ])
+    }
+
+    @Test func onlyNotificationsCanReportPermission() {
+        let name = "onboarding_step_result"
+        #expect(AnalyticsCatalog.check(name: name, properties: ["step": "health", "result": "allowed"])
+                == .valueNotAllowed(event: name, key: "result"))
+        #expect(AnalyticsCatalog.check(name: name, properties: ["step": "done", "result": "continued"])
+                == .valueNotAllowed(event: name, key: "step"))
     }
 
     @Test func theExistingEventsKeepTheirKeys() {

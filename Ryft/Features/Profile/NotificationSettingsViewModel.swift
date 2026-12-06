@@ -25,7 +25,16 @@ final class NotificationSettingsViewModel {
     private let state: AppState
     private let push: PushRegistrar
 
-    private(set) var prefs: NotificationPrefs
+    /// New server preferences supply the base while outstanding edits cover only the fields they change.
+    var prefs: NotificationPrefs {
+        pendingPatches.keys.sorted().reduce(confirmed) { prefs, number in
+            pendingPatches[number]?.overlay(on: prefs) ?? prefs
+        }
+    }
+
+    private var pendingPatches: [Int: NotificationPatch] = [:]
+    private var observedFor: AccountBinding
+    private var observedPrefs: NotificationPrefs?
     /// The last change that didn't save, in words (`NotificationSettingsFailure`).
     private(set) var failure: NotificationSettingsFailure?
     /// Saves on their way.
@@ -40,8 +49,7 @@ final class NotificationSettingsViewModel {
     @ObservationIgnored private var turns: [Int: Task<Void, Never>] = [:]
     /// Whose the queued saves are (`dropQueueIfAccountChanged`).
     @ObservationIgnored private var queuedFor: AccountBinding?
-    /// Watches the account while saves were made: its change cancels the queue at once, not at the next save.
-    @ObservationIgnored private var accountWatch: ObservationWatch?
+    @ObservationIgnored private var userWatch: ObservationWatch?
     /// RYFT asked again after a change that may have saved, while it's out (`askAgain`; tests await it).
     private(set) var asking: Task<Void, Never>?
     /// An earlier save may have saved without an answer, and may still land after a later one: the next save that succeeds
@@ -58,9 +66,15 @@ final class NotificationSettingsViewModel {
     init(state: AppState, push: PushRegistrar) {
         self.state = state
         self.push = push
-        let saved = state.user?.notifications ?? .allOn
-        prefs = saved
-        confirmed = saved
+        let saved = state.user?.notifications
+        observedFor = AccountBinding(state.env)
+        observedPrefs = saved
+        confirmed = saved ?? .allOn
+        userWatch = ObservationWatch(read: { [weak state] in
+            guard let state else { return }
+            _ = AccountBinding(state.env)
+            _ = state.user?.notifications
+        }, changed: { [weak self] in self?.adoptUserPrefs() })
     }
 
     /// `push.enabled` for this account.
@@ -97,8 +111,9 @@ final class NotificationSettingsViewModel {
     /// on-device fallback can run, which is behind the same flag (`ReminderScheduler`'s gate), so it's never sent without
     /// a switch to turn it off (Codex #167 r2 (1)).
     var rolloutSwitches: [NotificationCategory] { remindersEnabled ? [.syncStale] : [] }
-    /// While `push.enabled` rolls out, the rest: rows to read.
-    var rolloutRows: [NotificationCategory] { NotificationCategory.allCases.filter { !rolloutSwitches.contains($0) } }
+    /// While `push.enabled` rolls out, the rest of the categories the account is served: rows to read (never the app's own
+    /// list, so "Plan changes" only while the server lists `COACH_GUARDRAIL`).
+    var rolloutRows: [NotificationCategory] { prefs.shownCategories.filter { !rolloutSwitches.contains($0) } }
 
     enum Permission: Equatable {
         case notAsked, denied, allowed
@@ -123,15 +138,16 @@ final class NotificationSettingsViewModel {
         }
     }
 
-    /// The screen appears: a flag answer that arrived meanwhile (`FlagStore.applyPending`), the
-    /// iOS permission, the saved choices.
+    /// Revalidate the server preferences on entry, independently of the iOS permission and APNs work.
     func load() async {
+        let binding = AccountBinding(state.env)
         (state.env.flags as? FlagStore)?.applyPending()
-        await push.refresh()
-        if let saved = state.user?.notifications, !saving {
-            prefs = saved
-            confirmed = saved
+        async let permission: Void = push.refresh()
+        if !binding.demo, binding.account != nil, state.env.connectivity.isOnline {
+            try? await state.repository.refreshUser(mode: .changed(since: state.env.clock.now()))
+            if binding.isCurrent(in: state.env) { adoptUserPrefs() }
         }
+        await permission
     }
 
     /// "Allow notifications". With `push.enabled` on, the push path (`accept`: APNs behind its own checks); otherwise only
@@ -194,11 +210,10 @@ final class NotificationSettingsViewModel {
 
     func isOn(_ category: NotificationCategory) -> Bool { prefs.isOn(category) }
 
+    /// Only a category the last `GET /v1/me` listed is sent: one the server didn't list would be refused (`422`).
     func set(_ category: NotificationCategory, on: Bool) async {
-        var categories = prefs.categories
-        categories[category.rawValue] = on
-        await save(NotificationPatch(categories: [category.rawValue: on]),
-                   showing: NotificationPrefs(categories: categories, quietHours: prefs.quietHours))
+        guard prefs.categories[category.rawValue] != nil else { return }
+        await save(NotificationPatch(categories: [category.rawValue: on]))
     }
 
     static func title(_ category: NotificationCategory) -> String {
@@ -207,6 +222,7 @@ final class NotificationSettingsViewModel {
         case .sessionScored: return String(localized: "Workout scored")
         case .pr: return String(localized: "Records")
         case .syncStale: return String(localized: "No new data")
+        case .coachGuardrail: return String(localized: "Plan changes")
         }
     }
 
@@ -221,6 +237,9 @@ final class NotificationSettingsViewModel {
             return String(localized: "When a session sets a record and Workout scored is off.")
         case .syncStale:
             return String(localized: "When no heart rate or steps arrived for 20\u{00A0}hours, between 09:00 and 21:00.")
+        case .coachGuardrail:
+            // Quiet hours win (owner, 2026-12-04): nothing here promises a later delivery.
+            return String(localized: "When today's plan changes because of your fuel. Not sent during quiet hours.")
         }
     }
 
@@ -244,22 +263,21 @@ final class NotificationSettingsViewModel {
 
     private func setQuietHours(_ quiet: QuietHours?) async {
         guard quiet != prefs.quietHours else { return }
-        await save(NotificationPatch(quietHours: .some(quiet)),
-                   showing: NotificationPrefs(categories: prefs.categories, quietHours: quiet))
+        await save(NotificationPatch(quietHours: .some(quiet)))
     }
 
     // MARK: saving
 
-    private func save(_ patch: NotificationPatch, showing optimistic: NotificationPrefs) async {
+    private func save(_ patch: NotificationPatch) async {
         // Offline nothing is sent: the change says so at once, instead of waiting for a network that isn't there.
         guard state.isDemo || state.env.connectivity.isOnline else {
             failure = NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil)
             return
         }
-        dropQueueIfAccountChanged()
+        adoptUserPrefs()
         saves += 1
         let mine = saves
-        prefs = optimistic
+        pendingPatches[mine] = patch
         failure = nil
         inFlight += 1
         defer { inFlight -= 1 }
@@ -267,7 +285,6 @@ final class NotificationSettingsViewModel {
         // its turn keeps it unsent, and while the PATCH is out drops its answer.
         let binding = AccountBinding(state.env), api = state.env.api
         queuedFor = binding
-        watchAccount()
         let before = lastSave
         let turn = Task { @MainActor in
             await before?.value
@@ -284,24 +301,24 @@ final class NotificationSettingsViewModel {
         // Its turn came after a sign-out, another account or the Demo data switch: never sent, to anyone.
         guard binding.isCurrent(in: state.env) else { return }
         guard !Task.isCancelled else {
-            // Not sent, not failed: the platform's answer on the next load decides.
-            if mine == saves { prefs = confirmed }
+            pendingPatches[mine] = nil
             return
         }
         // Offline by its turn: nothing is sent, and it says so (the check at the tap, again).
         guard state.isDemo || state.env.connectivity.isOnline else {
+            pendingPatches[mine] = nil
             guard mine == saves else { return }
-            prefs = confirmed
             failure = NotificationSettingsFailure(.offline, quietHours: patch.quietHours != nil)
             return
         }
         do {
             let saved = try await SettingsWrite.answer(in: state.env) { try await api.patchNotifications(patch) }
             guard binding.isCurrent(in: state.env) else { return }
+            adoptUserPrefs()
             confirmed = saved
-            // A later change is on its way: its answer is the one to show.
+            pendingPatches[mine] = nil
+            // A later change is on its way: its answer is the one to read back.
             guard mine == saves else { return }
-            prefs = saved
             let readBack = unsure
             unsure = false
             // The user as the platform has it now, these settings with it: asked again, not assembled here from the
@@ -317,18 +334,21 @@ final class NotificationSettingsViewModel {
             guard binding.isCurrent(in: state.env) else { return }
             // Cancelled on its way, it may still have saved: the next refresh asks.
             mayHaveSaved()
-            if mine == saves { prefs = confirmed }
+            pendingPatches[mine] = nil
         } catch {
             guard binding.isCurrent(in: state.env) else { return }
             let failed = NotificationSettingsFailure(error, quietHours: patch.quietHours != nil)
             // It may have saved (no answer, an unreadable answer), or RYFT had a problem (5xx), the latest save or not: the
             // cached user is marked, so the next refresh asks (as the editors do), even offline.
             if failed.kind.rereads { mayHaveSaved() }
+            pendingPatches[mine] = nil
             guard mine == saves else { return }
-            prefs = confirmed
             failure = failed
+            // A `422` for a category: the account may no longer be served it (`COACH_GUARDRAIL` after the flag went off while
+            // the cached `GET /v1/me` still lists it). Read the user again, so the row drops out (RFT-171 review C3).
+            let refusedCategory = (error as? APIError)?.status == 422 && !(patch.categories ?? [:]).isEmpty
             // Offline the question would wait for the network: the mark is enough.
-            guard failed.kind.rereads, state.isDemo || state.env.connectivity.isOnline else { return }
+            guard failed.kind.rereads || refusedCategory, state.isDemo || state.env.connectivity.isOnline else { return }
             // The page shows what RYFT holds, asked again outside this turn, so the switches don't wait for the question (and
             // the next save doesn't either). That's the read-back an earlier unsure save needed too: unsure until its answer
             // is in.
@@ -347,15 +367,15 @@ final class NotificationSettingsViewModel {
     /// fails, the page keeps this save's answer, the cached user is marked so the next refresh asks, and it's still unsure,
     /// so the next save that succeeds reads back again.
     private func readSettingsBack(mine: Int, binding: AccountBinding) async {
-        let answered = (try? await state.repository.readUserBack(since: state.env.clock.now())) ?? false
+        let answered = await readUserBack(mine: mine, binding: binding)
         guard binding.isCurrent(in: state.env) else { return }
-        guard answered else {
+        guard answered, mine == saves else {
             mayHaveSaved()
             return
         }
-        guard mine == saves, let held = state.user?.notifications else { return }
+        guard let held = state.user?.notifications else { return }
+        observedPrefs = held
         confirmed = held
-        prefs = held
     }
 
     /// `GET /v1/me` after a change that may have saved. Only an answer counts: when nothing was sent or the question fails
@@ -363,26 +383,46 @@ final class NotificationSettingsViewModel {
     /// it's still unsure. Only while the change is the latest; and only the change's own key decides whether it did save
     /// (another device may have changed the rest meanwhile).
     private func askAgain(_ patch: NotificationPatch, mine: Int, binding: AccountBinding) async {
-        let answered = (try? await state.repository.readUserBack(since: state.env.clock.now())) ?? false
-        guard binding.isCurrent(in: state.env) else { return }
+        let answered = await readUserBack(mine: mine, binding: binding)
+        guard mine == saves, binding.isCurrent(in: state.env) else { return }
         guard answered else {
             mayHaveSaved()
             return
         }
-        guard mine == saves, let held = state.user?.notifications else { return }
+        guard let held = state.user?.notifications else { return }
         unsure = false
+        observedPrefs = held
         confirmed = held
-        prefs = held
-        // It did save: nothing to say.
-        if patch.isHeld(by: held) { failure = nil }
+        // It did save, or RYFT no longer lists what it changed (its row is gone): nothing to say.
+        if patch.isHeld(by: held) || patch.isUnlisted(in: held) { failure = nil }
+    }
+
+    /// Use a separate flight so a later save's refresh can run while this answer is out. Check the save number before
+    /// publishing to the repository, where `userWatch` would otherwise pick up the superseded preferences.
+    private func readUserBack(mine: Int, binding: AccountBinding) async -> Bool {
+        guard mine == saves, binding.isCurrent(in: state.env) else { return false }
+        let key = ReadKey(.me, id: UUID().uuidString)
+        let api = state.env.api
+        return (try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
+            guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
+            await self.state.repository.store(fetchedUser: user, askedAt: asked).committed()
+        }, { try await api.me() })) != nil
     }
 
     // MARK: the account
 
-    private func watchAccount() {
-        guard accountWatch == nil else { return }
-        accountWatch = ObservationWatch(read: { [env = state.env] in _ = AccountBinding(env) },
-                                        changed: { [weak self] in self?.dropQueueIfAccountChanged() })
+    /// Adopt a changed repository snapshot for this account, with pending patches still applied to their own fields.
+    private func adoptUserPrefs() {
+        let owner = AccountBinding(state.env)
+        let saved = state.user?.notifications
+        if owner != observedFor {
+            dropQueueIfAccountChanged()
+            observedFor = owner
+        } else if saved == observedPrefs {
+            return
+        }
+        observedPrefs = saved
+        confirmed = saved ?? .allOn
     }
 
     /// The queued saves are another account's, or the other side of the Demo data switch: they're cancelled (none of them
@@ -400,9 +440,7 @@ final class NotificationSettingsViewModel {
         // Every answer still to come is the previous account's: none of them is shown.
         saves += 1
         failure = nil
-        let saved = state.user?.notifications ?? .allOn
-        prefs = saved
-        confirmed = saved
+        pendingPatches = [:]
     }
 
     // MARK: "HH:MM" ⇄ Date (today, local)
@@ -430,11 +468,24 @@ final class NotificationSettingsViewModel {
 }
 
 private extension NotificationPatch {
+    /// Keep a pending edit over fresh server preferences, including additions or removals of other categories.
+    func overlay(on prefs: NotificationPrefs) -> NotificationPrefs {
+        var shown = prefs.categories
+        for (key, value) in categories ?? [:] where shown[key] != nil { shown[key] = value }
+        return NotificationPrefs(categories: shown, quietHours: quietHours.map { $0 } ?? prefs.quietHours)
+    }
+
     /// `prefs` hold what this patch changes: its categories and its quiet hours, nothing else.
     func isHeld(by prefs: NotificationPrefs) -> Bool {
         let categoriesHeld = (categories ?? [:]).allSatisfy { (prefs.categories[$0.key] ?? true) == $0.value }
         guard let quietHours else { return categoriesHeld }
         return categoriesHeld && quietHours == prefs.quietHours
+    }
+
+    /// A change to categories only, none of which `prefs` lists any more: no row is left to say it failed.
+    func isUnlisted(in prefs: NotificationPrefs) -> Bool {
+        guard quietHours == nil, let categories, !categories.isEmpty else { return false }
+        return categories.keys.allSatisfy { prefs.categories[$0] == nil }
     }
 }
 

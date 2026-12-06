@@ -121,13 +121,26 @@ final class InsightsViewModel {
     /// One metric's card for the selected range: two cached reads at most (the range's series, and the 30-day one behind a
     /// usual range). Nothing cached is pending while this page's read of the range, or any other read (`AppState.isLoading`),
     /// runs; "Not loaded" after.
-    /// `isStale`: `cardsAreStale`, read once for all cards.
-    func card(_ metric: TrendMetric, isStale: Bool? = nil) -> TrendCardContent {
+    /// `isStale`: `cardsAreStale`, and `showsMarks`: `showsStatusMarks`, each read once for all cards.
+    func card(_ metric: TrendMetric, isStale: Bool? = nil, showsMarks: Bool? = nil) -> TrendCardContent {
         let own = state.cachedTrend(metric, range: range)
         let month = metric.hasBand ? (range == .month ? own : state.cachedTrend(metric, range: .month)) : nil
+        let marks = showsMarks ?? showsStatusMarks
         return TrendCardContent.make(metric, range: range, series: own, monthly: month,
                                      isLoading: trendsPending || state.isLoading,
-                                     isStale: isStale ?? cardsAreStale, today: state.env.clock.now())
+                                     isStale: isStale ?? cardsAreStale, today: state.env.clock.now(),
+                                     statusPeriods: marks ? own?.statusPeriods ?? [] : [],
+                                     monthlyStatusPeriods: marks ? month?.statusPeriods ?? [] : [])
+    }
+
+    /// The cached status marks count (design note §3.1): `today.recommendation` on (its kill switch too), no withdrawal
+    /// recorded or on its way, and a confirmed grant (Demo has none). Derived at read time, never stored, so a kill switch
+    /// or a withdrawal hides the marks at once, whatever the cache holds.
+    var showsStatusMarks: Bool {
+        let env = state.env
+        let consent = env.consent
+        return env.coachBriefEnabled && !consent.withdrawalInFlight && consent.withdrawalUnresolvedSince == nil
+            && consent.withdrawnAt == nil && (env.isDemo || env.confirmedConsent() != nil)
     }
 
     /// Readiness, HRV and time asleep (the board's), then the other eleven under "More trends": every metric, so every deep
@@ -137,7 +150,8 @@ final class InsightsViewModel {
 
     private func cards(_ metrics: [TrendMetric]) -> [TrendCardContent] {
         let stale = cardsAreStale
-        return metrics.map { card($0, isStale: stale) }
+        let showsMarks = showsStatusMarks
+        return metrics.map { card($0, isStale: stale, showsMarks: showsMarks) }
     }
 
     func isExpanded(_ metric: TrendMetric) -> Bool { expanded.contains(metric) }

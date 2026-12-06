@@ -245,8 +245,7 @@ struct NutritionMealEditor: View {
         busy = true
         defer { busy = false }
         do {
-            let latest = try await api.nutritionMeal(current.id)
-            try model.needsCurrentAccount()
+            let latest = try await model.reconcileMeal(current)
             saved = latest
             consumedAt = latest.consumedAt
             type = NutritionMealType(rawValue: latest.mealType) ?? .other

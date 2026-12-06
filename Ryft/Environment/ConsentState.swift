@@ -78,14 +78,14 @@ enum UploadWrite: Sendable {
 ///   a failed save still can) and in a background launch that never runs the check, until this phone agrees again
 ///   (`consented`) or a `GET /v1/me` asked for after it shows consent to the policy in force (`heard`). Not wiped with
 ///   the account: the same account signing in again hasn't agreed since either.
-/// - **A withdrawal with no answer** (`withdrawalUnresolvedSince`) is kept the same way, and only closes: every data
-///   upload waits until RYFT is heard from after it (security review round 3, S-2). It is written before the `DELETE`
-///   leaves (since: the attempt's start), so an app killed while it's out holds too; a `204` records the withdrawal and
-///   removes it, a refusal that left the consent as it was removes it, and anything else leaves it until a `GET /v1/me`
-///   asked for after it is stored (round 4). It ends with the account on this iPhone, whether another signs in or none
-///   (sign-out): `OnboardingCoordinator.switchAccount`, and the account wipe for a launch that never ran it. One dated
-///   after now (the clock set back) is void: any stored `GET /v1/me` ends it, as for an agreement. An answer that ends it
-///   without showing consent to the latest policy first records the withdrawal (`withdrawnAt`).
+/// - **A withdrawal with no answer** holds uploads (`withdrawalUnresolvedSince`) and analytics
+///   (`analyticsWithdrawalHoldSince`). Both holds are written before the `DELETE` leaves and survive relaunch.
+///   A `204` records the withdrawal and ends both holds. A refusal in the same session restores any earlier holds.
+///   A new agreement ends both. So does a stored `GET /v1/me` asked for at or after the hold, or any stored
+///   answer if the hold is dated after now. An answer that ends a hold without showing consent to the latest policy
+///   first records the withdrawal (`withdrawnAt`). Analytics keeps its hold while the `DELETE` is in flight.
+///   Sign-out, expiry and account switches end the upload hold. The analytics hold stays for that account until
+///   reconciliation, a new agreement or confirmed account deletion.
 /// - **Demo data** reads and writes nothing: the gate decides demo before the record (design.md §3.2).
 @MainActor
 @Observable
@@ -142,6 +142,15 @@ final class ConsentState {
         version.map { profileBodyVersions.contains($0) } ?? false
     }
 
+    /// API.md (D332): the policy versions whose text names the athlete status, an exact match (the platform's
+    /// `NamesAthleteStatus`, empty until the January version). The contract lists none yet (`docs/API_REQUESTS.md`, CB10):
+    /// each one is added here as it does. Empty, so a status `403 consent_required` never sends anyone to the consent screen.
+    nonisolated static let statusVersions: Set<String> = []
+
+    nonisolated static func namesAthleteStatus(_ version: String?, in versions: Set<String> = statusVersions) -> Bool {
+        version.map { versions.contains($0) } ?? false
+    }
+
     /// API.md: `GET /v1/config` → `ttl_sec` is 21 600 today.
     nonisolated static let defaultTTL: TimeInterval = 6 * 3_600
     /// The longest an answer is trusted, whatever `ttl_sec` says: a misconfigured server can't keep a stale policy
@@ -158,6 +167,19 @@ final class ConsentState {
     /// Where `withdrawalUnresolvedSince` is kept for `account` (`env.defaults`, beside `withdrawnAt`).
     nonisolated static func unresolvedWithdrawalKey(_ account: String) -> String { "consent.withdrawal.unresolved.\(account)" }
 
+    nonisolated static func analyticsWithdrawalHoldKey(_ account: String) -> String { "consent.withdrawal.analytics.\(account)" }
+
+    /// Uploads are gated by RYFT after an account change. Carry over the old upload marker if this build hasn't
+    /// written an analytics hold for it yet.
+    nonisolated static func clearUploadWithdrawalOnAccountChange(of account: String, defaults: UserDefaults) {
+        let upload = unresolvedWithdrawalKey(account)
+        let analytics = analyticsWithdrawalHoldKey(account)
+        if defaults.object(forKey: analytics) == nil, let since = defaults.object(forKey: upload) as? Date {
+            defaults.set(since, forKey: analytics)
+        }
+        defaults.removeObject(forKey: upload)
+    }
+
     /// Where `bodyDetailsHeldSince` is kept for `account` (`env.defaults`, beside the withdrawal).
     nonisolated static func bodyHoldKey(_ account: String) -> String { "consent.body.held.\(account)" }
 
@@ -167,7 +189,7 @@ final class ConsentState {
     /// A withdrawal's `DELETE` is out and its outcome isn't recorded on this phone yet (`withdrawalRequestStarted`,
     /// `withdrawalRequestEnded`): usage analytics counts it as withdrawn meanwhile (`AppEnvironment.analyticsPolicy`),
     /// whatever a `GET /v1/me` stored during the flight shows (`heard` may end `withdrawalUnresolvedSince` then). In
-    /// memory only: a relaunch while it's out forgets it, and `withdrawalUnresolvedSince` holds the uploads alone.
+    /// memory only: a relaunch while it's out forgets the count, and the stored holds still apply.
     /// Counted, not a flag: an earlier account's attempt that ends late (after a sign-out and another withdrawal) never
     /// ends a later one's.
     var withdrawalInFlight: Bool { withdrawalsInFlight > 0 }
@@ -193,6 +215,9 @@ final class ConsentState {
     /// that started before the first unlock and fell back to `TrainStore`'s in-memory store never reads or writes it
     /// there, so it holds every write until it's relaunched (an unlock can't bring the file back into this process).
     @ObservationIgnored var requiresDurableStore = false
+    /// The versions `statusConsentCanHelp()` counts as naming the status: the contract's list (`statusVersions`); tests
+    /// name one to reach the consent-screen path before any version does.
+    @ObservationIgnored var namedStatusVersions: Set<String> = ConsentState.statusVersions
 
     init(env: AppEnvironment) {
         self.env = env
@@ -263,13 +288,21 @@ final class ConsentState {
     /// and a background launch alike (an app killed while the `DELETE` is out included): kept per account in
     /// `env.defaults`, beside `withdrawnAt`. Only closes. It ends on a `GET /v1/me` asked for at or after it and stored
     /// (`heard`: the withdrawal's own late re-read, the next check; any stored one when it is dated after now), a withdrawal
-    /// answered (`withdrew`), a refusal that left the consent as it was (`endUnresolvedWithdrawal(of:)`), a new agreement
-    /// (`consented`), or another account or none on this iPhone (`endUnresolvedWithdrawal(of:)`; the account wipe too).
+    /// answered (`withdrew`), a refusal that left the consent as it was, a new agreement (`consented`), or an account change
+    /// (`endUploadWithdrawal(of:)`; the account wipe too).
     /// Nil signed out and in demo mode.
     var withdrawalUnresolvedSince: Date? {
         _ = revision
         guard let env, !env.isDemo, let account = env.auth.accountID else { return nil }
         return env.defaults.object(forKey: Self.unresolvedWithdrawalKey(account)) as? Date
+    }
+
+    /// The account's unresolved withdrawal for analytics, kept across account changes and relaunch.
+    var analyticsWithdrawalHoldSince: Date? {
+        _ = revision
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return nil }
+        let hold = env.defaults.object(forKey: Self.analyticsWithdrawalHoldKey(account)) as? Date
+        return hold ?? withdrawalUnresolvedSince
     }
 
     /// This phone's agreement as stored, settled or not; nil signed out, in demo mode, before the first `204` and after a
@@ -371,6 +404,29 @@ final class ConsentState {
         return user?.consent?.policyVersion == latest && !Self.namesProfileBody(latest)
     }
 
+    /// A status `PUT` was refused with `403 consent_required` (design note §1.4, the D306 precedent
+    /// `consentCurrentWithoutBodyDetails`): agreeing on the consent screen can help only when the policy in force is a fresh
+    /// answer whose version names the status, RYFT's confirmed grant (`env.confirmedConsent()`, the latest `GET /v1/me`) is
+    /// not to that version, and this phone isn't already waiting for RYFT's word on its agreement to it. Otherwise the
+    /// screen would loop (agree, `PUT`, `403` again): show the inline line instead. False in Demo, signed out, and while
+    /// `statusVersions` is empty (every account today, CB10).
+    func statusConsentCanHelp() -> Bool {
+        Self.namesAthleteStatus(latestPolicyVersion, in: namedStatusVersions) && policyConsentCanHelp()
+    }
+
+    /// Agreeing on the consent screen can give the account a consent to the policy in force (the coach brief's
+    /// `setup.missing: consent`, PR B review B1; the rule `statusConsentCanHelp` adds its naming check to): the policy in
+    /// force is a fresh answer, RYFT's confirmed grant (`env.confirmedConsent()`) is not to it, and this phone isn't
+    /// already waiting for RYFT's word on its agreement to it. Otherwise the screen has nothing to add, or would loop.
+    /// False in Demo and signed out.
+    func policyConsentCanHelp() -> Bool {
+        guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
+              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now())
+        else { return false }
+        if unsettledAgreement == latest { return false }
+        return env.confirmedConsent()?.policyVersion != latest
+    }
+
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.
     func isPolicyFresh(at now: Date) -> Bool {
         guard let record, record.policyVersion != nil, let answeredAt = record.answeredAt else { return false }
@@ -402,7 +458,7 @@ final class ConsentState {
     /// counts only for it (`coversBodyDetails`). Settled without one, it covers no body values.
     func consented(to version: String, at: Date, settled: Bool = false, list: Int? = nil, grant: Date? = nil) {
         endWithdrawal()
-        endUnresolvedWithdrawal()
+        setWithdrawalHolds(upload: nil, analytics: nil)
         write { record in
             if record.answeredAt.map({ $0 <= at }) ?? true {
                 if record.policyVersion != version { record.policyURL = nil }
@@ -417,12 +473,10 @@ final class ConsentState {
 
     /// `DELETE /v1/me/consent` answered at `at`: this phone's withdrawal, kept outside the store (`withdrawnAt`), and the
     /// platform's refusal from then on (API.md: sync answers `403 consent_required`), recorded as any refusal is. This
-    /// phone's agreement goes with it, and a withdrawal that had no answer is resolved (`withdrawalUnresolvedSince`).
+    /// phone's agreement goes with it, and both unresolved holds end.
     func withdrew(at: Date) {
-        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
         recordWithdrawal(at: at)
-        env.defaults.removeObject(forKey: Self.unresolvedWithdrawalKey(account))
-        revision += 1
+        setWithdrawalHolds(upload: nil, analytics: nil)
         write { record in
             record.agreement = nil
             if record.refusals[.consentRequired] == nil { record.refusals[.consentRequired] = at }
@@ -465,10 +519,19 @@ final class ConsentState {
                 $0.agreement?.grantedAt = nil
             }
         }
-        if let env, let since = withdrawalUnresolvedSince, askedAt >= since || since > env.clock.now() {
-            // The hold goes; what it held for must stay held. Before the marker goes, never after.
-            if latestPolicyVersion == nil || user.consent?.policyVersion != latestPolicyVersion { recordWithdrawal(at: askedAt) }
-            endUnresolvedWithdrawal()
+        if let env {
+            let upload = withdrawalUnresolvedSince
+            let analytics = analyticsWithdrawalHoldSince
+            let now = env.clock.now()
+            let resolvesUpload = upload.map { askedAt >= $0 || $0 > now } ?? false
+            // A read while the DELETE is out may still show the consent it is about to remove.
+            let resolvesAnalytics = !withdrawalInFlight && (analytics.map { askedAt >= $0 || $0 > now } ?? false)
+            if resolvesUpload || resolvesAnalytics {
+                if latestPolicyVersion == nil || user.consent?.policyVersion != latestPolicyVersion {
+                    recordWithdrawal(at: askedAt)
+                }
+                setWithdrawalHolds(upload: resolvesUpload ? nil : upload, analytics: resolvesAnalytics ? nil : analytics)
+            }
         }
         if let withdrawnAt, askedAt >= withdrawnAt, let version = latestPolicyVersion,
            user.consent?.policyVersion == version {
@@ -493,17 +556,21 @@ final class ConsentState {
         revision += 1
     }
 
-    /// A withdrawal's hold (`withdrawalUnresolvedSince`): `since` is when it began or, once its `DELETE` ended with no
-    /// answer, when that attempt ended. Written before the `DELETE` leaves (a kill meanwhile holds too, security review
-    /// round 4), moved on when the attempt gets no answer, and put back to an earlier marker when the platform refused
-    /// (`OnboardingCoordinator.withdrawConsent`). Only a `/v1/me` asked for after `since` resolves it.
+    /// Both holds start before the `DELETE` leaves. An unanswered attempt moves them to when it ended.
     func withdrawalUnresolved(since: Date) {
-        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
-        env.defaults.set(since, forKey: Self.unresolvedWithdrawalKey(account))
-        revision += 1
+        guard let env, !env.isDemo, env.auth.accountID != nil else { return }
+        setWithdrawalHolds(upload: since, analytics: since)
         withdrawalRecorded?()
         // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
         env.analytics.reevaluate()
+    }
+
+    /// Writes each hold for the current account, including when a refused attempt restores the earlier dates.
+    func setWithdrawalHolds(upload: Date?, analytics: Date?) {
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        env.defaults.set(analytics, forKey: Self.analyticsWithdrawalHoldKey(account))
+        env.defaults.set(upload, forKey: Self.unresolvedWithdrawalKey(account))
+        revision += 1
     }
 
     /// A withdrawal's `DELETE` is about to leave (`OnboardingCoordinator.withdrawConsent`): analytics closes and drops
@@ -524,14 +591,10 @@ final class ConsentState {
         env?.analytics.reevaluate()
     }
 
-    /// The unresolved withdrawal of `account` ends. For the current account (nil): it heard RYFT (`heard`), or a new
-    /// agreement replaced it (`consented`). For a given one: the `DELETE` was refused and left the consent as it was, with
-    /// no earlier marker to restore (`OnboardingCoordinator.withdrawConsent`, the account the attempt began for), or
-    /// another account is on this iPhone now (`switchAccount`).
-    func endUnresolvedWithdrawal(of account: String? = nil) {
-        guard let env, let account = account ?? (env.isDemo ? nil : env.auth.accountID),
-              env.defaults.object(forKey: Self.unresolvedWithdrawalKey(account)) != nil else { return }
-        env.defaults.removeObject(forKey: Self.unresolvedWithdrawalKey(account))
+    /// The upload hold ends when the account leaves. Analytics keeps its hold.
+    func endUploadWithdrawal(of account: String) {
+        guard let env, env.defaults.object(forKey: Self.unresolvedWithdrawalKey(account)) != nil else { return }
+        Self.clearUploadWithdrawalOnAccountChange(of: account, defaults: env.defaults)
         revision += 1
     }
 

@@ -7,9 +7,10 @@ struct AnalyticsOptInRow: View {
 
     var body: some View {
         let analytics = env.analytics
+        let account = AccountBinding(env)
         if analytics.showsToggle {
             AnalyticsOptInToggle(isOn: Binding(get: { analytics.optIn == .optedIn },
-                                               set: { analytics.setOptIn($0) }))
+                                               set: { if account.isCurrent(in: env) { analytics.setOptIn($0) } }))
         }
     }
 }
