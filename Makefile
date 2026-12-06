@@ -207,3 +207,15 @@ focused-shots: config
 	mkdir -p $(FOCUSED_SHOTS)
 	TEST_RUNNER_FOCUSED_SHOTS_DIR=$(FOCUSED_SHOTS) xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,$(FOCUSED_DESTINATION)' \
 		-derivedDataPath $(DERIVED) -parallel-testing-enabled NO -only-testing:RyftTests/FocusedSessionShotsTests test
+
+# "What shapes your scores?" and its entries on Today (RFT-194) from the preview mocks, dark, default and AX3, as PNGs in
+# GUIDE_SHOTS/<lang>/<screen>-<default|ax3>.png. GUIDE_LANG=de for German. Another device: GUIDE_DESTINATION='id=<udid>'
+GUIDE_DESTINATION ?= name=iPhone 18 Pro
+GUIDE_LANG ?= en
+GUIDE_SHOTS ?= $(abspath build/guide-shots)
+.PHONY: test-guide-shots
+test-guide-shots: config
+	mkdir -p $(GUIDE_SHOTS)/$(GUIDE_LANG)
+	TEST_RUNNER_SCORE_GUIDE_SHOTS_DIR=$(GUIDE_SHOTS)/$(GUIDE_LANG) xcodebuild -scheme Ryft -testPlan Unit \
+		-destination 'platform=iOS Simulator,$(GUIDE_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
+		-testLanguage $(GUIDE_LANG) -only-testing:RyftTests/ScoreGuideShotsTests test

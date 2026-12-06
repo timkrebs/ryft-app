@@ -117,12 +117,12 @@ struct TodayNocturneTests {
     }
 
     private func tiles(_ content: TodayTilesContent) -> some View {
-        TodayTiles(content: content) { _ in }
+        TodayTiles(content: content, open: { _ in }, explain: { _ in })
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    @Test func thePairIs169By124AndTheStrainTile350By96() async throws {
+    @Test func thePairIs169WideWithMatchingHeightsAndTheStrainTile350By96() async throws {
         let vm = model(today: scored(84), history: history(), status: .scored)
         try await HostedWindow.run(width: 390, height: 600, tiles(TodayTilesContent(vm.content))) { w in
             try await w.settle()
@@ -162,7 +162,11 @@ struct TodayNocturneTests {
         try await HostedWindow.run(width: 390, height: 600, tiles(content)) { w in
             try await w.settle()
             let sleep = try #require(w.nodes().first { $0.identifier == "today.tile.sleep" })
-            #expect(sleep.frame.height == 124, "the pair keeps the board's height: \(sleep.frame)")
+            let recovery = try #require(w.nodes().first { $0.identifier == "today.tile.recovery" })
+            // RFT-194: with the ⓘ the series sits under the label, so a caption above the value makes the pair taller
+            // than the board's 124 (a minimum, never a maximum): by no more than one caption line, and the two alike.
+            #expect((124...144).contains(sleep.frame.height) && sleep.frame.height == recovery.frame.height,
+                    "the pair grows by one caption line at most, alike: \(sleep.frame) \(recovery.frame)")
         }
         let frames = TwoUpFrames()
         let tile = TwoUpCase(name: "calibrating", title: "Sleep", value: "7:11", unit: "h", caption: "calibrating")
@@ -428,7 +432,7 @@ struct TodayNocturneTests {
         #expect(c.isEarlierDay && c.recoveryCaption == yesterday && c.caption == yesterday)
         #expect(c.strainLabel == "Strain · \(yesterday)" && c.sleepText == "7:10" && c.recoveryText == "75")
         #expect(c.recoverySpoken.hasPrefix("75\u{00A0}percent, \(yesterday), not today's score"))
-        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(yesterday), not today's score")
+        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(MetricSpec.strainBand(0.9).label), \(yesterday), not today's score")
         // Calibrating (a short history): "calibrating" on all three; Recovery's "–" beside the baselines counter.
         let calibrating = String(localized: "today.tile.calibrating", defaultValue: "calibrating")
         let b = TodayTilesContent(model(today: calibratingRow, history: history(4), status: .scored).content)
