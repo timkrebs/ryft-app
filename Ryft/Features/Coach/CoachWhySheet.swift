@@ -229,6 +229,8 @@ private struct CoachWhySectionView: View {
     private var blocks: [AnyView] {
         var views: [AnyView] = []
         if section.id == .training { views.append(AnyView(rangeRow)) }
+        // Fuel first (steps 3–5 design-spec §6): the card's panel leads the Fuel section, calm, so the sheet names it.
+        if let guardrail = section.guardrail { views.append(AnyView(GuardrailPanel(guardrail))) }
         if !section.lines.isEmpty {
             views.append(AnyView(VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in

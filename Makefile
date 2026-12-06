@@ -76,6 +76,8 @@ strings: build
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
 lint: check-entitlements check-mark-svg
+	# Catch missing contract model dependencies without the platform checkout.
+	sh scripts/contract/run.sh --typecheck
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
@@ -103,6 +105,24 @@ lint: check-entitlements check-mark-svg
 		if [ $$status -eq 0 ] && [ -n "$$start" ] && [ "$$units" -lt "$$start" ] && [ "$$start" -lt "$$uis" ] && \
 			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
 		rm -rf "$$products"; exit $$status
+	# CI_ONLY (the free pool's job per process): only that process starts, on the one device, and nothing is merged.
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards \
+		CI_ONLY=unit-2 UNIT_DEVICES="m1" UI_DEVICES="m1" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; \
+		if [ $$status -eq 0 ] && grep -q 'Unit-2.xcresult' "$$products/out.txt" && ! grep -qE 'Unit-[13].xcresult|UISmoke|merge' "$$products/out.txt" && \
+			grep -q 'ci-test: | unit-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards \
+		CI_ONLY=ui-1 UNIT_DEVICES="m1" UI_DEVICES="m1" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; \
+		if [ $$status -eq 0 ] && grep -q 'UISmoke-1.xcresult' "$$products/out.txt" && ! grep -qE 'Unit-[0-9].xcresult|merge' "$$products/out.txt" && \
+			grep -q 'ci-test: | ui-1 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	out=$$(CI_TEST_DRY_RUN=1 CI_ONLY=unit-2 UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+		sh scripts/ci-test.sh devices) && echo "$$out" | grep -q 'UNIT_DEVICES=dry-main$$' && echo "$$out" | grep -q 'UI_DEVICES=dry-main$$' && \
+		! echo "$$out" | grep -qE ' (unit|ui)-[0-9]' || { echo "$$out"; echo "CI_ONLY: one device, no shard devices"; exit 1; }
 	python3 scripts/ci-shard-check.py self-test
 	sh -n scripts/ci-fake-xcrun.sh
 	sh -n scripts/ci-lint-cases.sh

@@ -9901,6 +9901,24 @@
         }
       }
     },
+    "coach.row.setup.hint" : {
+      "comment" : "VoiceOver hint on the Nutrition tab's coach row without a fuel plan: it opens Set up your coach.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Opens setup"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Einrichtung"
+          }
+        }
+      }
+    },
     "coach.row.sleep.a11y" : {
       "comment" : "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.",
       "extractionState" : "extracted_with_value",
@@ -9955,6 +9973,42 @@
         }
       }
     },
+    "coach.setup.action" : {
+      "comment" : "Coach Fuel row without a plan: the link that opens Set up your coach.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set up"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichten"
+          }
+        }
+      }
+    },
+    "coach.setup.age" : {
+      "comment" : "Coach setup: the selected birth year does not meet the coaching age rule.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Coaching is available from the calendar year you turn 19."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching ist ab dem Kalenderjahr verfügbar, in dem du 19 wirst."
+          }
+        }
+      }
+    },
     "coach.setup.birthYear" : {
       "comment" : "Coach setup, in a list: the account's birth year.",
       "extractionState" : "extracted_with_value",
@@ -9973,6 +10027,240 @@
         }
       }
     },
+    "coach.setup.body.lead" : {
+      "comment" : "Coach setup, step body: the line under the heading.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "These let RYFT size your fuel plan."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit kann RYFT deinen Energieplan berechnen."
+          }
+        }
+      }
+    },
+    "coach.setup.body.title" : {
+      "comment" : "Coach setup, step body (height and birth year): the heading.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A few numbers"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein paar Zahlen"
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.changed" : {
+      "comment" : "Coach setup: %@ names the fields that changed since the profile was read.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training goal profile changed in these fields.\n%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Felder in deinem Trainingszielprofil wurden geändert.\n%@"
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.created" : {
+      "comment" : "Coach setup: a profile now exists.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A training goal profile was created while setup was open."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während der Einrichtung wurde ein Trainingszielprofil erstellt."
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.deleted" : {
+      "comment" : "Coach setup: the profile was removed while the sheet was open.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training goal profile was removed. Saving will create a new profile."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingszielprofil wurde gelöscht. Beim Speichern wird ein neues Profil erstellt."
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.reload" : {
+      "comment" : "Coach setup: load the current profile and discard the goal and height drafts.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Reload profile"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil neu laden"
+          }
+        }
+      }
+    },
+    "coach.setup.conflict.save" : {
+      "comment" : "Coach setup: confirm saving the draft after seeing a concurrent change.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Save anyway"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem speichern"
+          }
+        }
+      }
+    },
+    "coach.setup.done.partial" : {
+      "comment" : "Coach setup, done: the brief still misses something (the line under it says what).",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Almost there"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast geschafft"
+          }
+        }
+      }
+    },
+    "coach.setup.done.pending" : {
+      "comment" : "Coach setup, done: the brief hasn't been read again yet.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Setting up your plan"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan wird erstellt"
+          }
+        }
+      }
+    },
+    "coach.setup.done.pending.body" : {
+      "comment" : "Coach setup, done, pending: where the plan appears.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It appears on Today in a moment."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er erscheint gleich unter Heute."
+          }
+        }
+      }
+    },
+    "coach.setup.done.pending.later" : {
+      "comment" : "Coach setup, done: today's brief is unavailable. No promise of when the plan shows.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It appears on Today once it's ready."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er erscheint unter Heute, sobald er fertig ist."
+          }
+        }
+      }
+    },
+    "coach.setup.done.ready" : {
+      "comment" : "Coach setup, done: the brief read after the writes has a fuel plan.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your fuel plan is ready"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Energieplan ist fertig"
+          }
+        }
+      }
+    },
+    "coach.setup.error" : {
+      "comment" : "Coach setup: a write failed; what saved before stays saved.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "RYFT couldn't save this. Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte das nicht speichern. Versuche es erneut."
+          }
+        }
+      }
+    },
     "coach.setup.goal" : {
       "comment" : "Coach setup, in a list: the account's goal.",
       "extractionState" : "extracted_with_value",
@@ -9987,6 +10275,76 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dein Ziel"
+          }
+        }
+      }
+    },
+    "coach.setup.goal.clearsAdjustment" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changing your goal will clear your preferred surplus or deficit."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Ziel änderst, wird dein eingestellter Kalorienüberschuss oder dein eingestelltes Kaloriendefizit gelöscht."
+          }
+        }
+      }
+    },
+    "coach.setup.goal.clearsRaceDate" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Changing your goal will clear your race date."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Ziel änderst, wird dein Wettkampfdatum gelöscht."
+          }
+        }
+      }
+    },
+    "coach.setup.goal.lead" : {
+      "comment" : "Coach setup, step goal: the line under the heading.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your fuel plan follows your goal. You can change it later."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Energieplan folgt deinem Ziel. Du kannst es später ändern."
+          }
+        }
+      }
+    },
+    "coach.setup.goal.title" : {
+      "comment" : "Coach setup, step goal: the heading.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What are you training for?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wofür trainierst du?"
           }
         }
       }
@@ -10023,6 +10381,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "den Zugang zu Ernährungsdaten"
+          }
+        }
+      }
+    },
+    "coach.setup.offline" : {
+      "comment" : "Coach setup: the iPhone is offline; nothing is sent.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "You're offline. Setup needs a connection."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Für die Einrichtung brauchst du eine Verbindung."
+          }
+        }
+      }
+    },
+    "coach.setup.title" : {
+      "comment" : "Coach setup sheet: the title.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set up your coach"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richte deinen Coach ein"
           }
         }
       }
@@ -14323,6 +14717,23 @@
         }
       }
     },
+    "HIDDEN_PREVIEW_COACH_GUARDRAIL" : {
+      "comment" : "Lock screen with previews hidden: today's coach plan changed (the fuel guardrail). No value, no stance, no number.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan update"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plan-Update"
+          }
+        }
+      }
+    },
     "HIDDEN_PREVIEW_JOURNAL_REMINDER" : {
       "comment" : "Lock screen with previews hidden: the journal reminder. No habit names.",
       "localizations" : {
@@ -17223,6 +17634,74 @@
         }
       }
     },
+    "nutrition.recovery.retry.changed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your current recovery profile is shown below. Replacing it will use the settings you last tried to save."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unten siehst du dein aktuelles Erholungsprofil. Wenn du es ersetzt, werden die Einstellungen übernommen, die du zuletzt speichern wolltest."
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.enroll" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on recovery scoring"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsbewertung einschalten"
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.off" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recovery scoring is off. Turning it on will use the settings you last tried to save."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Erholungsbewertung ist ausgeschaltet. Beim Einschalten werden die Einstellungen übernommen, die du zuletzt speichern wolltest."
+          }
+        }
+      }
+    },
+    "nutrition.recovery.retry.replace" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Replace recovery profile"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsprofil ersetzen"
+          }
+        }
+      }
+    },
     "nutrition.settings.scoring" : {
       "localizations" : {
         "de" : {
@@ -17701,6 +18180,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wähle deine Uhr, deinen Tracker oder Ring aus. RYFT zeigt dir dann, wie du die Daten mit Apple Health abgleichst."
+          }
+        }
+      }
+    },
+    "Plan changes" : {
+      "comment" : "Notification settings: the row for the push sent when today's coach plan changes because of fuel (the guardrail).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planänderungen"
           }
         }
       }
@@ -32353,6 +32843,42 @@
         }
       }
     },
+    "COACH_GUARDRAIL_BODY" : {
+      "comment" : "Push notification text (API.md → Push notifications): today's plan changed because of fuel (the guardrail). No value, no stance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open RYFT to see what changed and why."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um zu sehen, was sich geändert hat und warum."
+          }
+        }
+      }
+    },
+    "COACH_GUARDRAIL_TITLE" : {
+      "comment" : "Push notification title (API.md → Push notifications): today's plan changed because of fuel (the guardrail).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's plan has changed"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Plan für heute hat sich geändert"
+          }
+        }
+      }
+    },
     "Confirm your email first: open the link we sent you." : {
       "comment" : "Error message when the user hasn't confirmed their email.",
       "isCommentAutoGenerated" : true,
@@ -34606,6 +35132,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tagesform %@. Heute kannst du dich fordern."
+          }
+        }
+      }
+    },
+    "MORNING_SCORE_BODY_BRIEF" : {
+      "comment" : "Push notification text (API.md → Push notifications): the morning push while the coach brief is on. No value, no stance.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your brief for today is ready."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Briefing für heute ist da."
           }
         }
       }
@@ -38351,6 +38895,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zwischen 09:00 und 21:00, wenn seit 20 Stunden keine Herzfrequenz- oder Schrittdaten eingegangen sind."
+          }
+        }
+      }
+    },
+    "When today's plan changes because of your fuel. Not sent during quiet hours." : {
+      "comment" : "Notification settings: the detail under Plan changes. Quiet hours hold it back; nothing promises a later delivery.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn sich dein Plan für heute wegen deiner Energiezufuhr ändert. Wird während der Ruhezeiten nicht gesendet."
           }
         }
       }

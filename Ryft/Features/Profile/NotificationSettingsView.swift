@@ -204,9 +204,11 @@ private struct NotificationSettingsScreen: View {
             .textSelection(.enabled)
     }
 
+    /// One switch per category the last `GET /v1/me` served (`NotificationPrefs.shownCategories`), never the app's own list:
+    /// "Plan changes" (`COACH_GUARDRAIL`) only while the account is served it.
     private var categories: some View {
         GroupedCard(Text("Notify me about")) {
-            ForEach(NotificationCategory.allCases) { categoryToggle($0) }
+            ForEach(model.prefs.shownCategories) { categoryToggle($0) }
         }
     }
 
@@ -319,14 +321,20 @@ private struct RolloutRow: View {
 
 @MainActor
 private func notificationsPreview(_ status: UNAuthorizationStatus, rolledOut: Bool = true, quietHours: Bool = false,
-                                  size: DynamicTypeSize = .large) -> some View {
+                                  planChanges: Bool = false, size: DynamicTypeSize = .large) -> some View {
     let notifier = MockNotifier()
     notifier.status = status
     // The account's page: Demo data never shows the iOS permission.
     let state = AppState.preview(flags: rolledOut ? [.pushEnabled: true] : [:], notifier: notifier, demo: false)
-    if quietHours, let user = state.user {
-        state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
-                                                      quietHours: NotificationSettingsViewModel.defaultQuietHours)
+    if let api = state.env.api as? MockPlatformAPI {
+        let config = api.remoteConfig
+        var flags = config.flags
+        flags[FeatureFlag.todayRecommendation.rawValue] = planChanges
+        api.remoteConfig = RemoteConfig(flags: flags, evaluatedAt: config.evaluatedAt, ttlSec: config.ttlSec,
+                                        privacyPolicyVersion: config.privacyPolicyVersion, privacyPolicyUrl: config.privacyPolicyUrl)
+        if quietHours {
+            api.prefs = NotificationPrefs(categories: api.prefs.categories, quietHours: NotificationSettingsViewModel.defaultQuietHours)
+        }
     }
     return NavigationStack { NotificationSettingsView() }
         .previewEnvironment(state)
@@ -341,6 +349,16 @@ private func notificationsPreview(_ status: UNAuthorizationStatus, rolledOut: Bo
 #Preview("Notifications · AX3") { notificationsPreview(.authorized, size: .accessibility3) }
 #Preview("Notifications · quiet hours") { notificationsPreview(.authorized, quietHours: true) }
 #Preview("Notifications · quiet hours · AX3") { notificationsPreview(.authorized, quietHours: true, size: .accessibility3) }
+#Preview("Notifications · plan changes") { notificationsPreview(.authorized, planChanges: true) }
+#Preview("Notifications · plan changes · AX3") {
+    notificationsPreview(.authorized, planChanges: true, size: .accessibility3)
+}
+#Preview("Notifications · plan changes · German") {
+    notificationsPreview(.authorized, planChanges: true).environment(\.locale, Locale(identifier: "de_DE"))
+}
+#Preview("Notifications · plan changes, rolling out") {
+    notificationsPreview(.authorized, rolledOut: false, planChanges: true)
+}
 
 #if DEBUG
 @MainActor
@@ -355,9 +373,9 @@ private func reminderPreview(_ status: UNAuthorizationStatus = .authorized, roll
     let state = AppState.preview(flags: [.pushEnabled: rolledOut, .notificationsReminders: true], notifier: notifier,
                                  background: background ?? .fixed(), defaults: defaults, demo: false)
     state.reminders.journalSettings.set(JournalReminderSettings(on: on, minute: minute))
-    if quietHours, let user = state.user {
-        state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
-                                                      quietHours: NotificationSettingsViewModel.defaultQuietHours)
+    if quietHours, let api = state.env.api as? MockPlatformAPI {
+        api.prefs = NotificationPrefs(categories: api.prefs.categories, quietHours: NotificationSettingsViewModel.defaultQuietHours)
+        state.user?.notifications = api.prefs
     }
     let journal = journalPreviewStore(state, behaviors: noHabits ? MockJournal.noneEnabled : MockJournal.behaviors)
     let model = NotificationSettingsViewModel(state: state, push: PushRegistrar(env: state.env))

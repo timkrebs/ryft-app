@@ -310,6 +310,9 @@ enum PushCategories {
         case NotificationCategory.syncStale.rawValue:
             String(localized: "HIDDEN_PREVIEW_SYNC_STALE", defaultValue: "Your data may be behind",
                    comment: "Lock screen with previews hidden: RYFT hasn't synced for a while (the server's or this iPhone's).")
+        case NotificationCategory.coachGuardrail.rawValue:
+            String(localized: "HIDDEN_PREVIEW_COACH_GUARDRAIL", defaultValue: "Plan update",
+                   comment: "Lock screen with previews hidden: today's coach plan changed (the fuel guardrail). No value, no stance, no number.")
         case journalReminder:
             String(localized: "HIDDEN_PREVIEW_JOURNAL_REMINDER", defaultValue: "Journal reminder",
                    comment: "Lock screen with previews hidden: the journal reminder. No habit names.")

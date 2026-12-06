@@ -65,7 +65,9 @@ struct DecodingTests {
         let json = #"{"id":"5f0e8c1a-6c1b-4a4e-9d55-1f1d2f6a3b7c","name":"","tz":"Europe/Berlin","max_hr":190,"sleep_base_min":460}"#
         let u = try APIClient.jsonDecoder.decode(User.self, from: Data(json.utf8))
         #expect(u.sleepBaseSource == .default)
-        #expect(NotificationCategory.allCases.allSatisfy(u.notifications.isOn))
+        // The four base categories on; no guardrail switch from a server that doesn't list it.
+        #expect(u.notifications == .allOn)
+        #expect(u.notifications.shownCategories == [.morningScore, .sessionScored, .pr, .syncStale])
     }
 
     @Test func remoteConfig() throws {

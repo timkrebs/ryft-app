@@ -213,7 +213,9 @@ struct SessionFocusedPageTests {
         await check(r.row.orderedSets[2], in: r.row, r)
         await releaseDelay(r)
         let advance = try #require(r.controller.advance)
-        #expect(advance.step == .advance(collapse: [r.row.id], to: .init(exerciseID: r.x.id, setID: r.x.orderedSets[0].id)))
+        let target = SessionAdvance.SetRef(exerciseID: r.x.id, setID: r.x.orderedSets[0].id) // typed: slow to infer on Xcode 26
+        let expectedStep: SessionAdvance.Step = .advance(collapse: [r.row.id], to: target)
+        #expect(advance.step == expectedStep)
     }
 
     @Test func theAutoAdvanceWorksAgainWhenTheWindowHasPassed() async {

@@ -6,9 +6,10 @@ import SwiftUI
 struct CoachRowContent: Equatable, Sendable {
     enum Slice: String, Equatable, Sendable { case fitness, nutrition, sleep }
 
-    /// What a tap opens: the Why sheet at the slice's section, or (Nutrition without a plan, consent missing, and agreeing
-    /// can help: `ConsentState.policyConsentCanHelp`) the consent screen.
-    enum Opens: Equatable, Sendable { case why, consent }
+    /// What a tap opens: the Why sheet at the slice's section, or, for Nutrition without a plan (`CoachBrief.setupEntry`),
+    /// "Set up your coach" or the consent screen (consent missing and agreeing can help:
+    /// `ConsentState.policyConsentCanHelp`).
+    enum Opens: Equatable, Sendable { case why, setup, consent }
 
     let slice: Slice
     /// "Today's brief · Ease" (a no-break space before the "·", so a wrap never starts a line with it), or stale
