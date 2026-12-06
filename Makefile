@@ -76,6 +76,8 @@ strings: build
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
 lint: check-entitlements check-mark-svg
+	# Catch missing contract model dependencies without the platform checkout.
+	sh scripts/contract/run.sh --typecheck
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test

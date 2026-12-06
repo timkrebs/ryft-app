@@ -647,7 +647,6 @@ struct CoachSetupModelTests {
         #expect(api.goalProfilePuts.last?.heightCm == Self.stored.heightCm)
     }
 
-
     @Test func offlineSendsNothing() async throws {
         serve(missing: ["birth_year"])
         try await signedIn()

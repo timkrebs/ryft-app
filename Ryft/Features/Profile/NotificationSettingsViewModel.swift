@@ -367,13 +367,13 @@ final class NotificationSettingsViewModel {
     /// fails, the page keeps this save's answer, the cached user is marked so the next refresh asks, and it's still unsure,
     /// so the next save that succeeds reads back again.
     private func readSettingsBack(mine: Int, binding: AccountBinding) async {
-        let answered = (try? await state.repository.readUserBack(since: state.env.clock.now())) ?? false
+        let answered = await readUserBack(mine: mine, binding: binding)
         guard binding.isCurrent(in: state.env) else { return }
-        guard answered else {
+        guard answered, mine == saves else {
             mayHaveSaved()
             return
         }
-        guard mine == saves, let held = state.user?.notifications else { return }
+        guard let held = state.user?.notifications else { return }
         observedPrefs = held
         confirmed = held
     }
@@ -383,18 +383,30 @@ final class NotificationSettingsViewModel {
     /// it's still unsure. Only while the change is the latest; and only the change's own key decides whether it did save
     /// (another device may have changed the rest meanwhile).
     private func askAgain(_ patch: NotificationPatch, mine: Int, binding: AccountBinding) async {
-        let answered = (try? await state.repository.readUserBack(since: state.env.clock.now())) ?? false
-        guard binding.isCurrent(in: state.env) else { return }
+        let answered = await readUserBack(mine: mine, binding: binding)
+        guard mine == saves, binding.isCurrent(in: state.env) else { return }
         guard answered else {
             mayHaveSaved()
             return
         }
-        guard mine == saves, let held = state.user?.notifications else { return }
+        guard let held = state.user?.notifications else { return }
         unsure = false
         observedPrefs = held
         confirmed = held
         // It did save, or RYFT no longer lists what it changed (its row is gone): nothing to say.
         if patch.isHeld(by: held) || patch.isUnlisted(in: held) { failure = nil }
+    }
+
+    /// Use a separate flight so a later save's refresh can run while this answer is out. Check the save number before
+    /// publishing to the repository, where `userWatch` would otherwise pick up the superseded preferences.
+    private func readUserBack(mine: Int, binding: AccountBinding) async -> Bool {
+        guard mine == saves, binding.isCurrent(in: state.env) else { return false }
+        let key = ReadKey(.me, id: UUID().uuidString)
+        let api = state.env.api
+        return (try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
+            guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
+            await self.state.repository.store(fetchedUser: user, askedAt: asked).committed()
+        }, { try await api.me() })) != nil
     }
 
     // MARK: the account

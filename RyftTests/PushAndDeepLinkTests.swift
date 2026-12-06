@@ -364,7 +364,8 @@ struct PushRegistrarTests {
         await push.refresh()
         #expect(notifier.registeredForRemote)
         #expect(Set(notifier.categories.map(\.identifier)) == Set(PushCategories.ids))
-        #expect(notifier.categories.count == 8)
+        // The ninth is the coach's guardrail category (COACH_GUARDRAIL).
+        #expect(notifier.categories.count == 9)
     }
 
     /// Review S-1: behind the invite gate the platform refuses the `POST`, and the token iOS hands over may still be an
