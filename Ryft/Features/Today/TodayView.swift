@@ -16,7 +16,6 @@ struct TodayView: View {
     @Environment(TrainCoordinator.self) private var train
     @Environment(Settings.self) private var settings
     @Environment(\.appEnvironment) private var env
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -34,6 +33,7 @@ struct TodayView: View {
     @State private var checkinSheet: CheckinSheetModel?
     @State private var showsCheckinHistory = false
     @State private var recoveryClockChanges = 0
+    @State private var guideOpening: ScoreGuideSection?
     @State private var nutritionOpening: NutritionOpening?
     @State private var showsQuickLog = false
     @State private var quickLogSelection: TodayQuickLogAction?
@@ -90,6 +90,7 @@ struct TodayView: View {
         showsQuickLog = false
         addingActivity = nil
         nutritionOpening = nil
+        guideOpening = nil
     }
     /// The day the journal sheet opens on: nil for yesterday (the card), a reminder's day from its tap.
     @State private var journalDay: String?
@@ -139,9 +140,8 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency) {
-                                    model.open($0)
-                                }
+                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+                                           open: { model.open($0) }, explain: { guideOpening = $0 })
                                 .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.rulerToTiles)
                                 .coachMarkTarget(.physiology)
                                 .id(CoachMarkTarget.physiology)
@@ -209,6 +209,9 @@ struct TodayView: View {
                 }
                 // The journal reminder's tap (`/journal/<day>`), also one that launched the app.
                 .onChange(of: screens.router.requestedJournalDay, initial: true) { _, day in openRequestedJournal(day) }
+                .navigationDestination(item: $guideOpening) { opening in
+                    RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
+                }
                 .navigationDestination(item: $nutritionOpening) { opening in
                     NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil)
                 }
@@ -394,31 +397,16 @@ struct TodayView: View {
             .modifier(gaugeEntranceConsumer(day.orbit))
     }
 
-    /// Row 7: "Readiness · High" and "▲ +11 vs 7 d", 10 apart, centred; stacked at accessibility sizes. Hidden from
-    /// VoiceOver: the gauge says both.
     private func labelRow(_ day: TodayContent) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
-        return layout {
-            Text(verbatim: day.readinessLabel)
-                .font(.ryft(.label))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let delta = day.readinessDelta {
-                DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"), font: .ryft(.label),
-                           referenceColor: DeltaLabel.color(delta, spec: .readiness))
-            }
+        TodayOrbitLabelRow(label: day.readinessLabel, delta: day.readinessDelta) {
+            guideOpening = .readiness
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, TodayLayout.gaugeToLabel)
-        .accessibilityHidden(true)
     }
 
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
-    /// usual; in the label row's place the day it's from, "Scoring your night…" and when to expect it; then the ruler
-    /// without a needle. VoiceOver hears the title and the day in the gauge's value; the detail is read on its own.
+    /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
+    /// expect it; then the ruler without a needle. VoiceOver hears the title and the day in the gauge's value, then "About
+    /// Readiness"; the detail is read on its own.
     private func pendingHero(_ day: TodayContent) -> some View {
         VStack(spacing: 0) {
             gaugeSlot {
@@ -434,10 +422,7 @@ struct TodayView: View {
                         .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                 }
-                Text(day.pendingTitle)
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityHidden(true)
+                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
                 // None while a card under the gauge says it (the night hint).
                 if !day.pendingDetail.isEmpty {
                     Text(day.pendingDetail)
@@ -547,7 +532,9 @@ struct TodayView: View {
             if showsNutritionEntry { nutritionCard }
             if day.showsTiles {
                 GroupedCard {
-                    NutritionRouteRow(Text("What shapes your scores?"), icon: "info.circle") { RecoveryScoreGuide() }
+                    NutritionRouteRow(Text("What shapes your scores?"), icon: "info.circle") {
+                        RecoveryScoreGuide(content: day.scoreGuide, opening: nil)
+                    }
                 }
             }
             if screens.journal.isLive {

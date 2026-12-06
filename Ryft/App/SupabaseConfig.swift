@@ -51,6 +51,9 @@ struct SupabaseConfig: Equatable {
     }
 }
 
+/// The ways in Welcome shows, in order.
+enum WelcomeOption: Equatable { case apple, google, createAccount, logIn }
+
 enum AuthEntry: String {
     case legacy, transition, social
 
@@ -60,6 +63,13 @@ enum AuthEntry: String {
 
     var googleEnabled: Bool { self != .legacy }
     var emailEnabled: Bool { self != .social }
+
+    var welcomeOptions: [WelcomeOption] {
+        var options: [WelcomeOption] = [.apple]
+        if googleEnabled { options.append(.google) }
+        if emailEnabled { options.append(contentsOf: [.createAccount, .logIn]) }
+        return options
+    }
 }
 
 enum GoogleOAuth {
@@ -76,6 +86,25 @@ enum GoogleOAuth {
         let codes = items.filter { $0.name == "code" }
         return codes.count == 1 && codes[0].value?.isEmpty == false
             && !items.contains { ["access_token", "refresh_token", "error", "error_code", "error_description"].contains($0.name) }
+    }
+
+    /// Supabase's redirect when identity linking finds the Google identity already on another account: exactly one
+    /// `error_code=identity_already_exists` on the return path, and nothing in the query or the fragment (where Supabase
+    /// repeats the error) but error fields: never a code or a token.
+    static func isIdentityConflict(_ url: URL) -> Bool {
+        guard isReturnPath(url), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.percentEncodedPath == SupabaseConfig.oauthRedirectURL.path,
+              components.user == nil, components.password == nil, components.port == nil,
+              let items = components.queryItems else { return false }
+        var fragmentItems: [URLQueryItem] = []
+        if let fragment = components.percentEncodedFragment, !fragment.isEmpty {
+            guard let parsed = URLComponents(string: "ryft:?" + fragment)?.queryItems else { return false }
+            fragmentItems = parsed
+        }
+        let errorFields: Set = ["error", "error_code", "error_description"]
+        let codes = items.filter { $0.name == "error_code" }
+        return codes.count == 1 && codes[0].value == "identity_already_exists"
+            && (items + fragmentItems).allSatisfy { errorFields.contains($0.name) }
     }
 
     static func acceptsAuthorization(_ url: URL, authURL: URL) -> Bool {

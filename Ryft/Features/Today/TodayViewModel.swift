@@ -375,6 +375,20 @@ struct TodayContent {
 
     private var tiles: TodayPresentation.Tiles { presentation.tiles }
 
+    var scoreGuide: ScoreGuideContent {
+        let blocker: CalibrationBlocker?
+        if case .blocked(let resolved) = presentation.note {
+            blocker = resolved
+        } else {
+            blocker = nil
+        }
+        // The tiles' day, Recovery and night: the guide says what the tiles say (withheld, estimated, the opened night's
+        // minutes, an earlier day).
+        let shown = ScoreGuideContent.Shown(recovery: recovery, recoveryConfidence: recoveryConfidence,
+                                            sleepMinutes: sleepMinutes, day: tilesDimmed ? tileCaption : nil)
+        return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
+    }
+
     /// Says what the gauge shows, about the same day (ui.md §1.5). Empty when today couldn't load and nothing is cached:
     /// the status row and the error card say why, and nothing has been shown to describe (VN2).
     var sentence: String {

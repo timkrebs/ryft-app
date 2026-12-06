@@ -65,7 +65,7 @@ enum TodayStrainBand: Equatable, Sendable, CaseIterable {
     case light, moderate, high, allOut
 
     /// `MetricSpec.strainBand`'s: moderate from 10, high from 14, all out from 18.
-    static let moderateFrom = 10.0, highFrom = 14.0, allOutFrom = 18.0
+    static let moderateFrom = 10.0, highFrom = 14.0, allOutFrom = OrbitGaugeValues.strainAllOutFrom
 
     init(_ strain: Double) {
         switch strain {
@@ -196,12 +196,15 @@ struct TodayTilesContent: Equatable {
     }
 
     /// "12.4, Moderate strain, on a scale from 0 to 21. The moderate range is 10 to 14."; another day's or a calibrating
-    /// one's: "0.9, Yesterday, not today's score" / "0.9, calibrating".
+    /// one's keep the band: "21.0, All out, Yesterday, not today's score" / "0.9, Light strain, calibrating".
     var strainSpoken: String {
         guard let strain, let band = strainBand else { return Self.noData(caption) }
         let value = Fmt.strain(strain)
-        if isEarlierDay, let caption { return String(localized: "\(value), \(caption), not today's score") }
-        if let caption { return "\(value), \(caption)" }
+        if isEarlierDay, let caption {
+            return String(localized: "\(value), \(band.spoken), \(caption), not today's score",
+                          comment: "VoiceOver on Today's strain tile for an earlier day: the value (21.0), its band (All out), the day (Yesterday).")
+        }
+        if let caption { return "\(value), \(band.spoken), \(caption)" }
         // The catalog's key keeps its positional form (design.md §P4-9).
         let format = String(localized: "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14.",
                             comment: "VoiceOver on Today's strain tile: the value (12.4), its band (Moderate strain), the scale and the ruler's band.")
@@ -232,6 +235,7 @@ struct TodayTiles: View {
     /// Previews and tests; `nil` follows the system.
     var reduceTransparency: Bool?
     let open: (AppTab) -> Void
+    let explain: (ScoreGuideSection) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -250,7 +254,8 @@ struct TodayTiles: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            TodayStrainTile(content: content, reduceTransparency: reduceTransparency) { open(.strain) }
+            TodayStrainTile(content: content, reduceTransparency: reduceTransparency,
+                            action: { open(.strain) }, explain: { explain(.strain) })
         }
     }
 
@@ -267,16 +272,16 @@ struct TodayTiles: View {
     private var recovery: some View {
         TodayTwoUpTile(metric: Theme.recovery, words: recoveryWords, partner: sleepWords, spoken: content.recoverySpoken,
                        hint: String(localized: "Opens Insights"),
-                       identifier: "today.tile.recovery",
-                       reduceTransparency: reduceTransparency, action: { open(.insights) }) {
+                       identifier: "today.tile.recovery", section: .recovery,
+                       reduceTransparency: reduceTransparency, action: { open(.insights) }, explain: { explain(.recovery) }) {
             if content.recoveryConfidence == nil { Sparkline(values: content.hrvWeek) }
         }
     }
 
     private var sleep: some View {
         TodayTwoUpTile(metric: Theme.metricSleep, words: sleepWords, partner: recoveryWords, spoken: content.sleepSpoken,
-                       hint: String(localized: "Opens Sleep"), identifier: "today.tile.sleep",
-                       reduceTransparency: reduceTransparency, action: { open(.sleep) }) {
+                       hint: String(localized: "Opens Sleep"), identifier: "today.tile.sleep", section: .sleep,
+                       reduceTransparency: reduceTransparency, action: { open(.sleep) }, explain: { explain(.sleep) }) {
             // Its summary is the tile's to read: the tile is the one element.
             DotRow(content.sleepWeek.marks, accessibilityLabel: Text(verbatim: content.sleepWeek.summary))
         }
@@ -312,8 +317,10 @@ struct TodayTwoUpTile<Series: View>: View {
     let spoken: String
     let hint: String
     let identifier: String
+    let section: ScoreGuideSection
     var reduceTransparency: Bool?
     let action: () -> Void
+    let explain: () -> Void
     @ViewBuilder var series: () -> Series
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -340,14 +347,13 @@ struct TodayTwoUpTile<Series: View>: View {
         .accessibilityHint(Text(verbatim: hint))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier(identifier)
+        .todayTileGuide(section, action: explain)
     }
 
     /// AX1 and up: one under the other, nothing truncated; the numerals keep their size.
     private var stacked: some View {
         VStack(alignment: .leading, spacing: TodayLayout.tileRowGap) {
-            Text(verbatim: words.title)
-                .ryftGlowLabelStyle()
-                .fixedSize(horizontal: false, vertical: true)
+            TodayTileGuideTitle(title: words.title)
             series()
             TodayTwoUpValue(value: words.value, unit: words.unit)
             if let caption = words.caption {
@@ -374,14 +380,10 @@ struct TodayTwoUpBoard<Series: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             TodayTwoUpLabelRow {
-                Text(verbatim: words.title)
-                    .ryftGlowLabelStyle()
-                    .lineLimit(1)
+                TodayTileGuideTitle(title: words.title, singleLine: true)
                 series()
                 if let partner {
-                    Text(verbatim: partner.title)
-                        .ryftGlowLabelStyle()
-                        .lineLimit(1)
+                    TodayTileGuideTitle(title: partner.title, isPartner: true, singleLine: true)
                         .partnerOnly()
                 }
             }
@@ -446,11 +448,12 @@ struct TodayTwoUpLabelRow: Layout {
         guard let title = own.first else { return .zero }
         let line = title.sizeThatFits(.unspecified)
         let width = proposal.width ?? line.width + TodayLayout.seriesClearance
+        let height = title.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         guard own.count > 1, !Self.beside(width: width, title: title, partner: partner) else {
             // Beside: as high as the label; the series may reach above it, as an overlay would.
-            return CGSize(width: width, height: line.height)
+            return CGSize(width: width, height: height)
         }
-        return CGSize(width: width, height: line.height + TodayLayout.tileRowGap + own[1].sizeThatFits(.unspecified).height)
+        return CGSize(width: width, height: height + TodayLayout.tileRowGap + own[1].sizeThatFits(.unspecified).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -606,6 +609,7 @@ struct TodayStrainTile: View {
     let content: TodayTilesContent
     var reduceTransparency: Bool?
     let action: () -> Void
+    let explain: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -613,23 +617,22 @@ struct TodayStrainTile: View {
         Button(action: action) {
             GlowTile(Theme.metricStrain, kind: .strain, reduceTransparency: reduceTransparency) {
                 if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: TodayLayout.tileRowGap) {
-                        label.fixedSize(horizontal: false, vertical: true)
-                        TodayStrainValueRow(value: content.strainText, caption: content.strainCaption)
-                        ruler
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    stacked
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        label
-                        Spacer(minLength: TodayLayout.tileRowGap)
-                        value
-                        caption.padding(.leading, TodayLayout.strainCaptionGap)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            label.fixedSize()
+                            // The guide's 44 pt target reaches past the title's ⓘ: keep the value clear of it, or stack.
+                            Spacer(minLength: ScoreGuideButton.targetSize)
+                            value
+                            caption.padding(.leading, TodayLayout.strainCaptionGap)
+                        }
+                        // Preserve the compact board height when all three parts fit on one line.
+                        .frame(maxWidth: .infinity, minHeight: TodayLayout.strainContentHeight, alignment: .top)
+                        .overlay(alignment: .bottom) { ruler }
+
+                        stacked
                     }
-                    // The row on top, the ruler on the tile's bottom padding: the value's line box (40.5) reaches 2.5 pt
-                    // into the ruler's top (where only the needle's head is), so the tile keeps the board's 96.
-                    .frame(maxWidth: .infinity, minHeight: TodayLayout.strainContentHeight, alignment: .top)
-                    .overlay(alignment: .bottom) { ruler }
                 }
             }
         }
@@ -640,13 +643,19 @@ struct TodayStrainTile: View {
         .accessibilityHint(Text("Opens Strain"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.tile.strain")
+        .todayTileGuide(.strain, action: explain)
     }
 
-    private var label: some View {
-        Text(verbatim: content.strainLabel)
-            .ryftGlowLabelStyle()
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: TodayLayout.tileRowGap) {
+            label
+            TodayStrainValueRow(value: content.strainText, caption: content.strainCaption)
+            ruler
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private var label: some View { TodayTileGuideTitle(title: content.strainLabel) }
 
     private var value: some View { Self.value(content.strainText) }
 
@@ -725,7 +734,7 @@ private enum TodayTilesPreview {
         ScrollView {
             VStack(spacing: 24) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                    TodayTiles(content: row, reduceTransparency: reduceTransparency) { _ in }
+                    TodayTiles(content: row, reduceTransparency: reduceTransparency, open: { _ in }, explain: { _ in })
                 }
             }
         }
