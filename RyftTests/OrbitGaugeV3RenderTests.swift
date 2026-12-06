@@ -53,17 +53,9 @@ struct OrbitGaugeV3RenderTests {
             .padding(Self.pad)
             .background(opaque ? Theme.background : Color.clear)
             .environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = Self.scale
-        guard let cg = renderer.cgImage else { return nil }
-        let (w, h) = (cg.width, cg.height)
-        var bytes = [UInt8](repeating: 0, count: w * h * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        guard let bitmap = RenderedBitmap(view, scale: Self.scale) else { return nil }
         let c = Self.pad + frame / 2
-        return Shot(width: w, height: h, bytes: bytes, centre: CGPoint(x: c, y: c))
+        return Shot(width: bitmap.width, height: bitmap.height, bytes: bitmap.bytes, centre: CGPoint(x: c, y: c))
     }
 
     private func render(_ mode: OrbitGaugeMode, _ size: OrbitGaugeSize = .previewBoard, opaque: Bool = true) -> Shot? {
