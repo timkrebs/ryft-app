@@ -259,6 +259,8 @@ final class AuthService {
     @ObservationIgnored private var endingReason: SignOutReason?
     /// Runs as an in-app account deletion starts, before the platform is asked: the account's uploads stop.
     @ObservationIgnored var onAccountDeletionStart: (@MainActor () -> Void)?
+    /// Runs on every successful `DELETE /v1/me` with the deleted account's ID. Train drops its queued workout erasures.
+    @ObservationIgnored var onAccountDeleted: (@MainActor (String) -> Void)?
     /// Runs synchronously as a user's sign-out or an in-app deletion starts, before `beforeSignOut` is awaited, with
     /// `isLeaving` already true: usage analytics closes its gate and drops its queue here, not when the push
     /// deregistration has answered.
@@ -862,6 +864,7 @@ final class AuthService {
             errorDetails = error.diagnosticDetails
             return false
         }
+        if let account { onAccountDeleted?(account) }
         let reason = SignOutReason.accountDeleted(background: !result.authUserDeleted)
         if session == nil {
             // The session ended while the platform deleted (a concurrent final 401), and nothing else happened since:

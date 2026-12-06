@@ -899,7 +899,7 @@ final class WipingAuth {
     private(set) var client: MockAuthClient
     private(set) var auth: AuthService
     private var ledger = WipeLedger(file: nil)
-    var duringDeletion: (@MainActor () async -> Void)?
+    var duringDeletion: (@MainActor () async throws -> Void)?
     /// Runs as the store's wipe starts, with what it was asked for.
     var atTheWipe: (@MainActor (AuthService.Wipe) -> Void)?
     /// Runs once that wipe has opened the store, before the store's own wipe.
@@ -962,7 +962,7 @@ final class WipingAuth {
                            },
                            launchNotificationStep: { [weak self] in self?.launchNotificationSteps.append($0) },
                            deleteRemoteAccount: { [weak self] in
-                               await self?.duringDeletion?()
+                               try await self?.duringDeletion?()
                                return AccountDeleted(status: "deleted", authUserDeleted: true)
                            },
                            postAppleAuthorization: { [weak self] in self?.appleCodes.append($0) },

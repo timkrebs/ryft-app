@@ -1,4 +1,17 @@
-# Status — 2026-12-04
+# Status — 2026-12-06
+
+## 2026-12-06 · #198 Train discard residuals, the last review round
+
+- Done: the three findings of review round 2, each with a test that fails without its fix. (1) A DELETE an older build
+  queued without an account survives a sign-out or expiry. The wipe binds it to the leaving account, and that account
+  sends it when it signs in again. A deletion wipe drops it. With no account known, it's marked and never sent. Until a
+  wipe happens, the signed-in account sends it, as `main` did. (2) An unbound write made on or after 1 Dec 2026 (which
+  `main`'s replay never sent) no longer blocks a discard. (3) A PUT the platform refused outright (a 4xx other than
+  401, 403, 404, 408, 409, 426 or 429) no longer leads to a DELETE. Earlier unanswered attempts still do.
+- Known edges, accepted: a build from before RFT-124 that was still in use after 1 Dec could have sent an unbound
+  write that (2) now ignores. A legacy DELETE kept from a wipe with no known account stays queued, unsent, and keeps the
+  store from being reset.
+- Simulator only (Train suites on iOS 26.1 and 27.2); nothing on a device.
 
 ## 2026-12-04 · RFT-194: what each score means, one tap from the score
 
