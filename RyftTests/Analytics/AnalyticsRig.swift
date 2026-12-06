@@ -10,7 +10,9 @@ final class DemoSwitch {
 /// Signed in or not, as a switch the test flips.
 @MainActor
 final class SignedInSwitch {
+    nonisolated static let account = "test-account"
     var on = true
+    var accountID: String? { on ? Self.account : nil }
 }
 
 /// The privacy-version gate's input, as a switch the test flips. Open by default (a consent to, and a policy in force
@@ -75,7 +77,7 @@ final class AnalyticsRig {
         let policy = policy
         let refusalLog = refusalLog
         analytics = Analytics(sink: sink, flags: flags, defaults: defaults, isDemo: { demo.on },
-                              isSignedIn: { signedIn.on }, policy: { policy.standing },
+                              accountID: { signedIn.accountID }, policy: { policy.standing },
                               onRefused: { refusalLog.record($0) })
         if wired { flags.onNewest = { [weak analytics] in analytics?.reevaluate() } }
     }

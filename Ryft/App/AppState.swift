@@ -576,6 +576,9 @@ final class AppState {
         }
         // Nothing more goes up for an account being deleted, and an answer in flight is dropped.
         auth.onAccountDeletionStart = { [weak self] in self?.env.uploader.accountChanged() }
+        auth.onAccountDeleted = { [weak self] account in
+            (self?.env.persistence as? TrainStore)?.purgeErasures(forDeletedAccount: account)
+        }
         // Usage analytics closes (`isLeaving` is already true) and drops its queue now, before the push
         // deregistration is awaited; the wipe at the end forgets the id.
         auth.onLeaveStart = { [weak self] in self?.env.analytics.reevaluate() }
@@ -606,9 +609,9 @@ final class AppState {
 
     /// Inside every wipe (sign-out, expiry, deletion, another account), a runloop before `accountChanged(from:)`.
     func wiped(_ wipe: AuthService.Wipe) {
-        forgetActivityState()
-        // Usage analytics: the queue and the random id go, and whoever signs in next is asked again.
+        // Drop the analytics queue and ID before notifying the rest of the app.
         env.analytics.accountLeft()
+        forgetActivityState()
     }
 
     /// The uploader stops (answers in flight are dropped), decoded read models go (the wipe changed the store

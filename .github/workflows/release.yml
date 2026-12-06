@@ -26,6 +26,17 @@ jobs:
     outputs:
       notes: ${{ steps.tag.outputs.notes }}
     steps:
+      # Shipping stays on the Mac with Xcode 27.2. While it's off (MAC_POOL=free, docs/CI.md → Free runner) a release
+      # stops here, before the tag: nothing is tagged or uploaded.
+      - name: The Mac is on
+        env:
+          MAC_POOL: ${{ vars.MAC_POOL }}
+        run: |
+          # Any case, as ios.yml's `==` compares.
+          if [ "$(printf '%s' "$MAC_POOL" | tr '[:upper:]' '[:lower:]')" = free ]; then
+            echo "::error::MAC_POOL=free: the Mac is off, and releases build only there (Xcode 27.2). Nothing was tagged. When it's back: gh variable delete MAC_POOL -R timkrebs/ryft-app, then re-run this workflow (docs/CI.md → Free runner)."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

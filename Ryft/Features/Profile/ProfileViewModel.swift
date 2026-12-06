@@ -68,6 +68,9 @@ final class ProfileViewModel {
     /// never stands in for a signed-in account: its name, email, provider and zone come from the session then.
     private var accountUser: User? { env.isDemo ? nil : state.user }
 
+    /// The account's cached RYFT Plus (nil in Demo data: the demo's person isn't the account).
+    var accountPlus: Plus? { accountUser?.plus }
+
     /// `User.name` → email → "Apple ID".
     var accountTitle: String {
         if let name = accountUser?.name, !name.isEmpty { return name }
@@ -174,6 +177,19 @@ final class ProfileViewModel {
     /// a consent withdrawal can't start, because the sign-out would end it unsent (security review round 3, C).
     private(set) var loggingOut = false
 
+    // MARK: a sign-in method before log out (RFT-195)
+
+    /// Whether Log out has to ask about the account's sign-in methods first: only a build that offers Apple and Google and
+    /// no email sign-in (`AuthEntry.social`). Every other build logs out as it always did.
+    var logOutMayNeedSignInMethod: Bool { isSignedIn && auth.authEntry == .social }
+
+    /// This build can't sign the account in again (`AuthService.signInMethodMissing`). Sign-in methods shows "before you
+    /// log out" while this holds.
+    var signInMethodMissing: Bool { auth.signInMethodMissing }
+
+    /// Log out's decision: Sign-in methods first (true) or the usual confirmation (`AuthService.signOutNeedsSignInMethod`).
+    func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod() }
+
     /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: what logging out
     /// would delete. Above 0, the confirmation lists them and offers "Send first" (design.md §8.4).
     var unconfirmedActivities: Int { env.activities.unconfirmedCount(ofAccount: auth.accountID) }
@@ -231,6 +247,7 @@ final class ProfileViewModel {
         let deleted = await auth.deleteAccount()
         // Deleted: this phone forgets the account's tracker steps too (what it wore went with the store).
         if let account, auth.accountID != account { onboarding?.forgetTrackerSteps(of: account) }
+        if deleted, let account { PushRegistrar.forgetAnswers(for: account, in: env.defaults) }
         // Not deleted, and still that account: what the deletion held goes up again (the queue stopped for it).
         if !deleted, account != nil, auth.accountID == account, auth.accountChanges == changes {
             await env.uploader.flush()
@@ -740,6 +757,13 @@ final class SyncDetailsModel {
     private(set) var hasQueuedRun = false
     private(set) var copied = false
 
+    #if DEBUG
+    /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
+    /// store). Not observed, so counting doesn't render.
+    @ObservationIgnored private(set) var bodyPasses = 0
+    func countBodyPass() { bodyPasses += 1 }
+    #endif
+
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, apiStatus: APIStatus? = nil,
          onboarding: OnboardingCoordinator? = nil) {
         self.state = state
@@ -1025,8 +1049,8 @@ final class SyncDetailsModel {
         return ReadResource.allCases.compactMap { r in
             // My Day's read is listed once My Day shows.
             guard r != .activities || env.flags.isOn(.todayMyDay) else { return nil }
-            // And the coach brief's while the brief can show.
-            guard r != .coachBrief || env.coachBriefEnabled else { return nil }
+            // The coach brief and status reads are listed while the coach is enabled.
+            guard (r != .coachBrief && r != .athleteStatus) || env.coachBriefEnabled else { return nil }
             return r.displayName.map { ResourceRow(resource: r, name: $0, state: states[r] ?? ResourceState()) }
         }
     }

@@ -38,6 +38,17 @@ struct CoachWhySheet: View {
     }
 }
 
+/// "What shapes your scores?" from the sheet's link: today's score row as the guide's values, opened at the top. Reads
+/// `AppState` only once pushed, as the guide did before it took its content (RFT-194).
+private struct CoachScoreGuideLink: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        RecoveryScoreGuide(content: ScoreGuideContent(score: state.today?.score, locale: locale), opening: nil)
+    }
+}
+
 /// The sheet's own words (the brief's sentences are the mapper's), in the environment's locale.
 struct CoachWhyWords {
     let title: String
@@ -111,7 +122,7 @@ private struct CoachWhyBody: View {
             }
             ForEach(why.sections, id: \.title) { section in
                 CoachWhySectionView(section: section, presentation: presentation, words: words)
-                    .id(CoachWhySection(section.id))
+                    .whyAnchor(CoachWhySection(section.id))
             }
             if let yesterday = why.yesterday, !(yesterday.target + yesterday.happened + yesterday.changed).isEmpty {
                 // "Yesterday", or the day before the brief's own day when that isn't yesterday (a stale brief's).
@@ -122,7 +133,7 @@ private struct CoachWhyBody: View {
                         block(words.changed, yesterday.changed)
                     }
                 }
-                .id(CoachWhySection.yesterday)
+                .whyAnchor(.yesterday)
             }
             if !why.levers.isEmpty {
                 CoachWhyGroup(title: words.levers, trailing: nil, identifier: "coach.why.section.levers") {
@@ -134,7 +145,7 @@ private struct CoachWhyBody: View {
                 }
             }
             NavigationLink {
-                RecoveryScoreGuide()
+                CoachScoreGuideLink()
             } label: {
                 Text(verbatim: words.link)
                     .multilineTextAlignment(.leading)
@@ -160,6 +171,30 @@ private struct CoachWhyBody: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
         }
+    }
+}
+
+/// Where the sheet scrolls to for a section (a row's opening, PR B review B4): a clear strip right above the section, laid
+/// out in the gap before it (the negative padding gives that height back, so nothing moves). Scrolled to the top, the strip
+/// takes the pinned header's band (`SheetFrame`'s `underPinnedHeader`, 12, over the scroll view's top) and the body's own
+/// gap under it (`SheetFrameSpec.bodyGap`): the section's title and its measured/estimated word sit 12 under the band's
+/// rule, as the body's first line sits under the header at rest, at any text size. Today's card opens at the top (no
+/// section) and never scrolls.
+private enum CoachWhyAnchor {
+    static let height = PinnedBarSpec.topPadding + SheetFrameSpec.bodyGap
+}
+
+private extension View {
+    func whyAnchor(_ section: CoachWhySection) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: CoachWhyAnchor.height)
+                .id(section)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            self
+        }
+        .padding(.top, -CoachWhyAnchor.height)
     }
 }
 
@@ -205,6 +240,8 @@ private struct CoachWhySectionView: View {
     private var blocks: [AnyView] {
         var views: [AnyView] = []
         if section.id == .training { views.append(AnyView(rangeRow)) }
+        // Fuel first (steps 3–5 design-spec §6): the card's panel leads the Fuel section, calm, so the sheet names it.
+        if let guardrail = section.guardrail { views.append(AnyView(GuardrailPanel(guardrail))) }
         if !section.lines.isEmpty {
             views.append(AnyView(VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in

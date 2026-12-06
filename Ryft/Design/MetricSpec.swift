@@ -82,7 +82,7 @@ extension MetricSpec {
     static func strainBand(_ v: Double) -> (label: String, color: Color) {
         let label: String
         switch v {
-        case 18...: label = String(localized: "All out")
+        case OrbitGaugeValues.strainAllOutFrom...: label = String(localized: "All out")
         case 14...: label = String(localized: "High strain")
         case 10...: label = String(localized: "Moderate strain")
         default: label = String(localized: "Light strain")
@@ -97,7 +97,7 @@ extension MetricSpec {
                                      polarity: .higherIsBetter, scale: 0...100, thresholds: [33, 67],
                                      scaleLabel: "%", band: scoreBand)
     static let strain = MetricSpec(title: String(localized: "Strain"), color: Theme.metricStrain,
-                                   scale: 0...21, thresholds: [10, 14, 18], scaleLabel: "/ 21",
+                                   scale: 0...21, thresholds: [10, 14, OrbitGaugeValues.strainAllOutFrom], scaleLabel: "/ 21",
                                    fractionDigits: 1, band: strainBand)
     static let sleepPerformance = MetricSpec(title: String(localized: "Sleep performance"), unit: "%",
                                              color: Theme.metricSleep, polarity: .higherIsBetter,

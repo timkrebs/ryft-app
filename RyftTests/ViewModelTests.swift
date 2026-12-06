@@ -542,7 +542,7 @@ struct TodayStatesTests {
         #expect(vm.sleepText == Fmt.clock(minutes: 430) && vm.recoveryCaption == String(localized: "Yesterday"))
         #expect(vm.sentence == String(localized: "Yesterday's readiness, until last night is scored."))
         state.todayScenario = .importing
-        #expect(vm.hero.isImporting && vm.showsImportPushPrompt)
+        #expect(vm.hero.isImporting)
         state.todayScenario = .calibrating
         #expect(vm.hero == .calibrating(nights: MockData.calibratingScore.baselineDays))
         state.todayScenario = .watch
@@ -2204,7 +2204,7 @@ struct OnboardingDecisionTests {
         (Facts(reported: [.consentRequired]), [.consent]),
         // "About you" answered or skipped once.
         (Facts(userKnown: true, consentVersion: "v2", policyVersion: "v2", aboutYouDone: true), []),
-    ])
+    ] as [(Facts, [OnboardingCoordinator.Step])]) // typed: 3.6 s to infer on Xcode 27, too long for Xcode 26
     func missing(facts: Facts, expected: [OnboardingCoordinator.Step]) {
         #expect(OnboardingCoordinator.missing(facts) == expected)
     }

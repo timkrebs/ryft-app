@@ -105,6 +105,8 @@ jobs:
             -archivePath build/Ryft.xcarchive "${auth[@]}" \
             CURRENT_PROJECT_VERSION=${{ steps.version.outputs.build }} \
             MARKETING_VERSION=${{ steps.version.outputs.marketing }}
+          # Release is Apple and Google sign-in only (RFT-195): an archive saying anything else stops before upload.
+          sh scripts/check-release-auth-entry.sh --archive build/Ryft.xcarchive
           xcodebuild -exportArchive -archivePath build/Ryft.xcarchive -exportPath build/export \
             -exportOptionsPlist scripts/ExportOptions-upload.plist "${auth[@]}"
       - name: Distribute

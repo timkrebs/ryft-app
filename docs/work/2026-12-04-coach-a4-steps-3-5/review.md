@@ -28,3 +28,39 @@ Round 1 fixes: `62c16759` (A4, A6, A7; sync-engineer), `a0cffaa0` (A1–A3), `d0
 `63bfe2c2` (A12 review shots; ios-developer). Each behaviour fix has a test that was red on the old code. Shots (30,
 EN/DE, default/AX3) in `previews/pr-a/` (local, not committed), checked by the lead: sheet, consent notice, paused
 card, Insights legend and Avg/Min/Max.
+
+## PR B (`feat/coach-rows`), round 1 (read-only: code-reviewer, ui-validator on the shots)
+
+No blocking findings.
+
+| # | Finding | From | Severity | Fix |
+|---|---|---|---|---|
+| B0 | Fitness row: "12.4 so far" with no needle | lead | — | as designed (spec D15: the hero ruler above carries the needle; the row says it in words, under the same day rule as the needle) |
+| B1 | The no-plan Nutrition row's consent tap could do nothing (the coordinator didn't see consent missing) | code | should-fix | consent path and hint only when agreeing can help (`ConsentState.policyConsentCanHelp`), else the Why sheet at Fuel |
+| B2 | Every tab switch sent a new `GET /v1/coach/brief` | code | should-fix | a non-user load returns early for the same owner and `since`; a newer score or midnight still reads |
+| B3 | The row and the hero could read different strain values | code | should-fix | the row takes the hero's score and day |
+| B4 | Why sheet opened at a section hid the header under the pinned bar | ui | should-fix | a 24 pt anchor above each section |
+| B5 | Sleep caption repeated "Sleep need" | ui | should-fix | `coach.row.sleep.caption` "Need … · wake …" / „Bedarf … · Aufwachen …“ |
+| B6 | At AX3 the kicker's "·" started a line | ui | nit | no-break space before the separator (EN, DE) |
+| B7 | Fixed `sleep()` in UI tests | code | nit | waits on conditions |
+
+Fixes: `965f3e9c`, `aec994d1`, `2ff888c6`, `71a8fed3`; each behaviour fix test-first. Shots re-captured in
+`previews/pr-b/` (local, not committed).
+
+## PR C (`feat/coach-guardrail-setup`), round 1 (read-only: code-reviewer, security-privacy-reviewer; lead on the shots)
+
+No blocking findings. Push strings match API.md exactly (EN, DE, `manual`, no argument); the placeholder carries no
+value; toggles come only from the served keys (`shownCategories`); `allOn` has the four base categories.
+
+| # | Finding | From | Severity | Fix |
+|---|---|---|---|---|
+| C1 | Setup opened offline: the goal profile is never read, Next stays disabled with no message | code | should-fix | re-read when the network returns; offline notice with Try again |
+| C2 | The weight-held notice offers "Review consent" even when agreeing can't help | code | should-fix | `canHelp` in the notice; otherwise one line, no button |
+| C3 | A `422` for `COACH_GUARDRAIL` (flag off, cached user still lists it) shows "couldn't save" forever | code | should-fix | a refused category reads the user again, the row drops out |
+| C4 | `set(_:on:)` would PATCH a category the server didn't list | security | should-fix | early return |
+| C5 | `canGoNext` didn't check the account | security | should-fix | `isCurrent`; birth-year branch checks the account before failing |
+| C6 | Done waits forever on a failed re-read; the profile read overwrote a tapped goal; request G13 already answered | code | nit | a Done line without timing; the tapped goal wins; G13 removed |
+
+Fixes: `d322409b`, `92c0500a`, `ed5eb9b7`, `36fdc66e`; each behaviour fix test-first. Shots (before the fixes, the
+fixes change no captured layout) in `previews/pr-c/` (local): Today guardrail, setup 1–3, notification settings, EN/DE,
+default/AX3.

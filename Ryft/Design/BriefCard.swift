@@ -35,7 +35,8 @@ struct BriefCardContent: Equatable, Sendable {
 }
 
 /// `onWhy` makes the header a button (and shows "Why ›"); `onCheckIn` draws Train's "Check in" when the brief offers it;
-/// `onStatus` draws the status control (nil: not drawn, five elements). `note` (Plus) goes after the confidence line.
+/// `onSetup` draws the no-plan Fuel row's "Set up" or "Review consent" (`CoachBriefPresentation.card(setup:)`); `onStatus`
+/// draws the status control (nil: not drawn, five elements). `note` (Plus) goes after the confidence line.
 struct BriefCard<Note: View>: View {
     nonisolated static var headerGap: CGFloat { 4 }
     nonisolated static var ruleTop: CGFloat { 16 }
@@ -44,14 +45,16 @@ struct BriefCard<Note: View>: View {
     private let content: BriefCardContent
     private let onWhy: (() -> Void)?
     private let onCheckIn: (() -> Void)?
+    private let onSetup: (() -> Void)?
     private let onStatus: (() -> Void)?
     private let note: Note
 
     init(_ content: BriefCardContent, onWhy: (() -> Void)? = nil, onCheckIn: (() -> Void)? = nil,
-         onStatus: (() -> Void)? = nil, @ViewBuilder note: () -> Note) {
+         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil, @ViewBuilder note: () -> Note) {
         self.content = content
         self.onWhy = onWhy
         self.onCheckIn = onCheckIn
+        self.onSetup = onSetup
         self.onStatus = onStatus
         self.note = note()
     }
@@ -63,9 +66,12 @@ struct BriefCard<Note: View>: View {
                 BriefRule().padding(.top, Self.ruleTop).padding(.bottom, Self.blockGap)
                 BriefRow(content.train, action: onCheckIn)
                 rule
-                BriefRow(content.fuel)
+                BriefRow(content.fuel, action: onSetup)
+                    .accessibilityIdentifier("coach.fuel")
                 if let guardrail = content.guardrail {
-                    GuardrailPanel(guardrail).padding(.top, Self.blockGap)
+                    GuardrailPanel(guardrail)
+                        .padding(.top, Self.blockGap)
+                        .accessibilityIdentifier("coach.guardrail")
                 }
                 rule
                 BriefRow(content.recover)
@@ -105,8 +111,8 @@ struct BriefCard<Note: View>: View {
 
 extension BriefCard where Note == EmptyView {
     init(_ content: BriefCardContent, onWhy: (() -> Void)? = nil, onCheckIn: (() -> Void)? = nil,
-         onStatus: (() -> Void)? = nil) {
-        self.init(content, onWhy: onWhy, onCheckIn: onCheckIn, onStatus: onStatus) { EmptyView() }
+         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil) {
+        self.init(content, onWhy: onWhy, onCheckIn: onCheckIn, onSetup: onSetup, onStatus: onStatus) { EmptyView() }
     }
 }
 
@@ -210,14 +216,16 @@ struct CoachBriefCardPreview: View {
     @State private var consent = false
 
     var body: some View {
-        let card = MockCoach.presentation(scenario, locale: locale).card
+        // The no-plan Fuel row's link as Today draws it ("Set up"; no consent screen in previews).
+        let setup = scenario.brief.setupEntry(consentCanHelp: false)
+        let card = MockCoach.presentation(scenario, locale: locale).card(setup: setup)
         if let note {
-            BriefCard(card, onWhy: {}, onCheckIn: {}, onStatus: {}) {
+            BriefCard(card, onWhy: {}, onCheckIn: {}, onSetup: setup == nil ? nil : {}, onStatus: {}) {
                 NoteBlock(MockCoach.note(note, locale: locale), onNumber: { _ in }, onShowSources: {},
                           consent: note == .consentOff ? $consent : nil)
             }
         } else {
-            BriefCard(card, onWhy: {}, onCheckIn: {}, onStatus: {})
+            BriefCard(card, onWhy: {}, onCheckIn: {}, onSetup: setup == nil ? nil : {}, onStatus: {})
         }
     }
 }

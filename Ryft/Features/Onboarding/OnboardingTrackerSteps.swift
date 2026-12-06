@@ -89,9 +89,16 @@ struct TrackerPickerView: View {
     }
 }
 
-/// After Apple Health access (ui.md §3.5): the chosen trackers' setup cards, the first open and the others
-/// collapsed. Done and "Show me again later" both lead to the tabs; nothing here is mandatory, and the first
-/// sync already runs.
+enum TrackerSetupLead {
+    static func choose(syncRuns: Bool) -> LocalizedStringResource {
+        if syncRuns {
+            return "Your first sync is already running. These steps make sure your tracker's data reaches Apple Health."
+        }
+        return "These steps make sure your tracker's data reaches Apple Health, so RYFT has something to read."
+    }
+}
+
+/// The chosen trackers' setup cards, with a sync check in the open card. Done and "Show me again later" both lead to Today.
 struct TrackerSetupStepView: View {
     let model: OnboardingCoordinator
     let progress: FirstRunProgress?
@@ -99,25 +106,35 @@ struct TrackerSetupStepView: View {
     @State private var open: String?
     /// Check sync was tapped: its model, made once on the tap; the result opens below the cards.
     @State private var check: TrackerCheckModel?
+    @State private var healthWasAsked: Bool?
+    private let previewSyncRuns: Bool?
     /// Open from the start (previews, and a `-RyftSyncCheck` run's screenshots).
     private let checkOpen: Bool
+    @Environment(\.appEnvironment) private var env
 
     init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil,
-         progress: FirstRunProgress? = nil) {
+         progress: FirstRunProgress? = nil, previewSyncRuns: Bool? = nil) {
+        self.previewSyncRuns = previewSyncRuns
         self.model = model
         self.progress = progress
         self.checkOpen = checkOpen
     }
 
+    private var syncRuns: Bool? {
+        if let previewSyncRuns { return previewSyncRuns }
+        if !model.canStartFirstSync { return false }
+        return healthWasAsked
+    }
+
     var body: some View {
         let trackers = model.setupTrackers
         OnboardingScreen(title: trackers.count > 1 ? Text("Set up your trackers") : Text("Set up your tracker"),
-                         lead: Text("A few minutes now saves a silent week of missing data."),
-                         showsLockup: true, progress: progress) {
+                         lead: syncRuns.map { Text(TrackerSetupLead.choose(syncRuns: $0)) },
+                         showsLockup: true, progress: progress, leadIdentifier: "trackerSetup.lead") {
             VStack(spacing: OnboardingSpec.actionGap) {
                 ForEach(trackers) { tracker in
                     if trackers.count == 1 {
-                        TrackerSetupCard(tracker: tracker)
+                        TrackerSetupCard(tracker: tracker, checkSync: check == nil ? openCheck : nil)
                     } else {
                         // `open` nil: the first card; "": none.
                         TrackerSetupCard(tracker: tracker,
@@ -127,19 +144,13 @@ struct TrackerSetupStepView: View {
                                              // Put off: this card closes, the next one still to set up opens.
                                              model.devices.markLater(tracker.id)
                                              open = trackers.first { $0.id != tracker.id && !model.devices.isLater($0.id) }?.id ?? ""
-                                         })
+                                         }, checkSync: check == nil ? openCheck : nil)
                     }
                 }
             }
-            // The inline Check sync (design.md §8, ui.md §3.5): its button under the cards, the result opening
-            // below them, with its own Check again.
             if let check {
                 TrackerCheckView(model: check, embedded: true)
                     .padding(.top, OnboardingSpec.actionGap)
-            } else {
-                PillButton(Text("Check sync"), style: .secondary) { openCheck() }
-                    .padding(.top, OnboardingSpec.actionGap)
-                    .accessibilityIdentifier("trackerSetup.checkSync")
             }
         }
         .pinnedBar {
@@ -147,6 +158,14 @@ struct TrackerSetupStepView: View {
                 .accessibilityIdentifier("trackerSetup.done")
             LaterButton(title: "Show me again later") { model.finishTrackerSetup(later: true) }
                 .accessibilityIdentifier("trackerSetup.later")
+        }
+        .task(id: model.canStartFirstSync) {
+            guard model.canStartFirstSync, previewSyncRuns == nil else {
+                healthWasAsked = nil
+                return
+            }
+            let access = await env.health.accessStatus()
+            if !Task.isCancelled { healthWasAsked = access == .asked }
         }
         .onAppear { if checkOpen { openCheck() } }
     }
@@ -161,7 +180,8 @@ struct TrackerSetupStepView: View {
 /// "What do you wear?" or the setup screen after Apple Health, on the bundled catalog. Dark only (NOCTURNE_STYLE §1).
 @MainActor
 private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size: DynamicTypeSize = .large,
-                                checkOpen: Bool = false, healthDeclined: Bool = false) -> some View {
+                                checkOpen: Bool = false, syncRuns: Bool = false,
+                                healthDeclined: Bool = false) -> some View {
     // "Not now" on Apple Health is an install's record outside demo data: its own defaults, so nothing else sees it.
     let state = healthDeclined
         ? AppState.preview(defaults: UserDefaults(suiteName: "preview.trackerSetup.healthDeclined"), demo: false)
@@ -171,7 +191,8 @@ private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size
     model.devices.stage(picked)
     return Group {
         if setup {
-            TrackerSetupStepView(model: model, checkOpen: checkOpen, progress: FirstRunProgress(step: 7, count: 7))
+            TrackerSetupStepView(model: model, checkOpen: checkOpen, progress: FirstRunProgress(step: 8, count: 8),
+                                 previewSyncRuns: syncRuns)
         } else {
             TrackerPickerView(model: model, picked: picked, progress: FirstRunProgress(step: 4, count: 6))
         }
@@ -186,6 +207,7 @@ private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size
 #Preview("Tracker picker · AX3") { trackerStepPreview(picked: ["garmin"], size: .accessibility3) }
 #Preview("Tracker picker · AX5") { trackerStepPreview(picked: ["garmin"], size: .accessibility5) }
 #Preview("Tracker setup · Garmin") { trackerStepPreview(setup: true, picked: ["garmin"]) }
+#Preview("Tracker setup · Garmin syncing") { trackerStepPreview(setup: true, picked: ["garmin"], syncRuns: true) }
 #Preview("Tracker setup · Garmin and Oura") { trackerStepPreview(setup: true, picked: ["garmin", "oura"]) }
 #Preview("Tracker setup · AX3") { trackerStepPreview(setup: true, picked: ["fitbit"], size: .accessibility3) }
 #Preview("Tracker setup · check open") { trackerStepPreview(setup: true, picked: ["garmin"], checkOpen: true) }

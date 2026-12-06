@@ -134,7 +134,7 @@ struct AnalyticsOnboardingStepTests {
         rig.analytics.setOptIn(false) // the button "Not now"
 
         #expect(rig.analytics.optIn == .optedOut)
-        #expect(rig.env.defaults.string(forKey: Analytics.optInKey) == "out")
+        #expect(rig.env.auth.accountID.flatMap { rig.env.defaults.string(forKey: Analytics.answerKey($0)) } == "out")
         #expect(rig.sink.starts.isEmpty)
         #expect(!rig.model.showsAnalyticsStep)
 
@@ -252,7 +252,7 @@ struct AnalyticsOnboardingStepTests {
 
     // MARK: A8
 
-    @Test func accountsPastOnboardingAreNotPrompted() async {
+    @Test func accountsPastOnboardingDoNotSeeTheFirstRunStep() async {
         let rig = StepRig()
         rig.model.reachedTabs() // this account reached the tabs on this phone (first run done)
         await rig.model.check()
@@ -275,16 +275,17 @@ struct AnalyticsOnboardingStepTests {
         #expect(rig.analytics.showsToggle)
     }
 
-    @Test func aSignOutThatForgetsTheAnswerDoesNotBringTheQuestionBackToThoseWhoArePastTheirFirstRun() async {
+    @Test func signingOutDoesNotBringBackTheFirstRunStep() async {
         let rig = StepRig()
         await rig.finishTheStepsBeforeTheQuestion()
         rig.analytics.setOptIn(true)
         rig.model.reachedTabs()
-        rig.analytics.accountLeft() // phase 1: the answer goes with the sign-out
+        rig.state.bindAccountHooks(rig.env.auth, apiStatus: APIStatus())
+        await rig.env.auth.signOut()
 
         #expect(rig.analytics.optIn == nil)
         #expect(!rig.model.showsAnalyticsStep)
-        #expect(rig.analytics.showsToggle, "the way in is Profile → Privacy")
+        #expect(!rig.analytics.showsToggle)
     }
 
     @Test func theProfileToggleStillOptsInAfterTheFirstRun() async {

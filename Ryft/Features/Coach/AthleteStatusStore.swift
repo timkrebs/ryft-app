@@ -148,8 +148,8 @@ final class AthleteStatusStore {
     /// The period that covers the account's today, as RYFT last answered; `nil` when none, or unknown.
     var current: StatusPeriod? { state?.current }
 
-    /// The account's consent as RYFT last confirmed it; nil in Demo.
-    private var currentGrant: Consent? { env.isDemo ? nil : env.confirmedConsent() }
+    /// The account's consent as RYFT last confirmed it; nil in Demo. The sheet holds its consent notice while it stands.
+    var currentGrant: Consent? { env.isDemo ? nil : env.confirmedConsent() }
 
     // MARK: the read
 

@@ -321,6 +321,7 @@ final class APIClient: RyftDataSource {
     /// `SettingsWrite`, so a settings page hears within its deadline and a `429` or `503` is said at
     /// once (the user tries again). The `401` refresh-once stays: that's auth.
     @TaskLocal static var singleAttempt = false
+    @TaskLocal static var plusAttemptCheck: (@Sendable () async throws -> Void)?
 
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
@@ -698,10 +699,14 @@ final class APIClient: RyftDataSource {
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
-            APIStatus.log.error("\(code) \(body?.code?.rawValue ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
+            APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
             if reportsGates, let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
             await status.record(.init(date: .now, method: method, path: path, status: code,
-                                      code: body?.code?.rawValue, requestID: requestID, durationMs: durationMs), epoch: epoch)
+                                      code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
+            if code == 404, body?.rawCode != nil, body?.code == nil,
+               path == Self.plusTokenPath || path == Self.plusTransactionsPath {
+                throw CodedPlusNotFound(requestID: requestID)
+            }
             throw error
         }
     }

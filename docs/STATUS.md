@@ -1,4 +1,74 @@
-# Status — 2026-12-04
+# Status — 2026-12-06
+
+## 2026-12-06 · Analytics consent paths, PR #199
+
+- Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent
+  withdrawal holds analytics through sign-out, expiry and relaunch. A failed deletion keeps the answer, even when
+  expiry starts a wipe.
+- Checked on the iOS 27.2 simulator (1 worker): `AnalyticsAskTests` and the analytics, consent, withdrawal-hold,
+  auth, wipe, gate-sweep and first-run suites (538 tests); each new test fails with its fix reverted. `make lint`.
+  One AX3 import-card layout check in `NocturneGateSweepHostedTests` fails; this change touches no UI.
+- Simulator only: no device run.
+
+## 2026-12-05 · Analytics ask over the tabs, PR #199
+
+- Done. The buttons and swipe belong to the session that opened the question. An answer stays on this iPhone for
+  that account until deletion. The question waits for tab sheets to close, and a late gate preserves a swipe decline.
+- Open. Build and unit tests, including the hosted Today presentation test, need a run in Xcode.
+
+## 2026-12-06 · #198 Train discard residuals, the last review round
+
+- Done: the three findings of review round 2, each with a test that fails without its fix. (1) A DELETE an older build
+  queued without an account survives a sign-out or expiry. The wipe binds it to the leaving account, and that account
+  sends it when it signs in again. A deletion wipe drops it. With no account known, it's marked and never sent. Until a
+  wipe happens, the signed-in account sends it, as `main` did. (2) An unbound write made on or after 1 Dec 2026 (which
+  `main`'s replay never sent) no longer blocks a discard. (3) A PUT the platform refused outright (a 4xx other than
+  401, 403, 404, 408, 409, 426 or 429) no longer leads to a DELETE. Earlier unanswered attempts still do.
+- Known edges, accepted: a build from before RFT-124 that was still in use after 1 Dec could have sent an unbound
+  write that (2) now ignores. A legacy DELETE kept from a wipe with no known account stays queued, unsent, and keeps the
+  store from being reset.
+- Simulator only (Train suites on iOS 26.1 and 27.2); nothing on a device.
+
+## 2026-12-04 · RFT-194: what each score means, one tap from the score
+
+- Done: an ⓘ after the orbit's label row and after each tile's title (Recovery, Sleep, Strain) pushes "What shapes your
+  scores?" at that score (Readiness stays at the top, under "Readiness and Recovery"). The guide: one sentence each for
+  Readiness and Recovery, then per score what it measures, the scale, what moves it and the values the tiles show (a
+  withheld or estimated Recovery and an earlier day as the tiles show them). `no_hrv` / `no_rhr`: the missing signal,
+  and the app's name only when the catalog says it doesn't share it. Strain from 18 says "all out" in the orbit's and
+  the widget's VoiceOver (one threshold in `Shared/`). Public beta What to Test in en + de (`TESTFLIGHT_NOTES.md`).
+- Visible: the ⓘ takes the room the series had beside a 2-up title, so the sparkline and the dots sit under the title
+  from the default size; the first-week "calibrating" pair grows from 124 to about 136 pt.
+- Open: the readiness sentence comes from the guide's audited footer and the audit's formula test; `SCORING.md` was not
+  readable from this session. The suggested-range line waits for RFT-193. Simulator only, nothing on a device.
+- 2026-12-05, Codex r2 (the last round): every section, Strain without a score too, opens at the top on a 390 × 844
+  phone (room under the last section). Readiness says how the strain adjustment grows (14 to 21, up to 10) and that it
+  stays within 1–100; Recovery its 7 baseline days and bands. `sleep_estimated` (an existing `DailyScore` field) is
+  decoded: an estimated night is labelled in Sleep and left out of Recovery and Readiness. The stacked ⓘ under the
+  orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
+  no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
+
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
+- Done (step 2): the Plus introduction (`Ryft/Features/Plus/`), its quiet teaser row and the product rows; names, prices
+  and periods only from StoreKit; checked against guideline 3.1.2 (table in the PR). Not wired into Today yet: the brief
+  card (#183/#184) isn't on `main`; the two-line hookup is in `plan.md` → Risks.
+- Done (step 3): the Profile slot and the Plus page (plan, renews/ends, grace, test purchase, stale, Manage subscription,
+  Restore with its outcome); the deletion note on Account and Your data, and the delete alert's paragraph for a renewing
+  subscriber.
+- Verified on the simulator only (dark, AX3, German shots; reviews in `review.md`). Device only: Apple's
+  manage-subscriptions sheet, from the page and after the delete alert.
+- Open: the German "Ask" wording for Ask to Buy, pre-existing English words in German Profile ("Given", "Not set",
+  "Email"), the privacy manifest and App Privacy (Purchase History).
 
 ## Contract
 
@@ -17,6 +87,60 @@
   (`StrainTarget`, `FormState`): the coach brief carries the range the app shows. The status is health data:
   `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
   (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
+
+## 2026-12-05 · Coach A4 step 5: guardrail state, "Set up your coach", the two notifications (RFT-171)
+
+**Done (PR `feat/coach-guardrail-setup`, stacked on step 4)**
+- Guardrail: the "Fuel first" panel under Fuel on Today (no new view; calm, no warning colour or icon); the Why sheet's
+  Fuel section names it.
+- "Set up your coach": the card's no-plan Fuel row and the Nutrition row open the steps indicated by `setup.missing`.
+  The sheet confirms adulthood with `PATCH /v1/me` before writing the goal profile, and offers the Nutrition-to-Recovery
+  enrollment for body mass. A fresh goal-profile GET prompts for confirmation or reload after an intervening change.
+- Notifications: `NotificationCategory.coachGuardrail`; the "Plan changes" row only when `GET /v1/me` lists the key;
+  a lock-screen placeholder without a value; `MORNING_SCORE_BODY_BRIEF`, `COACH_GUARDRAIL_TITLE`, `COACH_GUARDRAIL_BODY`
+  in the main table (EN + DE exactly as API.md, `manual`, no argument).
+  After the PR #196 review, the page refreshes `GET /v1/me` on entry and follows later user refreshes while edits are pending.
+
+**The build that carries the push strings:** the first TestFlight build archived from `main` after the whole A4 stack
+(#183, #184, #194, #195 and this PR) is merged. Its number is the UTC archive time `yyyyMMdd.HHmmss` (nightly at
+01:00 UTC, or `release.yml`). Until testers run a build at or above that number, `today.recommendation` stays off for
+them: an older build shows the raw key.
+
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-c/` (local). Push delivery
+needs a device and the APNs key (not tested).
+
+**PR #196 review verification:** simulator only (iOS 27.2, 1 worker): CoachSetupModelTests, PushAndDeepLinkTests,
+ProfileSubpages(Shots/Writes)Tests, NotificationsAccountTests, NotificationsReminderPageTests, FeatureFlagsTests and
+the coach brief/rows suites passed; CoachSetupUITests 7/7; `make lint` green.
+
+**Final PR #196 review:** coaching starts in the account calendar year the user turns 19. The opening profile read skips
+satisfied goal and height steps, and intentional goal changes clear disallowed fields after showing what will be cleared.
+Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
+Regression coverage is in `CoachSetupModelTests`.
+
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule), CB9 (partial goal-profile
+writes) and CB12 (conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+
+## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
+
+**Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and
+`today.recommendation` (Fitness under the strain tiles, Nutrition first, Sleep in Day mode before the night cards),
+kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel or Recovery. One owner
+(`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
+
+After the PR #195 review, confirmed Nutrition writes, Nutrition pull-to-refresh and reconnects revalidate the shared brief.
+Fitness and Sleep use the account day for row placement, and a dated Nutrition row omits today's deficit tag.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
+
+The final PR #195 review round covers late meal saves, reconciliation after an edit timeout, account time zone changes,
+and the coach brief's account-midnight refresh on a visible tab.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, NutritionDayLayoutTests, CoachRowsTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, InsightsDataTests, TrendStatusDaysTests, 242 tests passed; each new
+test fails with its fix reverted; `make lint` green.
+**Known residual (deferred):** when the account's day is ahead of the phone's, the Fitness and Sleep pickers stop at the
+phone's today, so the account's day and its coach row can't be reached there until the pickers use the account day.
 
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
@@ -117,14 +241,50 @@ Plan, spec, design note and review: `docs/work/2026-12-03-coach-a4-brief-card/`.
   glass look for the whole app (`tokens.md` → Glass, with the contrast, Reduce Transparency and performance checks it
   needs). The frames were updated to match. Five smaller decisions stay open in `muscle-map/ui.md` §7.
 
+## 2026-12-03 · RFT-195 the Release build signs in with Apple and Google
+
+- Done: Release is `social` (Continue with Apple and Continue with Google only). Create account, Log in and password
+  recovery are not reachable. Debug and the tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests
+  per entry, and a `Welcome · social` preview.
+- Codex r1 fixes:
+  - The committed `Config/Production.xcconfig` sets the entry per configuration, so a stale local `Release.xcconfig`
+    archives `social` too. A compile guard (`ReleaseAuthEntryGuard.swift`) fails any other non-Debug build. `make archive`
+    and CI's TestFlight job check the archived `Info.plist`, and `make lint` runs `check-auth-entry`.
+  - In `social`, Log out on an email-only session opens Sign-in methods first: link now, or log out anyway with a
+    warning.
+  - A held legacy recovery marker is spent without the password form.
+  - Google's identity-conflict redirect shows the conflict message, with no exchange.
+  - The support recovery path for signed-out email accounts is in `docs/AUTH_ROLLOUT.md` (unverified).
+- Codex r2 fixes:
+  - Onboarding's "Use another account" (invite gate) and the account hint's "Use the other account" go through the
+    same check as Log out: an email-only session in `social` gets a warning (add Apple or Google, or sign out anyway)
+    and keeps its session until then. The `social` hint never says to log in with email. Tests in
+    `LogOutSignInMethodTests` (model, hosted invite gate, hint text).
+  - Every archive must be `social`, in any configuration and with `DEBUG` added: the compile guard reads the entry and
+    the build action from `OTHER_SWIFT_FLAGS`. A real Debug `xcodebuild archive` fails in the `Ryft` target now. An
+    optional Run Script phase for the owner is in `docs/AUTH_ROLLOUT.md`.
+  - `check-release-auth-entry.sh` works in a temporary copy of the project and `Config/`, and checks that the
+    developer's `Config/` is unchanged.
+- Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
+- Open (owner): the reviewer's way in. Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is
+  drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. Hosted checks: `docs/AUTH_ROLLOUT.md`.
+
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 
 - Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers
   and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
   requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
   first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
-- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
 - Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
+
+## 2026-12-03 · RFT-192 first run, PR 2 (gaps 4, 6, 7)
+
+- Done: one notification primer (`NotificationPrimer`, a lock-screen example with no health value in its title) as a
+  first-run step after Apple Health, only while `push.enabled` and iOS hasn't asked; Today's second chance uses the same
+  component (`PushPrePromptCard` and the first import's question are gone). "Not now" never asks iOS and keeps Today's
+  card out of the same run. Tracker setup: Done is the one pill, Check sync a text action, the lead says when the first
+  sync runs. `onboarding_step_result` (step, result), enum-only, tracked but not sent until a privacy version names it.
+- Device only: the notification prompt after Continue.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 

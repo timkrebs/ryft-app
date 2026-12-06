@@ -245,7 +245,8 @@ struct DevicesSyncNocturneTests {
             let g = MockDevicesStates.graph(demo: false, trackers: ["garmin", "oura"], checkedAgo: nil, clock: clock)
             let before = try #require(g.devices.selection.selection?.updatedAt)
             clock.advance(by: .seconds(60))
-            try await host(g, SheetHost { TrackerPickerSheet(model: g.devices) }) { w in
+            let pickerHost: SheetHost<TrackerPickerSheet> = SheetHost { TrackerPickerSheet(model: g.devices) } // typed: slow to infer on Xcode 26
+            try await host(g, pickerHost) { w in
                 try await w.wait("the sheet") { sheetNodes(w).contains { $0.identifier == "wear.done" } }
                 try await w.settle()
                 let nodes = sheetNodes(w)

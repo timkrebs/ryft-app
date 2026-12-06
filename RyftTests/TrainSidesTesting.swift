@@ -4,8 +4,7 @@ import Foundation
 /// One side's platform for the PR 6 R4T tests (the account's, another account's or demo data's): `MockTrainSource`'s
 /// answers from `start`. The calls in `holding` wait at a gate until `release()`; a call with a `failures` entry throws it
 /// once past the gate. Counts the calls that reached it, by kind. A call answers what this side reports once past the gate;
-/// one in `onArrival` (`plans`, `today`) what it reported when the call arrived: an answer already on its way while an action
-/// changes the enrolment.
+/// a call in `onArrival` runs on the platform before the gate, so the platform can commit a change before replying.
 final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     /// `create` (a custom exercise's `POST`) and `discard` (a session's `DELETE`) pass no gate and aren't counted: they're
     /// only in `order`.
@@ -128,8 +127,7 @@ final class SideTrainSource: TrainDataSource, @unchecked Sendable {
     }
     func putSession(_ s: TrainSession) async throws -> SessionPutResult {
         lock.withLock { puts.append(s) }
-        try await pass(.put)
-        return try await base.putSession(s)
+        return try await answer(.put) { try await base.putSession(s) }
     }
     func completeSession(id: UUID, _ body: SessionComplete) async throws -> TrainSession {
         try await pass(.complete)

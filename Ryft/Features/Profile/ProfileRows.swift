@@ -50,8 +50,9 @@ enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
 /// stores give them; tests set them).
 struct ProfileRowFacts: Equatable, Sendable {
     var isSignedIn = true
-    /// The slot stays hidden until StoreKit ships.
-    var showsPlus: Bool { false }
+    /// The RYFT Plus slot between the identity row and "You" (`PlusProfilePresentation.showsSlot`): a card of its own,
+    /// not one of the groups, so it changes none of their rows.
+    var showsPlus = false
     /// `devices.setup`: the tracker sections and the catalog’s Apple Health steps.
     var devicesEnabled = false
     /// RYFT may still ask for Health access: "Allow access" before "Open Health".
@@ -256,6 +257,10 @@ enum ProfileRows {
 enum ProfileRoute: Hashable, Sendable {
     case body, weight, account, display, training, privacyAndData, whatsNew
     case devices, syncDetails, notifications, journal, bedtime, signInMethods, reportProblem, licences, nutritionPrivacy
+    /// Profile → RYFT Plus (the slot's row).
+    case plus
+    /// Sign-in methods pushed by Log out: the account has no sign-in this build offers (RFT-195).
+    case signInMethodsBeforeLogOut
     #if DEBUG
     case catalog, flags
     #endif

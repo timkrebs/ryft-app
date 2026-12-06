@@ -235,9 +235,9 @@ private enum StatusSheetPreview {
         return StatusState(status: status, current: period, periods: [period])
     }
 
-    static func sheet(_ state: StatusState?, locale: Locale = Locale(identifier: "en_GB"),
-                      env: AppEnvironment? = nil,
-                      _ edit: (AthleteStatusSheetModel) -> AthleteStatusSheetModel = { $0 }) -> some View {
+    static func view(_ state: StatusState?, locale: Locale = Locale(identifier: "en_GB"),
+                     env: AppEnvironment? = nil,
+                     _ edit: (AthleteStatusSheetModel) -> AthleteStatusSheetModel = { $0 }) -> some View {
         let model = AthleteStatusSheetModel(store: .preview(state, env: env), locale: locale)
         return AthleteStatusSheet(model: edit(model.previewing()))
             .environment(\.locale, locale)
@@ -247,43 +247,43 @@ private enum StatusSheetPreview {
     static func unavailable() -> some View {
         let env = AppEnvironment.preview(flags: [.todayRecommendation: true])
         (env.api as? MockPlatformAPI)?.faults["status"] = .init(.status(400, retryAfter: nil), times: 1)
-        return sheet(nil, env: env) { $0.previewing(select: .injured) }
+        return view(nil, env: env) { $0.previewing(select: .injured) }
     }
 }
 
-#Preview("Status sheet · no status") { StatusSheetPreview.sheet(.empty) }
+#Preview("Status sheet · no status") { StatusSheetPreview.view(.empty) }
 #Preview("Status sheet · no status · AX3") {
-    StatusSheetPreview.sheet(.empty).environment(\.dynamicTypeSize, .accessibility3)
+    StatusSheetPreview.view(.empty).environment(\.dynamicTypeSize, .accessibility3)
 }
-#Preview("Status sheet · sick, open") { StatusSheetPreview.sheet(StatusSheetPreview.state(.sick)) }
+#Preview("Status sheet · sick, open") { StatusSheetPreview.view(StatusSheetPreview.state(.sick)) }
 #Preview("Status sheet · travelling, until a date · German") {
-    StatusSheetPreview.sheet(StatusSheetPreview.state(.travelling, until: 4), locale: Locale(identifier: "de_DE"))
+    StatusSheetPreview.view(StatusSheetPreview.state(.travelling, until: 4), locale: Locale(identifier: "de_DE"))
 }
 #Preview("Status sheet · travelling, until a date · German · AX3") {
-    StatusSheetPreview.sheet(StatusSheetPreview.state(.travelling, until: 4), locale: Locale(identifier: "de_DE"))
+    StatusSheetPreview.view(StatusSheetPreview.state(.travelling, until: 4), locale: Locale(identifier: "de_DE"))
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 #Preview("Status sheet · saving") {
-    StatusSheetPreview.sheet(.empty) { $0.previewing(saving: true, select: .injured) }
+    StatusSheetPreview.view(.empty) { $0.previewing(saving: true, select: .injured) }
 }
 #Preview("Status sheet · consent notice · German") {
-    StatusSheetPreview.sheet(.empty, locale: Locale(identifier: "de_DE")) {
+    StatusSheetPreview.view(.empty, locale: Locale(identifier: "de_DE")) {
         $0.previewing(notice: .consent(canHelp: true), select: .sick)
     }
 }
 #Preview("Status sheet · consent not out yet") {
-    StatusSheetPreview.sheet(.empty) { $0.previewing(notice: .consent(canHelp: false), select: .sick) }
+    StatusSheetPreview.view(.empty) { $0.previewing(notice: .consent(canHelp: false), select: .sick) }
 }
 #Preview("Status sheet · offline") {
-    StatusSheetPreview.sheet(nil, env: .preview(online: false, flags: [.todayRecommendation: true], demo: false))
+    StatusSheetPreview.view(nil, env: .preview(online: false, flags: [.todayRecommendation: true], demo: false))
 }
 #Preview("Status sheet · read unavailable") { StatusSheetPreview.unavailable() }
 #Preview("Status sheet · failed with Details") {
-    StatusSheetPreview.sheet(.empty) {
+    StatusSheetPreview.view(.empty) {
         $0.previewing(notice: .failed(.serverError, details: "HTTP 503 · Request ID 01JF8Z3K"), select: .onBreak)
     }
 }
 #Preview("Status sheet · unknown status") {
-    StatusSheetPreview.sheet(StatusSheetPreview.state(AthleteStatus(rawValue: "parental_leave")))
+    StatusSheetPreview.view(StatusSheetPreview.state(AthleteStatus(rawValue: "parental_leave")))
 }
 #endif

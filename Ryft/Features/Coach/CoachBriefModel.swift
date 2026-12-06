@@ -1,5 +1,5 @@
-// The coach's daily brief for Today and (step 4) the tabs' coach rows (RFT-171, design note §1–§3): one owner, shared
-// through `ScreenModels`. It reads `GET /v1/coach/brief` through `env.reads` (one retry layer, ADR 0001), keeps the
+// The coach's daily brief for Today and the tabs' coach rows (RFT-171, design note §1–§3, steps 3–5 §5): one owner, shared
+// through `ScreenModels`, read through one trigger (`coachBriefLoad`, `CoachBriefLoading.swift`). It reads `GET /v1/coach/brief` through `env.reads` (one retry layer, ADR 0001), keeps the
 // account's last brief as a `CachedDocument` (offline-first; Demo writes none), and derives what is shown: nothing while
 // the gate is off or the route isn't served, the brief while it is today's or yesterday's, dated when it isn't today's.
 // No brief value ever goes into a log, an analytics event or Sync details: only the resource, the status, the request ID.
@@ -44,14 +44,23 @@ final class CoachBriefModel {
         let generation: Int
     }
 
+    /// With an implicit date, the same endpoint can ask for a different brief after a time zone or day change.
+    private struct AccountDay: Equatable {
+        let day: String
+        let timeZone: String
+    }
+
     private static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "coach")
 
     private let env: AppEnvironment
     private let accountClock: () -> AccountClock
+    @ObservationIgnored private var publishedDay: String
     private var generation = 0
     @ObservationIgnored private var restored = false
     private(set) var cached: Cached?
     private(set) var availability: Availability = .unknown
+    /// Lets the load key see a reconnect even if the view never rendered the offline state.
+    private(set) var reconnects = 0
     /// The gate as last seen (`noteEnabled`): any change lets a `notLive` verdict go.
     @ObservationIgnored private var lastEnabled: Bool?
     /// Watches the gate where its inputs are observable (the live `FlagStore`, the sign-in, Demo data), so a change no
@@ -60,6 +69,11 @@ final class CoachBriefModel {
     /// Watches the account's confirmed consent (the stored `GET /v1/me`) and this phone's withdrawal: a copy read under a
     /// grant that is no longer the account's goes from the disk and memory, whether or not Today is on screen.
     @ObservationIgnored private var consentWatch: ObservationWatch?
+    /// The identity and start time of the read that put the shown brief in memory. A later trigger for the same day
+    /// and zone with nothing newer is answered by it. A restored copy is read again once.
+    @ObservationIgnored private var answered: (owner: Owner, day: AccountDay, askedAt: Date)?
+    /// A confirmed Nutrition write or a reconnect requires a read started at or after this time.
+    @ObservationIgnored private var invalidatedAt: Date?
     /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
     @ObservationIgnored private var memo: (key: PresentationKey, value: CoachBriefPresentation)?
     /// Once the status changes, all reads for that account day use the same explicit date.
@@ -73,6 +87,7 @@ final class CoachBriefModel {
     init(env: AppEnvironment, accountClock: @escaping () -> AccountClock = { AccountClock(accountTimeZone: nil) }) {
         self.env = env
         self.accountClock = accountClock
+        publishedDay = accountClock().day(at: env.clock.now())
         lastEnabled = env.coachBriefEnabled
         enabledWatch = ObservationWatch(read: { [weak self] in _ = self?.enabled },
                                         changed: { [weak self] in self?.noteEnabled() })
@@ -81,6 +96,11 @@ final class CoachBriefModel {
                                             _ = env?.consent.withdrawnAt
                                         },
                                         changed: { [weak self] in self?.consentChanged() })
+        env.connectivityMonitor.onChange { [weak self] online in
+            guard let self, online, !self.env.isDemo else { return }
+            self.invalidate(at: self.now)
+            self.reconnects += 1
+        }
         lastGrant = standingGrant
     }
 
@@ -96,7 +116,21 @@ final class CoachBriefModel {
     var enabled: Bool { env.coachBriefEnabled }
     var now: Date { env.clock.now() }
     /// The account's local day, `YYYY-MM-DD`.
-    var accountToday: String { accountClock().day(at: now) }
+    var accountToday: String {
+        access(keyPath: \.accountToday)
+        return accountClock().day(at: now)
+    }
+
+    private func publishAccountDay(_ day: String) {
+        guard day != publishedDay else { return }
+        withMutation(keyPath: \.accountToday) { publishedDay = day }
+    }
+
+    private var currentAccountDay: AccountDay {
+        let clock = accountClock()
+        return AccountDay(day: clock.day(at: now), timeZone: clock.timeZone.identifier)
+    }
+
     var calendar: Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = accountClock().timeZone
@@ -116,7 +150,8 @@ final class CoachBriefModel {
     var brief: CoachBrief? {
         guard enabled, availability == .live || availability == .unknown, let cached, !isWithdrawing,
               cached.account == currentAccount, grantStands(cached.grant) else { return nil }
-        guard cached.brief.day >= accountClock().day(at: now, shifting: -1) else { return nil }
+        guard cached.brief.day <= accountToday, cached.brief.day >= accountClock().day(at: now, shifting: -1)
+        else { return nil }
         return cached.brief
     }
 
@@ -173,6 +208,32 @@ final class CoachBriefModel {
         return value
     }
 
+    /// A tab's coach row (design note §5, the gate in one place): nil unless `app.structure_v2` is on (the shown flag), the
+    /// tab shows the account's today (Fitness, Sleep and Nutrition can show another day) and the brief is shown (the same
+    /// one the card shows: no read of its own). Training → Fitness, Fuel → Nutrition, Recovery → Sleep. `strainSoFar`:
+    /// Fitness's own score of the shown day, under `presentation`'s rule (no "so far" on a dated brief or another day's
+    /// score); the rows draw no needle. The no-plan Nutrition row offers the consent screen only when agreeing can help
+    /// (`ConsentState.policyConsentCanHelp`): a brief is shown only under a confirmed grant, so mostly it opens the Why sheet.
+    func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
+             displayedDay: String) -> CoachRowContent? {
+        guard structureV2, displayedDay == accountToday else { return nil }
+        let slice: CoachRowContent.Slice
+        switch section {
+        case .training: slice = .fitness
+        case .fuel: slice = .nutrition
+        case .recovery: slice = .sleep
+        case .yesterday: return nil
+        }
+        let consentCanHelp = slice == .nutrition && env.consent.policyConsentCanHelp()
+        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
+    }
+
+    /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): "Set up your
+    /// coach", the consent screen only when agreeing can help (`ConsentState.policyConsentCanHelp`), or nothing.
+    var setupEntry: CoachSetupEntry? {
+        brief?.setupEntry(consentCanHelp: env.consent.policyConsentCanHelp())
+    }
+
     /// What a mapping is made from.
     private struct PresentationKey: Equatable {
         let brief: CoachBrief
@@ -185,6 +246,21 @@ final class CoachBriefModel {
     }
 
     // MARK: the read
+
+    private func invalidate(at: Date) {
+        invalidatedAt = max(invalidatedAt ?? .distantPast, at)
+        answered = nil
+    }
+
+    /// Even a write to an earlier diary day can change the evidence for today's brief.
+    func refreshAfterNutritionWrite(at: Date) {
+        invalidate(at: at)
+        let owner = self.owner
+        Task { [weak self] in
+            guard let self, self.owns(owner) else { return }
+            await self.load()
+        }
+    }
 
     func refreshAfterStatusChange(at: Date) {
         let refresh = StatusRefresh(day: accountToday)
@@ -200,39 +276,71 @@ final class CoachBriefModel {
         statusRefresh?.day == day ? statusRefresh : nil
     }
 
+    /// While a coach tab is visible, check the account's day at its next local midnight. The first read and the wait
+    /// run concurrently, so a slow read can't delay the day change. The view restarts this on foreground entry or
+    /// a time zone change.
+    func loadWhileVisible(scoresUpdatedAt: Date?) async {
+        async let initial: Void = load(scoresUpdatedAt: scoresUpdatedAt)
+        while !Task.isCancelled {
+            let instant = now
+            let day = accountClock().day(at: instant)
+            guard let midnight = calendar.dateInterval(of: .day, for: instant)?.end, midnight > instant else { break }
+            do { try await env.clock.sleep(for: .seconds(midnight.timeIntervalSince(instant))) }
+            catch { break }
+            guard !Task.isCancelled else { break }
+            let wake = now
+            if accountClock().day(at: wake) != day {
+                await load(scoresUpdatedAt: scoresUpdatedAt)
+            } else if wake <= instant {
+                // A wake without progress on the same day must not spin. A time change restarts the view's wait.
+                break
+            }
+        }
+        await initial
+    }
+
     /// One read of the brief, or nothing: the gate off sends nothing (and lets the next "on" probe again), `notLive` on
     /// this binding sends nothing, offline the scheduler sends nothing and the cached brief stays. `userInitiated` (pull
     /// to refresh, Try again) goes past a `Retry-After` hold.
     ///
     /// `scoresUpdatedAt`: when today's score was last written, by its detail or a history read
-    /// (`AppState.scoresUpdatedAt`). A read already out that was
-    /// asked before it, or before the account's midnight, doesn't answer this trigger: it gets one shared follow-up
-    /// (`ReadMode.changed`), so the brief after a new score is never the one asked for before it.
+    /// (`AppState.scoresUpdatedAt`). A read started before it, the account's midnight, or an invalidation doesn't answer
+    /// this trigger: it gets one shared follow-up (`ReadMode.changed`). A trigger with nothing newer than the brief
+    /// this owner read (another tab appearing) sends nothing.
     func load(userInitiated: Bool = false, scoresUpdatedAt: Date? = nil) async {
         guard !Task.isCancelled else { return }
+        let day = currentAccountDay
+        publishAccountDay(day.day)
         noteEnabled()
         guard enabled else { return }
         restore()
         dropIfGrantChanged()
         guard availability != .notLive, !isWithdrawing else { return }
         let owner = self.owner
-        let today = accountToday
-        let refresh = statusRefresh(for: today)
-        let id = refresh.map { "\(owner.generation):\($0.day):\($0.id)" } ?? String(owner.generation)
+        let refresh = statusRefresh(for: day.day)
+        let periodID = "\(owner.generation):\(day.timeZone):\(day.day)"
+        let id = refresh.map { "\(periodID):\($0.id)" } ?? periodID
         let api = env.api
         // The grant the read is asked under: its answer is kept only while it is still the account's.
         let grant = confirmedGrant
         // Signed in without a confirmed grant (no `GET /v1/me` stored yet): nothing could be kept, so nothing is asked;
         // the grant's arrival moves the owner and Today asks then (`consentChanged`).
         guard env.isDemo || grant != nil else { return }
-        let since = max(scoresUpdatedAt ?? .distantPast, calendar.startOfDay(for: now))
+        let since = max(scoresUpdatedAt ?? .distantPast, calendar.startOfDay(for: now), invalidatedAt ?? .distantPast)
+        // A tab switch (Today → Fitness → Nutrition → Sleep) is a trigger too: the brief on screen answers it when this
+        // owner read it under the same grant, asked no earlier than `since`, and the route's last word was that brief.
+        // Pull to refresh always reads.
+        if !userInitiated, availability == .live, let answered, answered.owner == owner, answered.day == day,
+           brief != nil, let cached, env.isDemo || Self.sameGrant(cached.grant, grant), answered.askedAt >= since {
+            return
+        }
         do {
-            let read = try await env.reads.run(ReadKey(.coachBrief, id: id),
-                                               mode: .changed(since: since),
-                                               userInitiated: userInitiated) { () async throws -> Read in
+            let read = try await env.reads.runAsked(ReadKey(.coachBrief, id: id), mode: .changed(since: since),
+                                                    userInitiated: userInitiated) { () async throws -> Read in
                 // Every attempt: the owner, the gate and the consent it was asked under.
                 guard self.owns(owner), self.enabled, self.mayAsk(under: grant) else { throw ReadScheduler.NotSent() }
-                guard self.statusRefresh(for: self.accountToday) == refresh else { throw CancellationError() }
+                guard self.currentAccountDay == day, self.statusRefresh(for: day.day) == refresh
+                else { throw CancellationError() }
                 do {
                     return .brief(try await api.coachBrief(day: refresh?.day))
                 } catch where Self.isNotServed(error) {
@@ -244,16 +352,19 @@ final class CoachBriefModel {
             // under still the account's: anything else drops it, unsaved (a withdrawal also bumps the owner,
             // `consentWithdrawn`). Signed in, a read asked with no confirmed grant is never kept.
             guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant), let read,
-                  statusRefresh(for: accountToday) == refresh else { return }
-            switch read {
+                  read.asked >= (invalidatedAt ?? .distantPast),
+                  currentAccountDay == day, statusRefresh(for: day.day) == refresh else { return }
+            switch read.value {
             case .brief(let brief):
                 availability = .live
                 store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant, statusRefreshDay: refresh?.day))
+                answered = (owner, day, read.asked)
             case .notLive:
                 availability = .notLive
             }
         } catch {
-            guard owns(owner), statusRefresh(for: accountToday) == refresh, !error.isCancellation else { return }
+            guard !Task.isCancelled, owns(owner), since >= (invalidatedAt ?? .distantPast),
+                  currentAccountDay == day, statusRefresh(for: day.day) == refresh, !error.isCancellation else { return }
             if error.gate != nil {
                 availability = .gated
             } else if availability == .gated {
@@ -275,6 +386,8 @@ final class CoachBriefModel {
         restored = false
         cached = nil
         memo = nil
+        answered = nil
+        invalidatedAt = nil
         statusRefresh = nil
         availability = .unknown
     }

@@ -5,15 +5,18 @@ struct ProfileView: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(\.appEnvironment) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
 
     @State private var prompts = ProfilePrompts()
     @State private var legal: LegalPage?
     @State private var path: NavigationPath
-    /// The identity row's tap: Sync details, pushed.
-    @State private var showsSyncDetails = false
 
     private var model: ProfileViewModel { screens.profile }
     private let onDone: (() -> Void)?
+    #if DEBUG
+    /// Previews and shots: the delete confirmation open from the start.
+    private var confirmsDeletion = false
+    #endif
 
     private typealias L = ProfileLayout
 
@@ -25,14 +28,29 @@ struct ProfileView: View {
         _path = State(initialValue: path)
     }
 
+    #if DEBUG
+    /// Previews and shots: the page on the stack with the delete confirmation open.
+    init(initialRoute: ProfileRoute?, confirmsDeletion: Bool) {
+        self.init(initialRoute: initialRoute)
+        self.confirmsDeletion = confirmsDeletion
+    }
+    #endif
+
     var body: some View {
         @Bindable var prompts = prompts
         NavigationStack(path: $path) {
             ScreenScaffold(showsHeader: false) {
                 page
             }
+            // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound
+            // stack re-rendered the pushed page on every frame (thousands of body passes after one tap, 2026-12-04).
             .navigationDestination(for: ProfileRoute.self) { destination($0) }
-            .navigationDestination(isPresented: $showsSyncDetails) { SyncDetailsView(model: model.syncDetails) }
+        }
+        // Log out's Sign-in methods, from the pill or from the Account page's row: on top of whatever is shown.
+        .onChange(of: prompts.pushedRoute) { _, route in
+            guard let route else { return }
+            path.append(route)
+            prompts.pushedRoute = nil
         }
         .environment(prompts)
         .safariSheet($legal)
@@ -42,7 +60,12 @@ struct ProfileView: View {
                 .presentedRoot()
         }
         .bodySettingSheet($prompts.editing, editor: model.bodySettings)
-        .task { await model.refreshHealthStatus() }
+        .task {
+            #if DEBUG
+            if confirmsDeletion { prompts.deleteConfirmation = AccountBinding(env) }
+            #endif
+            await model.refreshHealthStatus()
+        }
         // The Journal row is there while the journal is live: after the Demo data switch forgot the other side's, this
         // side's is asked for here too (as Today and Insights ask), so the row doesn't wait for them.
         .task(id: model.demoMode) {
@@ -73,7 +96,7 @@ struct ProfileView: View {
                 Button(role: .destructive) {
                     Task { await model.logOut() }
                 } label: {
-                    Text("Log out anyway", comment: "Log out: delete the activities and nights not at RYFT yet.")
+                    Text("Log out anyway", comment: "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).")
                 }
                 .accessibilityIdentifier(ProfileRows.logOutAnyway)
             } else {
@@ -95,13 +118,25 @@ struct ProfileView: View {
         .alert("Delete your RYFT account?",
                isPresented: Binding(get: { prompts.deleteConfirmation != nil }, set: { if !$0 { prompts.deleteConfirmation = nil } }),
                presenting: prompts.deleteConfirmation) { confirmation in
+            // An App Store subscription that renews (ui-spec B5), or none RYFT can confirm (Apple may still bill one):
+            // Apple's settings first; the delete stays a second step.
+            if deletionWarning.offersManage {
+                Button {
+                    prompts.showsManageSubscriptions = true
+                } label: {
+                    Text("Manage subscription",
+                         comment: "Row on Profile → RYFT Plus, link on Account, and alert button. Opens Apple's subscription settings.")
+                }
+                .accessibilityIdentifier("profile.delete.manageSubscription")
+            }
             Button("Delete account", role: .destructive) {
                 Task { await model.deleteAccount(confirmedFor: confirmation) }
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("This permanently deletes your account and everything RYFT stores for you: all synced Health samples, sleep, workouts, scores, devices and your profile. It can't be undone. Apple Health on this iPhone isn't touched.")
+            Text(verbatim: PlusCopy(locale: locale).deleteAccountMessage(deletionWarning))
         }
+        .plusManageSubscriptions(isPresented: $prompts.showsManageSubscriptions)
         .sheet(isPresented: $prompts.showChangePassword) {
             SetNewPasswordView(mode: .change).presentedRoot()
         }
@@ -138,10 +173,16 @@ struct ProfileView: View {
         }
     }
 
+    /// What the delete alert says about RYFT Plus: from the account's cached server `plus`, whatever `plus.enabled` says.
+    private var deletionWarning: PlusProfilePresentation.DeletionWarning {
+        PlusProfilePresentation.deletionWarning(plus: model.accountPlus, now: env.clock.now(), isDemo: model.demoMode)
+    }
+
     // MARK: - the page
 
     private var page: some View {
-        let facts = ProfileRowFacts(model, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled)
+        let facts = ProfileRowFacts(model, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
+                                    plus: screens.plusIntroduction)
         return VStack(alignment: .leading, spacing: 0) {
             if let onDone {
                 ScreenHeader(title: Text(AppTab.profile.title)) {
@@ -159,9 +200,16 @@ struct ProfileView: View {
             } else {
                 ScreenHeader(title: Text("Profile"))
             }
-            ProfileIdentitySection(showsSyncDetails: $showsSyncDetails)
+            ProfileIdentitySection(openSyncDetails: openSyncDetails)
                 .padding(.top, L.headerToIdentity)
-            // The RYFT Plus slot stays hidden until StoreKit ships (ProfileRowFacts.showsPlus).
+            // The RYFT Plus slot (ui-spec B1): it takes the identity row's 24, and "You" follows a group's 18 below it. It
+            // comes and goes with the flag or the state without animation (a settings row, not a moment).
+            if facts.showsPlus {
+                ProfilePlusSlot(detail: PlusProfilePresentation.slotDetail(
+                    screens.plus.state,
+                    underlying: PlusState.derive(plus: model.accountPlus, userKnown: true, activity: .idle, now: env.clock.now())))
+                    .padding(.top, L.identityToFirstGroup)
+            }
             ForEach(ProfileRows.groups(facts)) { entry in
                 if entry.group == .legal {
                     BrandLockup()
@@ -170,7 +218,7 @@ struct ProfileView: View {
                 }
                 group(entry)
                     .padding(.top, entry.group == .legal ? L.lockUpToGroup
-                        : entry.group == .you ? L.identityToFirstGroup : L.groupGap)
+                        : entry.group == .you && !facts.showsPlus ? L.identityToFirstGroup : L.groupGap)
             }
             if ProfileRows.buttons(facts).contains(.logOut) { logOutButton }
         }
@@ -188,8 +236,9 @@ struct ProfileView: View {
     private var logOutButton: some View {
         let held = model.withdrawingConsent
         return VStack(alignment: .leading, spacing: L.buttonsToMessage) {
-            PillButton(Text("Log out"), style: .secondary, busy: prompts.sendsFirst || model.loggingOut) {
-                prompts.confirmLogOut(model)
+            PillButton(Text("Log out"), style: .secondary,
+                       busy: prompts.sendsFirst || model.loggingOut || prompts.checkingSignInMethods) {
+                prompts.requestLogOut(model)
             }
             .disabled(held)
             .accessibilityHint(prompts.logOutHint(model))
@@ -209,6 +258,9 @@ struct ProfileView: View {
 
     // MARK: - subpages
 
+    /// The identity row's and Devices & sync's status line's tap.
+    private func openSyncDetails() { path.append(ProfileRoute.syncDetails) }
+
     @ViewBuilder private func destination(_ route: ProfileRoute) -> some View {
         switch route {
         case .body: ProfilePageView(page: .body)
@@ -218,15 +270,21 @@ struct ProfileView: View {
         case .training: ProfilePageView(page: .training)
         case .privacyAndData: ProfilePageView(page: .privacyAndData)
         case .whatsNew: ProfilePageView(page: .whatsNew)
-        case .devices: ProfileDevicesAndSyncPage()
+        case .devices: ProfileDevicesAndSyncPage(openSyncDetails: openSyncDetails)
         case .syncDetails: SyncDetailsView(model: model.syncDetails)
         case .notifications: NotificationSettingsView()
         case .journal: JournalSettingsView(store: screens.journal)
         case .bedtime: SleepScheduleView(planner: screens.bedtime)
         case .signInMethods: SignInMethodsView()
+        case .signInMethodsBeforeLogOut: SignInMethodsView(beforeLogOut: true)
         case .reportProblem: ReportProblemView(model: model.report)
         case .licences: LicensesView()
         case .nutritionPrivacy: NutritionPrivacyEntryView()
+        case .plus:
+            PlusProfilePage(model: PlusProfileModel(store: screens.plus, storeKit: env.storeKit,
+                                                    introduction: screens.plusIntroduction,
+                                                    cachedPlus: { [profile = model] in profile.accountPlus },
+                                                    now: { [clock = env.clock] in clock.now() }))
         #if DEBUG
         case .catalog: DebugComponentCatalog()
         case .flags: FeatureFlagsDebugView()
@@ -249,11 +307,20 @@ struct FooterStack<Content: View>: View {
 }
 
 extension ProfileRowFacts {
-    /// The model's account, flags and switches, and the two shared stores' availability.
+    /// The model's account, flags and switches, and the two shared stores' availability. `plus`: the Plus introduction's
+    /// entrance, whose store says the account's Plus and whether Restore may run, and whose `canPresent` whether the offer
+    /// may open: a free user's slot shows for either.
     @MainActor
-    init(_ model: ProfileViewModel, journalLive: Bool, bedtimeEnabled: Bool, showsAnalytics: Bool = false) {
+    init(_ model: ProfileViewModel, journalLive: Bool, bedtimeEnabled: Bool, showsAnalytics: Bool = false,
+         plus: PlusIntroduction? = nil) {
+        let showsPlus = plus.map {
+            PlusProfilePresentation.showsSlot(state: $0.store.state, canPresentOffer: $0.canPresent,
+                                              canRestore: $0.store.usesStoreKit, isSignedIn: model.isSignedIn,
+                                              isDemo: model.demoMode)
+        } ?? false
         // Profile's own Health rows show only without tracker setup, so `canAskForHealth` is the model's.
-        self.init(isSignedIn: model.isSignedIn, devicesEnabled: model.devices.isEnabled, canAskForHealth: model.canAskForHealth,
+        self.init(isSignedIn: model.isSignedIn, showsPlus: showsPlus, devicesEnabled: model.devices.isEnabled,
+                  canAskForHealth: model.canAskForHealth,
                   showsTraining: model.showsTraining, showsImport: model.showsImport, showsSessionLayout: model.showsSessionLayout,
                   showsNotifications: model.showsNotifications, journalLive: journalLive, bedtimeEnabled: bedtimeEnabled,
                   consentIsCurrent: model.consentIsCurrent, consentAwaitsConfirmation: model.consentAwaitsConfirmation,
@@ -268,14 +335,15 @@ extension ProfileRowFacts {
 /// The identity row, reading the sync's line in its own body: the line changes with every sync step, and only this row
 /// shows it, so the page's groups don't re-render for it.
 private struct ProfileIdentitySection: View {
-    @Binding var showsSyncDetails: Bool
+    /// Pushes `ProfileRoute.syncDetails`.
+    let openSyncDetails: () -> Void
     @Environment(ScreenModels.self) private var screens
 
     var body: some View {
         let model = screens.profile
         let status = model.status(line: screens.today.syncLine)
         ProfileIdentityRow(identity: model.identity, status: status) {
-            if model.tapStatus(status.tap) { showsSyncDetails = true }
+            if model.tapStatus(status.tap) { openSyncDetails() }
         }
     }
 }
@@ -300,9 +368,21 @@ enum ProfilePreview {
         case consentChecking
         /// The same, Check with RYFT answered `503`: RYFT's own words under Privacy, with Details.
         case consentCheckFailed
+        /// An email-only session in a build that signs in only with Apple or Google (`AuthEntry.social`): Log out asks for
+        /// a sign-in method first (RFT-195).
+        case emailOnlySocial
     }
 
-    static func page(_ kind: Case, route: ProfileRoute? = nil, devicesEnabled: Bool = true, ax3: Bool = false) -> some View {
+    /// RYFT Plus on Profile (ui-spec B): `plus.enabled` on and the account's cached Plus (nil: a free user), with the
+    /// designed shipped set (`MockPlus.shipped`) so the offer may open; `PlusIntroFeature.shippedInThisBuild` for this build's.
+    struct PlusCase {
+        var plus: Plus?
+        var flagOn = true
+        var shipped = MockPlus.shipped
+    }
+
+    static func page(_ kind: Case, route: ProfileRoute? = nil, devicesEnabled: Bool = true, ax3: Bool = false,
+                     plus: PlusCase? = nil, confirmsDeletion: Bool = false, locale: Locale? = nil) -> some View {
         let demo = kind == .signedOutDemo || kind == .signedInDemo
         let defaults = UserDefaults(suiteName: "ryft.preview.profile") ?? .standard
         let settings = Settings(defaults: defaults)
@@ -322,26 +402,29 @@ enum ProfilePreview {
         }
         // Demo data on over a signed-in Apple account: the account's rows are the session's, never the demo's person.
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api,
-                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email"),
+                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email",
+                                                authEntry: kind == .emailOnlySocial ? .social : SupabaseConfig.entry),
                                  persistence: TrainStore(inMemory: true),
                                  clock: withdrawing || checking ? TestClock(now: .now) : SystemClock(), notifier: MockNotifier(),
-                                 flags: StaticFlags([.devicesSetup: devicesEnabled]),
+                                 flags: StaticFlags([.devicesSetup: devicesEnabled, .plusEnabled: plus?.flagOn ?? false]),
                                  connectivity: .preview(online: kind != .offline && kind != .consentUnconfirmedOffline),
                                  defaults: defaults, demoOverride: demo)
+        if plus != nil { (env.flags as? StaticFlags)?.plus = MockPlus.config }
         env.uploader.gate = { _ in nil }
         // The 204 on this iPhone, RYFT's own word on it still out (on the graph's clock: one after now is void).
         if unconfirmed { env.consent.consented(to: MockData.policyVersion, at: env.clock.now()) }
         let state = AppState(env: env)
         state.history = MockData.history
-        state.user = user(kind)
+        state.user = plus.map { plusUser(user(kind), plus: $0.plus) } ?? user(kind)
         var today = MockData.todayDetail
         if kind == .noStrain { today.score.strain = nil }
         state.today = today
         let sync = SyncService(env: env)
         let screens = ScreenModels(state: state, sync: sync,
                                    coordinator: SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: env.clock),
-                                   store: TrainPreview.store, library: TrainPreview.library)
-        return ProfileView(initialRoute: route)
+                                   store: TrainPreview.store, library: TrainPreview.library,
+                                   plusShipped: plus?.shipped ?? PlusIntroFeature.shippedInThisBuild)
+        return ProfileView(initialRoute: route, confirmsDeletion: confirmsDeletion)
             // The confirmation's Withdraw consent, tapped; or Check with RYFT.
             .task {
                 if withdrawing { await screens.profile.withdrawConsent() }
@@ -360,7 +443,18 @@ enum ProfilePreview {
             .toggleStyle(.ryft)
             .preferredColorScheme(.dark)
             .tint(Theme.textPrimary)
-            .environment(\.dynamicTypeSize, ax3 ? .accessibility3 : .large)
+            // AX3 when asked; otherwise the size around it (a hosted shot's).
+            .transformEnvironment(\.dynamicTypeSize) { if ax3 { $0 = .accessibility3 } }
+            .transformEnvironment(\.locale) { if let locale { $0 = locale } }
+    }
+
+    /// The user as the preview session's account (`Session.preview`'s ID), so `PlusStore` reads its Plus.
+    private static func plusUser(_ u: User, plus: Plus?) -> User {
+        var user = User(id: UUID(uuidString: "00000000-0000-0000-0000-000000000001") ?? u.id, name: u.name, email: u.email,
+                        provider: u.provider, tz: u.tz, maxHr: u.maxHr, sleepBaseMin: u.sleepBaseMin, consent: u.consent,
+                        birthYear: u.birthYear)
+        user.plus = plus
+        return user
     }
 
     private static func user(_ kind: Case) -> User {
@@ -409,4 +503,52 @@ enum ProfilePreview {
 #Preview("Profile · consent not confirmed yet · check failed · AX3") { ProfilePreview.page(.consentCheckFailed, route: .privacyAndData, ax3: true) }
 #Preview("Profile · withdrawing consent") { ProfilePreview.page(.withdrawing) }
 #Preview("Profile · withdrawing consent · AX3") { ProfilePreview.page(.withdrawing, ax3: true) }
+
+// RYFT Plus (ui-spec B1, B5): the slot's states from the account's cached Plus, the Account footer, the delete alert.
+#Preview("Profile · Plus slot absent (flag off)") { ProfilePreview.page(.signedIn, plus: .init(plus: nil, flagOn: false)) }
+#Preview("Profile · Plus slot · free") { ProfilePreview.page(.signedIn, plus: .init(plus: nil)) }
+#Preview("Profile · Plus slot · renews") { ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.active)) }
+#Preview("Profile · Plus slot · ends") { ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.ending)) }
+#Preview("Profile · Plus slot · grace") { ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.grace)) }
+#Preview("Profile · Plus slot · stale") { ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.stale)) }
+#Preview("Profile · Plus slot · flag off, active") {
+    ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.active, flagOn: false))
+}
+#Preview("Profile · Plus slot · renews · AX3") { ProfilePreview.page(.signedIn, ax3: true, plus: .init(plus: MockPlus.active)) }
+#Preview("Profile · Plus slot · renews · German") {
+    ProfilePreview.page(.signedIn, plus: .init(plus: MockPlus.active), locale: PlusIntroductionPreview.german)
+}
+#Preview("Profile · Plus page (live store) · renews") {
+    ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: MockPlus.active))
+}
+#Preview("Account · Plus deletion note") { ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.active)) }
+#Preview("Account · Plus deletion note · German · AX3") {
+    ProfilePreview.page(.signedIn, route: .account, ax3: true, plus: .init(plus: MockPlus.active),
+                        locale: PlusIntroductionPreview.german)
+}
+#Preview("Privacy and data · Plus deletion note") {
+    ProfilePreview.page(.signedIn, route: .privacyAndData, plus: .init(plus: MockPlus.active))
+}
+#Preview("Delete alert · with the subscription paragraph") {
+    ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.active), confirmsDeletion: true)
+}
+#Preview("Delete alert · without it") {
+    ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: MockPlus.ending), confirmsDeletion: true)
+}
+// No App Store Plus RYFT can confirm, `plus.enabled` off: the general sentence and Manage (Apple's subscriptions page).
+#Preview("Delete alert · general warning (flag off, no Plus)") {
+    ProfilePreview.page(.signedIn, route: .account, plus: .init(plus: nil, flagOn: false), confirmsDeletion: true)
+}
+// `plus.enabled` off over a cached subscriber: the status and Manage, no Restore, no offer.
+#Preview("Plus page · flag off, active") {
+    ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: MockPlus.active, flagOn: false))
+}
+// This build's shipped set (none): the offer can't open, but a free user keeps the quiet slot, as the way to Restore.
+#Preview("Profile · Plus slot · free, nothing shipped") {
+    ProfilePreview.page(.signedIn, plus: .init(plus: nil, shipped: PlusIntroFeature.shippedInThisBuild))
+}
+// Its page: Not active and Restore purchases, no "See what Plus adds".
+#Preview("Plus page · free, nothing shipped (Restore only)") {
+    ProfilePreview.page(.signedIn, route: .plus, plus: .init(plus: nil, shipped: PlusIntroFeature.shippedInThisBuild))
+}
 #endif

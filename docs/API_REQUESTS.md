@@ -51,8 +51,39 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
    served `avg`/`min`/`max` include them, so the app recomputes from the points when a status day is in the window
    (served values verbatim otherwise). Desired: additive `avg_excl_status`, `min_excl_status`, `max_excl_status` (or the
    served values already excluding them), so the app and the web agree. Screens: Insights (`coach/trend-with-status`).
+10. **CB8 / G10: which stored field clears each `setup.missing` code (P2).** PR #196 confirmed that `birth_year` comes
+    from `PATCH /v1/me`. The `weight` requirement uses `body_mass_kg` on `PUT /v1/nutrition/n2r/profile`. Account `weight_kg`
+    is independent. The goal profile supplies goal and height. The goal-profile `PUT` requires account-calendar year −
+    birth year ≥ 19. The app checks this before saving the birth year (`AccountClock.establishesAdulthood`).
+    Desired: one line per code in API.md, and the age rule. Screens:
+    `coach/setup-2-body`, Recovery profile in coach setup, `coach/setup-3-done`.
+11. **CB9: a partial goal-profile write (P3).** The setup changes only goal and height, so it reads the profile and sends
+    it back whole (read-modify-write); a write in between from another device is lost. Desired: `PATCH` of named fields
+    (or an `If-Match`), and whether the route is open without `nutrition_access`. Screens: `coach/setup-1-goal`.
+12. **G11: `nutrition_access` is undefined (question).** API.md lists it in `setup.missing` but not what grants it. The app
+    offers no setup while it is missing (nothing in the app can fix it) and only names it in the Fuel line. Desired: its
+    meaning, and what the user can do.
+13. **CB12: a conditional goal-profile write (P2).** Another device can edit or remove a profile between the setup's
+    final GET and the replacing PUT. A version precondition would prevent a stale save from losing those edits or
+    reversing an opt-out. Desired: a `version` on the goal profile, `If-Match` on `PUT /v1/users/goal-profile` for
+    an update, and a create-if-absent condition such as `If-None-Match: *`. Return `412 Precondition Failed` when the
+    condition fails so the app can reload and ask for confirmation. Extends CB9 and supersedes its suggested
+    precondition. Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
+## RYFT Plus (open, 2026-12-04)
+
+From RFT-144 (B3, the app's StoreKit side). The app follows API.md as it is; two questions:
+
+- **P1. Which environment did a `409 plus_unlinked` come from?** The app marks a sandbox purchase "Test purchase" from
+  `plus.environment`, but a `409` carries no `plus`. Support's "not linked yet" copy then can't tell a TestFlight or
+  sandbox purchase (which never links) from a production one. An `environment` in that error's body, or a documented
+  rule, would let the app say which.
+- **P2. A subscription that outlives a deleted account.** After account deletion (B2's full-erasure rule) the App Store
+  subscription keeps renewing until the user cancels it. On a new RYFT account, the same Apple Account's transactions
+  get `409 plus_unlinked`, and the app can only point to support. Should the platform relink a renewal whose original
+  account was erased, or document that support does? The app warns before deletion either way (step 3).
 
 ## Muscle map (open, 2026-12-03)
 

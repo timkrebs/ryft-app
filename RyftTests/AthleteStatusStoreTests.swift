@@ -11,6 +11,8 @@ private final class GateFlags: FeatureFlagProvider {
     var on = true
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
     var newestAnalytics: AnalyticsConfig? { nil }
+    var plusConfig: PlusConfig? { nil }
+    var newestPlus: PlusConfig? { nil }
     func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && on }
     func source(of flag: FeatureFlag) -> FlagSource { .override }
     func newest(_ flag: FeatureFlag) -> Bool { isOn(flag) }
@@ -286,6 +288,34 @@ struct AthleteStatusStoreTests {
         #expect(model.notice == .consent(canHelp: false))
         model.reviewConsent()
         #expect(opened == 1)
+    }
+
+    /// Review A17 (PR C): while the consent notice is up for a status other than "No status", Save is disabled (a save
+    /// would be refused again); "No status" stays saveable; a new grant (an agreement on the consent screen) lets it go.
+    @Test func consentNoticeDisablesSaveButNotNoStatus() async throws {
+        let rig = StatusRig()
+        // A stored status, so that both another status and "No status" are changes the sheet can save.
+        try await rig.stored(.travelling)
+        rig.api.statusConsentNamed = false
+        let model = AthleteStatusSheetModel(store: rig.store, locale: Locale(identifier: "en_GB"))
+        await model.load()
+        model.select(.sick)
+        #expect(model.canSave)
+        #expect(await model.save() == false)
+        #expect(model.notice == .consent(canHelp: false))
+        #expect(!model.canSave, "a save would be refused again")
+        model.select(.injured)
+        #expect(!model.canSave, "any status but No status: still refused")
+        #expect(await model.save() == false)
+        #expect(rig.writes == 2, "the stored status and one refused save: nothing more is sent")
+
+        model.select(.normal)
+        #expect(model.canSave, "No status is never refused for consent")
+        model.select(.sick)
+        #expect(!model.canSave)
+
+        rig.env.confirmedConsent = { StatusRig.otherGrant }
+        #expect(model.canSave, "a new grant: Save can go again")
     }
 
     // MARK: failures

@@ -465,14 +465,20 @@ struct OrbitGauge: View {
     /// "Strain 9.6 of 21", and with a usable band "Strain 9.6 of 21, today's recommended range 8 to 13" (the band as drawn: clamped to
     /// 0 to 21; an empty one is not mentioned). Unreachable until the platform serves the band.
     static func spokenStrain(_ strain: Double, band: ClosedRange<Double>?) -> String {
-        guard let band = OrbitGaugeGeometry.clampedBand(band) else {
-            return String(localized: "Strain \(strainText(strain)) of 21")
+        let description: String
+        if let band = OrbitGaugeGeometry.clampedBand(band) {
+            // Above the band the sentence says so: the arc's colour is never the only carrier.
+            if OrbitGaugeGeometry.strainPastBandDegrees(strain: strain, band: band) != nil {
+                description = String(localized: "Strain \(strainText(strain)) of 21, above today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+            } else {
+                description = String(localized: "Strain \(strainText(strain)) of 21, today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+            }
+        } else {
+            description = String(localized: "Strain \(strainText(strain)) of 21")
         }
-        // Above the band the sentence says so: the arc's colour is never the only carrier.
-        if OrbitGaugeGeometry.strainPastBandDegrees(strain: strain, band: band) != nil {
-            return String(localized: "Strain \(strainText(strain)) of 21, above today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
-        }
-        return String(localized: "Strain \(strainText(strain)) of 21, today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+        guard strain >= OrbitGaugeValues.strainAllOutFrom else { return description }
+        return String(localized: "\(description), all out",
+                      comment: "Orbit VoiceOver when strain is 18 or higher. Appends the band to the complete strain description, which may include the recommended range.")
     }
 
     private static func bandText(_ v: Double) -> String {
@@ -552,6 +558,11 @@ struct OrbitGaugePreviewBoard: View {
     var parts: [Part] = Part.allCases
 
     private let columns = [GridItem(.adaptive(minimum: OrbitGauge.Size.large.frame), spacing: 6, alignment: .top)]
+
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `columns` (docs/CI.md → Free runner).
+    init(parts: [Part] = Part.allCases) {
+        self.parts = parts
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {

@@ -181,16 +181,20 @@ final class OnboardingCoordinator {
     /// The first run's screens shown or answered so far, in that order: their slots in the count (`firstRunPlan`). In
     /// memory: a relaunch counts again from what is still due.
     private(set) var firstRunShown: [FirstRunStep] = []
+    private let push: PushRegistrar?
+    /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
+    @ObservationIgnored private var pushStatusRead = false
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
     var isPresentingBodyDetails = false
 
-    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil,
+    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil, push: PushRegistrar? = nil,
          startSync: @escaping @MainActor () async -> Void) {
         self.state = state
         self.apiStatus = apiStatus
         self.startSync = startSync
+        self.push = push
         bodySettings = BodySettingsEditor(state: state)
         self.devices = devices ?? TrackerSelectionStore(env: state.env)
         bodySettings.offerBodyDetailsConsent = { [weak self] in self?.show(.consent) }
@@ -380,8 +384,8 @@ final class OnboardingCoordinator {
         case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
         case .analytics: return env.analytics.showsPrompt
         case .health: return HealthBootstrap.needsIntro(in: env)
-        // The notification step (stacked PR) answers here with its own predicate.
-        case .notifications: return false
+        // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
+        case .notifications: return push?.showsPrimer == true
         case .trackerSetup: return trackerSetupDue
         }
     }
@@ -392,6 +396,7 @@ final class OnboardingCoordinator {
         if let flowStep { return FirstRunStep(flowStep) }
         if showsAnalyticsStep { return .analytics }
         if isDue(.health) { return .health }
+        if showsNotificationsStep { return .notifications }
         if showsTrackerSetup { return .trackerSetup }
         return nil
     }
@@ -408,11 +413,16 @@ final class OnboardingCoordinator {
     /// valid destination). RootView puts it before Apple Health. Not tied to `Settings.healthIntroDone`: that is per
     /// install and turns true by itself when iOS already asked (another account's first run on this phone), which would
     /// skip the question for an account that never saw it. Its own step, never part of the consent; an answer either way
-    /// ends it, and an account past its first run is never asked here (Profile → Privacy). Observable through what it
-    /// reads.
+    /// ends it. An account past its first run is asked once over the tabs instead (`showsAnalyticsAsk`). Observable
+    /// through what it reads.
     var showsAnalyticsStep: Bool {
         phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
             && mayRoute(.analytics)
+    }
+
+    var showsNotificationsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep
+            && !isDue(.health) && isDue(.notifications) && mayRoute(.notifications)
     }
 
     /// Over the tabs: a gate that appeared after the first run.
@@ -425,6 +435,20 @@ final class OnboardingCoordinator {
             // Swiped away: "not now" for this session (the invite gate can't be, see `canDefer`).
             if newValue == nil, let shown = sheetStep, canDefer(shown) { deferred.insert(shown) }
         }
+    }
+
+    /// The usage analytics question for an account past its first run that never answered it (accounts onboarded before
+    /// `analytics.enabled` went on; owner decision 2026-12-02): once, as a sheet over the tabs, after the account hint and
+    /// any gate sheet (`sheetStep`) have had their turn. RootView also holds it while another sheet or cover is up.
+    var showsAnalyticsAsk: Bool {
+        phase == .ready && !isFirstRun && !env.isDemo && env.auth.isSignedIn && !env.auth.isLeaving
+            && accountHint == nil && sheetStep == nil && isDue(.analytics)
+    }
+
+    func answerAnalytics(_ share: Bool, for account: AccountBinding) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving,
+              env.analytics.optIn == nil else { return }
+        env.analytics.setOptIn(share)
     }
 
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a
@@ -491,21 +515,41 @@ final class OnboardingCoordinator {
         clearError()
         firstRunScreenShown(FirstRunStep(step))
         switch step {
-        case .aboutYou: finishAboutYou()
+        case .aboutYou:
+            finishAboutYou(result: .skipped)
+            return
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
         case .wear: finishWear()
         case .invite, .consent: deferred.insert(step)
         }
+        trackFirstRunResult(OnboardingStepName(step), .skipped)
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
-    func finishAboutYou() {
+    func finishAboutYou(result: OnboardingStepResult = .continued) {
+        let answersNow = !aboutYouDone
         firstRunScreenShown(.aboutYou)
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
         aboutYouDone = true
         defaults.set(true, forKey: key("aboutYouDone"))
+        if answersNow { trackFirstRunResult(.aboutYou, result) }
+    }
+
+    /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
+    /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
+    /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
+    func healthIntroAnswered(_ result: OnboardingStepResult) {
+        firstRunScreenShown(.health)
+        trackFirstRunResult(.health, result)
+    }
+
+    /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
+    /// invite) isn't part of the new-account funnel (review round 1).
+    private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
+        guard isFirstRun, !env.isDemo else { return }
+        env.analytics.track(.onboardingStepResult(step, result))
     }
 
     /// Shows a gate again that was put off ("Action needed" on Today, Profile → Privacy).
@@ -526,9 +570,44 @@ final class OnboardingCoordinator {
         defaults.set(true, forKey: key("hintSeen"))
     }
 
-    /// Signs out, so the person can sign in the way they did before.
+    /// "Use the other account": signs out, so the person can sign in the way they did before (after the warning, when
+    /// this account couldn't sign in again).
     func useOtherAccount() async {
-        keepThisAccount()
+        await requestAccountSwitch(.hint)
+    }
+
+    // MARK: another account (RFT-195)
+
+    /// Onboarding's own sign-outs: the invite gate's "Use another account" and the account hint's "Use the other account".
+    enum AccountSwitch: Hashable { case invite, hint }
+
+    /// The sign-out waits for an answer: this account has no sign-in this build offers (`AuthService.signInMethodMissing`).
+    /// The view it came from shows the warning (add Apple or Google, or use another account anyway); nil once answered.
+    var switchWarning: AccountSwitch?
+    /// From the tap until the account's sign-in methods are known: that button is busy.
+    private(set) var checkingSwitch: AccountSwitch?
+
+    /// Onboarding's sign-out tap. In a build without email sign-in, an account that couldn't sign in again gets the warning
+    /// first and keeps its session; every other account signs out at once, as before. Profile's Log out asks the same.
+    func requestAccountSwitch(_ origin: AccountSwitch) async {
+        guard checkingSwitch == nil else { return }
+        checkingSwitch = origin
+        let needsMethod = await env.auth.signOutNeedsSignInMethod()
+        checkingSwitch = nil
+        // The session ended meanwhile (an expiry, another sign-out): nothing to sign out of.
+        guard env.auth.isSignedIn else { return }
+        if needsMethod {
+            switchWarning = origin
+        } else {
+            await confirmAccountSwitch(origin)
+        }
+    }
+
+    /// Signs out: at once, or after the warning's "Use another account anyway". The hint is answered then, not before, so
+    /// a cancelled warning leaves it up.
+    func confirmAccountSwitch(_ origin: AccountSwitch) async {
+        switchWarning = nil
+        if origin == .hint { keepThisAccount() }
         await env.auth.signOut()
     }
 
@@ -556,7 +635,7 @@ final class OnboardingCoordinator {
         let unsettled = consent.pendingAgreement
         // A withdrawal without an answer the same way: every check asks, `/v1/me` asked for after it (security review
         // round 3, S-2).
-        let unresolved = consent.withdrawalUnresolvedSince
+        let unresolved = [consent.withdrawalUnresolvedSince, consent.analyticsWithdrawalHoldSince].compactMap { $0 }.max()
         if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
            env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
         let binding = AccountBinding(env)
@@ -567,6 +646,14 @@ final class OnboardingCoordinator {
             if access == .asked, !env.settings.healthIntroDeclined {
                 env.settings.healthIntroDone = true
             }
+        }
+        // iOS's notification status, once per account's first run and before the run is ready: the notification step's
+        // `isDue` needs it, the count with it. Not on every check (`firstRunPlan` is computed now, so "no plan yet" would
+        // read again whenever /me isn't known).
+        if isFirstRun, !pushStatusRead, let push {
+            await push.readAuthorizationStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            pushStatusRead = true
         }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
@@ -608,7 +695,8 @@ final class OnboardingCoordinator {
             // The App Attest codes are never a `gate` (API.md → Errors → App Attest).
             case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
                  .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
-                 .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?:
+                 .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
+                 .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?:
                 break
             }
         }
@@ -705,9 +793,8 @@ final class OnboardingCoordinator {
     /// From no account (the launch's first check, a sign-in) it stays: a link opened at launch is the launch account's,
     /// and one that arrived signed out waits in `DeepLinkRouter.pending` until after this switch.
     func switchAccount(_ account: String?) {
-        // Another account, or none: the previous account's withdrawal without an answer ends with it (security review
-        // round 3, S-2). Never from no account: the launch's first check keeps the launch account's.
-        if let old = self.account, old != account { consent.endUnresolvedWithdrawal(of: old) }
+        // The previous account's upload hold ends when it leaves. The launch's first check keeps its account's hold.
+        if let old = self.account, old != account { consent.endUploadWithdrawal(of: old) }
         if self.account != nil {
             if self.account != account { bodySettings.forgetAccount() }
             apiStatus.resetGates()
@@ -719,6 +806,7 @@ final class OnboardingCoordinator {
         }
         self.account = account
         firstRunShown = []
+        pushStatusRead = false
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil
@@ -752,6 +840,7 @@ final class OnboardingCoordinator {
             try self.answered(sent)
             self.apiStatus.resolved(.inviteRequired)
             self.inviteCode = ""
+            self.trackFirstRunResult(.invite, .continued)
             await self.check(force: true)
         } message: { error in
             switch (error as? APIError)?.status {
@@ -850,6 +939,7 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()
+            self.trackFirstRunResult(.consent, .continued)
             agreedAt = at
         } message: { error in
             if error is Unanswered { return Self.consentUnansweredMessage }
@@ -1009,8 +1099,8 @@ final class OnboardingCoordinator {
             // Written before the DELETE leaves, so an app killed while it's out holds every upload after a relaunch and in a
             // background launch (security review round 4). A 204 records the withdrawal and removes it (`withdrew`), a refusal
             // that left the consent as it was removes it below, and no answer moves it to when the attempt ended.
-            let account = self.env.auth.accountID
             let earlier = self.consent.withdrawalUnresolvedSince
+            let earlierAnalytics = self.consent.analyticsWithdrawalHoldSince
             self.consent.withdrawalUnresolved(since: self.env.clock.now())
             // Usage analytics counts the attempt as a withdrawal until its outcome is recorded on this phone, whatever a
             // `GET /v1/me` stored meanwhile shows (it may end the hold above). Ended at each outcome below, once recorded,
@@ -1059,13 +1149,9 @@ final class OnboardingCoordinator {
                 reread = true
             } catch where !error.isCancellation {
                 // RYFT answered no, or nothing left this iPhone: the consent is as it was, and this attempt's hold goes. An
-                // earlier withdrawal's, still without an answer, stays. The account the attempt began for, never the one here
-                // now.
-                if let earlier, self.env.auth.accountID == account {
-                    self.consent.withdrawalUnresolved(since: earlier)
-                } else if let account {
-                    self.consent.endUnresolvedWithdrawal(of: account)
-                }
+                // earlier withdrawal's, still without an answer, stays. A late refusal leaves the hold for a fresh read.
+                try self.answered(sent)
+                self.consent.setWithdrawalHolds(upload: earlier, analytics: earlierAnalytics)
                 requestOut = false
                 self.consent.withdrawalRequestEnded()
                 throw error
@@ -1308,6 +1394,7 @@ extension OnboardingCoordinator {
     func answerWear(_ ids: [String]) {
         devices.set(ids)
         finishWear()
+        trackFirstRunResult(.wear, .continued)
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
@@ -1330,6 +1417,11 @@ extension OnboardingCoordinator {
 
     private var trackerSetupDue: Bool {
         env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
+    }
+
+    var canStartFirstSync: Bool {
+        isFirstRun && env.auth.isSignedIn && env.connectivity.isOnline && HealthBootstrap.isEligible(in: env)
+            && uploadGate(for: .healthKit) == nil
     }
 
     /// The setup screen's Check sync, on the chosen trackers: made once, on its tap. After "Not now" on Apple Health it
@@ -1356,6 +1448,7 @@ extension OnboardingCoordinator {
                 devices.markSetUp(tracker.id)
             }
         }
+        if !trackerSetupDone { trackFirstRunResult(.trackerSetup, later ? .skipped : .continued) }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))
     }

@@ -86,6 +86,7 @@ struct RyftApp: App {
         // Activities: another account's rows go and the upload stops inside the sign-in, sign-out or wipe itself,
         // before anything reads (design.md §8.4).
         state.bindAccountHooks(.shared)
+        screens.plus.start(launchedInBackground: launchedInBackground)
         // A build without its platform values stops here (Debug) or shows only the
         // misconfigured-build screen (Release, RootView). Never a fallback host.
         PlatformConfig.checkAtLaunch()
@@ -176,8 +177,9 @@ struct RyftApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // The launch sequence over the root, never instead of it (ADR 0017).
-            LaunchHost(model: launch) { RootView() }
+            // The launch sequence over the root, never instead of it (ADR 0017). Two statements, not one chain: Swift 6.2
+            // (Xcode 26) gave up type-checking the whole chain in reasonable time (docs/CI.md → Free runner).
+            let root = LaunchHost(model: launch) { RootView() }
                 .environment(\.appEnvironment, env)
                 .environment(screens)
                 .environment(settings)
@@ -224,7 +226,12 @@ struct RyftApp: App {
                     // Flags are per account: that account's cached answer, then a fresh one.
                     (env.flags as? FlagStore)?.switchAccount(new)
                     guard new != nil else { return }
-                    Task { await screens.featureFlags?.refresh(force: true) }
+                    let binding = AccountBinding(env)
+                    Task {
+                        await screens.featureFlags?.refresh(force: true)
+                        guard binding.isCurrent(in: env) else { return }
+                        await screens.plus.sweepUnfinished()
+                    }
                     // This account's activities and nights waiting on this iPhone (a sign-in after an expiry).
                     Task { await env.uploader.flush() }
                     // And an import it saved here.
@@ -303,13 +310,13 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+            root
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.
                 .task(priority: .utility) {
                     await LaunchSignpost.afterFirstFrame()
                     await auth.finishOwedWipe(train: trainCoordinator, bedtime: screens.bedtime)
-                    // Usage analytics from the cached config (its sink starts only if the user opted in), after an
-                    // owed wipe has forgotten the last account's answer.
+                    // Reapply the signed-in account's answer after any owed wipe.
                     env.analytics.reevaluate()
                     // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
@@ -352,7 +359,7 @@ struct RyftApp: App {
                         return
                     }
                     // The active system authentication session owns provider completions.
-                    if GoogleOAuth.isReturnPath(url) || (url.scheme == "ryft" && url.host == "connect") { return }
+                    if Self.ownedByAuthSession(url) { return }
                     if trainCoordinator.handle(url) { return }
                     Task {
                         if await screens.router.open(url) { return }
@@ -365,6 +372,7 @@ struct RyftApp: App {
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
+                Task { await screens.plus.revalidateIfStale() }
                 Task {
                     // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
                     // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
@@ -442,6 +450,15 @@ struct RyftApp: App {
                 BackgroundWork.scheduleCompaction()
             }
         }
+    }
+
+    /// A provider completion (Google, or `ryft://connect`): the active system authentication session owns it. A function
+    /// of its own: inline in `.onOpenURL`, Swift 6.2 (Xcode 26) timed out type-checking it (docs/CI.md → Free runner).
+    private static func ownedByAuthSession(_ url: URL) -> Bool {
+        if GoogleOAuth.isReturnPath(url) { return true }
+        let scheme: String? = url.scheme
+        let host: String? = url.host
+        return scheme == "ryft" && host == "connect"
     }
 
     /// Queued sessions go up first (waited for 3 s at most: a slow upload goes on); then the
@@ -532,6 +549,7 @@ struct RootView: View {
             content
             #endif
         }
+        .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
         .environment(\.reportProblemDestination, reportProblem)
         // A sheet or cover never slides over the launch sequence: it skips it, or hands off at once (ADR 0017).
@@ -542,9 +560,20 @@ struct RootView: View {
 
     /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
     private var presentsSomething: Bool {
+        presentsOtherRoot || env.tabPresentations.isOccupied || (allowsAnalyticsAsk && onboarding.showsAnalyticsAsk)
+    }
+
+    /// Every root sheet or cover but the analytics question.
+    private var presentsOtherRoot: Bool {
         onboarding.accountHint != nil || train.live != nil || auth.needsNewPassword || onboarding.sheetStep != nil
             || screens.importer.flow != nil || screens.importer.showsUnavailable || screens.recoveryCheckin.isPresentingSheet
             || state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil
+    }
+
+    /// Also wait for root requests that are still opening.
+    private var allowsAnalyticsAsk: Bool {
+        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro
+            && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
     }
 
     /// The onboarding screen on show, for `onboarding_step`; nil on the tabs, Welcome and in demo mode. Nil under the usage
@@ -555,6 +584,7 @@ struct RootView: View {
         if let step = onboarding.flowStep ?? onboardingSheetStep { return OnboardingStepName(step) }
         if onboarding.showsAnalyticsStep { return nil }
         if needsHealthIntro { return .health }
+        if onboarding.showsNotificationsStep { return .notifications }
         return onboarding.showsTrackerSetup ? .trackerSetup : nil
     }
 
@@ -589,12 +619,20 @@ struct RootView: View {
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
                 case .signedIn where onboarding.showsAnalyticsStep:
-                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics))
+                    let account = AccountBinding(env)
+                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics), answer: { share in
+                        guard onboarding.showsAnalyticsStep else { return }
+                        onboarding.answerAnalytics(share, for: account)
+                    })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where needsHealthIntro:
-                    HealthPermissionView(progress: onboarding.progress(for: .health))
+                    HealthPermissionView(progress: onboarding.progress(for: .health),
+                                         answered: { onboarding.healthIntroAnswered($0) })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
-                // After Apple Health, once: the chosen trackers' setup (`devices.setup`). The first sync runs.
+                case .signedIn where onboarding.showsNotificationsStep:
+                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications))
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
                 case .signedIn where onboarding.showsTrackerSetup:
                     TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup)).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
@@ -607,6 +645,7 @@ struct RootView: View {
         .animation(rootFade, value: onboarding.flowStep)
         .animation(rootFade, value: onboarding.showsAnalyticsStep)
         .animation(rootFade, value: onboarding.showsTrackerSetup)
+        .animation(rootFade, value: onboarding.showsNotificationsStep)
         .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
         .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
@@ -614,8 +653,10 @@ struct RootView: View {
         .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
-            AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
-                             useOther: { await onboarding.useOtherAccount() })
+            AccountHintSheet(hint: hint, emailSignIn: auth.authEntry.emailEnabled, busy: onboarding.checkingSwitch == .hint,
+                             keep: { onboarding.keepThisAccount() }, useOther: { await onboarding.useOtherAccount() })
+                // An email-only account in a build without email sign-in: the warning first (RFT-195).
+                .accountSwitchWarning(onboarding, origin: .hint)
                 .presentedRoot()
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
@@ -670,10 +711,9 @@ struct RootView: View {
             .importPresentations(screens.importer, active: !state.showsProfile)
             // From now on this account's gates are sheets, not the full-screen flow.
             .onAppear { onboarding.reachedTabs() }
-            // A gate after the first run (policy updated, consent withdrawn): over the
-            // current screen, never a reset to Welcome.
-            // It also waits while a check-in or a finishing workout closes (`onboardingSheetStep`).
-            .onboardingGateSheet(onboarding, active: !state.showsProfile && onboardingSheetStep != nil)
+            .afterFirstRunSheet(onboarding: onboarding, env: env,
+                                gate: { state.showsProfile ? nil : onboardingSheetStep },
+                                allowsAsk: { allowsAnalyticsAsk })
     }
 }
 
@@ -685,12 +725,13 @@ extension View {
             SessionView(controller: $0).presentedRoot()
         }
     }
+}
 
-    /// A gate after the first run, as a sheet. `active` false: this presenter steps aside (the root's while the Profile
-    /// sheet is up, which presents the gate itself); the gate stays missing, so the other presenter shows it.
-    func onboardingGateSheet(_ onboarding: OnboardingCoordinator, active: Bool = true) -> some View {
-        sheet(item: Binding(get: { active ? onboarding.sheetStep : nil },
-                            set: { if active { onboarding.sheetStep = $0 } })) { step in
+private extension View {
+    /// Profile can present gates while its own sheet is up.
+    func onboardingGateSheet(_ onboarding: OnboardingCoordinator) -> some View {
+        sheet(item: Binding(get: { onboarding.sheetStep },
+                            set: { if $0 == nil { onboarding.sheetStep = nil } })) { step in
             OnboardingStepView(step: step, model: onboarding)
                 .interactiveDismissDisabled(!onboarding.canDefer(step))
                 .presentedRoot()
@@ -895,9 +936,8 @@ enum DebugScreen: String {
     case syncCheck = "sync-check"
     /// Welcome after a session expiry, with a parked run and night on a preview store (`activities.manual` off).
     case welcomeParked = "welcome-parked"
-    /// The usage analytics onboarding step (`AnalyticsOptInStepView`, an answer goes nowhere), and Profile → Privacy's
-    /// switch.
-    case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    /// The usage analytics step, its sheet over the tabs, and Profile → Privacy's switch.
+    case analyticsPrompt = "analytics-prompt", analyticsAsk = "analytics-ask", analyticsRow = "analytics-row"
     /// Sex and weight (RFT-142): Today's once-per-account card and its sheet, Profile's Body and baselines with both set
     /// and not set, and the weight's page.
     case bodyDetailsCard = "body-details-card", bodyDetailsSheet = "body-details-sheet"
@@ -946,6 +986,7 @@ enum DebugScreen: String {
         case .welcomeParked:
             DebugWelcomeParked()
         case .analyticsPrompt: AnalyticsStepPreview()
+        case .analyticsAsk: AnalyticsAskPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
         case .bodyDetailsCard: DarkPreview { BodyDetailsPromptCard(add: {}, dismiss: {}) }
         case .bodyDetailsSheet:

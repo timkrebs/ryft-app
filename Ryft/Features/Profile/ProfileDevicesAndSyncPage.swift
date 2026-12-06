@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Devices & sync includes the tracker setup when it is enabled, or starts with RYFT's Apple Health access.
 struct ProfileDevicesAndSyncPage: View {
+    /// The status line's tap: pushes Sync details on Profile's path.
+    let openSyncDetails: () -> Void
     @Environment(ScreenModels.self) private var screens
 
     var body: some View {
@@ -10,7 +12,7 @@ struct ProfileDevicesAndSyncPage: View {
         let sections = ProfilePage.sections(.devicesAndSync, facts)
         if facts.devicesEnabled {
             DevicesAndSyncView(model: model.devices, placement: .pushed) {
-                ProfileSyncStatusTile()
+                ProfileSyncStatusTile(openSyncDetails: openSyncDetails)
                     .padding(.bottom, GroupedListSpec.groupSpacing)
             } extra: {
                 ProfileSyncSections(sections: sections)
@@ -19,7 +21,7 @@ struct ProfileDevicesAndSyncPage: View {
         } else {
             SubpageScaffold(Text("Devices & sync", comment: "Title of Profile's Devices and sync page.")) {
                 VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
-                    ProfileSyncStatusTile()
+                    ProfileSyncStatusTile(openSyncDetails: openSyncDetails)
                     if let health = sections.first(where: { $0.id == .healthAccess }) {
                         ProfilePageCard(section: health)
                     }

@@ -124,8 +124,9 @@ struct AnalyticsGateTests {
 
     @Test func signingInOpensTheGateAndSigningOutClosesItAtOnce() {
         let rig = AnalyticsRig()
+        rig.defaults.set("in", forKey: Analytics.answerKey(SignedInSwitch.account))
         rig.signedIn.on = false
-        rig.optIn()
+        rig.analytics.reevaluate()
         #expect(rig.sink.calls.isEmpty)
 
         rig.signedIn.on = true
@@ -189,7 +190,7 @@ struct AnalyticsGateTests {
 
     @Test func aSavedOptInStartsAtTheFirstGateRunNotBefore() {
         let defaults = AnalyticsRig.freshDefaults()
-        defaults.set("in", forKey: Analytics.optInKey)
+        defaults.set("in", forKey: Analytics.answerKey(SignedInSwitch.account))
         let rig = AnalyticsRig(defaults: defaults)
         #expect(rig.analytics.optIn == .optedIn && rig.sink.calls.isEmpty)
         rig.analytics.reevaluate()
@@ -439,11 +440,12 @@ struct AnalyticsGateTests {
         #expect(rig.sink.calls == [.stop, .forgetID], "stop first, then the id")
     }
 
-    @Test func signOutResetsIDAndClearsAnswer() {
+    @Test func signOutResetsIDAndClosesTheGate() {
         let rig = AnalyticsRig()
         rig.optIn()
         rig.analytics.track(.screenViewed(.today))
 
+        rig.signedIn.on = false
         rig.analytics.accountLeft()
 
         #expect(rig.sink.stops == 1 && rig.sink.forgets == 1 && rig.sink.queued.isEmpty && rig.analytics.running == nil)
@@ -451,9 +453,10 @@ struct AnalyticsGateTests {
         #expect(rig.analytics.optIn == nil)
         #expect(rig.defaults.object(forKey: Analytics.optInKey) == nil)
         rig.analytics.track(.screenViewed(.sleep))
-        #expect(rig.sink.captures.count == 1, "not asked again yet: nothing is sent")
+        #expect(rig.sink.captures.count == 1, "signed out: nothing is sent")
 
-        rig.optIn()
+        rig.signedIn.on = true
+        rig.analytics.reevaluate()
         #expect(rig.sink.starts.map(\.newID) == [false, true])
     }
 
@@ -464,36 +467,38 @@ struct AnalyticsGateTests {
         #expect(rig.analytics.resetOwed)
     }
 
-    @Test func theWipePassOfASignOutCallsAccountLeft() {
+    @Test func theWipePassOfASignOutCallsAccountLeft() async {
         let sink = FakeAnalyticsSink()
         let env = AppEnvironment.test(flags: [.analyticsEnabled: true], analyticsSink: sink)
         (env.flags as? StaticFlags)?.analytics = AnalyticsFixture.config
         env.analytics.setOptIn(true)
         #expect(sink.starts.count == 1)
 
-        AppState(env: env).wiped(AuthService.Wipe(reason: nil, account: "acct"))
+        let state = AppState(env: env)
+        state.bindAccountHooks(env.auth, apiStatus: APIStatus())
+        await env.auth.signOut()
 
-        #expect(sink.stops == 1 && sink.forgets == 1)
-        #expect(env.analytics.optIn == nil)
+        #expect(sink.stops >= 1 && sink.forgets == 1)
+        #expect(state.env.analytics.optIn == nil)
         #expect(env.defaults.object(forKey: Analytics.optInKey) == nil)
     }
 
-    @Test func forgetAnswerLeavesWhatAccountLeftWouldInDefaults() {
+    @Test func clearInstallOptInLeavesWhatAccountLeftWouldInDefaults() {
         let defaults = AnalyticsRig.freshDefaults()
         defaults.set("in", forKey: Analytics.optInKey)
         defaults.set(false, forKey: Analytics.resetOwedKey)
 
-        Analytics.forgetAnswer(defaults: defaults)
+        Analytics.clearInstallOptIn(defaults: defaults)
 
         #expect(defaults.object(forKey: Analytics.optInKey) == nil)
         #expect(defaults.bool(forKey: Analytics.resetOwedKey))
     }
 
     @Test func aWipeWithoutTheOwnerStillAsksAgainAndStartsWithANewID() {
-        // `AuthService.wipeSharedLocalData`, or a wipe resumed at launch: no `Analytics` exists to call `accountLeft()`.
+        // A wipe resumed at launch: no `Analytics` exists to call `accountLeft()`.
         let defaults = AnalyticsRig.freshDefaults()
         defaults.set("in", forKey: Analytics.optInKey)
-        Analytics.forgetAnswer(defaults: defaults)
+        Analytics.clearInstallOptIn(defaults: defaults)
 
         let next = AnalyticsRig(defaults: defaults)
         #expect(next.analytics.optIn == nil)
@@ -565,13 +570,14 @@ struct AnalyticsGateTests {
         rig.optIn()
 
         let stored = rig.defaults.dictionaryRepresentation()
+        let answer = Analytics.answerKey(SignedInSwitch.account)
         #expect(Set(stored.keys.filter { $0.hasPrefix("analytics.") })
-            .isSubset(of: ["analytics.optIn", "analytics.resetOwed", "analytics.queueCovers"]))
+            .isSubset(of: [answer, "analytics.resetOwed", "analytics.queueCovers"]))
         #expect(Analytics.optInKey == "analytics.optIn" && Analytics.resetOwedKey == "analytics.resetOwed"
             && Analytics.queueCoversKey == "analytics.queueCovers")
         let covers = stored[Analytics.queueCoversKey] as? [String] ?? []
         #expect(Set(covers).isSubset(of: AnalyticsCatalog.policyNamedEvents))
-        #expect(stored[Analytics.optInKey] as? String == "in")
+        #expect(stored[answer] as? String == "in")
         for (key, value) in stored where key.hasPrefix("analytics.") {
             #expect(!"\(value)".contains("phc_"), "\(key)")
         }

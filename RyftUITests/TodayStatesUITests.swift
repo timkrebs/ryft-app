@@ -49,7 +49,7 @@ final class TodayStatesUITests: XCTestCase {
         let app = launch("import")
         XCTAssertTrue(app.staticTexts["Setting up RYFT"].waitForExistence(timeout: 15), "the import card")
         XCTAssertTrue(app.staticTexts["You can leave the app — RYFT keeps going in the background."].exists)
-        XCTAssertTrue(app.staticTexts["Tell me when my first scores are ready"].exists, "the push question, here")
+        XCTAssertFalse(app.staticTexts["Tell me when my first scores are ready"].exists)
         XCTAssertTrue(app.staticTexts["Uploading 12,400 readings"].exists, "the status line")
         XCTAssertFalse(app.descendants(matching: .any)["today.pendingGauge"].exists)
     }

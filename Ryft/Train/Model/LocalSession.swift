@@ -27,7 +27,7 @@ final class LocalSession {
     var deletedExerciseIDs: [UUID] = []
     /// Finished offline; `POST …/complete` runs on reconnect ("will sync").
     var pendingCompletion = false
-    /// The server has a copy (a discard then needs a `DELETE`).
+    /// The server confirmed it has a copy. A discard needs a `DELETE` for this or for a possible copy (`putTarget`).
     var uploaded = false
     /// Whose session it is (an account's ID or `TrainSyncService.demoOwner`), recorded when it starts.
     /// Nil for sessions from before RFT-124.
@@ -40,8 +40,16 @@ final class LocalSession {
     /// (`TrainStore.deleteExpiredParked`), as parked activities do. Optional: older stores open with nil.
     var parkedAt: Date?
     /// Whose platform has it: the binding its uploads went to (an account's ID, or `TrainSyncService.demoOwner` for
-    /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2: the signed-in account's.
+    /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2.
     var uploadedTo: String?
+    /// The binding that may have received a `PUT`, saved before sending so a discard can queue erasure before the answer.
+    /// Optional so older stores open with nil.
+    var putTarget: String?
+    /// Copies and unanswered PUTs kept when a different account becomes the latest target.
+    var earlierPutsData: Data?
+    /// Codex r2 on #197, finding 1. Keep evidence of older writes when recovery or parking replaces their ops.
+    /// Optional so older stores open with nil.
+    var legacyWriteEvidenceData: Data?
     /// `[PersonalRecord]` returned by the completion.
     var prsData: Data?
     /// The running rest timer, so it survives the app being killed.
@@ -83,6 +91,66 @@ final class LocalSession {
     var lastAttempt: UploadAttempt? {
         get { WireCoding.decode(UploadAttempt.self, lastAttemptData) }
         set { lastAttemptData = newValue.flatMap { WireCoding.encode($0) } }
+    }
+
+    struct EarlierPuts: Codable {
+        var confirmed: Set<String> = []
+        var unresolved: Set<String> = []
+        var targets: Set<String> { confirmed.union(unresolved) }
+    }
+
+    var earlierPuts: EarlierPuts {
+        get { WireCoding.decode(EarlierPuts.self, earlierPutsData) ?? EarlierPuts() }
+        set { earlierPutsData = newValue.targets.isEmpty ? nil : WireCoding.encode(newValue) }
+    }
+
+    func confirmPut(to account: String?) {
+        var earlier = earlierPuts
+        if let uploadedTo, uploadedTo != account { earlier.confirmed.insert(uploadedTo) }
+        if let account { earlier.unresolved.remove(account) }
+        earlierPuts = earlier
+        uploaded = true
+        uploadedTo = account
+        if putTarget == account { putTarget = nil }
+    }
+
+    /// The account of a confirmed copy on this workout's record.
+    var legacyErasureAccount: String? {
+        guard uploaded, let account = uploadedTo ?? owner, account != TrainSyncService.demoOwner else { return nil }
+        return account
+    }
+
+    struct LegacyWriteEvidence: Codable, Equatable {
+        var accounts: Set<String> = []
+        var unbound = false
+    }
+
+    func legacyWriteEvidence(in ops: [PendingTrainOp]) -> LegacyWriteEvidence {
+        var evidence = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        for op in ops where op.sessionId == id && op.writesSession && op.tracksPutTarget == nil {
+            if let account = op.account {
+                if account != TrainSyncService.demoOwner {
+                    evidence.accounts.insert(account)
+                }
+            } else if op.createdAt < TrainSyncService.ownerRequired {
+                // Later unbound writes were already ineligible for replay.
+                evidence.unbound = true
+            }
+        }
+        return evidence
+    }
+
+    /// Save this with the queue change so a rewrite can't erase the only evidence of a possible server copy.
+    func preserveLegacyWrites(in ops: [PendingTrainOp], resolvedBy owner: String? = nil) {
+        var evidence = legacyWriteEvidence(in: ops)
+        if evidence.unbound, let owner {
+            evidence.unbound = false
+            if owner != TrainSyncService.demoOwner { evidence.accounts.insert(owner) }
+        }
+        let previous = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        if evidence != previous {
+            legacyWriteEvidenceData = evidence == LegacyWriteEvidence() ? nil : WireCoding.encode(evidence)
+        }
     }
 
     var allSets: [LocalSet] { exercises.flatMap(\.sets) }

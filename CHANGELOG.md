@@ -14,11 +14,19 @@ Store "What's New".
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
+- A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
+- Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.
+- Coaching is available from the calendar year you turn 19. Setup checks your saved training goal and shows only the current day's fuel plan. A recovery save that lost its response checks for newer settings before sending another save.
+- Behind the coach's brief and the new tab layout (not on for anyone yet): Fitness, Nutrition and Sleep each show today's slice of the brief, the suggested strain range with your strain so far, the fuel plan with its macros and why it changed, and tonight's sleep window. Tapping one opens "How today was decided" at that part.
 - Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
 - The coach status sheet shows when it is reading your current status, retries after reconnecting, and displays the last day in your account's time zone.
+- If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out and carries over when the update restores the same account.
+- Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
 - The coach's daily brief on Today (behind `today.recommendation`): under the three scores, a stance for the day with a suggested strain range, fuel targets and tonight's sleep window, and "How today was decided" with the reasons for each, what yesterday changed and what could change it. Offline it shows the last brief (yesterday's is dated). A consent withdrawal removes the copy kept on the iPhone.
@@ -101,6 +109,7 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
+- TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.
 - Profile groups body settings, app preferences, data, resources and legal links. Account and Privacy and data both offer
   account deletion. Nutrition settings groups targets, scoring and data.
 - Agree and continue moves on as soon as RYFT has your consent. Your data starts syncing once this iPhone hears back
@@ -200,6 +209,11 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
+  Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
+- The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
+  save preserves a newer draft, and loading a meal after an edit times out refreshes the diary and brief if the edit saved.
+- Opening Sync details from Profile no longer keeps redrawing the page, which could freeze the app and drain the battery.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.

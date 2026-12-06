@@ -3,9 +3,15 @@ import SwiftUI
 struct NutritionEntryView: View {
     var closeMealEditor: (() -> Void)?
     var tabMealEditor: Binding<NutritionMealEditorRoute?>?
+    /// The tab's coach row (the brief's Fuel slice): the first block, also over the "not available" line (Demo).
+    var coachRow: CoachRowSlot?
+    var coachBrief: CoachBriefModel?
 
     @Environment(\.appEnvironment) private var env
     @Environment(AppState.self) private var state
+    /// Optional: the simulator-only Nutrition path (`NutritionSimulatorView`) shows this view without the app's models.
+    @Environment(ScreenModels.self) private var screens: ScreenModels?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tabDiary: (scope: Scope, model: NutritionDiaryModel)?
 
     private struct Scope: Hashable {
@@ -23,14 +29,21 @@ struct NutritionEntryView: View {
             let api = env.api as? APIClient
             Group {
                 if let scope, let tabDiary, tabDiary.scope == scope {
-                    NutritionView(model: tabDiary.model, tabMealEditor: tabMealEditor)
+                    NutritionView(model: tabDiary.model, tabMealEditor: tabMealEditor, coachRow: coachRow)
                         .id(scope)
                 } else {
-                    ScreenScaffold(showsHeader: false) {
+                    ScreenScaffold(showsHeader: false, refresh: { await refreshUnavailableTab() }) {
                         NutritionTab.header
-                        if scope == nil || api == nil {
-                            InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
+                        VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
+                            if let coachRow {
+                                CoachRow(coachRow.content, action: coachRow.open)
+                                    .transition(.opacity)
+                            }
+                            if scope == nil || api == nil {
+                                InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
+                            }
                         }
+                        .animation(Theme.Motion.respecting(reduceMotion), value: coachRow != nil)
                     }
                 }
             }
@@ -55,7 +68,15 @@ struct NutritionEntryView: View {
     }
 
     private func makeDiary(account: String, api: APIClient) -> NutritionDiaryModel {
-        NutritionDiaryModel(env: env, api: api, account: account, timezone: state.user?.tz ?? TimeZone.current.identifier)
+        NutritionDiaryModel(env: env, api: api, account: account, timezone: state.user?.tz ?? TimeZone.current.identifier,
+                            coachBrief: coachBrief)
+    }
+
+    @MainActor
+    private func refreshUnavailableTab() async {
+        async let brief: Void? = coachBrief?.load(userInitiated: true, scoresUpdatedAt: state.scoresUpdatedAt)
+        await screens?.pullToRefresh()
+        _ = await brief
     }
 
     private var unavailableMessage: String {
@@ -84,7 +105,10 @@ struct NutritionQuickLogView: View {
         if showsDiary {
             NutritionView(model: model)
         } else {
-            NutritionMealEditor(model: model, api: api, meal: nil, onBack: closeMealEditor) { showsDiary = true }
+            NutritionMealEditor(model: model, api: api, meal: nil, onBack: closeMealEditor) {
+                model.refreshCoachAfterWrite()
+                showsDiary = true
+            }
         }
     }
 }
@@ -94,13 +118,16 @@ struct NutritionView: View {
     @State private var overview: NutritionOverviewModel?
     @State private var editor: NutritionMealEditorRoute?
     @State private var confirmingDiscard = false
+    @Environment(AppState.self) private var state: AppState?
     @Environment(\.scenePhase) private var scenePhase
     var tabMealEditor: Binding<NutritionMealEditorRoute?>?
+    /// The tab's coach row, shown on today only (`NutritionDayLayoutView`).
+    var coachRow: CoachRowSlot?
 
     var body: some View {
         page
         .task(id: model.day) { await loadDay() }
-        .refreshable { await loadDay(force: true) }
+        .refreshable { await refreshDay() }
         // `loadDay` is `model.load()` for the pushed diary (flag off); the tab also catches up its overview.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await loadDay() } }
@@ -142,11 +169,19 @@ struct NutritionView: View {
         await overview?.load(force: force)
     }
 
+    @MainActor
+    private func refreshDay() async {
+        async let brief: Void = model.refreshCoachBrief(scoresUpdatedAt: state?.scoresUpdatedAt)
+        await loadDay(force: true)
+        await brief
+    }
+
     @ViewBuilder private var page: some View {
         if let tabMealEditor {
-            ScreenScaffold(showsHeader: false, refresh: { await loadDay(force: true) }) {
+            ScreenScaffold(showsHeader: false, refresh: { await refreshDay() }) {
                 NutritionTab.header
-                NutritionDayLayoutView(model: model, overview: overview, retry: { await loadDay(force: true) }) {
+                NutritionDayLayoutView(model: model, overview: overview, coachRow: coachRow,
+                                       retry: { await loadDay(force: true) }) {
                     editor = $0
                 } pending: {
                     pendingCard
