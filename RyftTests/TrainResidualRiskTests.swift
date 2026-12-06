@@ -175,6 +175,28 @@ struct TrainResidualRiskTests {
         #expect(file.ops.map(\.account) == [nil, accountB])
     }
 
+    @Test func discardAfterUpgradeDropsAnUnboundPutTheOldReplayCouldNeverSend() async throws {
+        let disk = try StoreOnDisk()
+        let id = disk.session().id
+        let legacy = PendingTrainOp(seq: 1, kind: .put, sessionId: id)
+        legacy.createdAt = TrainSyncService.ownerRequired
+        disk.store.context.insert(legacy)
+        try #require(disk.store.save())
+        disk.relaunch()
+
+        let store: TrainStore = disk.store
+        let session = try #require(store.storedSession(id: id))
+        let platform = SideTrainSource(.empty)
+        let outbox = TrainSyncService(store: store, remote: { platform }, owner: { [a] in a },
+                                      monitorsNetwork: false, defaults: .isolated(), clock: TestClock())
+        outbox.gate = { _ in nil }
+        #expect(outbox.discard(session) == .discarded)
+        let file = try inFile(store)
+        #expect(file.sessions.isEmpty && file.ops.isEmpty)
+        await outbox.flush()
+        #expect(platform.order.isEmpty)
+    }
+
     /// An older build's upload to demo, claimed by A and not yet sent to A: only demo can hold a copy, so A gets no DELETE.
     @Test func discardOfAClaimedDemoUploadNotYetSentErasesOnlyTheDemoCopy() throws {
         let disk = try StoreOnDisk()
@@ -409,6 +431,147 @@ struct TrainResidualRiskTests {
         #expect(ops.map(\.sessionId) == (keepOther ? [otherWorkout] : []))
         #expect(StoreReset.holdsParkedWork(store: rig.disk.url) == keepOther)
     }
+
+    enum LegacyErasureLaunch: CaseIterable {
+        case upgrade, signOut, unknownAccountWipe, accountDeletion
+    }
+
+    @Test(arguments: LegacyErasureLaunch.allCases)
+    func orphanedLegacyErasureUsesTheAccountFromLaunch(_ launch: LegacyErasureLaunch) async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        await rig.settle()
+        let orphan = UUID()
+        // The legacy discard removed the workout in the same save that queued its DELETE.
+        try { () throws in
+            let op = PendingTrainOp(seq: 1, kind: .delete, sessionId: orphan)
+            op.createdAt = TrainSyncService.ownerRequired - 1
+            rig.disk.store.context.insert(op)
+            try #require(rig.disk.store.save())
+        }()
+        #expect(!StoreReset.holdsParkedWork(store: rig.disk.url), "the older build left no marker")
+
+        let wipe: AuthService.Wipe? = switch launch {
+        case .upgrade: nil
+        case .signOut: .init(reason: .user, account: a)
+        case .unknownAccountWipe: .init(reason: .user, account: nil)
+        case .accountDeletion: .init(reason: .accountDeleted(background: false), account: a)
+        }
+        if let wipe { WipeLedger(file: rig.ledgerFile).begin(wipe, at: rig.clock.now()) }
+        rig.relaunch(signedInAs: wipe == nil ? WipeValues.accountA : nil)
+        await rig.firstFrame()
+        if let wipe {
+            let resumed = try #require(rig.wipes.last)
+            #expect(resumed.account == wipe.account && resumed.reason == wipe.reason)
+        } else {
+            #expect(rig.auth.accountID == a)
+        }
+        if launch == .unknownAccountWipe { rig.disk.relaunch() }
+        let store: TrainStore = rig.disk.store
+        let file = try inFile(store)
+        #expect(file.sessions.isEmpty)
+        if launch == .accountDeletion {
+            #expect(file.ops.isEmpty)
+            #expect(!StoreReset.holdsParkedWork(store: rig.disk.url))
+            return
+        }
+        #expect(file.ops.map(\.sessionId) == [orphan])
+        #expect(file.ops.map(\.account) == [launch == .signOut ? a : nil])
+        #expect(StoreReset.holdsParkedWork(store: rig.disk.url))
+
+        let other = WipeValues.accountB.uuidString
+        if launch == .unknownAccountWipe {
+            // A later wipe with an account still has no provenance for the erasure left by the first one.
+            try #require(store.wipe(AuthService.Wipe(reason: .user, account: other)))
+        }
+        let ownPlatform = SideTrainSource(.empty), otherPlatform = SideTrainSource(.empty)
+        let demo = SideTrainSource(.empty)
+        _ = try await ownPlatform.putSession(LocalSession(id: orphan, title: "Test workout").wire)
+        let side = SideSwitch([a: ownPlatform, other: otherPlatform, SideSwitch.demo: demo], start: SideSwitch.demo)
+        let outbox = TrainSyncService(store: store, remote: { side.source }, owner: { side.owner },
+                                      monitorsNetwork: false, defaults: .isolated(), clock: TestClock())
+        outbox.gate = { _ in nil }
+        await outbox.flush()
+        #expect(demo.order.isEmpty)
+        #expect(try inFile(store).ops.map(\.account) == [launch == .signOut ? a : nil])
+
+        if wipe != nil {
+            side.owner = other
+            outbox.accountChanged()
+            await outbox.flush()
+            #expect(otherPlatform.order.isEmpty)
+        }
+        side.owner = a
+        outbox.accountChanged()
+        await outbox.flush()
+        let unresolved = launch == .unknownAccountWipe
+        #expect(ownPlatform.order == (unresolved ? [.put] : [.put, .discard]))
+        let serverCopies = try await ownPlatform.sessions(from: .distantPast, to: .distantFuture)
+        #expect(serverCopies.map(\.id) == (unresolved ? [orphan] : []))
+        let remaining = try inFile(store).ops
+        #expect(remaining.map(\.sessionId) == (unresolved ? [orphan] : []))
+        #expect(remaining.allSatisfy { $0.account == nil })
+        #expect(StoreReset.holdsParkedWork(store: rig.disk.url) == unresolved)
+    }
+
+    @Test(arguments: [Optional<String>.none, SideSwitch.alex, SideSwitch.sam], [false, true])
+    func aRefusedPutOnlyErasesCopiesFromEarlierAttempts(_ earlierAccount: String?, _ discardBeforeReply: Bool) async throws {
+        let disk = try StoreOnDisk()
+        let account = SideSwitch.alex, other = SideSwitch.sam
+        let platform = SideTrainSource(.empty), otherPlatform = SideTrainSource(.empty)
+        let side = SideSwitch([account: platform, other: otherPlatform])
+        func makeOutbox() -> TrainSyncService {
+            let outbox = TrainSyncService(store: disk.store, remote: { side.source }, owner: { side.owner },
+                                          monitorsNetwork: false, defaults: .isolated(), clock: TestClock())
+            outbox.gate = { _ in nil }
+            return outbox
+        }
+        let id = disk.session().id
+        if let earlierAccount {
+            side.owner = earlierAccount
+            let earlierPlatform = earlierAccount == account ? platform : otherPlatform
+            earlierPlatform.fail(.put, with: APIError.transport(URLError(.timedOut)))
+            let session = try #require(disk.store.storedSession(id: id))
+            session.owner = earlierAccount
+            disk.store.enqueue(.put, sessionID: id, account: earlierAccount)
+            await makeOutbox().flush()
+            #expect(try inFile(disk.store).sessions.first?.putTarget == earlierAccount)
+            disk.relaunch()
+        }
+
+        side.owner = account
+        let store: TrainStore = disk.store
+        let session = try #require(store.storedSession(id: id))
+        session.owner = account
+        try #require(store.save())
+        let outbox = makeOutbox()
+        let putCount = platform.count(.put)
+        platform.fail(.put, with: APIError.http(422, "Too many sets"))
+        if discardBeforeReply { platform.hold(.put) }
+        defer { platform.release() }
+        let replay = Task { await outbox.retry(sessionID: id) }
+        if discardBeforeReply {
+            try #require(await eventually { platform.count(.put) == putCount + 1 })
+            try #require(outbox.discard(session) == .discarded)
+            platform.release()
+        }
+        await replay.value
+        if !discardBeforeReply {
+            let refused = try #require(try inFile(store).sessions.first)
+            #expect(refused.lastAttempt?.status == 422)
+            #expect(refused.putTarget == (earlierAccount == account ? account : nil))
+            try #require(outbox.discard(session) == .discarded)
+        }
+        await outbox.flush()
+        #expect(platform.order.filter { $0 == .discard }.count == (earlierAccount == account ? 1 : 0))
+        #expect(try inFile(store).ops.map(\.account) == (earlierAccount == other ? [other] : []))
+
+        side.owner = other
+        outbox.accountChanged()
+        await outbox.flush()
+        #expect(otherPlatform.order.filter { $0 == .discard }.count == (earlierAccount == other ? 1 : 0))
+        let file = try inFile(store)
+        #expect(file.sessions.isEmpty && file.ops.isEmpty)
+    }
 }
 
 // These on-disk regressions share the serialized Train sync suite's scripted transport.
@@ -525,7 +688,6 @@ extension TrainSyncTests {
             #expect(StoreReset.holdsParkedWork(store: disk.url))
         }
         try checkErasureOnDisk()
-        store.enqueue(.delete, sessionID: UUID())
         store.enqueue(.delete, sessionID: UUID(), account: TrainSyncService.demoOwner)
 
         let expiry = AuthService.Wipe(reason: .sessionExpired, account: account, since: WipeValues.earlier)

@@ -319,6 +319,24 @@ final class TrainStore {
         try context.fetch(FetchDescriptor<PendingTrainOp>(sortBy: [SortDescriptor(\.seq)]))
     }
 
+    /// The workout's record takes priority. An older build queued an ownerless erasure for its signed-in account.
+    func bindLegacyErasures(for binding: String?) {
+        let signedInAccount = binding == TrainSyncService.demoOwner ? nil : binding
+        var bound: [PendingTrainOp] = []
+        for op in pendingOps() where op.canBindErasure {
+            let session: LocalSession?
+            // Only a successful lookup can establish that there is no recorded account.
+            do { session = try fetchStoredSession(id: op.sessionId) } catch { continue }
+            let fallback = op.createdAt < TrainSyncService.ownerRequired ? signedInAccount : nil
+            guard let account = session?.legacyErasureAccount ?? fallback else { continue }
+            op.account = account
+            bound.append(op)
+        }
+        if !bound.isEmpty, !markParkedWork() || !save() {
+            for op in bound { op.account = nil }
+        }
+    }
+
     /// Codex r2 on #197, finding 1. Stamp every new write so an unsent workout owes no erasure on discard.
     @discardableResult
     private func insertOp(_ kind: PendingTrainOp.Kind, seq: Int, subject: UUID, bodyweightKg: Double? = nil,
@@ -404,7 +422,7 @@ final class TrainStore {
     @discardableResult
     func wipe(_ wipe: AuthService.Wipe) -> Bool {
         self.wipe(parkingActivitiesOf: wipe.parking, workoutsOf: wipe.trainParking, at: wipe.since,
-                  parkingWorkoutsAt: wipe.workoutsParkedAt)
+                  parkingWorkoutsAt: wipe.workoutsParkedAt, accountWipe: wipe)
     }
 
     /// The platform confirmed account deletion, settling the workout erasures for that account.
@@ -466,17 +484,18 @@ final class TrainStore {
     /// already keeps its own, so the 30 days never restart.
     @discardableResult
     func wipe(parkingActivitiesOf account: String?, workoutsOf trainAccount: String?, at now: Date,
-              parkingWorkoutsAt: Date? = nil, demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
+              parkingWorkoutsAt: Date? = nil, demoSessions: Set<UUID> = TrainStore.listedDemoSessions(),
+              accountWipe: AuthService.Wipe? = nil) -> Bool {
         epoch.advance()
         // Codex round 5: sessions, outbox and custom exercises are read before anything changes. A read that fails
         // changes nothing and the wipe stays owed: without them nothing says what's parked, and a guess deletes it.
         guard let kept = parkUnsentSessions(for: trainAccount, demoSessions: demoSessions,
-                                            at: parkingWorkoutsAt ?? now) else { return false }
+                                            at: parkingWorkoutsAt ?? now, wipe: accountWipe) else { return false }
         guard markParked(kept) else { return false }
         let deleteKind = PendingTrainOp.Kind.delete.rawValue
         let demo: String? = TrainSyncService.demoOwner
         let unkeptOps = #Predicate<PendingTrainOp> {
-            $0.kindRaw != deleteKind || $0.account == nil || $0.account == demo
+            $0.kindRaw != deleteKind || $0.account == demo
         }
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
@@ -594,11 +613,11 @@ final class TrainStore {
     ///
     /// Nil, with nothing marked, when the sessions, the outbox or the custom exercises can't be read (Codex round 5): all
     /// three are read before the first mark, so the wipe can stop with the file as it was.
-    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>, at now: Date) -> ParkedTrain? {
+    private func parkUnsentSessions(for account: String?, demoSessions: Set<UUID>, at now: Date,
+                                    wipe: AuthService.Wipe?) -> ParkedTrain? {
         guard let sessions = fetched(LocalSession.self), let ops = fetched(PendingTrainOp.self),
               let cachedExercises = fetched(CachedExercise.self) else { return nil }
         var parked = ParkedTrain()
-        parked.hasErasures = ops.contains(where: \.isAccountErasure)
         // Exercise → the account its workout is parked for.
         var used: [UUID: String] = [:]
         for s in sessions {
@@ -621,6 +640,21 @@ final class TrainStore {
             guard let holder = used[exercise.id] else { continue }
             exercise.parkedFor = exercise.parkedFor ?? holder
             parked.exercises.insert(exercise.id)
+        }
+        // A resumed wipe can run before Train starts replay. Record the leaving account in the parking save.
+        for op in ops where op.isAccountErasure {
+            if let wipe, op.canBindErasure, op.createdAt < TrainSyncService.ownerRequired {
+                if wipe.reason?.isDeletion == true {
+                    context.delete(op)
+                    continue
+                }
+                if let leaving = wipe.account, leaving != TrainSyncService.demoOwner {
+                    op.account = leaving
+                } else {
+                    op.legacyErasureUnresolved = true
+                }
+            }
+            parked.hasErasures = true
         }
         if !parked.sessions.isEmpty {
             Self.log.notice("Train: \(parked.sessions.count, privacy: .public) unsent workouts parked by a wipe")

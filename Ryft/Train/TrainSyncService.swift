@@ -165,6 +165,8 @@ final class TrainSyncService {
     private var replayID: UUID?
     /// The op being sent right now; a change meanwhile queues a fresh `put`.
     private var inFlightSeq: Int?
+    /// Tracks an erasure that only this in-flight PUT could make necessary.
+    @ObservationIgnored private var newPutAttempt: (id: UUID, account: String, generation: Generation, erasure: PendingTrainOp?)?
     /// Sessions whose uploads wait: a replace's undo window is open, so a quick Undo never reaches the server
     /// (ADR 0009, `SessionController.replace`). Their ops stay queued, in order; other sessions' go.
     private var holds: Set<UUID> = []
@@ -321,10 +323,11 @@ final class TrainSyncService {
             let bound = owner()
             let key = holdKey(bound)
             setServerHolds(serverHolds.filter { $0.key == key })
+            store.bindLegacyErasures(for: bound)
             refreshCount()
             requeueOrphans()
             // Codex r2 on #197, finding 2. A returning account can erase a discarded workout even if data writes wait.
-            if store.pendingOps().contains(where: { $0.isAccountErasure && $0.account == bound }) {
+            if let bound, store.pendingOps().contains(where: { $0.isAccountErasure && $0.account == bound }) {
                 _ = startReplay()
             }
         }
@@ -342,6 +345,7 @@ final class TrainSyncService {
         isFlushing = false
         flushAgain = false
         inFlightSeq = nil
+        newPutAttempt = nil
         retryTimer?.task.cancel()
         retryTimer = nil
         backoffs.removeAll()
@@ -420,8 +424,7 @@ final class TrainSyncService {
     }
 
     /// Both the op and its session must belong to this binding (review R15). A session's `PUT` and completion go only
-    /// through its owner's binding: a quarantined one through none. Codex r2 on #197, finding 3. A bound DELETE uses
-    /// its own account even if the session can't be read. An unbound DELETE keeps the legacy session-owner check.
+    /// through its owner's binding: a quarantined one through none. A DELETE uses its own account.
     private func queues(_ op: PendingTrainOp, for binding: String?,
                         session: @autoclosure () throws -> LocalSession?) rethrows -> Bool {
         guard Self.belongs(op, to: binding) else { return false }
@@ -430,11 +433,7 @@ final class TrainSyncService {
             guard let s = try session() else { return true }
             guard let sessionOwner = owner(of: s) else { return false }
             return sessionOwner == binding
-        case .delete?:
-            if op.account != nil { return true }
-            let sessionOwner = try session().flatMap { owner(of: $0) }
-            return sessionOwner == binding || (sessionOwner == nil && binding != Self.demoOwner)
-        case .exercise?, nil:
+        case .delete?, .exercise?, nil:
             return true
         }
     }
@@ -673,6 +672,7 @@ final class TrainSyncService {
         // An older build's sessions on the demo list first.
         adoptLegacySessions()
         stopReplay()
+        store.bindLegacyErasures(for: owner())
         setServerHolds(serverHolds.filter { $0.key != Self.demoOwner })
         listedExercises[Self.demoOwner] = nil
         let listed = Set(ids)
@@ -722,26 +722,37 @@ final class TrainSyncService {
             if !queue.contains(where: { $0.sessionId == id && $0.writesSession }) { enqueuePut(for: s) }
             return .blocked
         }
-        var targets = legacy.accounts
+        var targets = legacy.accounts.union(s.earlierPuts.targets)
         // The owner only stands in for an upload nothing recorded the target of: a recorded `uploadedTo` is where it went.
         let unrecordedUpload = s.uploaded && s.uploadedTo == nil ? sessionOwner : nil
-        targets.formUnion([s.uploadedTo, s.putTarget, unrecordedUpload].compactMap { $0 })
+        targets.formUnion([s.uploadedTo, unrecordedUpload].compactMap { $0 })
         if legacy.unbound, let sessionOwner, sessionOwner != Self.demoOwner { targets.insert(sessionOwner) }
-        let existing = Set(queue.filter { $0.sessionId == id && $0.kind == .delete }.compactMap(\.account))
+        let currentPutOnly = s.putTarget.flatMap { targets.contains($0) ? nil : $0 }
+        if let target = s.putTarget { targets.insert(target) }
+        let erasures = queue.filter { $0.sessionId == id && $0.kind == .delete }
+        var existing = Set(erasures.compactMap(\.account))
         // What's pending first, so a refusal below rolls back only the discard: Train's one context would otherwise take
         // an earlier unsaved change (a finish, its op) back with it.
         guard store.save() else { return .notSaved }
         // The marker must reach disk before a discard can leave a DELETE as the only record of the erasure owed.
-        let needsMarker = targets.union(existing).contains { $0 != Self.demoOwner }
+        let needsMarker = erasures.contains(where: \.isAccountErasure) || targets.contains { $0 != Self.demoOwner }
         if needsMarker, !store.markParkedWork() { return .notSaved }
         let next = (queue.last?.seq ?? 0) + 1
         // One by one, so ops only inserted are found too. Its own `put` and `complete` go: sent after the delete,
         // they'd bring the session back.
-        for op in queue where op.sessionId == id && (op.kind != .delete || op.account == nil) {
+        for op in queue where op.sessionId == id && op.kind != .delete {
             store.context.delete(op)
         }
+        if let target = s.legacyErasureAccount {
+            for op in erasures where op.canBindErasure {
+                if existing.insert(target).inserted { op.account = target } else { store.context.delete(op) }
+            }
+        }
+        var attemptErasure: PendingTrainOp?
         for (offset, target) in targets.subtracting(existing).sorted().enumerated() {
-            store.context.insert(PendingTrainOp(seq: next + offset, kind: .delete, sessionId: id, account: target))
+            let op = PendingTrainOp(seq: next + offset, kind: .delete, sessionId: id, account: target)
+            store.context.insert(op)
+            if target == currentPutOnly { attemptErasure = op }
         }
         store.context.delete(s)
         guard store.save() else {
@@ -750,6 +761,10 @@ final class TrainSyncService {
             if needsMarker { store.clearParkedMarkerIfEmpty() }
             TrainStore.log.error("Train: a discard wasn't saved; the workout stays")
             return .notSaved
+        }
+        if let attemptErasure, newPutAttempt?.id == id, newPutAttempt?.account == currentPutOnly,
+           newPutAttempt?.generation == generation {
+            newPutAttempt?.erasure = attemptErasure
         }
         refreshCount()
         Task { await flush() }
@@ -1164,6 +1179,7 @@ final class TrainSyncService {
         defer { if generation == self.generation { heldAt = held } }
         // An older build's sessions first: adopted from the demo list, or left out of every binding (quarantined).
         if adoptLegacySessions() { refreshCount() }
+        store.bindLegacyErasures(for: owner())
         if !backoffs.isEmpty { refreshCount() }
         // What the platform said to wait for (a `Retry-After`, a `429`) holds the binding's whole pass, whatever an edit,
         // Retry or a relaunch did since; its timer starts the replay then.
@@ -1207,9 +1223,7 @@ final class TrainSyncService {
             }
             let session: LocalSession?
             do {
-                session = if writesSession || (kind == .delete && op.account == nil) {
-                    try replaySession(id: subject)
-                } else { nil }
+                session = writesSession ? try replaySession(id: subject) : nil
             } catch {
                 retryAfterSessionRead(error, op: op)
                 passedOver.insert(op.seq)
@@ -1392,8 +1406,7 @@ final class TrainSyncService {
 
     /// Refused and not cleared since: an exercise's op by its own attempt, a session's `PUT` and completion by the
     /// session's. A refused `PUT` of a session the platform already has doesn't hold its completion: the platform's copy
-    /// is completed and scored, and a later `PUT` replaces the session whole (ADR 0022 §5). Account DELETEs retry after
-    /// refusals because they still owe the erasure.
+    /// is completed and scored, and a later `PUT` replaces the session whole (ADR 0022 §5).
     private func isRefused(_ op: PendingTrainOp, session: LocalSession?) -> Bool {
         switch op.kind {
         case .exercise?:
@@ -1459,8 +1472,7 @@ final class TrainSyncService {
         if kind == .put || kind == .complete, let s = try replaySession(id: subject) {
             switch kind {
             case .put:
-                s.uploaded = true
-                s.uploadedTo = owner
+                s.confirmPut(to: owner)
             case .complete:
                 s.pendingCompletion = false
             case .delete, .exercise:
@@ -1523,15 +1535,15 @@ final class TrainSyncService {
     }
 
     /// Whether `op` goes through the client whose binding is `owner` (an account's ID, `demoOwner`, nil signed out).
-    /// An op queued before ops had an owner is the signed-in account's: demo's client never sends it. That's the op's
-    /// side only: a `PUT` or completion also needs its session's owner (`queues`), which an older build's session may
-    /// not have.
+    /// Older unbound writes also need their session's owner (`queues`). An unbound erasure waits for an account on record.
     ///
     /// Only an op from before `ownerRequired` may lack its owner (RFT-124, Codex round 6): this build queues none
     /// without one, so an unowned op made since is nobody's, and no binding sends it. Older ones keep the rule above and
     /// the quarantine that comes with it.
     static func belongs(_ op: PendingTrainOp, to owner: String?) -> Bool {
-        guard let account = op.account else { return owner != demoOwner && op.createdAt < ownerRequired }
+        guard let account = op.account else {
+            return !op.isUnboundErasure && owner != demoOwner && op.createdAt < ownerRequired
+        }
         return account == owner
     }
 
@@ -1633,36 +1645,55 @@ final class TrainSyncService {
         }
     }
 
-    /// Codex r1 on #197, finding 1. Save the PUT's binding before sending so a discard can erase a copy whose answer
-    /// hasn't arrived. A refused save leaves the op queued and restores the old target for the next replay.
+    /// Save a possible copy before sending so a discard can erase it while the answer is still owed.
     private func put(_ s: LocalSession, _ generation: Generation, _ remote: TrainDataSource,
                      as owner: String) async throws {
+        let id = s.id
         if s.putTarget != owner {
             let previous = s.putTarget
+            let earlier = s.earlierPutsData
+            if let previous, previous != s.uploadedTo { s.earlierPuts.unresolved.insert(previous) }
             s.putTarget = owner
             guard store.save() else {
                 s.putTarget = previous
+                s.earlierPutsData = earlier
                 throw CancellationError()
             }
+            newPutAttempt = (id, owner, generation, nil)
         }
-        let id = s.id
+        defer {
+            if newPutAttempt?.generation == generation { newPutAttempt = nil }
+        }
         var doc = s.wire
         var conflictID: String?
         for _ in 0..<Self.maxConflictRounds {
-            let result = try await remote.putSession(doc)
+            let result: SessionPutResult
+            do {
+                result = try await remote.putSession(doc)
+            } catch {
+                // A 409 still means the platform has a copy, even if its body couldn't be read.
+                if generation == self.generation, let attempt = newPutAttempt, attempt.generation == generation,
+                   (error as? APIError)?.status != 409, case .refused = Self.disposition(of: .put, error, at: clock.now()) {
+                    if let erasure = attempt.erasure {
+                        store.dequeue(erasure)
+                    } else if let s = try replaySession(id: id), s.putTarget == owner {
+                        s.putTarget = nil
+                        store.save()
+                    }
+                }
+                throw error
+            }
             guard generation == self.generation else { throw CancellationError() }
             // Discarded meanwhile (its ops went with it): nothing to write, and its rows mustn't be read.
             guard let s = try replaySession(id: id) else { return }
             switch result {
             case .saved:
-                s.uploaded = true
-                s.uploadedTo = owner
+                s.confirmPut(to: owner)
                 store.save()
                 return
             case .conflict(let server, let requestID):
                 conflictID = requestID
-                s.uploaded = true
-                s.uploadedTo = owner
+                s.confirmPut(to: owner)
                 let merged = SessionMerge.merge(local: s.wire, server: server, deletedSetIDs: Set(s.deletedSetIDs),
                                                 deletedExerciseIDs: Set(s.deletedExerciseIDs))
                 s.apply(merged, names: store.exercise(id:), in: store.context)
