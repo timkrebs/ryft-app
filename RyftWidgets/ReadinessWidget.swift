@@ -185,9 +185,17 @@ enum Words {
         return [
             v.recoveryFraction.map { String(localized: "Recovery \(percent($0))\u{00A0}percent") } ?? notScored(String(localized: "Recovery")),
             v.sleepFraction.map { String(localized: "Sleep \(percent($0))\u{00A0}percent") } ?? notScored(String(localized: "Sleep")),
-            v.strain.map { String(localized: "Strain \($0.formatted(.number.precision(.fractionLength(1))))\u{00A0}of\u{00A0}21") }
-                ?? notScored(String(localized: "Strain")),
+            v.strain.map(spokenStrain) ?? notScored(String(localized: "Strain")),
         ].joined(separator: ", ")
+    }
+
+    private static func spokenStrain(_ strain: Double) -> String {
+        let value = strain.formatted(.number.precision(.fractionLength(1)))
+        if strain >= OrbitGaugeValues.strainAllOutFrom {
+            return String(localized: "Strain \(value)\u{00A0}of\u{00A0}21, all out",
+                          comment: "Widget VoiceOver: strain at or above 18 on the 0 to 21 scale.")
+        }
+        return String(localized: "Strain \(value)\u{00A0}of\u{00A0}21")
     }
 
     /// "Bed by 22:41".
@@ -205,8 +213,11 @@ enum Words {
         case .openApp: spoken = status(nil)
         case .score(let readiness, let values):
             spoken = WidgetSpeech.sentences([readiness.map { String(localized: "Readiness \($0), \(band($0))") }, values.map(scores)])
-        case .night(_, let previous):
-            spoken = WidgetSpeech.sentences([status(s), previous.map { String(localized: "Last readiness \($0).") }])
+        case .night(_, let previous, let values):
+            // The previous day's ring is drawn dimmed: its scores as the score case reads them ("…, Strain 21.0 of 21,
+            // all out").
+            spoken = WidgetSpeech.sentences([status(s), previous.map { String(localized: "Last readiness \($0).") },
+                                             values.map(scores)])
         case .baselines:
             spoken = status(s)
         }

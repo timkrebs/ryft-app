@@ -499,6 +499,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
     var napMin: Int?
     /// The night's quality score, 0–100 (`DayDetail.sleep.quality`).
     var sleepQuality: Int?
+    /// `sleep_estimated`: the night had only time in bed, so its minutes, performance and quality are estimates and it is
+    /// no input to Recovery or Readiness. Sent only when true; absent is a measured night (or none).
+    var sleepEstimated: Bool = false
     /// Bedtime / wake regularity over 7 nights, 0–100.
     var sleepConsistency: Int?
     var hrvMs: Double?
@@ -605,7 +608,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         case day, readiness, state, recovery, strain, steps, activeKcal, strengthMin, volumeKg, sleepPerformance, sleepNeedMin,
              sleepActualMin, sleepDebtMin, hrvMs, rhr, respRate, spo2, hrvBaselineMs, rhrBaseline,
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
-             sleepNeedNapMin, napMin, sleepQuality, sleepConsistency, modelVersion, scoringState,
+             sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin
     }
 
@@ -644,6 +647,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
         sleepNeedNapMin = try c.decodeLenientInt(.sleepNeedNapMin)
         napMin = try c.decodeLenientInt(.napMin)
         sleepQuality = try c.decodeLenientInt(.sleepQuality)
+        // Only present when true: absent (or anything unreadable) is a measured night, never the day lost.
+        sleepEstimated = (try? c.decodeIfPresent(Bool.self, forKey: .sleepEstimated)) ?? false
         sleepConsistency = try c.decodeLenientInt(.sleepConsistency)
         modelVersion = try c.decodeIfPresent(String.self, forKey: .modelVersion)
         scoringState = try? c.decodeIfPresent(ScoringState.self, forKey: .scoringState)

@@ -14,8 +14,10 @@ Store "What's New".
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
+- A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
@@ -98,6 +100,7 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
+- TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.
 - Profile groups body settings, app preferences, data, resources and legal links. Account and Privacy and data both offer
   account deletion. Nutrition settings groups targets, scoring and data.
 - Agree and continue moves on as soon as RYFT has your consent. Your data starts syncing once this iPhone hears back
@@ -197,6 +200,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Opening Sync details from Profile no longer keeps redrawing the page, which could freeze the app and drain the battery.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
 - A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.

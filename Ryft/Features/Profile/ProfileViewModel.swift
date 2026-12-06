@@ -177,6 +177,19 @@ final class ProfileViewModel {
     /// a consent withdrawal can't start, because the sign-out would end it unsent (security review round 3, C).
     private(set) var loggingOut = false
 
+    // MARK: a sign-in method before log out (RFT-195)
+
+    /// Whether Log out has to ask about the account's sign-in methods first: only a build that offers Apple and Google and
+    /// no email sign-in (`AuthEntry.social`). Every other build logs out as it always did.
+    var logOutMayNeedSignInMethod: Bool { isSignedIn && auth.authEntry == .social }
+
+    /// This build can't sign the account in again (`AuthService.signInMethodMissing`). Sign-in methods shows "before you
+    /// log out" while this holds.
+    var signInMethodMissing: Bool { auth.signInMethodMissing }
+
+    /// Log out's decision: Sign-in methods first (true) or the usual confirmation (`AuthService.signOutNeedsSignInMethod`).
+    func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod() }
+
     /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: what logging out
     /// would delete. Above 0, the confirmation lists them and offers "Send first" (design.md §8.4).
     var unconfirmedActivities: Int { env.activities.unconfirmedCount(ofAccount: auth.accountID) }
@@ -731,6 +744,13 @@ final class SyncDetailsModel {
     private(set) var isRunning = false
     private(set) var hasQueuedRun = false
     private(set) var copied = false
+
+    #if DEBUG
+    /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
+    /// store). Not observed, so counting doesn't render.
+    @ObservationIgnored private(set) var bodyPasses = 0
+    func countBodyPass() { bodyPasses += 1 }
+    #endif
 
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, apiStatus: APIStatus? = nil,
          onboarding: OnboardingCoordinator? = nil) {

@@ -10,8 +10,6 @@ struct ProfileView: View {
     @State private var prompts = ProfilePrompts()
     @State private var legal: LegalPage?
     @State private var path: NavigationPath
-    /// The identity row's tap: Sync details, pushed.
-    @State private var showsSyncDetails = false
 
     private var model: ProfileViewModel { screens.profile }
     private let onDone: (() -> Void)?
@@ -44,8 +42,15 @@ struct ProfileView: View {
             ScreenScaffold(showsHeader: false) {
                 page
             }
+            // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound
+            // stack re-rendered the pushed page on every frame (thousands of body passes after one tap, 2026-12-04).
             .navigationDestination(for: ProfileRoute.self) { destination($0) }
-            .navigationDestination(isPresented: $showsSyncDetails) { SyncDetailsView(model: model.syncDetails) }
+        }
+        // Log out's Sign-in methods, from the pill or from the Account page's row: on top of whatever is shown.
+        .onChange(of: prompts.pushedRoute) { _, route in
+            guard let route else { return }
+            path.append(route)
+            prompts.pushedRoute = nil
         }
         .environment(prompts)
         .safariSheet($legal)
@@ -91,7 +96,7 @@ struct ProfileView: View {
                 Button(role: .destructive) {
                     Task { await model.logOut() }
                 } label: {
-                    Text("Log out anyway", comment: "Log out: delete the activities and nights not at RYFT yet.")
+                    Text("Log out anyway", comment: "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).")
                 }
                 .accessibilityIdentifier(ProfileRows.logOutAnyway)
             } else {
@@ -195,7 +200,7 @@ struct ProfileView: View {
             } else {
                 ScreenHeader(title: Text("Profile"))
             }
-            ProfileIdentitySection(showsSyncDetails: $showsSyncDetails)
+            ProfileIdentitySection(openSyncDetails: openSyncDetails)
                 .padding(.top, L.headerToIdentity)
             // The RYFT Plus slot (ui-spec B1): it takes the identity row's 24, and "You" follows a group's 18 below it. It
             // comes and goes with the flag or the state without animation (a settings row, not a moment).
@@ -231,8 +236,9 @@ struct ProfileView: View {
     private var logOutButton: some View {
         let held = model.withdrawingConsent
         return VStack(alignment: .leading, spacing: L.buttonsToMessage) {
-            PillButton(Text("Log out"), style: .secondary, busy: prompts.sendsFirst || model.loggingOut) {
-                prompts.confirmLogOut(model)
+            PillButton(Text("Log out"), style: .secondary,
+                       busy: prompts.sendsFirst || model.loggingOut || prompts.checkingSignInMethods) {
+                prompts.requestLogOut(model)
             }
             .disabled(held)
             .accessibilityHint(prompts.logOutHint(model))
@@ -252,6 +258,9 @@ struct ProfileView: View {
 
     // MARK: - subpages
 
+    /// The identity row's and Devices & sync's status line's tap.
+    private func openSyncDetails() { path.append(ProfileRoute.syncDetails) }
+
     @ViewBuilder private func destination(_ route: ProfileRoute) -> some View {
         switch route {
         case .body: ProfilePageView(page: .body)
@@ -261,12 +270,13 @@ struct ProfileView: View {
         case .training: ProfilePageView(page: .training)
         case .privacyAndData: ProfilePageView(page: .privacyAndData)
         case .whatsNew: ProfilePageView(page: .whatsNew)
-        case .devices: ProfileDevicesAndSyncPage()
+        case .devices: ProfileDevicesAndSyncPage(openSyncDetails: openSyncDetails)
         case .syncDetails: SyncDetailsView(model: model.syncDetails)
         case .notifications: NotificationSettingsView()
         case .journal: JournalSettingsView(store: screens.journal)
         case .bedtime: SleepScheduleView(planner: screens.bedtime)
         case .signInMethods: SignInMethodsView()
+        case .signInMethodsBeforeLogOut: SignInMethodsView(beforeLogOut: true)
         case .reportProblem: ReportProblemView(model: model.report)
         case .licences: LicensesView()
         case .nutritionPrivacy: NutritionPrivacyEntryView()
@@ -325,14 +335,15 @@ extension ProfileRowFacts {
 /// The identity row, reading the sync's line in its own body: the line changes with every sync step, and only this row
 /// shows it, so the page's groups don't re-render for it.
 private struct ProfileIdentitySection: View {
-    @Binding var showsSyncDetails: Bool
+    /// Pushes `ProfileRoute.syncDetails`.
+    let openSyncDetails: () -> Void
     @Environment(ScreenModels.self) private var screens
 
     var body: some View {
         let model = screens.profile
         let status = model.status(line: screens.today.syncLine)
         ProfileIdentityRow(identity: model.identity, status: status) {
-            if model.tapStatus(status.tap) { showsSyncDetails = true }
+            if model.tapStatus(status.tap) { openSyncDetails() }
         }
     }
 }
@@ -357,6 +368,9 @@ enum ProfilePreview {
         case consentChecking
         /// The same, Check with RYFT answered `503`: RYFT's own words under Privacy, with Details.
         case consentCheckFailed
+        /// An email-only session in a build that signs in only with Apple or Google (`AuthEntry.social`): Log out asks for
+        /// a sign-in method first (RFT-195).
+        case emailOnlySocial
     }
 
     /// RYFT Plus on Profile (ui-spec B): `plus.enabled` on and the account's cached Plus (nil: a free user), with the
@@ -388,7 +402,8 @@ enum ProfilePreview {
         }
         // Demo data on over a signed-in Apple account: the account's rows are the session's, never the demo's person.
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: api,
-                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email"),
+                                 auth: .preview(signedIn: kind != .signedOutDemo, provider: kind == .signedInDemo ? "apple" : "email",
+                                                authEntry: kind == .emailOnlySocial ? .social : SupabaseConfig.entry),
                                  persistence: TrainStore(inMemory: true),
                                  clock: withdrawing || checking ? TestClock(now: .now) : SystemClock(), notifier: MockNotifier(),
                                  flags: StaticFlags([.devicesSetup: devicesEnabled, .plusEnabled: plus?.flagOn ?? false]),

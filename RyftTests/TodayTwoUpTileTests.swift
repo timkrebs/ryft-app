@@ -258,7 +258,9 @@ enum TwoUpHost {
                 under.append(series.minY >= title.maxY - 0.5)
             }
             #expect(Set(under).count == 1, "\(c): the series beside or under the label in both tiles: \(under)")
-            if c.width == 390, c.typeSize == .large { #expect(under == [false, false], "beside at the default size") }
+            // RFT-194: the guide's ⓘ after the title takes the room the series had beside it, so from the default size
+            // the series sits under the label in both tiles (the arrangement larger text already had).
+            if c.width == 390, c.typeSize == .large { #expect(under == [true, true], "under the label and its ⓘ at the default size") }
             if c.width == 390, c.typeSize == .xxxLarge { #expect(under == [true, true], "Recovery needs the room at xxxLarge") }
         }
     }
@@ -383,7 +385,7 @@ enum TwoUpHost {
         }
         // The real tiles (one element each) are as tall as their content asks.
         try await HostedWindow.run(width: 390, height: 800, typeSize: .xxxLarge, category: .extraExtraExtraLarge,
-                                   TodayTiles(content: content) { _ in }
+                                   TodayTiles(content: content, open: { _ in }, explain: { _ in })
                                        .padding(.horizontal, Theme.Metrics.screenPadding)
                                        .frame(maxHeight: .infinity, alignment: .top)) { w in
             try await w.settle()

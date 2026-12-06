@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-ci-warnings strings style format archive trackers release focused-shots shard-weights
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -75,7 +75,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-entitlements check-mark-svg check-ci-warnings
+lint: check-entitlements check-auth-entry check-mark-svg check-ci-warnings
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
@@ -155,6 +155,11 @@ check-ci-warnings:
 check-entitlements:
 	python3 scripts/check-entitlements.py
 
+# Release resolves to RYFT_AUTH_ENTRY = social even with a stale local Config/Release.xcconfig, and the compile guard
+# fails any other Release build (RFT-195, docs/AUTH_ROLLOUT.md).
+check-auth-entry: config
+	sh scripts/check-release-auth-entry.sh
+
 # SwiftFormat (check only) and SwiftLint (fails on errors), the pinned versions CI uses.
 style:
 	sh scripts/install-tools.sh
@@ -178,6 +183,7 @@ archive: config lint
 	xcodebuild -scheme Ryft -configuration Release -destination 'generic/platform=iOS' \
 		-archivePath $(ARCHIVE) CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) MARKETING_VERSION=$(VERSION) \
 		-allowProvisioningUpdates archive
+	sh scripts/check-release-auth-entry.sh --archive $(ARCHIVE)
 	xcodebuild -exportArchive -archivePath $(ARCHIVE) -exportPath build/export \
 		-exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates
 	@echo "Upload build/export/Ryft.ipa with Xcode Organizer or: xcrun altool --upload-app -f build/export/Ryft.ipa -t ios"
@@ -208,3 +214,15 @@ focused-shots: config
 	mkdir -p $(FOCUSED_SHOTS)
 	TEST_RUNNER_FOCUSED_SHOTS_DIR=$(FOCUSED_SHOTS) xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,$(FOCUSED_DESTINATION)' \
 		-derivedDataPath $(DERIVED) -parallel-testing-enabled NO -only-testing:RyftTests/FocusedSessionShotsTests test
+
+# "What shapes your scores?" and its entries on Today (RFT-194) from the preview mocks, dark, default and AX3, as PNGs in
+# GUIDE_SHOTS/<lang>/<screen>-<default|ax3>.png. GUIDE_LANG=de for German. Another device: GUIDE_DESTINATION='id=<udid>'
+GUIDE_DESTINATION ?= name=iPhone 18 Pro
+GUIDE_LANG ?= en
+GUIDE_SHOTS ?= $(abspath build/guide-shots)
+.PHONY: test-guide-shots
+test-guide-shots: config
+	mkdir -p $(GUIDE_SHOTS)/$(GUIDE_LANG)
+	TEST_RUNNER_SCORE_GUIDE_SHOTS_DIR=$(GUIDE_SHOTS)/$(GUIDE_LANG) xcodebuild -scheme Ryft -testPlan Unit \
+		-destination 'platform=iOS Simulator,$(GUIDE_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
+		-testLanguage $(GUIDE_LANG) -only-testing:RyftTests/ScoreGuideShotsTests test
