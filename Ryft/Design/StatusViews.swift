@@ -1006,6 +1006,7 @@ struct TrackerSetupCard: View {
     var later: (() -> Void)?
     /// Just my iPhone: "Add a tracker".
     var addTracker: (() -> Void)?
+    var checkSync: (() -> Void)?
 
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -1037,7 +1038,18 @@ struct TrackerSetupCard: View {
                 }
                 if isOpen {
                     Self.hairline
-                    content
+                    if let checkSync {
+                        VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
+                            VStack(alignment: .leading, spacing: 18) { content }
+                            Button(action: checkSync) {
+                                Text("Check sync").fixedSize(horizontal: false, vertical: true)
+                            }
+                            .ryftLink()
+                            .accessibilityIdentifier("trackerSetup.checkSync")
+                        }
+                    } else {
+                        content
+                    }
                 }
             }
         }

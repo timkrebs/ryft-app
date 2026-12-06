@@ -247,6 +247,7 @@ final class ProfileViewModel {
         let deleted = await auth.deleteAccount()
         // Deleted: this phone forgets the account's tracker steps too (what it wore went with the store).
         if let account, auth.accountID != account { onboarding?.forgetTrackerSteps(of: account) }
+        if deleted, let account { PushRegistrar.forgetAnswers(for: account, in: env.defaults) }
         // Not deleted, and still that account: what the deletion held goes up again (the queue stopped for it).
         if !deleted, account != nil, auth.accountID == account, auth.accountChanges == changes {
             await env.uploader.flush()

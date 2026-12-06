@@ -22,6 +22,7 @@ struct AnalyticsPolicyGateTests {
         .quickLogAction(.logMeal),
         .recoveryCheckin(.opened),
         .plus(.offerViewed),
+        .onboardingStepResult(.notifications, .allowed),
     ]
 
     /// An event every version in force names.
@@ -41,6 +42,7 @@ struct AnalyticsPolicyGateTests {
             "quick_log_action": [Self.named, Self.current],
             "recovery_checkin": [],
             "plus": [],
+            "onboarding_step_result": [],
         ])
     }
 
@@ -50,9 +52,10 @@ struct AnalyticsPolicyGateTests {
 
     /// Every version there is or was, a later one, and odd values: the check-in goes under none of them.
     @Test(arguments: [nil, "2026-11-20", "2026-11-26", named, current, "2026-12-15", "2027-01-01", "", " 2026-11-28"])
-    func theCheckinIsDroppedUnderEveryVersion(version: String?) {
+    func checkinAndStepResultsAreDroppedUnderEveryVersion(version: String?) {
         for inForce in [nil, "2026-11-26", Self.named, Self.current, version] {
             #expect(!Analytics.policyCovers("recovery_checkin", .init(consented: version, inForce: inForce)))
+            #expect(!Analytics.policyCovers("onboarding_step_result", .init(consented: version, inForce: inForce)))
         }
         let rig = AnalyticsRig()
         rig.policy.standing = .init(consented: version, inForce: version)
@@ -60,6 +63,8 @@ struct AnalyticsPolicyGateTests {
         rig.analytics.track(.recoveryCheckin(.opened))
         rig.analytics.track(.recoveryCheckin(.saved))
         rig.analytics.track(.recoveryCheckin(.skipped))
+        rig.analytics.track(.onboardingStepResult(.health, .skipped))
+        rig.analytics.track(.onboardingStepResult(.notifications, .notAllowed))
         rig.analytics.track(ungated)
         #expect(rig.sink.captures.map(\.name) == [ungated.name])
         #expect(rig.refusals.isEmpty)
@@ -70,7 +75,7 @@ struct AnalyticsPolicyGateTests {
         Analytics.PolicyStanding(consented: named, inForce: current),   // consented to 2026-11-28, 2026-12-01 in force
         Analytics.PolicyStanding(consented: current, inForce: named),
     ])
-    func underEitherVersionTheSyncAndQuickLogGoButNotTheCheckin(standing: Analytics.PolicyStanding) {
+    func underEitherVersionOnlySyncAndQuickLogGo(standing: Analytics.PolicyStanding) {
         let rig = AnalyticsRig()
         rig.policy.standing = standing
         rig.optIn()

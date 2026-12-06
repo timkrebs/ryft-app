@@ -181,16 +181,20 @@ final class OnboardingCoordinator {
     /// The first run's screens shown or answered so far, in that order: their slots in the count (`firstRunPlan`). In
     /// memory: a relaunch counts again from what is still due.
     private(set) var firstRunShown: [FirstRunStep] = []
+    private let push: PushRegistrar?
+    /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
+    @ObservationIgnored private var pushStatusRead = false
     private var bodyDetailsPromptDone = false
     private var showsBodyDetailsNotice = false
     @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
     var isPresentingBodyDetails = false
 
-    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil,
+    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil, push: PushRegistrar? = nil,
          startSync: @escaping @MainActor () async -> Void) {
         self.state = state
         self.apiStatus = apiStatus
         self.startSync = startSync
+        self.push = push
         bodySettings = BodySettingsEditor(state: state)
         self.devices = devices ?? TrackerSelectionStore(env: state.env)
         bodySettings.offerBodyDetailsConsent = { [weak self] in self?.show(.consent) }
@@ -380,8 +384,8 @@ final class OnboardingCoordinator {
         case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
         case .analytics: return env.analytics.showsPrompt
         case .health: return HealthBootstrap.needsIntro(in: env)
-        // The notification step (stacked PR) answers here with its own predicate.
-        case .notifications: return false
+        // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
+        case .notifications: return push?.showsPrimer == true
         case .trackerSetup: return trackerSetupDue
         }
     }
@@ -392,6 +396,7 @@ final class OnboardingCoordinator {
         if let flowStep { return FirstRunStep(flowStep) }
         if showsAnalyticsStep { return .analytics }
         if isDue(.health) { return .health }
+        if showsNotificationsStep { return .notifications }
         if showsTrackerSetup { return .trackerSetup }
         return nil
     }
@@ -413,6 +418,11 @@ final class OnboardingCoordinator {
     var showsAnalyticsStep: Bool {
         phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
             && mayRoute(.analytics)
+    }
+
+    var showsNotificationsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep
+            && !isDue(.health) && isDue(.notifications) && mayRoute(.notifications)
     }
 
     /// Over the tabs: a gate that appeared after the first run.
@@ -491,21 +501,41 @@ final class OnboardingCoordinator {
         clearError()
         firstRunScreenShown(FirstRunStep(step))
         switch step {
-        case .aboutYou: finishAboutYou()
+        case .aboutYou:
+            finishAboutYou(result: .skipped)
+            return
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
         case .wear: finishWear()
         case .invite, .consent: deferred.insert(step)
         }
+        trackFirstRunResult(OnboardingStepName(step), .skipped)
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
-    func finishAboutYou() {
+    func finishAboutYou(result: OnboardingStepResult = .continued) {
+        let answersNow = !aboutYouDone
         firstRunScreenShown(.aboutYou)
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
         aboutYouDone = true
         defaults.set(true, forKey: key("aboutYouDone"))
+        if answersNow { trackFirstRunResult(.aboutYou, result) }
+    }
+
+    /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
+    /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
+    /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
+    func healthIntroAnswered(_ result: OnboardingStepResult) {
+        firstRunScreenShown(.health)
+        trackFirstRunResult(.health, result)
+    }
+
+    /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
+    /// invite) isn't part of the new-account funnel (review round 1).
+    private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
+        guard isFirstRun, !env.isDemo else { return }
+        env.analytics.track(.onboardingStepResult(step, result))
     }
 
     /// Shows a gate again that was put off ("Action needed" on Today, Profile → Privacy).
@@ -602,6 +632,14 @@ final class OnboardingCoordinator {
             if access == .asked, !env.settings.healthIntroDeclined {
                 env.settings.healthIntroDone = true
             }
+        }
+        // iOS's notification status, once per account's first run and before the run is ready: the notification step's
+        // `isDue` needs it, the count with it. Not on every check (`firstRunPlan` is computed now, so "no plan yet" would
+        // read again whenever /me isn't known).
+        if isFirstRun, !pushStatusRead, let push {
+            await push.readAuthorizationStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            pushStatusRead = true
         }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
@@ -755,6 +793,7 @@ final class OnboardingCoordinator {
         }
         self.account = account
         firstRunShown = []
+        pushStatusRead = false
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil
@@ -788,6 +827,7 @@ final class OnboardingCoordinator {
             try self.answered(sent)
             self.apiStatus.resolved(.inviteRequired)
             self.inviteCode = ""
+            self.trackFirstRunResult(.invite, .continued)
             await self.check(force: true)
         } message: { error in
             switch (error as? APIError)?.status {
@@ -886,6 +926,7 @@ final class OnboardingCoordinator {
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
             timer?.stepRecorded()
+            self.trackFirstRunResult(.consent, .continued)
             agreedAt = at
         } message: { error in
             if error is Unanswered { return Self.consentUnansweredMessage }
@@ -1344,6 +1385,7 @@ extension OnboardingCoordinator {
     func answerWear(_ ids: [String]) {
         devices.set(ids)
         finishWear()
+        trackFirstRunResult(.wear, .continued)
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
@@ -1366,6 +1408,11 @@ extension OnboardingCoordinator {
 
     private var trackerSetupDue: Bool {
         env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
+    }
+
+    var canStartFirstSync: Bool {
+        isFirstRun && env.auth.isSignedIn && env.connectivity.isOnline && HealthBootstrap.isEligible(in: env)
+            && uploadGate(for: .healthKit) == nil
     }
 
     /// The setup screen's Check sync, on the chosen trackers: made once, on its tap. After "Not now" on Apple Health it
@@ -1392,6 +1439,7 @@ extension OnboardingCoordinator {
                 devices.markSetUp(tracker.id)
             }
         }
+        if !trackerSetupDone { trackFirstRunResult(.trackerSetup, later ? .skipped : .continued) }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))
     }

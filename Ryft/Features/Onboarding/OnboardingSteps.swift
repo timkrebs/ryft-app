@@ -76,17 +76,20 @@ struct FirstRunHeader: View {
 /// `.pinnedBar { … }` on this view.
 struct OnboardingScreen<Content: View>: View {
     private let title: Text
-    private let lead: Text
+    private let lead: Text?
+    private let leadIdentifier: String?
     private let showsLockup: Bool
     private let dismissible: Bool
     private let progress: FirstRunProgress?
     private let content: Content
 
     /// `dismissible`: the step can wait (`OnboardingCoordinator.canDefer`); as a sheet only then does it show the grabber.
-    init(title: Text, lead: Text, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+    init(title: Text, lead: Text?, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+         leadIdentifier: String? = nil,
          @ViewBuilder content: () -> Content) {
         self.title = title
         self.lead = lead
+        self.leadIdentifier = leadIdentifier
         self.showsLockup = showsLockup
         self.dismissible = dismissible
         self.progress = progress
@@ -102,11 +105,16 @@ struct OnboardingScreen<Content: View>: View {
                         .accessibilitySortPriority(2)
                 }
                 .accessibilityElement(children: .contain)
-                lead
+                if let lead {
+                    Group {
+                        if let leadIdentifier { lead.accessibilityIdentifier(leadIdentifier) }
+                        else { lead }
+                    }
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, OnboardingSpec.leadGap)
+                }
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.top, OnboardingSpec.contentGap)
             }
@@ -630,7 +638,7 @@ struct AboutYouView: View {
                 }
                 .disabled(!canContinue)
                 .accessibilityIdentifier("aboutYou.save")
-                LaterButton(title: "Skip") { model.finishAboutYou() }
+                LaterButton(title: "Skip") { model.later(.aboutYou) }
                     .disabled(model.isWorking)
                     .accessibilityIdentifier("aboutYou.skip")
             }

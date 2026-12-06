@@ -77,7 +77,9 @@ final class ScreenModels {
             _ = devices.selection?.trackers
         }, changed: { [repository = state.repository] in repository.publishWidget() })
         let apiStatus = apiStatus ?? .shared
-        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices) {
+        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
+        self.push = push
+        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices, push: push) {
             await coordinator.run(.userInitiated)
         }
         // Every upload waits for the same rule, per path and kind of write (ADR 0008): consent to the policy in force,
@@ -104,8 +106,6 @@ final class ScreenModels {
         // A step's failure, its sentence and request ID (Profile → Privacy shows them), is the side's: it goes with the
         // account-state forgetters, so the Demo data switch takes it both ways (an account change's `switchAccount` does too).
         state.forgetsAccountState { [weak onboarding] in onboarding?.clearError() }
-        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
-        self.push = push
         // `refresh` holds the registration while the invite gate is closed; an account that redeems its code has none
         // until the next app active otherwise (review code should-fix, round 3).
         inviteGateWatch = ObservationWatch(read: { _ = apiStatus.inviteBlocked }, changed: { [weak push] in

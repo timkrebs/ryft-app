@@ -307,12 +307,8 @@ struct TodayView: View {
         Group {
             switch day.hero {
             case .importing(let progress):
-                ImportCard(progress: progress, asksForPush: model.showsImportPushPrompt) {
-                    Task { await model.enablePush() }
-                } dismissPush: {
-                    model.dismissPushPrompt()
-                }
-                .accessibilityIdentifier("today.importCard")
+                ImportCard(progress: progress)
+                    .accessibilityIdentifier("today.importCard")
             case .pending:
                 // While scoring, asked again every 15 s, like the line: slow scoring stops the breathing.
                 let ticking = day.facts.scoringSince != nil
@@ -516,14 +512,8 @@ struct TodayView: View {
         VStack(spacing: TodayLayout.cardGap) {
             if model.showsHealthHint { HealthAccessHint(offersConnection: true) }
             if model.showsPushPrompt {
-                PushPrePromptCard {
-                    Task { await model.enablePush() }
-                } dismiss: {
-                    withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) {
-                        model.dismissPushPrompt()
-                    }
-                }
-                .transition(.opacity)
+                NotificationPrimer(style: .card, push: screens.push)
+                    .transition(.opacity)
             }
             if screens.onboarding.showsBodyDetailsPrompt {
                 BodyDetailsPromptCard {
@@ -822,10 +812,6 @@ private struct CalibrationLinkSheet: View {
 /// real counts and days of the window (no percent it can't back).
 struct ImportCard: View {
     let progress: ImportProgress
-    var asksForPush = false
-    var enablePush: () -> Void = {}
-    var dismissPush: () -> Void = {}
-
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
@@ -857,17 +843,6 @@ struct ImportCard: View {
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                if asksForPush {
-                    Divider().overlay(Theme.separator)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Tell me when my first scores are ready", systemImage: "bell.badge")
-                            .font(.ryft(.callout))
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        PushAskButtons(identifier: "today.importCard.push", enable: enablePush, dismiss: dismissPush)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
             }
         }
     }
@@ -1296,8 +1271,7 @@ private struct TodayHandOffPreview: View {
 #Preview("Import, raw night, hint", traits: .sizeThatFitsLayout) {
     DarkPreview {
         VStack(spacing: 16) {
-            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))),
-                       asksForPush: true)
+            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             ImportRow(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             RawNightCard(night: RawNight(asleepMin: 437, bedtime: .now.addingTimeInterval(-8 * 3_600),
                                          wake: .now.addingTimeInterval(-40 * 60), source: "Garmin Connect"))
