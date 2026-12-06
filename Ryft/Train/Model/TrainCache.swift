@@ -74,8 +74,13 @@ final class PendingTrainOp {
     var bodyweightKg: Double?
     var createdAt: Date
     /// Whose op it is: the account's ID, or `TrainSyncService.demoOwner` for demo data. It goes only through that
-    /// binding's client (ADR 0008). Nil for ops queued before this build: the signed-in account's.
+    /// binding's client (ADR 0008). Older builds could leave it nil.
     var account: String?
+    /// A wipe could not identify the account that queued this erasure. Older stores open with nil.
+    var legacyErasureUnresolved: Bool?
+    /// Codex r2 on #197, finding 1. Current writes record the target before sending. Nil marks a legacy write that
+    /// could already have reached its account without leaving that record.
+    var tracksPutTarget: Bool?
     /// `UploadAttempt`: the platform refused an `exercise` op, which has no session to hold it. The op stays, passed
     /// over, until Retry on a session that uses the exercise, or the exercise is created again. Added in O2: optional,
     /// so the store migrates lightweight (`TrainOutboxSchemaUpgradeTests`).
@@ -92,6 +97,14 @@ final class PendingTrainOp {
 
     /// Nil for a kind a later build queued (ADR 0022 §8): kept and passed over, never read as another kind.
     var kind: Kind? { Kind(rawValue: kindRaw) }
+
+    var writesSession: Bool { kind == .put || kind == .complete }
+
+    /// Keep a legacy `DELETE` even when its account is still unknown.
+    var isAccountErasure: Bool { kind == .delete && account != TrainSyncService.demoOwner }
+
+    var isUnboundErasure: Bool { kind == .delete && account == nil }
+    var canBindErasure: Bool { isUnboundErasure && legacyErasureUnresolved != true }
 
     var lastAttempt: UploadAttempt? {
         get { WireCoding.decode(UploadAttempt.self, lastAttemptData) }

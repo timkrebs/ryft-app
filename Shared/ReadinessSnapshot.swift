@@ -127,8 +127,9 @@ struct ReadinessSnapshot: Codable, Equatable {
         case openApp
         /// Today's readiness and, when known, the orbit's scores.
         case score(readiness: Int?, values: OrbitGaugeValues?)
-        /// A night pending or awaited, with the latest readiness.
-        case night(Kind, previous: Int?)
+        /// A night pending or awaited, with the latest readiness and, when the orbit draws that day dimmed, its scores
+        /// (`OrbitGaugeMode.pending(previous:)`), so VoiceOver reads what is drawn (an all-out Strain too).
+        case night(Kind, previous: Int?, values: OrbitGaugeValues? = nil)
         /// The baselines counting.
         case baselines(nights: Int, required: Int)
     }
@@ -138,7 +139,7 @@ struct ReadinessSnapshot: Codable, Equatable {
         guard let s else { return .openApp }
         switch s.kind {
         case .score: return .score(readiness: s.readiness, values: s.gauge?.scoredValues)
-        case .pending, .waitingForSleep: return .night(s.kind, previous: s.previousReadiness)
+        case .pending, .waitingForSleep: return .night(s.kind, previous: s.previousReadiness, values: s.gauge?.drawnValues)
         case .calibrating: return .baselines(nights: s.baselineNights ?? 0, required: baselineNightsRequired)
         }
     }
