@@ -77,6 +77,7 @@ struct BriefCard<Note: View>: View {
                 if let onStatus {
                     BriefRule().padding(.top, Self.blockGap)
                     BriefStatusControl(content.status, action: onStatus)
+                        .accessibilityIdentifier("coach.status")
                 }
             }
         }

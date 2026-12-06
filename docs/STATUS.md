@@ -8,6 +8,45 @@
   `CoachBriefDecodingTests`. The brief is read on Today behind `today.recommendation` (below); `GET
   /v1/coach/decisions` is not read yet. Requests CB1–CB6: `docs/API_REQUESTS.md` -> Coach brief.
   Run `make check-swift` in `../plattform` to compare the mirror.
+- Also mirrored (older changelog entries, both 2026-11-30; platform PRs #281 and #287): **the status switch (D332)**.
+  `GET`/`PUT`/`DELETE /v1/me/status` (`PlatformAPI.status()`, `putStatus(_:)`, `deleteStatus()`), `StatusState`,
+  `StatusPeriod`, `StatusPut`, `AthleteStatus` (open) and `StatusInput` (closed) in `Networking/Models+Status.swift`;
+  `DailyScore.athleteStatus`/`sleepRegularity`/`socialJetlagMin` and `TrendSeries.statusPeriods` (optional, tolerant);
+  `GET`/`DELETE /v1/me/status` are open behind the invite gate. Fixtures `status-state.json`, `status-put.json`
+  (verbatim), `StatusDecodingTests`, `APIClientStatusSwitchTests`. **Not mirrored yet:** `DailyScore.strain_target`
+  (`StrainTarget`, `FormState`): the coach brief carries the range the app shows. The status is health data:
+  `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
+  (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
+
+## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
+
+Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
+
+**Done (PR `feat/coach-status`, stacked on #184)**
+- `AthleteStatusStore` (memory only, same gate as the brief) and the status sheet from the card's control: five
+  choices, "until I change it" or a last day; a status `403 consent_required` moves no app-wide gate and shows an inline
+  line (no privacy version names the status yet); a `404` hides the control. After a write the brief reads again
+  (paused), Today revalidates and cached trends count as stale.
+- Insights: status days are marked (dotted spans, a labelled bracket, a legend) and left out of Avg, Min, Max, the
+  usual range and "vs 7 d"; served values verbatim when no status day is in the window.
+- The data export adds the periods from `GET /v1/me/status`.
+- A stale brief's Fuel delta line is dated. German stance words: „Leichter“ (ease), „Regenerieren“ (recover).
+- PR #194 review fixes bind status writes to the sheet's account and confirm uncertain writes with a fresh read.
+  Saving refreshes the brief for the account day. Historical pauses show their date, and the card uses today's
+  confirmed status when it is known. The sheet uses the account calendar for the Last day chip and waits for a successful
+  status read before Save. Retry and reconnect preserve the draft.
+
+**Verified:** simulator only (iPhone 18 Pro). Unit and UI tests one class at a time; review shots in
+`docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-a/` (local, not committed), dark, default and AX3, EN and DE.
+Not compared with the canvas (owner).
+
+The PR #194 review fixes passed on the iOS 27.2 simulator (iPhone 18 Pro, one worker): the status store, brief model,
+brief presentation and Nocturne foundation suites, 151 tests, plus `make lint`. The updated previews are not captured yet.
+
+**Open**
+- Removing past status periods (a Profile → Data "Status history" row with `DELETE /v1/me/status`) before any privacy
+  version names the status (review A5).
+- CB10 (which versions name the status), CB11 (`Trend` averages without status days) in `docs/API_REQUESTS.md`.
 
 ## 2026-12-03 · Coach A4 steps 1–2: the brief's components and the brief card on Today (RFT-171)
 

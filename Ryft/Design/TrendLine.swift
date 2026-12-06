@@ -28,6 +28,11 @@ struct TrendLine: View {
     private let isPending: Bool
     private let accessibilityLabel: Text
     private let spokenLatest: Text?
+    private let statusMask: [Bool]
+    private let statusSpans: [StatusSpanMark]
+
+    /// A segment touching a status day: the line's width, dotted (design-spec §4.2).
+    nonisolated static let statusDash: [CGFloat] = [0.1, 3]
 
     /// - Parameters:
     ///   - values: one per day, oldest first; `nil` is a day without a value (the line breaks there).
@@ -37,8 +42,12 @@ struct TrendLine: View {
     ///   - isPending: loading with nothing cached: the flat line, whatever `values` holds.
     ///   - accessibilityLabel: "Readiness over 30 days".
     ///   - spokenLatest: the last value as VoiceOver reads it ("78"), for the sentence's end when there is no band.
+    ///   - statusMask: one flag per value, a day the user marked with a status: a segment touching one is dotted, a lone
+    ///     point on one is a ring (design-spec §4.2). `[]` marks nothing.
+    ///   - statusSpans: the spans an 8 pt strip under the line brackets (no label; the card's VoiceOver says it).
     init(values: [Double?], band: ClosedRange<Double>? = nil, color: Color, bandOpacity: Double = TrendLine.bandOpacity,
-         isPending: Bool = false, accessibilityLabel: Text, spokenLatest: Text? = nil) {
+         isPending: Bool = false, accessibilityLabel: Text, spokenLatest: Text? = nil, statusMask: [Bool] = [],
+         statusSpans: [StatusSpanMark] = []) {
         self.values = values
         self.band = band
         self.color = color
@@ -46,12 +55,28 @@ struct TrendLine: View {
         self.isPending = isPending
         self.accessibilityLabel = accessibilityLabel
         self.spokenLatest = spokenLatest
+        self.statusMask = statusMask
+        self.statusSpans = statusSpans
     }
 
     /// Flat: loading, or a series without a point.
     private var isFlat: Bool { isPending || !values.contains { $0 != nil } }
 
+    private func isMarked(_ index: Int) -> Bool { statusMask.indices.contains(index) && statusMask[index] }
+
     var body: some View {
+        VStack(spacing: 0) {
+            line
+            if !statusSpans.isEmpty, !isFlat {
+                strip
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(spokenValue)
+    }
+
+    private var line: some View {
         Canvas { context, size in
             if isFlat {
                 var line = Path()
@@ -64,23 +89,61 @@ struct TrendLine: View {
             if let rect = geometry.bandRect {
                 context.fill(Path(rect), with: .color(color.opacity(bandOpacity)))
             }
-            let style = StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round)
-            for run in geometry.runs {
-                if run.count == 1, let point = run.first {
+            let solid = StrokeStyle(lineWidth: Self.lineWidth, lineCap: .round, lineJoin: .round)
+            var dotted = solid
+            dotted.dash = Self.statusDash
+            for (run, indices) in zip(geometry.runs, geometry.indexRuns) {
+                if run.count == 1, let point = run.first, let index = indices.first {
                     let r = Self.dotSize / 2
-                    context.fill(Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: Self.dotSize, height: Self.dotSize)),
-                                 with: .color(color))
-                } else {
+                    let dot = Path(ellipseIn: CGRect(x: point.x - r, y: point.y - r, width: Self.dotSize, height: Self.dotSize))
+                    if isMarked(index) {
+                        context.stroke(dot, with: .color(color), lineWidth: 1)
+                    } else {
+                        context.fill(dot, with: .color(color))
+                    }
+                    continue
+                }
+                // Pieces of the run with one style each: solid only between two unmarked days.
+                for piece in Self.pieces(indices, marked: { isMarked($0) }) {
                     var path = Path()
-                    path.addLines(run)
-                    context.stroke(path, with: .color(color), style: style)
+                    path.addLines(piece.range.map { run[$0] })
+                    context.stroke(path, with: .color(color), style: piece.dotted ? dotted : solid)
                 }
             }
         }
         .frame(height: Self.height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityLabel)
-        .accessibilityValue(spokenValue)
+    }
+
+    /// The spans under the line: a 1 pt line with 3 pt end ticks, as far as each span reaches on the line's x.
+    private var strip: some View {
+        Canvas { context, size in
+            let n = values.count
+            func x(_ i: Int) -> CGFloat { n > 1 ? size.width * CGFloat(i) / CGFloat(n - 1) : size.width / 2 }
+            let y = StatusBracketSpec.compactHeight - 2
+            for span in statusSpans {
+                let range = StatusBracketStrip.widened(x(span.start)...x(span.end))
+                let path = StatusBracketStrip.bracket(range, tick: StatusBracketSpec.compactTick, y: y,
+                                                      ticksBefore: !span.continuesBefore, ticksAfter: !span.continuesAfter)
+                context.stroke(path, with: .color(Theme.textSecondary), lineWidth: StatusBracketSpec.lineWidth)
+            }
+        }
+        .frame(height: StatusBracketSpec.compactHeight)
+    }
+
+    /// A run's consecutive segments grouped by style, as ranges of positions in the run: a segment is dotted when either
+    /// of its two days is marked.
+    nonisolated static func pieces(_ indices: [Int], marked: (Int) -> Bool) -> [(range: ClosedRange<Int>, dotted: Bool)] {
+        guard indices.count > 1 else { return [] }
+        var pieces: [(range: ClosedRange<Int>, dotted: Bool)] = []
+        for k in 0..<(indices.count - 1) {
+            let dotted = marked(indices[k]) || marked(indices[k + 1])
+            if let last = pieces.last, last.dotted == dotted, last.range.upperBound == k {
+                pieces[pieces.count - 1] = (last.range.lowerBound...(k + 1), dotted)
+            } else {
+                pieces.append((k...(k + 1), dotted))
+            }
+        }
+        return pieces
     }
 
     private var spokenValue: Text {
@@ -115,6 +178,8 @@ struct TrendLineGeometry: Equatable, Sendable {
     let domain: ClosedRange<Double>?
     /// Runs of consecutive days with a value, as points; a run of one is a dot.
     let runs: [[CGPoint]]
+    /// The same runs as indices into `values` (which days a run's points are).
+    let indexRuns: [[Int]]
     /// The band across the whole width; `nil` without one.
     let bandRect: CGRect?
 
@@ -130,17 +195,26 @@ struct TrendLineGeometry: Equatable, Sendable {
         }
         func y(_ v: Double) -> CGFloat { Self.y(v, domain: domain, height: size.height) }
         var runs: [[CGPoint]] = []
+        var indexRuns: [[Int]] = []
         var current: [CGPoint] = []
+        var currentIndices: [Int] = []
         for (i, value) in values.enumerated() {
             if let value {
                 current.append(CGPoint(x: x(i), y: y(value)))
+                currentIndices.append(i)
             } else if !current.isEmpty {
                 runs.append(current)
+                indexRuns.append(currentIndices)
                 current = []
+                currentIndices = []
             }
         }
-        if !current.isEmpty { runs.append(current) }
+        if !current.isEmpty {
+            runs.append(current)
+            indexRuns.append(currentIndices)
+        }
         self.runs = runs
+        self.indexRuns = indexRuns
         if let band {
             let top = y(band.upperBound), bottom = y(band.lowerBound)
             bandRect = CGRect(x: 0, y: top, width: size.width, height: max(bottom - top, 0))
@@ -201,7 +275,18 @@ private struct TrendLinePreview: View {
             card("Pending") {
                 TrendLine(values: [], color: Theme.recovery, isPending: true, accessibilityLabel: Text(verbatim: "HRV over 30 days"))
             }
+            card("HRV · status days 20–24 (dotted, bracket), and the last day alone") {
+                let mask = (0..<30).map { (20...24).contains($0) || $0 == 29 }
+                TrendLine(values: series(last: 55, gap: false), band: 56...68, color: Theme.recovery,
+                          accessibilityLabel: Text(verbatim: "HRV over 30 days"), statusMask: mask,
+                          statusSpans: [Self.span("a", 20, 24), Self.span("b", 29, 29, after: true)])
+            }
         }
+    }
+
+    private static func span(_ id: String, _ start: Int, _ end: Int, after: Bool = false) -> StatusSpanMark {
+        StatusSpanMark(id: id, start: start, end: end, first: .now, last: .now, continuesBefore: false, continuesAfter: after,
+                       label: "Sick", legendLabel: "Sick · 20–24 Nov")
     }
 }
 

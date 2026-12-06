@@ -34,6 +34,38 @@ enum DataExport {
         /// The account's stored weekly RYFT Ages (`GET /v1/age` → `history`, D336). A withdrawal deletes them, so the
         /// export offered before one must carry them, or say in the file that it doesn't. Nil only in demo data.
         var ryftAge: RyftAgeHistory?
+        /// The status periods the account stored (`GET /v1/me/status`, D332): every one, as RYFT sends them, or why they're
+        /// not in the file. Asked whatever this iPhone's `today.recommendation` says. Nil only in demo data.
+        var athleteStatus: AthleteStatusExport?
+    }
+
+    /// The account's status switch (design note §4): today's status, the period that covers today and every stored period,
+    /// or `not_included` with why (`not_served`: `404`, an older server; `failed`: any other failure). Never left out
+    /// silently. A withdrawal doesn't delete the periods (API.md), so no note is needed before sharing.
+    struct AthleteStatusExport: Encodable {
+        enum Status: String, Encodable {
+            case included
+            case notIncluded = "not_included"
+        }
+        enum Reason: String, Encodable {
+            case notServed = "not_served"
+            case failed
+        }
+        let status: Status
+        var reason: Reason? = nil
+        /// Today's status (`normal` without one).
+        var today: AthleteStatus? = nil
+        var current: StatusPeriod? = nil
+        /// Every stored period, newest first; `nil` when not included.
+        var periods: [StatusPeriod]? = nil
+
+        static func included(_ state: StatusState) -> AthleteStatusExport {
+            AthleteStatusExport(status: .included, today: state.status, current: state.current, periods: state.periods)
+        }
+
+        static func notIncluded(_ reason: Reason) -> AthleteStatusExport {
+            AthleteStatusExport(status: .notIncluded, reason: reason)
+        }
     }
 
     /// A day as the platform sent it, with the heart-zone day keys (D334, D336) always written: the value, or `null` when
@@ -128,7 +160,8 @@ enum DataExport {
                         activities: ActivitiesAPI? = nil, onPhone: ActivityStore? = nil,
                         pendingImport: PendingImportExport? = nil, now: Date = .now,
                         meals: (@MainActor (UUID?) async throws -> NutritionMealExportPage)? = nil,
-                        age: (@MainActor () async throws -> RyftAge)? = nil) async throws -> Archive {
+                        age: (@MainActor () async throws -> RyftAge)? = nil,
+                        status: (@MainActor () async throws -> StatusState)? = nil) async throws -> Archive {
         // The rows on this iPhone are the account's the export started for, whoever is signed in when it ends.
         let phoneAccount = onPhone?.account
         let user = try await source.me()
@@ -170,7 +203,23 @@ enum DataExport {
         archive.pendingImport = pendingImport
         if let meals { archive.nutritionDiary = try await mealDiary(meals) }
         if let age { archive.ryftAge = try await ageHistory(age) }
+        if let status { archive.athleteStatus = try await athleteStatus(status) }
         return archive
+    }
+
+    /// Every stored status period, as RYFT sends them. A `404` or any failure is said in the file, never left out silently;
+    /// only a cancellation (another account, the Demo data switch) ends the export.
+    @MainActor
+    private static func athleteStatus(_ fetch: @MainActor () async throws -> StatusState) async throws -> AthleteStatusExport {
+        do {
+            return .included(try await fetch())
+        } catch where error.isCancellation {
+            throw error
+        } catch where error.isEndpointMissing && (error as? APIError)?.code == nil {
+            return .notIncluded(.notServed)
+        } catch {
+            return .notIncluded(.failed)
+        }
     }
 
     /// Every stored week, as RYFT sends them (newest first). Weeks it couldn't fetch (`404`, `403`, any other failure)

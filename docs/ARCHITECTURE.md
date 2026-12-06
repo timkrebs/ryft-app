@@ -665,6 +665,7 @@ The Notification Service Extension (ring image) is a later item: its sources are
   | `push.enabled` | the pre-prompt, push registration, Profile → Notifications (explains the rollout when off) |
   | `coach.enabled`, `physiology.card` | reserved: read, no feature (`TODO(<flag>)` in code) |
   | `today.recommendation` | the coach brief card on Today and its Why sheet (`GET /v1/coach/brief`, `AppEnvironment.coachBriefEnabled`: shown flag and newest answer, so a remote off hides it at once; nothing is requested while off; a `404` without a `code` hides it and drops nothing local). Dark until the platform serves the brief (A2) and the January privacy version names it; Demo turns it on in Debug only |
+  | `today.recommendation` (status) | the brief card's status control and its sheet (`AthleteStatusStore.canSetStatus`: the same gate, and no `404` verdict; `GET`/`PUT /v1/me/status`, memory only, one write at a time; a non-normal `PUT` `404` hides the control and drops nothing local; `403 consent_required` moves no app-wide gate). The status marks in Insights' trends (`InsightsViewModel.showsStatusMarks`: the gate, no withdrawal, a confirmed grant; derived at read time). The data export asks `GET /v1/me/status` whatever the flag |
 
 - **Debug:** Profile → Developer → Feature flags shows each flag's value and source,
   with an override and a forced reload.
