@@ -1,0 +1,4 @@
+CompileC /Users/runner/work/app/app/build/DerivedData/Build/Intermediates.noindex/Ryft.build/Debug-iphonesimulator/RyftTests.build/Objects-normal/arm64/Legacy.o (in target 'RyftTests' from project 'Ryft')
+/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk/Developer/Library/Frameworks/StoreKitTest.framework/Headers/SKTestTransaction.h:34:32: warning: 'SKPaymentTransactionState' is deprecated: first deprecated in iOS 18.0 - Use PurchaseResult from Product.purchase(confirmIn:options:).
+/Users/runner/work/app/app/RyftTests/Support/Legacy.h:3:1: warning: 'old' is deprecated [-Wdeprecated-declarations]
+** TEST BUILD SUCCEEDED **

@@ -17,6 +17,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out and carries over when the update restores the same account.
 - Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
 - When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.

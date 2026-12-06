@@ -1,5 +1,21 @@
 # Status — 2026-12-06
 
+## 2026-12-06 · Analytics consent paths, PR #199
+
+- Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent
+  withdrawal holds analytics through sign-out, expiry and relaunch. A failed deletion keeps the answer, even when
+  expiry starts a wipe.
+- Checked on the iOS 27.2 simulator (1 worker): `AnalyticsAskTests` and the analytics, consent, withdrawal-hold,
+  auth, wipe, gate-sweep and first-run suites (538 tests); each new test fails with its fix reverted. `make lint`.
+  One AX3 import-card layout check in `NocturneGateSweepHostedTests` fails; this change touches no UI.
+- Simulator only: no device run.
+
+## 2026-12-05 · Analytics ask over the tabs, PR #199
+
+- Done. The buttons and swipe belong to the session that opened the question. An answer stays on this iPhone for
+  that account until deletion. The question waits for tab sheets to close, and a late gate preserves a swipe decline.
+- Open. Build and unit tests, including the hosted Today presentation test, need a run in Xcode.
+
 ## 2026-12-06 · #198 Train discard residuals, the last review round
 
 - Done: the three findings of review round 2, each with a test that fails without its fix. (1) A DELETE an older build
@@ -31,6 +47,28 @@
   decoded: an estimated night is labelled in Sleep and left out of Recovery and Readiness. The stacked ⓘ under the
   orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
   no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
+
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
+- Done (step 2): the Plus introduction (`Ryft/Features/Plus/`), its quiet teaser row and the product rows; names, prices
+  and periods only from StoreKit; checked against guideline 3.1.2 (table in the PR). Not wired into Today yet: the brief
+  card (#183/#184) isn't on `main`; the two-line hookup is in `plan.md` → Risks.
+- Done (step 3): the Profile slot and the Plus page (plan, renews/ends, grace, test purchase, stale, Manage subscription,
+  Restore with its outcome); the deletion note on Account and Your data, and the delete alert's paragraph for a renewing
+  subscriber.
+- Verified on the simulator only (dark, AX3, German shots; reviews in `review.md`). Device only: Apple's
+  manage-subscriptions sheet, from the page and after the delete alert.
+- Open: the German "Ask" wording for Ask to Buy, pre-existing English words in German Profile ("Given", "Not set",
+  "Email"), the privacy manifest and App Privacy (Purchase History).
 
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 

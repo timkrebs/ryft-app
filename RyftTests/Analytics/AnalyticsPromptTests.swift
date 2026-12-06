@@ -54,7 +54,7 @@ struct AnalyticsPromptTests {
     private func makeRig(answer: Analytics.OptIn? = nil, flag: Bool = true, config: AnalyticsConfig? = AnalyticsFixture.config,
                      demo: Bool = false, canSend: Bool = true) -> AnalyticsRig {
         let defaults = AnalyticsRig.freshDefaults()
-        if let answer { defaults.set(answer.rawValue, forKey: Analytics.optInKey) }
+        if let answer { defaults.set(answer.rawValue, forKey: Analytics.answerKey(SignedInSwitch.account)) }
         let rig = AnalyticsRig(flag: flag, config: config, defaults: defaults)
         rig.demo.on = demo
         rig.sink.canSend = canSend
@@ -103,7 +103,7 @@ struct AnalyticsPromptTests {
         let rig = makeRig()
         rig.analytics.setOptIn(false)
         #expect(rig.analytics.optIn == .optedOut)
-        #expect(rig.defaults.string(forKey: Analytics.optInKey) == "out")
+        #expect(rig.defaults.string(forKey: Analytics.answerKey(SignedInSwitch.account)) == "out")
         #expect(rig.sink.starts.isEmpty && rig.sink.captures.isEmpty)
         for event in AnalyticsEvent.everyCase { rig.analytics.track(event) }
         #expect(rig.sink.captures.isEmpty)
@@ -187,11 +187,12 @@ struct AnalyticsPromptTests {
         #expect(sink.starts.count == 1 && sink.captures.map(\.name) == ["health_access_requested"])
     }
 
-    @Test func theTestGraphReadsTheAnswerFromItsOwnDefaults() {
+    @Test func theTestGraphReadsTheAnswerFromItsOwnDefaults() throws {
         let env = AppEnvironment.test()
         #expect(env.analytics.optIn == nil)
         env.analytics.setOptIn(true)
-        #expect(env.defaults.string(forKey: Analytics.optInKey) == "in")
+        let account = try #require(env.auth.accountID)
+        #expect(env.defaults.string(forKey: Analytics.answerKey(account)) == "in")
     }
 
     @Test func liveSinkIsNoopInSimulator() {

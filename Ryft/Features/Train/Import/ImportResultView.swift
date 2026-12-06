@@ -296,7 +296,7 @@ struct ImportResultView: View {
                 if showsDuplicates {
                     ForEach(job.duplicatesFound) { item in
                         GroupedRow.value(Text(verbatim: item.title),
-                                         value: Text(verbatim: item.date.map(Fmt.date) ?? ""))
+                                         value: Text(verbatim: item.date.map { Fmt.date($0) } ?? ""))
                     }
                 }
             }

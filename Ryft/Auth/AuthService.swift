@@ -359,14 +359,16 @@ final class AuthService {
         // Read the Keychain synchronously so a relaunch goes straight to Today; the
         // SDK refreshes an expired token in the background. Without a stored session
         // the splash stays until the SDK's first event (or a short timeout).
+        // The launch table can clear a ledger entry without a wipe. It still makes the legacy answer ineligible.
+        if self.ledger.entry != nil { Analytics.resolveInstallOptIn(defaults: defaults) }
         let (stored, endsStoredSession) = resumeOwedWipe(stored: client?.currentSession)
-        apply(stored)
+        apply(stored, restoring: true)
         guard let client else {
-            machine.enter(.signedOut)
+            endRestoreSignedOut()
             return
         }
         // Not restoring: an interrupted sign-out's session is never published, whatever the SDK reports for it.
-        if endsStoredSession { machine.enter(.signedOut) }
+        if endsStoredSession { endRestoreSignedOut() }
         observation = Task { [weak self] in
             // Before the first event, so that none of them can carry the session this ends.
             if endsStoredSession {
@@ -383,8 +385,8 @@ final class AuthService {
                 if change.event == .initialSession {
                     // Only ends restoring: the stored session was resolved above, and a late initial event must not
                     // undo a sign-out that happened since. It publishes only what the Keychain didn't answer with then.
-                    if self.isRestoring, let s = change.session { self.apply(s) }
-                    if self.isRestoring { self.machine.enter(.signedOut) }
+                    if self.isRestoring, let s = change.session { self.apply(s, restoring: true) }
+                    if self.isRestoring { self.endRestoreSignedOut() }
                     continue
                 }
                 // The SDK ended a session nobody signed out of: it expired. (A sign-out
@@ -401,7 +403,7 @@ final class AuthService {
         if isRestoring {
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
-                if self?.isRestoring == true { self?.machine.enter(.signedOut) }
+                if self?.isRestoring == true { self?.endRestoreSignedOut() }
             }
         }
     }
@@ -864,8 +866,16 @@ final class AuthService {
             errorDetails = error.diagnosticDetails
             return false
         }
-        if let account { onAccountDeleted?(account) }
         let reason = SignOutReason.accountDeleted(background: !result.authUserDeleted)
+        // Both only once `DELETE /v1/me` succeeded, and before the sign-out below: Train purges the deleted account's
+        // queued erasures, and its analytics answer and withdrawal markers go (an expiry during this request can run a
+        // deletion wipe before the platform answered).
+        if let account {
+            onAccountDeleted?(account)
+            defaults.removeObject(forKey: Analytics.answerKey(account))
+            defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account))
+            defaults.removeObject(forKey: ConsentState.analyticsWithdrawalHoldKey(account))
+        }
         if session == nil {
             // The session ended while the platform deleted (a concurrent final 401), and nothing else happened since:
             // the deletion's notice and wipe. If another account came and went meanwhile, the notice isn't its, and a
@@ -884,6 +894,11 @@ final class AuthService {
     }
 
     // MARK: state
+
+    private func endRestoreSignedOut() {
+        Analytics.resolveInstallOptIn(defaults: defaults)
+        machine.enter(.signedOut)
+    }
 
     /// Runs one Supabase call with the busy flag and calm error copy.
     private func run(_ context: AuthMessage.Context, _ body: (AuthClientProtocol) async throws -> Void) async {
@@ -918,11 +933,12 @@ final class AuthService {
     /// What the SDK reported or the launch restored. A sign-in the user is waiting for goes through `publish`, which
     /// says when it's held. `reason`: why a session that ends here ended. Without one (the SDK ended it on its own) it's
     /// an expiry, which keeps the account's unsent activities parked rather than deleting them.
-    private func apply(_ newSession: Session?, reason: SignOutReason? = nil) {
+    private func apply(_ newSession: Session?, reason: SignOutReason? = nil, restoring: Bool = false) {
         if let newSession {
-            try? publish(newSession)
+            try? publish(newSession, restoring: restoring)
             return
         }
+        if !restoring { Analytics.resolveInstallOptIn(defaults: defaults) }
         // The recovery link's session has gone, so that question has no account to ask any more.
         if client?.currentSession == nil { defaults.removeObject(forKey: Self.recoveringKey) }
         let leaving = session?.user.id.uuidString
@@ -936,12 +952,16 @@ final class AuthService {
     }
 
     /// The one way to `session`. `AccountScope` follows it, so per-account state is always the published account's.
-    private func publish(_ newSession: Session) throws {
+    private func publish(_ newSession: Session, restoring: Bool = false) throws {
+        let account = newSession.user.id.uuidString
+        // The previous owner is still recorded here. A fresh sign-in can't adopt the legacy answer.
+        let ownsLegacyAnswer = restoring && ledger.entry == nil && defaults.string(forKey: Self.lastUserKey) == account
         if newSession.user.id != session?.user.id { try clearTheWay(for: newSession.user.id) }
+        Analytics.resolveInstallOptIn(defaults: defaults, account: ownsLegacyAnswer ? account : nil)
         if session == nil { signOutNotice = nil }
         signInHeld = false
-        defaults.set(newSession.user.id.uuidString, forKey: Self.lastUserKey)
-        if defaults.string(forKey: Self.recoveringKey) == newSession.user.id.uuidString {
+        defaults.set(account, forKey: Self.lastUserKey)
+        if defaults.string(forKey: Self.recoveringKey) == account {
             // A build without email sign-in (`social`) has no password form: the marker is spent without asking.
             if authEntry.emailEnabled { needsNewPassword = true }
             defaults.removeObject(forKey: Self.recoveryKey)
@@ -1003,6 +1023,7 @@ final class AuthService {
     /// After a refused pass the next launch lets it in. Otherwise its next SDK event comes back through `publish`.
     @discardableResult
     private func hold() -> SignInHeld {
+        Analytics.resolveInstallOptIn(defaults: defaults)
         signInHeld = true
         needsNewPassword = false
         replaceSession(with: nil, ending: nil)
@@ -1091,16 +1112,15 @@ final class AuthService {
 
     @discardableResult
     private func perform(_ wipe: Wipe) -> Bool {
-        // A withdrawal sent with no answer is held per account in the defaults, outside the store: it ends with the account on
-        // this iPhone, by sign-out too, including a wipe a launch resumed before the coordinator ran (security review round 4;
-        // `ConsentState.withdrawalUnresolvedSince`). Not `withdrawnAt`: the same account signing in again hasn't agreed since.
-        if let account = wipe.account { defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account)) }
+        // The upload hold ends even when the wipe runs before onboarding. Analytics keeps its hold for this account.
+        if let account = wipe.account { ConsentState.clearUploadWithdrawalOnAccountChange(of: account, defaults: defaults) }
         // The check-in erasures this iPhone still owes RYFT are kept per account, beside it, through a sign-out and an
         // expiry: that account sends them when it's back (`RecoveryCheckinStore.deletesKey`). Its deletion erased them.
         if let account = wipe.account, wipe.reason?.isDeletion == true {
             defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
             defaults.removeObject(forKey: RecoveryCheckinStore.erasuresKey(account))
         }
+        Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)
         return wiped
@@ -1198,9 +1218,6 @@ final class AuthService {
             Settings.shared.clearPerUserState()
             // The App Attest key is the account's: its Keychain item now, then its token and any renewal (ADR 0023).
             AppAttestor.live.wipe()
-            // The usage analytics answer is the person's: whoever signs in next is asked, with a new id. Here too, not
-            // only in `AppState.wiped`, because a wipe resumed at launch runs before that hook is bound.
-            Analytics.forgetAnswer(defaults: .standard)
             liveNotificationStep(wipe)
             #if canImport(AlarmKit)
             if #available(iOS 26.0, *) { AlarmKitWake.cancelAll() }
