@@ -30,6 +30,34 @@
   glass look for the whole app (`tokens.md` → Glass, with the contrast, Reduce Transparency and performance checks it
   needs). The frames were updated to match. Five smaller decisions stay open in `muscle-map/ui.md` §7.
 
+## 2026-12-03 · RFT-195 the Release build signs in with Apple and Google
+
+- Done: Release is `social` (Continue with Apple and Continue with Google only). Create account, Log in and password
+  recovery are not reachable. Debug and the tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests
+  per entry, and a `Welcome · social` preview.
+- Codex r1 fixes:
+  - The committed `Config/Production.xcconfig` sets the entry per configuration, so a stale local `Release.xcconfig`
+    archives `social` too. A compile guard (`ReleaseAuthEntryGuard.swift`) fails any other non-Debug build. `make archive`
+    and CI's TestFlight job check the archived `Info.plist`, and `make lint` runs `check-auth-entry`.
+  - In `social`, Log out on an email-only session opens Sign-in methods first: link now, or log out anyway with a
+    warning.
+  - A held legacy recovery marker is spent without the password form.
+  - Google's identity-conflict redirect shows the conflict message, with no exchange.
+  - The support recovery path for signed-out email accounts is in `docs/AUTH_ROLLOUT.md` (unverified).
+- Codex r2 fixes:
+  - Onboarding's "Use another account" (invite gate) and the account hint's "Use the other account" go through the
+    same check as Log out: an email-only session in `social` gets a warning (add Apple or Google, or sign out anyway)
+    and keeps its session until then. The `social` hint never says to log in with email. Tests in
+    `LogOutSignInMethodTests` (model, hosted invite gate, hint text).
+  - Every archive must be `social`, in any configuration and with `DEBUG` added: the compile guard reads the entry and
+    the build action from `OTHER_SWIFT_FLAGS`. A real Debug `xcodebuild archive` fails in the `Ryft` target now. An
+    optional Run Script phase for the owner is in `docs/AUTH_ROLLOUT.md`.
+  - `check-release-auth-entry.sh` works in a temporary copy of the project and `Config/`, and checks that the
+    developer's `Config/` is unchanged.
+- Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
+- Open (owner): the reviewer's way in. Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is
+  drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. Hosted checks: `docs/AUTH_ROLLOUT.md`.
+
 ## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
 
 - Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers

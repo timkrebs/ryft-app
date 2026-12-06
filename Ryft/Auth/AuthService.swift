@@ -545,6 +545,12 @@ final class AuthService {
             try checkGoogleOwner(owner, generation: generation, client: client)
             let callback = try await open(url)
             try checkGoogleOwner(owner, generation: generation, client: client)
+            // The Google identity is already another account's: Supabase redirects with that error and no code. Say so;
+            // nothing is exchanged, and this account stays as it is.
+            if linking, GoogleOAuth.isIdentityConflict(callback) {
+                linkError = AuthMessage.googleIdentityConflict
+                return false
+            }
             guard GoogleOAuth.accepts(callback) else { throw GoogleSignInFailure.invalidCallback }
             exchangingGoogleCode = true
             let result = try await client.session(from: callback)
@@ -587,6 +593,22 @@ final class AuthService {
 
     var hasAppleSignIn: Bool { signInMethods.contains { $0.provider == "apple" } || provider == "apple" }
     var hasGoogleSignIn: Bool { signInMethods.contains { $0.provider == "google" } || provider == "google" }
+
+    /// A build that offers only Apple and Google (`AuthEntry.social`) couldn't sign this account in again: it has neither
+    /// (loaded, else the session's provider). Every sign-out a person starts asks first while this holds (RFT-195):
+    /// Profile's Log out, onboarding's "Use another account" and the account hint's "Use the other account".
+    var signInMethodMissing: Bool {
+        isSignedIn && authEntry == .social && !hasAppleSignIn && !hasGoogleSignIn
+    }
+
+    /// Whether a sign-out the person starts has to ask first. An account already known to have Apple or Google keeps it
+    /// (the platform has no unlink), so it loads nothing; otherwise it loads the methods first, and when they can't load,
+    /// an email session counts as having neither (fails safe). Never signs out.
+    func signOutNeedsSignInMethod() async -> Bool {
+        guard signInMethodMissing else { return false }
+        await loadSignInMethods()
+        return signInMethodMissing
+    }
 
     func loadSignInMethods() async {
         guard let client, let account = accountID else { return }
@@ -702,6 +724,11 @@ final class AuthService {
 
     @discardableResult
     func updatePassword(_ password: String) async -> Bool {
+        // `social` builds offer no password sign-in, so they set no password either.
+        guard authEntry.emailEnabled else {
+            needsNewPassword = false
+            return false
+        }
         var ok = false
         await run(.newPassword) { client in
             try await client.updatePassword(password)
@@ -912,7 +939,8 @@ final class AuthService {
         signInHeld = false
         defaults.set(newSession.user.id.uuidString, forKey: Self.lastUserKey)
         if defaults.string(forKey: Self.recoveringKey) == newSession.user.id.uuidString {
-            needsNewPassword = true
+            // A build without email sign-in (`social`) has no password form: the marker is spent without asking.
+            if authEntry.emailEnabled { needsNewPassword = true }
             defaults.removeObject(forKey: Self.recoveryKey)
         }
         defaults.removeObject(forKey: Self.recoveringKey)
@@ -1312,10 +1340,12 @@ enum AuthMessage {
         }
     }
 
+    static var googleIdentityConflict: String {
+        String(localized: "This Google account is already linked to a RYFT account. Contact support if you need help keeping your data.")
+    }
+
     static func googleLinkText(for error: Error) -> String {
-        if case .api(_, .identityAlreadyExists, _, _) = error as? AuthError {
-            return String(localized: "This Google account is already linked to a RYFT account. Contact support if you need help keeping your data.")
-        }
+        if case .api(_, .identityAlreadyExists, _, _) = error as? AuthError { return googleIdentityConflict }
         if case .api(_, .manualLinkingDisabled, _, _) = error as? AuthError {
             return String(localized: "Adding Google sign-in is unavailable. Try again later.")
         }

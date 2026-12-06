@@ -16,6 +16,21 @@ RYFT_INGEST_URL = https:/$()/ingest.ryftlab.de
 RYFT_SUPABASE_URL = https:/$()/ydgbemufggwnegbnjhkm.supabase.co
 RYFT_SUPABASE_PUBLISHABLE_KEY = sb_publishable_naDyZ9ZtrYe_VDcNx62sTw_KzybSx4r
 
+// The ways in Welcome offers (Info.plist RyftAuthEntry, docs/AUTH_ROLLOUT.md), per configuration and committed, so a
+// local Config/Release.xcconfig from before RFT-195 still archives `social`: Release (TestFlight, App Store) has
+// Continue with Apple and Continue with Google only; Debug, the simulator and the tests keep Apple and email.
+// A non-Debug build that resolves to anything but `social` fails to compile (Ryft/App/ReleaseAuthEntryGuard.swift),
+// and `make archive` and CI check the archived Info.plist (scripts/check-release-auth-entry.sh).
+RYFT_AUTH_ENTRY_Debug = legacy
+RYFT_AUTH_ENTRY_Release = social
+RYFT_AUTH_ENTRY = $(RYFT_AUTH_ENTRY_$(CONFIGURATION))
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) RYFT_AUTH_ENTRY_$(RYFT_AUTH_ENTRY)
+// Every archive (Organizer, `xcodebuild archive`, make archive, CI) must be `social`, in any configuration and whatever
+// a local config adds (DEBUG included): the same guard fails the app target's archive build otherwise. The entry and the
+// build action ride on OTHER_SWIFT_FLAGS, which nothing else sets; Debug's project-level conditions (`DEBUG`) replace the
+// line above. An archive builds with ACTION = install (`-showBuildSettings` reports archive), so the guard takes both.
+OTHER_SWIFT_FLAGS = $(inherited) -DRYFT_ENTRY_$(RYFT_AUTH_ENTRY) -DRYFT_ACTION_$(ACTION)
+
 // Info.plist is preprocessed so App Transport Security stays HTTPS-only unless a
 // configuration opts in (Debug.xcconfig: RYFT_LOCAL_NETWORKING for a LAN compose stack).
 // -traditional keeps the `//` in the plist's DOCTYPE URL from being read as a comment.

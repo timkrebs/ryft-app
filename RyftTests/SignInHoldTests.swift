@@ -188,6 +188,24 @@ struct SignInHoldTests {
         #expect(rig.auth.needsNewPassword)
     }
 
+    /// An update to a social build (RFT-195) while a legacy recovery link is held: the launch that publishes its account
+    /// spends the marker without asking, since that build has no password form, and accepts no password update.
+    @Test func aHeldRecoveryLinkIsSpentWithoutAskingInASocialBuild() async throws {
+        let rig = try await refused()
+        rig.client.signInSession = .preview(id: accountB)
+        #expect(await rig.auth.handle(try #require(URL(string: "ryft://auth/callback?code=synthetic&type=recovery"))))
+        #expect(rig.auth.needsNewPassword == false)
+
+        rig.relaunch(signedInAs: accountB, authEntry: .social)
+        #expect(rig.auth.accountID == b, "the session restores")
+        #expect(rig.auth.needsNewPassword == false)
+        #expect(await rig.auth.updatePassword("synthetic-0123456789") == false)
+
+        // Spent, not parked: going back to a build with email doesn't ask either.
+        rig.relaunch(signedInAs: accountB)
+        #expect(rig.auth.needsNewPassword == false)
+    }
+
     /// The link was for the account that's held: another one coming in isn't asked, and the link's turn is over.
     @Test func aHeldRecoveryLinkIsntAnotherAccounts() async throws {
         let rig = try await refused()

@@ -17556,7 +17556,7 @@
       }
     },
     "Log out anyway" : {
-      "comment" : "Log out: delete the activities and nights not at RYFT yet.",
+      "comment" : "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -34342,6 +34342,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Füge diesem RYFT-Konto die Google-Anmeldung hinzu. Deine bisherigen Daten bleiben erhalten."
+          }
+        }
+      }
+    },
+    "This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out." : {
+      "comment" : "Sign-in methods, opened from Log out: an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei diesem Konto meldest du dich mit E-Mail und Passwort an. Das bietet diese Version von RYFT nicht an. Füge jetzt die Apple- oder Google-Anmeldung hinzu, damit du dieses Konto nach dem Abmelden wieder öffnen kannst."
+          }
+        }
+      }
+    },
+    "Without Apple or Google sign-in, you can't sign back in to this account yourself." : {
+      "comment" : "Sign-in methods, opened from Log out: under Log out anyway.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Apple- oder Google-Anmeldung kannst du dich nicht mehr selbst bei diesem Konto anmelden."
+          }
+        }
+      }
+    },
+    "Add Apple or Google sign-in first?" : {
+      "comment" : "Onboarding, before signing out an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst Apple- oder Google-Anmeldung hinzufügen?"
+          }
+        }
+      }
+    },
+    "Add Apple or Google" : {
+      "comment" : "Onboarding's warning before another account: open Sign-in methods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple oder Google hinzufügen"
+          }
+        }
+      }
+    },
+    "Use another account anyway" : {
+      "comment" : "Onboarding's warning before another account: sign out all the same.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem anderes Konto verwenden"
+          }
+        }
+      }
+    },
+    "This account signs in with email and password, which this version of RYFT doesn't offer. Without Apple or Google sign-in, you can't sign back in to this account yourself." : {
+      "comment" : "Onboarding's warning before signing out an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei diesem Konto meldest du dich mit E-Mail und Passwort an. Das bietet diese Version von RYFT nicht an. Ohne Apple- oder Google-Anmeldung kannst du dich nicht mehr selbst bei diesem Konto anmelden."
+          }
+        }
+      }
+    },
+    "This iPhone synced another RYFT account until %@, one you logged in to with email. This version of RYFT signs in with Apple or Google only: if that was you and you added one of them to that account, log out and continue with it. If not, support can help you reach it." : {
+      "comment" : "Account hint, a build without email sign-in: the other account was opened with email. The argument is a date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone hat bis %@ ein anderes RYFT-Konto mit E-Mail-Anmeldung abgeglichen. Diese Version von RYFT bietet nur die Anmeldung mit Apple oder Google: Wenn es dir gehört und du eine davon zu diesem Konto hinzugefügt hast, melde dich ab und melde dich damit an. Wenn nicht, hilft dir der Support, es zu erreichen."
           }
         }
       }
