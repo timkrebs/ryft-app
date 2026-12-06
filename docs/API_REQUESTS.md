@@ -3,6 +3,19 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## RYFT Plus (open, 2026-12-04)
+
+From RFT-144 (B3, the app's StoreKit side). The app follows API.md as it is; two questions:
+
+- **P1. Which environment did a `409 plus_unlinked` come from?** The app marks a sandbox purchase "Test purchase" from
+  `plus.environment`, but a `409` carries no `plus`. Support's "not linked yet" copy then can't tell a TestFlight or
+  sandbox purchase (which never links) from a production one. An `environment` in that error's body, or a documented
+  rule, would let the app say which.
+- **P2. A subscription that outlives a deleted account.** After account deletion (B2's full-erasure rule) the App Store
+  subscription keeps renewing until the user cancels it. On a new RYFT account, the same Apple Account's transactions
+  get `409 plus_unlinked`, and the app can only point to support. Should the platform relink a renewal whose original
+  account was erased, or document that support does? The app warns before deletion either way (step 3).
+
 ## Muscle map (open, 2026-12-03)
 
 From the Figma hand-over (`docs/work/2026-12-03-figma-handover/muscle-map/ui.md`). The owner decided on the contract's
