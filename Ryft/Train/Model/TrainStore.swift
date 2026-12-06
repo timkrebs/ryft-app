@@ -404,8 +404,21 @@ final class TrainStore {
     @discardableResult
     func wipe(_ wipe: AuthService.Wipe) -> Bool {
         self.wipe(parkingActivitiesOf: wipe.parking, workoutsOf: wipe.trainParking, at: wipe.since,
-                  parkingWorkoutsAt: wipe.workoutsParkedAt,
-                  droppingErasuresOf: wipe.reason?.isDeletion == true ? wipe.account : nil)
+                  parkingWorkoutsAt: wipe.workoutsParkedAt)
+    }
+
+    /// The platform confirmed account deletion, settling the workout erasures for that account.
+    func purgeErasures(forDeletedAccount account: String) {
+        guard let ops = fetched(PendingTrainOp.self) else { return }
+        let erasures = ops.filter { $0.isAccountErasure && $0.account == account }
+        // Save pending changes first so a rollback only restores the erasures.
+        guard !erasures.isEmpty, save() else { return }
+        for op in erasures { context.delete(op) }
+        guard save() else {
+            rollBack()
+            return
+        }
+        clearParkedMarkerIfEmpty()
     }
 
     /// Activities and workouts parked for the same account (tests, and every caller before `Wipe.trainParking`).
@@ -451,11 +464,9 @@ final class TrainStore {
     ///
     /// `parkingWorkoutsAt`: the date a workout parked here for the first time carries (`now` when nil); one parked
     /// already keeps its own, so the 30 days never restart.
-    /// Codex r2 on #197, finding 2. Drop erasures for `droppingErasuresOf` because the platform deleted its data.
     @discardableResult
     func wipe(parkingActivitiesOf account: String?, workoutsOf trainAccount: String?, at now: Date,
-              parkingWorkoutsAt: Date? = nil, demoSessions: Set<UUID> = TrainStore.listedDemoSessions(),
-              droppingErasuresOf: String? = nil) -> Bool {
+              parkingWorkoutsAt: Date? = nil, demoSessions: Set<UUID> = TrainStore.listedDemoSessions()) -> Bool {
         epoch.advance()
         // Codex round 5: sessions, outbox and custom exercises are read before anything changes. A read that fails
         // changes nothing and the wipe stays owed: without them nothing says what's parked, and a guess deletes it.
@@ -465,7 +476,7 @@ final class TrainStore {
         let deleteKind = PendingTrainOp.Kind.delete.rawValue
         let demo: String? = TrainSyncService.demoOwner
         let unkeptOps = #Predicate<PendingTrainOp> {
-            $0.kindRaw != deleteKind || $0.account == nil || $0.account == demo || $0.account == droppingErasuresOf
+            $0.kindRaw != deleteKind || $0.account == nil || $0.account == demo
         }
         // An array, so every step runs, in this order, whatever the ones before it did.
         let steps = [
@@ -503,8 +514,7 @@ final class TrainStore {
             save(),
         ]
         let wiped = steps.allSatisfy { $0 } && !lostItsFile
-        // A deletion wipe may have removed the last erasure that kept the marker set.
-        if wiped, kept.isEmpty || droppingErasuresOf != nil { clearParkedMarkerIfEmpty() }
+        if wiped, kept.isEmpty { clearParkedMarkerIfEmpty() }
         return wiped
     }
 

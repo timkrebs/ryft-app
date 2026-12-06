@@ -100,7 +100,7 @@ final class LocalSession {
         var evidence = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
         for op in ops where op.sessionId == id && op.writesSession && op.tracksPutTarget == nil {
             if let account = op.account {
-                if !uploaded, putTarget == nil, account != TrainSyncService.demoOwner {
+                if account != TrainSyncService.demoOwner {
                     evidence.accounts.insert(account)
                 }
             } else {

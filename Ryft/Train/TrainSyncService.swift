@@ -699,13 +699,13 @@ final class TrainSyncService {
         refreshCount()
     }
 
-    /// Codex r1 on #197, finding 1. Discard queues a `DELETE` for a confirmed or possible server copy. The replay sends
-    /// it after any active `PUT` answers so a late upload can't leave a copy behind.
+    /// Discard queues a `DELETE` for each binding that may hold a copy. Replay waits for any active `PUT` to finish
+    /// before sending the erasures.
     ///
-    /// Codex r2 on #197, finding 1. An unbound legacy write could have reached the workout's owner. Discard waits
-    /// for a claim when a possible server copy has no known account.
+    /// An unbound legacy write could have reached the workout's owner. Discard waits for a claim when a possible
+    /// server copy has no known account.
     ///
-    /// One save: the session's ops go, the owned `DELETE` is queued and the session is deleted together, so no kill in
+    /// One save: the session's writes go, its erasures are queued and the session is deleted together, so no kill in
     /// between leaves the copy on the server with nothing to delete it. Only once that save is accepted is it discarded:
     /// the workout closes and the replay runs. A refused save is rolled back (`notSaved`): the workout stays as it was,
     /// its ops queued and no `DELETE`, and the user can try again (RFT-124, residual risk 2).
@@ -715,28 +715,32 @@ final class TrainSyncService {
         guard let queue = try? store.fetchPendingOps() else { return .notSaved }
         let legacy = s.legacyWriteEvidence(in: queue)
         let sessionOwner = owner(of: s)
-        let target = s.uploadedTo ?? s.putTarget ?? (s.uploaded ? sessionOwner : nil)
-        if (s.uploaded && target == nil) || (sessionOwner == nil && legacy.unbound) {
+        let unknownUpload = s.uploaded && s.uploadedTo == nil && s.putTarget == nil && sessionOwner == nil
+        let unknownLegacy = sessionOwner == nil && legacy.unbound
+        if unknownUpload || unknownLegacy {
             TrainStore.log.notice("Train: a discard is blocked; nothing says whose the server copy is")
             if !queue.contains(where: { $0.sessionId == id && $0.writesSession }) { enqueuePut(for: s) }
             return .blocked
         }
         var targets = legacy.accounts
-        if let target { targets.insert(target) }
+        // The owner only stands in for an upload nothing recorded the target of: a recorded `uploadedTo` is where it went.
+        let unrecordedUpload = s.uploaded && s.uploadedTo == nil ? sessionOwner : nil
+        targets.formUnion([s.uploadedTo, s.putTarget, unrecordedUpload].compactMap { $0 })
         if legacy.unbound, let sessionOwner, sessionOwner != Self.demoOwner { targets.insert(sessionOwner) }
-        let existing = queue.filter { $0.sessionId == id && $0.isAccountErasure }
-        targets.subtract(existing.compactMap(\.account))
+        let existing = Set(queue.filter { $0.sessionId == id && $0.kind == .delete }.compactMap(\.account))
         // What's pending first, so a refusal below rolls back only the discard: Train's one context would otherwise take
         // an earlier unsaved change (a finish, its op) back with it.
         guard store.save() else { return .notSaved }
         // The marker must reach disk before a discard can leave a DELETE as the only record of the erasure owed.
-        let needsMarker = !existing.isEmpty || targets.contains(where: { $0 != Self.demoOwner })
+        let needsMarker = targets.union(existing).contains { $0 != Self.demoOwner }
         if needsMarker, !store.markParkedWork() { return .notSaved }
         let next = (queue.last?.seq ?? 0) + 1
         // One by one, so ops only inserted are found too. Its own `put` and `complete` go: sent after the delete,
         // they'd bring the session back.
-        for op in queue where op.sessionId == id && !op.isAccountErasure { store.context.delete(op) }
-        for (offset, target) in targets.sorted().enumerated() {
+        for op in queue where op.sessionId == id && (op.kind != .delete || op.account == nil) {
+            store.context.delete(op)
+        }
+        for (offset, target) in targets.subtracting(existing).sorted().enumerated() {
             store.context.insert(PendingTrainOp(seq: next + offset, kind: .delete, sessionId: id, account: target))
         }
         store.context.delete(s)
