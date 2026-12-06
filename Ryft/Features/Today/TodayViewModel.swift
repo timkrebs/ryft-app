@@ -361,14 +361,6 @@ final class TodayViewModel {
 
     /// After the first sync, before iOS asked; never on top of the coach marks.
     var showsPushPrompt: Bool { (push?.showsPrePrompt ?? false) && !showsCoachMarks }
-    /// The import card's question: "Tell me when my first scores are ready".
-    var showsImportPushPrompt: Bool {
-        if state.todayScenario == .importing { return true }
-        return push?.showsImportPrompt ?? false
-    }
-
-    func enablePush() async { await push?.accept() }
-    func dismissPushPrompt() { push?.dismissPrompt() }
 }
 
 /// What Today shows about the day, from one read of its facts and one decision. A value: `TodayView`
@@ -384,6 +376,20 @@ struct TodayContent {
     let detailSleepMin: Int?
 
     private var tiles: TodayPresentation.Tiles { presentation.tiles }
+
+    var scoreGuide: ScoreGuideContent {
+        let blocker: CalibrationBlocker?
+        if case .blocked(let resolved) = presentation.note {
+            blocker = resolved
+        } else {
+            blocker = nil
+        }
+        // The tiles' day, Recovery and night: the guide says what the tiles say (withheld, estimated, the opened night's
+        // minutes, an earlier day).
+        let shown = ScoreGuideContent.Shown(recovery: recovery, recoveryConfidence: recoveryConfidence,
+                                            sleepMinutes: sleepMinutes, day: tilesDimmed ? tileCaption : nil)
+        return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
+    }
 
     /// Says what the gauge shows, about the same day (ui.md §1.5). Empty when today couldn't load and nothing is cached:
     /// the status row and the error card say why, and nothing has been shown to describe (VN2).

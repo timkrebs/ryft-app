@@ -52,7 +52,8 @@ struct TrainRollbackReadTests {
         #expect(disk.store.pendingOps().map(\.kind) == [.put])
     }
 
-    /// A failed session read leaves the original PUT in the file so replay can send it when reads recover.
+    /// Codex r2 on #197, finding 3. A failed read keeps the original PUT without marking a refusal. Recovery now
+    /// sends it on the local retry timer, so the test advances the clock after restoring the table.
     @Test func aSessionReadFailureKeepsTheOriginalPutQueued() async throws {
         let disk = try StoreOnDisk()
         let store: TrainStore = disk.store
@@ -63,9 +64,11 @@ struct TrainRollbackReadTests {
         let original = try #require(store.pendingOps().first).persistentModelID
         let platform = SideTrainSource(.empty)
         let side = SideSwitch([a: platform], start: a)
+        let clock = TestClock()
         let outbox = TrainSyncService(store: store, remote: { side.source }, owner: { side.owner },
-                                      monitorsNetwork: false, defaults: UserDefaults.isolated())
+                                      monitorsNetwork: false, defaults: UserDefaults.isolated(), clock: clock)
         outbox.gate = { _ in nil }
+        outbox.random = { $0.lowerBound }
 
         try disk.hide(.localSession)
         #expect(throws: (any Error).self) { try store.context.fetch(FetchDescriptor<LocalSession>()) }
@@ -79,8 +82,52 @@ struct TrainRollbackReadTests {
         try disk.bringBack(.localSession)
         let restored = try #require(store.session(id: id))
         #expect(restored.lastAttempt == nil)
-        await outbox.flush()
+        let due = clock.now().addingTimeInterval(30)
+        try #require(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(30))
+        #expect(await eventually { platform.order == [.put] && !outbox.isFlushing })
         #expect(platform.order == [.put] && platform.putDocuments.map(\.id) == [id])
+        #expect(try ModelContext(store.container).fetchCount(FetchDescriptor<PendingTrainOp>()) == 0)
+    }
+
+    /// Codex r2 on #197, finding 3. A bound erasure can run with the session table unreadable. An erasure of the
+    /// workout whose PUT is waiting must follow that PUT, and the timer retries the write when reads recover.
+    @Test func anUnreadableWorkoutDoesNotHoldAnIndependentErasure() async throws {
+        let disk = try StoreOnDisk()
+        let store: TrainStore = disk.store
+        let session = disk.session(checked: true)
+        let write = session.id, erase = UUID()
+        session.owner = a
+        store.enqueue(.put, sessionID: write, account: a)
+        store.enqueue(.delete, sessionID: erase, account: a)
+        store.enqueue(.delete, sessionID: write, account: a)
+
+        let platform = SideTrainSource(.empty)
+        let copy = TrainSession(id: erase, title: "Test workout", startedAt: WipeValues.now, status: .inProgress,
+                                exercises: [])
+        _ = try await platform.putSession(copy)
+        let clock = TestClock()
+        let outbox = TrainSyncService(store: store, remote: { platform }, owner: { a }, monitorsNetwork: false,
+                                      defaults: .isolated(), clock: clock)
+        outbox.gate = { _ in nil }
+        outbox.random = { $0.lowerBound }
+
+        try disk.hide(.localSession)
+        #expect(throws: (any Error).self) { try store.context.fetch(FetchDescriptor<LocalSession>()) }
+        await outbox.flush()
+        #expect(platform.order == [.put, .discard])
+        let fresh = ModelContext(store.container)
+        let queued = try fresh.fetch(FetchDescriptor<PendingTrainOp>(sortBy: [SortDescriptor(\.seq)]))
+        #expect(queued.map(\.kind) == [.put, .delete] && queued.map(\.sessionId) == [write, write])
+        await #expect(throws: (any Error).self) { try await platform.session(id: erase) }
+
+        try disk.bringBack(.localSession)
+        #expect(try #require(store.storedSession(id: write)).lastAttempt == nil)
+        let due = clock.now().addingTimeInterval(30)
+        try #require(await eventually { clock.pendingDeadlines.contains(due) })
+        clock.advance(by: .seconds(30))
+        #expect(await eventually { platform.order == [.put, .discard, .session, .put, .discard] && !outbox.isFlushing })
+        #expect(platform.putDocuments.map(\.id) == [erase, write])
         #expect(try ModelContext(store.container).fetchCount(FetchDescriptor<PendingTrainOp>()) == 0)
     }
 }

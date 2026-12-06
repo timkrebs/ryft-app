@@ -1,0 +1,8 @@
+{ "day": "2026-10-19", "readiness": 58, "state": "balanced", "recovery": 58, "strain": 6.1,
+  "steps": 4210, "active_kcal": 280, "sleep_performance": 76, "sleep_need_min": 528, "sleep_actual_min": 402, "sleep_debt_min": 126,
+  "sleep_need_base_min": 460, "sleep_need_strain_min": 37, "sleep_need_debt_min": 31, "sleep_need_nap_min": 0, "nap_min": 0,
+  "sleep_quality": 70, "sleep_estimated": true,
+  "hrv_ms": 49.0, "rhr": 52.4, "resp_rate": 15.1,
+  "hrv_baseline_ms": 53.1, "rhr_baseline": 50.2, "baseline_days": 30, "baseline_hrv_days": 30, "baseline_rhr_days": 30,
+  "calibrating": false, "calibrating_reason": null,
+  "details": {}, "computed_at": "2026-10-19T07:12:40.000000Z" }

@@ -218,6 +218,50 @@
         }
       }
     },
+    "%@ every %lld days" : {
+      "comment" : "Product row for a period of several days. 1: the price from the App Store. 2: the number of days, always 2 or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alle %2$lld Tage"
+          }
+        }
+      }
+    },
+    "%@ every %lld months" : {
+      "comment" : "Product row for a period of several months. 1: the price from the App Store. 2: the number of months, always 2 or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alle %2$lld Monate"
+          }
+        }
+      }
+    },
+    "%@ every %lld weeks" : {
+      "comment" : "Product row for a period of several weeks. 1: the price from the App Store. 2: the number of weeks, always 2 or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alle %2$lld Wochen"
+          }
+        }
+      }
+    },
+    "%@ every %lld years" : {
+      "comment" : "Product row for a period of several years. 1: the price from the App Store. 2: the number of years, always 2 or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ alle %2$lld Jahre"
+          }
+        }
+      }
+    },
     "%@ from %@" : {
       "comment" : "Training import, VoiceOver: 12 workouts from 8 June to 5 July 2026.",
       "localizations" : {
@@ -617,6 +661,50 @@
         }
       }
     },
+    "%@ per day" : {
+      "comment" : "Product row: the price and its billing period. 1: the price from the App Store, already with its currency. Do not add or move a currency.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Tag"
+          }
+        }
+      }
+    },
+    "%@ per month" : {
+      "comment" : "Product row: the price and its billing period, monthly. 1: the price from the App Store, already with its currency.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Monat"
+          }
+        }
+      }
+    },
+    "%@ per week" : {
+      "comment" : "Product row: the price and its billing period, weekly. 1: the price from the App Store, already with its currency.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Woche"
+          }
+        }
+      }
+    },
+    "%@ per year" : {
+      "comment" : "Product row: the price and its billing period, yearly. 1: the price from the App Store, already with its currency.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pro Jahr"
+          }
+        }
+      }
+    },
     "%@ steps a day" : {
       "localizations" : {
         "en" : {
@@ -682,6 +770,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · Teilwert"
+          }
+        }
+      }
+    },
+    "%@, all out" : {
+      "comment" : "Orbit VoiceOver when strain is 18 or higher. Appends the band to the complete strain description, which may include the recommended range.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, maximal"
           }
         }
       }
@@ -1088,6 +1187,17 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "%@, %@, %@, not today's score" : {
+      "comment" : "VoiceOver on Today's strain tile for an earlier day: the value (21.0), its band (All out), the day (Yesterday).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, %@, %@, Wert von einem früheren Tag"
           }
         }
       }
@@ -1977,16 +2087,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld Prozent"
-          }
-        }
-      }
-    },
-    "%lld%%" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld%%"
           }
         }
       }
@@ -3751,6 +3851,17 @@
         }
       }
     },
+    "0 to 21. Higher means more load; 18 and up is all out. A full ring means all out, not a goal." : {
+      "comment" : "Score guide: Strain scale and meaning of the full ring.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0 bis 21. Je höher der Wert, desto größer die Belastung. Ab 18 ist sie maximal. Ein voller Ring steht für maximale Belastung und ist kein Ziel."
+          }
+        }
+      }
+    },
     "0 h" : {
       "comment" : "Sleep's duration ruler: the scale's start, zero hours.",
       "localizations" : {
@@ -3817,6 +3928,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch 1 Woche Daten bis zum vollständigen RYFT Age. Bis dahin ist die Spanne größer."
+          }
+        }
+      }
+    },
+    "1 to 100. Higher is better." : {
+      "comment" : "Score guide: Scale for Readiness.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bis 100. Je höher, desto besser."
+          }
+        }
+      }
+    },
+    "1 to 100. Higher is better: 67 and up is high, 34 to 66 moderate, under 34 low. RYFT needs 7 days to learn your baseline; until then Recovery is still calibrating." : {
+      "comment" : "Score guide: Recovery's scale, its bands and the days its baseline needs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 bis 100. Je höher, desto besser: ab 67 hoch, 34 bis 66 moderat, unter 34 niedrig. RYFT braucht 7 Tage, um deine Basiswerte zu ermitteln; bis dahin wird die Erholung noch ermittelt."
           }
         }
       }
@@ -4094,6 +4227,17 @@
         }
       }
     },
+    "A family organiser has to approve this purchase. Plus turns on here once they do." : {
+      "comment" : "Body under \"Waiting for approval\". \"Family organiser\" is Apple's term in Family Sharing (Familienorganisator).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Familienorganisator muss diesen Kauf freigeben. Danach wird Plus hier aktiviert."
+          }
+        }
+      }
+    },
     "A few minutes now saves a silent week of missing data." : {
       "comment" : "Text of the setup screen after Apple Health access.",
       "localizations" : {
@@ -4111,6 +4255,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ein höherer Glukosewert bedeutet hier einen geringeren Anstieg, weniger Zeit oberhalb des Ausgangswerts oder eine stärkere Rückkehr zum Ausgangswert am Ende des Messfensters."
+          }
+        }
+      }
+    },
+    "A look back at your week, set against your usual." : {
+      "comment" : "RYFT Plus feature, detail line. \"Your usual\" is the user's own baseline.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Rückblick auf deine Woche im Vergleich zu deinem Üblichen."
           }
         }
       }
@@ -4183,6 +4338,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ein Wecker, der auch im Stummmodus und bei aktivem Fokus klingelt. Du kannst ihn ausschalten oder die Schlummerfunktion nutzen."
+          }
+        }
+      }
+    },
+    "A short note on Today, written by AI from your numbers." : {
+      "comment" : "RYFT Plus feature, detail line. \"Today\" is the name of the Today tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine kurze Notiz auf Heute, von einer KI aus deinen Zahlen geschrieben."
           }
         }
       }
@@ -4379,6 +4545,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib deinen Einladungscode ein, um RYFT zu nutzen."
+          }
+        }
+      }
+    },
+    "Activating Plus…" : {
+      "comment" : "Title while RYFT confirms a completed purchase with its server. Also Profile row detail and VoiceOver announcement. Never implies Plus is already on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus wird aktiviert…"
           }
         }
       }
@@ -5507,6 +5684,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Höhengewinn"
+          }
+        }
+      }
+    },
+    "Ask" : {
+      "comment" : "One item in the RYFT Plus \"Later\" list: the name of a future feature where the user asks the coach questions. Confirm the German name with product before release.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen"
           }
         }
       }
@@ -6718,6 +6906,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Konto wird geprüft…"
+          }
+        }
+      }
+    },
+    "Checks the App Store for a subscription you already have" : {
+      "comment" : "VoiceOver hint of \"Restore purchases\" (RYFT Plus).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sucht im App Store nach einem Abonnement, das du schon hast"
           }
         }
       }
@@ -11540,6 +11739,17 @@
         }
       }
     },
+    "Confirming…" : {
+      "comment" : "Trailing words on a RYFT Plus product row while Apple's purchase confirmation is on screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird bestätigt…"
+          }
+        }
+      }
+    },
     "Connect a data source to see trends." : {
       "comment" : "Insights, without a signed-in account or a server: what to do to see trends. An empty state.",
       "localizations" : {
@@ -12344,6 +12554,17 @@
         }
       }
     },
+    "Deleting your account doesn't cancel an App Store subscription." : {
+      "comment" : "Footer under the Account card, next to Delete account. A link \"Manage subscription\" follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dein Konto löschst, wird ein Abonnement im App Store nicht gekündigt."
+          }
+        }
+      }
+    },
     "Deletions kept" : {
       "localizations" : {
         "de" : {
@@ -13110,6 +13331,28 @@
         }
       }
     },
+    "Ends on" : {
+      "comment" : "RYFT Plus plan summary: row title when the subscription will not renew. The value is the date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet am"
+          }
+        }
+      }
+    },
+    "Ends on %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row when the subscription will not renew. 1: a date, e.g. 19 Dec 2027.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Endet am %@"
+          }
+        }
+      }
+    },
     "Endurance refueling" : {
       "localizations" : {
         "de" : {
@@ -13270,6 +13513,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geschätzt"
+          }
+        }
+      }
+    },
+    "Estimated from time in bed" : {
+      "comment" : "Score guide: Detail under a night's slept time and sleep performance when the night had only time in bed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Zeit im Bett geschätzt"
           }
         }
       }
@@ -13449,6 +13703,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abendmahlzeit"
+          }
+        }
+      }
+    },
+    "Example · not your numbers" : {
+      "comment" : "Label over the example coach note in the Plus introduction. It must make clear the numbers are made up, not the user's.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel · nicht deine Zahlen"
+          }
+        }
+      }
+    },
+    "Example, not your numbers." : {
+      "comment" : "VoiceOver, said before the example coach note in the Plus introduction; the label without the middle dot.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel, nicht deine Zahlen."
           }
         }
       }
@@ -14923,6 +15199,17 @@
         }
       }
     },
+    "How much you slept against how much sleep you needed." : {
+      "comment" : "Score guide: What Sleep measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel du im Verhältnis zu deinem Schlafbedarf geschlafen hast."
+          }
+        }
+      }
+    },
     "How recovered do you feel?" : {
       "comment" : "Morning check-in freshness question.",
       "localizations" : {
@@ -14972,6 +15259,17 @@
         }
       }
     },
+    "How your body is doing overnight against your own usual levels." : {
+      "comment" : "Score guide: What Recovery measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie es deinem Körper nachts im Vergleich zu deinen üblichen Werten geht."
+          }
+        }
+      }
+    },
     "HRV %lld milliseconds, lowest %lld and highest %lld over the last 7 days" : {
       "comment" : "VoiceOver on Today's Recovery tile: the HRV sparkline, the shown day's value and the week's range.",
       "localizations" : {
@@ -14979,6 +15277,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "HRV %lld Millisekunden. Tiefstwert %lld und Höchstwert %lld in den letzten 7 Tagen"
+          }
+        }
+      }
+    },
+    "HRV above your usual level, a resting heart rate below your usual level and better sleep performance raise it; a higher breathing rate lowers it. Only measured sleep counts: a night estimated from time in bed leaves sleep out. Recovery needs at least one of HRV, resting heart rate or breathing rate: sleep alone gives no Recovery." : {
+      "comment" : "Score guide: What moves Recovery from the nights (it = Recovery), that only measured sleep counts, and its minimum inputs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine HRV über deinem üblichen Wert, ein Ruhepuls unter deinem üblichen Wert und eine bessere Schlafleistung erhöhen die Erholung; eine höhere Atemfrequenz senkt sie. Es zählt nur gemessener Schlaf: Eine nur aus der Zeit im Bett geschätzte Nacht bleibt außen vor. Die Erholung braucht mindestens HRV, Ruhepuls oder Atemfrequenz: Schlaf allein ergibt keine Erholung."
           }
         }
       }
@@ -15701,6 +16010,17 @@
         }
       }
     },
+    "Included now" : {
+      "comment" : "Heading over the features RYFT Plus includes today, in the active view.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt enthalten"
+          }
+        }
+      }
+    },
     "Incremental area" : {
       "localizations" : {
         "de" : {
@@ -16054,6 +16374,17 @@
         }
       }
     },
+    "Later: %@. These aren't part of Plus yet." : {
+      "comment" : "The honest \"later\" sentence in the Plus introduction. 1: the items joined with the locale's list format (\"a, b and c\"). They are not available yet and no date is promised.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später: %@. Das gehört noch nicht zu Plus."
+          }
+        }
+      }
+    },
     "learned %@" : {
       "comment" : "Baseline sleep need, after \"Set by you\": the baseline RYFT learned from the nights (\"learned 7h 52m\").",
       "localizations" : {
@@ -16268,6 +16599,17 @@
         }
       }
     },
+    "Loading prices" : {
+      "comment" : "VoiceOver label of the outline placeholders while the App Store prices for RYFT Plus load.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preise werden geladen"
+          }
+        }
+      }
+    },
     "Loading the exercise's history" : {
       "comment" : "VoiceOver: the exercise page's outlines while its history loads the first time.",
       "localizations" : {
@@ -16463,6 +16805,17 @@
         }
       }
     },
+    "Manage subscription" : {
+      "comment" : "Row on Profile → RYFT Plus, link on Account, and alert button. Opens Apple's subscription settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement verwalten"
+          }
+        }
+      }
+    },
     "Mandsager et al., JAMA Network Open, 2018" : {
       "localizations" : {
         "en" : {
@@ -16603,6 +16956,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mahlzeiten"
+          }
+        }
+      }
+    },
+    "meals from photos" : {
+      "comment" : "One item in the RYFT Plus \"Later\" list: logging a meal from a photo. Lower case: it is joined into a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mahlzeiten per Foto"
           }
         }
       }
@@ -16832,6 +17196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plan benennen"
+          }
+        }
+      }
+    },
+    "Need" : {
+      "comment" : "Score guide: Label for the sleep duration needed that night.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafbedarf"
           }
         }
       }
@@ -17109,6 +17484,17 @@
         }
       }
     },
+    "No HRV has reached RYFT from your nights." : {
+      "comment" : "Score guide: The day is missing HRV. Followed by a sentence about Recovery from the nights.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine Nächte ist bei RYFT keine HRV angekommen."
+          }
+        }
+      }
+    },
     "No matches" : {
       "localizations" : {
         "de" : {
@@ -17191,6 +17577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch kein Wert für Tagesform auf der Skala von 0 bis 100"
+          }
+        }
+      }
+    },
+    "No resting heart rate has reached RYFT from your nights." : {
+      "comment" : "Score guide: The day is missing resting heart rate. Followed by a sentence about Recovery from the nights.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine Nächte ist bei RYFT kein Ruhepuls angekommen."
           }
         }
       }
@@ -17422,6 +17819,17 @@
         }
       }
     },
+    "Notes like this are written by AI from your own numbers." : {
+      "comment" : "Caption under the example coach note: says that RYFT Plus notes are written by AI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solche Notizen schreibt eine KI aus deinen eigenen Zahlen."
+          }
+        }
+      }
+    },
     "Notes: %@" : {
       "comment" : "VoiceOver: an exercise's notes in a workout. 1: the notes.",
       "localizations" : {
@@ -17506,6 +17914,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch keine Werte erfasst. Gib über die Tastatur einen Wert ein."
+          }
+        }
+      }
+    },
+    "Nothing to restore for this Apple Account." : {
+      "comment" : "Result line under Restore purchases when no RYFT Plus subscription was found.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diesen Apple-Account gibt es nichts wiederherzustellen."
           }
         }
       }
@@ -17900,6 +18319,39 @@
         }
       }
     },
+    "Opens an introduction to RYFT Plus" : {
+      "comment" : "VoiceOver hint of the RYFT Plus teaser row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet eine Einführung zu RYFT Plus"
+          }
+        }
+      }
+    },
+    "Opens Apple's purchase confirmation" : {
+      "comment" : "VoiceOver hint of a RYFT Plus product row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Kaufbestätigung von Apple"
+          }
+        }
+      }
+    },
+    "Opens Apple's subscription settings" : {
+      "comment" : "VoiceOver hint of \"Manage subscription\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Abo-Einstellungen von Apple"
+          }
+        }
+      }
+    },
     "Opens history" : {
       "comment" : "VoiceOver hint on the last-time card of an exercise's page.",
       "localizations" : {
@@ -18281,6 +18733,50 @@
         }
       }
     },
+    "Plus could not be confirmed with the App Store." : {
+      "comment" : "RYFT Plus failure notice. The Restore purchases button sits under it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus konnte nicht mit dem App Store bestätigt werden."
+          }
+        }
+      }
+    },
+    "Plus couldn't be turned on yet. Your purchase is safe with Apple, and RYFT tries again the next time it opens." : {
+      "comment" : "RYFT Plus failure notice: the server refused the confirmation. The request ID is shown behind \"Details\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus konnte noch nicht aktiviert werden. Dein Kauf ist bei Apple sicher, und RYFT versucht es beim nächsten Öffnen erneut."
+          }
+        }
+      }
+    },
+    "Plus is included with your account." : {
+      "comment" : "Footer on Profile → RYFT Plus when Plus was granted to the account rather than bought.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus ist in deinem Konto enthalten."
+          }
+        }
+      }
+    },
+    "Plus stays on until then and won't renew unless you subscribe again." : {
+      "comment" : "Footer on Profile → RYFT Plus when the subscription ends and won't renew.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus bleibt bis dahin aktiv und verlängert sich nicht, außer du abonnierst erneut."
+          }
+        }
+      }
+    },
     "Polyunsaturated fat" : {
       "localizations" : {
         "de" : {
@@ -18440,6 +18936,17 @@
         }
       }
     },
+    "Prices couldn't be loaded. Check your connection and try again." : {
+      "comment" : "Plus introduction: the App Store could not be reached. The Try again button sits under it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Preise konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut."
+          }
+        }
+      }
+    },
     "Privacy and data" : {
       "localizations" : {
         "de" : {
@@ -18461,6 +18968,17 @@
         }
       }
     },
+    "proposals for your plan" : {
+      "comment" : "One item in the RYFT Plus \"Later\" list. \"Plan\" is the training plan. Lower case: it is joined into a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschläge für deinen Plan"
+          }
+        }
+      }
+    },
     "Protein" : {
       "localizations" : {
         "de" : {
@@ -18477,6 +18995,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Proteinziel"
+          }
+        }
+      }
+    },
+    "Purchase" : {
+      "comment" : "RYFT Plus plan summary: row title; its value is \"Test purchase\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kauf"
           }
         }
       }
@@ -18597,12 +19126,24 @@
         }
       }
     },
-    "Readiness combines Recovery and sleep performance. High strain yesterday can lower it when today’s recovery is low." : {
+    "Readiness and Recovery" : {
+      "comment" : "Score guide: Title of the opening comparison card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tagesform verbindet Erholung und Schlafleistung. Hohe Belastung am Vortag kann den Wert senken, wenn du dich heute weniger gut erholt hast."
+            "value" : "Tagesform und Erholung"
+          }
+        }
+      }
+    },
+    "Readiness blends Recovery (60%) and sleep performance (40%). Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone." : {
+      "comment" : "Score guide: How Readiness is made (it = Readiness). Followed by the strain adjustment sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tagesform verbindet Erholung (60 %) und Schlafleistung (40 %). Es zählt nur gemessener Schlaf: Fehlt der Schlaf oder ist er nur aus der Zeit im Bett geschätzt, geht sie allein von der Erholung aus."
           }
         }
       }
@@ -18613,6 +19154,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kontext zur Tagesform"
+          }
+        }
+      }
+    },
+    "Readiness is today's overall score: 60% Recovery and 40% last night's sleep performance. Only measured sleep counts: when sleep is missing or estimated from time in bed, Readiness starts from Recovery alone." : {
+      "comment" : "Score guide: Readiness in the opening comparison card (it = Readiness).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Tagesform ist dein Gesamtwert für heute: 60 % Erholung und 40 % Schlafleistung der letzten Nacht. Es zählt nur gemessener Schlaf: Fehlt der Schlaf oder ist er nur aus der Zeit im Bett geschätzt, geht sie allein von der Erholung aus."
           }
         }
       }
@@ -18764,12 +19316,13 @@
         }
       }
     },
-    "Recovery combines your overnight HRV, resting heart rate, breathing rate and sleep performance. HRV above your usual level and a resting heart rate below your usual level tend to raise the score." : {
+    "Recovery compares last night's HRV and resting heart rate with your usual levels, and also weighs your breathing rate and the sleep performance of a measured night." : {
+      "comment" : "Score guide: Recovery in the opening comparison card.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Erholung berücksichtigt deine nächtliche Herzfrequenzvariabilität, den Ruhepuls, die Atemfrequenz und die Schlafleistung. Liegt deine HRV über und dein Ruhepuls unter dem persönlichen Basiswert, steigt der Wert meist."
+            "value" : "Die Erholung vergleicht HRV und Ruhepuls der letzten Nacht mit deinen üblichen Werten und bezieht auch Atemfrequenz und die Schlafleistung einer gemessenen Nacht ein."
           }
         }
       }
@@ -18891,6 +19444,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trainingsziel entfernen?"
+          }
+        }
+      }
+    },
+    "Renews on" : {
+      "comment" : "RYFT Plus plan summary: row title. The value is the date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlängert sich am"
+          }
+        }
+      }
+    },
+    "Renews on %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row. 1: a date, e.g. 19 Dec 2027.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlängert sich am %@"
           }
         }
       }
@@ -19121,6 +19696,17 @@
         }
       }
     },
+    "Restore purchases" : {
+      "comment" : "Button that checks the App Store for a subscription the user already has (Plus introduction and Profile). Use Apple's own wording.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Käufe wiederherstellen"
+          }
+        }
+      }
+    },
     "Restored %@." : {
       "comment" : "VoiceOver after Undo of a replaced exercise. 1: exercise name.",
       "localizations" : {
@@ -19319,6 +19905,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT Age: noch nicht"
+          }
+        }
+      }
+    },
+    "RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile." : {
+      "comment" : "First-run notification step: the lead under the title, before iOS asks.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT kann dir sagen, wann deine Morgenwerte da sind und wann deine Daten nicht mehr synchronisiert werden. Welche Meldungen du erhältst, wählst du im Profil."
+          }
+        }
+      }
+    },
+    "RYFT can't be reached right now. Your purchase is safe with Apple, and Plus turns on once RYFT can confirm it. Try again later." : {
+      "comment" : "RYFT Plus failure notice: RYFT's server did not answer. No button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT ist gerade nicht erreichbar. Dein Kauf ist bei Apple sicher, und Plus wird aktiviert, sobald RYFT ihn bestätigen kann. Versuche es später erneut."
+          }
+        }
+      }
+    },
+    "RYFT can't confirm your Plus right now. Your last check showed it active until %@. Plus stays off until RYFT can confirm it." : {
+      "comment" : "Notice on Profile → RYFT Plus when RYFT could not confirm Plus. 1: a date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT kann dein Plus gerade nicht bestätigen. Bei der letzten Prüfung war es bis %@ aktiv. Plus bleibt aus, bis RYFT es bestätigen kann."
           }
         }
       }
@@ -19583,6 +20202,50 @@
         }
       }
     },
+    "RYFT Plus" : {
+      "comment" : "Name of the subscription; not translated. The sheet's title, Profile's row and page title, and the name shown for a grant.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus"
+          }
+        }
+      }
+    },
+    "RYFT Plus can't be subscribed to right now." : {
+      "comment" : "Plus introduction: the App Store answered but there is nothing to offer. No button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus kann gerade nicht abonniert werden."
+          }
+        }
+      }
+    },
+    "RYFT Plus is on." : {
+      "comment" : "Title of the Plus introduction once Plus is active; also the VoiceOver announcement.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus ist aktiv."
+          }
+        }
+      }
+    },
+    "RYFT Plus restored." : {
+      "comment" : "VoiceOver announcement after Restore purchases found the subscription.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT Plus wiederhergestellt."
+          }
+        }
+      }
+    },
     "RYFT will remove the glucose readings stored for this account." : {
       "localizations" : {
         "de" : {
@@ -19827,6 +20490,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lebensmittel werden gesucht"
+          }
+        }
+      }
+    },
+    "see an example" : {
+      "comment" : "RYFT Plus teaser row. The link words after the label \"The coach's note ·\"; they open the introduction. Lower case on purpose (it follows a middle dot).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel ansehen"
           }
         }
       }
@@ -20223,6 +20897,17 @@
         }
       }
     },
+    "Sleep performance is the time you slept as a share of your need, from 0 to 100%." : {
+      "comment" : "Score guide: How to read Sleep performance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schlafleistung ist deine Schlafzeit als Anteil an deinem Schlafbedarf, von 0 bis 100 %."
+          }
+        }
+      }
+    },
     "Sleep regularity" : {
       "localizations" : {
         "en" : {
@@ -20280,6 +20965,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zeitraum"
+          }
+        }
+      }
+    },
+    "Slept" : {
+      "comment" : "Score guide: Label for time asleep.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschlafen"
           }
         }
       }
@@ -20462,6 +21158,17 @@
         }
       }
     },
+    "Still loading prices…" : {
+      "comment" : "Caption under the RYFT Plus price placeholders after a few seconds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preise werden noch geladen…"
+          }
+        }
+      }
+    },
     "Stop sharing weigh-ins" : {
       "localizations" : {
         "de" : {
@@ -20479,16 +21186,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Belastung wird angezeigt, sobald RYFT diese Aktivität erhalten hat."
-          }
-        }
-      }
-    },
-    "Strain reflects the intensity and duration of your heart-rate activity plus logged strength work. Higher values mean more load accumulated today." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Belastung berücksichtigt Intensität und Dauer der Aktivitäten mit gemessenem Puls sowie erfasstes Krafttraining. Höhere Werte zeigen mehr Belastung im Tagesverlauf."
           }
         }
       }
@@ -20573,6 +21270,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zur Prüfung eingereicht"
+          }
+        }
+      }
+    },
+    "Subscribe" : {
+      "comment" : "Trailing words on a RYFT Plus product row; tapping starts Apple's purchase confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnieren"
+          }
+        }
+      }
+    },
+    "Subscription" : {
+      "comment" : "Heading over the subscription choices in the Plus introduction. Also the row title on Profile's Plus page. Not \"plan\": that means a training plan in this app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abonnement"
           }
         }
       }
@@ -21378,6 +22097,39 @@
         }
       }
     },
+    "Test purchase" : {
+      "comment" : "Value for a RYFT Plus purchase made with an Apple test account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testkauf"
+          }
+        }
+      }
+    },
+    "Test purchases aren't charged." : {
+      "comment" : "Footer on Profile → RYFT Plus under a test purchase (an Apple test account).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testkäufe werden nicht abgerechnet."
+          }
+        }
+      }
+    },
+    "Thank you." : {
+      "comment" : "One calm line under \"RYFT Plus is on.\" in the Plus introduction.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke."
+          }
+        }
+      }
+    },
     "That habit couldn't be saved. Try again." : {
       "comment" : "Add a habit: the platform took the habit's id twice (409), so it wasn't created.",
       "localizations" : {
@@ -21416,6 +22168,28 @@
         }
       }
     },
+    "The App Store couldn't verify this purchase, so Plus stays off. Restore purchases to check again." : {
+      "comment" : "RYFT Plus failure notice when Apple's signature could not be verified.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der App Store konnte diesen Kauf nicht verifizieren, daher bleibt Plus aus. Stelle deine Käufe wieder her, um es erneut zu prüfen."
+          }
+        }
+      }
+    },
+    "The App Store isn't available right now. Try again later." : {
+      "comment" : "RYFT Plus failure notice. A Try again button sits under it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der App Store ist gerade nicht verfügbar. Versuche es später erneut."
+          }
+        }
+      }
+    },
     "The average of your daily resting heart rate from Apple Health, over the days that have one. It needs 4 such days. Above 60 bpm it adds years." : {
       "localizations" : {
         "en" : {
@@ -21428,6 +22202,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Durchschnitt deines täglichen Ruhepulses aus Apple Health, über die Tage, die einen haben. Dafür braucht es 4 solche Tage. Über 60 bpm kommen Jahre dazu."
+          }
+        }
+      }
+    },
+    "The coach's note" : {
+      "comment" : "RYFT Plus. The teaser row's label in the brief card on Today, and the first heading of the Plus introduction. The coach is RYFT's guidance on Today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Notiz des Coachs"
+          }
+        }
+      }
+    },
+    "the coach's note" : {
+      "comment" : "One item in the RYFT Plus \"Later\" list: the coach's short note on Today. Lower case: it is joined into a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "die Notiz des Coachs"
+          }
+        }
+      }
+    },
+    "The coach's note. See an example." : {
+      "comment" : "VoiceOver label of the RYFT Plus teaser row in the brief card (no middle dot).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Notiz des Coachs. Beispiel ansehen."
           }
         }
       }
@@ -21560,6 +22367,17 @@
         }
       }
     },
+    "The load of your day: the intensity and duration of your heart-rate activity plus logged strength work." : {
+      "comment" : "Score guide: What Strain measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Belastung deines Tages: Intensität und Dauer deiner Aktivitäten mit gemessenem Puls sowie erfasstes Krafttraining."
+          }
+        }
+      }
+    },
     "The model estimates caffeine remaining at bedtime from when and how much you logged. An earlier last dose leaves more time for it to clear." : {
       "localizations" : {
         "de" : {
@@ -21588,6 +22406,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die neue Übung beginnt mit einem Satz."
+          }
+        }
+      }
+    },
+    "The night's sleep was only estimated from time in bed, so this Readiness starts from Recovery alone." : {
+      "comment" : "Score guide: Readiness note when the night had only time in bed (sleep_estimated).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlaf dieser Nacht ist nur aus der Zeit im Bett geschätzt, deshalb geht diese Tagesform allein von der Erholung aus."
+          }
+        }
+      }
+    },
+    "The night's sleep was only estimated from time in bed, so this Recovery leaves it out." : {
+      "comment" : "Score guide: Recovery note when the night had only time in bed (sleep_estimated); it = the night's sleep.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Schlaf dieser Nacht ist nur aus der Zeit im Bett geschätzt, deshalb lässt diese Erholung ihn außen vor."
           }
         }
       }
@@ -21772,6 +22612,17 @@
         }
       }
     },
+    "The subscription renews automatically each period until you cancel it. Your Apple Account is charged when you confirm, and again at the start of each period. To avoid the next charge, cancel at least 24 hours before the period ends, in your App Store account settings." : {
+      "comment" : "Auto-renewal disclosure under the RYFT Plus purchase buttons (App Store Review Guideline 3.1.2). Contains no price, period or currency on purpose: those are shown above it. Keep the 24 hours.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Abonnement verlängert sich automatisch um jeweils einen Zeitraum, bis du es kündigst. Dein Apple-Account wird bei der Bestätigung belastet und danach zu Beginn jedes Zeitraums. Um die nächste Abbuchung zu vermeiden, kündige mindestens 24 Stunden vor Ende des Zeitraums in den Einstellungen deines App-Store-Kontos."
+          }
+        }
+      }
+    },
     "The timeline isn't available for this night." : {
       "comment" : "Sleep's hypnogram tile when the night has stage totals but no timeline.",
       "localizations" : {
@@ -21779,6 +22630,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für diese Nacht ist kein Verlauf verfügbar."
+          }
+        }
+      }
+    },
+    "The weekly review" : {
+      "comment" : "RYFT Plus feature, title. A look back at the week.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Wochenrückblick"
+          }
+        }
+      }
+    },
+    "the weekly review" : {
+      "comment" : "One item in the RYFT Plus \"Later\" list: a look back at the week. Lower case: it is joined into a sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "der Wochenrückblick"
           }
         }
       }
@@ -21826,6 +22699,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diese Menge an zugesetztem Zucker wird durch den Trainingsfreibetrag abgedeckt. Das Modell berücksichtigt Kohlenhydrate zum Auffüllen der Speicher rund um geeignete Einheiten."
+          }
+        }
+      }
+    },
+    "This App Store subscription is linked to another RYFT account. Sign in with that account to use it." : {
+      "comment" : "RYFT Plus failure notice. Never say which account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses App-Store-Abonnement ist mit einem anderen RYFT-Konto verknüpft. Melde dich mit diesem Konto an, um es zu nutzen."
           }
         }
       }
@@ -22486,7 +23370,7 @@
       }
     },
     "Log out anyway" : {
-      "comment" : "Log out: delete the activities and nights not at RYFT yet.",
+      "comment" : "Log out despite what it costs: the activities and nights not at RYFT yet (the log-out confirmation), or signing back in without Apple or Google sign-in (Sign-in methods).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23128,6 +24012,28 @@
         }
       }
     },
+    "Not active" : {
+      "comment" : "Profile → RYFT Plus: the subscription row's value when the user has no Plus.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aktiv"
+          }
+        }
+      }
+    },
+    "Not active yet" : {
+      "comment" : "Detail line on Profile's RYFT Plus row after a purchase that has not been activated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch nicht aktiv"
+          }
+        }
+      }
+    },
     "Not allowed in iOS Settings." : {
       "localizations" : {
         "de" : {
@@ -23188,6 +24094,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch nicht bestätigt: %@"
+          }
+        }
+      }
+    },
+    "Not confirmed · as of %@" : {
+      "comment" : "Detail line on Profile's RYFT Plus row when RYFT could not confirm Plus. 1: the date it was last known to be active.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bestätigt · Stand %@"
           }
         }
       }
@@ -24252,6 +25169,17 @@
         }
       }
     },
+    "Recovery from your nights uses the other inputs that arrived." : {
+      "comment" : "Score guide: After a missing-signal sentence (No HRV has reached RYFT …); about Recovery from the nights, not a check-in estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Erholung aus deinen Nächten beruht auf den anderen Daten, die angekommen sind."
+          }
+        }
+      }
+    },
     "Refreshing %@ didn't work." : {
       "localizations" : {
         "de" : {
@@ -25119,6 +26047,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sportarten suchen"
+          }
+        }
+      }
+    },
+    "See what Plus adds" : {
+      "comment" : "Row on Profile → RYFT Plus for a user without Plus: opens the introduction to RYFT Plus.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ansehen, was Plus bringt"
           }
         }
       }
@@ -26672,16 +27611,6 @@
         }
       }
     },
-    "Tell me when my first scores are ready" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Benachrichtige mich, wenn meine ersten Werte vorliegen"
-          }
-        }
-      }
-    },
     "Tell RYFT what you wear to see how to set up your data." : {
       "comment" : "Devices & sync when no tracker is chosen.",
       "localizations" : {
@@ -27266,6 +28195,28 @@
         }
       }
     },
+    "This purchase isn't linked to a RYFT account yet. Support can link it with the order ID from Apple's receipt email." : {
+      "comment" : "RYFT Plus failure notice. The order ID is on Apple's receipt email (Bestellnummer).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Kauf ist noch keinem RYFT-Konto zugeordnet. Der Support kann ihn mit der Bestellnummer aus der Quittungs-E-Mail von Apple zuordnen."
+          }
+        }
+      }
+    },
+    "This Recovery is estimated from your morning check-in, not scored overnight." : {
+      "comment" : "Score guide: Note under a Recovery the tile shows as a check-in estimate.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Erholung ist aus deinem Check-in am Morgen geschätzt, nicht über Nacht berechnet."
+          }
+        }
+      }
+    },
     "This removes the habit from your Journal." : {
       "comment" : "The message of the dialog that deletes one of the user's own habits.",
       "localizations" : {
@@ -27335,6 +28286,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du stoppst den direkten Abgleich und entfernst die Gesundheitsdaten aus dieser Verbindung. Über Apple Health abgeglichene Kopien bleiben erhalten. Wenn der Anbieter es unterstützt, bittet RYFT ihn um Widerruf des Zugriffs."
+          }
+        }
+      }
+    },
+    "This test purchase isn't linked to a RYFT account. Buy it again to link it." : {
+      "comment" : "RYFT Plus failure notice for a purchase made with a test account (sandbox).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Testkauf ist keinem RYFT-Konto zugeordnet. Kaufe ihn erneut, um ihn zuzuordnen."
           }
         }
       }
@@ -27461,6 +28423,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafdauer pro Nacht"
+          }
+        }
+      }
+    },
+    "Time at higher heart rates, longer sessions and logged strength work add to it through the day." : {
+      "comment" : "Score guide: What adds to Strain through the day.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit bei höherem Puls, längere Einheiten und erfasstes Krafttraining erhöhen die Belastung im Laufe des Tages."
           }
         }
       }
@@ -28723,6 +29696,17 @@
         }
       }
     },
+    "Waiting for approval" : {
+      "comment" : "RYFT Plus: title while a purchase needs approval from a family organiser (Ask to Buy). Also Profile row detail.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Freigabe"
+          }
+        }
+      }
+    },
     "Waiting for heart rate" : {
       "comment" : "Activity detail: strain pending, heart rate may still arrive.",
       "localizations" : {
@@ -29094,6 +30078,17 @@
         }
       }
     },
+    "What Plus adds" : {
+      "comment" : "Heading over the list of features RYFT Plus includes today.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das bringt Plus"
+          }
+        }
+      }
+    },
     "What reaches RYFT" : {
       "comment" : "Section of a setup card: signal by signal.",
       "localizations" : {
@@ -29201,6 +30196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neuigkeiten"
+          }
+        }
+      }
+    },
+    "When yesterday's Strain was above 14 and today's Recovery is below 50, Readiness loses up to 10 points: the loss grows as that Strain goes from 14 to 21. Readiness always stays between 1 and 100." : {
+      "comment" : "Score guide: The strain adjustment to Readiness and its bounds, in the opening comparison card and the Readiness section.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lag deine Belastung gestern über 14 und liegt deine Erholung heute unter 50, verliert die Tagesform bis zu 10 Punkte: Der Abzug wächst mit dieser Belastung von 14 bis 21. Die Tagesform bleibt immer zwischen 1 und 100."
           }
         }
       }
@@ -30388,12 +31394,34 @@
         }
       }
     },
+    "Your load this week is 810, above your usual 600. Sleep averaged 6 h 40 min against a need of 7 h 30. Today asks for less: an easy session or a rest day fits those numbers." : {
+      "comment" : "The example coach note in the Plus introduction. Made-up numbers; descriptive wording only (never risk, injury or diagnosis). \"Load\" is the training-load number; \"usual\" is the user's own baseline. Keep the numbers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Belastung liegt diese Woche bei 810 und damit über deinem Üblichen von 600. Dein Schlaf lag im Schnitt bei 6 Std. 40 Min., dein Bedarf bei 7 Std. 30 Min. Heute ist weniger dran: Eine leichte Einheit oder ein Ruhetag passt zu diesen Zahlen."
+          }
+        }
+      }
+    },
     "Your log shows low energy or carbohydrate intake for a demanding day. Check for missing meals and compare your intake with the coaching targets." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Protokoll zeigt für einen anstrengenden Tag eine niedrige Energie- oder Kohlenhydratzufuhr. Prüfe, ob Mahlzeiten fehlen, und vergleiche deine Zufuhr mit den Coaching-Zielen."
+          }
+        }
+      }
+    },
+    "Your need starts from your baseline. Each point of a day's Strain adds 3 minutes to the following night's need, at most 60. Sleep debt adds to it; a nap lowers it." : {
+      "comment" : "Score guide: How the served sleep need is made (base + strain + debt − nap; it = the need).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlafbedarf geht von deinem Grundbedarf aus. Jeder Punkt Belastung eines Tages erhöht den Bedarf der folgenden Nacht um 3 Minuten, höchstens um 60. Ein Schlafrückstand erhöht ihn, ein Nickerchen senkt ihn."
           }
         }
       }
@@ -30489,6 +31517,17 @@
         }
       }
     },
+    "Your overall score for the day." : {
+      "comment" : "Score guide: What Readiness measures.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Gesamtwert für den Tag."
+          }
+        }
+      }
+    },
     "Your own habits can be deleted. The built-in ones can only be turned off." : {
       "comment" : "Journal settings: the footer under the group of the user's own habits.",
       "localizations" : {
@@ -30496,6 +31535,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eigene Gewohnheiten kannst du löschen. Vordefinierte Gewohnheiten lassen sich deaktivieren."
+          }
+        }
+      }
+    },
+    "Your purchase is complete. RYFT is turning Plus on." : {
+      "comment" : "Body under \"Activating Plus…\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kauf ist abgeschlossen. RYFT schaltet Plus gerade frei."
           }
         }
       }
@@ -32215,18 +33265,6 @@
         }
       }
     },
-    "Allow" : {
-      "comment" : "A button that enables push notifications.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlauben"
-          }
-        }
-      }
-    },
     "Allow access" : {
       "comment" : "Text for a button that asks the user to allow access to Apple Health.",
       "isCommentAutoGenerated" : true,
@@ -32271,6 +33309,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Training ist leer. Füge deine erste Übung hinzu."
+          }
+        }
+      }
+    },
+    "An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Beispiel. Was dein Sperrbildschirm zeigt, richtet sich nach deiner iOS-Einstellung für Vorschauen. Was RYFT sendet, änderst du unter Profil → Mitteilungen."
           }
         }
       }
@@ -33714,6 +34762,17 @@
         }
       }
     },
+    "Example notification from RYFT. %@. %@" : {
+      "comment" : "VoiceOver for the lock-screen example in the notification primer: the example's title, then its message.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispielmitteilung von RYFT. %@. %@"
+          }
+        }
+      }
+    },
     "Exercise" : {
       "comment" : "The name of the exercise.",
       "isCommentAutoGenerated" : true,
@@ -33949,18 +35008,6 @@
         }
       }
     },
-    "Get your recovery each morning" : {
-      "comment" : "A title for a card that asks the user to enable push notifications.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jeden Morgen deine Erholung sehen"
-          }
-        }
-      }
-    },
     "Give the plan a name." : {
       "comment" : "Error message when a plan is missing a name.",
       "isCommentAutoGenerated" : true,
@@ -34053,6 +35100,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abgleich mit Apple Health pausiert: %@"
+          }
+        }
+      }
+    },
+    "Hear from RYFT when it matters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von RYFT hören, wenn es zählt"
           }
         }
       }
@@ -34367,7 +35424,7 @@
       }
     },
     "iOS asks next" : {
-      "comment" : "VoiceOver hint on Today's Connect Apple Health button: iOS's own permission prompt comes next.",
+      "comment" : "VoiceOver hint on the notification primer's Continue button: iOS's own permission prompt comes next.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35800,6 +36857,17 @@
         }
       }
     },
+    "now" : {
+      "comment" : "The time label on the lock-screen example notification in the notification primer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jetzt"
+          }
+        }
+      }
+    },
     "Obliques" : {
       "comment" : "Display name for the Obliques muscle group.",
       "isCommentAutoGenerated" : true,
@@ -35926,6 +36994,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profil öffnen"
+          }
+        }
+      }
+    },
+    "Open RYFT to see how you recovered overnight." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne RYFT, um zu sehen, wie du dich über Nacht erholt hast."
           }
         }
       }
@@ -36137,6 +37215,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pausiert"
+          }
+        }
+      }
+    },
+    "Payment needs attention" : {
+      "comment" : "Detail line on Profile's RYFT Plus row while Apple retries a payment (billing grace period).",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlung braucht Aufmerksamkeit"
+          }
+        }
+      }
+    },
+    "Payment needs attention. Plus stays on while Apple tries again." : {
+      "comment" : "Notice on Profile → RYFT Plus during the billing grace period.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zahlung braucht Aufmerksamkeit. Plus bleibt aktiv, während Apple es erneut versucht."
           }
         }
       }
@@ -38076,6 +39176,16 @@
         }
       }
     },
+    "These steps make sure your tracker's data reaches Apple Health, so RYFT has something to read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Schritte sorgen dafür, dass die Daten deines Trackers in Apple Health ankommen, damit RYFT etwas zu lesen hat."
+          }
+        }
+      }
+    },
     "This build has no RYFT server configured." : {
       "comment" : "Error message when the app is missing a RYFT server configuration.",
       "isCommentAutoGenerated" : true,
@@ -39116,6 +40226,16 @@
         }
       }
     },
+    "Your first sync is already running. These steps make sure your tracker's data reaches Apple Health." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine erste Synchronisierung läuft bereits. Diese Schritte sorgen dafür, dass die Daten deines Trackers in Apple Health ankommen."
+          }
+        }
+      }
+    },
     "Your health is in balance." : {
       "comment" : "Sentence displayed on the Today screen when the user's health is in balance.",
       "isCommentAutoGenerated" : true,
@@ -39124,6 +40244,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Werte liegen im Gleichgewicht."
+          }
+        }
+      }
+    },
+    "Your morning score is ready" : {
+      "comment" : "The title of the example notification for a morning score, on the lock screen and in its VoiceOver label.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Morgenwerte sind da"
           }
         }
       }
@@ -39184,6 +40315,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine RYFT-Daten wurden gelöscht. Die Anmeldung wird im Hintergrund entfernt."
+          }
+        }
+      }
+    },
+    "Your RYFT Plus subscription is billed by Apple and keeps renewing after the account is deleted. Cancel it in the App Store first." : {
+      "comment" : "Second paragraph of the \"Delete your RYFT account?\" alert, shown only when the user has an App Store subscription that renews.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein RYFT-Plus-Abonnement wird von Apple abgerechnet und läuft nach dem Löschen des Kontos weiter. Kündige es vorher im App Store."
           }
         }
       }
@@ -39508,6 +40650,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Füge diesem RYFT-Konto die Google-Anmeldung hinzu. Deine bisherigen Daten bleiben erhalten."
+          }
+        }
+      }
+    },
+    "This account signs in with email and password, which this version of RYFT doesn't offer. Add Apple or Google sign-in now so you can open this account again after you log out." : {
+      "comment" : "Sign-in methods, opened from Log out: an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei diesem Konto meldest du dich mit E-Mail und Passwort an. Das bietet diese Version von RYFT nicht an. Füge jetzt die Apple- oder Google-Anmeldung hinzu, damit du dieses Konto nach dem Abmelden wieder öffnen kannst."
+          }
+        }
+      }
+    },
+    "Without Apple or Google sign-in, you can't sign back in to this account yourself." : {
+      "comment" : "Sign-in methods, opened from Log out: under Log out anyway.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Apple- oder Google-Anmeldung kannst du dich nicht mehr selbst bei diesem Konto anmelden."
+          }
+        }
+      }
+    },
+    "Add Apple or Google sign-in first?" : {
+      "comment" : "Onboarding, before signing out an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuerst Apple- oder Google-Anmeldung hinzufügen?"
+          }
+        }
+      }
+    },
+    "Add Apple or Google" : {
+      "comment" : "Onboarding's warning before another account: open Sign-in methods.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple oder Google hinzufügen"
+          }
+        }
+      }
+    },
+    "Use another account anyway" : {
+      "comment" : "Onboarding's warning before another account: sign out all the same.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem anderes Konto verwenden"
+          }
+        }
+      }
+    },
+    "This account signs in with email and password, which this version of RYFT doesn't offer. Without Apple or Google sign-in, you can't sign back in to this account yourself." : {
+      "comment" : "Onboarding's warning before signing out an email-only account in a build without email sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei diesem Konto meldest du dich mit E-Mail und Passwort an. Das bietet diese Version von RYFT nicht an. Ohne Apple- oder Google-Anmeldung kannst du dich nicht mehr selbst bei diesem Konto anmelden."
+          }
+        }
+      }
+    },
+    "This iPhone synced another RYFT account until %@, one you logged in to with email. This version of RYFT signs in with Apple or Google only: if that was you and you added one of them to that account, log out and continue with it. If not, support can help you reach it." : {
+      "comment" : "Account hint, a build without email sign-in: the other account was opened with email. The argument is a date.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses iPhone hat bis %@ ein anderes RYFT-Konto mit E-Mail-Anmeldung abgeglichen. Diese Version von RYFT bietet nur die Anmeldung mit Apple oder Google: Wenn es dir gehört und du eine davon zu diesem Konto hinzugefügt hast, melde dich ab und melde dich damit an. Wenn nicht, hilft dir der Support, es zu erreichen."
           }
         }
       }

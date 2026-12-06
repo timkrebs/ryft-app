@@ -282,13 +282,16 @@ struct PushRegistrarTests {
         #expect(!push.showsPrePrompt)
     }
 
-    @Test func notNowAsksOnceMoreAfterFourteenDays() throws {
+    @Test func notNowAsksOnceMoreAfterFourteenDays() async throws {
         let clock = try #require(env.clock as? TestClock)
         let push = PushRegistrar(env: env)
+        await push.readAuthorizationStatus()
         push.syncSucceeded()
         push.dismissPrompt()
         #expect(!push.showsPrePrompt)
-        #expect(!PushRegistrar(env: env).showsPrePrompt) // remembered
+        let relaunched = PushRegistrar(env: env)
+        await relaunched.readAuthorizationStatus()
+        #expect(!relaunched.showsPrePrompt)
         clock.advance(by: .seconds(13 * 24 * 3600))
         #expect(!push.showsPrePrompt)
         clock.advance(by: .seconds(24 * 3600))
@@ -306,6 +309,18 @@ struct PushRegistrarTests {
         #expect(notifier.authorizationPrompts == 1)
         #expect(push.isAllowed && notifier.registeredForRemote)
         #expect(!push.showsPrePrompt)
+    }
+
+    @Test func anEnforcedInviteGateHoldsThePrimerAndRegistration() async {
+        let apiStatus = APIStatus()
+        apiStatus.observe([.inviteRequired], enforced: true)
+        let push = PushRegistrar(env: env, apiStatus: apiStatus)
+        await push.readAuthorizationStatus()
+        #expect(push.primerDue && !push.showsPrimer)
+        await push.accept()
+        await push.didRegister(deviceToken: token)
+        #expect(notifier.authorizationPrompts == 0 && !notifier.registeredForRemote)
+        #expect(api.count("registerPush") == 0)
     }
 
     @Test func aRefusalDoesNotRegister() async {
@@ -446,11 +461,12 @@ struct PushRegistrarTests {
     @Test func todayShowsTheCardOnlyWithoutCoachMarks() async {
         let state = AppState(env: env)
         let push = PushRegistrar(env: env)
+        await push.readAuthorizationStatus()
         push.syncSucceeded()
         let today = TodayViewModel(state: state, sync: SyncService.ungated(env: env),
                                    coordinator: SyncCoordinator(steps: NoSteps(), clock: env.clock), push: push)
         #expect(today.showsPushPrompt)
-        today.dismissPushPrompt()
+        push.dismissPrompt()
         #expect(!today.showsPushPrompt)
     }
 }
@@ -695,12 +711,13 @@ struct NotificationSettingsViewModelTests {
                                    coordinator: SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync),
                                                                 clock: state.env.clock),
                                    push: push, apiStatus: APIStatus())
+        await push.readAuthorizationStatus()
         push.syncSucceeded()
         #expect(!today.showsPushPrompt) // not rolled out yet
         flags.apply(RemoteConfig(flags: ["push.enabled": true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
         flags.applyPending()
         #expect(today.showsPushPrompt)
-        today.dismissPushPrompt()
+        push.dismissPrompt()
         #expect(!today.showsPushPrompt)
     }
 

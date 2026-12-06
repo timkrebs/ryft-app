@@ -11,6 +11,8 @@ private final class GateFlags: FeatureFlagProvider {
     var on = true
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
     var newestAnalytics: AnalyticsConfig? { nil }
+    var plusConfig: PlusConfig? { nil }
+    var newestPlus: PlusConfig? { nil }
     func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && on }
     func source(of flag: FeatureFlag) -> FlagSource { .override }
     func newest(_ flag: FeatureFlag) -> Bool { isOn(flag) }

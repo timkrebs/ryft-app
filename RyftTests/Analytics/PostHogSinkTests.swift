@@ -1194,7 +1194,7 @@ struct PostHogFenceTests {
     private func liveAnalytics(_ sink: PostHogSink, defaults: UserDefaults, signedIn: SignedInSwitch,
                                policy: PolicySwitch) -> Analytics {
         Analytics(sink: sink, flags: StaticFlags([.analyticsEnabled: true], analytics: AnalyticsFixture.config),
-                  defaults: defaults, isDemo: { false }, isSignedIn: { signedIn.on }, policy: { policy.standing },
+                  defaults: defaults, isDemo: { false }, accountID: { signedIn.accountID }, policy: { policy.standing },
                   onRefused: { Issue.record("refused: \($0)") })
     }
 

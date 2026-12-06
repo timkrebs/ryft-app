@@ -38,6 +38,17 @@ struct CoachWhySheet: View {
     }
 }
 
+/// "What shapes your scores?" from the sheet's link: today's score row as the guide's values, opened at the top. Reads
+/// `AppState` only once pushed, as the guide did before it took its content (RFT-194).
+private struct CoachScoreGuideLink: View {
+    @Environment(AppState.self) private var state
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        RecoveryScoreGuide(content: ScoreGuideContent(score: state.today?.score, locale: locale), opening: nil)
+    }
+}
+
 /// The sheet's own words (the brief's sentences are the mapper's), in the environment's locale.
 struct CoachWhyWords {
     let title: String
@@ -134,7 +145,7 @@ private struct CoachWhyBody: View {
                 }
             }
             NavigationLink {
-                RecoveryScoreGuide()
+                CoachScoreGuideLink()
             } label: {
                 Text(verbatim: words.link)
                     .multilineTextAlignment(.leading)

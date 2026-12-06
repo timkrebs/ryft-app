@@ -316,6 +316,17 @@
         }
       }
     },
+    "Strain %@ of 21, all out" : {
+      "comment" : "Widget VoiceOver: strain at or above 18 on the 0 to 21 scale.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung %@ von 21, maximal"
+          }
+        }
+      }
+    },
     "Today's readiness, or how far scoring your night is." : {
       "localizations" : {
         "de" : {

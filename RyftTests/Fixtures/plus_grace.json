@@ -1,0 +1,9 @@
+{
+  "active": true,
+  "source": "app_store",
+  "product": "dev.timkrebs.ryft.plus.yearly",
+  "expires_at": "2027-12-19T08:00:00Z",
+  "will_renew": true,
+  "in_grace": true,
+  "environment": "production"
+}

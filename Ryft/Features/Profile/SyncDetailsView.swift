@@ -15,6 +15,9 @@ struct SyncDetailsView: View {
     @State private var showClaimConfirm = false
 
     var body: some View {
+        #if DEBUG
+        let _ = model.countBodyPass()
+        #endif
         SubpageScaffold(Text("Sync details"), navigation: placement.navigation, isSheet: placement.isSheet) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 if model.isOffline {

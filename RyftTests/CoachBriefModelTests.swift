@@ -8,6 +8,8 @@ import Testing
 private final class KilledFlags: FeatureFlagProvider {
     var onNewest: (@MainActor () -> Void)?
     var newestAnalytics: AnalyticsConfig? { nil }
+    var plusConfig: PlusConfig? { nil }
+    var newestPlus: PlusConfig? { nil }
     func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation }
     func source(of flag: FeatureFlag) -> FlagSource { .override }
     func newest(_ flag: FeatureFlag) -> Bool { false }
@@ -23,6 +25,8 @@ private final class SwitchableFlags: FeatureFlagProvider {
     var newestOn = true
     @ObservationIgnored var onNewest: (@MainActor () -> Void)?
     var newestAnalytics: AnalyticsConfig? { nil }
+    var plusConfig: PlusConfig? { nil }
+    var newestPlus: PlusConfig? { nil }
     func isOn(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && shown }
     func source(of flag: FeatureFlag) -> FlagSource { .override }
     func newest(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation && newestOn }

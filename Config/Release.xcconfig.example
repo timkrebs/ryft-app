@@ -1,8 +1,11 @@
-// Release builds use the committed production values. Point the Release
-// configuration straight at Config/Production.xcconfig in Xcode (Project → Info →
-// Configurations) and this file isn't needed. Until then, copy it to
-// Config/Release.xcconfig (git-ignored):
+// Release builds use the committed production values, including the auth entry (`social`,
+// set per configuration in Production.xcconfig). Point the Release configuration straight at
+// Config/Production.xcconfig in Xcode (Project → Info → Configurations) and this file isn't
+// needed. Until then, copy it to Config/Release.xcconfig (git-ignored):
 //
 //   cp Config/Release.xcconfig.example Config/Release.xcconfig
+//
+// Don't set RYFT_AUTH_ENTRY here: a Release build that isn't `social` fails to compile
+// (docs/AUTH_ROLLOUT.md).
 
 #include "Production.xcconfig"

@@ -286,6 +286,8 @@ struct CoachBriefFlagTests {
         func source(of flag: FeatureFlag) -> FlagSource { .override }
         func newest(_ flag: FeatureFlag) -> Bool { flag == .todayRecommendation ? newestValue : flag.compiledDefault }
         var newestAnalytics: AnalyticsConfig? { nil }
+        var plusConfig: PlusConfig? { nil }
+        var newestPlus: PlusConfig? { nil }
         func known(_ flag: FeatureFlag) -> Bool? { newest(flag) }
     }
 

@@ -2,6 +2,12 @@ import SwiftUI
 import Testing
 @testable import Ryft
 
+/// What `Analytics.track` was asked for, in order (`Analytics.onTrack`).
+@MainActor
+private final class TrackedEvents {
+    var events: [AnalyticsEvent] = []
+}
+
 @Suite("First run Apple Health")
 @MainActor
 struct FirstRunHealthTests {
@@ -65,7 +71,7 @@ struct FirstRunHealthTests {
         model.answerWear(["garmin"])
         #expect(model.flowStep == nil && !model.showsAnalyticsStep)
         #expect(HealthBootstrap.needsIntro(in: env))
-        HealthOnboardingViewModel(env: env).notNow()
+        HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
         #expect(!HealthBootstrap.needsIntro(in: env) && env.settings.healthIntroDeclined)
         #expect(model.showsTrackerSetup)
         let probesBefore = health.accessStatusReads
@@ -88,6 +94,44 @@ struct FirstRunHealthTests {
         await profile.start(stagger: false)
         #expect(profile.phase == .notAsked && CheckSyncPrimary.decide(profile.phase) == .allowAccess)
         #expect(health.authorizationRequests == 0)
+    }
+
+    /// Codex r1, finding 4: an account past its first run that put Apple Health off, signed out (which clears the
+    /// install's intro flags) and back in sees the intro again, since iOS never asked. Its answer is not a first-run
+    /// result. On a true first run both answers still are. Asserted on what is tracked: `onboarding_step_result` is named
+    /// by no published policy version, so no sink ever sees it.
+    @Test(arguments: [false, true], [OnboardingStepResult.continued, .skipped])
+    func theHealthIntroRecordsAResultOnlyOnTheFirstRun(returning: Bool, answer: OnboardingStepResult) async {
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let env = AppEnvironment.test(health: health, online: false)
+        let tracked = TrackedEvents()
+        env.analytics.onTrack = { tracked.events.append($0) }
+        let state = AppState(env: env)
+        state.user = MockData.user
+        var model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+        await model.check()
+        #expect(model.isFirstRun && model.isDue(.health))
+        if returning {
+            HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
+            model.reachedTabs()
+            env.settings.clearPerUserState() // the sign-out
+            model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {} // signed back in
+            await model.check()
+            #expect(!model.isFirstRun && model.isDue(.health), "the intro shows again")
+        }
+        tracked.events.removeAll()
+
+        let intro = HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered)
+        if answer == .continued { await intro.connect() } else { intro.notNow() }
+
+        let results = tracked.events.filter { if case .onboardingStepResult = $0 { true } else { false } }
+        #expect(results == (returning ? [] : [.onboardingStepResult(.health, answer)]))
+        #expect(model.firstRunShown.contains(.health) == !returning, "the first run's slot, on answer")
+        // The buttons themselves as before.
+        #expect(tracked.events.contains(.healthAccessRequested) == (answer == .continued))
+        #expect(health.authorizationRequests == (answer == .continued ? 1 : 0))
+        #expect(env.settings.healthIntroDone && env.settings.healthIntroDeclined == (answer == .skipped))
     }
 
     @Test func bootstrapNeedsAnAnsweredIntroAndAvailableHealthKit() {

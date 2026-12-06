@@ -31,7 +31,7 @@ enum WipeResume: Equatable {
 
 /// Removes the store's files before the container opens. It's the only code that deletes a live store, so it runs on
 /// nothing but an entry `AuthService` resolved at this launch, never over rows that are parked within their limit, and
-/// never while the entry parks workouts or any are parked (`holdsParkedWork`).
+/// never while the entry parks workouts or parked work remains (`holdsParkedWork`).
 /// A replace doesn't depend on the delete that failed, and takes the WAL, free pages and history with it. The wipe still
 /// runs afterwards: a file that couldn't go, or a copy SwiftData brought back, is caught there.
 enum StoreReset {
@@ -63,7 +63,7 @@ enum StoreReset {
         // Never over parked rows, whoever's they are and whatever the entry: the object wipe runs instead and keeps
         // them (RFT-124, Codex round 4: B's owed sign-out took A's parked workouts with the file).
         guard !holdsParkedWork(store: store) else {
-            OrphanedStoreCleanup.log.notice("Store reset refused: the store holds parked workouts")
+            OrphanedStoreCleanup.log.notice("Store reset refused: the store holds parked Train work")
             return outcome
         }
         // The name too: only the app's store file, never the `/dev/null` of a store in memory.
@@ -95,8 +95,8 @@ enum StoreReset {
 
     // MARK: parked work
 
-    /// Beside the store and not one of its files, so a replace never takes it. Written by `TrainStore.wipe` before it
-    /// saves a parking mark, removed once no row is parked: it errs towards refusing a reset, never towards taking one.
+    /// Codex r2 on #197, finding 2. Before saving parked workouts or a discard's erasure, write this beside the store.
+    /// It keeps a reset from taking the only record of that work.
     /// A file, not the defaults: it's read before the container opens, and before the first unlock too.
     static func parkedWorkMarker(store: URL) -> URL {
         store.deletingLastPathComponent().appendingPathComponent("Train.parked")

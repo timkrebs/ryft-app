@@ -76,17 +76,20 @@ struct FirstRunHeader: View {
 /// `.pinnedBar { … }` on this view.
 struct OnboardingScreen<Content: View>: View {
     private let title: Text
-    private let lead: Text
+    private let lead: Text?
+    private let leadIdentifier: String?
     private let showsLockup: Bool
     private let dismissible: Bool
     private let progress: FirstRunProgress?
     private let content: Content
 
     /// `dismissible`: the step can wait (`OnboardingCoordinator.canDefer`); as a sheet only then does it show the grabber.
-    init(title: Text, lead: Text, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+    init(title: Text, lead: Text?, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+         leadIdentifier: String? = nil,
          @ViewBuilder content: () -> Content) {
         self.title = title
         self.lead = lead
+        self.leadIdentifier = leadIdentifier
         self.showsLockup = showsLockup
         self.dismissible = dismissible
         self.progress = progress
@@ -102,11 +105,16 @@ struct OnboardingScreen<Content: View>: View {
                         .accessibilitySortPriority(2)
                 }
                 .accessibilityElement(children: .contain)
-                lead
+                if let lead {
+                    Group {
+                        if let leadIdentifier { lead.accessibilityIdentifier(leadIdentifier) }
+                        else { lead }
+                    }
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, OnboardingSpec.leadGap)
+                }
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.top, OnboardingSpec.contentGap)
             }
@@ -219,7 +227,6 @@ enum OnboardingPointSpec {
 struct InviteCodeView: View {
     let model: OnboardingCoordinator
     var progress: FirstRunProgress?
-    @Environment(AuthService.self) private var auth
     /// The launch sequence plays over the root: no keyboard over its arcs, no keystrokes into a field nobody sees.
     @Environment(\.launchCoversRoot) private var launchCovers
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -285,10 +292,14 @@ struct InviteCodeView: View {
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            PillButton(Text("Use another account"), style: .secondary) { await auth.signOut() }
-                .disabled(model.isWorking)
-                .padding(.top, OnboardingSpec.actionGap)
+            PillButton(Text("Use another account"), style: .secondary, busy: model.checkingSwitch == .invite) {
+                await model.requestAccountSwitch(.invite)
+            }
+            .disabled(model.isWorking)
+            .padding(.top, OnboardingSpec.actionGap)
+            .accessibilityIdentifier(AccountSwitchID.inviteUseAnother)
         }
+        .accountSwitchWarning(model, origin: .invite)
         .onAppear {
             if Self.shouldFocus(inviteCodeEmpty: model.inviteCode.isEmpty, covered: launchCovers, typeSize: typeSize) {
                 focused = true
@@ -308,6 +319,58 @@ struct InviteCodeView: View {
 private enum InviteSpec {
     /// Above and below the rule before "Signed in with the wrong account?".
     static let ruleGap: CGFloat = 20
+}
+
+/// Onboarding's account switch's accessibility identifiers (RFT-195).
+enum AccountSwitchID {
+    nonisolated static let inviteUseAnother = "invite.useAnotherAccount"
+    nonisolated static let addMethod = "accountSwitch.addMethod"
+    nonisolated static let anyway = "accountSwitch.anyway"
+}
+
+extension View {
+    /// The warning before onboarding signs out an account this build couldn't sign in to again (RFT-195).
+    func accountSwitchWarning(_ model: OnboardingCoordinator, origin: OnboardingCoordinator.AccountSwitch) -> some View {
+        modifier(AccountSwitchWarning(model: model, origin: origin))
+    }
+}
+
+/// "Use another account" (the invite gate) or "Use the other account" (the account hint) on an email-only account, in a
+/// build that signs in with Apple and Google only: why, then Add Apple or Google (Sign-in methods as a sheet; the session
+/// stays and links), Use another account anyway (signs out), or Cancel. Nothing signs out before an explicit answer.
+private struct AccountSwitchWarning: ViewModifier {
+    let model: OnboardingCoordinator
+    let origin: OnboardingCoordinator.AccountSwitch
+    @State private var addingMethod = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert(Text("Add Apple or Google sign-in first?",
+                        comment: "Onboarding, before signing out an email-only account in a build without email sign-in."),
+                   isPresented: Binding(get: { model.switchWarning == origin },
+                                        set: { if !$0, model.switchWarning == origin { model.switchWarning = nil } })) {
+                Button {
+                    addingMethod = true
+                } label: {
+                    Text("Add Apple or Google", comment: "Onboarding's warning before another account: open Sign-in methods.")
+                }
+                .accessibilityIdentifier(AccountSwitchID.addMethod)
+                Button(role: .destructive) {
+                    Task { await model.confirmAccountSwitch(origin) }
+                } label: {
+                    Text("Use another account anyway", comment: "Onboarding's warning before another account: sign out all the same.")
+                }
+                .accessibilityIdentifier(AccountSwitchID.anyway)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This account signs in with email and password, which this version of RYFT doesn't offer. Without Apple or Google sign-in, you can't sign back in to this account yourself.",
+                     comment: "Onboarding's warning before signing out an email-only account in a build without email sign-in.")
+            }
+            .sheet(isPresented: $addingMethod) {
+                NavigationStack { SignInMethodsView(isSheet: true) }
+                    .presentedRoot()
+            }
+    }
 }
 
 /// Consent to health-data processing for the policy in force: a plain summary, the
@@ -575,7 +638,7 @@ struct AboutYouView: View {
                 }
                 .disabled(!canContinue)
                 .accessibilityIdentifier("aboutYou.save")
-                LaterButton(title: "Skip") { model.finishAboutYou() }
+                LaterButton(title: "Skip") { model.later(.aboutYou) }
                     .disabled(model.isWorking)
                     .accessibilityIdentifier("aboutYou.skip")
             }
