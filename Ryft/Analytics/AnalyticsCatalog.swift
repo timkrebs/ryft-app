@@ -12,6 +12,8 @@ enum AnalyticsCatalog {
     /// `"true"`/`"false"`. Must equal what `AnalyticsEvent.everyCase` produces.
     static let events: [String: [String: Set<String>]] = [
         "onboarding_step": ["step": values(OnboardingStepName.self)],
+        "onboarding_step_result": ["step": Set(OnboardingStepName.resultSteps.map(\.rawValue)),
+                                   "result": values(OnboardingStepResult.self)],
         "health_access_requested": [:],
         "first_sync_completed": [:],
         "screen_viewed": ["screen": values(AnalyticsScreen.self)],
@@ -63,6 +65,8 @@ enum AnalyticsCatalog {
         "sync_completed": ["2026-11-28", "2026-12-01"],
         "quick_log_action": ["2026-11-28", "2026-12-01"],
         "recovery_checkin": [],
+        // Published §7 names the step shown. Step results await a policy version.
+        "onboarding_step_result": [],
     ]
 
     /// The events `namingPolicyVersions` gates.
@@ -139,6 +143,12 @@ enum AnalyticsCatalog {
         }
         if let missing = allowed.keys.sorted().first(where: { properties[$0] == nil }) {
             return .missingKey(event: name, key: missing)
+        }
+        if name == "onboarding_step_result",
+           let step = properties["step"].flatMap(OnboardingStepName.init(rawValue:)),
+           let result = properties["result"].flatMap(OnboardingStepResult.init(rawValue:)),
+           !result.applies(to: step) {
+            return .valueNotAllowed(event: name, key: "result")
         }
         return nil
     }

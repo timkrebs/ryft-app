@@ -240,7 +240,7 @@ struct FirstRunPlanTests {
             case .wear:
                 if device == "none" { model.later(.wear) } else { model.answerWear([device]) }
             case .health:
-                HealthOnboardingViewModel(env: env).notNow()
+                HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
             case .trackerSetup:
                 model.finishTrackerSetup(later: false)
             case .analytics, .notifications:

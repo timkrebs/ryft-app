@@ -83,7 +83,7 @@ final class SyncCheckUITests: XCTestCase {
         XCTAssertTrue(checked.waitForExistence(timeout: 5) && checked.label.hasPrefix("Last checked"))
     }
 
-    /// The setup step after Apple Health: Check sync under the cards opens the check below them.
+    /// The setup step after Apple Health: Check sync in the open card opens the check below the cards.
     @MainActor
     func testTheSetupStepOpensTheCheckBelowTheCards() throws {
         let app = launch(["-RyftScreen", "tracker-setup", "-RyftTrackers", "garmin", "-RyftScrollBottom", "YES"])
