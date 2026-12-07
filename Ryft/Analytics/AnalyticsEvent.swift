@@ -190,6 +190,18 @@ enum OnboardingStepName: String, AnalyticsToken {
         case .wear: self = .wear
         }
     }
+
+    init?(firstRunStep step: FirstRunStep) {
+        switch step {
+        case .analytics: return nil
+        case .health: self = .health
+        case .notifications: self = .notifications
+        case .trackerSetup: self = .trackerSetup
+        case .invite, .consent, .aboutYou, .wear:
+            guard let flow = step.flowStep else { return nil }
+            self.init(flow)
+        }
+    }
 }
 
 /// `onboarding_step_result` → `result`. Only notifications report iOS permission.

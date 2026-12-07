@@ -22,11 +22,12 @@ enum FirstRunStepRuleSpec {
 /// at once under Reduce Motion). One VoiceOver element, "Step 3 of 7".
 ///
 /// Fewer than `FirstRunStepRuleSpec.minimumCount` steps draws nothing: a flow of one has no progress. Placed by the screen
-/// under its lock-up row (`topGap`); never in a sheet (the caller passes no progress there). The same caption text as
+/// beside Back or under the lock-up row (`topGap`). The same caption text as
 /// `StepRule`, so it shares its catalog string.
 struct FirstRunStepRule: View {
     let step: Int
     let count: Int
+    var wrapsCaption = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -48,7 +49,7 @@ struct FirstRunStepRule: View {
                     .font(.ryft(.caption))
                     .monospacedDigit()
                     .foregroundStyle(Theme.textTertiary)
-                    .fixedSize()
+                    .fixedSize(horizontal: !wrapsCaption || !typeSize.isAccessibilitySize, vertical: true)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Step \(current) of \(count)"))

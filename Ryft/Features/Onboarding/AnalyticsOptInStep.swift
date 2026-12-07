@@ -4,12 +4,13 @@ import SwiftUI
 /// docs/work/2026-11-20-nocturne-gate/design.md §2.2): a full-screen onboarding step of its own on the account's first run, after
 /// "What do you wear?" and before Apple Health (`OnboardingCoordinator.showsAnalyticsStep`); past the first run, asked once as a
 /// sheet over the tabs (`isSheet`, `OnboardingCoordinator.showsAnalyticsAsk`; owner decision 2026-12-02). Never part of the
-/// health-data consent. The first run's frame (the lock-up, the title, the lead), one card of four titled `OnboardingPoint`s, the
+/// health-data consent. The first run's frame, one card of four titled `OnboardingPoint`s, the
 /// footnote, and two equal outline pills: no primary, nothing pre-selected, no symbol, nothing teal. Pinned below the accessibility
 /// sizes, so both answers are always on screen; from AX1 they end the page. A swipe counts as "Not now".
 /// Profile → Privacy can change the account's answer.
 struct AnalyticsOptInStepView: View {
     var progress: FirstRunProgress?
+    var back: (() -> Void)?
     var isSheet = false
     var answer: (Bool) -> Void = { _ in }
     @Environment(\.appEnvironment) private var env
@@ -35,7 +36,7 @@ struct AnalyticsOptInStepView: View {
     private func page(answersInline: Bool) -> some View {
         OnboardingScreen(title: Text("Share usage analytics?"),
                          lead: Text("This is separate from your health-data consent. It stays off unless you say yes."),
-                         showsLockup: !isSheet, dismissible: isSheet, progress: progress) {
+                         showsLockup: !isSheet, dismissible: isSheet, progress: progress, back: back) {
             GroupedCard {
                 OnboardingPoint(symbol: "square.grid.2x2", title: "What is counted",
                                 // swiftlint:disable:next line_length
@@ -82,10 +83,11 @@ struct AnalyticsOptInStepView: View {
 /// `-RyftScreen analytics-prompt`).
 struct AnalyticsStepPreview: View {
     var typeSize: DynamicTypeSize = .large
+    var back: (() -> Void)?
     @State private var env = AppEnvironment.preview()
 
     var body: some View {
-        AnalyticsOptInStepView(progress: FirstRunProgress(step: 4, count: 6))
+        AnalyticsOptInStepView(progress: FirstRunProgress(step: 4, count: 6), back: back)
             .environment(\.appEnvironment, env)
             .dynamicTypeSize(typeSize)
             .preferredColorScheme(.dark)
@@ -108,7 +110,7 @@ struct AnalyticsAskPreview: View {
     }
 }
 
-#Preview("Analytics step · dark") { AnalyticsStepPreview() }
-#Preview("Analytics step · AX3") { AnalyticsStepPreview(typeSize: .accessibility3) }
+#Preview("Analytics step · dark") { AnalyticsStepPreview(back: {}) }
+#Preview("Analytics step · AX3") { AnalyticsStepPreview(typeSize: .accessibility3, back: {}) }
 #Preview("Analytics step · AX5") { AnalyticsStepPreview(typeSize: .accessibility5) }
 #Preview("Analytics ask · dark") { AnalyticsAskPreview() }

@@ -181,6 +181,9 @@ final class OnboardingCoordinator {
     /// The first run's screens shown or answered so far, in that order: their slots in the count (`firstRunPlan`). In
     /// memory: a relaunch counts again from what is still due.
     private(set) var firstRunShown: [FirstRunStep] = []
+    /// The screen Back left first, then each revisit in reverse order of forward navigation.
+    private(set) var firstRunReturnPath: [FirstRunStep] = []
+    private var wearDraft: (owner: AccountBinding, trackers: [String])?
     private let push: PushRegistrar?
     /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
     @ObservationIgnored private var pushStatusRead = false
@@ -278,6 +281,8 @@ final class OnboardingCoordinator {
     func reachedTabs() {
         guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         firstRunDone = true
+        firstRunReturnPath = []
+        wearDraft = nil
         defaults.set(true, forKey: Self.key("firstRunDone", account))
         env.analytics.track(.onboardingStep(.done))
     }
@@ -344,14 +349,55 @@ final class OnboardingCoordinator {
 
     /// Full screen, before the tabs (first run only).
     var flowStep: Step? {
-        guard phase == .ready, isFirstRun else { return nil }
-        return missing.first { !deferred.contains($0) && mayRoute(FirstRunStep($0)) }
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        let next = missing.first { !deferred.contains($0) && mayRoute(FirstRunStep($0)) }
+        // A newly due gate can interrupt a revisit. The gate Back left still has its turn on return.
+        if let next, next.isGate, FirstRunStep(next) != firstRunReturnPath.first { return next }
+        if let returningTo = firstRunReturnScreen { return returningTo.flowStep }
+        return next
+    }
+
+    private var firstRunReturnScreen: FirstRunStep? {
+        guard let step = firstRunReturnPath.last else { return nil }
+        if firstRunReturnPath.count > 1 { return step }
+        if let flow = step.flowStep, deferred.contains(flow) { return nil }
+        return isDue(step) ? step : nil
+    }
+
+    var aboutYouBaseline: AboutYouBaseline? {
+        guard firstRunReturnScreen == .aboutYou else { return nil }
+        return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex, weightSource: bodySettings.weightSource)
+    }
+
+    private func firstRunBackTarget(from step: FirstRunStep) -> FirstRunStep? {
+        guard firstRunScreen == step, firstRunPlan != nil else { return nil }
+        let shown = firstRunShown.contains(step) ? firstRunShown : firstRunShown + [step]
+        return FirstRunPlan.backTarget(shown: shown, from: step)
+    }
+
+    func firstRunBackAction(from step: FirstRunStep) -> (() -> Void)? {
+        guard firstRunBackTarget(from: step) != nil else { return nil }
+        let started = turn
+        return { [weak self] in
+            guard let self, self.turn == started else { return }
+            self.goBackInFirstRun(from: step)
+        }
+    }
+
+    private func goBackInFirstRun(from step: FirstRunStep) {
+        guard !isWorking, let previous = firstRunBackTarget(from: step) else { return }
+        recordFirstRunStep(step)
+        clearError()
+        if firstRunReturnPath.last != step { firstRunReturnPath = [step] }
+        firstRunReturnPath.append(previous)
     }
 
     /// The counted screen on show and not answered yet: the last one shown, while it is still pending (due, and not put
     /// off). A step that becomes due after it waits behind it (`mayRoute`).
     private var activeFirstRunScreen: FirstRunStep? {
-        guard isFirstRun, let last = firstRunShown.last else { return nil }
+        guard isFirstRun else { return nil }
+        if let returningTo = firstRunReturnScreen { return returningTo }
+        guard let last = firstRunShown.last else { return nil }
         if let step = last.flowStep { return missing.contains(step) && !deferred.contains(step) ? last : nil }
         return isDue(last) ? last : nil
     }
@@ -394,6 +440,7 @@ final class OnboardingCoordinator {
     var firstRunScreen: FirstRunStep? {
         guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
         if let flowStep { return FirstRunStep(flowStep) }
+        if let returningTo = firstRunReturnScreen { return returningTo }
         if showsAnalyticsStep { return .analytics }
         if isDue(.health) { return .health }
         if showsNotificationsStep { return .notifications }
@@ -401,11 +448,21 @@ final class OnboardingCoordinator {
         return nil
     }
 
-    /// RootView showed `step` (its `onChange` of `firstRunScreen`, never from a body): its slot is kept from now on, so
-    /// its number doesn't move when eligibility changes. Answers record theirs too.
+    /// RootView changed screens. Keep each step's slot and count every gate presentation.
     func firstRunScreenShown(_ step: FirstRunStep?) {
-        guard let step, isFirstRun, !env.isDemo, !firstRunShown.contains(step) else { return }
+        if firstRunReturnPath.count == 1, firstRunReturnScreen == nil { firstRunReturnPath = [] }
+        guard let step, isFirstRun, !env.isDemo else { return }
+        let isFirstPresentation = recordFirstRunStep(step)
+        guard isFirstPresentation || step.flowStep?.isGate == true,
+              let name = OnboardingStepName(firstRunStep: step) else { return }
+        env.analytics.track(.onboardingStep(name))
+    }
+
+    @discardableResult
+    private func recordFirstRunStep(_ step: FirstRunStep) -> Bool {
+        guard isFirstRun, !env.isDemo, !firstRunShown.contains(step) else { return false }
         firstRunShown.append(step)
+        return true
     }
 
     /// The usage analytics question, full screen, on the first run only (decision B, analytics-sdk plan.md): after the
@@ -513,35 +570,39 @@ final class OnboardingCoordinator {
     func later(_ step: Step) {
         guard canDefer(step) else { return }
         clearError()
-        firstRunScreenShown(FirstRunStep(step))
         switch step {
         case .aboutYou:
             finishAboutYou(result: .skipped)
-            return
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
-        case .wear: finishWear()
-        case .invite, .consent: deferred.insert(step)
+        case .wear:
+            finishWear(result: .skipped)
+        case .invite, .consent:
+            recordFirstRunStep(FirstRunStep(step))
+            deferred.insert(step)
+            trackFirstRunResult(OnboardingStepName(step), .skipped)
         }
-        trackFirstRunResult(OnboardingStepName(step), .skipped)
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
     func finishAboutYou(result: OnboardingStepResult = .continued) {
         let answersNow = !aboutYouDone
-        firstRunScreenShown(.aboutYou)
+        recordFirstRunStep(.aboutYou)
         clearError()
         if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
-        aboutYouDone = true
-        defaults.set(true, forKey: key("aboutYouDone"))
-        if answersNow { trackFirstRunResult(.aboutYou, result) }
+        if answersNow {
+            aboutYouDone = true
+            defaults.set(true, forKey: key("aboutYouDone"))
+            trackFirstRunResult(.aboutYou, result)
+        }
+        if firstRunReturnPath.last == .aboutYou { firstRunReturnPath.removeLast() }
     }
 
     /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
     /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
     /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
     func healthIntroAnswered(_ result: OnboardingStepResult) {
-        firstRunScreenShown(.health)
+        recordFirstRunStep(.health)
         trackFirstRunResult(.health, result)
     }
 
@@ -806,6 +867,8 @@ final class OnboardingCoordinator {
         }
         self.account = account
         firstRunShown = []
+        firstRunReturnPath = []
+        wearDraft = nil
         pushStatusRead = false
         syncStatus = nil
         syncStatusAskedAt = nil
@@ -1038,19 +1101,48 @@ final class OnboardingCoordinator {
         if timer.isSaved { timer.save(in: env) }
     }
 
+    struct AboutYouBaseline {
+        let birthYear: Int?
+        let sex: Sex?
+        var weightKg: Double?
+        var weightSource: WeightSource?
+    }
+
     /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
     @discardableResult
-    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil) async -> Bool {
+    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil, baseline: AboutYouBaseline? = nil) async -> Bool {
+        let changedYear = birthYear == baseline?.birthYear ? nil : birthYear
+        let changedSex = sex == baseline?.sex ? nil : sex
         let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
-        let patch = UserPatch(sex: sex.map { .some($0) }, weightKg: validWeight.map { .some($0) })
+        let changedWeight = validWeight == baseline?.weightKg ? nil : validWeight
+        let patch = UserPatch(sex: changedSex.map { .some($0) }, weightKg: changedWeight.map { .some($0) })
+        let clears = UserPatch(sex: sex == nil && baseline?.sex != nil ? .some(nil) : nil,
+                               weightKg: weightKg == nil && baseline?.weightKg != nil && baseline?.weightSource == .manual
+                                   ? .some(nil) : nil)
+        let hasClears = user?.servesBodyFields == true && clears.carriesBodyDetails
         let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
-        guard birthYear != nil || hasBodyDetails else { return false }
-        return await perform { sent in
+        guard changedYear != nil || hasBodyDetails || hasClears else {
+            guard baseline != nil, flowStep == .aboutYou, !isWorking else { return false }
+            finishAboutYou()
+            return true
+        }
+        var cleared = true
+        let saved = await perform { sent in
             self.savingAboutYou = true
             defer { if sent == self.flight { self.savingAboutYou = false } }
-            if let birthYear {
+            // Nulls can be sent while a new value would still need consent.
+            if hasClears {
+                cleared = await self.bodySettings.saveBodyDetails(clears)
+                try self.answered(sent)
+                guard cleared else {
+                    self.errorMessage = self.bodySettings.bodyDetailsMessage ?? SettingsWriteFailure.noAnswer.saveMessage
+                    self.errorDetails = self.bodySettings.bodyDetailsDetails
+                    return
+                }
+            }
+            if let changedYear {
                 let change = self.state.repository.userChange()
-                let patched = try await self.api.patchMe(UserPatch(birthYear: birthYear))
+                let patched = try await self.api.patchMe(UserPatch(birthYear: changedYear))
                 try self.answered(sent)
                 await self.state.repository.store(user: patched, asOf: change).committed()
                 try self.answered(sent)
@@ -1060,7 +1152,7 @@ final class OnboardingCoordinator {
                 try self.answered(sent)
                 self.showsBodyDetailsNotice = true
             }
-            if birthYear != nil {
+            if changedYear != nil {
                 self.aboutYouSaved = true
             } else {
                 self.finishAboutYou()
@@ -1070,6 +1162,7 @@ final class OnboardingCoordinator {
                 ? String(localized: "Choose a year between 1920 and \(Self.latestBirthYear(now: self.env.clock.now())).")
                 : nil
         }
+        return saved && cleared
     }
 
     /// Profile → Privacy: `DELETE /v1/me/consent`. Syncing stops; nothing is deleted. Never dropped for a step's request
@@ -1390,18 +1483,35 @@ extension AccountHint: Identifiable {
 // MARK: - what do you wear (devices.setup)
 
 extension OnboardingCoordinator {
+    /// The in-progress picker selection for this first run, seeded from the saved trackers.
+    var wearSelection: [String] {
+        get {
+            if let wearDraft, wearDraft.owner.isCurrent(in: env) { return wearDraft.trackers }
+            return devices.trackers
+        }
+        set {
+            guard !env.isDemo, let account, account == env.auth.accountID else { return }
+            wearDraft = (AccountBinding(env), newValue)
+        }
+    }
+
     /// Continue on "What do you wear?": the choice, saved for this account (Skip is `later(.wear)`).
     func answerWear(_ ids: [String]) {
-        devices.set(ids)
+        devices.set(ids, preservingHiddenTrackers: true)
         finishWear()
-        trackFirstRunResult(.wear, .continued)
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
-    func finishWear() {
-        firstRunScreenShown(.wear)
-        wearAsked = true
-        defaults.set(true, forKey: key("wearAsked"))
+    private func finishWear(result: OnboardingStepResult = .continued) {
+        wearDraft = nil
+        let answersNow = !wearAsked
+        recordFirstRunStep(.wear)
+        if answersNow {
+            wearAsked = true
+            defaults.set(true, forKey: key("wearAsked"))
+            trackFirstRunResult(.wear, result)
+        }
+        if firstRunReturnPath.last == .wear { firstRunReturnPath.removeLast() }
     }
 
     /// The chosen trackers that need setting up in an app of their own (not the Apple Watch, not the iPhone).
@@ -1440,7 +1550,7 @@ extension OnboardingCoordinator {
     /// Done (the guides count as set up, but those put off) or "Show me again later" (all of them, for
     /// Profile → Devices & sync); then the tabs.
     func finishTrackerSetup(later: Bool) {
-        firstRunScreenShown(.trackerSetup)
+        recordFirstRunStep(.trackerSetup)
         for tracker in setupTrackers {
             if later {
                 devices.markLater(tracker.id)

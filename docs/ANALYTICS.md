@@ -57,7 +57,7 @@ Every value is one of the listed tokens. Bools are sent as `true` / `false`.
 
 | event | properties | fires when |
 |---|---|---|
-| `onboarding_step` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup, done | an onboarding step shows (after the yes) |
+| `onboarding_step` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup, done | An onboarding step shows (after the yes). Repeat presentations during the first run count only for `invite` and `consent`. |
 | `onboarding_step_result` | `step`: invite, consent, about_you, wear, health, notifications, tracker_setup · `result`: continued, skipped, allowed, not_allowed | a first-run step is answered or deferred. Only notifications use allowed and not_allowed, from iOS status. Apple Health records continued or skipped. The event stays out of the sink until a policy version names it. |
 | `health_access_requested` | none | the Apple Health permission sheet is asked for (not what was granted) |
 | `first_sync_completed` | none | the first sync of the install finishes (no counts) |

@@ -11961,6 +11961,16 @@
         }
       }
     },
+    "Couldn't add this food. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lebensmittel konnte nicht hinzugefügt werden. Versuche es erneut."
+          }
+        }
+      }
+    },
     "Couldn't be read" : {
       "comment" : "Training import, step 2: why a file can't be read.",
       "localizations" : {

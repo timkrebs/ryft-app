@@ -576,16 +576,11 @@ struct RootView: View {
             && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
     }
 
-    /// The onboarding screen on show, for `onboarding_step`; nil on the tabs, Welcome and in demo mode. Nil under the usage
-    /// analytics step too: the gate is closed while it asks, and after a yes `.health` is a change that fires through the
-    /// open gate (after "Not now" it's dropped there).
-    private var analyticsStep: OnboardingStepName? {
-        guard !settings.demoMode, auth.state == .signedIn, !onboarding.holdsFirstRun else { return nil }
-        if let step = onboarding.flowStep ?? onboardingSheetStep { return OnboardingStepName(step) }
-        if onboarding.showsAnalyticsStep { return nil }
-        if needsHealthIntro { return .health }
-        if onboarding.showsNotificationsStep { return .notifications }
-        return onboarding.showsTrackerSetup ? .trackerSetup : nil
+    /// The gate sheet or Apple Health primer on a phone that already reached the tabs.
+    private var afterFirstRunAnalyticsStep: OnboardingStepName? {
+        guard !settings.demoMode, auth.state == .signedIn, !onboarding.isFirstRun else { return nil }
+        if let step = onboardingSheetStep { return OnboardingStepName(step) }
+        return needsHealthIntro ? .health : nil
     }
 
     /// Report a problem, pre-filled with what failed, pushed onto the Details sheet's stack.
@@ -618,23 +613,28 @@ struct RootView: View {
                     OnboardingFlowView(model: onboarding).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 // The first run's usage analytics question, on its own, before Apple Health (decision B).
-                case .signedIn where onboarding.showsAnalyticsStep:
+                case .signedIn where onboarding.firstRunScreen == .analytics:
                     let account = AccountBinding(env)
-                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics), answer: { share in
+                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics),
+                                           back: onboarding.firstRunBackAction(from: .analytics), answer: { share in
                         guard onboarding.showsAnalyticsStep else { return }
                         onboarding.answerAnalytics(share, for: account)
                     })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
-                case .signedIn where needsHealthIntro:
+                case .signedIn where onboarding.firstRunScreen == .health || (!onboarding.isFirstRun && needsHealthIntro):
                     HealthPermissionView(progress: onboarding.progress(for: .health),
+                                         back: onboarding.firstRunBackAction(from: .health),
                                          answered: { onboarding.healthIntroAnswered($0) })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
-                case .signedIn where onboarding.showsNotificationsStep:
-                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications))
+                case .signedIn where onboarding.firstRunScreen == .notifications:
+                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications),
+                                       back: onboarding.firstRunBackAction(from: .notifications))
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
-                case .signedIn where onboarding.showsTrackerSetup:
-                    TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup)).transition(.opacity)
+                case .signedIn where onboarding.firstRunScreen == .trackerSetup:
+                    TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup),
+                                         back: onboarding.firstRunBackAction(from: .trackerSetup))
+                        .transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn: tabs.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 }
@@ -642,14 +642,13 @@ struct RootView: View {
         }
         .animation(rootFade, value: settings.demoMode ? .signedIn : auth.state)
         .animation(rootFade, value: needsHealthIntro)
-        .animation(rootFade, value: onboarding.flowStep)
-        .animation(rootFade, value: onboarding.showsAnalyticsStep)
-        .animation(rootFade, value: onboarding.showsTrackerSetup)
-        .animation(rootFade, value: onboarding.showsNotificationsStep)
-        .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
+        .animation(rootFade, value: onboarding.firstRunScreen)
+        .onChange(of: afterFirstRunAnalyticsStep, initial: true) { _, step in
+            if let step { env.analytics.track(.onboardingStep(step)) }
+        }
         // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
         .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
-        // The first run's counted screen on show keeps its slot ("Step n of m" never moves back), never from a body.
+        // The first run's counted screen keeps its slot on show.
         .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
@@ -1123,7 +1122,7 @@ private struct DebugDevices: View {
             Theme.background.ignoresSafeArea()
             if ready {
                 switch screen {
-                case .wear: TrackerPickerView(model: screens.onboarding)
+                case .wear: TrackerPickerView(model: screens.onboarding, picked: [])
                 case .trackerSetup: TrackerSetupStepView(model: screens.onboarding)
                 case .trackerCard:
                     NavigationStack {

@@ -13,6 +13,12 @@ enum NutritionMealType: String, CaseIterable, Identifiable {
         case .other: String(localized: "Other")
         }
     }
+
+    @MainActor static func picker(selection: Binding<Self>) -> some View {
+        Picker("Meal type", selection: selection) {
+            ForEach(allCases) { entry in Text(verbatim: entry.title).tag(entry) }
+        }
+    }
 }
 
 struct NutritionMealEditor: View {
@@ -67,6 +73,7 @@ struct NutritionMealEditor: View {
         Group {
             if isAdding {
                 NutritionFoodPicker(model: model, api: api, initialFood: $suggestion, items: $items,
+                                    mealType: $type, mealTypeDisabled: mealDetailsLocked,
                                     startsWithBarcode: startsWithBarcode && !hasReviewed,
                                     onBack: hasReviewed ? { isAdding = false } : onBack) {
                     hasReviewed = true
@@ -141,14 +148,14 @@ struct NutritionMealEditor: View {
             DatePicker("Eaten at", selection: $consumedAt)
                 .environment(\.timeZone, NutritionDay.calendar(saved?.timezone ?? model.timezone).timeZone)
                 .nutritionField()
-            Picker("Meal type", selection: $type) {
-                ForEach(NutritionMealType.allCases) { entry in Text(verbatim: entry.title).tag(entry) }
-            }
-            .nutritionField()
+            NutritionMealType.picker(selection: $type)
+                .nutritionField()
             NutritionInputRow(title: Text("Notes"), value: $notes)
         }
-        .disabled(busy || request != nil)
+        .disabled(mealDetailsLocked)
     }
+
+    private var mealDetailsLocked: Bool { busy || request != nil }
 
     private var foods: some View {
         GroupedCard(Text("Foods")) {
@@ -178,7 +185,7 @@ struct NutritionMealEditor: View {
             GroupedRow.action(Text("Add food"), systemImage: "plus", identifier: "nutrition.addFood") { isAdding = true }
                 .disabled(items.count >= Self.maximumItems || !model.online)
         }
-        .disabled(busy || request != nil)
+        .disabled(mealDetailsLocked)
     }
 
     private func itemQuantity(_ item: NutritionDraftItem) -> Text {
@@ -210,10 +217,8 @@ struct NutritionMealEditor: View {
                 _ = try await api.updateNutritionMeal(saved.id, patch)
                 model.catalogUsageChanged()
             } else {
-                let draft = request ?? NutritionMealWrite(
-                    clientRequestId: UUID(), consumedAt: consumedAt, timezone: model.timezone, mealType: type.rawValue,
-                    inputMethod: items.first?.inputMethod ?? "manual_entry", name: name, notes: notes, items: items.map(\.request)
-                )
+                let draft = request ?? Self.mealWrite(consumedAt: consumedAt, timezone: model.timezone, mealType: type,
+                                                      name: name, notes: notes, items: items)
                 do {
                     _ = try await model.create(draft)
                 } catch {
@@ -238,6 +243,12 @@ struct NutritionMealEditor: View {
                 failure = error.localizedDescription
             }
         }
+    }
+
+    nonisolated static func mealWrite(consumedAt: Date, timezone: String, mealType: NutritionMealType,
+                                     name: String, notes: String, items: [NutritionDraftItem]) -> NutritionMealWrite {
+        NutritionMealWrite(clientRequestId: UUID(), consumedAt: consumedAt, timezone: timezone, mealType: mealType.rawValue,
+                           inputMethod: items.first?.inputMethod ?? "manual_entry", name: name, notes: notes, items: items.map(\.request))
     }
 
     private func reload() async {

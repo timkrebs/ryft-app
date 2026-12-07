@@ -17,6 +17,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- Choose the meal type on the serving preview when adding a food to a new or existing meal.
 - Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
 - Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.
 - Coaching is available from the calendar year you turn 19. Setup checks your saved training goal and shows only the current day's fuel plan. A recovery save that lost its response checks for newer settings before sending another save.
@@ -26,6 +27,7 @@ Store "What's New".
 - If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out and carries over when the update restores the same account.
 - Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- During setup, Back lets you revisit About you or What do you wear when it was the previous step.
 - When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
@@ -211,6 +213,8 @@ Store "What's New".
 ### Fixed
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
 - Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.
+- “How RYFT scores” in the coach’s Why sheet shows personal values where the tab and guide agree on the brief’s day.
+  The guide can restore a saved morning check-in estimate when it opens.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
   Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
 - The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
