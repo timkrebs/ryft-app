@@ -16,7 +16,7 @@ struct MealPhotoAvailabilityTests {
         var access: NutritionAccess = .diary
         var features: [String: Bool]? = ["nutrition.photo": false]
         var userKnown = true
-        var birthYear: Int? = 2007
+        var birthYear: Int? = 2008
         var timeZone = "Europe/Berlin"
         var now = MealPhotoAvailabilityTests.instant
         var consents: [String: AIConsentPurposeState]? = ["meal_photo": MealPhotoAvailabilityTests.granted]

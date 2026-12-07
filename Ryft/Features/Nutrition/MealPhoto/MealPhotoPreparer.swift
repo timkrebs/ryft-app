@@ -81,8 +81,49 @@ enum MealPhotoPreparer {
         ]
         CGImageDestinationAddImage(destination, upright, settings as CFDictionary)
         guard CGImageDestinationFinalize(destination) else { throw .encodingFailed }
-        guard data.length <= maximumBytes else { throw .tooLarge }
-        return PreparedMealPhoto(jpeg: data as Data, pixelWidth: width, pixelHeight: height)
+        let jpeg = try strippingMetadataSegments(data as Data)
+        guard jpeg.count <= maximumBytes else { throw .tooLarge }
+        return PreparedMealPhoto(jpeg: jpeg, pixelWidth: width, pixelHeight: height)
+    }
+
+    /// ImageIO can write its own metadata even when the destination receives only pixels.
+    nonisolated static func strippingMetadataSegments(_ jpeg: Data) throws(PreparationError) -> Data {
+        guard jpeg.starts(with: [0xFF, 0xD8, 0xFF]), jpeg.suffix(2).elementsEqual([0xFF, 0xD9]) else {
+            throw .encodingFailed
+        }
+
+        let eoiStart = jpeg.endIndex - 2
+        var offset = jpeg.startIndex + 2
+        var stripped = Data(jpeg.prefix(2))
+        while offset < eoiStart {
+            let segmentStart = offset
+            guard jpeg[offset] == 0xFF else { throw .encodingFailed }
+            repeat { offset += 1 } while offset < eoiStart && jpeg[offset] == 0xFF
+            guard eoiStart - offset >= 3 else { throw .encodingFailed }
+
+            let marker = jpeg[offset]
+            guard (0xC0...0xFE).contains(marker), !(0xD0...0xD9).contains(marker) else { throw .encodingFailed }
+            offset += 1
+            // The big-endian segment length includes the two length bytes.
+            let length = (Int(jpeg[offset]) << 8) | Int(jpeg[offset + 1])
+            guard length >= 2, length <= eoiStart - offset else { throw .encodingFailed }
+
+            if marker == 0xDA { // Start of scan. Preserve the compressed bytes through EOI.
+                stripped.append(jpeg[segmentStart...])
+                let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+                guard let source = CGImageSourceCreateWithData(stripped as CFData, nil),
+                      CGImageSourceCreateImageAtIndex(source, 0, options) != nil,
+                      CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw .encodingFailed }
+                return stripped
+            }
+
+            let segmentEnd = offset + length
+            if !(0xE1...0xEF).contains(marker), marker != 0xFE {
+                stripped.append(jpeg[segmentStart..<segmentEnd])
+            }
+            offset = segmentEnd
+        }
+        throw .encodingFailed
     }
 
     /// Core Graphics uses a lower-left origin. These transforms keep the oriented bitmap inside the output bounds.

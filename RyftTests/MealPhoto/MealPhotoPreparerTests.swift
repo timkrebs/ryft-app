@@ -80,6 +80,39 @@ struct MealPhotoPreparerTests {
         }
     }
 
+    @Test func stripsMetadataSegmentsAndKeepsImageDecodable() throws {
+        let input = try jpegWithMetadata()
+        let output = try MealPhotoPreparer.strippingMetadataSegments(input)
+
+        for marker: UInt8 in [0xE1, 0xE2, 0xED, 0xFE] {
+            let segment = Data([0xFF, marker])
+            #expect(input.range(of: segment) != nil)
+            #expect(output.range(of: segment) == nil)
+        }
+        #expect(output.starts(with: [0xFF, 0xD8, 0xFF]))
+        let scanStart = try #require(output.range(of: Data([0xFF, 0xDA]))?.lowerBound)
+        let scan = output[scanStart...]
+        #expect(input.suffix(scan.count) == scan)
+        let source = try #require(CGImageSourceCreateWithData(output as CFData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(decoded.width == 320)
+        #expect(decoded.height == 256)
+    }
+
+    @Test func rejectsTruncatedMetadataSegmentLength() throws {
+        var jpeg = try encoded(image(width: 320, height: 256))
+        // The APP1 length claims more bytes than this fixture contains.
+        jpeg.insert(contentsOf: [0xFF, 0xE1, 0xFF, 0xFF], at: 2)
+        #expect(throws: MealPhotoPreparer.PreparationError.encodingFailed) {
+            try MealPhotoPreparer.strippingMetadataSegments(jpeg)
+        }
+    }
+
+    @Test func strippingMetadataSegmentsIsIdempotent() throws {
+        let stripped = try MealPhotoPreparer.strippingMetadataSegments(jpegWithMetadata())
+        #expect(try MealPhotoPreparer.strippingMetadataSegments(stripped) == stripped)
+    }
+
     @Test func cameraImageAppliesOrientationToThePixels() throws {
         let photo = try MealPhotoPreparer.prepare(image(width: 800, height: 600), orientation: .right)
         #expect(photo.pixelWidth == 600)
@@ -119,6 +152,35 @@ struct MealPhotoPreparerTests {
 
     private static var heicEncoderAvailable: Bool {
         (CGImageDestinationCopyTypeIdentifiers() as? [String])?.contains("public.heic") == true
+    }
+
+    private func jpegWithMetadata() throws -> Data {
+        let properties: [CFString: Any] = [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifLensModel: "Synthetic lens"],
+            kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCCaptionAbstract: Self.caption]
+        ]
+        let bitmap = try image(width: 320, height: 256)
+        var jpeg = try encoded(bitmap, properties: properties)
+        let app1Start = try #require(jpeg.range(of: Data([0xFF, 0xE1]))?.lowerBound)
+        // ImageIO may omit the ICC segment for sRGB. Add a profile if the encoder omitted it.
+        var segments = Data([0xFF]) // Marker fill before COM.
+        segments.append(jpegSegment(0xFE, payload: Data("Synthetic JPEG comment".utf8)))
+        if jpeg.range(of: Data("ICC_PROFILE\0".utf8)) == nil {
+            let profile = try #require(bitmap.colorSpace?.copyICCData()) as Data
+            var payload = Data("ICC_PROFILE\0".utf8)
+            payload.append(contentsOf: [1, 1]) // Part 1 of 1.
+            payload.append(profile)
+            segments.append(jpegSegment(0xE2, payload: payload))
+        }
+        jpeg.insert(contentsOf: segments, at: app1Start)
+        return jpeg
+    }
+
+    private func jpegSegment(_ marker: UInt8, payload: Data) -> Data {
+        let length = payload.count + 2
+        var segment = Data([0xFF, marker, UInt8(length >> 8), UInt8(length & 0xFF)])
+        segment.append(payload)
+        return segment
     }
 
     private func image(width: Int, height: Int) throws -> CGImage {

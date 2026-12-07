@@ -5,6 +5,8 @@
 - Done. The consent, upload and review models use fresh account reads, keep photos and suggestions in memory, and
   send the edited list on Save. A dropped confirm can replay the same body, and leaving an unsaved review discards it.
 - Checked. The meal-photo sources and tests typecheck with `swiftc`. The app build, test runs and picker UI are open.
+- Round 2c. Prepared JPEGs drop APP1–APP15 and COM segments, including ImageIO's default Exif. The availability
+  fixture now crosses the age gate at Berlin midnight. Both changed test files typecheck. The simulator rerun is open.
 
 ## 2026-12-07 · Coach Why score guide
 
