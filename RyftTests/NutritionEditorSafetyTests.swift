@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -42,6 +43,83 @@ struct NutritionEditorSafetyTests {
         #expect(NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: true))
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: false), "the first search: Back leaves")
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: false, hasReviewed: true), "the review: Back leaves")
+    }
+
+    // MARK: meal type on the serving preview
+
+    @Test @MainActor func mealChoiceRequiresAMealAndAnAdd() {
+        let mealType = Binding.constant(NutritionMealType.breakfast)
+        let selection = NutritionMealSelection(foodId: UUID(), quantity: 100, unit: "g")
+        #expect(NutritionFoodDetailView.mealChoice(mealType, startingSelection: nil) != nil)
+        #expect(NutritionFoodDetailView.mealChoice(mealType, startingSelection: selection) == nil)
+        #expect(NutritionFoodDetailView.mealChoice(nil, startingSelection: nil) == nil)
+    }
+
+    @Test func theMealWriteEncodesTheSelectedMealType() throws {
+        let item = NutritionDraftItem(name: "Apple", inputMethod: "manual_search",
+                                      selection: NutritionMealSelection(foodId: UUID(), quantity: 100, unit: "g"))
+        let write = NutritionMealEditor.mealWrite(consumedAt: Date(timeIntervalSince1970: 1_800_000_000), timezone: "Europe/Berlin",
+                                                 mealType: .dinner, name: "", notes: "", items: [item])
+        let payload = try #require(JSONSerialization.jsonObject(with: APIClient.jsonEncoder.encode(write)) as? [String: Any])
+        #expect(payload["meal_type"] as? String == "dinner")
+    }
+
+    @Test @MainActor func offlineAddKeepsTheServingPreviewOpenUntilRetrySucceeds() {
+        let connectivity = ConnectivityMonitor.preview(online: true)
+        let existing = NutritionDraftItem(name: "Apple Juice", inputMethod: "manual_search",
+                                          selection: .init(foodId: UUID(), quantity: 150, unit: "ml"))
+        let serving = NutritionDraftItem(name: "Apple", inputMethod: "manual_search",
+                                         selection: .init(foodId: UUID(), quantity: 75, unit: "g"))
+        var items = [existing]
+        var draftType = NutritionMealType.breakfast
+        let mealType = Binding(get: { draftType }, set: { draftType = $0 })
+        var closeCount = 0
+        func add() -> String? {
+            NutritionServingAddition.submit(serving, online: connectivity.isOnline, choice: .dinner, mealType: mealType,
+                                            selected: { item in
+                                                guard connectivity.isOnline else { return false }
+                                                items.append(item)
+                                                return true
+                                            }, onAdded: { closeCount += 1 })
+        }
+
+        connectivity.update(false)
+        let failure = add()
+        #expect(failure == String(localized: "No connection. Check your internet and try again."))
+        #expect(closeCount == 0)
+        #expect(items.map(\.selection) == [existing.selection])
+        #expect(draftType == .breakfast)
+
+        connectivity.update(true)
+        #expect(add() == nil)
+        #expect(closeCount == 1)
+        #expect(items.map(\.selection) == [existing.selection, serving.selection])
+        #expect(draftType == .dinner)
+    }
+
+    @Test func successfulServingReloadKeepsEditedAmountWhileMeasureIsAvailable() throws {
+        let locale = Locale(identifier: "en_US")
+        let fixture = NutritionCatalogFixtures.detail
+        var food = try decoder.decode(NutritionFoodDetail.self, from: Data(fixture.utf8))
+        let portion = try #require(food.portions.first)
+        food.lastUsedSelection = NutritionCatalogSelection(quantity: 125, unit: "g")
+
+        var amount = NutritionServingPreview.Amount()
+        amount.load(food, locale: locale)
+        #expect(amount.measure == "g")
+        #expect(amount.quantity == "125")
+
+        amount.measure = portion.id.uuidString
+        amount.quantity = "0.5"
+        amount.load(food, locale: locale)
+        #expect(amount.measure == portion.id.uuidString)
+        #expect(amount.quantity == "0.5")
+
+        let updatedFixture = fixture.replacingOccurrences(of: "[\(NutritionCatalogFixtures.portion)]", with: "[]")
+        let updatedFood = try decoder.decode(NutritionFoodDetail.self, from: Data(updatedFixture.utf8))
+        amount.load(updatedFood, locale: locale)
+        #expect(amount.measure == "g")
+        #expect(amount.quantity == "100")
     }
 
     // MARK: Retry save after a definitive refusal
