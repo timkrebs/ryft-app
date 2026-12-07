@@ -9,11 +9,16 @@ import Observation
 final class MyDayViewModel {
     private let state: AppState
     private let store: TrainStore
+    private let dayBoundary: PickerDayBoundary
     /// T1's night gap for today (`TodayStates.nightGap`): the tracker's night is only late.
     @ObservationIgnored private let nightGap: @MainActor () -> Bool
 
     /// The full screen's day (start of day). The card shows today whatever this says.
-    var date: Date
+    var date: Date {
+        get { DayFormat.date(from: selectedDay, calendar: calendar) ?? today }
+        set { selectedDay = DayFormat.string(from: newValue, calendar: calendar) }
+    }
+    private var selectedDay: String
     @ObservationIgnored private var wasDemo: Bool
     /// Days whose load failed, or was held back (`ReadScheduler` sent nothing: a `Retry-After` still holding), with
     /// nothing cached: an error with Try again instead of the skeleton.
@@ -28,17 +33,20 @@ final class MyDayViewModel {
     /// HealthKit's raw source names before (ui.md §2.3), so Today's first frame never parses it.
     private(set) var namesTrackers = false
 
-    init(state: AppState, store: TrainStore, nightGap: @escaping @MainActor () -> Bool = { false }) {
+    init(state: AppState, store: TrainStore, dayBoundary: PickerDayBoundary? = nil,
+         nightGap: @escaping @MainActor () -> Bool = { false }) {
         self.state = state
         self.store = store
+        let boundary = dayBoundary ?? state.pickerDayBoundary
+        self.dayBoundary = boundary
         self.nightGap = nightGap
-        let calendar = Calendar.current
-        date = calendar.startOfDay(for: state.env.daySelectionNow(in: calendar))
+        let calendar = boundary.phoneCalendar
+        selectedDay = DayFormat.string(from: state.env.daySelectionNow(in: calendar), calendar: calendar)
         wasDemo = state.env.isDemo
     }
 
     private var env: AppEnvironment { state.env }
-    private var calendar: Calendar { .current }
+    private var calendar: Calendar { dayBoundary.phoneCalendar }
     var today: Date {
         let calendar = self.calendar
         return calendar.startOfDay(for: env.daySelectionNow(in: calendar))
@@ -59,7 +67,7 @@ final class MyDayViewModel {
 
     func input(for day: Date) -> MyDayInput {
         let isToday = calendar.isDate(day, inSameDayAs: today)
-        return .cached(day: day, state: state, store: store) { isToday && self.nightGap() }
+        return .cached(day: day, state: state, store: store, calendar: calendar) { isToday && self.nightGap() }
     }
 
     /// The card: today.
@@ -67,10 +75,11 @@ final class MyDayViewModel {
 
     /// What a day shows: its rows, whether it's still loading or failed, and whether the list is stale.
     func content(for day: Date) -> MyDayContent {
+        let calendar = self.calendar
         let day = calendar.startOfDay(for: day)
-        let key = DayFormat.string(from: day)
+        let key = DayFormat.string(from: day, calendar: calendar)
         let items = items(for: day)
-        let detail = state.cachedDayDetail(for: day)
+        let detail = state.repository.day(key)
         let cached = detail != nil || state.repository.activitiesFetchedAt(day: key) != nil
         let online = env.isDemo || env.connectivity.isOnline
         // Offline nothing is read (`ReadScheduler` sends nothing and throws nothing): without a cache that is its own
@@ -80,12 +89,12 @@ final class MyDayViewModel {
             : failed.contains(key) ? .failed : .loading
         let isToday = calendar.isDate(day, inSameDayAs: today)
         let stale = phase == .ready ? staleSince(key, isToday: isToday) : nil
-        let score = detail?.score ?? state.score(for: day)
+        let score = detail?.score ?? state.repository.score(key)
         return MyDayContent(day: day, isToday: isToday, phase: phase, items: items, staleSince: stale,
                             offersRetry: stale.map { env.clock.now().timeIntervalSince($0) > MyDayContent.retryAfter } ?? false,
                             dayStrain: DayMarker.kind(for: score) == .scored ? score?.strain : nil,
-                            title: Fmt.dayTitle(day, today: today),
-                            isYesterday: calendar.isDate(day, inSameDayAs: DayFormat.shift(today, days: -1)),
+                            title: Fmt.dayTitle(day, today: today, calendar: calendar),
+                            isYesterday: calendar.isDate(day, inSameDayAs: DayFormat.shift(today, days: -1, calendar: calendar)),
                             failedDetails: phase == .failed ? failedDetails[key] : nil)
     }
 
@@ -105,11 +114,14 @@ final class MyDayViewModel {
 
     /// The full screen's week strip: today and the six days before, the selected one highlighted.
     var week: [DateStrip.Day] {
-        DateStrip.week(endingAt: today, selected: date) { state.score(for: $0) }
+        let calendar = self.calendar
+        return DateStrip.week(endingAt: today, selected: date, calendar: calendar) {
+            state.repository.score(DayFormat.string(from: $0, calendar: calendar))
+        }
     }
 
     func select(_ day: Date) {
-        date = calendar.startOfDay(for: day)
+        date = day
     }
 
     // MARK: adding and editing (`activities.manual`)
@@ -120,7 +132,7 @@ final class MyDayViewModel {
     /// Add activity and Add sleep reach 14 days back (plan D2-1).
     func canAdd(on day: Date) -> Bool {
         let day = calendar.startOfDay(for: day)
-        return addsManually && day <= today && day >= DayFormat.shift(today, days: -AddActivityModel.daysBack)
+        return addsManually && day <= today && day >= DayFormat.shift(today, days: -AddActivityModel.daysBack, calendar: calendar)
     }
 
     /// Add sleep is offered where the day says "No sleep recorded" (ui.md §2.5 rule 5, §7.4): never while the
@@ -145,8 +157,8 @@ final class MyDayViewModel {
     func night(on key: String) -> AddSleepModel.Night {
         let local = env.activities.manualSleep(onDay: key)
         if let local, !local.isTombstone { return .added }
-        guard let day = DayFormat.date(from: key) else { return .none }
-        guard let detail = state.cachedDayDetail(for: day) else { return .unknown }
+        guard DayFormat.date(from: key, calendar: calendar) != nil else { return .none }
+        guard let detail = state.repository.day(key) else { return .unknown }
         guard detail.sleep != nil else { return .none }
         if let local, let server = MyDayAssembler.platformNight(detail), MyDayAssembler.isAddedNight(server, local) {
             return .none
@@ -156,7 +168,7 @@ final class MyDayViewModel {
 
     /// Loads a day's detail for the sleep check (cache-first; a failure leaves it unchecked).
     func checkDay(_ key: String) async {
-        guard let day = DayFormat.date(from: key) else { return }
+        guard let day = DayFormat.date(from: key, calendar: calendar) else { return }
         _ = try? await state.repository.refreshDay(day, mode: .ifStale, userInitiated: true)
     }
 
@@ -200,7 +212,7 @@ final class MyDayViewModel {
 
     /// The cached workout behind a row (`WorkoutDetailView`).
     func workout(_ id: UUID, on day: Date) -> Workout? {
-        state.cachedDayDetail(for: day)?.workouts.first { $0.id == id }
+        state.repository.day(DayFormat.string(from: day, calendar: calendar))?.workouts.first { $0.id == id }
     }
 
     /// The list is older than the platform's word: offline, or the day's or the activities' last read failed
@@ -221,8 +233,9 @@ final class MyDayViewModel {
     /// activities, side by side. Cached and fresh → nothing is sent; `force` (Try again) asks now.
     func load(_ day: Date, force: Bool = false) async {
         guard state.hasDataSource else { return }
+        let calendar = self.calendar
         let day = calendar.startOfDay(for: day)
-        let key = DayFormat.string(from: day)
+        let key = DayFormat.string(from: day, calendar: calendar)
         let mode: ReadMode = force ? .latest : .ifStale
         let mine = generation
         failed.remove(key)
@@ -235,12 +248,12 @@ final class MyDayViewModel {
         guard mine == generation else { return }
         // Failed, or held back with nothing cached (offline it is `.offline` whatever this says). Its Details: the day's
         // own failure, else the one that holds its reads back, else the activities' own failure.
-        if read.missing, state.cachedDayDetail(for: day) == nil {
+        if read.missing, state.repository.day(key) == nil {
             failed.insert(key)
             failedDetails[key] = read.details ?? activitiesFailure
         }
         // Workouts to name: the catalog's first parse off the main actor, then the rows name trackers by it.
-        if !namesTrackers, state.cachedDayDetail(for: day)?.workouts.isEmpty == false {
+        if !namesTrackers, state.repository.day(key)?.workouts.isEmpty == false {
             _ = await TrackerCatalog.loadBundled()
             namesTrackers = true
         }
@@ -256,11 +269,12 @@ final class MyDayViewModel {
     /// - A past day: its detail and activities too, side by side with the app's pull; the spinner waits for them
     ///   at most `AppState.spinnerCap` (the reads go on after it), so the whole pull stays within the cap.
     func refresh(_ day: Date, pullToday: @escaping @MainActor () async -> Void) async {
+        let calendar = self.calendar
         let day = calendar.startOfDay(for: day)
         // The app's pull reads the live day even when My Day shows the frozen demo day.
         let pulledDay = env.isDemo ? env.clock.now() : today
         if calendar.isDate(day, inSameDayAs: pulledDay) {
-            let key = DayFormat.string(from: day)
+            let key = DayFormat.string(from: day, calendar: calendar)
             pullActivities = Task { await self.loadActivities(key, mode: .latest, userInitiated: true) }
             await pullToday()
             return
@@ -413,13 +427,12 @@ extension MyDayInput {
     /// rows of the day's platform activities, wherever those start now.
     @MainActor
     static func cached(day: Date, state: AppState, store: TrainStore, includingSleep: Bool = true,
-                       nightGap: @MainActor () -> Bool = { false }) -> MyDayInput {
-        let calendar = Calendar.current
+                       calendar: Calendar = .current, nightGap: @MainActor () -> Bool = { false }) -> MyDayInput {
         let start = calendar.startOfDay(for: day)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
-        let key = DayFormat.string(from: start)
+        let key = DayFormat.string(from: start, calendar: calendar)
         let activities = state.env.activities
-        let detail = state.cachedDayDetail(for: start)
+        let detail = state.repository.day(key)
         let server = state.repository.activities(day: key)
         var local = activities.snapshots(onDay: key)
         // The day's platform activities whose row on this iPhone starts on another day now (rule 4).

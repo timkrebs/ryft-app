@@ -89,7 +89,7 @@ enum MockData {
 
     /// The nights as a value, so a test can build one at an instant far from the real date and read it.
     struct Window {
-        fileprivate let calendar: Calendar
+        let calendar: Calendar
         let lastDay: Date
         let nights: [Night]
 
@@ -184,10 +184,10 @@ enum MockData {
         return WorkoutDetail(workout: w, hr: hr, zoneMin: zones, trimp: trimp.rounded())
     }
 
-    static func sleepRange(_ kind: SleepRangeKind) -> SleepRange {
-        let window = Self.window.dayKeys(endingAt: today, count: kind.days)
-        let days = Set(window)
-        let selected = nights.filter { days.contains($0.score.day) }
+    static func sleepRange(_ kind: SleepRangeKind, in window: Window = Self.window) -> SleepRange {
+        let keys = window.dayKeys(endingAt: window.lastDay, count: kind.days)
+        let days = Set(keys)
+        let selected = window.nights.filter { days.contains($0.score.day) }
         let list = selected.map { n in
             SleepNight(day: n.score.day, totalMin: n.sleep.totalMin, stages: n.sleep.stages,
                        quality: n.sleep.quality, start: n.sleep.start, end: n.sleep.end,
@@ -199,7 +199,7 @@ enum MockData {
         let bedtimes = selected.compactMap { n in
             n.sleep.start.flatMap { bed in n.sleep.end.map { SleepBedtime(day: n.score.day, bed: bed, wake: $0) } }
         }
-        return SleepRange(range: kind.rawValue, from: window.first, to: window.last, days: list,
+        return SleepRange(range: kind.rawValue, from: keys.first, to: keys.last, days: list,
                           avgTotalMin: mean(list.compactMap(\.totalMin)), avgQuality: mean(list.compactMap(\.quality)),
                           avgInBedMin: mean(list.compactMap(\.inBedMin)), avgEfficiency: mean(list.compactMap(\.efficiency)),
                           avgConsistency: mean(list.compactMap(\.consistency)), bedtimes: bedtimes)
@@ -207,9 +207,9 @@ enum MockData {
 
     /// `GET /v1/trends` from the mock history: one point per scored day with a
     /// value (gaps absent, like the platform); `hrv`/`rhr` carry the latest baseline.
-    static func trend(_ metric: TrendMetric, range: TrendRange, today: Date? = nil) -> TrendSeries {
-        let window = Set(Self.window.dayKeys(endingAt: today ?? Self.today, count: range.days))
-        let days = history.filter { window.contains($0.day) }
+    static func trend(_ metric: TrendMetric, range: TrendRange, today: Date? = nil, in window: Window = Self.window) -> TrendSeries {
+        let keys = Set(window.dayKeys(endingAt: today ?? window.lastDay, count: range.days))
+        let days = window.nights.map(\.score).filter { keys.contains($0.day) }
         let points = days.compactMap { d in metric.mockValue(in: d).map { TrendPoint(day: d.day, value: $0) } }
         let values = points.compactMap(\.value)
         let baseline: Double? = switch metric {
@@ -265,16 +265,39 @@ enum MockData {
         let workouts: [Workout]
     }
 
-    /// Freeze the demo's day for the life of the process. Debug runs can set `RYFT_MOCK_NOW` to replay a midnight rollover.
-    private static let window: Window = {
+    /// Builds the fixture window the first time a demo read needs it.
+    final class LazyWindow: @unchecked Sendable {
+        private let lock = NSLock()
+        private let now: @Sendable () -> Date
+        private let calendar: Calendar?
+        private var stored: Window?
+
+        init(now: @escaping @Sendable () -> Date, calendar: Calendar? = nil) {
+            self.now = now
+            self.calendar = calendar
+        }
+
+        var value: Window {
+            lock.withLock {
+                if let stored { return stored }
+                let window = Window(endingOn: now(), calendar: calendar ?? .current)
+                stored = window
+                return window
+            }
+        }
+    }
+
+    /// Debug runs can set `RYFT_MOCK_NOW` to replay a midnight rollover.
+    static let fixture = LazyWindow(now: {
         #if DEBUG
         if let value = ProcessInfo.processInfo.environment["RYFT_MOCK_NOW"], let instant = DateParsing.rfc3339(value) {
-            return Window(endingOn: instant)
+            return instant
         }
         #endif
-        return Window(endingOn: .now)
-    }()
+        return .now
+    })
 
+    static var window: Window { fixture.value }
     private static var nights: [Night] { window.nights }
 
     private static func makeNights(today: Date, calendar cal: Calendar) -> [Night] {
@@ -567,6 +590,8 @@ struct MockDataSource: RyftDataSource {
     var ageAnswer = MockRyftAge.ok
     var dayWindow: MockData.Window?
     var phoneCalendar: Calendar?
+    var fixture = MockData.fixture
+    var window: MockData.Window { dayWindow ?? fixture.value }
 
     func me() async throws -> User { MockData.user }
 
@@ -632,14 +657,15 @@ struct MockDataSource: RyftDataSource {
     }
 
     func days(from: Date, to: Date) async throws -> [DailyScore] {
-        let lo = DayFormat.string(from: from), hi = DayFormat.string(from: to)
-        return MockData.history.filter { $0.day >= lo && $0.day <= hi }
+        let calendar = phoneCalendar ?? .current
+        let lo = DayFormat.string(from: from, calendar: calendar), hi = DayFormat.string(from: to, calendar: calendar)
+        return window.nights.map(\.score).filter { $0.day >= lo && $0.day <= hi }
     }
 
     func day(_ date: Date) async throws -> DayDetail {
         // The request's civil day survives a phone time-zone change while the window stays frozen.
         let day = DayFormat.string(from: date, calendar: phoneCalendar ?? .current)
-        let detail = dayWindow?.detail(for: day) ?? MockData.detail(for: day)
+        let detail = window.detail(for: day)
         #if DEBUG
         return DemoDataScenario.requested?.apply(to: detail) ?? detail
         #else
@@ -647,7 +673,7 @@ struct MockDataSource: RyftDataSource {
         #endif
     }
 
-    func sleep(range: SleepRangeKind) async throws -> SleepRange { MockData.sleepRange(range) }
+    func sleep(range: SleepRangeKind) async throws -> SleepRange { MockData.sleepRange(range, in: window) }
 
     func workouts(from: Date, to: Date) async throws -> [Workout] {
         MockData.allWorkouts.filter { $0.start >= from && $0.start <= to }
@@ -659,7 +685,7 @@ struct MockDataSource: RyftDataSource {
     }
 
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries {
-        MockData.trend(metric, range: range)
+        MockData.trend(metric, range: range, in: window)
     }
 
     func insights() async throws -> [Insight] { MockData.insights }

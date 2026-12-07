@@ -94,6 +94,32 @@ struct MyDayReadTests {
 @Suite("My Day view model: load")
 @MainActor
 struct MyDayLoadTests {
+    @Test func refreshKeepsTheSelectedDayWhenThePhoneChangesTimeZone() async throws {
+        var phone = Calendar(identifier: .gregorian)
+        phone.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        var newYork = phone
+        newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let key = "2026-12-07"
+        let berlinDay = try #require(DayFormat.date(from: key, calendar: phone))
+        let newYorkDay = try #require(DayFormat.date(from: key, calendar: newYork))
+        let window = MockData.Window(endingOn: newYorkDay, calendar: newYork)
+        let api = MockPlatformAPI(screens: MockDataSource(dayWindow: window, phoneCalendar: newYork))
+        let state = AppState(env: .test(api: api, clock: TestClock(now: newYorkDay.addingTimeInterval(36 * 3_600)), demo: true))
+        let boundary = PickerDayBoundary(state: state, phoneCalendar: { phone })
+        let vm = MyDayViewModel(state: state, store: TrainStore(inMemory: true), dayBoundary: boundary)
+        vm.select(berlinDay)
+        #expect(vm.date == berlinDay && vm.card.day == berlinDay)
+
+        phone = newYork
+        boundary.refresh()
+        await vm.refresh(vm.date) { }
+
+        #expect(api.count("day") == 1)
+        #expect(state.repository.day(key)?.score.day == key)
+        #expect(vm.date == newYorkDay && vm.card.day == newYorkDay)
+        #expect(vm.card.items.contains { $0.kind == .sleep(day: key) })
+    }
+
     @Test func loadRevalidatesTheDayAndItsActivitiesSideBySide() async {
         let g = Graph(seed: { [yoga] in [yoga($0)] })
 

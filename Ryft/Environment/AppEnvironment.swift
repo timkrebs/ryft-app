@@ -87,7 +87,9 @@ final class AppEnvironment {
     /// Day selection follows the demo's history even when the phone has moved to another day.
     func daySelectionNow(in calendar: Calendar, liveNow: Date? = nil) -> Date {
         guard isDemo else { return liveNow ?? clock.now() }
-        return DayFormat.date(from: MockData.todayScore.day, calendar: calendar) ?? MockData.today
+        let window = (demoAPI as? MockPlatformAPI)?.demoWindow ?? MockData.window
+        let day = DayFormat.string(from: window.lastDay, calendar: window.calendar)
+        return DayFormat.date(from: day, calendar: calendar) ?? window.lastDay
     }
 
     var showsNutritionEntry: Bool {
