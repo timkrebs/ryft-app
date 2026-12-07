@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pulls the response examples out of the platform's docs/API.md (Contract job, docs/CI.md).
 
-Each ```json block is matched to the app type it should decode into by the heading
-above it (MAP below). API.md uses a little shorthand that isn't JSON — `{ … }`,
+Examples are matched to the app type by the heading above them (MAP below) or an
+explicit `type: model.X` tag (TAGGED_TYPES). API.md uses a little shorthand that isn't JSON — `{ … }`,
 `[ X, … ]`, `"a7f2…"`, `// comments` — which is turned into the smallest valid
 equivalent. Type placeholders (`"exercise": Exercise`) are replaced by that type's own example
 from earlier in MAP, lists of them (`[ Set, … ]`) by `[]`. Anything still not JSON
@@ -42,6 +42,8 @@ MAP = [
     ("`GET /v1/behaviors/impact`", "BehaviorImpacts", 0),
 ]
 
+TAGGED_TYPES = ("GoalProfile", "GoalProfilePreconditionFailed")
+
 # Headings whose block is one JSON object per line, each a partial row ("the changed fields only").
 # They become a list of rows with the required `day` added, so the app decodes them as DailyScore.
 FRAGMENTS = {"`calibrating_reason`": '"2026-10-22"'}
@@ -77,19 +79,26 @@ def main() -> int:
             head = m.group(1)
         else:
             blocks.setdefault(head, []).append(m.group(2))
-    rows, failed, known = [], 0, {}
+    rows, failed, known, examples = [], 0, {}, []
     for needle, typ, index in MAP:
         found = [b for h, bs in blocks.items() if needle in h for b in bs]
         if index >= len(found):
             print(f"missing: no example #{index} under a heading with {needle}")
             failed += 1
             continue
-        body = resolve(clean(found[index]), known)
+        name = re.sub(r"[\[\]]", "", typ) + ("-list" if typ.startswith("[") else "")
+        examples.append((needle, typ, name, found[index]))
+    for typ in TAGGED_TYPES:
+        tag = f"model.{typ}"
+        pattern = rf"<!-- type: {re.escape(tag)} -->\s*^```json\n(.*?)\n```"
+        for index, body in enumerate(re.findall(pattern, doc, re.M | re.S), start=1):
+            examples.append((tag, typ, f"{typ}-{index}", body))
+    for needle, typ, name, example in examples:
+        body = resolve(clean(example), known)
         if needle in FRAGMENTS:
             rows_ = [json.loads(line) for line in body.splitlines() if line.strip()]
             body = json.dumps([{"day": json.loads(FRAGMENTS[needle]), **r} for r in rows_], indent=2)
             typ = "[DailyScore]"
-        name = re.sub(r"[\[\]]", "", typ) + ("-list" if typ.startswith("[") else "")
         try:
             json.loads(body)
         except json.JSONDecodeError as e:

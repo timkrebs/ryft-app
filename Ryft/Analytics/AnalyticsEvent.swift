@@ -323,6 +323,7 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
     case consentRequired = "consent_required"
     case importInProgress = "import_in_progress"
     case importNotEnabled = "import_not_enabled"
+    case preconditionFailed = "precondition_failed"
     case appAttestRequired = "app_attest_required"
     case appAttestChallengeInvalid = "app_attest_challenge_invalid"
     case appAttestInvalid = "app_attest_invalid"
@@ -347,6 +348,7 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
         case .consentRequired: self = .consentRequired
         case .importInProgress: self = .importInProgress
         case .importNotEnabled: self = .importNotEnabled
+        case .preconditionFailed: self = .preconditionFailed
         case .appAttestRequired: self = .appAttestRequired
         case .appAttestChallengeInvalid: self = .appAttestChallengeInvalid
         case .appAttestInvalid: self = .appAttestInvalid

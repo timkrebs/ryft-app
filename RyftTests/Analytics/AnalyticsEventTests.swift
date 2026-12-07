@@ -113,7 +113,7 @@ struct AnalyticsEventTests {
             "504", "5xx", "other",
         ])
         #expect(raw(AnalyticsErrorCode.self) == [
-            "none", "unknown", "invite_required", "consent_required", "import_in_progress", "import_not_enabled",
+            "none", "unknown", "invite_required", "consent_required", "import_in_progress", "import_not_enabled", "precondition_failed",
             "app_attest_required", "app_attest_challenge_invalid", "app_attest_invalid", "app_attest_key_unknown",
             "plus_required", "plus_other_account", "plus_unlinked", "plus_purchase_not_found",
         ])

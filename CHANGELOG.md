@@ -212,6 +212,9 @@ Store "What's New".
 
 ### Fixed
 - Demo data left open past midnight: Strain and My Day show the demo's today with its workouts, not an empty day.
+- Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
+- Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.
+- If RYFT is busy when removing a training goal it couldn't verify, it shows the error and asks you to confirm again when you retry.
 - “How RYFT scores” in the coach’s Why sheet shows personal values where the tab and guide agree on the brief’s day.
   The guide can restore a saved morning check-in estimate when it opens.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
