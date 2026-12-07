@@ -210,7 +210,7 @@ enum MockTrain {
 
     /// Completed sessions over the last 90 days, oldest first.
     static let history: [TrainSession] = {
-        let cal = Calendar.current
+        let cal = MockData.calendar
         let today = MockData.today
         let rotation = [upperA, lowerA, upperB, lowerB]
         var out: [TrainSession] = []
@@ -287,7 +287,7 @@ enum MockTrain {
     }
 
     static func sessions(on day: String) -> [SessionSummary] {
-        history.filter { DayFormat.string(from: $0.startedAt) == day }.map(SessionSummary.init)
+        history.filter { DayFormat.string(from: $0.startedAt, calendar: MockData.calendar) == day }.map(SessionSummary.init)
     }
 
     /// The exercise page's "no trend yet" (`b-15` states): only the latest session with `id`, so one e1RM point; its

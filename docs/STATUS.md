@@ -1,5 +1,11 @@
 # Status — 2026-12-07
 
+## PR #206 · Demo day review fixes
+
+- Strain, Sleep, My Day and the activity seed follow the frozen demo day. The account's clock resumes when Demo data is switched off.
+- Demo day detail uses the requested Gregorian day across time zones. Merge fixtures and their test clocks share the frozen mock day.
+- The Debug and Release app modules and focused tests type-checked with `swiftc`. The My Day fault-injection suite was checked in Debug. The iOS test run is pending with the normal environment and with a prior-day `RYFT_MOCK_NOW`.
+
 ## 2026-12-07 · Conditional goal-profile writes (CB12)
 
 - Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.

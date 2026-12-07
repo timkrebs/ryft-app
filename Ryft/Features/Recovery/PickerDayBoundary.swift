@@ -24,13 +24,15 @@ final class PickerDayBoundary {
         let clock = state.env.clock
         self.clock = clock
         currentPhoneCalendar = phoneCalendar
-        let now = clock.now()
         let phone = phoneCalendar()
+        let now = state.env.daySelectionNow(in: phone)
         self.phoneCalendar = phone
         let zone = state.user?.tz
         accountTimeZone = zone
-        today = phone.startOfDay(for: now)
-        lastSelectableDay = AccountClock.lastSelectableDay(at: now, accountTimeZone: zone, phoneCalendar: phone)
+        let today = phone.startOfDay(for: now)
+        self.today = today
+        lastSelectableDay = state.env.isDemo ? today
+            : AccountClock.lastSelectableDay(at: now, accountTimeZone: zone, phoneCalendar: phone)
 
         timeZoneWatch = ObservationWatch(read: { [weak state] in _ = state?.user?.tz }, changed: { [weak self] in
             self?.refresh()
@@ -52,17 +54,19 @@ final class PickerDayBoundary {
 
     /// Catch up before selecting a day, including when a deep link opens a tab that wasn't visible at midnight.
     func refresh() {
-        refresh(at: clock.now(), phone: currentPhoneCalendar())
+        refresh(phone: currentPhoneCalendar())
     }
 
-    private func refresh(at now: Date, phone: Calendar) {
+    private func refresh(phone: Calendar, liveNow: Date? = nil) {
+        let now = state?.env.daySelectionNow(in: phone, liveNow: liveNow) ?? liveNow ?? clock.now()
         let zone = state?.user?.tz
         if zone != accountTimeZone {
             accountTimeZone = zone
             scheduleRevision += 1
         }
         let phoneToday = phone.startOfDay(for: now)
-        let lastDay = AccountClock.lastSelectableDay(at: now, accountTimeZone: zone, phoneCalendar: phone)
+        let lastDay = state?.env.isDemo == true ? phoneToday
+            : AccountClock.lastSelectableDay(at: now, accountTimeZone: zone, phoneCalendar: phone)
         if phoneCalendar != phone { phoneCalendar = phone }
         if today != phoneToday { today = phoneToday }
         if lastSelectableDay != lastDay { lastSelectableDay = lastDay }
@@ -73,7 +77,7 @@ final class PickerDayBoundary {
         while !Task.isCancelled {
             let now = clock.now()
             let phone = currentPhoneCalendar()
-            refresh(at: now, phone: phone)
+            refresh(phone: phone, liveNow: now)
             var account = Calendar(identifier: .gregorian)
             account.timeZone = AccountClock(accountTimeZone: accountTimeZone, phone: phone.timeZone).timeZone
             guard let phoneMidnight = phone.dateInterval(of: .day, for: now)?.end,

@@ -30,7 +30,9 @@ private func day(_ offset: Int, from date: Date = .now) -> String {
 @MainActor
 struct TodayViewModelTests {
     @Test func loadsTheBriefing() async {
-        let (env, state, _) = makeState()
+        // Noon on the mock's frozen day: today's score exists only there.
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: MockData.today)!
+        let (env, state, _) = makeState(now: noon)
         let vm = {
             let sync = SyncService.ungated(env: env)
             return TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
@@ -194,8 +196,8 @@ struct TodayViewModelTests {
     /// With data on screen a failure changes nothing until it lasts: 3 in a row and older than 2 h.
     @Test func failureWithDataShowsNoCardUntilThreeFailuresAndTwoHours() async {
         let api = MockPlatformAPI()
-        // Morning, so 2 h later is still the same day (a new day has no data of its own yet).
-        let morning = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: .now)!
+        // Morning on the mock's frozen day, so 2 h later is still the same day (a new day has no data of its own yet).
+        let morning = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: MockData.today)!
         let (env, state, clock) = makeState(api: api, now: morning)
         let vm = {
             let sync = SyncService.ungated(env: env)

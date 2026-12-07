@@ -14,6 +14,7 @@ final class MyDayViewModel {
 
     /// The full screen's day (start of day). The card shows today whatever this says.
     var date: Date
+    @ObservationIgnored private var wasDemo: Bool
     /// Days whose load failed, or was held back (`ReadScheduler` sent nothing: a `Retry-After` still holding), with
     /// nothing cached: an error with Try again instead of the skeleton.
     private(set) var failed: Set<String> = []
@@ -31,12 +32,17 @@ final class MyDayViewModel {
         self.state = state
         self.store = store
         self.nightGap = nightGap
-        date = Calendar.current.startOfDay(for: state.env.clock.now())
+        let calendar = Calendar.current
+        date = calendar.startOfDay(for: state.env.daySelectionNow(in: calendar))
+        wasDemo = state.env.isDemo
     }
 
     private var env: AppEnvironment { state.env }
     private var calendar: Calendar { .current }
-    var today: Date { calendar.startOfDay(for: env.clock.now()) }
+    var today: Date {
+        let calendar = self.calendar
+        return calendar.startOfDay(for: env.daySelectionNow(in: calendar))
+    }
 
     /// The card, the full screen and Strain's list (`today.my_day`, dark until the UI review).
     var isEnabled: Bool { env.flags.isOn(.todayMyDay) }
@@ -86,7 +92,12 @@ final class MyDayViewModel {
     /// The side that ended (sign-out, another account, the Demo data switch): its failed days and their request IDs go
     /// (`ScreenModels` registers it with the account-state forgetters), and a load still out writes none of them: its late
     /// failure would show on the next side's first Today frame as the card failed, with the previous side's Details.
+    /// The Demo switch also changes which day the full screen opens on.
     func forget() {
+        if wasDemo != env.isDemo {
+            wasDemo = env.isDemo
+            date = today
+        }
         generation += 1
         failed = []
         failedDetails = [:]
@@ -246,7 +257,9 @@ final class MyDayViewModel {
     ///   at most `AppState.spinnerCap` (the reads go on after it), so the whole pull stays within the cap.
     func refresh(_ day: Date, pullToday: @escaping @MainActor () async -> Void) async {
         let day = calendar.startOfDay(for: day)
-        if calendar.isDate(day, inSameDayAs: today) {
+        // The app's pull reads the live day even when My Day shows the frozen demo day.
+        let pulledDay = env.isDemo ? env.clock.now() : today
+        if calendar.isDate(day, inSameDayAs: pulledDay) {
             let key = DayFormat.string(from: day)
             pullActivities = Task { await self.loadActivities(key, mode: .latest, userInitiated: true) }
             await pullToday()
@@ -257,7 +270,7 @@ final class MyDayViewModel {
         _ = await (pulled, reads)
     }
 
-    /// A past day's forced load, waited for at most `AppState.spinnerCap`.
+    /// A forced load for a day the app's pull won't fetch, waited for at most `AppState.spinnerCap`.
     private func loadCapped(_ day: Date) async {
         let (done, finish) = AsyncStream<Void>.makeStream()
         Task {

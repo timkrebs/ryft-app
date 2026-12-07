@@ -3,8 +3,8 @@ import Observation
 
 /// Strain for the selected day (Nocturne, design.md §P5-3): the week strip, the board (numeral, ruler, zones, tiles) with
 /// its 7-day comparison, and the day's activities (workouts merged with logged sessions, or My Day's rows behind
-/// `today.my_day`). "Today" comes from the environment's clock. What the screen shows is decided here and in `StrainBoard`,
-/// so the view only lays it out.
+/// `today.my_day`). `PickerDayBoundary` supplies today for the account or demo. The view lays out what this model and
+/// `StrainBoard` decide.
 @MainActor
 @Observable
 final class StrainViewModel {
