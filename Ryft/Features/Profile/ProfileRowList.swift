@@ -192,6 +192,8 @@ struct ProfileRowList: View {
             .disabled(model.loggingOut || model.checkingConsent || model.exporting)
         case .nutritionPrivacy:
             GroupedRow.push(Text("Nutrition privacy"), identifier: id, route: ProfileRoute.nutritionPrivacy)
+        case .mealPhotoAllow, .mealPhotoDeny:
+            EmptyView() // The two rows are presented together by MealPhotoPrivacyCard.
         case .analytics:
             AnalyticsOptInRow()
         case .checkinHistory:
