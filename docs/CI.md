@@ -373,9 +373,16 @@ Set them with `gh secret set <NAME> --env <environment>` (it prompts for the val
 | `ASC_ISSUER_ID` | Issuer ID (App Store Connect → Users and Access → Integrations) |
 | `ASC_KEY_P8` | The contents of `AuthKey_<id>.p8`, including the BEGIN/END lines |
 
-Nothing else is secret. `Config/Production.xcconfig` (API URL, Supabase URL,
-publishable key) is committed on purpose, and `make config` builds the local
+`Config/Production.xcconfig` (API URL, Supabase URL, publishable key) is committed on purpose,
+and `make config` builds the local
 xcconfigs from the examples.
+
+### Sentry debug symbols
+
+After archiving and uploading the build, `_testflight.yml` uploads `build/Ryft.xcarchive/dSYMs` to
+`ryft-lab-x5/ryft-ios` at `https://de.sentry.io` for symbolication. Both callers inherit secrets. An optional
+`SENTRY_AUTH_TOKEN` is exposed only to the upload step. The self-hosted Mac supplies `sentry-cli` on its PATH.
+A missing token or CLI produces a notice. A failed symbol upload produces a warning and the release continues.
 
 ### App Store Connect setup (once)
 

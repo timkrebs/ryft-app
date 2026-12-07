@@ -1,0 +1,47 @@
+# 0028 — Crash reports with Sentry after privacy consent
+
+- Status: accepted by the owner on 2026-12-07
+- Applies to `Ryft/CrashReporting/`, Profile → Privacy and data, the privacy manifest and TestFlight builds.
+
+## Context
+
+RYFT needs symbolicated crash and hang reports and error diagnostics. PostHog remains the separate opt-in usage
+analytics service under ADR 0026. The platform already stores the account's accepted privacy version.
+
+## Decision
+
+- Use sentry-cocoa 9.36.1 in the `Ryft` app target only. The project is `ryft-ios` in the `ryft-lab-x5`
+  organisation in Sentry's EU region. The DSN is public. SDK code is behind `CrashReportingSDK` and
+  `#if canImport(Sentry)`. The SDK-free implementation serves previews, tests and app builds without the package.
+- Crash reports start for a signed-in account after the stored `GET /v1/me` consent matches a policy version
+  in `CrashReportingPolicy.namingPolicyVersions`. The first is 2026-12-08. Add each later policy that names
+  Sentry to the set when it ships. A pending, unresolved or recorded withdrawal closes the gate.
+- Profile → Privacy and data shows **Crash reports** while signed in. The switch defaults to on and its setting
+  persists on the iPhone. Turning it off, starting sign-out or withdrawing consent closes Sentry immediately.
+  Turning it back on can start Sentry again while the gate is open.
+- Reports include stack traces, app and OS versions, device model and scrubbed breadcrumbs from recent screens
+  and requests. Sentry samples performance traces at 5% in Release and 100% in Debug. Release distinguishes
+  TestFlight from production using the signed StoreKit app transaction. Release uses production if the transaction
+  is unavailable or unverified. Debug reports use their own environment.
+- The app supplies no account, e-mail, token, IP address or health data to Sentry. The adapter removes user
+  context, request content and free-form metadata. It strips URL queries and fragments and redacts e-mail addresses,
+  tokens and IP addresses in report text. Breadcrumbs retain reviewed metadata only. Session replay, screenshots,
+  view hierarchy, failed-request capture, user-interaction tracing, release-health sessions, logs and profiling
+  are disabled.
+- Sentry Cocoa creates a local installation identifier. The event hook removes it from outgoing reports with the
+  rest of the user context. Closing the SDK cancels its network session and clears its dedicated diagnostic cache.
+
+## Consequences
+
+- App Store Connect must declare Crash Data, Performance Data and Other Diagnostic Data for App Functionality
+  with tracking off. Sentry reports are unlinked. Other Diagnostic Data retains the linked declaration for the
+  existing support flow.
+- The published privacy policy must name Sentry in the EU and explain the diagnostic data, retention and switch.
+  On 2026-12-07 the 2026-12-08 text in platform PR #338 named PostHog and Anthropic but not Sentry. The version may
+  stay in `namingPolicyVersions` only if the published 2026-12-08 text names Sentry. Otherwise the list moves to
+  the first version that does.
+- TestFlight archives can upload dSYMs with the runner's `sentry-cli` and a step-scoped token. Missing credentials
+  or upload failures leave the release running.
+- Debug launches can use `-RyftCrashReportingAssumeConsent YES` to exercise the accepted-version check and
+  `-RyftSentryTestError YES` to send a timestamped error after startup. Sign-in, withdrawal and the preference
+  still govern that run.

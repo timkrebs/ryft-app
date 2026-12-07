@@ -109,6 +109,18 @@ jobs:
           sh scripts/check-release-auth-entry.sh --archive build/Ryft.xcarchive
           xcodebuild -exportArchive -archivePath build/Ryft.xcarchive -exportPath build/export \
             -exportOptionsPlist scripts/ExportOptions-upload.plist "${auth[@]}"
+      - name: Upload Sentry debug symbols
+        env:
+          SENTRY_URL: https://de.sentry.io
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::Sentry dSYM upload skipped because SENTRY_AUTH_TOKEN is unset."
+          elif ! command -v sentry-cli >/dev/null 2>&1; then
+            echo "::notice::Sentry dSYM upload skipped because sentry-cli is missing from PATH."
+          elif ! sentry-cli debug-files upload --org ryft-lab-x5 --project ryft-ios build/Ryft.xcarchive/dSYMs; then
+            echo "::warning::Sentry dSYM upload failed."
+          fi
       - name: Distribute
         # Notes and group go through the environment, never into the script text.
         env:

@@ -1,5 +1,16 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Crash reports (ADR 0028)
+
+- **Done.** Added the privacy-version gate, Profile switch, Sentry adapter, scrubbers, unit suites and dSYM upload step.
+  Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting suites, the analytics policy gate, the privacy
+  manifest, Profile data, consent withdrawal and the launch suites pass (125 tests). `make lint` passes. The Release
+  build has zero warnings in our code. Nothing was verified on a device.
+- **Open.** The owner adds sentry-cocoa 9.36.1 to the `Ryft` target in Xcode. The project edit guard blocks
+  hand-edits to the pbxproj. Until then the SDK adapter and its tests are compiled out (`canImport(Sentry)`), and
+  the end-to-end send to Sentry hasn't run. Merge condition: the published privacy 2026-12-08 must name Sentry
+  (platform PR #338 didn't on 2026-12-07).
+
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
 The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
