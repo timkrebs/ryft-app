@@ -29,6 +29,12 @@ on:
         description: What to Test
         type: string
         default: ""
+      dry_run:
+        description: >-
+          Archive and export a signed IPA with destination export (scripts/ExportOptions.plist) instead of upload;
+          skip Distribute and the build tag. Proves signing on a runner without touching App Store Connect builds.
+        type: boolean
+        default: false
     outputs:
       build:
         description: The uploaded build number
@@ -94,7 +100,24 @@ jobs:
             [ -d "$d" ] && ls "$d" | sed "s|^|$d/|"
           done > "$RUNNER_TEMP/signing/profiles.before" || true
           security find-identity -v -p codesigning | awk '/\)/ {print $2}' > "$RUNNER_TEMP/signing/identities.before"
-      - name: Archive and upload
+      - name: Keychain (diagnosis)
+        # Read-only, never fails the job. Cloud signing creates (or reuses) an Apple Development identity in the
+        # user's default keychain, so codesign needs that keychain to exist and be unlocked: a locked one is
+        # errSecInternalComponent (the MacBook's nightlies, 12-04 and 12-07). This prints what the runner has.
+        continue-on-error: true
+        run: |
+          echo "user: $(id -un), launchd session: $(launchctl managername 2>/dev/null || echo unknown), runner: $RUNNER_NAME"
+          echo "default keychain: $(security default-keychain -d user 2>&1)"
+          echo "search list:"; security list-keychains -d user 2>&1 | sed 's/^/  /'
+          kc="$(security default-keychain -d user 2>/dev/null | tr -d ' "')"
+          if [ -n "$kc" ]; then
+            security show-keychain-info "$kc" 2>&1 | sed 's/^/keychain info: /' || true
+          fi
+          echo "code-signing identities before this run: $(wc -l < "$RUNNER_TEMP/signing/identities.before" | tr -d ' ')"
+      - name: Archive and ${{ inputs.dry_run && 'export (dry run, no upload)' || 'upload' }}
+        env:
+          # Dry run: the same method and signing (app-store-connect, automatic, cloud signing), destination export.
+          EXPORT_OPTIONS: ${{ inputs.dry_run && 'scripts/ExportOptions.plist' || 'scripts/ExportOptions-upload.plist' }}
         run: |
           set -o pipefail
           make lint
@@ -108,8 +131,29 @@ jobs:
           # Release is Apple and Google sign-in only (RFT-195): an archive saying anything else stops before upload.
           sh scripts/check-release-auth-entry.sh --archive build/Ryft.xcarchive
           xcodebuild -exportArchive -archivePath build/Ryft.xcarchive -exportPath build/export \
-            -exportOptionsPlist scripts/ExportOptions-upload.plist "${auth[@]}"
+            -exportOptionsPlist "$EXPORT_OPTIONS" "${auth[@]}"
+      - name: Dry run, the signed export
+        # What a real run would have uploaded: the IPA, its signing authority and team. No upload, no artifact (a
+        # signed IPA stays on the runner until "Clean up").
+        if: ${{ inputs.dry_run }}
+        run: |
+          ipa="$(ls build/export/*.ipa 2>/dev/null | head -n1)"
+          if [ -z "$ipa" ]; then
+            echo "::error::Dry run: no IPA in build/export."; ls -la build/export || true; exit 1
+          fi
+          ls -l "$ipa"
+          mkdir -p "$RUNNER_TEMP/ipa" && ditto -x -k "$ipa" "$RUNNER_TEMP/ipa"
+          app="$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app | head -n1)"
+          for bundle in "$app" "$app"/PlugIns/*.appex; do
+            [ -d "$bundle" ] || continue
+            echo "== $(basename "$bundle")"
+            codesign -dvv "$bundle" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)='
+            codesign --verify --strict "$bundle"
+          done
+          rm -rf "$RUNNER_TEMP/ipa"
+          echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build ${{ steps.version.outputs.build }}); nothing uploaded, no tag."
       - name: Distribute
+        if: ${{ !inputs.dry_run }}
         # Notes and group go through the environment, never into the script text.
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -123,6 +167,7 @@ jobs:
           python3 scripts/testflight.py distribute --build "${{ steps.version.outputs.build }}" \
             --group "$GROUP" --notes "$RUNNER_TEMP/notes.txt" "${flags[@]}"
       - name: Tag the build
+        if: ${{ !inputs.dry_run }}
         # The weekly job writes external notes from the commits between two of these tags.
         # The token reaches git through its environment config (not argv) in this step only.
         env:

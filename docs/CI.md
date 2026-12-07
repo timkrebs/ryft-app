@@ -360,6 +360,17 @@ these, Xcode creates or renews the distribution certificate and profiles in the 
 `scripts/ExportOptions-upload.plist` (`destination: upload`) sends the build straight to
 App Store Connect.
 
+### Dry run
+
+`gh workflow run nightly.yml -R timkrebs/ryft-app --ref <branch> -f dry_run=true` archives, signs and exports exactly
+as the nightly does, with `scripts/ExportOptions.plist` (`destination: export`) instead of the upload plist. It never
+uploads: "Distribute" and "Tag the build" are skipped, and "Dry run, the signed export" prints the IPA's signing
+authority and team for the app and each extension, then "Clean up" deletes the IPA. It still uses the
+`internal-testflight` key, so cloud signing may create an Apple Development identity, which "Clean up" deletes as
+usual. Use it to prove a new runner before a real build. "Keychain (diagnosis)" (every run, read-only) prints the user,
+the launchd session, the default keychain and whether it's locked: `errSecInternalComponent` at CodeSign means a
+locked or missing keychain.
+
 ### Secrets (Settings → Environments → `internal-testflight` and `external-testflight`)
 
 Each environment holds the same three secrets. Configure `external-testflight` with required reviewers,
