@@ -122,10 +122,14 @@ struct TodayViewModelTests {
     }
 
     /// A failed read appears in the status line and error card, with an empty orbit if there is no cached day.
+    /// Readiness stays visible when the cached day was fetched before the later failures and is over 2 h old.
     @Test func aFailedLoadUsesTheStatusLineAndKeepsCachedReadiness() async throws {
         let api = MockPlatformAPI()
         api.failure = APIError.transport(URLError(.timedOut))
-        let (env, state, _) = makeState(api: api)
+        // The fixture keeps its original day across midnight.
+        let fixtureDay = try #require(DayFormat.date(from: MockData.todayScore.day))
+        let noon = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: fixtureDay))
+        let (env, state, clock) = makeState(api: api, now: noon)
         // The first import is over (else the import card stands in, with its own sentence).
         let account = try #require(env.auth.accountID)
         var engine = SyncEngineState()
@@ -145,6 +149,19 @@ struct TodayViewModelTests {
         #expect(vm.readiness == nil && !vm.showsTiles && vm.gaugeNote == nil)
 
         state.today = MockData.todayDetail
+        #expect(vm.status == nil)
+        #expect(vm.readiness == MockData.todayScore.readiness.map(Double.init) && vm.showsTiles)
+
+        let staleAfter = try #require(RefreshPolicy.staleAfter[.today])
+        clock.advance(by: .seconds(staleAfter + 60))
+        for _ in 1..<RefreshPolicy.failuresBeforeIssue { await state.refresh() }
+
+        guard case .refreshIssue(let cached) = vm.status else {
+            Issue.record("expected the card with stale data, got \(String(describing: vm.status))")
+            return
+        }
+        #expect(cached.resource == .today && cached.reason == .unreachable && cached.dataFrom == noon)
+        #expect(cached.failures >= RefreshPolicy.failuresBeforeIssue)
         #expect(vm.syncLine == .issue(.today))
         #expect(vm.readiness == MockData.todayScore.readiness.map(Double.init) && vm.showsTiles)
     }
