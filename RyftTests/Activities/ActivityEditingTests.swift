@@ -564,7 +564,8 @@ struct SplitFormatTests {
 struct DemoMissingNightTests {
     @Test func onlyTheNightThreeDaysBackGoesAndItsDaySaysNoSleepRecorded() throws {
         let scenario = DemoDataScenario.missingNight
-        let threeBack = DayFormat.shift(.now, days: -3)
+        let today = MockData.today
+        let threeBack = DayFormat.shift(today, days: -3)
         let before = MockData.detail(for: threeBack)
         try #require(before.sleep != nil)
 
@@ -574,7 +575,7 @@ struct DemoMissingNightTests {
         #expect(MyDayAssembler.mayMissNight(after), "My Day shows \"No sleep recorded\", so Add sleep is offered")
         // Today's and yesterday's nights stay (today's is Apple Health's).
         for daysBack in 0...2 {
-            let detail = MockData.detail(for: DayFormat.shift(.now, days: -daysBack))
+            let detail = MockData.detail(for: DayFormat.shift(today, days: -daysBack))
             #expect(scenario.apply(to: detail) == detail)
         }
         #expect(DemoDataScenario(rawValue: "missing-night") == .missingNight && TodayScenario(rawValue: "missing-night") == nil)

@@ -211,7 +211,7 @@ enum MockTrain {
     /// Completed sessions over the last 90 days, oldest first.
     static let history: [TrainSession] = {
         let cal = Calendar.current
-        let today = cal.startOfDay(for: .now)
+        let today = MockData.today
         let rotation = [upperA, lowerA, upperB, lowerB]
         var out: [TrainSession] = []
         var count = 0

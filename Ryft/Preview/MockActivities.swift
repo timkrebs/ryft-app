@@ -215,7 +215,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
     /// - yesterday evening, padel typed in, scored from perceived effort;
     /// - two days ago at noon, a ride RYFT recorded, not merged, scored from Apple Health's heart rate.
     /// Times sit beside MockData's workouts, never over them.
-    static func demo(on date: Date = .now) -> [SportActivity] {
+    static func demo(on date: Date = MockData.today) -> [SportActivity] {
         var out: [SportActivity] = []
         if let run = mergedRun(on: date) { out.append(run) }
         func at(_ day: Date, _ hour: Int, _ minute: Int) -> Date {
@@ -275,7 +275,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
 /// activities and a few local rows (an upload pending, one failed), so every row state of ui.md §1 has a preview.
 @MainActor
 enum MockMyDay {
-    static var today: Date { Calendar.current.startOfDay(for: .now) }
+    static var today: Date { MockData.today }
 
     /// The demo account's local rows today: an indoor run recorded at 08:30, not uploaded yet (R1), and a
     /// HIIT session typed in at 17:00 whose upload the platform refused (R4).
