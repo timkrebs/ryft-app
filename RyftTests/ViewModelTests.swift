@@ -67,7 +67,7 @@ struct TodayViewModelTests {
         #expect(vm.readinessDelta == nil, "no earlier value in the orbit's window")
 
         let prior: [(Int, Double?)] = [(-8, 100), (-7, 60), (-3, nil), (-2, 70), (-1, 80)]
-        let expected = MetricDelta(current: 50, reference: 70)
+        let expected = MetricDelta(current: 50, reference: 75)
         state.readinessWeek = series(prior)
         #expect(vm.readinessDelta == expected, "the stale series ends at yesterday's 80")
 
@@ -76,6 +76,28 @@ struct TodayViewModelTests {
 
         state.readinessWeek = series(prior + [(0, 50)])
         #expect(vm.readinessDelta == expected, "the refreshed series ends on the orbit's day")
+    }
+
+    @Test func readinessDeltaExcludesDaySevenFromYesterdaysCachedTrend() {
+        let (env, state, _) = makeState()
+        let now = env.clock.now()
+        let key = day(0, from: now)
+        let score = DailyScore(day: key, readiness: 70, baselineDays: 30, computedAt: now, scoringState: .scored)
+        state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let sync = SyncService.ungated(env: env)
+        let vm = TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
+
+        let yesterday = TrendPoint(day: day(-1, from: now), value: 75)
+        let outsideWindow = TrendPoint(day: day(-7, from: now), value: 55)
+        var trend = TrendSeries(metric: "readiness", range: "7d", points: [outsideWindow, yesterday],
+                                avg: nil, min: nil, max: nil, baseline: nil)
+        state.readinessWeek = trend
+        let expected = MetricDelta(current: 70, reference: 75)
+        #expect(vm.readinessDelta == expected, "the cached trend ends yesterday")
+
+        trend.points = [yesterday, TrendPoint(day: key, value: 70)]
+        state.readinessWeek = trend
+        #expect(vm.readinessDelta == expected, "the refreshed trend ends today")
     }
 
     /// Nothing cached at all: the card shows after one failed pass (a blank Today is the alternative).
@@ -1432,6 +1454,35 @@ struct TodayPresentationTests {
         #expect(content.hero == .score && content.presentation.row == .scored && content.readiness == nil)
         let text = String(localized: "Readiness is unavailable from the data received.")
         #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
+    }
+
+    @Test func scoredInBedOnlyNightSupersedesWaitingForSleep() {
+        let (env, state, _) = makeState(now: now)
+        var score = DailyScore(day: key, state: .calibrating, sleepPerformance: 89, sleepNeedMin: 480, sleepActualMin: 427,
+                               baselineDays: 30, computedAt: now, sleepQuality: 89, scoringState: .scored)
+        score.sleepEstimated = true
+        let sleep = SleepDetail(totalMin: 427, inBedMin: 475, efficiency: 90, quality: 89, hasStages: false)
+        state.today = DayDetail(score: score, sleep: sleep, workouts: [])
+        state.history = history(1)
+        let waiting = TodayScenario.status(now: now, .waitingForSleep)
+        state.syncStatus = waiting
+        let sync = SyncService.ungated(env: env)
+        let vm = TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
+
+        #expect(sync.scoringLedger.isEmpty)
+        let content = vm.content
+        #expect(content.hero == .score && content.presentation.row == .scored && content.readiness == nil)
+        #expect(content.showsTiles && !content.tilesDimmed && content.presentation.tiles.source?.day == key)
+        #expect(content.sleepText == Fmt.clock(minutes: 427))
+        #expect(content.gaugeNote == .noReadiness)
+        #expect(content.gaugeSpokenNote == String(localized: "Readiness is unavailable from the data received."))
+
+        state.syncStatus = TodayScenario.status(now: now, .pending)
+        #expect(vm.hero.isPending && vm.tilesDimmed, "the platform is scoring the night again")
+
+        state.syncStatus = waiting
+        sync.awaiting([key])
+        #expect(vm.hero.isPending && vm.tilesDimmed, "the local scoring event supersedes the stale status")
     }
 
     /// The dimmed number's day on the orbit and tiles: a night without the watch

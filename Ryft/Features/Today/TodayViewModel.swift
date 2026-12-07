@@ -400,11 +400,8 @@ struct TodayContent {
 
     /// Only for today's settled score (row A): a calibrating or borrowed number has no fair comparison.
     var readinessDelta: MetricDelta? {
-        guard presentation.showsDelta, let score = readiness, let day = tiles.source?.day,
-              let date = DayFormat.date(from: day) else { return nil }
-        let start = DayFormat.string(from: DayFormat.shift(date, days: -MetricDelta.windowDays))
-        let prior = readinessWeek.filter { $0.day >= start && $0.day < day }.compactMap(\.value)
-        return .against(score, prior: prior)
+        guard presentation.showsDelta, let score = readiness, let day = tiles.source?.day else { return nil }
+        return .vsSevenDayMean(readinessWeek, endingAt: TrendPoint(day: day, value: score))
     }
 
     /// The explanation under the gauge. A failed read can't establish that no night has synced.
