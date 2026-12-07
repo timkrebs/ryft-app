@@ -32,7 +32,7 @@ struct CoachSetupFlow: View {
         SheetFrame(Text(verbatim: words.title), closeLabel: Text(verbatim: words.close)) {
             EmptyView()
         } pinned: {
-            if model.step != .done { notice }
+            if model.step != .done || model.notice == .profileChangedElsewhere { notice }
         } content: {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
                 StepRule(step: model.stepNumber, count: model.stepCount)
@@ -226,6 +226,9 @@ struct CoachSetupFlow: View {
             switch notice {
             case .coachingAge:
                 InlineMessage(message: words.coachingAge, systemImage: "info.circle", identifier: "coach.setup.age")
+            case .profileChangedElsewhere:
+                InlineMessage(message: words.changedElsewhere, systemImage: "arrow.triangle.2.circlepath",
+                              retry: model.profileRead ? nil : { await model.load() }, identifier: "coach.setup.changedElsewhere")
             case .failed(let details):
                 InlineMessage(message: words.error, systemImage: "exclamationmark.circle", details: details,
                               retry: model.profileConflict == nil ? { await model.retry() } : nil, identifier: "coach.setup.error")
@@ -298,6 +301,10 @@ struct CoachSetupWords {
     var saveAnyway: String {
         String(localized: "coach.setup.conflict.save", defaultValue: "Save anyway", bundle: bundle, locale: locale)
     }
+    var changedElsewhere: String {
+        String(localized: "coach.setup.conflict.elsewhere", defaultValue: "Your training goal profile changed elsewhere.",
+               bundle: bundle, locale: locale)
+    }
 
     /// Name only the stored fields the new goal will clear.
     func goalChange(from profile: NutritionGoalProfile, to goal: NutritionTrainingGoal) -> [String] {
@@ -359,6 +366,7 @@ struct CoachSetupWords {
         if original.trainLow != latest.trainLow {
             fields.append(String(localized: "Allow low-carbohydrate Zone 2 sessions", bundle: bundle, locale: locale))
         }
+        guard !fields.isEmpty else { return changedElsewhere }
         let list = fields.formatted(.list(type: .and).locale(locale))
         return String(localized: "coach.setup.conflict.changed",
                       defaultValue: "Your training goal profile changed in these fields.\n\(list)",

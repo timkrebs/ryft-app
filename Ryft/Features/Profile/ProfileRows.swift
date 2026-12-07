@@ -81,8 +81,6 @@ struct ProfileRowFacts: Equatable, Sendable {
     var showsEmail = false
     var canExport = true
     var showsCheckinHistory = false
-    /// Nutrition (diary or full) is available for the account: Privacy gets its Nutrition privacy row.
-    var nutritionAvailable = false
     var servesBodyFields = false
 }
 
@@ -169,7 +167,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
                 .init(.consent, consentRows(f)),
                 .init(.mealPhotoConsent, f.showsMealPhotoConsent ? [.mealPhotoAllow, .mealPhotoDeny] : []),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
-                .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo && f.nutritionAvailable ? [.nutritionPrivacy] : []),
+                .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo ? [.nutritionPrivacy] : []),
                 .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
                     + (f.isSignedIn ? [.deleteAccount] : [])),
             ].filter { !$0.rows.isEmpty }
