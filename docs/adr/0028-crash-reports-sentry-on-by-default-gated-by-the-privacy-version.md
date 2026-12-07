@@ -42,6 +42,7 @@ analytics service under ADR 0026. The platform already stores the account's acce
   the first version that does.
 - TestFlight archives can upload dSYMs with the runner's `sentry-cli` and a step-scoped token. Missing credentials
   or upload failures leave the release running.
-- Debug launches can use `-RyftCrashReportingAssumeConsent YES` to exercise the accepted-version check and
-  `-RyftSentryTestError YES` to send a timestamped error after startup. Sign-in, withdrawal and the preference
-  still govern that run.
+- Debug launches can use `-RyftCrashReportingAssumeConsent YES` and `-RyftSentryTestError YES` to send a
+  timestamped error after startup. The first stands in for a signed-in account that agreed to the newest listed
+  version, so a simulator without an account can prove the send. A withdrawal and the switch still decide. Both
+  are compiled out of Release.

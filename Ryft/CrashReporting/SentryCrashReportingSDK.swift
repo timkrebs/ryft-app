@@ -98,10 +98,10 @@ final class SentryCrashReportingSDK: CrashReportingSDK {
             event.request = nil
         }
         event.message = (scrubbed["message"] as? String).map { SentryMessage(formatted: $0) }
-        // Each value directly, not through a `[String]` cast: if the SDK's `value` were optional, that cast would fail
-        // silently and leave every value unscrubbed; here it fails to compile.
+        // Each value directly, not through a `[String]` cast: `value` is `String?` in 9.36.1, so a cast of the mapped
+        // values to `[String]` would fail and leave every value unscrubbed.
         for exception in event.exceptions ?? [] {
-            exception.value = CrashScrubber.text(exception.value)
+            exception.value = exception.value.map(CrashScrubber.text)
             exception.mechanism?.data = nil
             exception.mechanism?.desc = nil
             exception.mechanism?.helpLink = nil
@@ -117,7 +117,8 @@ final class SentryCrashReportingSDK: CrashReportingSDK {
         scrubbed.timestamp = breadcrumb.timestamp
         scrubbed.type = fields.type
         scrubbed.message = fields.message
-        scrubbed.data = fields.data.isEmpty ? nil : fields.data
+        // A new breadcrumb has no data; only the allow-listed keys are set (the `data` setter is deprecated in 9.x).
+        for (key, value) in fields.data { scrubbed.setData(value: value, key: key) }
         return scrubbed
     }
 }

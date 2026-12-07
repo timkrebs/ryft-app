@@ -147,18 +147,18 @@ final class CrashReporting {
     }
 
     private func readInputs() -> Inputs {
-        Inputs(signedIn: signedIn(), consentedVersion: effectiveConsentedVersion(),
-               consentWithdrawn: consentWithdrawn(), enabled: isEnabled)
-    }
-
-    private func effectiveConsentedVersion() -> String? {
-        let version = consentedVersion()
+        var inputs = Inputs(signedIn: signedIn(), consentedVersion: consentedVersion(),
+                            consentWithdrawn: consentWithdrawn(), enabled: isEnabled)
         #if DEBUG
+        // `-RyftCrashReportingAssumeConsent YES` (Debug only, compiled out of Release) stands in for a signed-in
+        // account that agreed to the newest listed version, so a simulator without an account can prove the send.
+        // A withdrawal and the switch still decide.
         if Self.hasLaunchFlag("RyftCrashReportingAssumeConsent") {
-            return CrashReportingPolicy.namingPolicyVersions.max()
+            inputs.signedIn = true
+            inputs.consentedVersion = CrashReportingPolicy.namingPolicyVersions.max()
         }
         #endif
-        return version
+        return inputs
     }
 
     #if DEBUG

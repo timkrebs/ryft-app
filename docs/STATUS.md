@@ -6,10 +6,13 @@
   Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting suites, the analytics policy gate, the privacy
   manifest, Profile data, consent withdrawal and the launch suites pass (125 tests). `make lint` passes. The Release
   build has zero warnings in our code. Nothing was verified on a device.
-- **Open.** The owner adds sentry-cocoa 9.36.1 to the `Ryft` target in Xcode. The project edit guard blocks
-  hand-edits to the pbxproj. Until then the SDK adapter and its tests are compiled out (`canImport(Sentry)`), and
-  the end-to-end send to Sentry hasn't run. Merge condition: the published privacy 2026-12-08 must name Sentry
-  (platform PR #338 didn't on 2026-12-07).
+- **Done, with the package.** The owner added sentry-cocoa 9.36.1 (`Ryft` target only) in Xcode. Debug and clean
+  Release builds have zero warnings in our code. The adapter's checks on real SDK objects run inside the app
+  (`CrashReportingSelfCheck`, Debug only), because the test target can't import Sentry. 60 tests in 8 suites pass,
+  and `make lint` passes. Simulator end-to-end run through the gate with its Debug override: `Sentry test error
+  1796666930`, captured at 2026-12-07T18:08:50Z; a 2.4 KB request got HTTP 200 0.5 s later.
+- **Open.** Arrival in Sentry is to be confirmed in the `ryft-ios` project. Merge condition: the published privacy
+  2026-12-08 must name Sentry (platform PR #338 didn't on 2026-12-07).
 
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
