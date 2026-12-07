@@ -29,7 +29,7 @@ enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
     // Display and existing destinations
     case notifications, journal, heroNumerals, bedtime
     // Privacy
-    case consent, reviewConsent, checkConsent, withdrawConsent, nutritionPrivacy, analytics
+    case consent, reviewConsent, checkConsent, withdrawConsent, nutritionPrivacy, analytics, crashReports
     // Account
     case email, timezone, signInMethods, changePassword, deleteAccount, signedIn
     // Resources and legal
@@ -90,7 +90,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
     struct Section: Identifiable, Equatable, Sendable {
         enum ID: Hashable, Sendable {
             case body, account, display, training, healthAccess, sync, healthWrites, advanced, syncDetails
-            case consent, analytics, nutritionPrivacy, yourData, version
+            case consent, analytics, crashReports, nutritionPrivacy, yourData, version
         }
 
         let id: ID
@@ -165,6 +165,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
             return [
                 .init(.consent, consentRows(f)),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
+                .init(.crashReports, f.isSignedIn ? [.crashReports] : []),
                 .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo ? [.nutritionPrivacy] : []),
                 .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
                     + (f.isSignedIn ? [.deleteAccount] : [])),

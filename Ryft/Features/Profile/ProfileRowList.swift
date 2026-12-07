@@ -194,6 +194,8 @@ struct ProfileRowList: View {
             GroupedRow.push(Text("Nutrition privacy"), identifier: id, route: ProfileRoute.nutritionPrivacy)
         case .analytics:
             AnalyticsOptInRow()
+        case .crashReports:
+            CrashReportsRow()
         case .checkinHistory:
             GroupedRow.action(CheckinHistoryView.title, identifier: "checkin.history.open") {
                 showsCheckinHistory = true

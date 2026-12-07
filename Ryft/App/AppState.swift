@@ -160,7 +160,7 @@ final class AppState {
     init(env: AppEnvironment, repository: Repository? = nil) {
         self.env = env
         self.repository = repository ?? Repository(env: env)
-        // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
+        // Analytics and crash reporting read the account's consent from the stored user.
         env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
         // The coach brief binds to the grant the latest `GET /v1/me` showed, never to a `PATCH /v1/me` answer's (Codex r2, 1).
         env.confirmedConsent = { [weak repository = self.repository] in repository?.confirmedConsent() }
@@ -583,7 +583,10 @@ final class AppState {
         }
         // Usage analytics closes (`isLeaving` is already true) and drops its queue now, before the push
         // deregistration is awaited; the wipe at the end forgets the id.
-        auth.onLeaveStart = { [weak self] in self?.env.analytics.reevaluate() }
+        auth.onLeaveStart = { [weak self] in
+            self?.env.crashReporting.reevaluate()
+            self?.env.analytics.reevaluate()
+        }
         if let account = auth.accountID {
             env.activities.purge(notBelongingTo: account)
             env.activities.unpark(account: account)

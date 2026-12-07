@@ -397,7 +397,9 @@ struct ProfileDataTests {
         #expect(ProfilePage.sections(.devicesAndSync, signedIn).map(\.rows) ==
                 [[.appleHealth, .openHealth], [.lastSync, .syncNow, .deviceID], [.saveWorkouts], [.rescore, .demoMode], [.syncDetails]])
         #expect(ProfilePage.sections(.privacyAndData, signedIn).map(\.rows) ==
-                [[.consent, .checkConsent, .withdrawConsent], [.analytics], [.nutritionPrivacy], [.export, .deleteAccount]])
+                [[.consent, .checkConsent, .withdrawConsent], [.analytics], [.crashReports], [.nutritionPrivacy],
+                 [.export, .deleteAccount]])
+        #expect(ProfilePage.sections(.privacyAndData, .init()).flatMap(\.rows).contains(.crashReports))
         let destructive: Set<ProfileRow> = [.deleteAccount, .withdrawConsent]
         for page in ProfilePage.allCases {
             for section in ProfilePage.sections(page, signedIn) {

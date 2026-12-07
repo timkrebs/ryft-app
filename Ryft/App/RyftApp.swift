@@ -318,6 +318,7 @@ struct RyftApp: App {
                     await auth.finishOwedWipe(train: trainCoordinator, bedtime: screens.bedtime)
                     // Reapply the signed-in account's answer after any owed wipe.
                     env.analytics.reevaluate()
+                    env.crashReporting.reevaluate()
                     // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
                     (env.persistence as? TrainStore)?.deleteExpiredParked()
@@ -325,6 +326,9 @@ struct RyftApp: App {
                     await env.catalogStore.load()
                     await screens.featureFlags?.run()
                 }
+                #if canImport(Sentry) && !DEBUG
+                .task(priority: .utility) { await env.resolveCrashReportingConfiguration() }
+                #endif
                 .task {
                     appDelegate.handlers = PushHandlers(registrar: screens.push, router: screens.router,
                                                         coordinator: coordinator, reads: state.env.reads,
