@@ -103,13 +103,13 @@ struct MockActivitiesSourceTests {
     /// Demo data: one RYFT run merged with today's mock tracker run, already scored; beside it today's other
     /// demo rows (mobility without heart rate, yoga still pending), none of them merged.
     @Test func theDemoRunIsMergedWithTodaysTrackerRun() async throws {
-        // One instant for MockData's today and the platform's (no midnight between two `.now`s).
-        let clock = TestClock(now: Date())
-        let workout = try #require(MockData.detail(for: clock.now()).workouts.first { $0.activity == "running" })
+        let today = MockData.today
+        let clock = TestClock(now: today)
+        let workout = try #require(MockData.detail(for: today).workouts.first { $0.activity == "running" })
         let api = MockPlatformAPI(activities: .demoSource())
         api.now = { clock.now() }
-        let today = Calendar.current.startOfDay(for: clock.now())
-        let list = try await api.activities(from: today, to: today.addingTimeInterval(86_400))
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: today))
+        let list = try await api.activities(from: today, to: tomorrow)
         let run = try #require(list.first { $0.mergedWith != nil })
         #expect(list.filter { $0.mergedWith != nil }.count == 1)
         #expect(list.map(\.sport) == [.mobility, .running, .yoga])
@@ -118,6 +118,20 @@ struct MockActivitiesSourceTests {
         #expect(run.start == workout.start && run.end == workout.end && run.strain == workout.strain)
         #expect(run.scoringState == "scored" && run.strainSource == .heartRate && run.hrSource == workout.source)
         #expect(run.splits?.reduce(0) { $0 + $1.distanceM } == run.distanceM)
+    }
+
+    @Test func theDemoSeedKeepsTheMockDayAfterMidnight() async throws {
+        let today = MockData.today
+        let tomorrow = try #require(Calendar.current.date(byAdding: .day, value: 1, to: today))
+        let clock = TestClock(now: tomorrow.addingTimeInterval(1))
+        let source = MockActivitiesSource.demoSource()
+        source.now = { clock.now() }
+
+        let list = try await source.activities(from: today, to: tomorrow)
+
+        let workout = try #require(MockData.todayDetail.workouts.first { $0.activity == "running" })
+        #expect(list.map(\.sport) == [.mobility, .running, .yoga])
+        #expect(list.first { $0.sport == .running }?.mergedWith == workout.id)
     }
 
     /// `MockPlatformAPI` forwards through `enter`, so scripted failures and `-RyftFault` apply.

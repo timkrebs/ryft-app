@@ -300,7 +300,7 @@ private struct StrainRowLink: View {
 
 /// The page's states from mock data: today scored, loading, failed, no zones, no workouts, another day.
 enum StrainPreview {
-    static var today: Date { Calendar.current.startOfDay(for: .now) }
+    static var today: Date { MockData.today }
 
     /// A Train coordinator of its own with a session running (the shared preview store stays idle for the others).
     @MainActor static let liveTrain: TrainCoordinator = {

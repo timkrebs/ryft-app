@@ -15,11 +15,11 @@ private struct Graph {
     let store = TrainStore(inMemory: true)
     let vm: MyDayViewModel
 
-    /// Noon on the current day for the clock: the mock day detail is generated around `.now`, and the tests advance the clock
-    /// by up to 600 s, which must not cross midnight (it did at 23:55, and "today" changed under the test).
+    /// Noon on the frozen mock day so clock advances and platform reads use the same fixture day.
     init(seed: @escaping @Sendable (Date) -> [SportActivity] = { _ in [] },
          flags: [FeatureFlag: Bool] = [.todayMyDay: true], online: Bool = true) {
-        clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now)
+        let day = MockData.today
+        clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day)
         api = MockPlatformAPI(activities: MockActivitiesSource(now: { [clock] in clock.now() }, seed: seed))
         env = .test(api: api, clock: clock, flags: flags, online: online)
         state = AppState(env: env)
@@ -94,6 +94,32 @@ struct MyDayReadTests {
 @Suite("My Day view model: load")
 @MainActor
 struct MyDayLoadTests {
+    @Test func refreshKeepsTheSelectedDayWhenThePhoneChangesTimeZone() async throws {
+        var phone = Calendar(identifier: .gregorian)
+        phone.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        var newYork = phone
+        newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let key = "2026-12-07"
+        let berlinDay = try #require(DayFormat.date(from: key, calendar: phone))
+        let newYorkDay = try #require(DayFormat.date(from: key, calendar: newYork))
+        let window = MockData.Window(endingOn: newYorkDay, calendar: newYork)
+        let api = MockPlatformAPI(screens: MockDataSource(dayWindow: window, phoneCalendar: newYork))
+        let state = AppState(env: .test(api: api, clock: TestClock(now: newYorkDay.addingTimeInterval(36 * 3_600)), demo: true))
+        let boundary = PickerDayBoundary(state: state, phoneCalendar: { phone })
+        let vm = MyDayViewModel(state: state, store: TrainStore(inMemory: true), dayBoundary: boundary)
+        vm.select(berlinDay)
+        #expect(vm.date == berlinDay && vm.card.day == berlinDay)
+
+        phone = newYork
+        boundary.refresh()
+        await vm.refresh(vm.date) { }
+
+        #expect(api.count("day") == 1)
+        #expect(state.repository.day(key)?.score.day == key)
+        #expect(vm.date == newYorkDay && vm.card.day == newYorkDay)
+        #expect(vm.card.items.contains { $0.kind == .sleep(day: key) })
+    }
+
     @Test func loadRevalidatesTheDayAndItsActivitiesSideBySide() async {
         let g = Graph(seed: { [yoga] in [yoga($0)] })
 
@@ -130,7 +156,7 @@ struct MyDayLoadTests {
     }
 
     @Test func aMergedRunShowsOnceWithTwoBadgesAfterTheLoad() async throws {
-        let run = try #require(mockRun(on: .now))
+        let run = try #require(mockRun(on: MockData.today))
         let g = Graph(seed: { date in
             [SportActivity(id: UUID(uuidString: "00000000-0000-4000-8000-0000000a0001") ?? UUID(), sport: .running,
                            origin: .recorded, start: run.start, end: run.end, movingSec: run.duration - 240,
@@ -143,6 +169,15 @@ struct MyDayLoadTests {
         let row = try #require(items.first { $0.isMerged })
         #expect(row.sources.count == 2)
         #expect(g.vm.workout(run.id, on: g.today)?.id == run.id, "the workout is still cached for its detail")
+    }
+
+    @Test func theMergeFixtureReadsTheRunOnTheFrozenMockDay() async throws {
+        let g = Graph()
+        let run = try #require(mockRun(on: MockData.today))
+        await g.vm.load(g.today)
+
+        #expect(g.today == MockData.today)
+        #expect(g.vm.workout(run.id, on: g.today)?.id == run.id)
     }
 
     @Test func offlineLoadSendsNothingAndKeepsWhatIsCached() async {
@@ -373,7 +408,7 @@ struct MyDayStrainFlagTests {
 
     /// A platform that holds RYFT's merged run for today, and a Strain view model on it.
     private func strain(flag: Bool) throws -> (StrainViewModel, MockPlatformAPI, Workout) {
-        let run = try #require(mockRun(on: .now))
+        let run = try #require(mockRun(on: MockData.today))
         let id = mergedID
         let g = Graph(seed: { date in
             [SportActivity(id: id, sport: .running, origin: .recorded, start: run.start, end: run.end,
@@ -502,6 +537,7 @@ struct MyDayReviewFixTests {
         let before = sync.sessionsMark
         let session = SessionFactory.empty(owner: "account-a", in: g.store)
         session.title = "Upper A"
+        session.startedAt = g.today
 
         _ = await sync.finish(session)
 
