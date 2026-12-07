@@ -209,9 +209,8 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
-- “How RYFT scores” in the coach’s Why sheet uses Today’s values and calibration when the scores and brief share a date.
-  The guide restores saved morning check-in estimates from any tab. A history refresh also updates Fitness’s Strain
-  and Sleep’s sleep performance.
+- “How RYFT scores” in the coach’s Why sheet shows personal values where the tab and guide agree on the brief’s day.
+  The guide can restore a saved morning check-in estimate when it opens.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
   Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
 - The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition

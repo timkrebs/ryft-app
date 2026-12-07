@@ -58,7 +58,7 @@ final class StrainViewModel {
     /// The hero numeral's style (Profile's "Hero numbers": Dots or Thin).
     var numeralStyle: DotNumeral.Style { state.env.settings.heroNumerals.style }
 
-    private var score: DailyScore? { state.latestScore(for: date) }
+    private var score: DailyScore? { detail?.score ?? state.score(for: date) }
     var strain: Double? { score?.strain }
 
     /// The cached strains of the 6 days before the selected one: the rest of "vs 7 d"'s window (`MetricDelta.windowDays`).
@@ -116,7 +116,9 @@ final class StrainViewModel {
                     failure: failure, scoring: StrainBoard.DayScoring(scoringState, isToday: isToday))
     }
 
-    /// The coach row's strain so far uses the hero's score and its day. The brief may be for a different day.
+    /// The coach row's strain so far (steps 3–5 design note §5): the score the hero shows (the detail's, else the day's
+    /// cached one) and its `day`, as Today's tiles give it. `CoachBriefModel` says "so far" only against a brief of that
+    /// same day.
     var strainSoFar: CoachBriefModel.DayStrain? {
         guard let score, let strain = score.strain else { return nil }
         return CoachBriefModel.DayStrain(day: score.day, value: strain)

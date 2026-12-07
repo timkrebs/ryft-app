@@ -60,7 +60,7 @@ struct ScoreGuideTests {
                 == "This Recovery is estimated from your morning check-in, not scored overnight.")
         #expect(board.sections.first { $0.id == .recovery }?.notes.isEmpty == true, "no estimate note for Recovery from the nights")
 
-        let earlier = ScoreGuideContent(score: MockData.todayScore, shown: .init(recovery: 82, day: "Yesterday"))
+        let earlier = ScoreGuideContent(score: MockData.todayScore, shown: .init(readiness: 84, recovery: 82, day: "Yesterday"))
         #expect(earlier.sections.compactMap { $0.values.first { $0.title == "Today" } }.isEmpty)
         #expect(earlier.sections.first { $0.id == .readiness }?.values.first?.title == "Yesterday")
         #expect(earlier.sections.first { $0.id == .strain }?.values.first?.title == "Yesterday")

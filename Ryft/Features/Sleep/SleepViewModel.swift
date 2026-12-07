@@ -71,23 +71,26 @@ final class SleepViewModel {
     var detail: DayDetail? { state.cachedDayDetail(for: date) }
     var range: SleepRange? { mode.rangeKind.flatMap(state.cachedSleepRange) }
     var sleep: SleepDetail? { detail?.sleep }
-    var score: DailyScore? { state.latestScore(for: date) }
-    /// The night's scoring state beside its title (`DayMarker`).
-    var marker: DayMarker.Kind? { DayMarker.kind(for: score) }
+    var score: DailyScore? { detail?.score }
+    /// The night's scoring state beside its title (`DayMarker`); the cached 90 days when the
+    /// detail isn't loaded.
+    var marker: DayMarker.Kind? { DayMarker.kind(for: score ?? state.score(for: date)) }
+    /// The night's day as the platform last sent it: the loaded detail's, else the cached 90 days'.
+    private var row: DailyScore? { score ?? state.score(for: date) }
     /// The day's scoring state. Today's is Today's and the widget's (`ScoringWord.state`, architecture §D3b's one owner):
     /// this phone's word since its last write or push, then `GET /v1/me/sync`'s when it's about today, then the row. So
     /// right after the night uploads Sleep says what Today says, though the row still waits for sleep (S1). Another
     /// day's is its row's. Read in the board, so a new word or status redraws it (both are observed).
     var scoringState: ScoringState? {
-        guard isToday else { return score?.scoringState }
+        guard isToday else { return row?.scoringState }
         let key = DayFormat.string(from: date)
         return ScoringWord.state(day: key, word: state.repository.scoringLedger()[key], status: state.syncStatus?.today,
-                                 row: score)
+                                 row: row)
     }
     /// What the platform says about the night (`scoringState`, three-way): what the board says without one.
     var nightScoring: SleepBoard.NightScoring {
         SleepBoard.NightScoring(scoringState, isToday: isToday, hasNight: sleep != nil,
-                                dayIsScored: score.map(TodayStates.isScored))
+                                dayIsScored: row.map(TodayStates.isScored))
     }
     var hasNoHealthData: Bool { state.hasNoHealthData }
 
@@ -110,12 +113,11 @@ final class SleepViewModel {
 
     /// Day mode's board for the night shown (design.md §P4-2 rows 3–7, §P4-5).
     var board: SleepBoard {
-        let shown = score
+        let shown = score ?? state.score(for: date)
         let week = (1..<SleepBoard.weekNights).reversed().map { back in
             state.score(for: DayFormat.shift(date, days: -back))?.sleepConsistency
         } + [shown?.sleepConsistency]
-        // Today's resolved score once the night is opened; before its detail loads, none (the ruler shows no need yet).
-        return SleepBoard(sleep: sleep, score: detail == nil ? nil : shown,
+        return SleepBoard(sleep: sleep, score: score,
                           previousDebt: state.score(for: DayFormat.shift(date, days: -1))?.sleepDebtMin,
                           weekConsistency: week, scoring: nightScoring, isLoading: isLoading, error: error,
                           rawNight: rawNight)

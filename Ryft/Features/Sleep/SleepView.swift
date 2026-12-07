@@ -86,7 +86,7 @@ struct SleepView: View {
         }
         // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
-        .coachWhySheet($whyOpening, model: screens.coachBrief)
+        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
     }
 
     /// Today's calm card under the picker outside Day, while reads fail or the data is old.
@@ -108,6 +108,18 @@ struct SleepView: View {
             await model.step(by: days)
             AccessibilityNotification.Announcement(model.stepAnnouncement).post()
         }
+    }
+}
+
+extension SleepViewModel {
+    var coachScoreGuideDisplay: CoachScoreGuideDisplay {
+        let day = DayFormat.string(from: date)
+        guard mode == .day, let sleep else { return CoachScoreGuideDisplay(day: day) }
+        let scored = nightScoring == .scored ? score : nil
+        let need = scored?.sleepNeedMin ?? sleep.need?.total
+        return CoachScoreGuideDisplay(day: day, sleep: .init(minutes: sleep.totalMin,
+                                                            need: need.flatMap { $0 > 0 ? $0 : nil },
+                                                            performance: scored?.sleepPerformance))
     }
 }
 

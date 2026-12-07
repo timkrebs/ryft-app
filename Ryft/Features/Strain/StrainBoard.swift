@@ -240,7 +240,7 @@ struct StrainBoard: Equatable {
 
     /// - Parameters:
     ///   - detail: the day as cached; nil while it loads or after a failure.
-    ///   - score: the day's resolved score. The numeral may show before the detail loads.
+    ///   - score: the day's score (the detail's, else the cached history's: the numeral may show before the detail).
     ///   - prior: the strains of the 6 days before, by day ("vs 7 d"'s window, `StrainHero.delta`).
     ///   - isLoading: nothing cached and the day's load hasn't answered yet.
     ///   - scoring: how final the day's numbers are.

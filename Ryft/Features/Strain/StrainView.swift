@@ -27,7 +27,7 @@ struct StrainView: View {
         .sheet(item: $adding) { AddActivitySheet(model: $0).presentedRoot() }
         // The brief behind the coach row: Today's trigger, joining its flight (Fitness first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
-        .coachWhySheet($whyOpening, model: screens.coachBrief)
+        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
         .task(id: TaskKey(date: model.date, refreshed: state.lastUpdated)) {
             await model.load()
             guard !Task.isCancelled else { return }
@@ -82,6 +82,12 @@ struct StrainView: View {
                              add: canAdd ? { adding = myDay.addActivityModel(on: day) } : nil,
                              retry: { await model.load() }, signIn: { await model.signIn() },
                              refresh: { await screens.pullToRefresh() })
+    }
+}
+
+extension StrainViewModel {
+    var coachScoreGuideDisplay: CoachScoreGuideDisplay {
+        CoachScoreGuideDisplay(day: DayFormat.string(from: date), strain: board.hero.strain)
     }
 }
 

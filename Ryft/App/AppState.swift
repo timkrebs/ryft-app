@@ -746,11 +746,6 @@ final class AppState {
         repository.newestScore(DayFormat.string(from: date))
     }
 
-    /// The score shared with Today, resolved by computation time when both versions are cached.
-    func latestScore(for date: Date) -> DailyScore? {
-        repository.latestScore(DayFormat.string(from: date))
-    }
-
     // MARK: insights
 
     var visibleInsights: [Insight] {
