@@ -167,7 +167,6 @@ struct DecodingTests {
         #expect(d.sleep == nil && d.strain == nil && d.workouts.isEmpty)
         #expect(d.score.resolvedState == .calibrating)
         #expect(!d.score.calibrating) // baseline isn't the reason; there's no readiness yet
-        #expect(ReadinessCopy.sentence(score: d.score) == "No readiness yet today. It appears once last night has synced.")
     }
 
     @Test func sleepRange() throws {

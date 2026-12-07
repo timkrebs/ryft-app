@@ -60,7 +60,7 @@ struct ScoreGuideRoutesTests {
         let state = Self.state(scenario)
         try await HostedWindow.run(width: Self.width, height: height, typeSize: size.typeSize, category: size.category,
                                    TodayView().previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US"))) { w in
-            try await w.wait("Today's ruler") { w.nodes().contains { $0.identifier == "today.ruler" } }
+            try await w.wait("the orbit guide") { w.nodes().contains { $0.identifier == "today.guide.readiness" } }
             try await w.settle()
             try await body(w)
         }
@@ -125,7 +125,7 @@ struct ScoreGuideRoutesTests {
             try expectOpensAt(content.comparisonTitle, in: w, "no section at \(size)")
             let scroll = try #require(w.pageScrollView())
             #expect(abs(scroll.contentOffset.y + scroll.adjustedContentInset.top) < 0.5, "at rest: \(scroll.contentOffset.y)")
-            let headings = w.nodes().filter { $0.traits.contains(.header) && $0.identifier != "subpage.header" }.map(\.label)
+            let headings = w.nodes().filter { $0.traits.contains(.header) && $0.identifier != "subpage.header" }.map { $0.label }
             #expect(headings.first == content.comparisonTitle, "\(headings)")
         }
     }
@@ -143,18 +143,14 @@ struct ScoreGuideRoutesTests {
 
     // MARK: 2. the pending orbit's entry
 
-    @Test("A night being scored: the gauge, then \"About Readiness\", then the ruler; it opens Readiness",
+    @Test("A night being scored: the gauge, then \"About Readiness\", which opens the guide",
           arguments: [TodayScenario.pending, .pendingNoPrevious])
     func thePendingOrbitOffersReadiness(_ scenario: TodayScenario) async throws {
         try await today(scenario) { w in
             let nodes = w.nodes()
-            let order = [
-                nodes.firstIndex { $0.identifier == "today.pendingGauge" },
-                nodes.firstIndex { $0.identifier == "today.guide.readiness" },
-                nodes.firstIndex { $0.identifier == "today.ruler" },
-            ]
-            #expect(order.allSatisfy { $0 != nil } && order.map { $0 ?? -1 } == order.map { $0 ?? -1 }.sorted(),
-                    "\(order) in \(nodes.map { $0.identifier ?? $0.label })")
+            let gauge = try #require(nodes.firstIndex { $0.identifier == "today.pendingGauge" })
+            let guide = try #require(nodes.firstIndex { $0.identifier == "today.guide.readiness" })
+            #expect(gauge < guide && !nodes.contains { $0.identifier == "today.ruler" })
             let entry = try node(w, "today.guide.readiness")
             #expect(entry.label == ScoreGuideSection.readiness.about && entry.traits.contains(.button))
             #expect(entry.frame.width >= ScoreGuideButton.targetSize - 0.5 && entry.frame.height >= ScoreGuideButton.targetSize - 0.5,
@@ -274,6 +270,7 @@ struct ScoreGuideRoutesTests {
     func theOrbitTargetLeavesTheLabelRow() async throws {
         let day = Self.board()
         let delta = try #require(day.readinessDelta, "the board has a change against 7 days")
+        #expect(day.readinessLabel == "Readiness · High" && delta.value.rounded() == 11)
         let words = HStack(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap) {
             Text(verbatim: day.readinessLabel).font(.ryft(.label))
             DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"), font: .ryft(.label),

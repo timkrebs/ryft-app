@@ -3786,7 +3786,7 @@
       }
     },
     "%lld, on a scale from 0 to 100" : {
-      "comment" : "VoiceOver value of Today's readiness ruler when the number is not placed in a band (calibrating).",
+      "comment" : "VoiceOver's readiness score and scale on Today, when the band is hidden.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -6482,17 +6482,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Berechnungsdetails"
-          }
-        }
-      }
-    },
-    "Calendar" : {
-      "comment" : "Today's header button that opens My Day (VoiceOver label).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kalender"
           }
         }
       }
@@ -14233,7 +14222,7 @@
       }
     },
     "From %@" : {
-      "comment" : "VoiceOver, after the readiness gauge in row D: the day the readiness is from, e.g. Tuesday, 20 October.",
+      "comment" : "VoiceOver, after the pending readiness gauge: the day the readiness is from, e.g. Tuesday, 20 October.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14600,72 +14589,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zielprofil"
-          }
-        }
-      }
-    },
-    "Good afternoon" : {
-      "comment" : "Today's greeting from 12:00 to 18:00 when no first name is known.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Tag"
-          }
-        }
-      }
-    },
-    "Good afternoon, %@" : {
-      "comment" : "Today's greeting from 12:00 to 18:00, with the user's first name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Tag, %@"
-          }
-        }
-      }
-    },
-    "Good evening" : {
-      "comment" : "Today's greeting from 18:00 (and before 05:00) when no first name is known.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Abend"
-          }
-        }
-      }
-    },
-    "Good evening, %@" : {
-      "comment" : "Today's greeting from 18:00 (and before 05:00), with the user's first name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Abend, %@"
-          }
-        }
-      }
-    },
-    "Good morning" : {
-      "comment" : "Today's greeting before 12:00 when no first name is known.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Morgen"
-          }
-        }
-      }
-    },
-    "Good morning, %@" : {
-      "comment" : "Today's greeting before 12:00, with the user's first name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guten Morgen, %@"
           }
         }
       }
@@ -17597,17 +17520,6 @@
         }
       }
     },
-    "No readiness yet, on a scale from 0 to 100" : {
-      "comment" : "VoiceOver value of Today's readiness ruler while there is no readiness (pending, calibrating, nothing scored).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch kein Wert für Tagesform auf der Skala von 0 bis 100"
-          }
-        }
-      }
-    },
     "No resting heart rate has reached RYFT from your nights." : {
       "comment" : "Score guide: The day is missing resting heart rate. Followed by a sentence about Recovery from the nights.",
       "localizations" : {
@@ -18451,17 +18363,6 @@
         }
       }
     },
-    "Opens My Day" : {
-      "comment" : "VoiceOver hint of Today's Calendar button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet „Mein Tag“"
-          }
-        }
-      }
-    },
     "Opens outside the app" : {
       "comment" : "VoiceOver hint of a row that opens another app, such as Health or Settings, when the row gives no hint of its own.",
       "localizations" : {
@@ -19226,6 +19127,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Tagesform ist dein Gesamtwert für heute: 60 % Erholung und 40 % Schlafleistung der letzten Nacht. Es zählt nur gemessener Schlaf: Fehlt der Schlaf oder ist er nur aus der Zeit im Bett geschätzt, geht sie allein von der Erholung aus."
+          }
+        }
+      }
+    },
+    "Readiness is unavailable from the data received." : {
+      "comment" : "Note under Today's orbit when the day was scored without a readiness score.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus den vorliegenden Daten lässt sich keine Tagesform ermitteln."
           }
         }
       }
@@ -25090,24 +25002,13 @@
         }
       }
     },
-    "Readiness from %@, until last night is scored." : {
-      "comment" : "Today's sentence in row C when the dimmed readiness is from before yesterday (a gap day). The argument is a short date, e.g. Tue 20 Oct.",
+    "Readiness from %@. Recalculating your baselines." : {
+      "comment" : "Note shown and spoken with a readiness score borrowed from an earlier date.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagesform vom %@, bis die Auswertung der letzten Nacht vorliegt."
-          }
-        }
-      }
-    },
-    "Readiness from %@, while your baselines are recalculated." : {
-      "comment" : "Today's sentence in row D when the readiness shown is from an earlier day. The argument is a short date, e.g. Tue 20 Oct.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tagesform vom %@, während deine Basiswerte neu berechnet werden."
+            "value" : "Tagesform vom %@. Deine Basiswerte werden neu berechnet."
           }
         }
       }
@@ -25119,17 +25020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tagesform vom selben Tag"
-          }
-        }
-      }
-    },
-    "Readiness from the signals that reached RYFT." : {
-      "comment" : "Today's sentence: a baseline can't fill (no HRV or resting HR), readiness is from the signals that arrived.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tagesform aus den Messwerten, die RYFT vorliegen."
           }
         }
       }
@@ -28628,60 +28518,6 @@
         }
       }
     },
-    "today.ruler.high" : {
-      "comment" : "Scale word under Today's readiness ruler, lower case: the high band (67 and up).",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "high"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "hoch"
-          }
-        }
-      }
-    },
-    "today.ruler.low" : {
-      "comment" : "Scale word under Today's readiness ruler, lower case: the low band (under 34).",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "low"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "niedrig"
-          }
-        }
-      }
-    },
-    "today.ruler.moderate" : {
-      "comment" : "Scale word under Today's readiness ruler, lower case: the moderate band (34 to 66).",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "moderate"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "moderat"
-          }
-        }
-      }
-    },
     "today.tile.calibrating" : {
       "comment" : "Under each of Today's tiles while the baselines fill (still calibrating, not done).",
       "extractionState" : "extracted_with_value",
@@ -30644,16 +30480,6 @@
         }
       }
     },
-    "Yesterday's readiness, until last night is scored." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tagesform von gestern, bis die Auswertung der letzten Nacht vorliegt."
-          }
-        }
-      }
-    },
     "Yesterday, %@" : {
       "comment" : "VoiceOver: Sleep's title value for the night that ended yesterday, the date in full (\"Saturday, November 14\").",
       "localizations" : {
@@ -31146,28 +30972,6 @@
         }
       }
     },
-    "Your baselines are being recalculated." : {
-      "comment" : "Today's sentence in row D when today's readiness is shown.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Basiswerte werden neu berechnet."
-          }
-        }
-      }
-    },
-    "Your baselines are still forming." : {
-      "comment" : "Today's sentence while the baselines fill (row B).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Basiswerte werden noch ermittelt."
-          }
-        }
-      }
-    },
     "Your birth year gives an estimate of your maximum heart rate, which strain and heart-rate zones are measured against. RYFT keeps only the year." : {
       "localizations" : {
         "de" : {
@@ -31391,16 +31195,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Gesundheitsdaten, deine Einwilligung"
-          }
-        }
-      }
-    },
-    "Your history is on its way." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Verlauf ist unterwegs."
           }
         }
       }
@@ -35780,47 +35574,6 @@
         }
       }
     },
-    "Learning your baseline — %lld nights to go." : {
-      "comment" : "Today, while the 7-night baseline is being built. The argument is the number of nights still needed (1–7).",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Learning your baseline — %lld night to go."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Learning your baseline — %lld nights to go."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Basiswert wird ermittelt · noch %lld Nacht"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Basiswert wird ermittelt · noch %lld Nächte"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "Let Garmin Connect write to Apple Health (Garmin Connect → More → Settings → Apple Health)." : {
       "comment" : "First step in the setup process.",
       "isCommentAutoGenerated" : true,
@@ -35840,18 +35593,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erlaube der App deiner Uhr oder deines Rings, Daten in Apple Health zu schreiben."
-          }
-        }
-      }
-    },
-    "Let's get you set up." : {
-      "comment" : "A greeting displayed when the user hasn't yet set up their data source.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Richten wir RYFT ein."
           }
         }
       }
@@ -36695,18 +36436,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Keine neuen Daten"
-          }
-        }
-      }
-    },
-    "No readiness yet today. It appears once last night has synced." : {
-      "comment" : "Sentence displayed when readiness is calibrating, with a note that readiness is expected to be available once the previous night's data has synced.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Tagesform erscheint, sobald die Daten der letzten Nacht abgeglichen sind."
           }
         }
       }
@@ -39137,18 +38866,6 @@
         }
       }
     },
-    "Take it a little easier today." : {
-      "comment" : "Sentence to display when the user's health is strained.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lass es heute etwas ruhiger angehen."
-          }
-        }
-      }
-    },
     "Target" : {
       "comment" : "A label displayed above a list of target options.",
       "isCommentAutoGenerated" : true,
@@ -40281,18 +39998,6 @@
         }
       }
     },
-    "Your body is asking for rest." : {
-      "comment" : "Sentence displayed on the Today screen when the user's readiness state is depleted.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Körper braucht Ruhe."
-          }
-        }
-      }
-    },
     "Your current plan" : {
       "comment" : "A confirmation dialog that lets the user confirm the deletion of a plan.",
       "isCommentAutoGenerated" : true,
@@ -40323,18 +40028,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine erste Synchronisierung läuft bereits. Diese Schritte sorgen dafür, dass die Daten deines Trackers in Apple Health ankommen."
-          }
-        }
-      }
-    },
-    "Your health is in balance." : {
-      "comment" : "Sentence displayed on the Today screen when the user's health is in balance.",
-      "isCommentAutoGenerated" : true,
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Werte liegen im Gleichgewicht."
           }
         }
       }

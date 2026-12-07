@@ -37,7 +37,7 @@ struct TodayCalibrationWiringTests {
         guard case .blocked(let blocker)? = on.gaugeNote else { Issue.record("expected the blocked note"); return }
         #expect(blocker.source == .notShared(app: "Garmin Connect"))
         #expect(on.gaugeNote?.link == .setup(trackerID: "garmin", app: "Garmin Connect"))
-        #expect(on.readiness == 74 && on.sentence == String(localized: "Readiness from the signals that reached RYFT."))
+        #expect(on.readiness == 74 && on.gaugeSpokenNote == on.gaugeNote?.text)
         // Flag off: the choice isn't read, nothing is named and nothing links.
         let off = model(devicesSetup: false, trackers: ["garmin"])
         #expect(!off.facts.devicesSetup && off.facts.trackers.isEmpty)
@@ -56,7 +56,7 @@ struct TodayCalibrationWiringTests {
         #expect(early.facts.trackers.map(\.id) == ["garmin"])
         #expect(early.gaugeNote == .blocked(CalibrationBlocker(signals: [.hrv], source: .notShared(app: "Garmin Connect"),
                                                                link: .setup(trackerID: "garmin", app: "Garmin Connect"))))
-        #expect(early.sentence == String(localized: "Readiness from the signals that reached RYFT."))
+        #expect(early.gaugeSpokenNote == early.gaugeNote?.text)
         let off = model(devicesSetup: false, trackers: ["garmin"], reason: .shortHistory)
         #expect(off.facts.trackers.isEmpty)
     }

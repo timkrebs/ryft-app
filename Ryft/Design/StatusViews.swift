@@ -322,7 +322,7 @@ struct UpdatedLabel: View {
     }
 }
 
-/// Today's one status line under the greeting: what the sync is doing, or how fresh the
+/// Today's one status line under the header: what the sync is doing, or how fresh the
 /// numbers are. Never a modal. Tapping it opens what's needed (a gate) or Sync details; a stale
 /// line ("Showing data from 14:05") has its own "Try again" unless the error card shows one.
 struct SyncStatusLineView: View {

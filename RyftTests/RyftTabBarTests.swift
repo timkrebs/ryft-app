@@ -200,7 +200,7 @@ struct RyftTabBarTests {
                                    RootTabs().previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US"))) { w in
             if w.host.view.safeAreaInsets.bottom < 1 { w.host.additionalSafeAreaInsets.bottom = 34 }
             try await w.wait("Today and the bar") {
-                w.nodes().contains { $0.identifier == "today.ruler" } && w.nodes().contains { $0.identifier == "tab.today" }
+                w.nodes().contains { $0.identifier == "today.readinessGauge" } && w.nodes().contains { $0.identifier == "tab.today" }
             }
             try await w.settle()
             try await body(w, w.host.view.safeAreaInsets.bottom)
