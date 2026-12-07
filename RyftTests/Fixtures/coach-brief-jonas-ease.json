@@ -1,0 +1,24 @@
+{
+  "day": "2027-01-18",
+  "as_of": "2027-01-18T07:05:44Z",
+  "stale": false,
+  "setup": { "state": "ready", "missing": [] },
+  "stance": "ease",
+  "train": { "strain_target": { "min": 6.7, "max": 10.7 }, "shift": ["load_above_usual", "fuel_low"] },
+  "fuel": { "energy_kcal": 2900, "protein_g": 182, "carb_g": 398, "fat_g": 64,
+            "deficit": "loosened", "deficit_reason": "signals", "deficit_signals": ["load_above_usual", "fuel_low"],
+            "session_class": "ZONE2_LOW", "session_class_source": "target",
+            "delta": { "energy_kcal": 250, "protein_g": 0, "carb_g": 50, "fat_g": 5, "reason": "deficit_loosened" } },
+  "recover": { "bedtime_from": "21:15", "bedtime_to": "21:45", "wake": "06:30", "need_min": 495 },
+  "reasons": [
+    { "code": "recovery_medium", "pillar": "recovery", "value": 52, "usual": null, "unit": "score", "days": null, "quality": "estimated" },
+    { "code": "load_above_usual", "pillar": "training", "value": 810, "usual": 600, "unit": "load_weekly", "days": null, "quality": "measured" },
+    { "code": "fuel_low", "pillar": "fuel", "value": -640, "usual": null, "unit": "kcal_per_day", "days": 3, "quality": "measured" }
+  ],
+  "confidence": { "overall": "medium", "training": "measured", "recovery": "estimated", "fuel": "measured" },
+  "calibration": null,
+  "guardrails": [],
+  "yesterday": { "strain": 15.8, "strain_target": { "min": 10.6, "max": 14.6 }, "energy_kcal": 2010, "energy_target_kcal": 2650,
+                 "stance": "hold", "effect": ["target_lowered", "deficit_loosened"] },
+  "levers": [ { "code": "eat_to_plan", "days": 2 }, { "code": "sleep_window", "days": null } ]
+}

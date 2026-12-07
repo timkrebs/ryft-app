@@ -160,6 +160,8 @@ final class AppState {
         self.repository = repository ?? Repository(env: env)
         // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
         env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
+        // The coach brief binds to the grant the latest `GET /v1/me` showed, never to a `PATCH /v1/me` answer's (Codex r2, 1).
+        env.confirmedConsent = { [weak repository = self.repository] in repository?.confirmedConsent() }
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
         let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
         tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))
@@ -251,6 +253,14 @@ final class AppState {
 
     /// When today was last fetched ("Updated 07:15"); survives relaunches.
     var lastUpdated: Date? { repository.detailFetchedAt(todayKey) }
+
+    /// When today's score was last written, by its detail or a history read (`GET /v1/days`), whichever Today's tiles
+    /// then show (`Repository.latestScore`): what the coach brief's trigger and freshness follow (`TodayView`, Codex r2, 5).
+    var scoresUpdatedAt: Date? {
+        let detail = repository.detailFetchedAt(todayKey), score = repository.scoreFetchedAt(todayKey)
+        guard let detail, let score else { return detail ?? score }
+        return max(detail, score)
+    }
 
     // MARK: source
 
@@ -599,9 +609,9 @@ final class AppState {
 
     /// Inside every wipe (sign-out, expiry, deletion, another account), a runloop before `accountChanged(from:)`.
     func wiped(_ wipe: AuthService.Wipe) {
-        forgetActivityState()
-        // Usage analytics: the queue and the random id go, and whoever signs in next is asked again.
+        // Drop the analytics queue and ID before notifying the rest of the app.
         env.analytics.accountLeft()
+        forgetActivityState()
     }
 
     /// The uploader stops (answers in flight are dropped), decoded read models go (the wipe changed the store

@@ -68,6 +68,9 @@ final class ProfileViewModel {
     /// never stands in for a signed-in account: its name, email, provider and zone come from the session then.
     private var accountUser: User? { env.isDemo ? nil : state.user }
 
+    /// The account's cached RYFT Plus (nil in Demo data: the demo's person isn't the account).
+    var accountPlus: Plus? { accountUser?.plus }
+
     /// `User.name` → email → "Apple ID".
     var accountTitle: String {
         if let name = accountUser?.name, !name.isEmpty { return name }
@@ -244,6 +247,7 @@ final class ProfileViewModel {
         let deleted = await auth.deleteAccount()
         // Deleted: this phone forgets the account's tracker steps too (what it wore went with the store).
         if let account, auth.accountID != account { onboarding?.forgetTrackerSteps(of: account) }
+        if deleted, let account { PushRegistrar.forgetAnswers(for: account, in: env.defaults) }
         // Not deleted, and still that account: what the deletion held goes up again (the queue stopped for it).
         if !deleted, account != nil, auth.accountID == account, auth.accountChanges == changes {
             await env.uploader.flush()
@@ -654,6 +658,16 @@ final class ProfileViewModel {
         // Asked whatever this iPhone's flag says: the platform keeps the weeks while `age.enabled` is off, and a 404 or
         // a failure is said in the file and before sharing (`DataExport.RyftAgeHistory`), never left out silently.
         let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
+        // The status periods (D332), on the export's own binding-guarded read, never through the status sheet's store.
+        // `GET` is outside the beta gate and answered whatever the flag, so it is asked whatever this iPhone's flag says.
+        @MainActor func fetchStatus() async throws -> StatusState {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let answer = try await self.auth.withBoundAccount(owner) { try await api.status() }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return answer
+        }
+        let statusExport: (@MainActor () async throws -> StatusState)? = owner.demo ? nil : fetchStatus
         do {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
@@ -662,7 +676,8 @@ final class ProfileViewModel {
             let archive = try await DataExport.archive(source: state.source, train: api,
                                                        rememberedMatches: ImportMappingStore(env: env).records(),
                                                        activities: api, onPhone: env.activities,
-                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport)
+                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport,
+                                                       status: statusExport)
             try Task.checkCancellation()
             guard owner.isCurrent(in: env) else { return }
             exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),
@@ -1034,6 +1049,8 @@ final class SyncDetailsModel {
         return ReadResource.allCases.compactMap { r in
             // My Day's read is listed once My Day shows.
             guard r != .activities || env.flags.isOn(.todayMyDay) else { return nil }
+            // The coach brief and status reads are listed while the coach is enabled.
+            guard (r != .coachBrief && r != .athleteStatus) || env.coachBriefEnabled else { return nil }
             return r.displayName.map { ResourceRow(resource: r, name: $0, state: states[r] ?? ResourceState()) }
         }
     }
@@ -2116,13 +2133,7 @@ struct TrackerCheckText {
 
     init(locale: Locale = .autoupdatingCurrent) {
         self.locale = locale
-        let language = locale.language.languageCode?.identifier
-        if let language, Bundle.main.preferredLocalizations.first?.hasPrefix(language) != true,
-           let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) {
-            self.bundle = bundle
-        } else {
-            bundle = .main
-        }
+        bundle = .strings(for: locale)
     }
 
     private func s(_ value: String.LocalizationValue) -> String {

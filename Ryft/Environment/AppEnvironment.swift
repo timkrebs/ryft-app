@@ -17,6 +17,7 @@ final class AppEnvironment {
     let health: HealthStore
     /// The platform, and the in-memory one served in demo mode. `api` picks per call.
     let liveAPI: PlatformAPI
+    let storeKit: StoreKitClient
     let demoAPI: PlatformAPI
     let auth: AuthService
     let persistence: Persistence
@@ -26,6 +27,7 @@ final class AppEnvironment {
     let flags: FeatureFlagProvider
     /// Small per-install preferences (dismissed insights, UI state). Tests get their own suite.
     let defaults: UserDefaults
+    let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
@@ -54,11 +56,15 @@ final class AppEnvironment {
     /// Opt-in usage analytics: the answer, the gate and the only door to the sink (analytics design.md).
     lazy var analytics = Analytics(sink: analyticsSink, flags: flags, defaults: defaults,
                                    isDemo: { [weak self] in self?.isDemo ?? false },
-                                   isSignedIn: { [weak self] in
-                                       guard let auth = self?.auth else { return false }
-                                       return auth.isSignedIn && !auth.isLeaving
+                                   accountID: { [weak self] in
+                                       guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                       return auth.session?.user.id.uuidString
                                    },
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    /// The latest `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included;
+    /// `Repository.confirmedConsent`, never a `PATCH` answer's): set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then. Observable through the Repository's user revision, so a watch on it sees a new answer.
+    var confirmedConsent: @MainActor () -> Consent? = { nil }
     /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
     /// known) until then, which drops the policy-named events.
     var consentedPolicyVersion: @MainActor () -> String? = { nil }
@@ -67,7 +73,7 @@ final class AppEnvironment {
     /// phone, and the policy in force as last heard. A withdrawal, answered or not yet, closes analytics altogether, and
     /// so does one whose `DELETE` is still out, whatever a `GET /v1/me` stored meanwhile shows.
     var analyticsPolicy: Analytics.PolicyStanding {
-        let withdrawn = consent.withdrawnAt != nil || consent.withdrawalUnresolvedSince != nil
+        let withdrawn = consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil
             || consent.withdrawalInFlight
         return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
                      consentWithdrawn: withdrawn)
@@ -92,6 +98,11 @@ final class AppEnvironment {
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
     }
+    /// The coach brief on Today (`today.recommendation`): the shown flag, so it appears on the next appearance and never
+    /// mid-scroll, and the newest answer, so a remote off hides it at once (the kill switch). Off, nothing is requested.
+    var coachBriefEnabled: Bool {
+        flags.isOn(.todayRecommendation) && flags.newest(.todayRecommendation) && (isDemo || auth.isSignedIn)
+    }
     /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
     /// once RYFT's word is stored, like every other upload. Closed until wired.
@@ -106,7 +117,8 @@ final class AppEnvironment {
          persistence: Persistence, clock: AppClock, notifier: Notifier, flags: FeatureFlagProvider,
          connectivity: ConnectivityMonitor, defaults: UserDefaults = .standard, demoOverride: Bool? = nil,
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
-         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil) {
+         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil,
+         storeKit: StoreKitClient = MockStoreKitClient()) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
         self.content = content
@@ -115,6 +127,7 @@ final class AppEnvironment {
         self.settings = settings
         self.health = health
         self.liveAPI = liveAPI
+        self.storeKit = storeKit
         self.demoAPI = demoAPI
         self.auth = auth
         self.persistence = persistence
@@ -135,7 +148,7 @@ final class AppEnvironment {
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
-            analyticsSink: AnalyticsSinks.live(), background: .live())
+            analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient())
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true
@@ -177,7 +190,8 @@ final class AppEnvironment {
                      online: Bool = true, content: MockContentSource = MockContentSource(),
                      analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
                      persistence: Persistence? = nil, background: BackgroundAvailability? = nil,
-                     defaults: UserDefaults? = nil) -> AppEnvironment {
+                     defaults: UserDefaults? = nil, storeKit: StoreKitClient = MockStoreKitClient(),
+                     demo: Bool = false) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there. A test of a relaunch passes the first graph's.
@@ -186,8 +200,8 @@ final class AppEnvironment {
             settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
             persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: false,
-            content: content, analyticsSink: analyticsSink, background: background)
+            defaults: defaults, demoOverride: demo,
+            content: content, analyticsSink: analyticsSink, background: background, storeKit: storeKit)
         // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
         env.recoveryGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second

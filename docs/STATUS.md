@@ -1,5 +1,21 @@
 # Status — 2026-12-06
 
+## 2026-12-06 · Analytics consent paths, PR #199
+
+- Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent
+  withdrawal holds analytics through sign-out, expiry and relaunch. A failed deletion keeps the answer, even when
+  expiry starts a wipe.
+- Checked on the iOS 27.2 simulator (1 worker): `AnalyticsAskTests` and the analytics, consent, withdrawal-hold,
+  auth, wipe, gate-sweep and first-run suites (538 tests); each new test fails with its fix reverted. `make lint`.
+  One AX3 import-card layout check in `NocturneGateSweepHostedTests` fails; this change touches no UI.
+- Simulator only: no device run.
+
+## 2026-12-05 · Analytics ask over the tabs, PR #199
+
+- Done. The buttons and swipe belong to the session that opened the question. An answer stays on this iPhone for
+  that account until deletion. The question waits for tab sheets to close, and a late gate preserves a swipe decline.
+- Open. Build and unit tests, including the hosted Today presentation test, need a run in Xcode.
+
 ## 2026-12-06 · #198 Train discard residuals, the last review round
 
 - Done: the three findings of review round 2, each with a test that fails without its fix. (1) A DELETE an older build
@@ -31,6 +47,169 @@
   decoded: an estimated night is labelled in Sleep and left out of Recovery and Readiness. The stacked ⓘ under the
   orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
   no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
+
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
+- Done (step 2): the Plus introduction (`Ryft/Features/Plus/`), its quiet teaser row and the product rows; names, prices
+  and periods only from StoreKit; checked against guideline 3.1.2 (table in the PR). Not wired into Today yet: the brief
+  card (#183/#184) isn't on `main`; the two-line hookup is in `plan.md` → Risks.
+- Done (step 3): the Profile slot and the Plus page (plan, renews/ends, grace, test purchase, stale, Manage subscription,
+  Restore with its outcome); the deletion note on Account and Your data, and the delete alert's paragraph for a renewing
+  subscriber.
+- Verified on the simulator only (dark, AX3, German shots; reviews in `review.md`). Device only: Apple's
+  manage-subscriptions sheet, from the page and after the delete alert.
+- Open: the German "Ask" wording for Ask to Buy, pre-existing English words in German Profile ("Given", "Not set",
+  "Email"), the privacy manifest and App Privacy (Purchase History).
+
+## Contract
+
+- Last API.md changelog entry mirrored: **2026-12-03, the coach's daily brief (D358-D361, RFT-171)**.
+  `GET /v1/coach/brief` and `GET /v1/coach/decisions` are in `Networking/Models+Coach.swift` (decoded tolerantly, as
+  API.md's A4 note asks), with ten fixtures `RyftTests/Fixtures/coach-*.json` copied verbatim from API.md and
+  `CoachBriefDecodingTests`. The brief is read on Today behind `today.recommendation` (below); `GET
+  /v1/coach/decisions` is not read yet. Requests CB1–CB6: `docs/API_REQUESTS.md` -> Coach brief.
+  Run `make check-swift` in `../plattform` to compare the mirror.
+- Also mirrored (older changelog entries, both 2026-11-30; platform PRs #281 and #287): **the status switch (D332)**.
+  `GET`/`PUT`/`DELETE /v1/me/status` (`PlatformAPI.status()`, `putStatus(_:)`, `deleteStatus()`), `StatusState`,
+  `StatusPeriod`, `StatusPut`, `AthleteStatus` (open) and `StatusInput` (closed) in `Networking/Models+Status.swift`;
+  `DailyScore.athleteStatus`/`sleepRegularity`/`socialJetlagMin` and `TrendSeries.statusPeriods` (optional, tolerant);
+  `GET`/`DELETE /v1/me/status` are open behind the invite gate. Fixtures `status-state.json`, `status-put.json`
+  (verbatim), `StatusDecodingTests`, `APIClientStatusSwitchTests`. **Not mirrored yet:** `DailyScore.strain_target`
+  (`StrainTarget`, `FormState`): the coach brief carries the range the app shows. The status is health data:
+  `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
+  (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
+
+## 2026-12-05 · Coach A4 step 5: guardrail state, "Set up your coach", the two notifications (RFT-171)
+
+**Done (PR `feat/coach-guardrail-setup`, stacked on step 4)**
+- Guardrail: the "Fuel first" panel under Fuel on Today (no new view; calm, no warning colour or icon); the Why sheet's
+  Fuel section names it.
+- "Set up your coach": the card's no-plan Fuel row and the Nutrition row open the steps indicated by `setup.missing`.
+  The sheet confirms adulthood with `PATCH /v1/me` before writing the goal profile, and offers the Nutrition-to-Recovery
+  enrollment for body mass. A fresh goal-profile GET prompts for confirmation or reload after an intervening change.
+- Notifications: `NotificationCategory.coachGuardrail`; the "Plan changes" row only when `GET /v1/me` lists the key;
+  a lock-screen placeholder without a value; `MORNING_SCORE_BODY_BRIEF`, `COACH_GUARDRAIL_TITLE`, `COACH_GUARDRAIL_BODY`
+  in the main table (EN + DE exactly as API.md, `manual`, no argument).
+  After the PR #196 review, the page refreshes `GET /v1/me` on entry and follows later user refreshes while edits are pending.
+
+**The build that carries the push strings:** the first TestFlight build archived from `main` after the whole A4 stack
+(#183, #184, #194, #195 and this PR) is merged. Its number is the UTC archive time `yyyyMMdd.HHmmss` (nightly at
+01:00 UTC, or `release.yml`). Until testers run a build at or above that number, `today.recommendation` stays off for
+them: an older build shows the raw key.
+
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-c/` (local). Push delivery
+needs a device and the APNs key (not tested).
+
+**PR #196 review verification:** simulator only (iOS 27.2, 1 worker): CoachSetupModelTests, PushAndDeepLinkTests,
+ProfileSubpages(Shots/Writes)Tests, NotificationsAccountTests, NotificationsReminderPageTests, FeatureFlagsTests and
+the coach brief/rows suites passed; CoachSetupUITests 7/7; `make lint` green.
+
+**Final PR #196 review:** coaching starts in the account calendar year the user turns 19. The opening profile read skips
+satisfied goal and height steps, and intentional goal changes clear disallowed fields after showing what will be cleared.
+Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
+Regression coverage is in `CoachSetupModelTests`.
+
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule), CB9 (partial goal-profile
+writes) and CB12 (conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+
+## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
+
+**Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and
+`today.recommendation` (Fitness under the strain tiles, Nutrition first, Sleep in Day mode before the night cards),
+kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel or Recovery. One owner
+(`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
+
+After the PR #195 review, confirmed Nutrition writes, Nutrition pull-to-refresh and reconnects revalidate the shared brief.
+Fitness and Sleep use the account day for row placement, and a dated Nutrition row omits today's deficit tag.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
+
+The final PR #195 review round covers late meal saves, reconciliation after an edit timeout, account time zone changes,
+and the coach brief's account-midnight refresh on a visible tab.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, NutritionDayLayoutTests, CoachRowsTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, InsightsDataTests, TrendStatusDaysTests, 242 tests passed; each new
+test fails with its fix reverted; `make lint` green.
+**Known residual (deferred):** when the account's day is ahead of the phone's, the Fitness and Sleep pickers stop at the
+phone's today, so the account's day and its coach row can't be reached there until the pickers use the account day.
+
+## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
+
+Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
+
+**Done (PR `feat/coach-status`, stacked on #184)**
+- `AthleteStatusStore` (memory only, same gate as the brief) and the status sheet from the card's control: five
+  choices, "until I change it" or a last day; a status `403 consent_required` moves no app-wide gate and shows an inline
+  line (no privacy version names the status yet); a `404` hides the control. After a write the brief reads again
+  (paused), Today revalidates and cached trends count as stale.
+- Insights: status days are marked (dotted spans, a labelled bracket, a legend) and left out of Avg, Min, Max, the
+  usual range and "vs 7 d"; served values verbatim when no status day is in the window.
+- The data export adds the periods from `GET /v1/me/status`.
+- A stale brief's Fuel delta line is dated. German stance words: „Leichter“ (ease), „Regenerieren“ (recover).
+- PR #194 review fixes bind status writes to the sheet's account and confirm uncertain writes with a fresh read.
+  Saving refreshes the brief for the account day. Historical pauses show their date, and the card uses today's
+  confirmed status when it is known. The sheet uses the account calendar for the Last day chip and waits for a successful
+  status read before Save. Retry and reconnect preserve the draft.
+
+**Verified:** simulator only (iPhone 18 Pro). Unit and UI tests one class at a time; review shots in
+`docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-a/` (local, not committed), dark, default and AX3, EN and DE.
+Not compared with the canvas (owner).
+
+The PR #194 review fixes passed on the iOS 27.2 simulator (iPhone 18 Pro, one worker): the status store, brief model,
+brief presentation and Nocturne foundation suites, 151 tests, plus `make lint`. The updated previews are not captured yet.
+
+**Open**
+- Removing past status periods (a Profile → Data "Status history" row with `DELETE /v1/me/status`) before any privacy
+  version names the status (review A5).
+- CB10 (which versions name the status), CB11 (`Trend` averages without status days) in `docs/API_REQUESTS.md`.
+
+## 2026-12-03 · Coach A4 steps 1–2: the brief's components and the brief card on Today (RFT-171)
+
+Plan, spec, design note and review: `docs/work/2026-12-03-coach-a4-brief-card/`.
+
+**Done**
+- **Step 1 (#183):**
+  - the components of plan 13.4 in `Design/`, each with a `#Preview` per state, built from the nine fixtures (Mara = 1, Jonas = 2)
+  - the pure mapper `CoachBriefPresentation`
+  - English and German strings
+- **Step 2 (stacked on #183):**
+  - the brief read, with a per-account cache, wiped on sign-out and deleted on a consent withdrawal
+  - `CoachBriefModel`
+  - Today's card under the three tiles and above My Day, behind `today.recommendation` (compiled off; Demo on in DEBUG only)
+  - the Why sheet "How today was decided"
+  - the status control is hidden until step 3
+
+**Verified:** simulator only (iPhone 17, iOS 26.1).
+- Unit and UI tests, run one class at a time.
+- Previews in `build/previews/step1/` and screenshots in `build/previews/step2/` (local): default, AX3 and German.
+- Not on a device. Nothing here needs one.
+- **Not compared with the "RYFT · Coach" canvas:** this session couldn't open it. The owner compares; the artboards are listed in both PRs.
+
+**Open**
+- Steps 3–5:
+  - the status sheet and control, the paused brief, status days in trends
+  - coach rows in Fitness, Nutrition and Sleep (`app.structure_v2`)
+  - the guardrail state
+  - "Set up your coach"
+  - the morning brief and guardrail notifications (A3's push keys)
+- **Before the January privacy version:** `GET /v1/coach/decisions` in the data export, with the export offered before a consent withdrawal (API.md A4).
+- Not done: an answer that lands after its caller was cancelled is dropped, which costs one extra read when you return to Today.
+- Owner decisions:
+  - German "Ruhiger" for Ease
+  - German "Erholung" is both the Recovery tile and the brief's Recover row
+  - stance "Recover" next to the row "Recover" on a guardrail day
+  - the existing confidence marks (half for estimated, empty for missing)
+
+**Blocked on config:** `today.recommendation` stays off until the platform serves A2 and the January privacy version is in force (D358).
 
 ## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
 
@@ -96,8 +275,16 @@
   and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
   requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
   first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
-- Open: PR 2 (the notification step, tracker setup's one decision, onboarding step results), stacked on this one.
 - Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
+
+## 2026-12-03 · RFT-192 first run, PR 2 (gaps 4, 6, 7)
+
+- Done: one notification primer (`NotificationPrimer`, a lock-screen example with no health value in its title) as a
+  first-run step after Apple Health, only while `push.enabled` and iOS hasn't asked; Today's second chance uses the same
+  component (`PushPrePromptCard` and the first import's question are gone). "Not now" never asks iOS and keeps Today's
+  card out of the same run. Tracker setup: Done is the one pill, Check sync a text action, the lead says when the first
+  sync runs. `onboarding_step_result` (step, result), enum-only, tracked but not sent until a privacy version names it.
+- Device only: the notification prompt after Continue.
 
 ## 2026-12-02 · Analytics: the fence let no batch through
 

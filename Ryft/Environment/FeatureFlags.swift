@@ -45,6 +45,7 @@ final class FlagStore: FeatureFlagProvider {
     private(set) var remote: [String: Bool] = [:]
     /// The shown config's `analytics`, kept beside `remote` (`newestAnalytics`).
     private(set) var analytics: AnalyticsConfig?
+    private(set) var plusConfig: PlusConfig?
     private(set) var evaluatedAt: Date?
     private(set) var fetchedAt: Date?
     private(set) var ttl: TimeInterval = FlagStore.defaultTTL
@@ -117,6 +118,12 @@ final class FlagStore: FeatureFlagProvider {
     var newestAnalytics: AnalyticsConfig? {
         if let pending { return pending.config.analytics }
         return analytics
+    }
+
+    var newestPlus: PlusConfig? {
+        _ = newestRevision
+        if let pending { return pending.config.plus }
+        return plusConfig
     }
 
     // MARK: remote
@@ -192,6 +199,7 @@ final class FlagStore: FeatureFlagProvider {
     private func clear() {
         remote = [:]
         analytics = nil
+        plusConfig = nil
         evaluatedAt = nil
         fetchedAt = nil
         ttl = Self.defaultTTL
@@ -202,6 +210,7 @@ final class FlagStore: FeatureFlagProvider {
     private func show(_ cached: Cached) {
         remote = cached.config.flags
         analytics = cached.config.analytics
+        plusConfig = cached.config.plus
         evaluatedAt = cached.config.evaluatedAt
         fetchedAt = cached.fetchedAt
         ttl = Self.ttl(of: cached.config)

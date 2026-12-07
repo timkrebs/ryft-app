@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+
+// The coach's push keys (RFT-171, steps 3–5 design-spec §9.3; API.md → Push notifications): the server sends `loc-key`s, so
+// iOS finds them in the app's main table. They are `manual` (nothing in the code names them, so a sync must not drop them), in
+// English and German exactly as specified, with no format specifier (none is sent), no stance word and no digit: a lock
+// screen shows them, and they carry no health value.
+struct PushStringsTests {
+    private struct Unit: Decodable { let value: String }
+    private struct Localization: Decodable { let stringUnit: Unit? }
+    private struct Entry: Decodable {
+        let extractionState: String?
+        let localizations: [String: Localization]?
+    }
+
+    private struct Catalog: Decodable { let strings: [String: Entry] }
+
+    private func catalog() throws -> [String: Entry] {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Ryft/Resources/Localizable.xcstrings")
+        return try JSONDecoder().decode(Catalog.self, from: Data(contentsOf: url)).strings
+    }
+
+    /// Key → (English, German).
+    static let keys: [String: (en: String, de: String)] = [
+        "MORNING_SCORE_BODY_BRIEF": ("Your brief for today is ready.", "Dein Briefing für heute ist da."),
+        "COACH_GUARDRAIL_TITLE": ("Today's plan has changed", "Dein Plan für heute hat sich geändert"),
+        "COACH_GUARDRAIL_BODY": ("Open RYFT to see what changed and why.", "Öffne RYFT, um zu sehen, was sich geändert hat und warum."),
+    ]
+
+    /// The coach's stance words, English and German (`coach.stance.*`): a push never says the stance.
+    static let stanceWords = ["build", "hold", "ease", "recover", "paused",
+                              "aufbauen", "halten", "leichter", "regenerieren", "pausiert"]
+
+    @Test(arguments: keys.keys.sorted())
+    func inTheMainTableManualEnglishAndGerman(_ key: String) throws {
+        let entry = try #require(try catalog()[key], "\(key) is missing from Localizable.xcstrings")
+        #expect(entry.extractionState == "manual", "\(key)")
+        let expected = try #require(Self.keys[key])
+        #expect(entry.localizations?["en"]?.stringUnit?.value == expected.en)
+        #expect(entry.localizations?["de"]?.stringUnit?.value == expected.de)
+    }
+
+    @Test(arguments: keys.keys.sorted())
+    func noSpecifierNoStanceNoDigit(_ key: String) throws {
+        let entry = try #require(try catalog()[key])
+        for language in ["en", "de"] {
+            let text = try #require(entry.localizations?[language]?.stringUnit?.value, "\(key) \(language)")
+            #expect(!text.contains("%"), "\(key) \(language): \(text)")
+            let hasDigit = text.contains { $0.isNumber }
+            #expect(!hasDigit, "\(key) \(language): \(text)")
+            let words = Set(text.lowercased().components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty })
+            #expect(words.isDisjoint(with: Self.stanceWords), "\(key) \(language): \(text)")
+        }
+    }
+
+    /// iOS reads a push's `loc-key` from the main bundle's table: the built app carries the keys in both languages.
+    @Test(arguments: keys.keys.sorted())
+    func theBuiltAppResolvesThem(_ key: String) throws {
+        let expected = try #require(Self.keys[key])
+        for (language, text) in [("en", expected.en), ("de", expected.de)] {
+            let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "no \(language).lproj")
+            let bundle = try #require(Bundle(path: path))
+            #expect(bundle.localizedString(forKey: key, value: "MISSING", table: nil) == text, "\(key) \(language)")
+        }
+    }
+}

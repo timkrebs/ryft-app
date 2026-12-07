@@ -12,6 +12,9 @@ final class ScreenModels {
     let strain: StrainViewModel
     let insights: InsightsViewModel
     let profile: ProfileViewModel
+    let plus: PlusStore
+    /// The Plus introduction's entrance: the teaser row's rule and "seen" per account (`plusIntroduction(isPresented:)`).
+    let plusIntroduction: PlusIntroduction
     /// Bedtime & wake: tonight's bedtime, the reminder and the wake alarm.
     let bedtime: BedtimePlanner
     /// Baseline sleep need, maximum heart rate, birth year: onboarding, Sleep and Profile.
@@ -23,6 +26,10 @@ final class ScreenModels {
     /// The journal (M5), shared by Today, Profile and Insights.
     let journal: JournalStore
     let recoveryCheckin: RecoveryCheckinStore
+    /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
+    let coachBrief: CoachBriefModel
+    /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
+    let athleteStatus: AthleteStatusStore
     let router: DeepLinkRouter
     /// Remote flags (`GET /v1/config`); nil when the environment's flags are static (tests, previews).
     let featureFlags: FeatureFlags?
@@ -48,13 +55,18 @@ final class ScreenModels {
     private let library: TrainLibrary
 
     /// `train`: the live workout's coordinator, which Profile asks what ending the demo would discard (nil in tests
-    /// and previews that don't need it).
+    /// and previews that don't need it). `plusShipped`: the Plus benefits this build ships (previews inject the designed set).
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, store: TrainStore, library: TrainLibrary,
-         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil) {
+         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil,
+         plusShipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild) {
         self.coordinator = coordinator
         let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
         self.homeSync = homeSync
         self.state = state
+        let plus = PlusStore(state: state)
+        self.plus = plus
+        state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
+        plusIntroduction = PlusIntroduction(env: state.env, store: plus, shipped: plusShipped)
         self.sync = sync
         self.trainSync = trainSync
         self.library = library
@@ -69,7 +81,9 @@ final class ScreenModels {
             _ = devices.selection?.trackers
         }, changed: { [repository = state.repository] in repository.publishWidget() })
         let apiStatus = apiStatus ?? .shared
-        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices) {
+        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
+        self.push = push
+        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices, push: push) {
             await coordinator.run(.userInitiated)
         }
         // Every upload waits for the same rule, per path and kind of write (ADR 0008): consent to the policy in force,
@@ -96,8 +110,6 @@ final class ScreenModels {
         // A step's failure, its sentence and request ID (Profile → Privacy shows them), is the side's: it goes with the
         // account-state forgetters, so the Demo data switch takes it both ways (an account change's `switchAccount` does too).
         state.forgetsAccountState { [weak onboarding] in onboarding?.clearError() }
-        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
-        self.push = push
         // `refresh` holds the registration while the invite gate is closed; an account that redeems its code has none
         // until the next app active otherwise (review code should-fix, round 3).
         inviteGateWatch = ObservationWatch(read: { _ = apiStatus.inviteBlocked }, changed: { [weak push] in
@@ -109,9 +121,32 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
+        // The brief is the account's (or demo data's): it goes with the account-state forgetters, and a read in flight is
+        // dropped when it lands.
+        let coachBrief = CoachBriefModel(state: state)
+        self.coachBrief = coachBrief
+        state.forgetsAccountState { [weak coachBrief] in coachBrief?.forget() }
+        // The status (design note §1): the account's, memory only. A write stored makes the brief read again (it comes back
+        // paused or not), today's scores and the 90 days (`strain_target`, `athlete_status` changed; that moves
+        // `scoresUpdatedAt`, which re-keys Today's brief task too), and every cached trend stale inside its TTL
+        // (`status_periods` changed).
+        let athleteStatus = AthleteStatusStore(state: state)
+        self.athleteStatus = athleteStatus
+        state.forgetsAccountState { [weak athleteStatus] in athleteStatus?.forget() }
+        athleteStatus.written = { [weak coachBrief, weak state] at in
+            guard let state else { return }
+            state.repository.trendsChanged(at: at)
+            coachBrief?.refreshAfterStatusChange(at: at)
+            Task { try? await state.refreshDays([], includeToday: true) }
+        }
         // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
-        // to see the gate close, and a replay once consent is back can't come first.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin] in recoveryCheckin?.consentClosed() }
+        // to see the gate close, and a replay once consent is back can't come first. The brief's cached copy goes in the
+        // same step (one hook, so both: an agreement again the same day can't show the old copy), and the status's memory.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak coachBrief, weak athleteStatus] in
+            recoveryCheckin?.consentClosed()
+            coachBrief?.consentWithdrawn()
+            athleteStatus?.forget()
+        }
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)
         today = TodayViewModel(state: state, sync: sync, coordinator: coordinator, push: push,

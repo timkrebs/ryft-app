@@ -285,7 +285,7 @@ struct NutritionDayLayoutTests {
         #expect(!model.hasCurrentAccount)
         authClient.emit(.signedIn, original)
         #expect(await eventually { auth.accountID == original.user.id.uuidString })
-        #expect(model.hasCurrentAccount)
+        #expect(!model.hasCurrentAccount, "the old diary stays retired when the same account returns")
         NutritionOverviewURLProtocol.release()
         await load.value
         #expect(overview.targets == nil && overview.week == nil)
@@ -298,6 +298,150 @@ struct NutritionDayLayoutTests {
         #expect(NutritionView.makeOverview(model: model, tabMealEditor: nil) == nil)
         #expect(NutritionView.makeOverview(model: model, tabMealEditor: .constant(nil)) != nil)
         #expect(NutritionOverviewURLProtocol.requests.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func lateCreate_195_1_preservesTheNextDiarysPendingMeal() async throws {
+        let env = AppEnvironment.test(clock: TestClock(now: Self.today), flags: [.nutritionEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let api = diaryAPI(hold: true)
+        let first = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let oldDraft = draft(id: fixture.clientRequestId)
+        let save = Task { try await first.create(oldDraft) }
+        defer { NutritionOverviewURLProtocol.release() }
+        try #require(await eventually { NutritionOverviewURLProtocol.requests.count == 1 })
+
+        let reopened = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        #expect(reopened.pending == oldDraft)
+        reopened.discardPending()
+        env.connectivityMonitor.update(false)
+        let newDraft = draft(id: UUID())
+        await #expect(throws: NutritionInputError.offline) { try await reopened.create(newDraft) }
+
+        NutritionOverviewURLProtocol.release()
+        #expect(try await save.value.clientRequestId == oldDraft.clientRequestId)
+        #expect(first.pending == nil)
+        let relaunched = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        #expect(relaunched.pending == newDraft)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func lateCreate_195_1_cannotApplyOrSendAgainAfterSameAccountReturns() async throws {
+        let original = Session.preview()
+        let authClient = MockAuthClient(session: original)
+        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        let auth = AuthService(client: authClient, defaults: defaults, wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in })
+        let env = AppEnvironment.test(clock: TestClock(now: Self.today), auth: auth, flags: [.nutritionEnabled: true])
+        let account = try #require(auth.accountID)
+        let api = diaryAPI(hold: true)
+        let first = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let oldDraft = draft(id: fixture.clientRequestId)
+        let save = Task { try await first.create(oldDraft) }
+        defer { NutritionOverviewURLProtocol.release() }
+        try #require(await eventually { NutritionOverviewURLProtocol.requests.count == 1 })
+
+        let other = Session.preview(id: UUID())
+        authClient.emit(.signedIn, other)
+        try #require(await eventually { auth.accountID == other.user.id.uuidString })
+        authClient.emit(.signedIn, original)
+        try #require(await eventually { auth.accountID == account })
+
+        NutritionOverviewURLProtocol.release()
+        await #expect(throws: CancellationError.self) { try await save.value }
+        let reopened = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+        #expect(reopened.pending == oldDraft)
+        await #expect(throws: CancellationError.self) { try await first.create(oldDraft) }
+        #expect(NutritionOverviewURLProtocol.requests.count == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func reconciledEdit_195_2_refreshesTheDiaryAndSharedBriefAfterATimeout() async throws {
+        let (clock, platform, diary, brief) = try makeCoachedDiary()
+        let api = try #require(diary.api)
+        let scoresUpdatedAt = clock.now()
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        await diary.load()
+        let current = try await api.nutritionMeal(NutritionDiaryFixtures.mealID)
+        let unchanged = try await diary.reconcileMeal(current)
+        #expect(unchanged.revision == current.revision)
+        #expect(diary.writes == 0)
+        #expect(platform.count("coachBrief") == 1)
+        #expect(brief.brief?.stance == .build)
+
+        clock.advance(by: .seconds(1))
+        let patch = NutritionMealPatch(revision: current.revision, notes: "Updated")
+        await #expect {
+            try await api.updateNutritionMeal(current.id, patch)
+        } throws: { RetryPolicy.isTimeout($0) }
+        await #expect {
+            try await api.updateNutritionMeal(current.id, patch)
+        } throws: { ($0 as? APIError)?.status == 409 }
+        platform.coachBriefScenario = .jonas
+
+        let latest = try await diary.reconcileMeal(current)
+        #expect(latest.revision == current.revision + 1)
+        #expect(latest.notes == "Updated")
+        #expect(diary.writes == 1)
+        #expect(NutritionOverviewURLProtocol.requests.filter { $0.path == "/v1/nutrition/daily" }.count == 2)
+        #expect(await eventually { brief.brief?.stance == .ease })
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(platform.count("coachBrief") == 2, "the next tab reuses the reconciled brief")
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aConfirmedNutritionWriteRefreshesTheBriefAfterAnOlderFlight() async throws {
+        let (clock, platform, diary, brief) = try makeCoachedDiary()
+        let scoresUpdatedAt = clock.now()
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(platform.count("coachBrief") == 1)
+
+        let holdOlderRead = RequestHold()
+        let holdFreshRead = RequestHold()
+        defer {
+            holdOlderRead.release()
+            holdFreshRead.release()
+        }
+        platform.beforeCoachBrief = { [platform] in
+            let call = platform.count("coachBrief")
+            if call == 2 {
+                await holdOlderRead.wait()
+                platform.coachBriefScenario = .guardrail
+            } else {
+                await holdFreshRead.wait()
+                platform.coachBriefScenario = .jonas
+            }
+        }
+        let older = Task { await brief.load(userInitiated: true, scoresUpdatedAt: scoresUpdatedAt) }
+        try #require(await eventually { holdOlderRead.waiting == 1 })
+        clock.advance(by: .seconds(1))
+        diary.move(-1)
+        await diary.reload()
+        holdOlderRead.release()
+        await older.value
+
+        try #require(await eventually { holdFreshRead.waiting == 1 })
+        #expect(brief.brief?.stance == .build, "the older flight did not replace the brief")
+        holdFreshRead.release()
+        #expect(await eventually { brief.brief?.stance == .ease })
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(platform.count("coachBrief") == 3)
+    }
+
+    @Test func nutritionPullToRefreshReadsTheBriefWithUnchangedScores() async throws {
+        let (clock, platform, diary, brief) = try makeCoachedDiary()
+        let scoresUpdatedAt = clock.now()
+        await brief.load(scoresUpdatedAt: scoresUpdatedAt)
+        #expect(brief.brief?.stance == .build)
+        platform.coachBriefScenario = .jonas
+
+        await diary.refreshCoachBrief(scoresUpdatedAt: scoresUpdatedAt)
+
+        #expect(platform.count("coachBrief") == 2)
+        #expect(brief.brief?.stance == .ease)
     }
 
     @Test func editorRouteKeepsThePresetAndComparesByID() {
@@ -315,6 +459,12 @@ struct NutritionDayLayoutTests {
                       mealType: type, inputMethod: "manual_search", name: "", notes: "", revision: 1, items: items)
     }
 
+    private func draft(id: UUID) -> NutritionMealWrite {
+        NutritionMealWrite(clientRequestId: id, consumedAt: Self.today, timezone: "UTC", mealType: "dinner",
+                           inputMethod: "manual_search", name: "", notes: "",
+                           items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+    }
+
     private func item(kcal: Double?) -> NutritionMealItem {
         let nutrients = kcal.map { ["energy_kcal": NutritionSnapshot(amount: $0, unit: "kcal", sourceId: UUID())] } ?? [:]
         return NutritionMealItem(id: UUID(), foodId: nil, foodName: "Apple", brand: "", quantity: 100, unit: "g",
@@ -327,16 +477,32 @@ struct NutritionDayLayoutTests {
 
     private func makeOverview(hold: Bool = false, auth: AuthService? = nil) throws
         -> (TestClock, NutritionDiaryModel, NutritionOverviewModel) {
-        NutritionOverviewURLProtocol.reset(hold: hold)
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [NutritionOverviewURLProtocol.self]
-        let api = APIClient(session: URLSession(configuration: config), tokens: FakeTokens(),
-                            baseURL: URL(string: "https://nutrition-overview.test"))
+        let api = diaryAPI(hold: hold)
         let clock = TestClock(now: Self.today)
         let env = AppEnvironment.test(clock: clock, auth: auth, flags: [.nutritionEnabled: true])
         let account = try #require(env.auth.accountID)
         let model = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
         return (clock, model, NutritionOverviewModel(model: model, api: api))
+    }
+
+    private func makeCoachedDiary() throws -> (TestClock, MockPlatformAPI, NutritionDiaryModel, CoachBriefModel) {
+        let clock = TestClock(now: Self.today)
+        let platform = MockPlatformAPI()
+        let env = AppEnvironment.test(api: platform, clock: clock, flags: [.nutritionEnabled: true, .todayRecommendation: true])
+        let grant = Consent(policyVersion: "2026-12-01", grantedAt: clock.now())
+        env.confirmedConsent = { grant }
+        let brief = CoachBriefModel(env: env)
+        let account = try #require(env.auth.accountID)
+        let diary = NutritionDiaryModel(env: env, api: diaryAPI(), account: account, timezone: "UTC", coachBrief: brief)
+        return (clock, platform, diary, brief)
+    }
+
+    private func diaryAPI(hold: Bool = false) -> APIClient {
+        NutritionOverviewURLProtocol.reset(hold: hold)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [NutritionOverviewURLProtocol.self]
+        return APIClient(session: URLSession(configuration: config), tokens: FakeTokens(),
+                         baseURL: URL(string: "https://nutrition-overview.test"))
     }
 }
 
@@ -347,6 +513,7 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
     nonisolated(unsafe) private static var seen: [URL] = []
     nonisolated(unsafe) private static var holding = false
     nonisolated(unsafe) private static var diaryFails = false
+    nonisolated(unsafe) private static var mealEdited = false
     nonisolated(unsafe) private static var pending: [NutritionOverviewURLProtocol] = []
 
     static var requests: [URL] { lock.withLock { seen } }
@@ -357,6 +524,7 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
             seen = []
             holding = hold
             diaryFails = false
+            mealEdited = false
         }
     }
 
@@ -398,10 +566,30 @@ private final class NutritionOverviewURLProtocol: URLProtocol {
         case "/v1/nutrition/summary":
             (body, status) = ("[" + NutritionDiaryFixtures.daily + "]", 200)
         case "/v1/nutrition/daily", "/v1/nutrition/meals":
-            if Self.lock.withLock({ Self.diaryFails }) {
+            if request.httpMethod == "POST" {
+                (body, status) = (NutritionDiaryFixtures.meal, 200)
+            } else if Self.lock.withLock({ Self.diaryFails }) {
                 (body, status) = (#"{"error":"bad request"}"#, 400)
             } else {
                 (body, status) = (url.path.hasSuffix("daily") ? NutritionDiaryFixtures.daily : #"{"meals":[],"next_offset":null}"#, 200)
+            }
+        case "/v1/nutrition/meals/\(NutritionDiaryFixtures.mealID.uuidString.lowercased())":
+            let edited = Self.lock.withLock {
+                let edited = Self.mealEdited
+                if request.httpMethod == "PATCH" { Self.mealEdited = true }
+                return edited
+            }
+            if request.httpMethod == "PATCH" {
+                if !edited {
+                    client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+                    return
+                }
+                (body, status) = (#"{"error":"stale revision"}"#, 409)
+            } else {
+                let meal = NutritionDiaryFixtures.meal
+                let version = edited ? meal.replacingOccurrences(of: #""notes":"""#, with: #""notes":"Updated""#)
+                    : meal.replacingOccurrences(of: #""revision":2"#, with: #""revision":1"#)
+                (body, status) = (version, 200)
             }
         default:
             (body, status) = ("{}", 404)

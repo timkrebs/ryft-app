@@ -117,8 +117,25 @@ enum NutritionDayLayout {
     nutritionDayPreview(hasEntries: false, targets: ["energy_kcal": 2_200, "protein": 120, "carbohydrates": 250, "fat": 70])
 }
 
+#Preview("Nutrition day · coach row") {
+    nutritionDayPreview(hasEntries: true, targets: ["energy_kcal": 2_200, "protein": 120, "carbohydrates": 250, "fat": 70],
+                        coach: MockCoach.presentation(.jonas).coachRow(.nutrition))
+}
+
+#Preview("Nutrition day · coach row, rest day · AX3") {
+    nutritionDayPreview(hasEntries: true, targets: ["energy_kcal": 2_200, "protein": 120, "carbohydrates": 250, "fat": 70],
+                        coach: MockCoach.presentation(MockCoach.restDayBrief, strainSoFar: nil).coachRow(.nutrition))
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Nutrition day · coach row · German") {
+    nutritionDayPreview(hasEntries: true, targets: ["energy_kcal": 2_200, "protein": 120, "carbohydrates": 250, "fat": 70],
+                        coach: MockCoach.presentation(.jonas, locale: Locale(identifier: "de_DE")).coachRow(.nutrition))
+        .environment(\.locale, Locale(identifier: "de_DE"))
+}
+
 @MainActor
-private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double]) -> some View {
+private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double], coach: CoachRowContent? = nil) -> some View {
     let now = Date.now
     let timezone = TimeZone.current.identifier
     let window = NutritionDayLayout.weekWindow(selected: now, today: now, timezone: timezone)
@@ -150,8 +167,8 @@ private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double]) ->
     return NavigationStack {
         ScreenScaffold(showsHeader: false, refresh: {}) {
             NutritionTab.header
-            NutritionDayLayoutView(model: model, overview: overview, retry: {}, openEditor: { _ in },
-                                   pending: { EmptyView() }, details: { EmptyView() })
+            NutritionDayLayoutView(model: model, overview: overview, coachRow: coach.map { CoachRowSlot(content: $0) {} },
+                                   retry: {}, openEditor: { _ in }, pending: { EmptyView() }, details: { EmptyView() })
         }
     }
     .previewEnvironment(.preview(flags: [.structureV2: true]))
@@ -162,6 +179,8 @@ private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double]) ->
 struct NutritionDayLayoutView<Pending: View, Details: View>: View {
     let model: NutritionDiaryModel
     let overview: NutritionOverviewModel?
+    /// The tab's coach row (the brief's Fuel slice), shown while the day is today.
+    var coachRow: CoachRowSlot? = nil
     let retry: () async -> Void
     let openEditor: (NutritionMealEditorRoute) -> Void
     @ViewBuilder let pending: () -> Pending
@@ -169,7 +188,13 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsNutrients = false
+
+    /// The coach row on today only: another day's diary has no brief beside it.
+    private var shownCoachRow: CoachRowSlot? {
+        model.daysTo(model.currentDate) == 0 ? coachRow : nil
+    }
 
     private var canLog: Bool { model.api != nil && model.pending == nil }
     private var dayFormat: Date.FormatStyle {
@@ -183,6 +208,11 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
             if let error = model.error {
                 InlineMessage(message: error, systemImage: "exclamationmark.circle")
                 PillButton(Text("Try again"), style: .secondary, busy: model.loading, action: retry)
+            }
+            // Today's brief, the Fuel slice: the first block under the day header and any error, above Intake summary.
+            if let coach = shownCoachRow {
+                CoachRow(coach.content, action: coach.open)
+                    .transition(.opacity)
             }
             if model.loading && model.daily == nil {
                 ProgressView().accessibilityLabel(Text("Loading nutrition"))
@@ -204,6 +234,8 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
             if let overview, let week = overview.week { weekStrip(overview.window, days: week) }
             details()
         }
+        // The coach row comes and goes with 250 ms opacity; a cut under Reduce Motion.
+        .animation(Theme.Motion.respecting(reduceMotion), value: shownCoachRow != nil)
         .navigationDestination(isPresented: $showsNutrients) {
             if let daily = shown.daily, !shown.stale { NutritionNutrientDetailView(day: daily) }
         }

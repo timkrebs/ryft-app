@@ -1,0 +1,87 @@
+{
+  "identifier" : "10E2DCF5-5D04-44A6-B389-34D2C7F287D6",
+  "nonRenewingSubscriptions" : [],
+  "products" : [],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : []
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21480001",
+      "localizations" : [
+        {
+          "description" : "RYFT Plus subscription",
+          "displayName" : "RYFT Plus",
+          "locale" : "en_US"
+        },
+        {
+          "description" : "RYFT Plus Abonnement",
+          "displayName" : "RYFT Plus",
+          "locale" : "de_DE"
+        }
+      ],
+      "name" : "RYFT Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "4F967A99-221B-4974-9D53-DD24CB9BA8F1",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "One month of RYFT Plus",
+              "displayName" : "RYFT Plus Monthly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Ein Monat RYFT Plus",
+              "displayName" : "RYFT Plus monatlich",
+              "locale" : "de_DE"
+            }
+          ],
+          "productID" : "dev.timkrebs.ryft.plus.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "RYFT Plus Monthly",
+          "subscriptionGroupID" : "21480001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [],
+          "codeOffers" : [],
+          "displayPrice" : "39.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "41BD0237-2639-41BA-BEEF-A51A3644C7BC",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "One year of RYFT Plus",
+              "displayName" : "RYFT Plus Yearly",
+              "locale" : "en_US"
+            },
+            {
+              "description" : "Ein Jahr RYFT Plus",
+              "displayName" : "RYFT Plus jährlich",
+              "locale" : "de_DE"
+            }
+          ],
+          "productID" : "dev.timkrebs.ryft.plus.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "RYFT Plus Yearly",
+          "subscriptionGroupID" : "21480001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

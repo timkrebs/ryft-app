@@ -3,6 +3,88 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Coach brief (RFT-171, 2026-12-03)
+
+From mirroring `GET /v1/coach/brief` (API.md 2026-12-03, D358-D361) for the brief card and the Why sheet. The contract
+carries yesterday's effect (`yesterday.effect`, `fuel.delta.reason`), the calibration progress (`calibration`) and the
+two levers; those are not gaps. Strain so far is not a gap either (it comes from today's score read).
+
+1. **CB1: the recovery reason's `usual` (P2).**
+   - **Motivation.** The Why sheet shows, per reason, the value, the account's usual and a small ruler between them
+     (the coach plan's reason rows). In every recovery example (`recovery_high`, `recovery_medium`, `recovery_low`) and
+     in `fuel_low`, `availability_*` and `underfueled_yesterday`, `usual` is `null`; only `load_above_usual` and
+     `load_below_usual` carry one. The recovery row, the first one on the sheet, would have a value and no ruler.
+   - **Desired shape.** `reasons[].usual` for `recovery_*` = the account's recovery baseline in the same `unit`
+     (`score`, 0-100), `null` while the baseline calibrates (`calibration.nights < nights_needed`). The ruler stays
+     out of the contract: the app draws it from `value` and `usual` and never computes a figure.
+   - **Screens.** Today -> the brief's Why sheet, Recovery section. Until it is served, the row shows the value alone.
+2. **CB2: is `usual` for `fuel_low` meant to stay `null`? (question)** API.md says "the mean daily energy balance
+   against the rule-independent plan, negative below it", so zero is the usual. The app will show no ruler for it and
+   needs no change; a line in API.md that `null` is intended would settle it.
+3. **CB3: why a recovery is `estimated` (P3).** `quality` `estimated` has two causes, a morning check-in and a short
+   baseline (`short_history`). The card's "estimated" sentence ("from your check-in" vs "while your baseline builds")
+   needs to know which; the app now guesses from `calibration.nights`, which is wrong on a day that has both.
+   Desired: `reasons[].source` (open: `checkin`, `short_history`, `wearable`), or `null`.
+4. **CB4: the usual as a band (P3).** `usual` is one number, so the reason row's ruler draws the usual as a single
+   tick, not the "usual range" band the design shows. Desired: `usual_low` / `usual_high` next to `usual` (additive).
+5. **CB5: why the fuel pillar is `missing` (P3).** `confidence.fuel` `missing` means either nothing was logged or
+   fewer than 2 credible, complete days of the last 3. The design says "No food logged yesterday" only when that is
+   true. Desired: `fuel_days` / `fuel_days_needed` (like `calibration`), or a reason code per cause.
+6. **CB6: the sleep window's time zone (question).** `recover.bedtime_from/to` and `wake` are local `HH:MM` with no
+   offset. The app formats them as given; confirm they are in the account's time zone and that the app needs no
+   conversion when the phone is in another zone (travel).
+7. **CB7: a grant ID on `GET /v1/me` → `consent` (P2).**
+   - **Motivation.** The brief on disk is bound to the consent grant it was read under, and is dropped when the account's
+     grant changes. A withdrawal and a new agreement to the same policy version can follow within a second. Without an
+     ID, the app tells grants apart by `granted_at` exactly as served (microseconds included, kept as text in the store:
+     `Consent.grant`, Codex r2 on #184). That holds only while the platform writes `granted_at` the same way in every
+     answer.
+   - **Desired shape.** `consent.grant_id` (opaque string, a new value per grant row), additive. The app would compare it
+     in place of `granted_at`.
+   - **Screens.** None directly: Today's brief card and Why sheet, after a withdrawal and a new agreement.
+8. **CB10: which privacy versions name the status (P2).** A non-normal `PUT /v1/me/status` answers `403
+   consent_required` until the account consents to a version that names the status (D332). The app sends the user to
+   the consent screen only when agreeing can help, so it needs the list (like `NamesProfileBody`), or a field in
+   `GET /v1/config` → the policy in force names the status. Until then the sheet shows one inline line and never the
+   consent screen (`ConsentState.statusVersions` is empty). Screens: the status sheet (`coach/status-sheet`).
+9. **CB11: `Trend` `avg`, `min`, `max` without status days (P3).** Plan 13.8 leaves status days out of averages. The
+   served `avg`/`min`/`max` include them, so the app recomputes from the points when a status day is in the window
+   (served values verbatim otherwise). Desired: additive `avg_excl_status`, `min_excl_status`, `max_excl_status` (or the
+   served values already excluding them), so the app and the web agree. Screens: Insights (`coach/trend-with-status`).
+10. **CB8 / G10: which stored field clears each `setup.missing` code (P2).** PR #196 confirmed that `birth_year` comes
+    from `PATCH /v1/me`. The `weight` requirement uses `body_mass_kg` on `PUT /v1/nutrition/n2r/profile`. Account `weight_kg`
+    is independent. The goal profile supplies goal and height. The goal-profile `PUT` requires account-calendar year −
+    birth year ≥ 19. The app checks this before saving the birth year (`AccountClock.establishesAdulthood`).
+    Desired: one line per code in API.md, and the age rule. Screens:
+    `coach/setup-2-body`, Recovery profile in coach setup, `coach/setup-3-done`.
+11. **CB9: a partial goal-profile write (P3).** The setup changes only goal and height, so it reads the profile and sends
+    it back whole (read-modify-write); a write in between from another device is lost. Desired: `PATCH` of named fields
+    (or an `If-Match`), and whether the route is open without `nutrition_access`. Screens: `coach/setup-1-goal`.
+12. **G11: `nutrition_access` is undefined (question).** API.md lists it in `setup.missing` but not what grants it. The app
+    offers no setup while it is missing (nothing in the app can fix it) and only names it in the Fuel line. Desired: its
+    meaning, and what the user can do.
+13. **CB12: a conditional goal-profile write (P2).** Another device can edit or remove a profile between the setup's
+    final GET and the replacing PUT. A version precondition would prevent a stale save from losing those edits or
+    reversing an opt-out. Desired: a `version` on the goal profile, `If-Match` on `PUT /v1/users/goal-profile` for
+    an update, and a create-if-absent condition such as `If-None-Match: *`. Return `412 Precondition Failed` when the
+    condition fails so the app can reload and ask for confirmation. Extends CB9 and supersedes its suggested
+    precondition. Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
+
+Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
+## RYFT Plus (open, 2026-12-04)
+
+From RFT-144 (B3, the app's StoreKit side). The app follows API.md as it is; two questions:
+
+- **P1. Which environment did a `409 plus_unlinked` come from?** The app marks a sandbox purchase "Test purchase" from
+  `plus.environment`, but a `409` carries no `plus`. Support's "not linked yet" copy then can't tell a TestFlight or
+  sandbox purchase (which never links) from a production one. An `environment` in that error's body, or a documented
+  rule, would let the app say which.
+- **P2. A subscription that outlives a deleted account.** After account deletion (B2's full-erasure rule) the App Store
+  subscription keeps renewing until the user cancels it. On a new RYFT account, the same Apple Account's transactions
+  get `409 plus_unlinked`, and the app can only point to support. Should the platform relink a renewal whose original
+  account was erased, or document that support does? The app warns before deletion either way (step 3).
+
 ## Muscle map (open, 2026-12-03)
 
 From the Figma hand-over (`docs/work/2026-12-03-figma-handover/muscle-map/ui.md`). The owner decided on the contract's

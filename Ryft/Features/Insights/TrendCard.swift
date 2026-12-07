@@ -46,7 +46,8 @@ struct TrendCard: View {
             TrendLine(values: content.values, band: content.band, color: content.style.line,
                       bandOpacity: content.style.bandOpacity, isPending: content.isPending,
                       accessibilityLabel: Text(content.chartLabel),
-                      spokenLatest: content.latest.map { Text(content.spec.text($0)) })
+                      spokenLatest: content.latest.map { Text(content.spec.text($0)) },
+                      statusMask: content.statusMask, statusSpans: content.statusMarks)
                 .padding(.top, InsightsLayout.valueToChart)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -109,6 +110,12 @@ struct TrendCard: View {
                         .font(.ryft(.caption))
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
+                } else if content.latestIsStatusDay {
+                    // The newest value is on a status day: not compared (generic words on purpose, D12).
+                    Text(TrendStatusDays.dayNote())
+                        .font(.ryft(.caption))
+                        .foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
                 Text(Fmt.placeholder)
@@ -135,7 +142,13 @@ struct TrendCard: View {
         VStack(alignment: .leading, spacing: InsightsLayout.chartToStats) {
             TrendChart(points: content.points, spec: content.spec, window: ChartWindow(days: content.days), end: content.end,
                        baseline: content.baseline, band: content.band, showsHeader: false,
-                       height: InsightsLayout.detailChartHeight, color: content.style.line)
+                       height: InsightsLayout.detailChartHeight, color: content.style.line,
+                       statusNames: content.statusNames, statusSpans: content.statusMarks,
+                       statusLegend: content.statusLegend,
+                       statusSpoken: content.statusSpoken,
+                       statusIdentifier: "insights.trend.\(content.metric.rawValue).status")
+                // A container of its own, so the identifier names it and doesn't replace the status legend's.
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("insights.trend.\(content.metric.rawValue).chart")
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -192,6 +205,45 @@ private struct TrendCardPreviews: View {
             TrendCard(content: card(.hrv), isExpanded: true)
         }
     }
+}
+
+/// Status days (design-spec §4.5): a span in the window, the newest day marked ("Status day"), every day marked, and open.
+private struct TrendCardStatusPreviews: View {
+    private let today = Date.now
+
+    private func period(_ status: AthleteStatus, _ from: Int, _ until: Int?) -> StatusPeriod {
+        let day = { (shift: Int) in DayFormat.string(from: DayFormat.shift(.now, days: shift)) }
+        return StatusPeriod(status: status, from: day(from), until: until.map(day), updatedAt: .now)
+    }
+
+    private func card(_ metric: TrendMetric, range: TrendRange = .month, _ periods: [StatusPeriod]) -> TrendCardContent {
+        .make(metric, range: range, series: MockData.trend(metric, range: range), monthly: MockData.trend(metric, range: .month),
+              isLoading: false, today: today, statusPeriods: periods, monthlyStatusPeriods: periods)
+    }
+
+    var body: some View {
+        VStack(spacing: InsightsLayout.trendCardGap) {
+            TrendCard(content: card(.hrv, [period(.travelling, -14, -10)]))
+            TrendCard(content: card(.readiness, [period(.sick, -1, nil)]))
+            TrendCard(content: card(.sleepMin, range: .week, [period(.onBreak, -30, nil)]))
+            TrendCard(content: card(.hrv, [period(.travelling, -14, -10), period(.sick, -2, nil)]), isExpanded: true)
+        }
+    }
+}
+
+#Preview("TrendCard · status days") {
+    ScrollView {
+        DarkPreview { TrendCardStatusPreviews() }
+    }
+    .background(Theme.background)
+}
+
+#Preview("TrendCard · status days · AX3") {
+    ScrollView {
+        DarkPreview { TrendCardStatusPreviews() }
+    }
+    .background(Theme.background)
+    .environment(\.dynamicTypeSize, .accessibility3)
 }
 
 #Preview("TrendCard · states") {
