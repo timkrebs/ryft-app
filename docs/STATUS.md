@@ -20,6 +20,33 @@ three PRs, one per tab.
 - Checked on the iOS 27.2 simulator (1 worker): targeted unit suites for each PR and `NutritionUITests`, plus
   `make lint` on this PR.
 - Simulator only: no preview captures, and no device run for any of the three.
+- #203's CI failure in `aFailedLoadUsesTheStatusLineAndKeepsCachedReadiness`: the test cached the day after its
+  failure (fetchedAt = now), so the policy rightly showed no card. The test now caches it first, moves past 2 h and
+  fails three loads in a row. Product code unchanged.
+
+## 2026-12-07 · Conditional goal-profile writes (CB12)
+
+- Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.
+  Both handle conflicts before another write. Training goal removal also uses the last visible version.
+- Coach setup and Training goal settings compare a fresh GET with the expected profile whenever they have no
+  `version`, including after a `null` read. Creates send `If-None-Match: *`.
+- Training goal removal stays available from Nutrition privacy when the pilot is off. That row now shows for every
+  signed-in account, not only while Nutrition is available. If the profile cannot be read after a DELETE conflict,
+  the removal intent is kept and "Delete your training goal and coaching history anyway?" asks for fresh confirmation
+  under the bound account. An unconditional DELETE surfaces `429` and `503` failures without retrying. A profile read
+  as `null` offers no removal.
+- Before the review fixes, simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition, decoding, APIClient and analytics suites, 187 tests passed. Lint passed and the D381 contract examples
+  decoded with the app's models. Device and live-server checks are pending.
+- Review fixes (round 1), simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition diary and editor safety, decoding, APIClient, consent and profile-data suites, 251 tests passed.
+  `make lint` passed. Each new regression test failed with its fix reverted.
+- Review fixes (round 2, last), simulator only (iOS 27.2, 1 worker): a goal-profile DELETE without `If-Match` makes
+  one attempt (no resend on `429`/`503`) and the next try needs a new confirmation; with `If-Match` it keeps the normal
+  retry. Training goal settings compare a fresh GET before a versionless or create PUT. Coach setup, Training goal
+  editor, editor safety, goal-profile seam and decoding, and APIClient suites: 133 tests passed; each new test failed
+  with its fix reverted. `make lint` passed. Known residual: against a server that ignores D381 preconditions, a change
+  landing between that GET and the PUT can still be overwritten; only server-enforced preconditions close it.
 
 ## 2026-12-07 · Coach Why score guide
 
@@ -161,8 +188,7 @@ satisfied goal and height steps, and intentional goal changes clear disallowed f
 Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
 Regression coverage is in `CoachSetupModelTests`.
 
-**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule), CB9 (partial goal-profile
-writes) and CB12 (conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule) in `docs/API_REQUESTS.md`.
 
 ## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
 

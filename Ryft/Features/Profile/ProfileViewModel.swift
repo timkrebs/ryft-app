@@ -513,8 +513,6 @@ final class ProfileViewModel {
     var showsImport: Bool { env.flags.isOn(.trainImport) }
     /// Profile → Training → Session layout. With the flag off a session is always List, so there is nothing to choose (L5).
     var showsSessionLayout: Bool { env.flags.isOn(.focusedSession) }
-    /// Profile → Privacy → Nutrition privacy, only while Nutrition (diary or full) is available for the account.
-    var nutritionAvailable: Bool { env.flags.nutritionAccess != .unavailable }
 
     // MARK: demo data
 
@@ -1534,6 +1532,8 @@ final class BodySettingsEditor {
             bodyDetailsFailure = BodyWeight.rangeMessage
             return false
         }
+        // A clear cancels a held value even if the request to clear the account fails.
+        if !patch.setsBodyDetails { forgetBodyDetails(in: patch) }
         // A value (never a clear, D316) leaves only under a consent this phone knows covers it (#170): fresh policy, a
         // confirmed grant from the list that names them, no withdrawal open. Any doubt holds it; `AppState.patchUser`
         // enforces the same rule, and the 403 stays the backstop for what the phone can't know.
@@ -3270,9 +3270,15 @@ final class TrackerSelectionStore {
     }
 
     /// Saves what was picked: known ids only, de-duplicated, in picker order; "Just my iPhone" alone. Guides of
-    /// trackers no longer worn are forgotten.
-    func set(_ ids: [String]) {
-        let picked = Self.normalized(ids, catalog: env.trackerCatalog)
+    /// trackers no longer worn are forgotten. Wear can keep hidden saved choices and skip writing an unchanged selection.
+    func set(_ ids: [String], preservingHiddenTrackers: Bool = false) {
+        let catalog = env.trackerCatalog
+        var picked = Self.normalized(ids, catalog: catalog)
+        if preservingHiddenTrackers {
+            guard picked != trackers else { return }
+            // "Just my iPhone" stays alone, hidden choices included.
+            if picked != [Self.iPhone] { picked += stored?.trackers.filter { catalog.tracker($0) == nil } ?? [] }
+        }
         staged = nil // a real choice replaces a staged one
         mutate { s in
             s.trackers = picked

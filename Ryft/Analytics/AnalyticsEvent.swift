@@ -190,6 +190,18 @@ enum OnboardingStepName: String, AnalyticsToken {
         case .wear: self = .wear
         }
     }
+
+    init?(firstRunStep step: FirstRunStep) {
+        switch step {
+        case .analytics: return nil
+        case .health: self = .health
+        case .notifications: self = .notifications
+        case .trackerSetup: self = .trackerSetup
+        case .invite, .consent, .aboutYou, .wear:
+            guard let flow = step.flowStep else { return nil }
+            self.init(flow)
+        }
+    }
 }
 
 /// `onboarding_step_result` → `result`. Only notifications report iOS permission.
@@ -311,6 +323,7 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
     case consentRequired = "consent_required"
     case importInProgress = "import_in_progress"
     case importNotEnabled = "import_not_enabled"
+    case preconditionFailed = "precondition_failed"
     case appAttestRequired = "app_attest_required"
     case appAttestChallengeInvalid = "app_attest_challenge_invalid"
     case appAttestInvalid = "app_attest_invalid"
@@ -335,6 +348,7 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
         case .consentRequired: self = .consentRequired
         case .importInProgress: self = .importInProgress
         case .importNotEnabled: self = .importNotEnabled
+        case .preconditionFailed: self = .preconditionFailed
         case .appAttestRequired: self = .appAttestRequired
         case .appAttestChallengeInvalid: self = .appAttestChallengeInvalid
         case .appAttestInvalid: self = .appAttestInvalid

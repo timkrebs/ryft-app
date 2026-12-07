@@ -105,16 +105,28 @@ extension APIClient {
         try await send("GET", path: "/v1/coaching/daily-briefing", body: Optional<Int>.none)
     }
 
+    static let goalProfilePath = "/v1/users/goal-profile"
+
     func nutritionGoalProfile() async throws -> NutritionGoalProfile? {
-        try await send("GET", path: "/v1/users/goal-profile", body: Optional<Int>.none)
+        try await send("GET", path: Self.goalProfilePath, body: Optional<Int>.none)
     }
 
-    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile {
-        try await send("PUT", path: "/v1/users/goal-profile", body: profile)
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile,
+                                  precondition: GoalProfilePrecondition) async throws -> NutritionGoalProfile {
+        let answer = try await exchange("PUT", path: Self.goalProfilePath, body: profile, headers: precondition.headers)
+        return try Self.decode(NutritionGoalProfile.self, from: answer)
     }
 
-    func deleteNutritionGoalProfile() async throws {
-        _ = try await data("DELETE", path: "/v1/users/goal-profile", body: Optional<Int>.none)
+    func deleteNutritionGoalProfile(ifMatch version: String?) async throws {
+        if let version {
+            let precondition = GoalProfilePrecondition.ifMatch(version)
+            _ = try await exchange("DELETE", path: Self.goalProfilePath, body: Optional<Int>.none, headers: precondition.headers)
+        } else {
+            // A retry could erase a profile created after the user confirmed removal.
+            _ = try await Self.$singleAttempt.withValue(true) {
+                try await exchange("DELETE", path: Self.goalProfilePath, body: Optional<Int>.none)
+            }
+        }
     }
 
     func saveNutritionFeedback(_ feedback: NutritionCoachingFeedback, day: String) async throws {
@@ -127,5 +139,15 @@ extension APIClient {
 
     func deleteNutritionGlucose() async throws {
         _ = try await data("DELETE", path: "/v1/nutrition/glucose", body: Optional<Int>.none)
+    }
+}
+
+private extension GoalProfilePrecondition {
+    var headers: [String: String] {
+        switch self {
+        case .unconditional: [:]
+        case .ifMatch(let version): ["If-Match": "\"\(version)\""]
+        case .ifAbsent: ["If-None-Match": "*"]
+        }
     }
 }

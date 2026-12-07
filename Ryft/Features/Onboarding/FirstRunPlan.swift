@@ -40,6 +40,15 @@ struct FirstRunProgress: Equatable, Sendable {
 struct FirstRunPlan: Equatable, Sendable {
     let steps: [FirstRunStep]
 
+    nonisolated static func backTarget(shown: [FirstRunStep], from current: FirstRunStep) -> FirstRunStep? {
+        guard let index = shown.firstIndex(of: current), index > shown.startIndex else { return nil }
+        switch (current, shown[index - 1]) {
+        case (.wear, .aboutYou): return .aboutYou
+        case (.analytics, .wear), (.health, .wear), (.notifications, .wear), (.trackerSetup, .wear): return .wear
+        default: return nil
+        }
+    }
+
     /// `shown`: in the order the screens were shown or answered. `due`: the routing's own predicate per step.
     static func make(shown: [FirstRunStep], due: (FirstRunStep) -> Bool) -> FirstRunPlan {
         var seen = Set<FirstRunStep>()

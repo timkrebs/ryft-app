@@ -47,6 +47,8 @@ let types: [String: (Data) throws -> Void] = [
     "[Behavior]": { _ = try decoder.decode([Behavior].self, from: $0) },
     "JournalDay": { _ = try decoder.decode(JournalDay.self, from: $0) },
     "BehaviorImpacts": { _ = try decoder.decode(BehaviorImpacts.self, from: $0) },
+    "GoalProfile": { _ = try decoder.decode(NutritionGoalProfile.self, from: $0) },
+    "GoalProfilePreconditionFailed": { _ = try decoder.decode(GoalProfilePreconditionFailed.self, from: $0) },
 ]
 
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])

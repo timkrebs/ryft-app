@@ -57,18 +57,16 @@ two levers; those are not gaps. Strain so far is not a gap either (it comes from
     birth year ≥ 19. The app checks this before saving the birth year (`AccountClock.establishesAdulthood`).
     Desired: one line per code in API.md, and the age rule. Screens:
     `coach/setup-2-body`, Recovery profile in coach setup, `coach/setup-3-done`.
-11. **CB9: a partial goal-profile write (P3).** The setup changes only goal and height, so it reads the profile and sends
-    it back whole (read-modify-write); a write in between from another device is lost. Desired: `PATCH` of named fields
-    (or an `If-Match`), and whether the route is open without `nutrition_access`. Screens: `coach/setup-1-goal`.
+11. **CB9: a partial goal-profile write (P3).** Answered by D381 (platform PR #333, 2026-12-07). CB12 supersedes
+    the proposed `PATCH`. The supported read-modify-write flow uses full replacement with conditional `PUT`.
+    Screen: `coach/setup-1-goal`.
 12. **G11: `nutrition_access` is undefined (question).** API.md lists it in `setup.missing` but not what grants it. The app
     offers no setup while it is missing (nothing in the app can fix it) and only names it in the Fuel line. Desired: its
     meaning, and what the user can do.
-13. **CB12: a conditional goal-profile write (P2).** Another device can edit or remove a profile between the setup's
-    final GET and the replacing PUT. A version precondition would prevent a stale save from losing those edits or
-    reversing an opt-out. Desired: a `version` on the goal profile, `If-Match` on `PUT /v1/users/goal-profile` for
-    an update, and a create-if-absent condition such as `If-None-Match: *`. Return `412 Precondition Failed` when the
-    condition fails so the app can reload and ask for confirmation. Extends CB9 and supersedes its suggested
-    precondition. Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
+13. **CB12: a conditional goal-profile write (P2).** Answered by D381 (platform PR #333, 2026-12-07). Use the
+    profile's `version` in `If-Match` for replacement `PUT` or `DELETE`, and `If-None-Match: *` to create with
+    `PUT`. A failed condition returns `412 precondition_failed` and includes `current` when read access allows.
+    Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
 
 Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
 
