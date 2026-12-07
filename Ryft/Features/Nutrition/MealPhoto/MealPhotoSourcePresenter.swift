@@ -49,6 +49,7 @@ struct MealPhotoSourcePresenter: ViewModifier {
                         self.capture = capture
                         showsCamera = false
                     })
+                    .presentedRoot()
                 }
             }
     }

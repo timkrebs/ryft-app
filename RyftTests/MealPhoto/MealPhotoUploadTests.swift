@@ -300,7 +300,7 @@ struct MealPhotoUploadTests {
         let host = "offline-photo.test"
         MealPhotoReplyProtocol.reset(host)
         OfflineMealPhotoProtocol.reset()
-        let foreground = APIClient.defaultConfiguration.copy() as! URLSessionConfiguration
+        let foreground = try #require(APIClient.defaultConfiguration.copy() as? URLSessionConfiguration)
         foreground.protocolClasses = [MealPhotoReplyProtocol.self]
         let foregroundSession = URLSession(configuration: foreground)
         let image = APIClient.mealRecognitionImageConfiguration
