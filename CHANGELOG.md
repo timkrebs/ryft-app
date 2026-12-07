@@ -26,6 +26,7 @@ Store "What's New".
 - If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out and carries over when the update restores the same account.
 - Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
 - First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- During setup, Back lets you revisit About you or What do you wear when it was the previous step.
 - When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
 - Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
 - Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
