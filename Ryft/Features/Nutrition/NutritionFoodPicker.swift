@@ -518,8 +518,7 @@ struct NutritionFoodDetailView: View {
     @State private var detail: NutritionFoodDetail?
     @State private var loading = false
     @State private var failure: String?
-    @State private var quantity = "100"
-    @State private var measure = "g"
+    @State private var servingAmount = NutritionServingPreview.Amount()
     @State private var confirmsReport = false
     @State private var reporting = false
     @State private var reported = false
@@ -657,7 +656,7 @@ struct NutritionFoodDetailView: View {
             ValueChipGroup {
                 amountChip(Text("Grams"), value: "g", detail: detail)
                     .accessibilityIdentifier("nutrition.measure.grams")
-                if supportsVolume(detail) {
+                if detail.supportsVolume {
                     amountChip(Text("Milliliters"), value: "ml", detail: detail)
                         .accessibilityIdentifier("nutrition.measure.milliliters")
                 }
@@ -671,7 +670,7 @@ struct NutritionFoodDetailView: View {
     }
 
     private func amountChip(_ title: Text, value: String, detail: NutritionFoodDetail, amount: Text? = nil) -> some View {
-        selectionChip(title, isSelected: measure == value, amount: amount) { choose(value, from: detail) }
+        selectionChip(title, isSelected: servingAmount.measure == value, amount: amount) { choose(value, from: detail) }
     }
 
     private func multiplierChips(for portion: NutritionFoodPortion) -> some View {
@@ -681,7 +680,7 @@ struct NutritionFoodDetailView: View {
                 let count = portion.quantity * multiplier
                 let label = NutritionDisplay.number(multiplier, locale: locale)
                 selectionChip(Text(verbatim: "\(label)×"), isSelected: parsedQuantity == count) {
-                    quantity = NutritionDisplay.editableQuantity(count, locale: locale)
+                    servingAmount.quantity = NutritionDisplay.editableQuantity(count, locale: locale)
                     failure = nil
                 }
                 .disabled(!NutritionServingPreview.isValidQuantity(count))
@@ -723,7 +722,7 @@ struct NutritionFoodDetailView: View {
                 .accessibilityIdentifier("nutrition.quantity.decrease")
             VStack(alignment: .leading, spacing: 2) {
                 Text("Quantity").font(.ryft(.caption)).foregroundStyle(Theme.textSecondary)
-                TextField("", text: $quantity)
+                TextField("", text: $servingAmount.quantity)
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textPrimary)
                     .keyboardType(.decimalPad)
@@ -738,12 +737,12 @@ struct NutritionFoodDetailView: View {
     }
 
     private var parsedQuantity: Double? {
-        try? NutritionServingPreview.parseQuantity(quantity, locale: locale)
+        try? NutritionServingPreview.parseQuantity(servingAmount.quantity, locale: locale)
     }
 
     private func adjustQuantity(_ step: Double) {
         guard let current = parsedQuantity, NutritionServingPreview.isValidQuantity(current + step) else { return }
-        quantity = NutritionDisplay.editableQuantity(current + step, locale: locale)
+        servingAmount.quantity = NutritionDisplay.editableQuantity(current + step, locale: locale)
     }
 
     private func changeFavorite(_ enabled: Bool) async {
@@ -759,34 +758,31 @@ struct NutritionFoodDetailView: View {
         }
     }
 
-    private func supportsVolume(_ food: NutritionFoodDetail) -> Bool {
-        food.densityGMl != nil || food.nutrients.contains { $0.referenceUnit == "ml" }
-    }
-
     private func chosenPortion(_ food: NutritionFoodDetail) -> NutritionFoodPortion? {
-        food.sortedPortions.first { $0.id.uuidString == measure }
+        food.sortedPortions.first { $0.id.uuidString == servingAmount.measure }
     }
 
     private func choose(_ choice: String, from food: NutritionFoodDetail) {
-        guard choice != measure else { return }
-        measure = choice
-        quantity = chosenPortion(food).map { NutritionDisplay.editableQuantity($0.quantity, locale: locale) } ?? "100"
+        guard choice != servingAmount.measure else { return }
+        servingAmount.measure = choice
+        servingAmount.quantity = chosenPortion(food).map { NutritionDisplay.editableQuantity($0.quantity, locale: locale) } ?? "100"
         failure = nil
     }
 
     private func servingPreview(_ food: NutritionFoodDetail, portion: NutritionFoodPortion?) -> NutritionServingPreview? {
         guard let count = parsedQuantity else { return nil }
-        return NutritionServingPreview(food: food, quantity: count, unit: portion?.unit ?? measure, portion: portion)
+        return NutritionServingPreview(food: food, quantity: count, unit: portion?.unit ?? servingAmount.measure, portion: portion)
     }
 
     private func add(_ food: NutritionFoodDetail, portion: NutritionFoodPortion?, preview: NutritionServingPreview?) {
         do {
-            guard let count = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
+            guard let count = try NutritionServingPreview.parseQuantity(servingAmount.quantity, locale: locale) else {
                 throw NutritionInputError.invalidNumber
             }
             var item = NutritionDraftItem(name: displayName, inputMethod: inputMethod,
                                           selection: NutritionMealSelection(foodId: food.id, quantity: count,
-                                                                            unit: portion?.unit ?? measure, portionId: portion?.id,
+                                                                            unit: portion?.unit ?? servingAmount.measure,
+                                                                            portionId: portion?.id,
                                                                             language: food.mealInputLanguage(language)),
                                           portionLabel: portion?.displayLabel(language: language), weightG: preview?.weightG,
                                           volumeMl: portion?.volumeMl == nil ? nil : preview?.volumeMl)
@@ -808,11 +804,9 @@ struct NutritionFoodDetailView: View {
             try model.needsCurrentAccount()
             let result = try await model.foodDetail(food.id, language: language)
             try model.needsCurrentAccount()
+            servingAmount.load(result, editing: startingSelection, locale: locale)
             detail = result
             favorite = result.favorited ?? food.favorited
-            let selection = result.preferredSelection(editing: startingSelection)
-            measure = selection.portionId?.uuidString ?? selection.unit
-            quantity = NutritionDisplay.editableQuantity(selection.quantity, locale: locale)
         } catch {
             if !error.isCancellation { failure = error.localizedDescription }
         }

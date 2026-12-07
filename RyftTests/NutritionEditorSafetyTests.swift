@@ -97,6 +97,31 @@ struct NutritionEditorSafetyTests {
         #expect(draftType == .dinner)
     }
 
+    @Test func successfulServingReloadKeepsEditedAmountWhileMeasureIsAvailable() throws {
+        let locale = Locale(identifier: "en_US")
+        let fixture = NutritionCatalogFixtures.detail
+        var food = try decoder.decode(NutritionFoodDetail.self, from: Data(fixture.utf8))
+        let portion = try #require(food.portions.first)
+        food.lastUsedSelection = NutritionCatalogSelection(quantity: 125, unit: "g")
+
+        var amount = NutritionServingPreview.Amount()
+        amount.load(food, locale: locale)
+        #expect(amount.measure == "g")
+        #expect(amount.quantity == "125")
+
+        amount.measure = portion.id.uuidString
+        amount.quantity = "0.5"
+        amount.load(food, locale: locale)
+        #expect(amount.measure == portion.id.uuidString)
+        #expect(amount.quantity == "0.5")
+
+        let updatedFixture = fixture.replacingOccurrences(of: "[\(NutritionCatalogFixtures.portion)]", with: "[]")
+        let updatedFood = try decoder.decode(NutritionFoodDetail.self, from: Data(updatedFixture.utf8))
+        amount.load(updatedFood, locale: locale)
+        #expect(amount.measure == "g")
+        #expect(amount.quantity == "100")
+    }
+
     // MARK: Retry save after a definitive refusal
 
     private func draft() throws -> NutritionMealWrite {
