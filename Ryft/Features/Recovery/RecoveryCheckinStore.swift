@@ -487,8 +487,14 @@ final class RecoveryCheckinStore {
         return Self.erasuresKey(account)
     }
 
+    func restoreCachedStatus() {
+        guard !restored, status == nil else { return }
+        status = env.accountDocuments?.document(RecoveryStatus.self, key: Self.statusKey)
+    }
+
     private func restore() {
         guard !restored else { return }
+        restoreCachedStatus()
         restored = true
         deletes = deletesStorageKey.flatMap { env.defaults.stringArray(forKey: $0) } ?? []
         erasures = erasuresStorageKey.flatMap { env.defaults.dictionary(forKey: $0) as? [String: String] } ?? [:]
@@ -500,7 +506,6 @@ final class RecoveryCheckinStore {
             persistDeletes()
         }
         guard let disk = env.accountDocuments else { return }
-        status = disk.document(RecoveryStatus.self, key: Self.statusKey)
         pending = disk.document([Pending].self, key: Self.pendingKey) ?? []
         skippedDate = disk.document(String.self, key: Self.skippedKey)
         // A draft for a day being erased stays only when it was staged after that very erasure. Any other is one the

@@ -42,13 +42,15 @@ struct NotificationPrimer: View {
 
     let style: Style
     var progress: FirstRunProgress?
+    var back: (() -> Void)?
     var showsBusy = false
     @State private var model: NotificationPrimerModel
     @Environment(\.appEnvironment) private var env
 
-    init(style: Style, push: PushRegistrar, progress: FirstRunProgress? = nil, showsBusy: Bool = false) {
+    init(style: Style, push: PushRegistrar, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil, showsBusy: Bool = false) {
         self.style = style
         self.progress = progress
+        self.back = back
         self.showsBusy = showsBusy
         _model = State(initialValue: NotificationPrimerModel(push: push))
     }
@@ -61,7 +63,7 @@ struct NotificationPrimer: View {
         if isScreen {
             OnboardingScreen(title: title,
                              lead: Text("RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile."),
-                             showsLockup: true, dismissible: false, progress: progress) {
+                             showsLockup: true, dismissible: false, progress: progress, back: back, backDisabled: isBusy) {
                 example
             }
             .pinnedBar { actions }
@@ -105,8 +107,9 @@ struct NotificationPrimer: View {
 private func primerPreview(style: NotificationPrimer.Style = .screen, busy: Bool = false,
                            size: DynamicTypeSize = .large) -> some View {
     let env = AppEnvironment.test(flags: [.pushEnabled: true])
+    let back: (() -> Void)? = style == .screen ? {} : nil
     return NotificationPrimer(style: style, push: PushRegistrar(env: env),
-                              progress: style == .screen ? FirstRunProgress(step: 6, count: 8) : nil, showsBusy: busy)
+                              progress: style == .screen ? FirstRunProgress(step: 6, count: 8) : nil, back: back, showsBusy: busy)
         .environment(\.appEnvironment, env)
         .background(Theme.background)
         .preferredColorScheme(.dark)

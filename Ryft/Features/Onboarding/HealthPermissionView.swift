@@ -12,13 +12,14 @@ struct HealthPermissionView: View {
     /// Previews and tests: the busy state, which the model only enters while the system sheet is up.
     var showsBusy = false
     var progress: FirstRunProgress?
+    var back: (() -> Void)?
     /// Continue or Not now, for the coordinator (`OnboardingCoordinator.healthIntroAnswered`: the first run's result and
     /// slot). RootView passes it; previews and screenshots answer nobody.
     var answered: @MainActor (OnboardingStepResult) -> Void = { _ in }
 
     var body: some View {
         HealthPermissionScreen(model: HealthOnboardingViewModel(env: env, answered: answered), showsBusy: showsBusy,
-                               progress: progress)
+                               progress: progress, back: back)
     }
 }
 
@@ -75,6 +76,7 @@ private struct HealthPermissionScreen: View {
     @State var model: HealthOnboardingViewModel
     let showsBusy: Bool
     let progress: FirstRunProgress?
+    let back: (() -> Void)?
     @State private var legal: LegalPage?
 
     private var isBusy: Bool { model.isRequesting || showsBusy }
@@ -83,14 +85,21 @@ private struct HealthPermissionScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    FirstRunHeader(progress: progress)
-                    HealthIllustration()
-                        .accessibilityHidden(true)
+                    FirstRunHeader(progress: progress, back: back, backDisabled: isBusy)
+                    if back == nil {
+                        HealthIllustration()
+                            .accessibilityHidden(true)
+                    }
                     ScreenHeaderTitle(text: Text("Connect Apple Health"))
-                        .padding(.top, HealthPermissionSpec.titleGap)
+                        .padding(.top, back == nil ? HealthPermissionSpec.titleGap : 0)
                         .accessibilitySortPriority(2)
                 }
                 .accessibilityElement(children: .contain)
+                if back != nil {
+                    HealthIllustration()
+                        .accessibilityHidden(true)
+                        .padding(.top, HealthPermissionSpec.titleGap)
+                }
                 Text("RYFT turns what your watch writes to Apple Health into recovery, strain and sleep scores.")
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
@@ -154,7 +163,7 @@ enum HealthLinks {
 
 // Dark only (NOCTURNE_STYLE §1).
 #Preview("Connect Apple Health") {
-    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7))
+    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7), back: {})
         .environment(\.appEnvironment, .test())
         .preferredColorScheme(.dark)
 }
@@ -166,7 +175,7 @@ enum HealthLinks {
 }
 
 #Preview("Connect Apple Health · AX3") {
-    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7))
+    HealthPermissionView(progress: FirstRunProgress(step: 5, count: 7), back: {})
         .environment(\.appEnvironment, .test())
         .preferredColorScheme(.dark)
         .dynamicTypeSize(.accessibility3)

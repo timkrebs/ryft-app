@@ -53,6 +53,8 @@ struct NutritionFoodPicker: View {
     let api: APIClient
     @Binding var initialFood: NutritionFoodMatch?
     @Binding var items: [NutritionDraftItem]
+    private let mealType: Binding<NutritionMealType>?
+    private let mealTypeDisabled: Bool
     let onBack: () -> Void
     let review: () -> Void
 
@@ -81,12 +83,15 @@ struct NutritionFoodPicker: View {
     @Environment(\.appEnvironment) private var env
 
     init(model: NutritionDiaryModel, api: APIClient, initialFood: Binding<NutritionFoodMatch?>,
-         items: Binding<[NutritionDraftItem]>, startsWithBarcode: Bool = false,
+         items: Binding<[NutritionDraftItem]>, mealType: Binding<NutritionMealType>? = nil, mealTypeDisabled: Bool = false,
+         startsWithBarcode: Bool = false,
          onBack: @escaping () -> Void, review: @escaping () -> Void) {
         self.model = model
         self.api = api
         _initialFood = initialFood
         _items = items
+        self.mealType = mealType
+        self.mealTypeDisabled = mealTypeDisabled
         _searchesBarcode = State(initialValue: startsWithBarcode)
         self.onBack = onBack
         self.review = review
@@ -110,10 +115,8 @@ struct NutritionFoodPicker: View {
     var body: some View {
         if let food = initialFood {
             NutritionFoodDetailView(model: model, food: food, inputMethod: "manual_search", entryPoint: .suggestion,
-                                    onBack: onBack) { item in
-                append(item)
-                initialFood = nil
-            }
+                                    mealType: mealType, mealTypeDisabled: mealTypeDisabled,
+                                    onBack: onBack, onAdded: { initialFood = nil }, selected: append)
         } else {
             searchPage
         }
@@ -168,18 +171,17 @@ struct NutritionFoodPicker: View {
         .sensoryFeedback(.selection, trigger: quickAddFeedback)
         .navigationDestination(item: $detail) { entry in
             let starting = items.first { $0.id == entry.editingID }?.selection
+            let close = { detail = nil }
             NutritionFoodDetailView(model: model, food: entry.food, inputMethod: entry.inputMethod,
                                     entryPoint: entry.entryPoint, startingSelection: starting,
-                                    onBack: { detail = nil }) { item in
-                if let id = entry.editingID {
-                    guard model.hasCurrentAccount, let index = items.firstIndex(where: { $0.id == id }) else { return }
-                    var replacement = item
-                    replacement.id = id
-                    items[index] = replacement
-                } else {
-                    append(item)
-                }
-                detail = nil
+                                    mealType: mealType, mealTypeDisabled: mealTypeDisabled,
+                                    onBack: close, onAdded: close) { item in
+                guard let id = entry.editingID else { return append(item) }
+                guard model.hasCurrentAccount, let index = items.firstIndex(where: { $0.id == id }) else { return false }
+                var replacement = item
+                replacement.id = id
+                items[index] = replacement
+                return true
             }
         }
         .navigationDestination(isPresented: $createsFood) {
@@ -336,9 +338,11 @@ struct NutritionFoodPicker: View {
         detail = FoodRoute(food: food, inputMethod: lookup.inputMethod, entryPoint: lookup.entryPoint(quickAdd: false))
     }
 
-    private func append(_ item: NutritionDraftItem) {
-        guard canAdd, model.hasCurrentAccount else { return }
+    @discardableResult
+    private func append(_ item: NutritionDraftItem) -> Bool {
+        guard canAdd, model.hasCurrentAccount else { return false }
         items.append(item)
+        return true
     }
 
     private var barcodeFooter: Text? {
@@ -503,14 +507,18 @@ struct NutritionFoodDetailView: View {
     /// Where Add to meal counts as added, for `nutrition_food_logged` (the item's local `logContext`).
     var entryPoint: AnalyticsNutritionEntryPoint?
     var startingSelection: NutritionMealSelection?
+    var mealType: Binding<NutritionMealType>?
+    var mealTypeDisabled = false
     let onBack: () -> Void
-    let selected: (NutritionDraftItem) -> Void
+    let onAdded: () -> Void
+    let selected: (NutritionDraftItem) -> Bool
 
+    @State private var chosenMealType: NutritionMealType?
+    @State private var addFailure: String?
     @State private var detail: NutritionFoodDetail?
     @State private var loading = false
     @State private var failure: String?
-    @State private var quantity = "100"
-    @State private var measure = "g"
+    @State private var servingAmount = NutritionServingPreview.Amount()
     @State private var confirmsReport = false
     @State private var reporting = false
     @State private var reported = false
@@ -521,6 +529,13 @@ struct NutritionFoodDetailView: View {
 
     private var language: String { NutritionCatalogLocale(locale: locale).language }
     private var displayName: String { detail?.displayName(language: language, fallback: food.name) ?? food.name }
+
+    nonisolated static func mealChoice(_ mealType: Binding<NutritionMealType>?,
+                                       startingSelection: NutritionMealSelection?) -> Binding<NutritionMealType>? {
+        startingSelection == nil ? mealType : nil
+    }
+
+    private var mealChoice: Binding<NutritionMealType>? { Self.mealChoice(mealType, startingSelection: startingSelection) }
 
     var body: some View {
         SubpageScaffold(Text(verbatim: displayName), navigation: .back(.perform(onBack))) {
@@ -554,6 +569,13 @@ struct NutritionFoodDetailView: View {
                     } else {
                         GroupFooter(Text("Enter a quantity with an available measure."))
                     }
+                    if let choice = Binding($chosenMealType) {
+                        NutritionServingMealRow(mealType: choice)
+                            .disabled(mealTypeDisabled)
+                    }
+                    if let addFailure {
+                        InlineMessage(message: addFailure, systemImage: "exclamationmark.circle")
+                    }
                     PillButton(startingSelection == nil ? Text("Add to meal") : Text("Apply amount")) {
                         add(detail, portion: portion, preview: preview)
                     }
@@ -583,6 +605,9 @@ struct NutritionFoodDetailView: View {
                     }
                 }
             }
+        }
+        .onAppear {
+            if chosenMealType == nil { chosenMealType = mealChoice?.wrappedValue }
         }
         .task { await load() }
         .confirmationDialog("Report a catalog issue?", isPresented: $confirmsReport, titleVisibility: .visible) {
@@ -631,7 +656,7 @@ struct NutritionFoodDetailView: View {
             ValueChipGroup {
                 amountChip(Text("Grams"), value: "g", detail: detail)
                     .accessibilityIdentifier("nutrition.measure.grams")
-                if supportsVolume(detail) {
+                if detail.supportsVolume {
                     amountChip(Text("Milliliters"), value: "ml", detail: detail)
                         .accessibilityIdentifier("nutrition.measure.milliliters")
                 }
@@ -645,7 +670,7 @@ struct NutritionFoodDetailView: View {
     }
 
     private func amountChip(_ title: Text, value: String, detail: NutritionFoodDetail, amount: Text? = nil) -> some View {
-        selectionChip(title, isSelected: measure == value, amount: amount) { choose(value, from: detail) }
+        selectionChip(title, isSelected: servingAmount.measure == value, amount: amount) { choose(value, from: detail) }
     }
 
     private func multiplierChips(for portion: NutritionFoodPortion) -> some View {
@@ -655,7 +680,7 @@ struct NutritionFoodDetailView: View {
                 let count = portion.quantity * multiplier
                 let label = NutritionDisplay.number(multiplier, locale: locale)
                 selectionChip(Text(verbatim: "\(label)×"), isSelected: parsedQuantity == count) {
-                    quantity = NutritionDisplay.editableQuantity(count, locale: locale)
+                    servingAmount.quantity = NutritionDisplay.editableQuantity(count, locale: locale)
                     failure = nil
                 }
                 .disabled(!NutritionServingPreview.isValidQuantity(count))
@@ -697,7 +722,7 @@ struct NutritionFoodDetailView: View {
                 .accessibilityIdentifier("nutrition.quantity.decrease")
             VStack(alignment: .leading, spacing: 2) {
                 Text("Quantity").font(.ryft(.caption)).foregroundStyle(Theme.textSecondary)
-                TextField("", text: $quantity)
+                TextField("", text: $servingAmount.quantity)
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textPrimary)
                     .keyboardType(.decimalPad)
@@ -712,12 +737,12 @@ struct NutritionFoodDetailView: View {
     }
 
     private var parsedQuantity: Double? {
-        try? NutritionServingPreview.parseQuantity(quantity, locale: locale)
+        try? NutritionServingPreview.parseQuantity(servingAmount.quantity, locale: locale)
     }
 
     private func adjustQuantity(_ step: Double) {
         guard let current = parsedQuantity, NutritionServingPreview.isValidQuantity(current + step) else { return }
-        quantity = NutritionDisplay.editableQuantity(current + step, locale: locale)
+        servingAmount.quantity = NutritionDisplay.editableQuantity(current + step, locale: locale)
     }
 
     private func changeFavorite(_ enabled: Bool) async {
@@ -733,39 +758,38 @@ struct NutritionFoodDetailView: View {
         }
     }
 
-    private func supportsVolume(_ food: NutritionFoodDetail) -> Bool {
-        food.densityGMl != nil || food.nutrients.contains { $0.referenceUnit == "ml" }
-    }
-
     private func chosenPortion(_ food: NutritionFoodDetail) -> NutritionFoodPortion? {
-        food.sortedPortions.first { $0.id.uuidString == measure }
+        food.sortedPortions.first { $0.id.uuidString == servingAmount.measure }
     }
 
     private func choose(_ choice: String, from food: NutritionFoodDetail) {
-        guard choice != measure else { return }
-        measure = choice
-        quantity = chosenPortion(food).map { NutritionDisplay.editableQuantity($0.quantity, locale: locale) } ?? "100"
+        guard choice != servingAmount.measure else { return }
+        servingAmount.measure = choice
+        servingAmount.quantity = chosenPortion(food).map { NutritionDisplay.editableQuantity($0.quantity, locale: locale) } ?? "100"
         failure = nil
     }
 
     private func servingPreview(_ food: NutritionFoodDetail, portion: NutritionFoodPortion?) -> NutritionServingPreview? {
         guard let count = parsedQuantity else { return nil }
-        return NutritionServingPreview(food: food, quantity: count, unit: portion?.unit ?? measure, portion: portion)
+        return NutritionServingPreview(food: food, quantity: count, unit: portion?.unit ?? servingAmount.measure, portion: portion)
     }
 
     private func add(_ food: NutritionFoodDetail, portion: NutritionFoodPortion?, preview: NutritionServingPreview?) {
         do {
-            guard let count = try NutritionServingPreview.parseQuantity(quantity, locale: locale) else {
+            guard let count = try NutritionServingPreview.parseQuantity(servingAmount.quantity, locale: locale) else {
                 throw NutritionInputError.invalidNumber
             }
             var item = NutritionDraftItem(name: displayName, inputMethod: inputMethod,
                                           selection: NutritionMealSelection(foodId: food.id, quantity: count,
-                                                                            unit: portion?.unit ?? measure, portionId: portion?.id,
+                                                                            unit: portion?.unit ?? servingAmount.measure,
+                                                                            portionId: portion?.id,
                                                                             language: food.mealInputLanguage(language)),
                                           portionLabel: portion?.displayLabel(language: language), weightG: preview?.weightG,
                                           volumeMl: portion?.volumeMl == nil ? nil : preview?.volumeMl)
             item.logContext = entryPoint.map { NutritionLogContext($0, lastUsed: food.lastUsedSelection) }
-            selected(item)
+            addFailure = NutritionServingAddition.submit(item, online: model.online, choice: chosenMealType,
+                                                         mealType: mealTypeDisabled ? nil : mealChoice,
+                                                         selected: selected, onAdded: onAdded)
         } catch {
             failure = error.localizedDescription
         }
@@ -780,11 +804,9 @@ struct NutritionFoodDetailView: View {
             try model.needsCurrentAccount()
             let result = try await model.foodDetail(food.id, language: language)
             try model.needsCurrentAccount()
+            servingAmount.load(result, editing: startingSelection, locale: locale)
             detail = result
             favorite = result.favorited ?? food.favorited
-            let selection = result.preferredSelection(editing: startingSelection)
-            measure = selection.portionId?.uuidString ?? selection.unit
-            quantity = NutritionDisplay.editableQuantity(selection.quantity, locale: locale)
         } catch {
             if !error.isCancellation { failure = error.localizedDescription }
         }
@@ -801,6 +823,18 @@ struct NutritionFoodDetailView: View {
             reported = true
         } catch {
             if !error.isCancellation { failure = String(localized: "Could not send the food report. Try again.") }
+        }
+    }
+}
+
+private struct NutritionServingMealRow: View {
+    @Binding var mealType: NutritionMealType
+
+    var body: some View {
+        GroupedCard {
+            GroupedRow.menu(Text("Meal type"), value: Text(verbatim: mealType.title), identifier: "nutrition.mealType") {
+                NutritionMealType.picker(selection: $mealType)
+            }
         }
     }
 }

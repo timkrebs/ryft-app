@@ -377,6 +377,22 @@ struct TodayContent {
 
     private var tiles: TodayPresentation.Tiles { presentation.tiles }
 
+    private var presentedReadiness: Int? {
+        switch presentation.gauge {
+        case .readiness(let value): value
+        case .pending: tiles.source?.readiness
+        case .baselines, .firstImport: nil
+        }
+    }
+
+    var coachScoreGuideDisplay: CoachScoreGuideDisplay {
+        guard showsTiles, let source = tiles.source else { return .unavailable }
+        return CoachScoreGuideDisplay(day: source.day, readiness: presentedReadiness,
+                                      recovery: recovery, recoveryConfidence: recoveryConfidence,
+                                      sleep: .init(minutes: sleepMinutes, need: source.sleepNeedMin,
+                                                   performance: source.sleepPerformance), strain: source.strain)
+    }
+
     var scoreGuide: ScoreGuideContent {
         let blocker: CalibrationBlocker?
         if case .blocked(let resolved) = presentation.note {
@@ -384,9 +400,9 @@ struct TodayContent {
         } else {
             blocker = nil
         }
-        // The tiles' day, Recovery and night: the guide says what the tiles say (withheld, estimated, the opened night's
-        // minutes, an earlier day).
-        let shown = ScoreGuideContent.Shown(recovery: recovery, recoveryConfidence: recoveryConfidence,
+        // The gauge and tiles supply the shown values and day.
+        let shown = ScoreGuideContent.Shown(readiness: presentedReadiness, recovery: recovery,
+                                            recoveryConfidence: recoveryConfidence,
                                             sleepMinutes: sleepMinutes, day: tilesDimmed ? tileCaption : nil)
         return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
     }

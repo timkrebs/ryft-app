@@ -90,6 +90,10 @@ extension NutritionFoodDetail {
         return language
     }
 
+    var supportsVolume: Bool {
+        densityGMl != nil || nutrients.contains { $0.referenceUnit == "ml" }
+    }
+
     /// By `sort_order`; ties, and a server without it, keep the server's order (not the English label's).
     var sortedPortions: [NutritionFoodPortion] {
         portions.enumerated().filter { $0.element.isSelectable }.sorted { a, b in
@@ -122,6 +126,28 @@ extension NutritionFoodDetail {
 
 /// Read-only estimate from compatible catalog references. The saved meal is calculated by the API.
 struct NutritionServingPreview {
+    struct Amount {
+        var measure = "g"
+        var quantity = "100"
+        private var foodID: UUID?
+
+        mutating func load(_ food: NutritionFoodDetail, editing: NutritionMealSelection? = nil, locale: Locale) {
+            if foodID == food.id, supportsMeasure(in: food) { return }
+            let selection = food.preferredSelection(editing: editing)
+            measure = selection.portionId?.uuidString ?? selection.unit
+            quantity = NutritionDisplay.editableQuantity(selection.quantity, locale: locale)
+            foodID = food.id
+        }
+
+        private func supportsMeasure(in food: NutritionFoodDetail) -> Bool {
+            switch measure {
+            case "g": true
+            case "ml": food.supportsVolume
+            default: food.portions.contains { $0.id.uuidString == measure && $0.isSelectable }
+            }
+        }
+    }
+
     static let quantityLimits: ClosedRange<Double> = 0.000_001...100_000
     static let displayedNutrients: [NutritionNutrient] = [.energy, .protein, .carbs, .fat]
     static let householdMultipliers = [0.5, 1.0, 1.5, 2.0]

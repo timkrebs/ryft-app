@@ -215,7 +215,9 @@ struct TodayView: View {
                 // The coach brief (`today.recommendation`): nothing is sent while the gate is off. The tabs with a coach
                 // row share this trigger and join its flight (`CoachBriefLoading.swift`).
                 .coachBriefLoad(coachBrief, state: appState)
-                .coachWhySheet($whyOpening, model: coachBrief)
+                .coachWhySheet($whyOpening, model: coachBrief) {
+                    model.content(recovery: recovery).coachScoreGuideDisplay
+                }
                 .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
                 // Close keeps what saved; another account or Demo data closes it (`resetLogging`).
                 .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }

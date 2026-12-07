@@ -8,6 +8,7 @@ import SwiftUI
 struct CoachWhySheet: View {
     let model: CoachBriefModel
     let opening: CoachWhyOpening
+    let guide: @MainActor () -> CoachScoreGuideDisplay
 
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +19,7 @@ struct CoachWhySheet: View {
             SheetFrame(Text(verbatim: words.title), closeLabel: Text(verbatim: words.close)) {
                 if let presentation = model.presentation(strainSoFar: nil, locale: locale) {
                     ScrollViewReader { proxy in
-                        CoachWhyBody(presentation: presentation, words: words)
+                        CoachWhyBody(presentation: presentation, words: words, guide: guide)
                             .task {
                                 // After the first layout, so the anchor is there to scroll to.
                                 await Task.yield()
@@ -38,14 +39,30 @@ struct CoachWhySheet: View {
     }
 }
 
-/// "What shapes your scores?" from the sheet's link: today's score row as the guide's values, opened at the top. Reads
-/// `AppState` only once pushed, as the guide did before it took its content (RFT-194).
-private struct CoachScoreGuideLink: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.locale) private var locale
+/// The guide shows the brief's day where the tab and Today's scores agree.
+@MainActor
+struct CoachScoreGuideLink: View {
+    let today: TodayViewModel
+    let recovery: RecoveryCheckinStore
+    let briefDay: String
+    let guide: @MainActor () -> CoachScoreGuideDisplay
+
+    var content: ScoreGuideContent {
+        let shown = guide()
+        guard shown.day == briefDay else { return ScoreGuideContent(score: nil) }
+        let day = today.content(recovery: recovery)
+        let source = day.coachScoreGuideDisplay
+        guard source.day == briefDay else { return ScoreGuideContent(score: nil) }
+        return day.scoreGuide.keepingValues(in: shown.matchingSections(in: source))
+    }
 
     var body: some View {
-        RecoveryScoreGuide(content: ScoreGuideContent(score: state.today?.score, locale: locale), opening: nil)
+        RecoveryScoreGuide(content: content, opening: nil)
+            .task { restoreCachedStatus() }
+    }
+
+    func restoreCachedStatus() {
+        recovery.restoreCachedStatus()
     }
 }
 
@@ -110,6 +127,9 @@ struct CoachWhyWords {
 private struct CoachWhyBody: View {
     let presentation: CoachBriefPresentation
     let words: CoachWhyWords
+    let guide: @MainActor () -> CoachScoreGuideDisplay
+
+    @Environment(ScreenModels.self) private var screens
 
     var body: some View {
         let why = presentation.why
@@ -145,7 +165,8 @@ private struct CoachWhyBody: View {
                 }
             }
             NavigationLink {
-                CoachScoreGuideLink()
+                CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin,
+                                    briefDay: presentation.brief.day, guide: guide)
             } label: {
                 Text(verbatim: words.link)
                     .multilineTextAlignment(.leading)
@@ -358,7 +379,7 @@ private struct CoachWhySheetPreview: View {
         Color.clear
             .sheet(isPresented: .constant(model != nil)) {
                 if let model {
-                    CoachWhySheet(model: model, opening: CoachWhyOpening(section: section))
+                    CoachWhySheet(model: model, opening: CoachWhyOpening(section: section)) { .unavailable }
                         .environment(\.locale, locale)
                         .environment(\.dynamicTypeSize, typeSize)
                         .presentedRoot()

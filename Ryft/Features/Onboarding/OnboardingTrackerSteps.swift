@@ -5,18 +5,27 @@ import SwiftUI
 struct TrackerPickerView: View {
     let model: OnboardingCoordinator
     let progress: FirstRunProgress?
-    @State private var picked: [String]
+    let back: (() -> Void)?
+    @State private var fixtureSelection: [String]?
     @State private var showsDirectConnection = false
     @Environment(\.appEnvironment) private var env
     #if DEBUG && targetEnvironment(simulator)
     @State private var fixture = OnboardingConnectionsSimulatorFixture.requested()
     #endif
 
-    /// `picked`: previews start with a choice.
-    init(model: OnboardingCoordinator, picked: [String] = [], progress: FirstRunProgress? = nil) {
+    /// Previews and debug screens can supply their own selection.
+    init(model: OnboardingCoordinator, picked: [String]? = nil, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
         self.model = model
         self.progress = progress
-        _picked = State(initialValue: picked)
+        self.back = back
+        _fixtureSelection = State(initialValue: picked)
+    }
+
+    private var picked: [String] {
+        get { fixtureSelection ?? model.wearSelection }
+        nonmutating set {
+            if fixtureSelection != nil { fixtureSelection = newValue } else { model.wearSelection = newValue }
+        }
     }
 
     var body: some View {
@@ -34,7 +43,6 @@ struct TrackerPickerView: View {
         }
         .onChange(of: directAccount) { _, _ in
             showsDirectConnection = false
-            picked = []
         }
     }
 
@@ -64,8 +72,8 @@ struct TrackerPickerView: View {
     private var picker: some View {
         OnboardingScreen(title: Text("What do you wear?"),
                          lead: Text("Pick your watch, tracker or ring to see the available ways to sync."),
-                         showsLockup: model.isFirstRun, progress: progress) {
-            TrackerPickerGrid(catalog: env.trackerCatalog, picked: $picked)
+                         showsLockup: model.isFirstRun, progress: progress, back: back) {
+            TrackerPickerGrid(catalog: env.trackerCatalog, picked: Binding(get: { picked }, set: { picked = $0 }))
             Text("You can manage your trackers and connected accounts in Profile → Devices & sync.")
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textTertiary)
@@ -102,6 +110,7 @@ enum TrackerSetupLead {
 struct TrackerSetupStepView: View {
     let model: OnboardingCoordinator
     let progress: FirstRunProgress?
+    let back: (() -> Void)?
     /// The open card in a list of several.
     @State private var open: String?
     /// Check sync was tapped: its model, made once on the tap; the result opens below the cards.
@@ -113,10 +122,11 @@ struct TrackerSetupStepView: View {
     @Environment(\.appEnvironment) private var env
 
     init(model: OnboardingCoordinator, checkOpen: Bool = SyncCheckScenario.requested != nil,
-         progress: FirstRunProgress? = nil, previewSyncRuns: Bool? = nil) {
+         progress: FirstRunProgress? = nil, back: (() -> Void)? = nil, previewSyncRuns: Bool? = nil) {
         self.previewSyncRuns = previewSyncRuns
         self.model = model
         self.progress = progress
+        self.back = back
         self.checkOpen = checkOpen
     }
 
@@ -130,7 +140,7 @@ struct TrackerSetupStepView: View {
         let trackers = model.setupTrackers
         OnboardingScreen(title: trackers.count > 1 ? Text("Set up your trackers") : Text("Set up your tracker"),
                          lead: syncRuns.map { Text(TrackerSetupLead.choose(syncRuns: $0)) },
-                         showsLockup: true, progress: progress, leadIdentifier: "trackerSetup.lead") {
+                         showsLockup: true, progress: progress, leadIdentifier: "trackerSetup.lead", back: back) {
             VStack(spacing: OnboardingSpec.actionGap) {
                 ForEach(trackers) { tracker in
                     if trackers.count == 1 {
@@ -192,9 +202,9 @@ private func trackerStepPreview(setup: Bool = false, picked: [String] = [], size
     return Group {
         if setup {
             TrackerSetupStepView(model: model, checkOpen: checkOpen, progress: FirstRunProgress(step: 8, count: 8),
-                                 previewSyncRuns: syncRuns)
+                                 back: {}, previewSyncRuns: syncRuns)
         } else {
-            TrackerPickerView(model: model, picked: picked, progress: FirstRunProgress(step: 4, count: 6))
+            TrackerPickerView(model: model, picked: picked, progress: FirstRunProgress(step: 4, count: 7), back: {})
         }
     }
     .previewEnvironment(state)
