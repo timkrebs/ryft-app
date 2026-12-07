@@ -518,11 +518,12 @@ final class APIClient: RyftDataSource {
     /// Like `data`, but statuses in `accepting` are returned instead of thrown —
     /// e.g. `409` on `PUT /v1/sessions/{id}`, whose body is the server's copy.
     func exchange<B: Encodable>(_ method: String, path: String, body: B?, base: URL? = nil,
+                                headers: [String: String] = [:],
                                 accepting: Set<Int> = [],
                                 unavailableRetries: Int = APIClient.maxUnavailableRetries,
                                 reportsGates: Bool = true) async throws -> Answer {
         try await exchange(method, path: path, encodedBody: body.map { try Self.jsonEncoder.encode($0) }, base: base,
-                           accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
+                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
     }
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
@@ -530,6 +531,7 @@ final class APIClient: RyftDataSource {
     /// `beforeAttempt` runs right before every attempt leaves (the first and each retry); a throw stops the request
     /// unsent.
     func exchange(_ method: String, path: String, encodedBody: Data?, contentEncoding: String? = nil, base: URL? = nil,
+                  headers: [String: String] = [:],
                   accepting: Set<Int> = [],
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
                   retriesRateLimit: Bool = true, reportsGates: Bool = true,
@@ -549,6 +551,7 @@ final class APIClient: RyftDataSource {
         }
         var req = URLRequest(url: url)
         req.httpMethod = method
+        for (field, value) in headers { req.setValue(value, forHTTPHeaderField: field) }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         // Exercise names follow it (`de…` → German).
         req.setValue(Self.acceptLanguage, forHTTPHeaderField: "Accept-Language")
@@ -703,6 +706,11 @@ final class APIClient: RyftDataSource {
             if reportsGates, let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
             await status.record(.init(date: .now, method: method, path: path, status: code,
                                       code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
+            if code == 412, body?.code == .preconditionFailed,
+               path == Self.goalProfilePath, method == "PUT" || method == "DELETE",
+               let conflict = try? Self.jsonDecoder.decode(GoalProfilePreconditionFailed.self, from: data) {
+                throw conflict
+            }
             if code == 404, body?.rawCode != nil, body?.code == nil,
                path == Self.plusTokenPath || path == Self.plusTransactionsPath {
                 throw CodedPlusNotFound(requestID: requestID)

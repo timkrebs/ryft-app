@@ -267,6 +267,8 @@ struct CoachSetupModelTests {
         #expect(put == NutritionGoalProfile(goal: .cyclingRace, raceDate: nil, heightCm: 176, bodyFatPct: nil, ftpW: nil,
                                             hrMax: nil, hrRest: nil, gutTrained: false, recreational: true,
                                             sweatNaMgPerL: nil, goalAdjustment: nil, trainLow: false))
+        #expect(api.count("nutritionGoalProfile") == 1)
+        #expect(api.goalProfilePutPreconditions == [.ifAbsent])
         #expect(model.step == .done)
     }
 
@@ -426,33 +428,59 @@ struct CoachSetupModelTests {
         #expect(model.done == .partial)
     }
 
-    @Test func review196_3SurfacesChangedFieldsBeforeConfirmingWrite() async throws {
+    @Test func versionedUpdateUsesTheOpeningProfileWithoutAnotherRead() async throws {
         serve(missing: ["goal"])
-        api.goalProfile = Self.stored
+        var stored = Self.stored
+        stored.version = "original"
+        api.goalProfile = stored
+        try await signedIn()
+        let model = try model()
+        model.select(.cyclingRace)
+        await model.load()
+        await model.next()
+
+        #expect(api.count("nutritionGoalProfile") == 1)
+        #expect(api.goalProfilePutPreconditions == [.ifMatch("original")])
+        #expect(api.goalProfilePuts == [stored.applyingGoal(.cyclingRace)])
+        #expect(model.profile == api.goalProfile && model.profile?.version != "original")
+        #expect(model.step == .done)
+        await awaitRereads(model)
+    }
+
+    @Test(arguments: [false, true])
+    func changedFieldsAreShownBeforeConfirmingWrite(versioned: Bool) async throws {
+        serve(missing: ["goal"])
+        var original = Self.stored
+        if versioned { original.version = "original" }
+        api.goalProfile = original
         try await signedIn()
         let model = try model()
         model.select(.hypertrophy)
         await model.load()
-        var newer = Self.stored
+        var newer = original
         newer.raceDate = "2027-05-09"
         newer.hrMax = 192
+        if versioned { newer.version = "newer" }
         api.goalProfile = newer
         await model.next()
 
         let conflict = try #require(model.profileConflict)
-        #expect(conflict.latest == newer)
+        #expect(conflict.previous == original && conflict.latest == newer)
         let words = CoachSetupWords(bundle: model.bundle, locale: model.locale)
         let message = words.conflict(from: model.profile, to: conflict.latest)
         #expect(message.contains("Race day") && message.contains("Maximum heart rate (bpm)"))
         let source = try #require(model.goalChangeSource)
         #expect(words.goalChange(from: source, to: .hypertrophy) == ["Changing your goal will clear your race date."])
-        #expect(api.count("saveNutritionGoalProfile") == 0)
+        #expect(api.goalProfilePuts.isEmpty)
+        #expect(api.count("nutritionGoalProfile") == (versioned ? 1 : 2))
         #expect(!model.canGoNext)
 
         await model.confirmGoalProfileWrite()
         newer.goal = .hypertrophy
         newer.raceDate = nil
         #expect(api.goalProfilePuts == [newer])
+        #expect(api.goalProfilePutPreconditions == (versioned ? [.ifMatch("original"), .ifMatch("newer")] : [.unconditional]))
+        #expect(api.count("nutritionGoalProfile") == (versioned ? 1 : 3))
         #expect(model.profileConflict == nil && model.step == .done)
         await awaitRereads(model)
     }
@@ -501,26 +529,66 @@ struct CoachSetupModelTests {
         await awaitRereads(model)
     }
 
-    @Test func review196_3ConfirmationRechecksForAnotherChange() async throws {
+    @Test(arguments: [false, true])
+    func aSecondConflictReportsRemovalAndConfirmationChecksAbsence(versioned: Bool) async throws {
         serve(missing: ["goal"])
-        api.goalProfile = Self.stored
+        var original = Self.stored
+        if versioned { original.version = "original" }
+        api.goalProfile = original
         try await signedIn()
         let model = try model()
         model.select(.hypertrophy)
         await model.load()
         var newer = Self.stored
         newer.hrRest = 52
+        if versioned { newer.version = "newer" }
         api.goalProfile = newer
         await model.next()
         #expect(model.profileConflict?.latest == newer)
         api.goalProfile = nil
         await model.confirmGoalProfileWrite()
         let deleted = try #require(model.profileConflict)
-        #expect(deleted.latest == nil)
-        #expect(api.count("saveNutritionGoalProfile") == 0)
+        #expect(deleted.previous == newer && deleted.latest == nil)
+        #expect(api.goalProfilePuts.isEmpty)
         await model.confirmGoalProfileWrite()
-        #expect(api.count("saveNutritionGoalProfile") == 1)
+        let conditions: [GoalProfilePrecondition] = versioned ? [.ifMatch("original"), .ifMatch("newer"), .ifAbsent] : [.unconditional]
+        #expect(api.goalProfilePutPreconditions == conditions)
+        #expect(api.goalProfilePuts.count == 1)
+        #expect(api.count("nutritionGoalProfile") == (versioned ? 1 : 4))
         #expect(api.goalProfile?.goal == .hypertrophy)
+        await awaitRereads(model)
+    }
+
+    @Test(arguments: [true, false])
+    func conflictWithoutCurrentReloadsAndShowsANoticeWithoutResending(reloadAllowed: Bool) async throws {
+        serve(missing: ["goal"])
+        var original = Self.stored
+        original.version = "original"
+        api.goalProfile = original
+        try await signedIn()
+        let model = try model()
+        model.select(.hypertrophy)
+        await model.load()
+
+        var newer = original
+        newer.heightCm = 177
+        newer.version = "newer"
+        api.goalProfile = newer
+        api.goalProfileCurrentReadable = false
+        if !reloadAllowed { api.faults["nutritionGoalProfile"] = .init(.notFound) }
+        await model.next()
+
+        #expect(model.profileRead == reloadAllowed)
+        if reloadAllowed {
+            #expect(model.profile == newer && model.heightValue == 177)
+        } else {
+            #expect(!model.canGoNext)
+        }
+        #expect(model.notice == .profileChangedElsewhere && model.profileConflict == nil)
+        #expect(!model.canResolveConflict)
+        #expect(api.count("nutritionGoalProfile") == 2)
+        #expect(api.goalProfilePutPreconditions == [.ifMatch("original")])
+        #expect(api.goalProfilePuts.isEmpty)
         await awaitRereads(model)
     }
 

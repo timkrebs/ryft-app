@@ -10316,6 +10316,23 @@
         }
       }
     },
+    "coach.setup.conflict.elsewhere" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Your training goal profile changed elsewhere."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Trainingszielprofil wurde an anderer Stelle geändert."
+          }
+        }
+      }
+    },
     "coach.setup.conflict.reload" : {
       "comment" : "Coach setup: load the current profile and discard the goal and height drafts.",
       "extractionState" : "extracted_with_value",
@@ -18049,6 +18066,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nutrition-to-Recovery bewertet Mahlzeiten, Essenszeiten und die Energiezufuhr rund ums Training. Das Coaching nutzt deine Einträge, um Ernährungsziele anzupassen und nächtliche Messwerte einzuordnen."
+          }
+        }
+      }
+    },
+    "nutrition.goal.conflict.created" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "A training goal profile was created on another device."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf einem anderen Gerät wurde ein Trainingszielprofil erstellt."
+          }
+        }
+      }
+    },
+    "nutrition.goal.removed" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Training goal removed."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsziel entfernt."
           }
         }
       }

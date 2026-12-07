@@ -2170,6 +2170,8 @@ enum APIErrorCode: String, Codable, CaseIterable, Sendable {
     case importInProgress = "import_in_progress"
     /// `403` on `POST /v1/train/import` when the flag `train.import` is off for the account: hide the import. Not a gate.
     case importNotEnabled = "import_not_enabled"
+    /// `412` on `PUT` or `DELETE /v1/users/goal-profile`: the condition failed and nothing was written.
+    case preconditionFailed = "precondition_failed"
     /// `403` on every route the App Attest check covers: `APIClient` gets a new app token and sends the request again
     /// once. Not a gate: a refused write stays queued, and no HealthKit anchor is committed for a refused page.
     case appAttestRequired = "app_attest_required"
@@ -3983,6 +3985,61 @@ struct NutritionGoalProfile: Codable, Equatable, Sendable {
     var sweatNaMgPerL: Double?
     var goalAdjustment: Double?
     var trainLow: Bool
+    /// Opaque version used for conditional writes (D381). Older servers omit it.
+    var version: String? = nil
+}
+
+enum GoalProfilePrecondition: Equatable, Sendable {
+    case unconditional
+    case ifMatch(String)
+    case ifAbsent
+
+    init(replacing profile: NutritionGoalProfile?) {
+        if let profile {
+            self = profile.version.map(Self.ifMatch) ?? .unconditional
+        } else {
+            self = .ifAbsent
+        }
+    }
+}
+
+/// A conditional goal-profile write that the server refused (D381).
+struct GoalProfilePreconditionFailed: Decodable, Error {
+    enum Current: Equatable, Sendable {
+        /// Read access was unavailable when the write was refused.
+        case omitted
+        /// The account can read the profile, and none exists.
+        case missing
+        case profile(NutritionGoalProfile)
+    }
+
+    let error: String
+    let code: APIErrorCode
+    let requestId: String?
+    let current: Current
+
+    private enum CodingKeys: String, CodingKey { case error, code, requestId, current }
+
+    init(error: String, requestId: String? = nil, current: Current) {
+        self.error = error
+        code = .preconditionFailed
+        self.requestId = requestId
+        self.current = current
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        error = try container.decode(String.self, forKey: .error)
+        code = try container.decode(APIErrorCode.self, forKey: .code)
+        requestId = try container.decodeIfPresent(String.self, forKey: .requestId)
+        if !container.contains(.current) {
+            current = .omitted
+        } else if try container.decodeNil(forKey: .current) {
+            current = .missing
+        } else {
+            current = .profile(try container.decode(NutritionGoalProfile.self, forKey: .current))
+        }
+    }
 }
 
 struct NutritionPlannedSession: Codable, Sendable {

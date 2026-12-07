@@ -68,7 +68,10 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     /// `GET /v1/users/goal-profile`: `nil` while the account has none.
     func nutritionGoalProfile() async throws -> NutritionGoalProfile?
     /// `PUT /v1/users/goal-profile`: replaces the whole profile (callers read, change, write) and answers it as stored.
-    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile,
+                                  precondition: GoalProfilePrecondition) async throws -> NutritionGoalProfile
+    /// `DELETE /v1/users/goal-profile`: removes the profile and coaching history.
+    func deleteNutritionGoalProfile(ifMatch version: String?) async throws
 
     // Nutrition-to-Recovery enrollment. Live: `APIClient+Nutrition.swift`.
     func nutritionRecoveryProfile() async throws -> NutritionRecoveryProfile?
@@ -90,6 +93,12 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
     func putJournal(day: String, _ body: JournalPut) async throws -> JournalDay
     /// `GET /v1/behaviors/impact`.
     func behaviorImpact() async throws -> BehaviorImpacts
+}
+
+extension PlatformAPI {
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile {
+        try await saveNutritionGoalProfile(profile, precondition: .unconditional)
+    }
 }
 
 extension APIClient: PlatformAPI {
@@ -1230,9 +1239,17 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private var storedGoalProfile: NutritionGoalProfile?
     /// Turn on when exercising the platform's age prerequisite with a mock account that starts without a birth year.
     var goalProfileRequiresAdult = false
+    /// Issue a fresh version on each successful PUT, including creates.
+    var goalProfileVersionsEnabled = false
+    /// Read access determines whether a failed precondition reveals the current profile.
+    var goalProfileCurrentReadable = true
     /// Every profile `PUT /v1/users/goal-profile` took, in order.
     var goalProfilePuts: [NutritionGoalProfile] { lock.withLock { savedGoalProfiles } }
     private var savedGoalProfiles: [NutritionGoalProfile] = []
+    var goalProfilePutPreconditions: [GoalProfilePrecondition] { lock.withLock { putGoalProfileConditions } }
+    private var putGoalProfileConditions: [GoalProfilePrecondition] = []
+    var goalProfileDeleteVersions: [String?] { lock.withLock { deleteGoalProfileVersions } }
+    private var deleteGoalProfileVersions: [String?] = []
     #if DEBUG
     /// Runs as each `GET`/`PUT /v1/users/goal-profile` arrives, with the call's name, before it is read or stored (tests
     /// hold one open with it and switch the account or the gate meanwhile).
@@ -1248,7 +1265,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     }
 
     /// Stores the whole profile and answers it, as the platform's `PUT` does (no partial update).
-    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile) async throws -> NutritionGoalProfile {
+    func saveNutritionGoalProfile(_ profile: NutritionGoalProfile,
+                                  precondition: GoalProfilePrecondition) async throws -> NutritionGoalProfile {
         try enter("saveNutritionGoalProfile")
         #if DEBUG
         if let hold = beforeGoalProfile {
@@ -1258,16 +1276,45 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         #endif
         let clock = recoveryClock, today = now()
         return try lock.withLock {
+            putGoalProfileConditions.append(precondition)
+            try checkGoalProfilePrecondition(precondition)
             if goalProfileRequiresAdult {
                 guard let year = (patchedUser ?? MockData.user).birthYear,
                       clock.establishesAdulthood(birthYear: year, at: today) else {
                     throw APIError.http(422, "insufficient age evidence")
                 }
             }
-            storedGoalProfile = profile
             savedGoalProfiles.append(profile)
-            return profile
+            var stored = profile
+            if goalProfileVersionsEnabled || storedGoalProfile?.version != nil {
+                stored.version = UUID().uuidString.lowercased()
+            }
+            storedGoalProfile = stored
+            return stored
         }
+    }
+
+    func deleteNutritionGoalProfile(ifMatch version: String?) async throws {
+        try enter("deleteNutritionGoalProfile")
+        try lock.withLock {
+            deleteGoalProfileVersions.append(version)
+            try checkGoalProfilePrecondition(version.map(GoalProfilePrecondition.ifMatch) ?? .unconditional)
+            storedGoalProfile = nil
+        }
+    }
+
+    /// Checked under the same lock as the write.
+    private func checkGoalProfilePrecondition(_ precondition: GoalProfilePrecondition) throws {
+        let matches = switch precondition {
+        case .unconditional: true
+        case .ifAbsent: storedGoalProfile == nil
+        case .ifMatch(let version): storedGoalProfile?.version == version
+        }
+        guard !matches else { return }
+        let current: GoalProfilePreconditionFailed.Current = goalProfileCurrentReadable
+            ? storedGoalProfile.map(GoalProfilePreconditionFailed.Current.profile) ?? .missing
+            : .omitted
+        throw GoalProfilePreconditionFailed(error: "The goal profile changed", current: current)
     }
 
     // MARK: Nutrition-to-Recovery
@@ -1425,6 +1472,7 @@ enum FaultInjection {
         "/v1/me/status": "status", "PUT /v1/me/status": "putStatus", "DELETE /v1/me/status": "deleteStatus",
         // The Nutrition goal profile (the coach's setup writes goal and height there).
         "/v1/users/goal-profile": "nutritionGoalProfile", "PUT /v1/users/goal-profile": "saveNutritionGoalProfile",
+        "DELETE /v1/users/goal-profile": "deleteNutritionGoalProfile",
         // Activities (draft): the list, an activity's PUT (the upload), a manual sleep's PUT.
         "/v1/activities": "activities", "/v1/activities/{id}": "putActivity", "/v1/sleep/manual/{day}": "putManualSleep",
     ]

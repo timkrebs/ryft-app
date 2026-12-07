@@ -77,6 +77,7 @@ final class CoachSetupModel: Identifiable {
     /// What the pinned notice says (design-spec §7.2). Offline is derived (`isOffline`), never stored.
     enum Notice: Equatable {
         case coachingAge
+        case profileChangedElsewhere
         /// RYFT couldn't save (or read the goal profile): Try again, with the status and request ID as Details.
         case failed(details: String?)
     }
@@ -85,6 +86,7 @@ final class CoachSetupModel: Identifiable {
     struct ProfileConflict: Equatable, Sendable {
         let previous: NutritionGoalProfile?
         let latest: NutritionGoalProfile?
+        var requiresLegacyComparison = false
     }
 
     private enum GoalWrite: Sendable {
@@ -249,6 +251,7 @@ final class CoachSetupModel: Identifiable {
     func load() async {
         guard writesGoalProfile, !profileRead else { return }
         watchConnectivity()
+        guard canWrite else { return }
         await readProfile()
     }
 
@@ -259,19 +262,16 @@ final class CoachSetupModel: Identifiable {
     }
 
     private func connectivityChanged() {
-        guard !isOffline, writesGoalProfile, !profileRead, !readingProfile else { return }
-        Task { await self.readProfile() }
+        guard canWrite, writesGoalProfile, !profileRead, !readingProfile else { return }
+        Task { await self.load() }
     }
 
     /// The same profile read fills the initial form or replaces the goal and height drafts on Reload.
     private func readProfile(reloading: Bool = false) async {
-        guard canWrite, !readingProfile else { return }
+        guard isCurrent, !isOffline, !readingProfile else { return }
         readingProfile = true
-        writing = reloading
-        defer {
-            readingProfile = false
-            writing = false
-        }
+        defer { readingProfile = false }
+        let changedElsewhere = notice == .profileChangedElsewhere
         notice = nil
         do {
             let read = try await withAccount { try await $0.nutritionGoalProfile() }
@@ -279,7 +279,7 @@ final class CoachSetupModel: Identifiable {
             profile = read
             profileRead = true
             profileConflict = nil
-            if reloading {
+            if reloading || changedElsewhere {
                 goalChosen = false
                 height = ""
                 index = 0
@@ -302,7 +302,11 @@ final class CoachSetupModel: Identifiable {
             if step == .done { refreshBrief() }
         } catch {
             guard isCurrent, !error.isCancellation else { return }
-            fail(details: error.diagnosticDetails)
+            if changedElsewhere {
+                notice = .profileChangedElsewhere
+            } else {
+                fail(details: error.diagnosticDetails)
+            }
             Self.logFailure("goal profile read", error)
         }
     }
@@ -365,12 +369,15 @@ final class CoachSetupModel: Identifiable {
 
     func reloadGoalProfile() async {
         guard canResolveConflict else { return }
+        writing = true
+        defer { writing = false }
         await readProfile(reloading: true)
     }
 
     /// Try again under a failure: the opening read when it never answered, else the writes not saved yet.
     func retry() async {
         if writesGoalProfile && !profileRead {
+            guard canWrite else { return }
             await readProfile()
         } else if step == .goal {
             await next()
@@ -405,33 +412,40 @@ final class CoachSetupModel: Identifiable {
         index = steps.firstIndex(of: .recovery) ?? steps.firstIndex(of: .done) ?? index
     }
 
-    /// Compare a fresh GET against the opening profile, including a deletion. Confirmation covers only the version
-    /// shown in the prompt. The API has no precondition, so a change can still land between the GET and PUT (CB12).
+    /// Apply goal and height to the profile the user saw. D381 guards replacements and creates at the server.
+    /// Older profiles without a version still use the fresh GET comparison before an unconditional PUT.
     private func writeGoalProfile(confirmedConflict: ProfileConflict?) async -> Bool {
         guard profileRead, let goal = goal ?? profile?.goal, let cm = heightValue ?? profile?.heightCm else {
             fail(details: nil)
             return false
         }
         let expected = if let confirmedConflict { confirmedConflict.latest } else { profile }
+        let precondition: GoalProfilePrecondition = if confirmedConflict?.requiresLegacyComparison == true, expected?.version == nil {
+            .unconditional
+        } else {
+            GoalProfilePrecondition(replacing: expected)
+        }
         let changedGoal = goalChosen || profile == nil
         let originalHeight = profile.map { formattedHeight($0.heightCm) }
         let changedHeight = heightValue != nil && height != originalHeight
         do {
             let result = try await SettingsWrite.answer(in: state.env) {
                 try await self.withAccount { api in
-                    let current = try await api.nutritionGoalProfile()
-                    try Task.checkCancellation()
-                    guard self.isCurrent else { throw CancellationError() }
-                    guard current == expected else {
-                        return GoalWrite.conflict(ProfileConflict(previous: expected, latest: current))
+                    if precondition == .unconditional {
+                        let current = try await api.nutritionGoalProfile()
+                        try Task.checkCancellation()
+                        guard self.isCurrent else { throw CancellationError() }
+                        guard current == expected else {
+                            return GoalWrite.conflict(ProfileConflict(previous: expected, latest: current, requiresLegacyComparison: true))
+                        }
                     }
-                    var next = current ?? NutritionGoalProfile(goal: goal, raceDate: nil, heightCm: cm, bodyFatPct: nil,
+                    var next = expected ?? NutritionGoalProfile(goal: goal, raceDate: nil, heightCm: cm, bodyFatPct: nil,
                                                                 ftpW: nil, hrMax: nil, hrRest: nil, gutTrained: false,
                                                                 recreational: true, sweatNaMgPerL: nil, goalAdjustment: nil,
                                                                 trainLow: false)
                     if changedGoal { next = next.applyingGoal(goal) }
                     if changedHeight { next.heightCm = cm }
-                    return GoalWrite.saved(try await api.saveNutritionGoalProfile(next))
+                    return GoalWrite.saved(try await api.saveNutritionGoalProfile(next, precondition: precondition))
                 }
             }
             guard isCurrent, !Task.isCancelled else { return false }
@@ -445,6 +459,20 @@ final class CoachSetupModel: Identifiable {
                 written(.goalProfile)
                 return true
             }
+        } catch let conflict as GoalProfilePreconditionFailed {
+            guard isCurrent, !Task.isCancelled else { return false }
+            switch conflict.current {
+            case .profile(let current):
+                profileConflict = ProfileConflict(previous: expected, latest: current)
+            case .missing:
+                profileConflict = ProfileConflict(previous: expected, latest: nil)
+            case .omitted:
+                profileConflict = nil
+                profileRead = false
+                await readProfile(reloading: true)
+                if isCurrent, !Task.isCancelled { notice = .profileChangedElsewhere }
+            }
+            return false
         } catch {
             guard isCurrent, !error.isCancellation else { return false }
             fail(details: error.diagnosticDetails)

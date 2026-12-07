@@ -1,4 +1,14 @@
-# Status — 2026-12-06
+# Status — 2026-12-07
+
+## 2026-12-07 · Conditional goal-profile writes (CB12)
+
+- Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.
+  Both handle conflicts before another write. Training goal removal also uses the last visible version.
+- A profile without `version` (an older server) keeps the re-GET comparison in the coach setup and the plain write in
+  Training goal. A create after a `null` read sends `If-None-Match: *` without another read.
+- Simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor, nutrition, decoding, APIClient
+  and analytics suites, 187 tests passed; `make lint` green. The contract examples (D381) decode with the app's models.
+  Not checked on a device or against the live server yet.
 
 ## 2026-12-06 · Analytics consent paths, PR #199
 
@@ -118,8 +128,7 @@ satisfied goal and height steps, and intentional goal changes clear disallowed f
 Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
 Regression coverage is in `CoachSetupModelTests`.
 
-**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule), CB9 (partial goal-profile
-writes) and CB12 (conditional goal-profile writes) in `docs/API_REQUESTS.md`.
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule) in `docs/API_REQUESTS.md`.
 
 ## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
 

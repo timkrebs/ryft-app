@@ -209,6 +209,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
   Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
 - The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
