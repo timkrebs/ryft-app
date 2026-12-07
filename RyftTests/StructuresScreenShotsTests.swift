@@ -16,7 +16,7 @@ struct StructuresScreenShotsTests {
         let english = Locale(identifier: "en_US")
         let screens: [(String, AnyView, CGFloat, CGFloat, String)] = [
             ("today", AnyView(TodayView().previewEnvironment(AppState.preview(flags: [.todayMyDay: true], scenario: .watch))
-                .environment(\.locale, english)), 1_900, 2_600, "today.ruler"),
+                .environment(\.locale, english)), 1_900, 2_600, "today.readinessGauge"),
             ("sleep-day", AnyView(SleepPreviewPage(.latest).environment(\.locale, english)), 1_900, 2_600, "sleep.numeral"),
             ("strain", AnyView(StrainView().previewEnvironment().environment(\.locale, english)), 1_500, 2_600, ""),
             ("my-day", AnyView(NavigationStack {

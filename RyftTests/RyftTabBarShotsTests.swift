@@ -25,7 +25,7 @@ struct RyftTabBarShotsTests {
                     // The home-indicator inset of the phones drawn: 34, whatever the simulator's window gets.
                     w.host.additionalSafeAreaInsets.bottom = max(0, 34 - w.window.safeAreaInsets.bottom)
                     try await w.wait("Today and the bar") {
-                        w.nodes().contains { $0.identifier == "today.ruler" } && w.nodes().contains { $0.identifier == "tab.today" }
+                        w.nodes().contains { $0.identifier == "today.readinessGauge" } && w.nodes().contains { $0.identifier == "tab.today" }
                     }
                     try await w.settle()
                     let format = UIGraphicsImageRendererFormat()

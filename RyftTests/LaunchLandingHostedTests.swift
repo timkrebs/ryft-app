@@ -8,7 +8,7 @@ import UIKit
 /// with the real Today. The overlay is held at its landing (`launchOverlayMoment`, 1 ms before done) while the model
 /// hides the header's lock-up, and the window is drawn; then the launch is done, the lock-up shows, and it is drawn
 /// again. The ink of the mark and of "RYFT" in the header's row must sit where the lock-up's own does, to half a point,
-/// at 402 and 390 wide. Before the fix the overlay's mark landed a top inset low, on the greeting, and the row was empty.
+/// at 402 and 390 wide.
 @MainActor
 @Suite(.serialized) struct LaunchLandingHostedTests {
     private let created = Date(timeIntervalSince1970: 1_792_600_000)
@@ -49,6 +49,9 @@ import UIKit
             try await w.wait("done") { model.phase == .done && !model.hidesHandOffTargets }
             try await w.settle()
             let landed = try ink(w, in: row, name: "landed")
+            let status = try #require(w.nodes().first { $0.identifier == "today.syncLine.line" })
+            #expect(status.frame.midY > lockUp.maxY, "the status line below the landed lock-up: \(status.frame)")
+            #expect(!w.nodes().contains { $0.label.hasPrefix("Good ") || $0.identifier == "today.header.calendar" })
 
             let markAtLanding = try #require(inFlight.mark, "the overlay drew no mark in the header's row \(row)")
             let markInHeader = try #require(landed.mark, "the header's mark in \(row)")

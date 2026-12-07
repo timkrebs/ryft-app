@@ -48,21 +48,6 @@ struct TodayViewModelTests {
         #expect(vm.lastUpdated == env.clock.now())
     }
 
-    @Test func greetingFollowsTheClock() {
-        let morning = Calendar.current.date(bySettingHour: 7, minute: 0, second: 0, of: .now)!
-        let (env, state, clock) = makeState(now: morning)
-        let vm = {
-            let sync = SyncService.ungated(env: env)
-            return TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
-        }()
-        // No account name in this state: the greeting goes without one (Nocturne, R-N2).
-        #expect(vm.greeting == String(localized: "Good morning"))
-        clock.set(Calendar.current.date(bySettingHour: 20, minute: 0, second: 0, of: .now)!)
-        #expect(vm.greeting == String(localized: "Good evening"))
-        state.user = MockData.user
-        #expect(vm.greeting == String(localized: "Good evening, \("Alex")"))
-    }
-
     /// Nothing cached at all: the card shows after one failed pass (a blank Today is the alternative).
     @Test func failureWithoutDataShowsTheCardAfterOnePass() async {
         let api = MockPlatformAPI()
@@ -84,10 +69,8 @@ struct TodayViewModelTests {
         #expect(api.count("day") == 3) // two silent retries first
     }
 
-    /// VN2: with nothing to show because the day couldn't load, the sub-line is the date alone: not "Your scores appear
-    /// after the first synced night", which a failed load can't know, and not the reason again (the status row and the
-    /// card say it). VoiceOver hears the greeting and the date. With the day cached, the score's own sentence.
-    @Test func aFailedLoadWithoutDataNeverSaysNothingHasSynced() async throws {
+    /// A failed read appears in the status line and error card, with an empty orbit if there is no cached day.
+    @Test func aFailedLoadUsesTheStatusLineAndKeepsCachedReadiness() async throws {
         let api = MockPlatformAPI()
         api.failure = APIError.transport(URLError(.timedOut))
         let (env, state, _) = makeState(api: api)
@@ -106,21 +89,12 @@ struct TodayViewModelTests {
             return
         }
         #expect(issue.reason == .unreachable && vm.hero == .score, "\(issue.reason), \(vm.hero)")
-        let english = Locale(identifier: "en_US")
-        let date = TodayContent.subLineDate(env.clock.now(), locale: english)
-        #expect(vm.content.subLine(locale: english) == date, "\(vm.content.subLine(locale: english))")
-        #expect(vm.sentence.isEmpty && vm.sentence != String(localized: "Your scores appear after the first synced night."))
-        let spoken = TodayView.spokenIntro(greeting: "Good morning", day: vm.content, locale: english)
-        #expect(spoken == "Good morning. \(TodayContent.spokenDate(env.clock.now(), locale: english)).", "\(spoken)")
+        #expect(vm.syncLine == .issue(.today))
+        #expect(vm.readiness == nil && !vm.showsTiles && vm.gaugeNote == nil)
 
-        // The same facts with the day cached: the score's sentence after the date.
-        var cached = vm.content.facts
-        cached.today = MockData.todayScore
-        let p = TodayPresentation.decide(cached.scores)
-        let content = TodayContent(facts: cached, presentation: p, hero: TodayStates.hero(cached, presentation: p),
-                                   hasDataSource: true, readinessWeek: [], detailSleepMin: nil)
-        #expect(cached.loadIssue == .unreachable && !content.sentence.isEmpty)
-        #expect(content.subLine(locale: english) == "\(date) · \(content.sentence)")
+        state.today = MockData.todayDetail
+        #expect(vm.syncLine == .issue(.today))
+        #expect(vm.readiness == MockData.todayScore.readiness.map(Double.init) && vm.showsTiles)
     }
 
     /// Criterion 8/9 from the failure itself: status, code, request ID and resource reach the card's issue,
@@ -239,7 +213,7 @@ struct TodayViewModelTests {
         #expect(vm.status == nil)
     }
 
-    @Test func calibratingSaysTheBaselinesAreForming() {
+    @Test func calibratingCountsTheBaselineNights() {
         let (env, state, _) = makeState()
         var detail = MockData.todayDetail
         detail.score = MockData.calibratingScore
@@ -248,9 +222,9 @@ struct TodayViewModelTests {
             let sync = SyncService.ungated(env: env)
             return TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
         }()
-        // The gauge counts the nights ("Baselines · 3 of 7 nights"); the sentence says what they're for (ui.md §1.5).
         #expect(vm.hero == .calibrating(nights: MockData.calibratingScore.baselineDays))
-        #expect(vm.sentence == String(localized: "Your baselines are still forming."))
+        let calibration = vm.content.orbit.calibration
+        #expect(calibration?.counted == MockData.calibratingScore.baselineDays && calibration?.required == 7)
         #expect(vm.readiness == nil)
     }
 
@@ -524,11 +498,11 @@ struct TodayStatesTests {
                               apiStatus: APIStatus())
     }
 
-    @Test func aFreshAccountImportsAndTheSentenceSaysSo() {
+    @Test func aFreshAccountShowsTheFirstImport() {
         let env = AppEnvironment.test()
         let vm = model(AppState(env: env))
         #expect(vm.hero.isImporting) // signed in, nothing scored, no backfill yet
-        #expect(vm.sentence == String(localized: "Your history is on its way."))
+        #expect(!vm.showsTiles)
         #expect(vm.syncLine == .upToDate(nil, demo: false))
     }
 
@@ -540,7 +514,7 @@ struct TodayStatesTests {
         // Nothing pretends to be today's: the gauge is an outline, the tiles are yesterday's, dimmed and dated.
         #expect(vm.readiness == nil && vm.tilesDimmed && vm.tileCaption == String(localized: "Yesterday"))
         #expect(vm.sleepText == Fmt.clock(minutes: 430) && vm.recoveryCaption == String(localized: "Yesterday"))
-        #expect(vm.sentence == String(localized: "Yesterday's readiness, until last night is scored."))
+        #expect(vm.content.pendingScoredDay == String(localized: "Last scored: \(String(localized: "Yesterday"))"))
         state.todayScenario = .importing
         #expect(vm.hero.isImporting)
         state.todayScenario = .calibrating
@@ -817,7 +791,7 @@ struct TodayNightAndScoringTests {
         #expect(gap.pendingTitle == String(localized: "Waiting for last night's sleep"))
         #expect(gap.pendingDetail.isEmpty) // the hint card says it, once
         #expect(!gap.pendingIsStatic && gap.watchHint?.isNight == true)
-        #expect(gap.sentence == String(localized: "Yesterday's readiness, until last night is scored."))
+        #expect(gap.pendingScoredDay == String(localized: "Last scored: \(String(localized: "Yesterday"))"))
         // Without the hint (after 15:00), the gauge's own line again.
         #expect(content(facts(now: at(15, 30))).pendingDetail == String(localized: "It's scored as soon as Apple Health has it."))
         // Scoring in time: the shipped words.
@@ -1362,7 +1336,7 @@ struct TodayPresentationTests {
                               apiStatus: APIStatus())
     }
 
-    @Test func theSentenceTilesAndNoteFollowTheRow() throws {
+    @Test func theOrbitTilesAndNoteFollowTheRow() throws {
         let yesterdayTitle = String(localized: "Yesterday")
         // A: the band word, the delta.
         let a = model(today: DailyScore(day: key, readiness: 84, recovery: 82, strain: 12.4, baselineDays: 30,
@@ -1373,7 +1347,7 @@ struct TodayPresentationTests {
         // B, a short history: "calibrating" under all three, no band word, no delta.
         let b = model(today: screenshot, history: history(4), status: .scored)
         #expect(b.hero == .calibrating(nights: 0) && b.readinessDelta == nil)
-        #expect(b.sentence == String(localized: "Your baselines are still forming."))
+        #expect(b.content.readinessLabel == String(localized: "Baselines"))
         #expect(b.tileCaption == String(localized: "today.tile.calibrating", defaultValue: "calibrating"))
         #expect(b.recoveryCaption == b.tileCaption && b.recoveryBand == nil && !b.tilesDimmed)
         // F3: the counter and a percentage don't stand side by side; Recovery is "—", the others stay.
@@ -1383,57 +1357,68 @@ struct TodayPresentationTests {
         // reason under the gauge and read with it.
         let bv = model(today: screenshot, history: history(30, vitals: false), status: .scored)
         #expect(bv.hero == .score && bv.readiness == 80 && bv.readinessDelta == nil)
-        #expect(bv.sentence == String(localized: "Your baselines are still forming."))
         #expect(bv.tileCaption == nil && !bv.tilesDimmed && bv.recoveryCaption == bv.recoveryBand && bv.recoveryBand != nil)
         #expect(bv.recoveryText == Fmt.percent(75) && bv.strainText == Fmt.strain(0.9))
         #expect(bv.gaugeNote == .needsVitals && bv.gaugeSpokenNote == TodayPresentation.Note.needsVitals.text)
         // ... and without a readiness: the baselines counting heart-rate nights, the note read on its own.
         let bb = model(today: scoredWithoutReadiness, history: history(30, vitals: false), status: .scored)
         #expect(bb.hero == .calibrating(nights: 0) && bb.gaugeNote == .needsVitals && bb.gaugeSpokenNote == nil)
-        #expect(bb.tileCaption == nil && bb.sentence == String(localized: "Your baselines are still forming."))
+        #expect(bb.tileCaption == nil && bb.content.readinessLabel == String(localized: "Baselines"))
         // C: yesterday's tiles, dimmed and dated; the raw night stays out until Apple Health has one.
         let c = model(today: try placeholder(), history: history(), status: .pending)
         #expect(c.hero.isPending && c.readiness == nil && c.readinessDelta == nil)
         #expect(c.tilesDimmed && c.tileCaption == yesterdayTitle && c.recoveryCaption == yesterdayTitle)
         #expect(c.sleepText == Fmt.clock(minutes: 430) && c.recoveryText == Fmt.percent(75) && c.strainText == Fmt.strain(0.9))
-        #expect(c.sentence == String(localized: "Yesterday's readiness, until last night is scored."))
+        #expect(c.content.pendingScoredDay == String(localized: "Last scored: \(yesterdayTitle)"))
         #expect(c.gaugeNote == nil)
         // D, today: the score without a delta, the note, today's tiles.
         let d = model(today: screenshot, history: history(), status: .scored)
         #expect(d.hero == .score && d.readiness == 80 && d.readinessDelta == nil)
         #expect(d.recoveryText == Fmt.percent(75) && !d.tilesDimmed && d.recoveryBand != nil)
-        #expect(d.sentence == String(localized: "Your baselines are being recalculated."))
         #expect(d.gaugeNote == .recalculating && d.gaugeSpokenNote == TodayPresentation.Note.recalculating.text)
-        // D, from yesterday: the day is in the sentence, the tiles and what VoiceOver hears.
+        // D, from yesterday: the tiles and the orbit name the day.
         let dy = model(today: scoredWithoutReadiness, history: history(), status: .scored)
         #expect(dy.hero == .score && dy.readiness == 76 && dy.tilesDimmed && dy.tileCaption == yesterdayTitle)
-        let date = yesterday.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        #expect(dy.sentence == String(localized: "Readiness from \(date), while your baselines are recalculated."))
-        #expect(dy.gaugeSpokenNote?.hasPrefix(TodayPresentation.Note.recalculating.text + ". ") == true)
-        // E: no tiles, no note; during the import the card stands in ...
+        let date = yesterday.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        #expect(dy.gaugeSpokenNote == TodayPresentation.Note.recalculating.text + ". " + String(localized: "From \(date)"))
+        // E: during the import, the card explains the missing scores.
         let e = model(today: nil, history: [], status: nil)
         #expect(e.hero.isImporting && e.presentation.row == .firstImport && !e.showsTiles && e.gaugeNote == nil)
-        // ... and with the backfill done and still nothing scored, the row alone hides them.
-        let done = model(today: nil, history: [], status: nil, backfillDone: true)
-        #expect(!done.hero.isImporting && done.presentation.row == .firstImport)
-        #expect(!done.showsTiles && done.gaugeNote == nil && done.readiness == nil)
-        #expect(done.sentence == String(localized: "Your scores appear after the first synced night."))
     }
 
-    /// The dimmed number's day, in the sentence as on the gauge and tiles: a night without the watch
+    @Test func completedFirstImportExplainsTheEmptyOrbit() {
+        let done = model(today: nil, history: [], status: nil, backfillDone: true)
+        let content = done.content
+        #expect(content.hero == .score && content.presentation.row == .firstImport)
+        #expect(!content.showsTiles && content.readiness == nil && content.orbit.scoredValues?.isEmpty == true)
+        let text = String(localized: "Your scores appear after the first synced night.")
+        #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
+    }
+
+    @Test func scoredDayWithoutReadinessExplainsTheMissingScore() {
+        let score = DailyScore(day: key, recovery: 60, strain: 3, baselineDays: 30, computedAt: now, scoringState: .scored)
+        let content = model(today: score, history: history(), status: .scored).content
+        #expect(content.hero == .score && content.presentation.row == .scored && content.readiness == nil)
+        let text = String(localized: "No readiness yet today. It appears once last night has synced.")
+        #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
+    }
+
+    /// The dimmed number's day on the orbit and tiles: a night without the watch
     /// left a gap, so the latest readiness is from two days ago, not yesterday's (review T2).
-    @Test func rowC_afterAGapDayTheSentenceSaysWhichDay() throws {
+    @Test func rowC_afterAGapDayTheOrbitNamesTheScoredDay() throws {
         let gap = Array(history().dropLast()) // no yesterday: the latest scored day is two days ago, readiness 70
         let c = model(today: try placeholder(), history: gap, status: .pending)
         let twoDaysAgo = try #require(DayFormat.date(from: dayKey(-2)))
         guard case .pending(let night) = c.hero else { Issue.record("expected pending"); return }
         #expect(night.previousReadiness == 70 && night.previousDay == twoDaysAgo)
-        let date = twoDaysAgo.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-        #expect(c.sentence == String(localized: "Readiness from \(date), until last night is scored."))
-        #expect(c.tileCaption == Fmt.dayTitle(twoDaysAgo, today: now) && c.tileCaption != String(localized: "Yesterday"))
-        // Yesterday scored: the sentence says so.
+        let date = twoDaysAgo.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        #expect(c.content.pendingSpokenNote.hasSuffix(String(localized: "From \(date)")))
+        let dayTitle = Fmt.dayTitle(twoDaysAgo, today: now)
+        #expect(c.content.pendingScoredDay == String(localized: "Last scored: \(dayTitle)"))
+        #expect(c.tileCaption == dayTitle && c.tileCaption != String(localized: "Yesterday"))
         let y = model(today: try placeholder(), history: history(), status: .pending)
-        #expect(y.sentence == String(localized: "Yesterday's readiness, until last night is scored."))
+        let yesterdayTitle = String(localized: "Yesterday")
+        #expect(y.content.pendingScoredDay == String(localized: "Last scored: \(yesterdayTitle)"))
     }
 
     /// `TodayView` reads one `TodayContent` per body: it says what the accessors say.
@@ -1442,7 +1427,7 @@ struct TodayPresentationTests {
                    model(today: try placeholder(), history: history(), status: .pending),
                    model(today: screenshot, history: history(30, vitals: false), status: .scored)] {
             let c = vm.content
-            #expect(c.hero == vm.hero && c.presentation == vm.presentation && c.sentence == vm.sentence)
+            #expect(c.hero == vm.hero && c.presentation == vm.presentation && c.hasDataSource == vm.hasDataSource)
             #expect(c.readiness == vm.readiness && c.readinessDelta == vm.readinessDelta && c.gaugeNote == vm.gaugeNote)
             #expect(c.sleepText == vm.sleepText && c.recoveryCaption == vm.recoveryCaption && c.tilesDimmed == vm.tilesDimmed)
             #expect(c.rawNight == vm.rawNight && c.showsTiles == vm.showsTiles)

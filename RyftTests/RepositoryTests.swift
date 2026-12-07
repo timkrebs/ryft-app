@@ -667,7 +667,6 @@ struct CalibrationSourceTests {
         let empty = DailyScore.empty(day: "2026-10-21")
         #expect(empty.state == nil && !empty.calibrating)
         #expect(empty.standing == .unscored)
-        #expect(!ReadinessCopy.sentence(score: empty).hasPrefix("Learning your baseline"))
     }
 
     /// The whole path in the app: wire row → repository → AppState.today → TodayViewModel: tiles say 75 %, the

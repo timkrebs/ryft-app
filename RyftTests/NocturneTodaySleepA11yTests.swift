@@ -3,12 +3,8 @@ import Testing
 import UIKit
 @testable import Ryft
 
-// VoiceOver on Today and on Sleep → Day, read from the real accessibility tree of a hosted window (docs/work/2026-11-16-nocturne/
-// design.md §P4-8's two reading-order tables and §P4-11 test 48): the order and the labels, one element each for a gauge,
-// a ruler, a tile and the hypnogram, the header traits on the lock-up, the greeting and "Sleep", the buttons' labels and
-// hints, and the disabled night buttons with the reason they give. Strings with a number or a date in them are matched
-// by their fixed words: the simulator's region decides the decimal mark and the date's order, and the greeting follows
-// the hour.
+// VoiceOver on Today and on Sleep → Day, read from the accessibility tree of a hosted window: reading order,
+// single elements for gauges and tiles, the heading traits, and labels and hints on the controls.
 
 @MainActor
 @Suite("Nocturne: VoiceOver on Today and Sleep", .serialized)
@@ -17,13 +13,13 @@ struct NocturneTodaySleepA11yTests {
 
     // MARK: hosting
 
-    private func today(_ scenario: TodayScenario = .watch, myDay: Bool = true, ax3: Bool = false,
+    private func today(_ scenario: TodayScenario = .watch, myDay: Bool = true, structureV2: Bool = false, ax3: Bool = false,
                        body: (HostedWindow) async throws -> Void) async throws {
-        let state = AppState.preview(flags: myDay ? [.todayMyDay: true] : [:], scenario: scenario)
+        let state = AppState.preview(flags: [.todayMyDay: myDay, .structureV2: structureV2], scenario: scenario)
         try await HostedWindow.run(width: Self.width, height: ax3 ? 6000 : 2600, typeSize: ax3 ? .accessibility3 : .large,
                                    category: ax3 ? .accessibilityExtraLarge : .large,
                                    TodayView().previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US"))) { w in
-            try await w.wait("Today's ruler") { w.nodes().contains { $0.identifier == "today.ruler" } }
+            try await w.wait("the orbit guide") { w.nodes().contains { $0.identifier == "today.guide.readiness" } }
             try await w.settle()
             try await body(w)
         }
@@ -62,20 +58,17 @@ struct NocturneTodaySleepA11yTests {
 
     // MARK: Today: reading order (§P4-8, the table)
 
-    @Test("Today reads lock-up, Calendar, Sync, greeting, status, gauge, ruler, the attention card, three tiles, then the cards below",
+    @Test("Today reads the lock-up, Sync, status, orbit, guide, attention card, three tiles, then the cards below",
           arguments: [false, true])
     func todayReadsInTheTablesOrder(ax3: Bool) async throws {
         try await today(ax3: ax3) { w in
             let nodes = w.nodes()
             let order = positions(nodes, [
                 { $0.label == "RYFT" },
-                { $0.identifier == "today.header.calendar" },
                 { $0.identifier == "today.header.sync" },
-                { $0.label.hasPrefix("Good ") },
                 { $0.identifier == "today.syncLine.line" },
                 { $0.identifier == "today.readinessGauge" },
                 { $0.identifier == "today.guide.readiness" },
-                { $0.identifier == "today.ruler" },
                 { $0.identifier == "today.watchHint.action" },
                 { $0.identifier == "today.tile.recovery" },
                 { $0.identifier == "today.guide.recovery" },
@@ -86,75 +79,61 @@ struct NocturneTodaySleepA11yTests {
                 { $0.identifier == "myday.title" },
             ])
             #expect(isAscending(order), "\(order) in \(nodes.map { $0.identifier ?? $0.label })")
-            // Nothing else is read between the header and the ruler, nor between the tiles: the label row's words are
-            // hidden, the gauge and the tiles are one element each, each followed by its guide button (RFT-194).
-            #expect(order[7] - order[0] == 7, "lock-up … ruler: \(order)")
-            #expect(order[14] - order[9] == 5, "the three tiles, each with its guide button, follow each other: \(order)")
+            #expect(order[0] == 0 && order[4] - order[0] == 4, "lock-up through the orbit's guide: \(order)")
+            #expect(order[11] - order[6] == 5, "the three tiles and their guide buttons are consecutive: \(order)")
         }
     }
 
     @Test("The label row under the gauge is hidden: the gauge says the band and the change itself")
     func theLabelRowIsNotRead() async throws {
         try await today { w in
-            let labels = w.nodes().map(\.label)
+            let labels = w.nodes().map { $0.label }
             // (The Trends card further down says "Up 11 versus 7\u{00A0}days" inside its own label; the row under the gauge would lead with it.)
             #expect(!labels.contains { $0.hasPrefix("Readiness ·") || $0.hasPrefix("Up 11") || $0.hasPrefix("▲") || $0 == "vs 7 d" },
                     "\(labels)")
             let gauge = try node(w, "today.readinessGauge")
-            #expect(gauge.value?.hasPrefix("84, High, Up 11 versus 7\u{00A0}days. Recovery 82\u{00A0}percent, Sleep 94\u{00A0}percent, Strain 12") == true,
+            #expect(gauge.value?.hasPrefix("84, High, on a scale from 0 to 100, Up 11 versus 7\u{00A0}days. Recovery 82\u{00A0}percent, Sleep 94\u{00A0}percent, Strain 12") == true,
                     "\(gauge.value ?? "nil")")
         }
     }
 
     // MARK: Today: traits
 
-    @Test("The lock-up and the greeting are headers; the buttons are not")
+    @Test("The lock-up is Today's first heading")
     func todayHeaderTraits() async throws {
         try await today { w in
             let lockUp = try #require(w.nodes().first { $0.label == "RYFT" })
             #expect(lockUp.traits.contains(.header), "the lock-up")
-            let greeting = try #require(w.nodes().first { $0.label.hasPrefix("Good ") })
-            #expect(greeting.traits.contains(.header), "the greeting")
-            #expect(!greeting.traits.contains(.button))
-            for id in ["today.header.calendar", "today.syncLine.line", "today.tile.recovery", "today.tile.sleep", "today.tile.strain"] {
+            #expect(!lockUp.traits.contains(.button))
+            for id in ["today.header.sync", "today.syncLine.line", "today.tile.recovery", "today.tile.sleep", "today.tile.strain"] {
                 let button = try node(w, id)
                 #expect(button.traits.contains(.button) && !button.traits.contains(.header), "\(id)")
             }
-            let headers = w.nodes().filter { $0.traits.contains(.header) }.map(\.label)
-            #expect(headers.prefix(2).map { $0 == "RYFT" || $0.hasPrefix("Good ") } == [true, true], "\(headers)")
+            let headers = w.nodes().compactMap { $0.traits.contains(.header) ? $0.label : nil }
+            #expect(headers.first == "RYFT" && headers.filter { $0 == "RYFT" }.count == 1, "\(headers)")
         }
     }
 
     // MARK: Today: labels, values and hints
 
-    @Test("The greeting is one element: the greeting with the first name, the date in full, then the sentence")
-    func theGreetingIsOneSentence() async throws {
-        try await today { w in
-            let greeting = try #require(w.nodes().first { $0.label.hasPrefix("Good ") })
-            let parts = greeting.label.components(separatedBy: ". ")
-            #expect(parts.count == 3, "greeting, date, sentence: \(greeting.label)")
-            #expect(parts[0].hasSuffix(", Alex"), "\(parts[0])")
-            #expect(["Good morning", "Good afternoon", "Good evening"].contains { parts[0].hasPrefix($0) })
-            #expect(greeting.label.hasSuffix("Your health is in balance."), "\(greeting.label)")
-            // The visible sub-line has the date short and the sentence after a dot; neither is a second element.
-            #expect(!w.nodes().contains { $0.label.hasPrefix("Your health is in balance") })
-        }
-    }
-
-    @Test("Calendar is a button with its hint; the status line is a button that opens the sync details")
-    func theHeaderButtonsAndTheStatusRow() async throws {
-        try await today { w in
-            let calendar = try node(w, "today.header.calendar")
-            #expect(calendar.label == "Calendar" && hint(calendar) == "Opens My Day" && calendar.isEnabled)
+    @Test("The status line is directly below the compact header", arguments: [false, true], [false, true])
+    func statusIsTheOnlyRowBetweenHeaderAndOrbit(myDay: Bool, structureV2: Bool) async throws {
+        try await today(myDay: myDay, structureV2: structureV2) { w in
+            let nodes = w.nodes()
+            #expect(!nodes.contains { $0.label.hasPrefix("Good ") || $0.label.contains("Your health is in balance.") })
+            #expect(!nodes.contains { $0.identifier == "today.header.calendar" || $0.label == "Calendar" })
+            let lockUp = try #require(nodes.first { $0.label == "RYFT" })
+            let trailing = try node(w, structureV2 ? "header.avatar" : "today.header.sync")
             let status = try node(w, "today.syncLine.line")
-            #expect(status.label.hasPrefix("Demo data") && hint(status) == "Opens sync details")
-        }
-    }
-
-    @Test("Without My Day there is no Calendar in the tree")
-    func noCalendarWithoutMyDay() async throws {
-        try await today(myDay: false) { w in
-            #expect(!w.nodes().contains { $0.identifier == "today.header.calendar" || $0.label == "Calendar" })
+            let gauge = try node(w, "today.readinessGauge")
+            #expect(status.label.hasPrefix("Demo data") && hint(status) == "Opens sync details" && status.isEnabled)
+            // Both start on the 20 pt inset: the status line at it, the lock-up's frame (which hugs the drawn mark, its outer
+            // ring ~1 pt inside the 26 pt box) at it or just inside.
+            #expect(abs(status.frame.minX - Theme.Metrics.screenPadding) < 0.5, "the status line's leading edge: \(status.frame)")
+            let markInset = lockUp.frame.minX - status.frame.minX
+            #expect(markInset >= -0.01 && markInset <= 1.5, "the lock-up starts with the status line, less the mark's own margin: \(lockUp.frame), \(status.frame)")
+            #expect(status.frame.midY > trailing.frame.maxY && status.frame.midY < gauge.frame.minY)
+            #expect(nodes.contains { $0.identifier == "myday.title" } == myDay)
         }
     }
 
@@ -191,32 +170,32 @@ struct NocturneTodaySleepA11yTests {
         }
     }
 
-    @Test("The ruler and the gauge say what there is to say in each state",
+    @Test("The orbit alone speaks the readiness state",
           arguments: [
-              (TodayScenario.watch, "today.readinessGauge", "84, high, on a scale from 0 to 100"),
-              (.learningHRV, "today.readinessGauge", "78, on a scale from 0 to 100"),
-              (.calibrating, "today.baselineGauge", "No readiness yet, on a scale from 0 to 100"),
-              (.pending, "today.pendingGauge", "No readiness yet, on a scale from 0 to 100"),
-              (.pendingNoPrevious, "today.pendingGauge", "No readiness yet, on a scale from 0 to 100"),
+              (TodayScenario.watch, "today.readinessGauge", "84, High, on a scale from 0 to 100"),
+              (.learningHRV, "today.readinessGauge", "78, on a scale from 0 to 100."),
+              (.calibrating, "today.baselineGauge", "Readiness appears once the baselines are complete."),
+              (.pending, "today.pendingGauge", "Not scored yet"),
+              (.pendingNoPrevious, "today.pendingGauge", "Not scored yet"),
           ])
-    func theRulerAndTheGaugePerState(_ row: (scenario: TodayScenario, gauge: String, ruler: String)) async throws {
+    func theOrbitSpeaksEachState(_ row: (scenario: TodayScenario, gauge: String, spoken: String)) async throws {
         try await today(row.scenario) { w in
             let nodes = w.nodes()
-            let ruler = try node(w, "today.ruler")
-            #expect(ruler.label == "Readiness scale" && ruler.value == row.ruler, "\(ruler.value ?? "nil")")
+            #expect(!nodes.contains { $0.identifier == "today.ruler" || $0.label == "Readiness scale" })
             let gauge = try node(w, row.gauge)
-            #expect(gauge.label.isEmpty == false)
-            let order = positions(nodes, [{ $0.identifier == row.gauge }, { $0.identifier == "today.ruler" }])
-            #expect(isAscending(order), "the gauge before its ruler: \(order)")
+            #expect(!gauge.label.isEmpty && gauge.value?.contains(row.spoken) == true, "\(gauge.value ?? "nil")")
+            let order = positions(nodes, [{ $0.identifier == "today.syncLine.line" }, { $0.identifier == row.gauge },
+                                          { $0.identifier == "today.guide.readiness" }])
+            #expect(isAscending(order), "status before the orbit and its guide: \(order)")
         }
     }
 
     // MARK: Today: one element each
 
-    @Test("The gauge, the ruler and each tile are one element; nothing inside them is read on its own")
-    func todayHasOneElementPerGaugeRulerAndTile() async throws {
+    @Test("The gauge and each tile are one VoiceOver element")
+    func todayHasOneElementPerGaugeAndTile() async throws {
         try await today { w in
-            for id in ["today.readinessGauge", "today.ruler", "today.tile.recovery", "today.tile.sleep", "today.tile.strain"] {
+            for id in ["today.readinessGauge", "today.tile.recovery", "today.tile.sleep", "today.tile.strain"] {
                 #expect(w.nodes().filter { $0.identifier == id }.count == 1, "\(id) once")
                 // A tile's guide button (RFT-194) sits on its title, a sibling element, not part of the tile.
                 let inside = elements(in: try node(w, id).frame, of: w).filter { !$0.hasPrefix("today.guide.") }
@@ -255,15 +234,15 @@ struct NocturneTodaySleepA11yTests {
         let flip = LaunchFlip()
         let state = AppState.preview(flags: [.todayMyDay: true], scenario: .watch)
         try await HostedWindow.run(width: Self.width, height: 2600, FlippedToday(flip: flip, state: state)) { w in
-            try await w.wait("Today's ruler") { w.nodes().contains { $0.identifier == "today.ruler" } }
+            try await w.wait("the orbit guide") { w.nodes().contains { $0.identifier == "today.guide.readiness" } }
             try await w.settle()
             #expect(!w.nodes().contains { $0.identifier == "today.readinessGauge" }, "in flight: nothing in the slot")
-            let rulerInFlight = try node(w, "today.ruler").frame
+            let guideInFlight = try node(w, "today.guide.readiness").frame
             flip.reveals = false
             try await w.wait("the gauge") { w.nodes().contains { $0.identifier == "today.readinessGauge" } }
             try await w.settle()
-            let ruler = try node(w, "today.ruler").frame
-            #expect(abs(ruler.minY - rulerInFlight.minY) < 1, "the slot kept its place: \(rulerInFlight.minY) then \(ruler.minY)")
+            let guide = try node(w, "today.guide.readiness").frame
+            #expect(abs(guide.minY - guideInFlight.minY) < 1, "the slot kept its place: \(guideInFlight.minY) then \(guide.minY)")
         }
     }
 

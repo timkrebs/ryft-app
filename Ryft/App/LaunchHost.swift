@@ -30,7 +30,7 @@ struct LaunchHost<Root: View>: View {
             .onChange(of: model.coversRoot) { covered, covers in
                 guard covered, !covers, model.movesFocusToRoot else { return }
                 // On the next turn, once the root is back in the accessibility tree: focus lands on its first element
-                // (Today's header, then the greeting).
+                // (Today's lock-up).
                 Task { AccessibilityNotification.ScreenChanged(nil).post() }
             }
     }

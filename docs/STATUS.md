@@ -1,4 +1,25 @@
-# Status — 2026-12-06
+# Status — 2026-12-07
+
+## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
+
+The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
+three PRs, one per tab.
+- **Today (this PR, Q11 and Q12).**
+  - Done. Today has the compact header: the lock-up and its trailing controls. The greeting, its sub-line and the
+    Calendar button are gone. My Day opens from its card. The sync status line sits small below the header. The
+    readiness ruler is gone, and the orbit's label row carries the band and the seven-day change.
+  - Done. The two empty states that only the sub-line explained get a note under the orbit: no night scored yet, and
+    a scored day without readiness. 24 catalog keys that are no longer used are removed.
+- **Q14.** Already so: the coach brief card is first under the tiles, above My Day (#184). Nothing changed.
+- **Onboarding (Q5).**
+  - Done. Back sits beside the step strip. It re-opens only About you (from Wear) and Wear (from the next screen).
+  - Not done: Back into consent, invite, the analytics opt-in, Apple Health or notifications. Those are gates or
+    system prompts.
+  - So About you, which follows consent, shows no Back in a normal run.
+- **Nutrition (Q41).** Done. The serving preview has a Meal type row. The choice applies on Add to meal.
+- Checked on the iOS 27.2 simulator (1 worker): targeted unit suites for each PR and `NutritionUITests`, plus
+  `make lint` on this PR.
+- Simulator only: no preview captures, and no device run for any of the three.
 
 ## 2026-12-06 · Analytics consent paths, PR #199
 

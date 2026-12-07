@@ -219,33 +219,6 @@ struct TodayCalibrationDecisionTests {
         let q = TodayPresentation.decide(off)
         #expect(ReadinessSnapshot.make(day: day, presentation: q, now: Date(timeIntervalSince1970: 1_792_650_000))?.kind == snapshot.kind)
     }
-
-    @Test("no_* rows never say nights to go", arguments: [(0, 74 as Int?), (0, nil), (3, 74), (6, nil), (24, 70)])
-    func noReasonRowsNeverCountNights(_ days: Int, _ readiness: Int?) {
-        for reason in [CalibratingReason.noHrv, .noRhr] {
-            let row = DailyScore(day: day, readiness: readiness, state: .calibrating, baselineDays: days, calibrating: true,
-                                 computedAt: Date(timeIntervalSince1970: 1_792_650_000), scoringState: .scored,
-                                 baselineHrvDays: days, baselineRhrDays: 24, calibratingReason: reason)
-            let sentence = ReadinessCopy.sentence(score: row)
-            #expect(!sentence.contains("nights to go"), "\(sentence)")
-            #expect(sentence != ReadinessCopy.sentence(for: .calibrating, nightsToGo: row.nightsToGo))
-            #expect(!sentence.hasDigit, "\(sentence)")
-        }
-        // The legacy row keeps its counter.
-        let legacy = DailyScore(day: day, readiness: readiness, state: .calibrating, baselineDays: days, calibrating: true,
-                                computedAt: Date(timeIntervalSince1970: 1_792_650_000), scoringState: .scored)
-        #expect(ReadinessCopy.sentence(score: legacy).contains("to go"))
-    }
-
-    @Test func theNoNightSentenceAndTheScoredOne() {
-        let withNight = DailyScore(day: day, readiness: 74, baselineDays: 0, calibrating: true,
-                                   computedAt: Date(timeIntervalSince1970: 1_792_650_000), scoringState: .scored,
-                                   baselineHrvDays: 0, baselineRhrDays: 24, calibratingReason: .noHrv)
-        #expect(ReadinessCopy.sentence(score: withNight) == "Readiness from the signals that reached RYFT.")
-        var noNight = withNight
-        noNight.readiness = nil
-        #expect(ReadinessCopy.sentence(score: noNight) == "No readiness yet today. It appears once last night has synced.")
-    }
 }
 
 // MARK: - naming the signal and the tracker

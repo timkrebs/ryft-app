@@ -17,8 +17,7 @@ struct CircleButton: View {
     private let accessibilityLabel: Text
     private let action: () -> Void
 
-    /// - Parameter iconSize: the symbol's point size, 14 by default; Today's calendar is 16 (design.md §P4-1, D4-8). The
-    ///   weight stays `.regular`, so the stroke is the component's (≈ 1.3 pt).
+    /// - Parameter iconSize: the symbol's point size, 14 by default at regular weight.
     init(systemImage: String, iconSize: CGFloat = CircleButton.iconSize, accessibilityLabel: Text,
          action: @escaping () -> Void) {
         self.systemImage = systemImage

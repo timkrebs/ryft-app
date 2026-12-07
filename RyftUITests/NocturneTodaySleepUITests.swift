@@ -1,9 +1,7 @@
 import XCTest
 
-/// Today and Sleep in Nocturne, in demo mode (docs/work/2026-11-16-nocturne/design.md §P4-11 test 51): Today shows the header,
-/// the gauge, the ruler and the three tiles; the Sleep tile opens Sleep; Previous night, then Next night, returns to the
-/// latest night and disables Next; Calendar opens My Day; and the launch ends with the lock-up in the header. Found by the
-/// identifiers and the VoiceOver labels; no snapshots, and every wait is on a condition.
+/// Today and Sleep in Demo data: the compact header, status, orbit and three tiles, My Day through its card,
+/// the Sleep tile's route, night navigation and the launch's landing in the lock-up.
 final class NocturneTodaySleepUITests: XCTestCase {
     /// Generous: a cold simulator on CI loads Today first.
     private let wait: TimeInterval = 45
@@ -30,13 +28,21 @@ final class NocturneTodaySleepUITests: XCTestCase {
     // MARK: Today
 
     @MainActor
-    func testTodayShowsTheHeaderTheGaugeTheRulerAndThreeTiles() throws {
+    func testTodayShowsTheCompactHeaderStatusOrbitAndThreeTiles() throws {
         let app = launchDemo()
         XCTAssertTrue(element(app, "today.readinessGauge").waitForExistence(timeout: wait), "the gauge")
         XCTAssertTrue(lockUp(in: app).exists, "the lock-up in the header")
-        XCTAssertTrue(app.buttons["today.header.calendar"].exists, "Calendar, with My Day on in demo")
-        XCTAssertEqual(app.buttons["today.header.calendar"].label, "Calendar")
-        XCTAssertTrue(element(app, "today.ruler").exists, "the ruler")
+        let sync = app.buttons["today.syncLine.line"]
+        let gauge = element(app, "today.readinessGauge")
+        XCTAssertTrue(sync.exists && sync.label.hasPrefix("Demo data"))
+        XCTAssertLessThan(lockUp(in: app).frame.maxY, sync.frame.midY)
+        XCTAssertLessThan(sync.frame.midY, gauge.frame.minY)
+        XCTAssertTrue((gauge.value as? String ?? "").contains("Up 11 versus 7\u{00A0}days"))
+        XCTAssertTrue(app.buttons["today.guide.readiness"].exists)
+        XCTAssertFalse(app.buttons["today.header.calendar"].exists)
+        XCTAssertFalse(element(app, "today.ruler").exists)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH 'Good ' OR label CONTAINS 'Your health is in balance.'")).firstMatch.exists)
         for tile in ["recovery", "sleep", "strain"] {
             let element = app.buttons["today.tile.\(tile)"]
             app.reveal(element)
@@ -45,11 +51,12 @@ final class NocturneTodaySleepUITests: XCTestCase {
     }
 
     @MainActor
-    func testCalendarOpensMyDay() throws {
+    func testMyDayCardOpensMyDay() throws {
         let app = launchDemo()
-        let calendar = app.buttons["today.header.calendar"]
-        XCTAssertTrue(calendar.waitForExistence(timeout: wait))
-        calendar.tap()
+        let title = app.buttons["myday.title"]
+        app.reveal(title)
+        XCTAssertTrue(title.waitForExistence(timeout: wait))
+        title.tap()
         XCTAssertTrue(app.otherElements["myday.view"].waitForExistence(timeout: wait), "My Day opens on a push")
     }
 
@@ -103,6 +110,9 @@ final class NocturneTodaySleepUITests: XCTestCase {
         let gauge = element(app, "today.readinessGauge")
         XCTAssertTrue(gauge.waitForExistence(timeout: 10), "the gauge, after the move")
         XCTAssertTrue(gauge.isHittable, "nothing covers Today")
-        XCTAssertTrue(app.buttons["today.header.calendar"].exists)
+        let status = app.buttons["today.syncLine.line"]
+        XCTAssertTrue(status.isHittable)
+        XCTAssertLessThan(lockUp(in: app).frame.maxY, status.frame.midY)
+        XCTAssertFalse(app.buttons["today.header.calendar"].exists)
     }
 }

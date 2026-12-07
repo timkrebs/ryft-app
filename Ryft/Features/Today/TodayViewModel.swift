@@ -1,8 +1,7 @@
 import Foundation
 import Observation
 
-/// The morning briefing: greeting and state sentence, readiness against the days
-/// before, the three tiles, the 7-day trend and one status line. While data is on its
+/// Today's readiness, the three tiles, the 7-day trend and sync status. While data is on its
 /// way the gauge's place goes to what's true right now (`TodayStates`): the first
 /// import, a night being scored, the baseline being learned.
 @MainActor
@@ -58,12 +57,6 @@ final class TodayViewModel {
     private var score: DailyScore? { facts.today }
 
     var hasDataSource: Bool { state.hasDataSource }
-    /// The first word of the account's name (`User.name`, `full_name`); nil when the sign-in gave none (R-N2).
-    var firstName: String? { ReadinessCopy.firstName(state.user?.name) }
-    /// "Good evening, Alex", or "Good evening" without a name.
-    var greeting: String { ReadinessCopy.greeting(at: env.clock.now(), name: firstName) }
-    /// Says what the gauge shows, about the same day (ui.md §1.5).
-    var sentence: String { content.sentence }
     var isOffline: Bool { !env.connectivity.isOnline }
     /// "No Health data yet", or, after "Not now" on Connect Apple Health, the way back (its "connect" variant).
     var showsHealthHint: Bool {
@@ -187,7 +180,7 @@ final class TodayViewModel {
         f.online = env.connectivity.isOnline
         f.gate = gate
         f.syncFailed = !state.isDemo && sync.lastError != nil && env.settings.isConfigured
-        f.loadIssue = state.refreshIssue?.reason
+        f.hasLoadIssue = state.refreshIssue != nil
         f.isLoading = state.isLoading
         f.isDemo = state.isDemo
         f.syncs = !state.isDemo && env.auth.isSignedIn && env.settings.isConfigured && env.health.isAvailable
@@ -391,56 +384,6 @@ struct TodayContent {
         return ScoreGuideContent(score: tiles.source, blocker: blocker, shown: shown)
     }
 
-    /// Says what the gauge shows, about the same day (ui.md §1.5). Empty when today couldn't load and nothing is cached:
-    /// the status row and the error card say why, and nothing has been shown to describe (VN2).
-    var sentence: String {
-        guard hasDataSource else { return String(localized: "Let's get you set up.") }
-        if hero.isImporting { return String(localized: "Your history is on its way.") }
-        let p = presentation
-        switch p.gauge {
-        case .pending(let night):
-            // The gauge and the line say what's happening to the night (the hint card where it is); this says
-            // what the dimmed number is, and from which day.
-            guard night.previousReadiness != nil else {
-                return night.waitingForSleep ? String(localized: "Last night hasn't reached RYFT yet.")
-                    : String(localized: "Your night is being scored.")
-            }
-            if let day = night.previousDay,
-               !Calendar.current.isDate(day, inSameDayAs: DayFormat.shift(facts.now, days: -1)) {
-                // A gap day before last night (a night without the watch): its date, as the gauge and tiles have it.
-                let date = day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-                return String(localized: "Readiness from \(date), until last night is scored.")
-            }
-            return String(localized: "Yesterday's readiness, until last night is scored.")
-        case .baselines:
-            return String(localized: "Your baselines are still forming.")
-        case .readiness where p.note?.isBlocked == true:
-            // N1 / N2, whatever the row's reason (a `short_history` row is N1 early when the setup knows).
-            return ReadinessCopy.blockedSentence(readiness: facts.today?.readiness)
-        case .readiness where p.note == .needsVitals || p.note.map(Self.isLearning) == true:
-            // The platform's readiness while its baselines fill (S2) or can't (L); the note under the gauge says
-            // which.
-            return String(localized: "Your baselines are still forming.")
-        case .readiness where p.row == .recalculating:
-            guard p.tiles.isEarlierDay, let day = p.tiles.source?.date else {
-                return String(localized: "Your baselines are being recalculated.")
-            }
-            // A date, never "Yesterday": the sentence reads "Readiness from Tue 20 Oct, …" in both languages.
-            let date = day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-            return String(localized: "Readiness from \(date), while your baselines are recalculated.")
-        case .readiness, .firstImport:
-            // Nothing to show because the day couldn't load: no sentence. "Your scores appear after the first synced
-            // night" is what a failed load can't know, and the status row and the card already say why (VN2).
-            if facts.today == nil, facts.loadIssue != nil { return "" }
-            return ReadinessCopy.sentence(score: facts.today)
-        }
-    }
-
-    private static func isLearning(_ note: TodayPresentation.Note) -> Bool {
-        if case .learning = note { return true }
-        return false
-    }
-
     /// The gauge's number: the readiness of the day it shows, else nil.
     var readiness: Double? {
         guard case .readiness(let value) = presentation.gauge else { return nil }
@@ -458,14 +401,20 @@ struct TodayContent {
     /// Only for today's settled score (row A): a calibrating or borrowed number has no fair comparison.
     var readinessDelta: MetricDelta? { presentation.showsDelta ? .vsSevenDayMean(readinessWeek) : nil }
 
-    /// "Recalculating your baselines" (row D) or why the baselines can't fill (row B), under the gauge.
-    var gaugeNote: TodayPresentation.Note? { hero.isImporting ? nil : presentation.note }
+    /// The explanation under the gauge. A failed read can't establish that no night has synced.
+    var gaugeNote: TodayPresentation.Note? {
+        guard !hero.isImporting else { return nil }
+        if presentation.row == .firstImport, facts.engine.backfillDone, !facts.hasLoadIssue {
+            return .firstSyncedNight
+        }
+        return presentation.note
+    }
 
-    /// What VoiceOver adds to the readiness gauge's value (rows D and B with a readiness): the note, and the
-    /// day when it isn't today. Under the baselines gauge the note is read on its own.
+    /// VoiceOver reads the note with the readiness gauge, and the day if it shows an earlier one.
+    /// Under the baselines gauge the note is read on its own.
     var gaugeSpokenNote: String? {
         let p = presentation
-        guard case .readiness = p.gauge, let note = gaugeNote else { return nil }
+        guard hero == .score, let note = gaugeNote else { return nil }
         guard p.tiles.isEarlierDay, let day = p.tiles.source?.date else { return note.text }
         let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
         return note.text + ". " + String(localized: "From \(date)")
@@ -525,7 +474,7 @@ struct TodayContent {
                comment: "Under each of Today's tiles while the baselines fill (still calibrating, not done).")
     }
 
-    // MARK: Nocturne: label row, ruler, the tiles' week (design.md §P4-1, §P4-4)
+    // MARK: Nocturne: label row and the tiles' week (design.md §P4-1, §P4-4)
 
     /// Under the gauge: "Readiness · High" for a readiness in a band; "Readiness" alone while a calibration note owns the
     /// line (`showsReadinessBand` false) or without a number; "Baselines" beside the baselines counter.
@@ -535,66 +484,6 @@ struct TodayContent {
         let band = MetricSpec.scoreBand(readiness).label
         return String(localized: "Readiness · \(band)",
                       comment: "Under Today's gauge: \"Readiness\", then the band word (High, Moderate, Low).")
-    }
-
-    /// The readiness ruler's zone: the high band (`MetricSpec.scoreBand`, ≥ 67), always marked, not "the current band".
-    /// None where a number is not placed in a band: beside the baselines counter or under a calibration note.
-    var rulerZone: ClosedRange<Double>? {
-        guard showsReadinessBand else { return nil }
-        if case .calibrating = hero { return nil }
-        return RulerScale.zone(lo: TodayLayout.highBand, hi: 100)
-    }
-
-    /// The ruler's needle: the gauge's readiness; none while pending, calibrating or empty.
-    var rulerValue: Double? { readiness }
-
-    /// Under the ruler: "0 · low · moderate · high · 100" beside its zone, "0 · 100" without one.
-    var rulerLabels: [String] {
-        guard rulerZone != nil else { return ["0", "100"] }
-        return ["0", Self.rulerWord(.low), Self.rulerWord(.moderate), Self.rulerWord(.high), "100"]
-    }
-
-    /// The ruler's VoiceOver value (§P4-8 row 6): "84, high, on a scale from 0 to 100"; without a band "84, on a scale
-    /// from 0 to 100"; without a number "No readiness yet, on a scale from 0 to 100".
-    var rulerSpoken: String {
-        guard let readiness else {
-            return String(localized: "No readiness yet, on a scale from 0 to 100",
-                          comment: "VoiceOver value of Today's readiness ruler while there is no readiness (pending, calibrating, nothing scored).")
-        }
-        let value = Int(readiness.rounded(Rounding.rule))
-        guard rulerZone != nil else {
-            return String(localized: "\(value), on a scale from 0 to 100",
-                          comment: "VoiceOver value of Today's readiness ruler when the number is not placed in a band (calibrating).")
-        }
-        let word = Self.rulerWord(TodayContent.band(readiness))
-        return String(localized: "\(value), \(word), on a scale from 0 to 100",
-                      comment: "VoiceOver value of Today's readiness ruler: the readiness, its band in lower case (low, moderate, high).")
-    }
-
-    /// `MetricSpec.scoreBand`'s thresholds (≥ 67 high, ≥ 34 moderate, else low), as the ruler names them.
-    enum Band: Equatable { case low, moderate, high }
-
-    static func band(_ readiness: Double) -> Band {
-        switch Int(readiness.rounded(Rounding.rule)) {
-        case 67...: return .high
-        case 34...: return .moderate
-        default: return .low
-        }
-    }
-
-    /// The ruler's scale words, lower case (the band words, as a scale).
-    static func rulerWord(_ band: Band) -> String {
-        switch band {
-        case .low:
-            return String(localized: "today.ruler.low", defaultValue: "low",
-                          comment: "Scale word under Today's readiness ruler, lower case: the low band (under 34).")
-        case .moderate:
-            return String(localized: "today.ruler.moderate", defaultValue: "moderate",
-                          comment: "Scale word under Today's readiness ruler, lower case: the moderate band (34 to 66).")
-        case .high:
-            return String(localized: "today.ruler.high", defaultValue: "high",
-                          comment: "Scale word under Today's readiness ruler, lower case: the high band (67 and up).")
-        }
     }
 
     /// The 7 days the tiles' series cover, oldest first, ending on the tiles' day (the same day for all three, ui.md §1):
@@ -617,23 +506,6 @@ struct TodayContent {
     /// The tiles' day's strain, and its band word.
     var strain: Double? { tiles.source?.strain }
     var strainBand: TodayStrainBand? { strain.map(TodayStrainBand.init) }
-
-    /// The visible date in the sub-line: "Sunday, Nov 15" (`EEEE, MMM d`) in the screen's locale.
-    static func subLineDate(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        date.formatted(Date.FormatStyle(locale: locale).weekday(.wide).month(.abbreviated).day())
-    }
-
-    /// The same date for VoiceOver: "Sunday, November 15".
-    static func spokenDate(_ date: Date, locale: Locale = .autoupdatingCurrent) -> String {
-        date.formatted(Date.FormatStyle(locale: locale).weekday(.wide).month(.wide).day())
-    }
-
-    /// "Sunday, Nov 15 · Your health is in balance." (§P4-1 row 3); the date alone without a sentence.
-    func subLine(locale: Locale = .autoupdatingCurrent) -> String {
-        let date = Self.subLineDate(facts.now, locale: locale)
-        let sentence = sentence
-        return sentence.isEmpty ? date : "\(date) · \(sentence)"
-    }
 
     /// Last night from Apple Health beside the pending gauge (raw totals, not a score); not while
     /// waiting for sleep, when no night has arrived.
@@ -704,9 +576,7 @@ struct TodaySyncFacts: Equatable {
     /// The gate the account is behind (onboarding's word, or a refused upload's).
     var gate: OnboardingCoordinator.Step?
     var syncFailed = false
-    /// Why a read failed past `RefreshPolicy`'s threshold (`AppState.refreshIssue`: the status line's "Couldn't load
-    /// today" and the error card), or nil. With nothing to show, the sub-line is the date alone (VN2).
-    var loadIssue: RefreshIssue.Reason?
+    var hasLoadIssue = false
     var isLoading = false
     var isDemo = false
     /// A signed-in account on a configured platform with Apple Health: its data syncs.
@@ -822,7 +692,7 @@ struct PendingNight: Equatable, Sendable {
     }
 }
 
-/// The one line under the greeting: what the sync is doing, in a few words.
+/// The one line under the header: what the sync is doing, in a few words.
 enum SyncLine: Equatable {
     case actionNeeded(OnboardingCoordinator.Step)
     case offline
@@ -1101,7 +971,7 @@ enum TodayStates {
         switch p.gauge {
         case .pending(let night): return .pending(night)
         case .baselines(let nights): return .calibrating(nights: nights)
-        // Nothing scored and no import running: the empty gauge, "Your scores appear after the first synced night".
+        // After the first import, row E draws the empty orbit with an explanation when the read succeeded.
         case .readiness, .firstImport: return .score
         }
     }
@@ -1298,6 +1168,10 @@ struct TodayPresentation: Equatable, Sendable {
 
     /// The line under the gauge (`GaugeNote`), with its reason.
     enum Note: Equatable, Sendable {
+        /// Row E after the first import, with no scored nights.
+        case firstSyncedNight
+        /// A scored day whose readiness is missing.
+        case noReadiness
         /// Row D: the platform says calibrating while the history has the nights a baseline needs.
         case recalculating
         /// Row B with a long history but under 7 nights with HRV and resting HR in it (lead decision 2,
@@ -1383,7 +1257,8 @@ struct TodayPresentation: Equatable, Sendable {
         }
         // 5 (A): not calibrating is settled, whatever `calibrating_reason` says.
         guard today.calibrating else {
-            return TodayPresentation(row: .scored, gauge: .readiness(today.readiness), tiles: Tiles(source: today), note: nil)
+            return TodayPresentation(row: .scored, gauge: .readiness(today.readiness), tiles: Tiles(source: today),
+                                     note: today.readiness == nil ? .noReadiness : nil)
         }
         switch today.calibratingReason {
         case nil:
@@ -1393,7 +1268,7 @@ struct TodayPresentation: Equatable, Sendable {
             return shortHistory(today, f)
         case .noHrv?, .noRhr?:
             // N1 / N2: waiting won't end it, so no counter, in the app or the widget. The platform's readiness, or
-            // the empty gauge when the day has none (no night: the sentence says so); the note names the signal.
+            // the empty gauge when the day has none. The note names the missing signal.
             let blocker = CalibrationBlocker.resolve(today.missingSignals, trackers: f.trackers, devicesSetup: f.devicesSetup)
             return blocked(today, blocker)
         }
@@ -1461,6 +1336,8 @@ struct TodayPresentation: Equatable, Sendable {
 extension TodayPresentation.Note {
     var text: String {
         switch self {
+        case .firstSyncedNight: return ReadinessCopy.firstSyncedNight
+        case .noReadiness: return ReadinessCopy.noReadiness
         case .recalculating: return String(localized: "Recalculating your baselines")
         case .needsVitals:
             return String(localized: "Baselines need heart-rate variability and resting heart rate from nights with your watch.")
@@ -1473,7 +1350,7 @@ extension TodayPresentation.Note {
     var systemImage: String {
         switch self {
         case .recalculating: return "arrow.triangle.2.circlepath"
-        case .needsVitals, .learning, .blocked: return "info.circle"
+        case .firstSyncedNight, .noReadiness, .needsVitals, .learning, .blocked: return "info.circle"
         }
     }
 
@@ -1483,7 +1360,7 @@ extension TodayPresentation.Note {
         switch self {
         case .blocked(let blocker): return blocker.link
         case .learning(let progress): return progress.absent?.link
-        case .recalculating, .needsVitals: return nil
+        case .firstSyncedNight, .noReadiness, .recalculating, .needsVitals: return nil
         }
     }
 
@@ -1493,7 +1370,7 @@ extension TodayPresentation.Note {
         return progress.signals.first
     }
 
-    /// N1 / N2: the sentence above says the readiness comes from the signals that arrived.
+    /// N1 / N2: the note names the missing signal.
     var isBlocked: Bool {
         if case .blocked = self { return true }
         return false
@@ -1504,7 +1381,7 @@ extension TodayPresentation.Note {
     var isCalibration: Bool {
         switch self {
         case .learning, .blocked: return true
-        case .recalculating, .needsVitals: return false
+        case .firstSyncedNight, .noReadiness, .recalculating, .needsVitals: return false
         }
     }
 }
