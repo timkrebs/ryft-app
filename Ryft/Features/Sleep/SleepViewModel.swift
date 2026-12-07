@@ -27,6 +27,8 @@ enum SleepMode: String, CaseIterable, Identifiable {
 @Observable
 final class SleepViewModel {
     private let state: AppState
+    private let dayBoundary: PickerDayBoundary
+    @ObservationIgnored private var dayBoundaryWatch: ObservationWatch?
 
     /// `-RyftSleepMode week` preselects a mode (screenshots).
     var mode: SleepMode = UserDefaults.standard.string(forKey: "RyftSleepMode")
@@ -42,14 +44,21 @@ final class SleepViewModel {
     private(set) var staleRanges: Set<SleepRangeKind> = []
     /// Bumped by every load: a load that another one replaced (a mode switch, a step) writes nothing when it ends.
     @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var pendingStep: Date?
 
     /// Sleep → Planner, behind `sleep.planner`.
     let planner: SleepPlannerViewModel
 
     init(state: AppState) {
         self.state = state
-        date = Calendar.current.startOfDay(for: state.env.clock.now())
+        let boundary = state.pickerDayBoundary
+        dayBoundary = boundary
+        boundary.refresh()
+        date = boundary.today
         planner = SleepPlannerViewModel(state: state)
+        dayBoundaryWatch = ObservationWatch(read: { _ = boundary.lastSelectableDay }, changed: { [weak self] in
+            self?.clampSelection()
+        })
     }
 
     /// The picker's modes: the planner only with `sleep.planner`.
@@ -63,10 +72,8 @@ final class SleepViewModel {
         mode = .plan
     }
 
-    private var today: Date { Calendar.current.startOfDay(for: state.env.clock.now()) }
-    private var lastSelectableDay: Date {
-        AccountClock.lastSelectableDay(at: state.env.clock.now(), accountTimeZone: state.user?.tz)
-    }
+    private var today: Date { dayBoundary.today }
+    private var lastSelectableDay: Date { dayBoundary.lastSelectableDay }
 
     var isToday: Bool { Calendar.current.isDate(date, inSameDayAs: today) }
 
@@ -175,10 +182,20 @@ final class SleepViewModel {
         return "\(header.spokenValue). \(board.numeralLabel ?? board.spokenCaption ?? board.caption)"
     }
 
+    /// Called by the view after the selected night has loaded.
+    func takeStepAnnouncement(for night: Date?) -> String? {
+        guard let night, mode == .day, date == night, pendingStep == night else { return nil }
+        pendingStep = nil
+        return stepAnnouncement
+    }
+
     /// The side that ended (sign-out, another account, the Demo data switch): its failed night or range (the sentence and
     /// its request ID) and the stale marks go, and a load still out for it writes nothing when it ends (`ScreenModels`
     /// registers it with the account-state forgetters, beside the planner's).
     func forget() {
+        dayBoundary.refresh()
+        date = today
+        pendingStep = nil
         loadGeneration += 1
         failure = nil
         staleRanges = []
@@ -192,22 +209,31 @@ final class SleepViewModel {
 
     /// A deep link: Day mode on that night, clamped to the selectable nights.
     func show(night: Date) {
+        dayBoundary.refresh()
         mode = .day
+        pendingStep = nil
         date = SleepNights.clamp(Calendar.current.startOfDay(for: night), oldest: oldestNight, today: lastSelectableDay)
     }
 
     /// The previous or next night, clamped to the selectable nights.
-    func step(by days: Int) async {
+    func step(by days: Int) {
         let next = SleepNights.clamp(DayFormat.shift(date, days: days), oldest: oldestNight, today: lastSelectableDay)
         guard next != date else { return }
         date = next
-        await load()
+        pendingStep = next
+    }
+
+    private func clampSelection() {
+        guard date > lastSelectableDay else { return }
+        date = SleepNights.clamp(date, oldest: oldestNight, today: lastSelectableDay)
+        pendingStep = nil
     }
 
     /// Revalidates what the mode shows (no request when cached and fresh). Only the newest load writes when it ends: one
     /// for another mode or night that answers late (or fails) leaves the screen to the load that replaced it.
     /// - Parameter bedtime: Bedtime & wake, which Bedtime's wake time follows (`SleepPlannerViewModel.follow`).
     func load(bedtime: BedtimePlanner? = nil) async {
+        guard !Task.isCancelled else { return }
         loadGeneration += 1
         let generation = loadGeneration
         failure = nil
@@ -243,15 +269,16 @@ final class SleepViewModel {
             }
             return
         }
+        let night = date
         isLoading = detail == nil
         defer { if generation == loadGeneration { isLoading = false } }
         do {
-            _ = try await state.dayDetail(for: date)
+            _ = try await state.dayDetail(for: night)
         } catch where error.isCancellation {
             // `.task(id:)` restarted (another day, new data): the next load says what's true.
             return
         } catch {
-            guard generation == loadGeneration, mode == .day else { return }
+            guard generation == loadGeneration, mode == .day, date == night else { return }
             if detail == nil {
                 failure = SleepLoadFailure(error, isOnline: isOnline, isDemo: state.isDemo, at: state.env.clock.now())
             }

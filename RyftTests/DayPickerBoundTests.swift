@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -77,7 +79,7 @@ struct DayPickerBoundTests {
         #expect(coach.row(.recovery, locale: MockCoach.locale, structureV2: true,
                           displayedDay: DayFormat.string(from: sleep.date)) == nil)
 
-        await sleep.step(by: 1)
+        sleep.step(by: 1)
         #expect(sleep.date == accountDay && !sleep.isToday && !sleep.canStepForward)
         #expect(sleep.oldestNight == DayFormat.shift(today, days: -(AppState.historyDays - 1)))
         let style = Date.FormatStyle(locale: .autoupdatingCurrent, calendar: calendar, timeZone: calendar.timeZone)
@@ -115,12 +117,119 @@ struct DayPickerBoundTests {
             let sleep = SleepViewModel(state: rig.state)
             sleep.mode = .day
             #expect(sleep.canStepForward == (daysAhead > 0))
-            await sleep.step(by: 2)
+            sleep.step(by: 2)
             #expect(sleep.date == latest && !sleep.canStepForward)
             sleep.show(night: today)
             sleep.show(night: beyond)
             #expect(sleep.date == latest)
         }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func visibleSleepLoadsAnUncachedAccountDayDeepLink() async throws {
+        let now = try localTime(hour: 23)
+        let today = Calendar.current.startOfDay(for: now)
+        let accountDay = DayFormat.shift(today, days: 1)
+        let rig = try await Rig(now: now, accountTimeZone: accountZone(at: now, offsetFromPhone: 3600),
+                                coaching: false, online: true)
+        try #require(rig.state.hasDataSource)
+        let screens = rig.makeScreens()
+        screens.sleep.mode = .day
+        let view = SleepView()
+            .environment(screens)
+            .environment(rig.state)
+            .environment(\.appEnvironment, rig.state.env)
+
+        try await HostedWindow.run(width: 390, height: 844, view) { window in
+            try await window.wait("Sleep's initial night to load") {
+                screens.sleep.detail?.score.day == DayFormat.string(from: today) && !screens.sleep.isLoading
+            }
+            try await window.settle()
+            #expect(screens.sleep.date == today)
+            try #require(rig.state.cachedDayDetail(for: accountDay) == nil)
+
+            screens.sleep.show(night: accountDay)
+
+            #expect(screens.sleep.date == accountDay)
+            try await window.wait("Sleep's linked night to load") {
+                screens.sleep.detail?.score.day == DayFormat.string(from: accountDay)
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func accountSwitchResetsAndProfileTimeZoneChangeClampsBothSelections() async throws {
+        let now = try localTime(hour: 23)
+        let phone = Calendar.current
+        let today = phone.startOfDay(for: now)
+        let accountDay = DayFormat.shift(today, days: 1)
+        let ahead = try accountZone(at: now, offsetFromPhone: 3600)
+        let rig = try await Rig(now: now, accountTimeZone: ahead, coaching: false)
+        let screens = rig.makeScreens()
+        let oldAccount = try #require(rig.state.env.auth.accountID)
+        let newAccount = UUID()
+        screens.strain.select(accountDay)
+        screens.sleep.show(night: accountDay)
+        try #require(screens.strain.date == accountDay && screens.sleep.date == accountDay)
+
+        rig.state.accountWillChange(from: oldAccount, to: newAccount.uuidString, reason: nil)
+        // Check the forgetters before the incoming profile can also clamp the selection.
+        #expect(screens.strain.date == today)
+        #expect(screens.sleep.date == today)
+        await rig.storeUser(id: newAccount, timeZone: phone.timeZone.identifier)
+        #expect(rig.state.user?.id == newAccount && rig.state.user?.tz == phone.timeZone.identifier)
+        #expect(screens.strain.date == today && screens.sleep.date == today)
+
+        await rig.storeUser(id: newAccount, timeZone: ahead)
+        screens.strain.select(accountDay)
+        screens.sleep.show(night: accountDay)
+        try #require(screens.strain.date == accountDay && screens.sleep.date == accountDay)
+        await rig.storeUser(id: newAccount, timeZone: phone.timeZone.identifier)
+
+        try #require(await eventually(timeout: .seconds(5)) {
+            screens.strain.date == today && screens.sleep.date == today
+        })
+        #expect(screens.strain.week.last?.isSelected == true)
+        #expect(!screens.sleep.canStepForward)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func visiblePickersObserveBothMidnightsWithCoachingOff() async throws {
+        let now = try localTime(hour: 22)
+        let phone = Calendar.current
+        let today = phone.startOfDay(for: now)
+        let tomorrow = DayFormat.shift(today, days: 1)
+        let zone = try accountZone(at: now, offsetFromPhone: 3600)
+        var account = Calendar(identifier: .gregorian)
+        account.timeZone = try #require(TimeZone(identifier: zone))
+        let accountMidnight = try #require(account.dateInterval(of: .day, for: now)?.end)
+        let rig = try await Rig(now: now, accountTimeZone: zone, coaching: false)
+        let fitness = StrainViewModel(state: rig.state, store: rig.store)
+        let sleep = SleepViewModel(state: rig.state)
+        sleep.mode = .day
+        #expect(!rig.state.env.flags.isOn(.todayRecommendation))
+        #expect(fitness.week.last?.date == today && !sleep.canStepForward)
+
+        let boundary = rig.state.pickerDayBoundary
+        let visible = Task { await boundary.followWhileVisible() }
+        defer { visible.cancel() }
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingDeadlines.contains(accountMidnight) })
+        await confirmation("both pickers are invalidated at account midnight", expectedCount: 2) { changed in
+            withObservationTracking { _ = fitness.week } onChange: { changed() }
+            withObservationTracking { _ = sleep.canStepForward } onChange: { changed() }
+            rig.clock.advance(by: .seconds(accountMidnight.timeIntervalSince(now) + 1))
+            #expect(await eventually(timeout: .seconds(5)) { fitness.week.last?.date == tomorrow && sleep.canStepForward })
+        }
+        #expect(fitness.week.filter(\.isToday).map(\.date) == [today])
+        #expect(sleep.date == today && sleep.isToday)
+
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingDeadlines.contains(tomorrow) })
+        rig.clock.advance(by: .seconds(tomorrow.timeIntervalSince(rig.clock.now()) + 1))
+        #expect(await eventually(timeout: .seconds(5)) {
+            fitness.week.last?.isToday == true && !sleep.isToday
+        })
+        visible.cancel()
+        await visible.value
     }
 
     private func localTime(hour: Int) throws -> Date {
@@ -140,22 +249,38 @@ struct DayPickerBoundTests {
     private struct Rig {
         let store = TrainStore(inMemory: true)
         let state: AppState
-        let now: Date
+        let clock: TestClock
 
-        init(now: Date, accountTimeZone: String?) async throws {
-            self.now = now
-            let env = AppEnvironment.test(clock: TestClock(now: now), flags: [.todayRecommendation: true, .trainEnabled: true],
-                                          online: false, persistence: store)
+        init(now: Date, accountTimeZone: String?, coaching: Bool = true, online: Bool = false) async throws {
+            clock = TestClock(now: now)
+            let env = AppEnvironment.test(clock: clock, flags: [.todayRecommendation: coaching, .trainEnabled: true],
+                                          online: online, persistence: store)
             state = AppState(env: env)
             if let accountTimeZone {
-                let consent = Consent(policyVersion: "2026-12-01", grantedAt: now.addingTimeInterval(-3600))
-                let user = User(id: UUID(), name: "", tz: accountTimeZone, maxHr: 190, sleepBaseMin: 460, consent: consent)
-                _ = await state.repository.store(fetchedUser: user, askedAt: now).committed()
+                await storeUser(id: UUID(), timeZone: accountTimeZone)
                 try #require(state.user?.tz == accountTimeZone)
             }
         }
 
+        func storeUser(id: UUID, timeZone: String) async {
+            let now = clock.now()
+            let consent = Consent(policyVersion: "2026-12-01", grantedAt: now.addingTimeInterval(-3600))
+            let user = User(id: id, name: "", tz: timeZone, maxHr: 190, sleepBaseMin: 460, consent: consent)
+            _ = await state.repository.store(fetchedUser: user, askedAt: now).committed()
+        }
+
+        func makeScreens() -> ScreenModels {
+            let sync = SyncService(env: state.env)
+            let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: sync), clock: clock)
+            let outbox = TrainSyncService(store: store, remote: { MockTrainSource.shared },
+                                          owner: { TrainSyncService.demoOwner }, monitorsNetwork: false)
+            let library = TrainLibrary.preview(store: store, outbox: outbox)
+            return ScreenModels(state: state, sync: sync, coordinator: coordinator, store: store, library: library,
+                                apiStatus: APIStatus())
+        }
+
         func coachBrief(on day: Date) async throws -> CoachBriefModel {
+            let now = clock.now()
             let grant = try #require(state.user?.consent)
             let brief = MockCoach.brief(.mara, day: DayFormat.string(from: day), stale: false, now: now)
             let cached = CoachBriefModel.Cached(account: state.env.auth.accountID, brief: brief, fetchedAt: now, grant: grant)

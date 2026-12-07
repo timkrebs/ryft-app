@@ -10,6 +10,8 @@ import Observation
 final class StrainViewModel {
     private let state: AppState
     private let store: TrainStore
+    private let dayBoundary: PickerDayBoundary
+    @ObservationIgnored private var dayBoundaryWatch: ObservationWatch?
 
     var date: Date
     /// A deep link's Train screen; the view pushes it and clears it.
@@ -35,14 +37,18 @@ final class StrainViewModel {
     init(state: AppState, store: TrainStore) {
         self.state = state
         self.store = store
-        date = Calendar.current.startOfDay(for: state.env.clock.now())
+        let boundary = state.pickerDayBoundary
+        dayBoundary = boundary
+        boundary.refresh()
+        date = boundary.today
+        dayBoundaryWatch = ObservationWatch(read: { _ = boundary.lastSelectableDay }, changed: { [weak self] in
+            self?.clampSelection()
+        })
     }
 
     private var calendar: Calendar { .current }
-    private var today: Date { calendar.startOfDay(for: state.env.clock.now()) }
-    private var lastSelectableDay: Date {
-        AccountClock.lastSelectableDay(at: state.env.clock.now(), accountTimeZone: state.user?.tz, phoneCalendar: calendar)
-    }
+    private var today: Date { dayBoundary.today }
+    private var lastSelectableDay: Date { dayBoundary.lastSelectableDay }
 
     /// The selected day as cached (SwiftData); `load()` revalidates it.
     var detail: DayDetail? { state.cachedDayDetail(for: date) }
@@ -193,6 +199,7 @@ final class StrainViewModel {
     /// A deep link's day, clamped to the last selectable day. An older day than the strip's opens too (the date line
     /// names it). Announced once it has loaded.
     func select(_ day: Date) {
+        dayBoundary.refresh()
         show(min(calendar.startOfDay(for: day), lastSelectableDay))
     }
 
@@ -207,6 +214,12 @@ final class StrainViewModel {
         guard day != date else { return }
         date = day
         announcesStep = true
+    }
+
+    private func clampSelection() {
+        guard date > lastSelectableDay else { return }
+        date = lastSelectableDay
+        announcesStep = false
     }
 
     /// Under the header on another day than today: "Mon 16 Nov" (the header's title stays "Strain"); nil today.
@@ -279,6 +292,9 @@ final class StrainViewModel {
     /// day's failure (its sentence, status and request ID), the day loaded and a deep link's Train page were the side's that
     /// ended; a load still out writes none of them. This model lives as long as the app.
     func forget() {
+        dayBoundary.refresh()
+        date = today
+        announcesStep = false
         generation += 1
         failed = nil
         loadedDay = nil

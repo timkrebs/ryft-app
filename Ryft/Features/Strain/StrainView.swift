@@ -28,6 +28,9 @@ struct StrainView: View {
         // The brief behind the coach row: Today's trigger, joining its flight (Fitness first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
         .coachWhySheet($whyOpening, model: screens.coachBrief)
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
+        }
         .task(id: TaskKey(date: model.date, refreshed: state.lastUpdated)) {
             await model.load()
             guard !Task.isCancelled else { return }

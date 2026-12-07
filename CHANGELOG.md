@@ -214,6 +214,8 @@ Store "What's New".
 - The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
   save preserves a newer draft, and loading a meal after an edit times out refreshes the diary and brief if the edit saved.
 - Fitness and Sleep let you select the account's day when it is ahead of the phone's today.
+  The pickers update at midnight in either time zone and reset to the phone's today when you switch accounts.
+  Opening a link to a night in Sleep loads that night even if Sleep is already open.
 - Opening Sync details from Profile no longer keeps redrawing the page, which could freeze the app and drain the battery.
 - Not now defers the Apple Health request. You can connect it later from Today.
 - If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
