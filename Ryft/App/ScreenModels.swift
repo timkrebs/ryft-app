@@ -104,6 +104,7 @@ final class ScreenModels {
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
         state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
+        state.env.mealPhotoGate = { [onboarding] in onboarding.uploadGate(for: .mealPhoto) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
         onboarding.statusReceived = { [sync] in sync.receive($0, requestedAt: $1) }
@@ -244,6 +245,8 @@ final class ScreenModels {
             // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
             let recoveryCheckin = recoveryCheckin
             Task { await recoveryCheckin.load() }
+        case .mealPhoto:
+            break
         }
     }
 

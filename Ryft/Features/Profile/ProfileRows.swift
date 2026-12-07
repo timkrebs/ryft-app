@@ -29,7 +29,8 @@ enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
     // Display and existing destinations
     case notifications, journal, heroNumerals, bedtime
     // Privacy
-    case consent, reviewConsent, checkConsent, withdrawConsent, nutritionPrivacy, analytics, crashReports
+    case consent, reviewConsent, checkConsent, withdrawConsent, mealPhotoAllow, mealPhotoDeny, nutritionPrivacy, analytics
+    case crashReports
     // Account
     case email, timezone, signInMethods, changePassword, deleteAccount, signedIn
     // Resources and legal
@@ -71,6 +72,7 @@ struct ProfileRowFacts: Equatable, Sendable {
     var consentAwaitsConfirmation = false
     /// "Share usage analytics" (`Analytics.showsToggle`): where the prompt could show, and while opted in.
     var showsAnalytics = false
+    var showsMealPhotoConsent = false
     /// Demo data is on: the account's consent is neither known nor reachable (every consent call goes to the demo's
     /// platform), so Privacy says so instead of acting.
     var isDemo = false
@@ -90,7 +92,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
     struct Section: Identifiable, Equatable, Sendable {
         enum ID: Hashable, Sendable {
             case body, account, display, training, healthAccess, sync, healthWrites, advanced, syncDetails
-            case consent, analytics, crashReports, nutritionPrivacy, yourData, version
+            case consent, mealPhotoConsent, analytics, crashReports, nutritionPrivacy, yourData, version
         }
 
         let id: ID
@@ -164,6 +166,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
         case .privacyAndData:
             return [
                 .init(.consent, consentRows(f)),
+                .init(.mealPhotoConsent, f.showsMealPhotoConsent ? [.mealPhotoAllow, .mealPhotoDeny] : []),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
                 // Demo keeps no per-account answer, so the switch would do nothing there.
                 .init(.crashReports, f.isSignedIn && !f.isDemo ? [.crashReports] : []),

@@ -78,7 +78,7 @@
 	<key>NSAlarmKitUsageDescription</key>
 	<string>RYFT sets the wake-up alarm you choose in Bedtime &amp; wake, so it rings even in Silent mode and Focus.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>RYFT uses the camera to read a food barcode when you choose to scan it.</string>
+	<string>RYFT uses the camera to scan a food barcode or take a photo of your meal, only when you choose to.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising.</string>
 	<key>NSHealthUpdateUsageDescription</key>

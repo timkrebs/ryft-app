@@ -116,6 +116,7 @@ struct AnalyticsEventTests {
             "none", "unknown", "invite_required", "consent_required", "import_in_progress", "import_not_enabled", "precondition_failed",
             "app_attest_required", "app_attest_challenge_invalid", "app_attest_invalid", "app_attest_key_unknown",
             "plus_required", "plus_other_account", "plus_unlinked", "plus_purchase_not_found",
+            "consent_changed", "ai_consent_required", "recognition_quota", "image_unsupported", "recognition_not_open",
         ])
         #expect(raw(AnalyticsSearchLookup.self) == ["name", "barcode"])
         #expect(raw(AnalyticsQueryLength.self) == ["1_2", "3_5", "6_10", "11_20", "21+"])

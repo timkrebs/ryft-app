@@ -516,6 +516,7 @@ final class AppState {
     /// Forget what's shown (account changed, demo mode switched): reads in flight stop, their
     /// record goes. Sign-out wipes the account's store; demo data's starts over here, empty at once.
     func reset() {
+        env.mealPhotoPendingDeletion.forget()
         pullNow?.cancel()
         pullPhases?.cancel()
         env.reads.reset()
@@ -624,6 +625,7 @@ final class AppState {
     /// underneath), demo data's activities start over on the phone and on the demo platform (A1 review, N-3), and
     /// the previous account's export goes.
     private func forgetActivityState() {
+        env.mealPhotoPendingDeletion.forget()
         env.uploader.accountChanged()
         repository.invalidate()
         // What the widget takes from the account besides the store: its sync status and tonight's bedtime. After the

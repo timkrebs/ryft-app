@@ -14,12 +14,9 @@ enum PlusIntroFeature: CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The features this build has a screen for: the one list the introduction sells from (App Review 3.1.2(c): nothing
-    /// that isn't in the app is "Included now"). A feature outside it is named only in the Later sentence, whatever the
-    /// config and the flags say (proposals and Ask share `coach.enabled` with the note, photo meals `nutrition.enabled` with
-    /// the diary, so their flag can't say "later" for them). Empty, so the introduction can't open: the coach's note joins
-    /// once the brief card puts it on Today (#184).
-    static let shippedInThisBuild: Set<PlusIntroFeature> = []
+    /// The Plus introduction lists features this build ships as Included now when their flags and feature map allow it.
+    /// Photo meals use `nutrition.recognition`. Features this build does not ship can appear in the Later sentence.
+    static let shippedInThisBuild: Set<PlusIntroFeature> = [.photoMeals]
 }
 
 /// What the introduction lists under "What Plus adds" and in the one "Later" sentence: from the config's `features` and

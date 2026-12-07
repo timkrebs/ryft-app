@@ -1,0 +1,7 @@
+{
+  "items": [
+    {"draft_item_id": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d51", "food_id": "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01", "quantity": 1, "unit": "portion", "portion_id": "5d0b8c1e-2f47-4a6b-8e13-91c2d4e5f602", "language": "de-DE"},
+    {"draft_item_id": null, "food_id": "9d4e6f80-1b2c-4d3e-8f50-7a8b9c0d1e09", "quantity": 30, "unit": "g", "language": "de-DE"}
+  ],
+  "name": "Abendessen"
+}

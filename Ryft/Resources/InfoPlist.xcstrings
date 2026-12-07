@@ -61,13 +61,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT uses the camera to read a food barcode when you choose to scan it."
+            "value" : "RYFT uses the camera to scan a food barcode or take a photo of your meal, only when you choose to."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT verwendet die Kamera, um einen Lebensmittelbarcode zu lesen, wenn du ihn scannen möchtest."
+            "value" : "RYFT nutzt die Kamera, um einen Barcode zu scannen oder ein Foto deiner Mahlzeit aufzunehmen, nur wenn du das auswählst."
           }
         }
       }

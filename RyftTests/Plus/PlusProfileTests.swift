@@ -445,10 +445,10 @@ struct PlusProfileTests {
     @Test func flagOnWithNothingShippedOffersNoEntry() throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
         #expect(rig.store.offersPurchase)
-        #expect(PlusIntroFeature.shippedInThisBuild.isEmpty)
-        #expect(!PlusIntroduction(env: rig.env, store: rig.store).canPresent)
-        #expect(Self.showsSlot(rig))
-        #expect(Self.page(rig).actions == [.restore])
+        #expect(PlusIntroFeature.shippedInThisBuild == [.photoMeals])
+        #expect(!PlusIntroduction(env: rig.env, store: rig.store, shipped: []).canPresent)
+        #expect(Self.showsSlot(rig, shipped: []))
+        #expect(Self.page(rig, shipped: []).actions == [.restore])
     }
 
     /// Finding 2: with a shipped benefit (injected) the offer may open: the free slot and "See what Plus adds" appear.
@@ -471,12 +471,12 @@ struct PlusProfileTests {
         let transaction = rig.transaction()
         await kit.setCurrentEntitlements([transaction])
         #expect(await kit.unfinished().isEmpty)
-        #expect(PlusIntroFeature.shippedInThisBuild.isEmpty)
+        #expect(PlusIntroFeature.shippedInThisBuild == [.photoMeals])
         #expect(rig.store.state == .none)
-        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: [])
         #expect(!intro.canPresent)
 
-        #expect(Self.showsSlot(rig))
+        #expect(Self.showsSlot(rig, shipped: []))
         #expect(Presentation.slotDetail(rig.store.state) == nil)
         let model = PlusProfileModel(store: rig.store, storeKit: kit, introduction: intro)
         #expect(model.presentation.plan == .notActive)
