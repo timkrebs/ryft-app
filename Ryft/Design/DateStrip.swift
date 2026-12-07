@@ -11,7 +11,7 @@ struct DateStrip: View {
         let isSelected: Bool
         /// Scored, pending or no data (`DailyScore.scoringState`).
         var marker: DayMarker.Kind?
-        /// The strip's day that is today: the Volt dot, and "Today" for VoiceOver. `week(endingAt:…)` sets it on its last day.
+        /// The strip's day that is today: the Volt dot, and "Today" for VoiceOver.
         var isToday = false
         var id: Date { date }
         var initial: String { date.formatted(.dateTime.weekday(.narrow)) }
@@ -33,7 +33,7 @@ struct DateStrip: View {
 
     /// The ring's full scale: strain runs 0–21 (`MetricSpec.strain`).
     static let maxStrain = 21.0
-    /// Strain and My Day show a week: today and the six days before.
+    /// Strain and My Day show seven days.
     static let length = 7
 
     // S11's numbers.
@@ -54,15 +54,15 @@ struct DateStrip: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// `count` days ending on `today` (start of day), oldest first; `selected` is highlighted, `today` gets the Volt dot.
-    /// `score` reads the cached score of a day.
-    static func week(endingAt today: Date, selected: Date, count: Int = DateStrip.length,
+    /// `count` days ending on `end` (start of day), oldest first. `selected` is highlighted, and `today` gets the
+    /// Volt dot (the last day by default). `score` reads the cached score of a day.
+    static func week(endingAt end: Date, selected: Date, today: Date? = nil, count: Int = DateStrip.length,
                      calendar: Calendar = .current, score: (Date) -> DailyScore?) -> [Day] {
         (0..<count).reversed().map { offset in
-            let day = DayFormat.shift(today, days: -offset)
+            let day = DayFormat.shift(end, days: -offset, calendar: calendar)
             let s = score(day)
             return Day(date: day, strain: s?.strain, isSelected: calendar.isDate(day, inSameDayAs: selected),
-                       marker: DayMarker.kind(for: s), isToday: offset == 0)
+                       marker: DayMarker.kind(for: s), isToday: calendar.isDate(day, inSameDayAs: today ?? end))
         }
     }
 

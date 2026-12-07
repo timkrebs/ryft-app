@@ -1719,13 +1719,14 @@ struct SleepViewModelTests {
         #expect(vm.subtitle.hasPrefix("Last night · "))
         #expect(!vm.canStepForward)
 
-        await vm.step(by: -1)
+        vm.step(by: -1)
+        await vm.load()
         #expect(vm.subtitle.hasPrefix("Yesterday · "))
         #expect(vm.canStepForward)
         #expect(vm.sleep != nil)
 
-        await vm.step(by: 1)
-        await vm.step(by: 1) // refused: tomorrow
+        vm.step(by: 1)
+        vm.step(by: 1) // refused: tomorrow
         #expect(vm.isToday)
     }
 
