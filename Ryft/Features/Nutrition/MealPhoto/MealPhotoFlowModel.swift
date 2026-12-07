@@ -18,9 +18,9 @@ final class MealPhotoFlowModel {
         case sourceChoice, sourceChoiceAfterConsentChange
         case aiConsent, healthConsent, plus, featureOff
 
-        var message: String? {
+        var message: LocalizedStringResource? {
             guard self == .sourceChoiceAfterConsentChange else { return nil }
-            return String(localized: "Take or choose the photo again.")
+            return "Take or choose the photo again."
         }
     }
 
@@ -33,11 +33,11 @@ final class MealPhotoFlowModel {
         enum Action: Equatable {
             case tryAgain, tryAnotherPhoto, searchInstead
 
-            var title: String {
+            var title: LocalizedStringResource {
                 switch self {
-                case .tryAgain: String(localized: "Try again")
-                case .tryAnotherPhoto: String(localized: "Try another photo")
-                case .searchInstead: String(localized: "Search instead")
+                case .tryAgain: "Try again"
+                case .tryAnotherPhoto: "Try another photo"
+                case .searchInstead: "Search instead"
                 }
             }
         }
@@ -46,18 +46,18 @@ final class MealPhotoFlowModel {
         let requestID: String?
         let actions: [Action]
 
-        var text: String {
+        var text: LocalizedStringResource {
             switch kind {
-            case .noFood: String(localized: "No food found in this photo.")
-            case .failed, .failedRetryable: String(localized: "The photo couldn't be read this time.")
-            case .offline: String(localized: "No connection. Check it and try again.")
-            case .unavailable: String(localized: "Photo logging isn't available right now.")
-            case .quotaUsedUp: String(localized: "Today's photo logs are used up.")
-            case .imageUnsupported: String(localized: "This photo can't be used. Try another one.")
-            case .expired: String(localized: "This suggestion has expired.")
-            case .unknownDraft: String(localized: "This suggestion couldn't be read. You can log the meal by hand.")
-            case .declined:
-                String(localized: "Meal photos are turned off. You can turn them on in Profile → Privacy and data.")
+            case .noFood: "No food found in this photo."
+            case .failed where actions.contains(.tryAnotherPhoto): "We couldn't tell what's in this photo."
+            case .failed, .failedRetryable: "The photo couldn't be read this time."
+            case .offline: "No connection. Check it and try again."
+            case .unavailable: "Photo logging isn't available right now."
+            case .quotaUsedUp: "Today's photo logs are used up."
+            case .imageUnsupported: "This photo can't be used. Try another one."
+            case .expired: "This suggestion has expired."
+            case .unknownDraft: "Nothing could be recognised. You can log it by hand."
+            case .declined: "Meal photos are turned off. You can turn them on in Profile → Privacy and data."
             }
         }
     }

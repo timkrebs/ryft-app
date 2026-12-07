@@ -29,7 +29,7 @@ final class MealPhotoConsentModel {
     @ObservationIgnored private var pendingRead: Read?
     private(set) var currentChoice: AIConsentState?
     private(set) var state: State
-    private(set) var failure: String?
+    private(set) var failure: LocalizedStringResource?
     private(set) var requestID: String?
 
     init(session: MealPhotoSession, privacyPolicyVersion: String?, appVersion: String = AppInfo.version,
@@ -96,7 +96,7 @@ final class MealPhotoConsentModel {
             default:
                 state = error.isCancellation ? .idle : previousState
                 if !error.isCancellation {
-                    failure = String(localized: "Your choice couldn't be saved. Try again.")
+                    failure = "Your choice couldn't be saved. Try again."
                     requestID = response?.requestID
                 }
             }
@@ -133,7 +133,7 @@ final class MealPhotoConsentModel {
         } catch {
             state = error.isCancellation ? .idle : .refreshFailed
             if !error.isCancellation {
-                failure = String(localized: "Your choice couldn't be loaded. Try again.")
+                failure = "Your choice couldn't be loaded. Try again."
                 requestID = (error as? APIError)?.requestID
             }
         }

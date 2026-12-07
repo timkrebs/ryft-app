@@ -21,12 +21,32 @@ extension MockMealPhoto {
                              connectivity: .preview(online: true), initialState: state)
     }
 
-    /// A solid test bitmap for the analysing state and thumbnails.
+    /// An illustrated plate for the analysing state and thumbnails.
     static func photo() throws -> PreparedMealPhoto {
-        guard let context = CGContext(data: nil, width: 320, height: 256, bitsPerComponent: 8, bytesPerRow: 0,
+        let width = 1176, height = 1568
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpaceCreateDeviceRGB(),
-                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
-              let image = context.makeImage() else { throw MealPhotoPreparer.PreparationError.encodingFailed }
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw MealPhotoPreparer.PreparationError.encodingFailed
+        }
+        context.setFillColor(red: 0.42, green: 0.28, blue: 0.21, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+
+        let plate = CGRect(x: 128, y: 324, width: 920, height: 920)
+        context.setFillColor(red: 0.94, green: 0.90, blue: 0.81, alpha: 1)
+        context.fillEllipse(in: plate)
+        context.setStrokeColor(red: 0.78, green: 0.73, blue: 0.65, alpha: 1)
+        context.setLineWidth(12)
+        context.strokeEllipse(in: plate.insetBy(dx: 42, dy: 42))
+
+        context.setFillColor(red: 0.75, green: 0.26, blue: 0.18, alpha: 1)
+        context.fillEllipse(in: CGRect(x: 311, y: 800, width: 410, height: 286))
+        context.setFillColor(red: 0.31, green: 0.45, blue: 0.21, alpha: 1)
+        context.addPath(CGPath(roundedRect: CGRect(x: 498, y: 491, width: 350, height: 244),
+                               cornerWidth: 62, cornerHeight: 62, transform: nil))
+        context.fillPath()
+
+        guard let image = context.makeImage() else { throw MealPhotoPreparer.PreparationError.encodingFailed }
         return try MealPhotoPreparer.prepare(image, orientation: .up)
     }
 

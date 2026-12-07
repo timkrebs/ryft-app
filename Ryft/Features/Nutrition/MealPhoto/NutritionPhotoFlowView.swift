@@ -56,11 +56,11 @@ struct NutritionPhotoFlowView: View {
             SubpageScaffold(Text("Your photo"), navigation: .close(label: Text("Close"), .perform(close))) {
                 VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
                     if let image = photo.flatMap({ UIImage(data: $0.jpeg) }) { MealPhotoImage(image: image) }
-                    InlineMessage(message: reason == .expired
-                                  ? String(localized: LocalizedStringResource("This suggestion has expired.", locale: locale)) : reason.message,
+                    InlineMessage(message: reason.message.localized(in: locale),
                                   systemImage: "exclamationmark.circle",
                                   details: mealPhotoRequestDetails(requestID, locale: locale),
-                                  action: (String(localized: LocalizedStringResource("Search instead", locale: locale)), searchInstead))
+                                  action: (MealPhotoFlowModel.Message.Action.searchInstead.title.localized(in: locale),
+                                           searchInstead))
                 }
             }
         default:

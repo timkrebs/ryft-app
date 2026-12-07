@@ -1,5 +1,12 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Meal photo UI review (round 6)
+
+- Review, outcomes and consent resolve their copy in the view's locale. Review uses 12 pt before the AI hints.
+- Previews and captures share an illustrated meal photo. The new Save-ready fixture omits the unmatched item.
+  Stitched Review captures keep the pinned bar once at the bottom. Capture generation and test execution are pending the lead's run.
+- The app, wire models and meal-photo test sources passed swiftc type-checking. The English and German string lint passed.
+
 ## 2026-12-07 · Meal photo review fixes
 
 - Photo retries reuse the consent revision read for the photo. The user cache keeps purpose choices, policy versions and

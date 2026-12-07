@@ -26,8 +26,9 @@ enum MealPhotoPreview {
                         GroupedRow.push(Text("Create private food"), icon: "plus") {}
                     }
                 }
-            case "review":
-                ReviewBoard(draft: reviewDraft(german: locale.language.languageCode?.identifier == "de"))
+            case "review", "review-ready":
+                ReviewBoard(draft: reviewDraft(german: locale.language.languageCode?.identifier == "de",
+                                               saveReady: name == "review-ready"))
                     .id(locale.identifier)
             case "consent":
                 MealPhotoConsentView(model: MockMealPhoto.consent(state: .ask), policy: .privacy)
@@ -91,8 +92,8 @@ enum MealPhotoPreview {
         return model
     }
 
-    private static func reviewDraft(german: Bool) -> NutritionRecognitionDraft {
-        let original = MockMealPhoto.ready
+    private static func reviewDraft(german: Bool, saveReady: Bool = false) -> NutritionRecognitionDraft {
+        let original = saveReady ? MockMealPhoto.saveReady : MockMealPhoto.ready
         let labels = ["Apple", "Red wine", "Herbed quark"]
         let assumptions = [["estimated as medium"], ["one glass, about 150 mL"], ["served as a dip"]]
         let alternatives = [[], ["Grape juice"], ["Yogurt dip"]]
@@ -154,6 +155,7 @@ enum MealPhotoPreview {
 #Preview("Meal photo · entry") { MealPhotoPreview.dark("entry") }
 #Preview("Meal photo · analysing") { MealPhotoPreview.dark("analysing") }
 #Preview("Meal photo · review") { MealPhotoPreview.dark("review") }
+#Preview("Meal photo · review · ready to save") { MealPhotoPreview.dark("review-ready") }
 #Preview("Meal photo · nothing found") { MealPhotoPreview.dark("nothing-found") }
 #Preview("Meal photo · failed, retryable") { MealPhotoPreview.dark("failed") }
 #Preview("Meal photo · unclear") { MealPhotoPreview.dark("unclear") }

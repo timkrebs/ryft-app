@@ -29,7 +29,7 @@ final class MealPhotoPickerPresentation {
     var consent = false
     var cover = false
     var notice: MealPhotoFlowModel.Message?
-    var sourceNotice: String?
+    var sourceNotice: LocalizedStringResource?
 
     private(set) var flow: MealPhotoFlowModel?
     private(set) var consentModel: MealPhotoConsentModel?
@@ -247,6 +247,7 @@ struct MealPhotoPickerEntry: View {
 struct MealPhotoPickerNotice: View {
     let presentation: MealPhotoPickerPresentation
     let search: () -> Void
+    @Environment(\.locale) private var locale
 
     var body: some View {
         if let notice = presentation.notice {
@@ -255,7 +256,7 @@ struct MealPhotoPickerNotice: View {
                 search()
             }
         } else if let notice = presentation.sourceNotice {
-            InlineMessage(message: notice, systemImage: "camera")
+            InlineMessage(message: notice.localized(in: locale), systemImage: "camera")
         }
     }
 }

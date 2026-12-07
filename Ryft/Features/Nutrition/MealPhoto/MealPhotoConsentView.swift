@@ -58,7 +58,7 @@ struct MealPhotoConsentView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
             if let failure = model.failure {
-                InlineMessage(message: failure, systemImage: "exclamationmark.circle",
+                InlineMessage(message: failure.localized(in: locale), systemImage: "exclamationmark.circle",
                               details: mealPhotoRequestDetails(model.requestID, locale: locale), retry: {
                     if model.state == .refreshFailed { await model.retryRead() }
                     else if let choice { await submit(choice) }

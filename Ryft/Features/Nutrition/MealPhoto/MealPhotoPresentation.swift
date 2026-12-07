@@ -11,22 +11,7 @@ struct MealPhotoMessagePresentation {
     var actions: [Message.Action] { message.actions }
     var requestID: String? { message.requestID }
 
-    func sentence(locale: Locale) -> String {
-        switch message.kind {
-        case .noFood: String(localized: LocalizedStringResource("No food found in this photo.", locale: locale))
-        case .failed where actions.contains(.tryAnotherPhoto):
-            String(localized: LocalizedStringResource("We couldn't tell what's in this photo.", locale: locale))
-        case .failed, .failedRetryable: String(localized: LocalizedStringResource("The photo couldn't be read this time.", locale: locale))
-        case .offline: String(localized: LocalizedStringResource("No connection. Check it and try again.", locale: locale))
-        case .unavailable: String(localized: LocalizedStringResource("Photo logging isn't available right now.", locale: locale))
-        case .quotaUsedUp: String(localized: LocalizedStringResource("Today's photo logs are used up.", locale: locale))
-        case .imageUnsupported: String(localized: LocalizedStringResource("This photo can't be used. Try another one.", locale: locale))
-        case .expired: String(localized: LocalizedStringResource("This suggestion has expired.", locale: locale))
-        case .unknownDraft: String(localized: LocalizedStringResource("Nothing could be recognised. You can log it by hand.", locale: locale))
-        case .declined:
-            String(localized: LocalizedStringResource("Meal photos are turned off. You can turn them on in Profile → Privacy and data.", locale: locale))
-        }
-    }
+    var sentence: LocalizedStringResource { message.text }
 
     var glyph: String {
         switch message.kind {
@@ -52,33 +37,22 @@ struct MealPhotoMessageView: View {
         let retry = actions.count > 1 || first == .tryAgain ? first : nil
         let plain = actions.dropFirst(retry == nil ? 0 : 1).first
         let action: (title: String, perform: () -> Void)? = plain.map { action in
-            (String(localized: LocalizedStringResource(action.resource, locale: locale)), {
+            (action.title.localized(in: locale), {
                 let _: Task<Void, Never> = Task { await perform(action) }
             })
         }
-        InlineMessage(message: presentation.sentence(locale: locale), systemImage: presentation.glyph,
-                      retryTitle: retry?.buttonTitle ?? "Try again",
+        InlineMessage(message: presentation.sentence.localized(in: locale), systemImage: presentation.glyph,
                       details: mealPhotoRequestDetails(presentation.requestID, locale: locale),
                       retry: retry.map { action in { await perform(action) } },
-                      identifier: identifier, action: action)
+                      identifier: identifier, action: action, retryLabel: retry.map { Text($0.title) })
     }
 }
 
-private extension MealPhotoFlowModel.Message.Action {
-    var buttonTitle: LocalizedStringKey {
-        switch self {
-        case .tryAgain: "Try again"
-        case .tryAnotherPhoto: "Try another photo"
-        case .searchInstead: "Search instead"
-        }
-    }
-
-    var resource: String.LocalizationValue {
-        switch self {
-        case .tryAgain: "Try again"
-        case .tryAnotherPhoto: "Try another photo"
-        case .searchInstead: "Search instead"
-        }
+extension LocalizedStringResource {
+    func localized(in locale: Locale) -> String {
+        var resource = self
+        resource.locale = locale
+        return String(localized: resource)
     }
 }
 

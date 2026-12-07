@@ -13,12 +13,12 @@ final class MealPhotoReviewModel {
     enum ClosureReason: Equatable {
         case expired, discarded, gone, noLongerOpen
 
-        var message: String {
+        var message: LocalizedStringResource {
             switch self {
-            case .expired: String(localized: "This suggestion has expired.")
-            case .discarded: String(localized: "This suggestion was discarded.")
-            case .gone: String(localized: "This suggestion is gone.")
-            case .noLongerOpen: String(localized: "This suggestion is no longer open.")
+            case .expired: "This suggestion has expired."
+            case .discarded: "This suggestion was discarded."
+            case .gone: "This suggestion is gone."
+            case .noLongerOpen: "This suggestion is no longer open."
             }
         }
     }
@@ -26,13 +26,13 @@ final class MealPhotoReviewModel {
     enum SaveBlocker {
         case empty, tooManyRows, missingFood, invalidAmount, offline
 
-        var message: String {
+        var message: LocalizedStringResource {
             switch self {
-            case .empty: String(localized: "Add a food to save a meal.")
-            case .tooManyRows: String(localized: "Keep at most 50 foods in this meal.")
-            case .missingFood: String(localized: "Choose a food for each item, or remove it.")
-            case .invalidAmount: String(localized: "Check the amounts.")
-            case .offline: String(localized: "Connect to the internet to save.")
+            case .empty: "Add a food to save a meal."
+            case .tooManyRows: "Keep at most 50 foods in this meal."
+            case .missingFood: "Choose a food for each item, or remove it."
+            case .invalidAmount: "Check the amounts."
+            case .offline: "Connect to the internet to save."
             }
         }
     }
@@ -84,7 +84,7 @@ final class MealPhotoReviewModel {
 
         var needsCheck: Bool { recognitionConfidence == .low || portionConfidence == .low }
         var needsAmount: Bool { foodID != nil && amount?.quantity == nil }
-        var amountPrompt: String? { needsAmount ? String(localized: "Set the amount") : nil }
+        var amountPrompt: LocalizedStringResource? { needsAmount ? "Set the amount" : nil }
 
         fileprivate init(_ item: NutritionRecognitionItem) {
             id = item.id
@@ -218,8 +218,8 @@ final class MealPhotoReviewModel {
         }
     }
 
-    var saveFailureMessage: String {
-        String(localized: "Couldn't save this meal. Your list is still here.")
+    var saveFailureMessage: LocalizedStringResource {
+        "Couldn't save this meal. Your list is still here."
     }
 
     func chooseCandidate(_ foodID: UUID, for rowID: UUID) {

@@ -4,6 +4,29 @@ import Testing
 
 @MainActor
 struct MealPhotoConsentModelTests {
+    @Test(arguments: [
+        ("en", "Your choice couldn't be loaded. Try again.", "Your choice couldn't be saved. Try again."),
+        ("de", "Deine Auswahl konnte nicht geladen werden. Versuche es erneut.",
+         "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut."),
+    ])
+    func consentFailuresUseTheRequestedLocale(language: String, read: String, save: String) async throws {
+        let api = MealPhotoModelAPI()
+        let error = APIError.transport(URLError(.networkConnectionLost))
+        api.users = [.failure(error), .success(Self.user(revision: "opened"))]
+        api.postError = error
+        let model = makeModel(api)
+        let locale = Locale(identifier: language)
+
+        await model.open()
+        let readFailure = try #require(model.failure)
+        #expect(readFailure.localized(in: locale) == read)
+
+        await model.retryRead()
+        await model.grant()
+        let saveFailure = try #require(model.failure)
+        #expect(saveFailure.localized(in: locale) == save)
+    }
+
     @Test(arguments: [AIConsentChoice.granted, .declined])
     func postsThePurposeAndOnlyGrantsCarryTheRevision(choice: AIConsentChoice) async {
         let api = MealPhotoModelAPI()

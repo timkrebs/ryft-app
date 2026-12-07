@@ -24,18 +24,16 @@ struct NutritionPhotoReviewView: View {
     private var footnote: Text { Text("Nothing is saved until you tap Save.") }
 
     var body: some View {
-        let blocker = model.saveBlocker.map { Text(verbatim: $0.message) }
+        let blocker = model.saveBlocker.map { Text($0.message) }
         SubpageScaffold(Text("Check your meal"), navigation: .close(label: Text("Discard"), .perform(requestDiscard))) {
             CircleButton(systemImage: "plus", accessibilityLabel: Text("Add food")) { searchTarget = .add }
                 .disabled(!canAdd)
         } content: {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
-                photoCredit
-                if !model.clarifications.isEmpty {
-                    VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
-                        ForEach(Array(model.clarifications.enumerated()), id: \.offset) { _, clarification in
-                            MealPhotoHint(clarification: clarification)
-                        }
+                VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
+                    photoCredit
+                    ForEach(Array(model.clarifications.enumerated()), id: \.offset) { _, clarification in
+                        MealPhotoHint(clarification: clarification)
                     }
                 }
                 ForEach(model.rows) { row in
@@ -48,7 +46,7 @@ struct NutritionPhotoReviewView: View {
                 addFood
                 if showsMealType { mealTypeRow }
                 if case .saveFailed(let requestID) = model.state {
-                    InlineMessage(message: model.saveFailureMessage, systemImage: "exclamationmark.circle",
+                    InlineMessage(message: model.saveFailureMessage.localized(in: locale), systemImage: "exclamationmark.circle",
                                   details: mealPhotoRequestDetails(requestID, locale: locale), retry: { await model.save() })
                 }
                 if typeSize.isAccessibilitySize { GroupFooter(footnote) }

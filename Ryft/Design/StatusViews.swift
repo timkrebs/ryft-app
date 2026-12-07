@@ -119,6 +119,8 @@ struct InlineMessage: View {
     var announces = true
     /// The glyph, the sentence and the caption as one VoiceOver element.
     var readsAsOne = false
+    /// Overrides the retry title when the caller provides a Text label.
+    var retryLabel: Text?
 
     @State private var retrying = false
     @State private var showDetails = false
@@ -218,7 +220,9 @@ struct InlineMessage: View {
                     if isBusy {
                         Text(retryingTitle ?? "Trying again…").foregroundStyle(Theme.textSecondary)
                     } else {
-                        Text(retryTitle).foregroundStyle(Theme.textPrimary).modifier(InlineMessageLink())
+                        (retryLabel ?? Text(retryTitle))
+                            .foregroundStyle(Theme.textPrimary)
+                            .modifier(InlineMessageLink())
                     }
                 }
                 .font(.ryft(.button))

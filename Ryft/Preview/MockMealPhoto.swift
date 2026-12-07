@@ -86,6 +86,15 @@ enum MockMealPhoto {
     }
     """#)
 
+    static let saveReady: NutritionRecognitionDraft = {
+        let draft = ready
+        let matchedItems = draft.items.filter { $0.candidates.first?.proposedPortion?.isSupported == true }
+        return .init(id: draft.id, state: draft.state, failureReason: draft.failureReason, inputMethod: draft.inputMethod,
+                     consumedAt: draft.consumedAt, timezone: draft.timezone, mealType: draft.mealType, language: draft.language,
+                     items: matchedItems, clarifications: draft.clarifications, generatedBy: draft.generatedBy, model: draft.model,
+                     generatedAt: draft.generatedAt, createdAt: draft.createdAt, expiresAt: draft.expiresAt, mealId: draft.mealId)
+    }()
+
     static let noFood = draft(#"""
     {
       "id": "4b5c6d7e-8f90-4a1b-9c2d-3e4f5a6b7c81",

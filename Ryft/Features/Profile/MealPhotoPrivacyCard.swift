@@ -32,7 +32,7 @@ struct MealPhotoPrivacyCard: View {
         } footer: {
             FooterStack {
                 if !presentsConsent, let model, let failure = model.failure {
-                    InlineMessage(message: failure, systemImage: "exclamationmark.circle",
+                    InlineMessage(message: failure.localized(in: locale), systemImage: "exclamationmark.circle",
                                   details: mealPhotoRequestDetails(model.requestID, locale: locale), retry: { await decline() })
                 }
                 GroupFooter(Text("mealPhoto.consent.sent"))
