@@ -38,14 +38,15 @@ struct CoachWhySheet: View {
     }
 }
 
-/// "What shapes your scores?" from the sheet's link: today's score row as the guide's values, opened at the top. Reads
-/// `AppState` only once pushed, as the guide did before it took its content (RFT-194).
-private struct CoachScoreGuideLink: View {
-    @Environment(AppState.self) private var state
-    @Environment(\.locale) private var locale
+/// The sheet's link opens the guide at the top with the values resolved by Today.
+struct CoachScoreGuideLink: View {
+    let today: TodayViewModel
+    let recovery: RecoveryCheckinStore
+
+    var content: ScoreGuideContent { today.content(recovery: recovery).scoreGuide }
 
     var body: some View {
-        RecoveryScoreGuide(content: ScoreGuideContent(score: state.today?.score, locale: locale), opening: nil)
+        RecoveryScoreGuide(content: content, opening: nil)
     }
 }
 
@@ -111,6 +112,8 @@ private struct CoachWhyBody: View {
     let presentation: CoachBriefPresentation
     let words: CoachWhyWords
 
+    @Environment(ScreenModels.self) private var screens
+
     var body: some View {
         let why = presentation.why
         VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
@@ -145,7 +148,7 @@ private struct CoachWhyBody: View {
                 }
             }
             NavigationLink {
-                CoachScoreGuideLink()
+                CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin)
             } label: {
                 Text(verbatim: words.link)
                     .multilineTextAlignment(.leading)

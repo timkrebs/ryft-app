@@ -1,4 +1,12 @@
-# Status — 2026-12-06
+# Status — 2026-12-07
+
+## 2026-12-07 · Coach Why score guide
+
+- Done. The guide opened from the Why sheet uses Today's resolved scores on every tab. Three tests cover a newer history
+  score, Recovery withheld during calibration, and a morning check-in estimate.
+- Checked (iOS 27.2 simulator, one worker). The Coach and score-guide suites pass: 261 tests in 12 suites. Each new test
+  fails with the old link's content (the cached day detail's score). `make lint` passes. Not checked on a device; the
+  link sits behind `today.recommendation` (off by default).
 
 ## 2026-12-06 · Analytics consent paths, PR #199
 

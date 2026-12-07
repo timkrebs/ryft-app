@@ -18,14 +18,14 @@ enum ScoreGuideSection: String, Hashable, CaseIterable {
 }
 
 /// The guide's copy and served values for the same day as the Today tiles.
-struct ScoreGuideContent {
+struct ScoreGuideContent: Equatable {
     struct Value: Equatable {
         let title: String
         let text: String
         var detail: String?
     }
 
-    struct Section {
+    struct Section: Equatable {
         let id: ScoreGuideSection
         let measures: String
         let scale: String
