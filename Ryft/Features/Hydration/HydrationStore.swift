@@ -98,6 +98,7 @@ final class HydrationStore {
     nonisolated static func deletesKey(_ account: String) -> String { "hydration.deletes.\(account)" }
 
     var enabled: Bool { env.hydrationEnabled }
+    var scanAvailable: Bool { enabled && hasActiveAccount }
     var now: Date { env.clock.now() }
     var today: String { DayFormat.string(from: now) }
     var lastProblem: Problem? { hasCurrentAccount ? problem : nil }
@@ -124,6 +125,11 @@ final class HydrationStore {
         guard hasCurrentAccount, tag(tagID) == nil else { return false }
         return state.tags[tagID]?.deletedAt != nil || state.confirmedTagDeletes[tagID] != nil
             || state.queue.contains { $0.write.isErasure && $0.write.tagID == tagID }
+    }
+
+    func tombstoneRevision(_ id: UUID) -> Int? {
+        guard hasCurrentAccount, let tag = state.tags[id], tag.deletedAt != nil else { return nil }
+        return tag.revision
     }
 
     func deletedTagSnapshot(_ id: UUID) -> HydrationTag? { hasCurrentAccount ? state.deletedTagSnapshots[id] : nil }
@@ -182,13 +188,20 @@ final class HydrationStore {
 
     func adjustToHalf(_ logID: UUID) {
         guard prepareAccount(), let log = state.visibleLogs[logID], let volume = log.volumeMl else { return }
-        let half = max(1, Int((Double(volume) / 2).rounded(Rounding.rule)))
+        let half = Self.halfPortion(volumeMl: volume, caffeineMg: log.caffeineMg)
         if let index = unattemptedCreate(logID), case .createLog(let input) = state.queue[index].write {
-            state.queue[index].write = .createLog(input.withVolume(half))
+            state.queue[index].write = .createLog(input.withPortion(volumeMl: half.volumeMl, caffeineMg: half.caffeineMg))
             staged()
         } else {
-            enqueue(.patchLog(logID, HydrationLogPatch(revision: log.revision, volumeMl: half)))
+            var patch = HydrationLogPatch(revision: log.revision, volumeMl: half.volumeMl)
+            if let caffeine = half.caffeineMg { patch.caffeineMg = .some(caffeine) }
+            enqueue(.patchLog(logID, patch))
         }
+    }
+
+    static func halfPortion(volumeMl: Int, caffeineMg: Double?) -> (volumeMl: Int, caffeineMg: Double?) {
+        (max(1, Int((Double(volumeMl) / 2).rounded(Rounding.rule))),
+         caffeineMg.map { ($0 / 2).rounded(Rounding.rule) })
     }
 
     func undo(_ logID: UUID) {
@@ -244,9 +257,11 @@ final class HydrationStore {
         restoreAccount()
     }
 
-    private var hasCurrentAccount: Bool {
-        binding?.isCurrent(in: env) == true && (env.isDemo || (env.auth.isSignedIn && !env.auth.isLeaving))
+    private var hasActiveAccount: Bool {
+        env.isDemo || (env.auth.accountID != nil && env.auth.isSignedIn && !env.auth.isLeaving)
     }
+
+    private var hasCurrentAccount: Bool { binding?.isCurrent(in: env) == true && hasActiveAccount }
 
     private var hasSignedInAccount: Bool { hasCurrentAccount && !env.isDemo && binding?.account != nil }
 
@@ -358,6 +373,29 @@ final class HydrationStore {
 }
 
 extension HydrationStore {
+    /// Resolves a sticker locally first, then saves any live preset returned by the account's lookup.
+    func tagForScan(_ id: UUID) async throws -> HydrationTag? {
+        guard scanAvailable, prepareAccount(), !Task.isCancelled else { throw CancellationError() }
+        if let local = tag(id) { return local }
+        guard !isTombstoned(id), !env.isDemo, env.connectivity.isOnline else { return nil }
+        guard let owner, let api else { throw CancellationError() }
+        do {
+            let fetched = try await request(as: owner, allowed: { self.enabled }) {
+                try await api.hydrationTag(id: id)
+            }
+            guard enabled else { throw CancellationError() }
+            try commitState { $0.upsert(fetched) }
+        } catch {
+            guard owns(owner), enabled else { throw CancellationError() }
+            if (error as? APIError)?.status != 404 {
+                if !error.isCancellation { showFailure(error) }
+                throw error
+            }
+        }
+        // The feed or a queued edit may have changed the visible tag during the lookup.
+        return tag(id)
+    }
+
     /// Joins an in-flight flush. Writes staged during the feed get another pass after a successful read.
     func sync() async {
         guard prepareAccount(), !Task.isCancelled else { return }

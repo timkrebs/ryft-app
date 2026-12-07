@@ -12,6 +12,7 @@ final class DeepLinkRouter {
     private let strain: StrainViewModel
     private let insights: InsightsViewModel
     private let onboarding: OnboardingCoordinator?
+    private let hydration: HydrationScanCoordinator?
     private(set) var pending: AppRoute?
     /// Today's target: the journal sheet on this day (`/journal/<day>`, the journal reminder's tap). Today opens it and
     /// sets it back to nil (`journalOpened()`).
@@ -25,12 +26,13 @@ final class DeepLinkRouter {
     @ObservationIgnored var holdsProfile: @MainActor () -> Bool = { false }
 
     init(state: AppState, sleep: SleepViewModel, strain: StrainViewModel, insights: InsightsViewModel,
-         onboarding: OnboardingCoordinator? = nil) {
+         onboarding: OnboardingCoordinator? = nil, hydration: HydrationScanCoordinator? = nil) {
         self.state = state
         self.sleep = sleep
         self.strain = strain
         self.insights = insights
         self.onboarding = onboarding
+        self.hydration = hydration
         // A journal day asked for (a notification's tap) is the account's: it doesn't open for the next one. Nor does
         // the Profile sheet, or a link waiting for it to close.
         state.forgetsAccountState { [weak self, weak state] in
@@ -50,6 +52,7 @@ final class DeepLinkRouter {
     }
 
     func open(_ link: AppRoute) async {
+        guard link != .ignored else { return }
         // An auth callback navigates nowhere: the Profile sheet stays.
         if case .authCallback(let url) = link {
             _ = await state.env.auth.handle(url)
@@ -59,7 +62,7 @@ final class DeepLinkRouter {
             pending = link
             return
         }
-        route(link)
+        await route(link)?.value
     }
 
     /// After sign-in: the link that arrived before it.
@@ -85,13 +88,14 @@ final class DeepLinkRouter {
         if canNavigate { route(link) } else { pending = link }
     }
 
-    private func route(_ link: AppRoute) {
+    @discardableResult
+    private func route(_ link: AppRoute) -> Task<Void, Never>? {
         // Over the Profile sheet: it closes (unless a gate or the import is over it) and the link waits for its
         // dismissal, so the tab and Today's journal sheet show on top.
         if state.showsProfile, !holdsProfile() { state.showsProfile = false }
         if profileIsPresented {
             afterProfileDismissal = link
-            return
+            return nil
         }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: state.env.clock.now())
@@ -137,8 +141,16 @@ final class DeepLinkRouter {
             // Filled in for when the invite step shows; with access already, nothing to do.
             onboarding?.inviteCode = code
             onboarding?.show(.invite)
-        case .authCallback:
+        case .hydrationTag(let id):
+            guard let hydration else { return nil }
+            let binding = AccountBinding(state.env)
+            return Task { [env = state.env] in
+                guard binding.isCurrent(in: env) else { return }
+                await hydration.scanned(id)
+            }
+        case .authCallback, .ignored:
             break
         }
+        return nil
     }
 }

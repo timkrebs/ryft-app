@@ -27,6 +27,7 @@ final class ScreenModels {
     let journal: JournalStore
     let recoveryCheckin: RecoveryCheckinStore
     let hydration: HydrationStore
+    let hydrationScan: HydrationScanCoordinator
     /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
     let coachBrief: CoachBriefModel
     /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
@@ -129,6 +130,7 @@ final class ScreenModels {
         let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg })
         self.hydration = hydration
         state.forgetsAccountState { [weak hydration] in hydration?.accountChanged() }
+        hydrationScan = HydrationScanCoordinator(state: state, store: hydration)
         let hydrationInputs: @MainActor () -> (account: AccountBinding, enabled: Bool, dataGate: UploadGate?,
                                                 erasureGate: UploadGate?) = { [env = state.env] in
             (account: AccountBinding(env), enabled: env.hydrationEnabled,
@@ -199,7 +201,8 @@ final class ScreenModels {
         insights = InsightsViewModel(state: state, journal: journal)
         // So is the range Insights loaded: the next side's cards wait for their own read (outlines).
         state.forgetsAccountState { [weak insights] in insights?.forget() }
-        router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights, onboarding: onboarding)
+        router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights,
+                                onboarding: onboarding, hydration: hydrationScan)
         importer = ImportCoordinator(env: state.env, library: library, uploader: trainImport,
                                      pendingGate: { [onboarding] in onboarding.pendingGate },
                                      awaitsConfirmation: { [onboarding] in onboarding.awaitsConfirmation },

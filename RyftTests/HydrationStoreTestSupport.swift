@@ -48,10 +48,12 @@ struct HydrationRig {
         HydrationChanges(tags: tags, logs: logs, nextCursor: cursor, hasMore: more)
     }
 
-    func tag(id: UUID = UUID(), revision: Int = 1, name: String = "Bottle", deleted: Bool = false) -> HydrationTag {
+    func tag(id: UUID = UUID(), revision: Int = 1, name: String = "Bottle", deleted: Bool = false,
+             volume: Int = 500, mode: HydrationDefaultMode = .instant, type: String = "water",
+             caffeine: Double? = nil) -> HydrationTag {
         HydrationTag(tagId: id, revision: revision, deletedAt: deleted ? clock.now() : nil,
-                     name: deleted ? nil : name, volumeMl: deleted ? nil : 500, drinkType: deleted ? nil : "water",
-                     defaultMode: deleted ? nil : .instant, caffeineMg: nil, createdAt: deleted ? nil : clock.now(),
+                     name: deleted ? nil : name, volumeMl: deleted ? nil : volume, drinkType: deleted ? nil : type,
+                     defaultMode: deleted ? nil : mode, caffeineMg: deleted ? nil : caffeine, createdAt: deleted ? nil : clock.now(),
                      updatedAt: deleted ? nil : clock.now())
     }
 
@@ -90,12 +92,13 @@ final class HydrationAPIFake: HydrationAPI {
     enum Call: Equatable {
         case create(UUID), patch(UUID), deleteLog(UUID)
         case put(UUID, Int), restore(UUID, Int), deleteTag(UUID, Int)
-        case changes(String?)
+        case getTag(UUID), changes(String?)
     }
 
     var calls: [Call] = []
     var creates: [HydrationLogInput] = []
     var patches: [HydrationLogPatch] = []
+    var getTag: ((UUID) async throws -> HydrationTag)?
     var create: ((HydrationLogInput) async throws -> HydrationLog)?
     var patch: ((UUID, HydrationLogPatch) throws -> HydrationLog)?
     var put: ((UUID, HydrationTagInput) throws -> HydrationTag)?
@@ -105,7 +108,11 @@ final class HydrationAPIFake: HydrationAPI {
     var pages: [Result<HydrationChanges, Error>] = []
     var daily: HydrationDay?
 
-    func hydrationTag(id: UUID) async throws -> HydrationTag { throw APIError.http(404, "") }
+    func hydrationTag(id: UUID) async throws -> HydrationTag {
+        calls.append(.getTag(id))
+        guard let getTag else { throw APIError.http(404, "") }
+        return try await getTag(id)
+    }
     func hydrationTags() async throws -> HydrationTagList { HydrationTagList(tags: []) }
 
     func putHydrationTag(id: UUID, input: HydrationTagInput) async throws -> HydrationTag {

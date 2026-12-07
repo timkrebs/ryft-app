@@ -167,7 +167,7 @@ extension HydrationLogInput {
                             healthkitSampleUuid: nil, createdAt: date, updatedAt: date)
     }
 
-    func withVolume(_ volumeMl: Int) -> Self {
+    func withPortion(volumeMl: Int, caffeineMg: Double?) -> Self {
         Self(clientLogId: clientLogId, tagId: tagId, volumeMl: volumeMl, drinkType: drinkType, caffeineMg: caffeineMg,
              loggedAt: loggedAt, timezone: timezone, source: source)
     }

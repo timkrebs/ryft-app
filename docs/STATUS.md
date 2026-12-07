@@ -1,5 +1,13 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Hydration B1, slice 3
+
+- Added sticker links and scan coordination for setup, restore, portion choice, duplicate detection,
+  quick add, and a timed confirmation banner with Adjust and Undo.
+- Added Swift Testing coverage for routing, signed-out links, offline and online scans, account changes,
+  and VoiceOver timing. The app and the new suites passed Swift compiler checks. The lead runs the iOS
+  tests. The interface follows in slice 4.
+
 ## 2026-12-07 · Hydration B1, slice 2
 
 - Added the account-bound hydration mirror and outbox, including paged changes, conflict resolution,
