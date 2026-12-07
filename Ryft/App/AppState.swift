@@ -583,7 +583,7 @@ final class AppState {
         }
         // Diagnostics and analytics close (`isLeaving` is already true) before push deregistration is awaited.
         auth.onLeaveStart = { [weak self] in
-            self?.env.crashReporting.stopAndPurge()
+            self?.env.crashReporting.accountWillLeave()
             self?.env.analytics.reevaluate()
         }
         if let account = auth.accountID {
@@ -602,7 +602,7 @@ final class AppState {
     /// unowned workouts it parked come back for the same account only, quarantined, to claim in Sync details (RFT-124);
     /// another account's stay hidden and unsent.
     func accountWillChange(from old: String?, to new: String?, reason: AuthService.SignOutReason?) {
-        if old != nil { env.crashReporting.stopAndPurge() }
+        if old != nil { env.crashReporting.accountWillLeave() }
         if let new {
             env.activities.purge(notBelongingTo: new)
             env.activities.unpark(account: new)
@@ -614,7 +614,7 @@ final class AppState {
 
     /// Inside every wipe (sign-out, expiry, deletion, another account), a runloop before `accountChanged(from:)`.
     func wiped(_ wipe: AuthService.Wipe) {
-        env.crashReporting.stopAndPurge()
+        env.crashReporting.accountWillLeave()
         // Drop the analytics queue and ID before notifying the rest of the app.
         env.analytics.accountLeft()
         forgetActivityState()

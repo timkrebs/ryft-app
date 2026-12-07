@@ -315,16 +315,18 @@ final class Repository {
     /// A change of the grant (nil included, and a first record, whose grant before is unknown) strips the status marks
     /// from every cached series (`forgetStatusMarks()`), whether or not Insights loaded them, and a trend read asked for
     /// before now writes none back (`grantChangedAt`).
-    private func confirm(_ consent: Consent?, askedAt: Date) {
+    private func confirm(_ consent: Consent?, askedAt: Date, fetchedAccount: String? = nil) {
         let kept = confirmedConsentRecord()
         if let kept, askedAt < kept.askedAt { return }
         let record = ConfirmedConsent(consent: consent, askedAt: askedAt)
         writtenConsent = (store.epoch.store, record)
         store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
         forget([.user])
+        if let fetchedAccount, !env.isDemo {
+            env.crashReporting.confirmFetchedConsent(consent, replacing: kept?.consent, for: fetchedAccount)
+        }
         if kept.map({ $0.consent != consent }) ?? true {
-            // Close or rebind the crash gate in the same turn as the confirmed grant changes.
-            env.crashReporting.reevaluate()
+            if fetchedAccount == nil { env.crashReporting.reevaluate() }
             let id = store.epoch.store
             let changed = now
             if let last = grantChangedAt[id], last >= changed {} else { grantChangedAt[id] = changed }
@@ -1011,7 +1013,7 @@ final class Repository {
         if !user.servesBodyFields { loseBodyFields() }
         if let changed = lastUserChange, askedAt < changed { return .dropped }
         if user.servesBodyFields, bodyFieldsLostAt.map({ askedAt >= $0 }) ?? true { bodyFieldsHeard = store.epoch.store }
-        confirm(user.consent, askedAt: askedAt)
+        confirm(user.consent, askedAt: askedAt, fetchedAccount: user.id.uuidString)
         let ticket = store(user: user)
         fetchedUsers += 1
         env.consent.heard(user, askedAt: askedAt, settles: settles)

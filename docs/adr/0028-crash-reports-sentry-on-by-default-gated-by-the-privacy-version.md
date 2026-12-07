@@ -13,9 +13,10 @@ analytics service under ADR 0026. The platform already stores the account's acce
 - Use sentry-cocoa 9.36.1 in the `Ryft` app target only. The project is `ryft-ios` in the `ryft-lab-x5`
   organisation in Sentry's EU region. The DSN is public. SDK code is behind `CrashReportingSDK` and
   `#if canImport(Sentry)`. The SDK-free implementation serves previews, tests and app builds without the package.
-- Crash reports start for a signed-in account after the stored `GET /v1/me` consent matches a policy version
-  in `CrashReportingPolicy.namingPolicyVersions`. The first is 2026-12-08. Add each later policy that names
-  Sentry to the set when it ships. A pending, unresolved or recorded withdrawal closes the gate.
+- Crash reporting and its transport start after this launch's `GET /v1/me` confirms the signed-in account's stored
+  grant for a policy in `CrashReportingPolicy.namingPolicyVersions`. Queued reports stay pending during verification,
+  and a missing or different grant purges them before any start. The first policy is 2026-12-08. Add each later policy
+  that names Sentry to the set when it ships. A pending, unresolved or recorded withdrawal closes the gate.
 - Profile → Privacy and data shows **Crash reports** while signed in. The switch defaults to on and its setting
   persists on the iPhone. Turning it off, starting sign-out or withdrawing consent closes Sentry immediately.
   Turning it back on can start Sentry again while the gate is open.
@@ -51,8 +52,7 @@ analytics service under ADR 0026. The platform already stores the account's acce
   On 2026-12-07 the 2026-12-08 text in platform PR #338 named PostHog and Anthropic but not Sentry. The version may
   stay in `namingPolicyVersions` only if the published 2026-12-08 text names Sentry. Otherwise the list moves to
   the first version that does.
-- TestFlight archives can upload dSYMs with the runner's `sentry-cli` and a step-scoped token. Missing credentials
-  or upload failures leave the release running.
+- TestFlight archives can upload dSYMs with the pinned `sentry-cli` and a step-scoped token (docs/CI.md).
 - Debug launches can use `-RyftCrashReportingAssumeConsent YES` and `-RyftSentryTestError YES` to send a
   timestamped error after startup. The first stands in for a signed-in account that agreed to the newest listed
   version, so a simulator without an account can prove the send. A withdrawal and the switch still decide. Both

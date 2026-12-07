@@ -381,8 +381,8 @@ xcconfigs from the examples.
 
 After archiving and uploading the build, `_testflight.yml` uploads `build/Ryft.xcarchive/dSYMs` to
 `ryft-lab-x5/ryft-ios` at `https://de.sentry.io` for symbolication. Both callers inherit secrets. An optional
-`SENTRY_AUTH_TOKEN` is exposed only to the upload step. The self-hosted Mac supplies `sentry-cli` on its PATH.
-A missing token or CLI produces a notice. A failed symbol upload produces a warning and the release continues.
+`SENTRY_AUTH_TOKEN` is exposed only to the upload step. A missing token produces a notice and skips the upload.
+The step verifies the pinned `sentry-cli` 3.8.3 via `npx` and waits for Sentry to process the symbols. If the upload cannot complete, distribution continues and CI retains the `sentry-dsyms-<attempt>` artifact for three days.
 
 ### App Store Connect setup (once)
 

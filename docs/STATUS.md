@@ -22,6 +22,10 @@
   2026-12-07T18:53:48Z; a 2.35 KB request got HTTP 200 0.2 s later. **Known residual:** an SDK file write
   already in progress can recreate files in a retired cache directory after purge. Later starts use a fresh
   directory and remove retired files.
+- **PR #208 review round 2.** Crash reporting waits for a fresh account read, and TestFlight keeps dSYMs if the pinned
+  CLI (`@sentry/cli` 3.8.3 via `npx`) cannot upload them. Simulator-verified (iOS 27.2): crash-reporting, privacy,
+  analytics-policy and privacy-manifest suites, 72 tests. Open: the next TestFlight run must show its archive's dSYM
+  UUID in Sentry.
 
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 

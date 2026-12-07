@@ -59,9 +59,11 @@ final class CrashReporting {
     private let defaults: UserDefaults
     private let cache: CrashReportCache?
     private let accountID: @MainActor () -> String?
+    private let isRestoringAccount: @MainActor () -> Bool
     private let confirmedConsent: @MainActor () -> Consent?
     private let consentWithdrawn: @MainActor () -> Bool
     @ObservationIgnored private var configuration: CrashReportingConfiguration?
+    @ObservationIgnored private var verifiedGrant: (account: String, consent: Consent)?
     @ObservationIgnored private var runningOwner: String?
     @ObservationIgnored private var observing = false
 
@@ -78,12 +80,14 @@ final class CrashReporting {
 
     init(sdk: CrashReportingSDK = NoopCrashReportingSDK(), defaults: UserDefaults,
          configuration: CrashReportingConfiguration?, cacheDirectory: URL? = nil, accountID: @escaping @MainActor () -> String?,
+         isRestoringAccount: @escaping @MainActor () -> Bool = { false },
          confirmedConsent: @escaping @MainActor () -> Consent?, consentWithdrawn: @escaping @MainActor () -> Bool) {
         self.sdk = sdk
         self.defaults = defaults
         self.configuration = configuration
         cache = cacheDirectory.map { CrashReportCache(directory: $0, defaults: defaults) }
         self.accountID = accountID
+        self.isRestoringAccount = isRestoringAccount
         self.confirmedConsent = confirmedConsent
         self.consentWithdrawn = consentWithdrawn
     }
@@ -103,8 +107,18 @@ final class CrashReporting {
         reevaluate()
     }
 
+    /// Called in the same turn that the repository accepts a live account's GET /v1/me answer.
+    func confirmFetchedConsent(_ consent: Consent?, replacing previousConsent: Consent?, for account: String) {
+        guard accountID() == account else { return }
+        verifiedGrant = consent.map { (account, $0) }
+        if consent == nil || consent != previousConsent { stopAndPurge() }
+        reevaluate()
+    }
+
     func reevaluate() {
-        let (inputs, account, consent) = readInputs()
+        let (inputs, account, consent, restoring, verified) = readInputs()
+        if let verifiedGrant, verifiedGrant.account != account { self.verifiedGrant = nil }
+        if restoring, !inputs.signedIn, inputs.enabled, !inputs.consentWithdrawn { return }
         if let reason = inputs.stopReason {
             let wasRunning = runningOwner != nil
             stopAndPurge()
@@ -121,7 +135,8 @@ final class CrashReporting {
             #endif
             return
         }
-        guard let account, let consent else { return }
+        // Sentry drains the on-disk queue as it opens its transport.
+        guard verified, let account, let consent else { return }
         let binding = Data("\(account)\n\(consent.policyVersion)\n\(consent.grant)".utf8)
         let owner = Data(SHA256.hash(data: binding)).base64EncodedString()
         guard runningOwner != owner else { return }
@@ -145,8 +160,13 @@ final class CrashReporting {
         #endif
     }
 
-    /// Also used before a session replacement, when the old session may still be visible to the gate.
-    func stopAndPurge() {
+    /// The old session may still be visible until the account hooks return.
+    func accountWillLeave() {
+        verifiedGrant = nil
+        stopAndPurge()
+    }
+
+    private func stopAndPurge() {
         if runningOwner != nil {
             sdk.stop()
             runningOwner = nil
@@ -171,24 +191,30 @@ final class CrashReporting {
         }
     }
 
-    private func readInputs() -> (Inputs, String?, Consent?) {
+    private func readInputs() -> (Inputs, String?, Consent?, restoring: Bool, verified: Bool) {
         var account = accountID()
         var consent = confirmedConsent()
+        let restoring = isRestoringAccount()
         #if DEBUG
         // `-RyftCrashReportingAssumeConsent YES` (Debug only, compiled out of Release) stands in for a signed-in
-        // account that agreed to the newest listed version, so a simulator without an account can prove the send.
+        // account with a freshly confirmed grant for the newest listed version.
         // A withdrawal and the switch still decide.
-        if Self.hasLaunchFlag("RyftCrashReportingAssumeConsent"),
-           let version = CrashReportingPolicy.namingPolicyVersions.max() {
+        let assumedVersion = Self.hasLaunchFlag("RyftCrashReportingAssumeConsent")
+            ? CrashReportingPolicy.namingPolicyVersions.max() : nil
+        if let version = assumedVersion {
             account = account ?? "debug-simulator"
             if consent?.policyVersion != version {
                 consent = Consent(policyVersion: version, grantedAt: .distantPast)
             }
         }
+        let assumesConsent = assumedVersion != nil
+        #else
+        let assumesConsent = false
         #endif
+        let verified = assumesConsent || (verifiedGrant.map { $0.account == account && $0.consent == consent } ?? false)
         let inputs = Inputs(signedIn: account != nil, consentedVersion: consent?.policyVersion,
                             consentWithdrawn: consentWithdrawn(), enabled: isEnabled)
-        return (inputs, account, consent)
+        return (inputs, account, consent, restoring, verified)
     }
 
     #if DEBUG
