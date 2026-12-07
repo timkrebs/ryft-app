@@ -267,7 +267,7 @@ struct CoachSetupModelTests {
         #expect(put == NutritionGoalProfile(goal: .cyclingRace, raceDate: nil, heightCm: 176, bodyFatPct: nil, ftpW: nil,
                                             hrMax: nil, hrRest: nil, gutTrained: false, recreational: true,
                                             sweatNaMgPerL: nil, goalAdjustment: nil, trainLow: false))
-        #expect(api.count("nutritionGoalProfile") == 1)
+        #expect(api.count("nutritionGoalProfile") == 2)
         #expect(api.goalProfilePutPreconditions == [.ifAbsent])
         #expect(model.step == .done)
     }
@@ -447,6 +447,27 @@ struct CoachSetupModelTests {
         await awaitRereads(model)
     }
 
+    @Test func aConcurrentCreateOnALegacyServerShowsAConflictBeforeWriting() async throws {
+        serve(missing: ["goal"])
+        api.goalProfilePreconditionsEnabled = false
+        try await signedIn()
+        let model = try model()
+        await model.load()
+        #expect(model.profileRead && model.profile == nil)
+        model.select(.cyclingRace)
+        await model.next()
+        model.height = "176"
+
+        api.goalProfile = Self.stored
+        await model.save()
+
+        let conflict = try #require(model.profileConflict)
+        #expect(conflict.previous == nil && conflict.latest == Self.stored)
+        #expect(api.count("nutritionGoalProfile") == 2)
+        #expect(api.count("saveNutritionGoalProfile") == 0)
+        #expect(api.goalProfile == Self.stored)
+    }
+
     @Test(arguments: [false, true])
     func changedFieldsAreShownBeforeConfirmingWrite(versioned: Bool) async throws {
         serve(missing: ["goal"])
@@ -551,10 +572,10 @@ struct CoachSetupModelTests {
         #expect(deleted.previous == newer && deleted.latest == nil)
         #expect(api.goalProfilePuts.isEmpty)
         await model.confirmGoalProfileWrite()
-        let conditions: [GoalProfilePrecondition] = versioned ? [.ifMatch("original"), .ifMatch("newer"), .ifAbsent] : [.unconditional]
+        let conditions: [GoalProfilePrecondition] = versioned ? [.ifMatch("original"), .ifMatch("newer"), .ifAbsent] : [.ifAbsent]
         #expect(api.goalProfilePutPreconditions == conditions)
         #expect(api.goalProfilePuts.count == 1)
-        #expect(api.count("nutritionGoalProfile") == (versioned ? 1 : 4))
+        #expect(api.count("nutritionGoalProfile") == (versioned ? 2 : 4))
         #expect(api.goalProfile?.goal == .hypertrophy)
         await awaitRereads(model)
     }

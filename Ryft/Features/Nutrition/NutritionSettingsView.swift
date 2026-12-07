@@ -55,19 +55,25 @@ struct NutritionPrivacyEntryView: View {
     @Environment(\.appEnvironment) private var env
 
     var body: some View {
-        if let account = env.auth.accountID, let api = env.api as? APIClient, !env.isDemo {
-            let model = NutritionDiaryModel(env: env, api: api, account: account, timezone: TimeZone.current.identifier)
+        if let account = env.auth.accountID, !env.isDemo {
+            let timezone = TimeZone.current.identifier
+            let diary = (env.api as? APIClient).map { NutritionDiaryModel(env: env, api: $0, account: account, timezone: timezone) }
             SubpageScaffold(Text("Nutrition privacy")) {
                 VStack(spacing: GroupedListSpec.groupSpacing) {
-                    NutritionWeightSharingView(model: model, allowsEnrollment: false)
+                    if let diary { NutritionWeightSharingView(model: diary, allowsEnrollment: false) }
                     GroupedCard {
-                        NutritionRouteRow(Text("Glucose data"), icon: "waveform.path") {
-                            NutritionGlucoseView(model: model, api: api, allowsImport: false)
+                        if let diary, let api = diary.api {
+                            NutritionRouteRow(Text("Glucose data"), icon: "waveform.path") {
+                                NutritionGlucoseView(model: diary, api: api, allowsImport: false)
+                            }
+                        }
+                        NutritionRouteRow(Text("Remove training goal"), icon: "figure.run") {
+                            NutritionGoalEditor(editor: NutritionGoalEditorModel(env: env, timezone: timezone), removalOnly: true)
                         }
                     }
                 }
             }
-            .id(account)
+            .id(AccountBinding(env))
         }
     }
 }
@@ -578,6 +584,7 @@ final class NutritionGoalEditorModel {
     var adjustment = ""
     private(set) var savedProfile: NutritionGoalProfile?
     private(set) var conflict: Conflict?
+    private(set) var pendingRemoval = false
     private(set) var notice: Notice?
     private(set) var busy = false
     private(set) var loaded = false
@@ -594,12 +601,18 @@ final class NutritionGoalEditorModel {
     }
 
     private var isCurrent: Bool {
-        owner.isCurrent(in: env) && (owner.demo || (owner.account != nil && env.flags.nutritionAccess != .unavailable))
+        owner.isCurrent(in: env) && (owner.demo || owner.account != nil)
     }
-    private var canWrite: Bool { loaded && !busy && isCurrent && (owner.demo || env.connectivity.isOnline) }
-    var canSubmit: Bool { canWrite && conflict == nil }
+    var hasProfileAccess: Bool { isCurrent && (owner.demo || env.flags.nutritionAccess != .unavailable) }
+    private var canWrite: Bool { !busy && isCurrent && (owner.demo || env.connectivity.isOnline) }
+    var canSubmit: Bool { canWrite && loaded && hasProfileAccess && conflict == nil }
+    var canRemove: Bool { canWrite && loaded && conflict == nil }
+    fileprivate var offersUnconditionalRemoval: Bool {
+        !owner.demo && !loaded && notice != .removed && (pendingRemoval || !hasProfileAccess || failure != nil)
+    }
+    var canConfirmUnconditionalRemoval: Bool { canWrite && offersUnconditionalRemoval }
     var canConfirm: Bool {
-        guard canWrite, let conflict else { return false }
+        guard canWrite, loaded, let conflict, conflict.operation == .remove || hasProfileAccess else { return false }
         return conflict.latest == nil || conflict.latest?.version != nil
     }
     var words: CoachSetupWords { CoachSetupWords(bundle: .strings(for: locale), locale: locale) }
@@ -615,7 +628,7 @@ final class NutritionGoalEditorModel {
     }
 
     func load() async {
-        guard isCurrent, !busy, !loaded else { return }
+        guard hasProfileAccess, !busy, !loaded else { return }
         busy = true
         defer { busy = false }
         await readProfile()
@@ -629,8 +642,14 @@ final class NutritionGoalEditorModel {
 
     @discardableResult
     func delete() async -> Bool {
-        guard canSubmit, let savedProfile else { return false }
+        guard canRemove, let savedProfile else { return false }
         return await write(.remove, against: savedProfile)
+    }
+
+    @discardableResult
+    func confirmUnconditionalRemoval() async -> Bool {
+        guard canConfirmUnconditionalRemoval else { return false }
+        return await write(.remove, against: nil)
     }
 
     @discardableResult
@@ -640,17 +659,18 @@ final class NutritionGoalEditorModel {
     }
 
     func reloadConflict() {
-        guard !busy, isCurrent, let conflict else { return }
+        guard !busy, isCurrent, let conflict, conflict.operation == .remove || hasProfileAccess else { return }
         fill(conflict.latest)
         self.conflict = nil
         failure = nil
     }
 
-    private func readProfile() async {
+    private func readProfile(requiringProfileAccess: Bool = true) async {
         failure = nil
         do {
-            fill(try await request { try await $0.nutritionGoalProfile() })
+            fill(try await request(requiringProfileAccess: requiringProfileAccess) { try await $0.nutritionGoalProfile() })
             loaded = true
+            pendingRemoval = false
         } catch {
             record(error)
         }
@@ -699,15 +719,16 @@ final class NutritionGoalEditorModel {
                 savedProfile = try await request { try await $0.saveNutritionGoalProfile(draft, precondition: precondition) }
                 saved = true
             case .remove:
-                try await request { try await $0.deleteNutritionGoalProfile(ifMatch: previous?.version) }
+                try await request(requiringProfileAccess: false) { try await $0.deleteNutritionGoalProfile(ifMatch: previous?.version) }
                 fill(nil)
+                pendingRemoval = false
                 notice = .removed
             }
             conflict = nil
             await didChange()
             return true
         } catch let refusal as GoalProfilePreconditionFailed {
-            guard isCurrent, !Task.isCancelled else { return false }
+            guard operation == .remove ? isCurrent : hasProfileAccess, !Task.isCancelled else { return false }
             switch refusal.current {
             case .profile(let current):
                 conflict = Conflict(operation: operation, previous: previous, latest: current)
@@ -724,8 +745,9 @@ final class NutritionGoalEditorModel {
             case .omitted:
                 conflict = nil
                 loaded = false
-                await readProfile()
-                guard isCurrent, !Task.isCancelled else { return false }
+                pendingRemoval = operation == .remove
+                await readProfile(requiringProfileAccess: operation == .save)
+                guard operation == .remove ? isCurrent : hasProfileAccess, !Task.isCancelled else { return false }
                 notice = .changedElsewhere
             }
         } catch {
@@ -734,9 +756,10 @@ final class NutritionGoalEditorModel {
         return false
     }
 
-    private func request<T: Sendable>(_ operation: (PlatformAPI) async throws -> T) async throws -> T {
+    private func request<T: Sendable>(requiringProfileAccess: Bool = true,
+                                      _ operation: (PlatformAPI) async throws -> T) async throws -> T {
         try Task.checkCancellation()
-        guard isCurrent else { throw CancellationError() }
+        guard requiringProfileAccess ? hasProfileAccess : isCurrent else { throw CancellationError() }
         let api = env.api
         let result: T
         if owner.demo {
@@ -745,7 +768,7 @@ final class NutritionGoalEditorModel {
             result = try await env.auth.withBoundAccount(owner) { try await operation(api) }
         }
         try Task.checkCancellation()
-        guard isCurrent else { throw CancellationError() }
+        guard requiringProfileAccess ? hasProfileAccess : isCurrent else { throw CancellationError() }
         return result
     }
 
@@ -769,58 +792,50 @@ final class NutritionGoalEditorModel {
         editor.conflict = Conflict(operation: .save, previous: original, latest: current)
         return editor
     }
+
+    fileprivate static func pendingRemovalPreview(env: AppEnvironment) -> NutritionGoalEditorModel {
+        let editor = NutritionGoalEditorModel(env: env, timezone: TimeZone.current.identifier)
+        editor.pendingRemoval = true
+        editor.notice = .changedElsewhere
+        return editor
+    }
     #endif
 }
 
 private struct NutritionGoalEditor: View {
     @State private var editor: NutritionGoalEditorModel
     @State private var deleting = false
+    @State private var deletingWithoutProfile = false
+    private let removalOnly: Bool
 
     init(model: NutritionDiaryModel, env: AppEnvironment) {
         self.init(editor: NutritionGoalEditorModel(env: env, timezone: model.timezone) { await model.reload() })
     }
 
-    fileprivate init(editor: NutritionGoalEditorModel) {
+    fileprivate init(editor: NutritionGoalEditorModel, removalOnly: Bool = false) {
         _editor = State(initialValue: editor)
+        self.removalOnly = removalOnly
     }
 
     var body: some View {
-        @Bindable var editor = editor
         SubpageScaffold(Text("Training goal")) {
             VStack(spacing: GroupedListSpec.groupSpacing) {
                 if editor.loaded {
-                    GroupedCard(Text("Goal profile"), footer: Text("Coaching uses your birth year in Profile and your body mass in Recovery profile.")) {
-                        Picker("Goal", selection: $editor.goal) {
-                            Text("Hypertrophy").tag(NutritionTrainingGoal.hypertrophy)
-                            Text("Marathon").tag(NutritionTrainingGoal.marathon)
-                            Text("Cycling race").tag(NutritionTrainingGoal.cyclingRace)
-                            Text("Fat loss or recomposition").tag(NutritionTrainingGoal.recomposition)
-                        }.nutritionField()
-                        NutritionField.rows(NutritionGoalEditorModel.fields, values: $editor.values)
-                        if editor.goal.allowsRaceDate {
-                            Toggle("Set race date", isOn: $editor.hasRaceDate).nutritionField()
-                            if editor.hasRaceDate {
-                                DatePicker("Race day", selection: $editor.raceDate, displayedComponents: .date)
-                                    .environment(\.timeZone, NutritionDay.calendar(editor.timezone).timeZone)
-                                    .nutritionField()
-                            }
-                            Toggle("Recreational athlete", isOn: $editor.recreational).nutritionField()
-                        } else {
-                            NutritionInputRow(title: editor.goal == .hypertrophy ? Text("Preferred surplus (%)") : Text("Preferred deficit (%)"),
-                                              value: $editor.adjustment, numeric: true)
-                        }
-                        Toggle("Gut-trained for endurance fueling", isOn: $editor.gutTrained).nutritionField()
-                        Toggle("Allow low-carbohydrate Zone 2 sessions", isOn: $editor.trainLow).nutritionField()
-                    }
-                    .disabled(editor.busy)
+                    if !removalOnly { fields }
                     actions
-                } else {
-                    PillButton(Text("Load training goal"), style: .secondary, busy: editor.busy) { await editor.load() }
                 }
                 if editor.notice == .changedElsewhere {
                     InlineMessage(message: editor.words.changedElsewhere, systemImage: "arrow.triangle.2.circlepath")
                 } else if editor.notice == .removed {
                     GroupFooter(Text(LocalizedStringResource("nutrition.goal.removed", defaultValue: "Training goal removed.")))
+                }
+                if !editor.loaded && (!removalOnly || editor.notice != .removed) {
+                    if editor.hasProfileAccess {
+                        PillButton(Text("Load training goal"), style: .secondary, busy: editor.busy) { await editor.load() }
+                    }
+                    if editor.pendingRemoval || (removalOnly && editor.offersUnconditionalRemoval) {
+                        removalWithoutProfile
+                    }
                 }
                 NutritionSettingsStatus(message: editor.failure, saved: editor.saved)
             }
@@ -836,6 +851,49 @@ private struct NutritionGoalEditor: View {
         }
     }
 
+    private var fields: some View {
+        @Bindable var editor = editor
+        return GroupedCard(Text("Goal profile"), footer: Text("Coaching uses your birth year in Profile and your body mass in Recovery profile.")) {
+            Picker("Goal", selection: $editor.goal) {
+                Text("Hypertrophy").tag(NutritionTrainingGoal.hypertrophy)
+                Text("Marathon").tag(NutritionTrainingGoal.marathon)
+                Text("Cycling race").tag(NutritionTrainingGoal.cyclingRace)
+                Text("Fat loss or recomposition").tag(NutritionTrainingGoal.recomposition)
+            }.nutritionField()
+            NutritionField.rows(NutritionGoalEditorModel.fields, values: $editor.values)
+            if editor.goal.allowsRaceDate {
+                Toggle("Set race date", isOn: $editor.hasRaceDate).nutritionField()
+                if editor.hasRaceDate {
+                    DatePicker("Race day", selection: $editor.raceDate, displayedComponents: .date)
+                        .environment(\.timeZone, NutritionDay.calendar(editor.timezone).timeZone)
+                        .nutritionField()
+                }
+                Toggle("Recreational athlete", isOn: $editor.recreational).nutritionField()
+            } else {
+                NutritionInputRow(title: editor.goal == .hypertrophy ? Text("Preferred surplus (%)") : Text("Preferred deficit (%)"),
+                                  value: $editor.adjustment, numeric: true)
+            }
+            Toggle("Gut-trained for endurance fueling", isOn: $editor.gutTrained).nutritionField()
+            Toggle("Allow low-carbohydrate Zone 2 sessions", isOn: $editor.trainLow).nutritionField()
+        }
+        .disabled(editor.busy)
+    }
+
+    private var removalWithoutProfile: some View {
+        PillButton(editor.pendingRemoval ? Text("Remove anyway") : Text("Remove training goal"),
+                   style: .destructive, busy: editor.busy) { deletingWithoutProfile = true }
+            .disabled(!editor.canConfirmUnconditionalRemoval)
+            .confirmationDialog("Delete your training goal and coaching history anyway?", isPresented: $deletingWithoutProfile,
+                                titleVisibility: .visible) {
+                Button("Remove goal and coaching history", role: .destructive) {
+                    Task { await editor.confirmUnconditionalRemoval() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("We couldn’t check your training goal profile. This removes your training goal, coaching partner links, and coaching history.")
+            }
+    }
+
     @ViewBuilder private var actions: some View {
         if let conflict = editor.conflict, let message = editor.conflictMessage {
             InlineMessage(message: message, systemImage: "arrow.triangle.2.circlepath")
@@ -849,13 +907,13 @@ private struct NutritionGoalEditor: View {
                 .ryftLink()
                 .disabled(editor.busy)
         } else {
-            PillButton(Text("Save training goal"), busy: editor.busy) {
-                await editor.save()
+            if !removalOnly {
+                PillButton(Text("Save training goal"), busy: editor.busy) { await editor.save() }
+                    .disabled(!editor.canSubmit)
             }
-            .disabled(!editor.canSubmit)
             if editor.savedProfile != nil {
                 PillButton(Text("Remove training goal"), style: .destructive) { deleting = true }
-                    .disabled(!editor.canSubmit)
+                    .disabled(!editor.canRemove)
             }
         }
     }
@@ -869,6 +927,22 @@ private struct NutritionGoalEditor: View {
     }
     .preferredColorScheme(.dark)
     .environment(\.appEnvironment, env)
+}
+
+#Preview("Training goal removal conflict") {
+    let env = AppEnvironment.preview(flags: [.nutritionEnabled: false, .nutritionDiaryEnabled: false], demo: false)
+    NavigationStack {
+        NutritionGoalEditor(editor: .pendingRemovalPreview(env: env))
+    }
+    .preferredColorScheme(.dark)
+    .environment(\.appEnvironment, env)
+}
+
+#Preview("Nutrition privacy with Nutrition off") {
+    let env = AppEnvironment.preview(flags: [.nutritionEnabled: false, .nutritionDiaryEnabled: false], demo: false)
+    NavigationStack { NutritionPrivacyEntryView() }
+        .preferredColorScheme(.dark)
+        .environment(\.appEnvironment, env)
 }
 #endif
 

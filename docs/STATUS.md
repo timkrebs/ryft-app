@@ -4,11 +4,19 @@
 
 - Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.
   Both handle conflicts before another write. Training goal removal also uses the last visible version.
-- A profile without `version` (an older server) keeps the re-GET comparison in the coach setup and the plain write in
-  Training goal. A create after a `null` read sends `If-None-Match: *` without another read.
-- Simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor, nutrition, decoding, APIClient
-  and analytics suites, 187 tests passed; `make lint` green. The contract examples (D381) decode with the app's models.
-  Not checked on a device or against the live server yet.
+- Coach setup compares a fresh GET whenever it has no `version`, including after a `null` read. Creates send
+  `If-None-Match: *`. Training goal settings retain the plain write for existing profiles without a version.
+- Training goal removal stays available from Nutrition privacy when the pilot is off. That row now shows for every
+  signed-in account, not only while Nutrition is available. If the profile cannot be read after a DELETE conflict,
+  the removal intent is kept. A DELETE without `If-Match` is sent only after a fresh "Delete your training goal and
+  coaching history anyway?" confirmation, under the bound account, and never automatically. A profile read as `null`
+  offers no removal.
+- Before the review fixes, simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition, decoding, APIClient and analytics suites, 187 tests passed. Lint passed and the D381 contract examples
+  decoded with the app's models. Device and live-server checks are pending.
+- Review fixes (round 1), simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition diary and editor safety, decoding, APIClient, consent and profile-data suites, 251 tests passed.
+  `make lint` passed. Each new regression test failed with its fix reverted.
 
 ## 2026-12-06 · Analytics consent paths, PR #199
 

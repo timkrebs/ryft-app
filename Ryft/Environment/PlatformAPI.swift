@@ -1241,6 +1241,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var goalProfileRequiresAdult = false
     /// Issue a fresh version on each successful PUT, including creates.
     var goalProfileVersionsEnabled = false
+    /// Older servers ignore conditional headers.
+    var goalProfilePreconditionsEnabled = true
     /// Read access determines whether a failed precondition reveals the current profile.
     var goalProfileCurrentReadable = true
     /// Every profile `PUT /v1/users/goal-profile` took, in order.
@@ -1305,6 +1307,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     /// Checked under the same lock as the write.
     private func checkGoalProfilePrecondition(_ precondition: GoalProfilePrecondition) throws {
+        guard goalProfilePreconditionsEnabled else { return }
         let matches = switch precondition {
         case .unconditional: true
         case .ifAbsent: storedGoalProfile == nil

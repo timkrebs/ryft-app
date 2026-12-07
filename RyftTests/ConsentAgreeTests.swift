@@ -926,19 +926,19 @@ struct ConsentAgreeTests {
             == [.consent, .reviewConsent])
     }
 
-    @Test("Privacy gets Nutrition privacy only while Nutrition is available for the account (diary or full)",
+    @Test("Nutrition privacy stays available as Nutrition access changes",
           .timeLimit(.minutes(1)), arguments: [FeatureFlag.nutritionDiaryEnabled, .nutritionEnabled])
-    func nutritionPrivacyFollowsNutrition(_ flag: FeatureFlag) async throws {
+    func nutritionPrivacyStaysReachable(_ flag: FeatureFlag) async throws {
         let h = H()
         try await h.agreedUnsettled()
         let profile = h.profile()
         await profile.checkConsent()
         let facts = { ProfileRowFacts(profile, journalLive: false, bedtimeEnabled: true) }
-        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent], "not available: as on main")
+        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
         (h.env.flags as? StaticFlags)?.overrides[flag] = true
         #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
         (h.env.flags as? StaticFlags)?.overrides[flag] = false
-        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent])
+        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
     }
 
     @Test("S2: Withdraw from a consent not confirmed yet: held while on its way, then Not given", .timeLimit(.minutes(1)))

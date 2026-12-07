@@ -210,6 +210,7 @@ Store "What's New".
 
 ### Fixed
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
+- Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
   Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
 - The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition

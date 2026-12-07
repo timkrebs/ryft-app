@@ -86,7 +86,6 @@ final class CoachSetupModel: Identifiable {
     struct ProfileConflict: Equatable, Sendable {
         let previous: NutritionGoalProfile?
         let latest: NutritionGoalProfile?
-        var requiresLegacyComparison = false
     }
 
     private enum GoalWrite: Sendable {
@@ -413,30 +412,26 @@ final class CoachSetupModel: Identifiable {
     }
 
     /// Apply goal and height to the profile the user saw. D381 guards replacements and creates at the server.
-    /// Older profiles without a version still use the fresh GET comparison before an unconditional PUT.
+    /// With no version, compare a fresh GET first in case the server ignores conditional headers.
     private func writeGoalProfile(confirmedConflict: ProfileConflict?) async -> Bool {
         guard profileRead, let goal = goal ?? profile?.goal, let cm = heightValue ?? profile?.heightCm else {
             fail(details: nil)
             return false
         }
         let expected = if let confirmedConflict { confirmedConflict.latest } else { profile }
-        let precondition: GoalProfilePrecondition = if confirmedConflict?.requiresLegacyComparison == true, expected?.version == nil {
-            .unconditional
-        } else {
-            GoalProfilePrecondition(replacing: expected)
-        }
+        let precondition = GoalProfilePrecondition(replacing: expected)
         let changedGoal = goalChosen || profile == nil
         let originalHeight = profile.map { formattedHeight($0.heightCm) }
         let changedHeight = heightValue != nil && height != originalHeight
         do {
             let result = try await SettingsWrite.answer(in: state.env) {
                 try await self.withAccount { api in
-                    if precondition == .unconditional {
+                    if expected?.version == nil {
                         let current = try await api.nutritionGoalProfile()
                         try Task.checkCancellation()
                         guard self.isCurrent else { throw CancellationError() }
                         guard current == expected else {
-                            return GoalWrite.conflict(ProfileConflict(previous: expected, latest: current, requiresLegacyComparison: true))
+                            return GoalWrite.conflict(ProfileConflict(previous: expected, latest: current))
                         }
                     }
                     var next = expected ?? NutritionGoalProfile(goal: goal, raceDate: nil, heightCm: cm, bodyFatPct: nil,
