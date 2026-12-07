@@ -331,6 +331,11 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
     case plusOtherAccount = "plus_other_account"
     case plusUnlinked = "plus_unlinked"
     case plusPurchaseNotFound = "plus_purchase_not_found"
+    case consentChanged = "consent_changed"
+    case aiConsentRequired = "ai_consent_required"
+    case recognitionQuota = "recognition_quota"
+    case imageUnsupported = "image_unsupported"
+    case recognitionNotOpen = "recognition_not_open"
 
     /// Maps API errors to the established set of analytics tokens.
     init(_ raw: String?) {
@@ -355,6 +360,11 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
         case .plusOtherAccount: self = .plusOtherAccount
         case .plusUnlinked: self = .plusUnlinked
         case .plusPurchaseNotFound: self = .plusPurchaseNotFound
+        case .consentChanged: self = .consentChanged
+        case .aiConsentRequired: self = .aiConsentRequired
+        case .recognitionQuota: self = .recognitionQuota
+        case .imageUnsupported: self = .imageUnsupported
+        case .recognitionNotOpen: self = .recognitionNotOpen
         case .unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired: self = .unknown
         }
     }

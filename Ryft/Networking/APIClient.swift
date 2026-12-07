@@ -529,10 +529,12 @@ final class APIClient: RyftDataSource {
     /// `base` when a caller gives one; without a host it throws `notConfigured` before anything is sent.
     /// `beforeAttempt` runs right before every attempt leaves (the first and each retry); a throw stops the request
     /// unsent.
+    /// `allowedBehindInviteGate` is for operations the server serves outside the invite gate, including consent declines.
     func exchange(_ method: String, path: String, encodedBody: Data?, contentEncoding: String? = nil, base: URL? = nil,
                   accepting: Set<Int> = [],
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
                   retriesRateLimit: Bool = true, reportsGates: Bool = true,
+                  allowedBehindInviteGate: Bool = false,
                   beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         let host = base ?? Self.root(method: method, path: path, api: baseURL ?? settings.apiURL,
                                      ingest: ingestURL ?? settings.ingestURL)
@@ -543,8 +545,8 @@ final class APIClient: RyftDataSource {
         let status = await statusSink()
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
-        // One gate, not twenty failed requests: behind the invite gate only onboarding goes out.
-        if await status.inviteBlocked, !Self.isOpenBehindInviteGate(method, path) {
+        // Behind the invite gate only operations the server leaves open go out.
+        if !allowedBehindInviteGate, await status.inviteBlocked, !Self.isOpenBehindInviteGate(method, path) {
             throw APIError.http(403, "invite required", code: .inviteRequired)
         }
         var req = URLRequest(url: url)
