@@ -6,6 +6,7 @@ enum ReadinessCopy {
     }
 
     static var noReadiness: String {
-        String(localized: "No readiness yet today. It appears once last night has synced.")
+        String(localized: "Readiness is unavailable from the data received.",
+               comment: "Note under Today's orbit when the day was scored without a readiness score.")
     }
 }

@@ -399,7 +399,13 @@ struct TodayContent {
     var showsReadinessBand: Bool { presentation.note?.isCalibration != true }
 
     /// Only for today's settled score (row A): a calibrating or borrowed number has no fair comparison.
-    var readinessDelta: MetricDelta? { presentation.showsDelta ? .vsSevenDayMean(readinessWeek) : nil }
+    var readinessDelta: MetricDelta? {
+        guard presentation.showsDelta, let score = readiness, let day = tiles.source?.day,
+              let date = DayFormat.date(from: day) else { return nil }
+        let start = DayFormat.string(from: DayFormat.shift(date, days: -MetricDelta.windowDays))
+        let prior = readinessWeek.filter { $0.day >= start && $0.day < day }.compactMap(\.value)
+        return .against(score, prior: prior)
+    }
 
     /// The explanation under the gauge. A failed read can't establish that no night has synced.
     var gaugeNote: TodayPresentation.Note? {
@@ -410,15 +416,17 @@ struct TodayContent {
         return presentation.note
     }
 
-    /// VoiceOver reads the note with the readiness gauge, and the day if it shows an earlier one.
-    /// Under the baselines gauge the note is read on its own.
-    var gaugeSpokenNote: String? {
-        let p = presentation
-        guard hero == .score, let note = gaugeNote else { return nil }
-        guard p.tiles.isEarlierDay, let day = p.tiles.source?.date else { return note.text }
-        let date = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        return note.text + ". " + String(localized: "From \(date)")
+    var gaugeNoteText: String? {
+        guard let note = gaugeNote else { return nil }
+        guard note == .recalculating, tiles.isEarlierDay, let day = tiles.source?.day,
+              let date = DayFormat.date(from: day) else { return note.text }
+        let formatted = Fmt.spokenDate(date)
+        return String(localized: "Readiness from \(formatted). Recalculating your baselines.",
+                      comment: "Note shown and spoken with a readiness score borrowed from an earlier date.")
     }
+
+    /// VoiceOver reads the visible note with the readiness gauge. Under the baselines gauge it is read on its own.
+    var gaugeSpokenNote: String? { hero == .score ? gaugeNoteText : nil }
 
     /// Hidden while nothing was ever scored (row E), like during the first import, and beside a night being scored
     /// with no scored day before it: there is no day for them to show (design.md §P4-5, "Pending, nothing scored").

@@ -258,8 +258,9 @@ struct TodayNocturneTests {
         // Beside the baselines counter.
         let counter = model(today: calibratingRow, history: history(4), status: .scored)
         #expect(counter.content.readinessLabel == "Baselines" && counter.readinessDelta == nil)
+        // The orbit's 84 against the six earlier points in its window (70…75); today's trend point (76) is not the score.
         let settled = model(today: scored(84), history: history(), status: .scored).content
-        let delta = MetricDelta(current: 76, reference: 72.5)
+        let delta = MetricDelta(current: 84, reference: 72.5)
         #expect(settled.readinessLabel == "Readiness · High" && settled.readinessDelta == delta)
         for (value, label) in [(33, "Low"), (34, "Moderate"), (66, "Moderate"), (67, "High")] {
             #expect(model(today: scored(value), history: history(), status: .scored).content.readinessLabel == "Readiness · \(label)")

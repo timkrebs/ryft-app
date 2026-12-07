@@ -16,7 +16,13 @@ struct NocturneTodaySleepA11yTests {
     private func today(_ scenario: TodayScenario = .watch, myDay: Bool = true, structureV2: Bool = false, ax3: Bool = false,
                        body: (HostedWindow) async throws -> Void) async throws {
         let state = AppState.preview(flags: [.todayMyDay: myDay, .structureV2: structureV2], scenario: scenario)
-        try await HostedWindow.run(width: Self.width, height: ax3 ? 6000 : 2600, typeSize: ax3 ? .accessibility3 : .large,
+        try await today(state, ax3: ax3, body: body)
+    }
+
+    /// `height`: a window short enough to snapshot (`WindowPixels` reads nothing from the 6000 pt AX3 window).
+    private func today(_ state: AppState, ax3: Bool, height: CGFloat? = nil,
+                       body: (HostedWindow) async throws -> Void) async throws {
+        try await HostedWindow.run(width: Self.width, height: height ?? (ax3 ? 6000 : 2600), typeSize: ax3 ? .accessibility3 : .large,
                                    category: ax3 ? .accessibilityExtraLarge : .large,
                                    TodayView().previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US"))) { w in
             try await w.wait("the orbit guide") { w.nodes().contains { $0.identifier == "today.guide.readiness" } }
@@ -187,6 +193,73 @@ struct NocturneTodaySleepA11yTests {
             let order = positions(nodes, [{ $0.identifier == "today.syncLine.line" }, { $0.identifier == row.gauge },
                                           { $0.identifier == "today.guide.readiness" }])
             #expect(isAscending(order), "status before the orbit and its guide: \(order)")
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func borrowedReadinessShowsAndSpeaksItsDate(ax3: Bool) async throws {
+        let state = AppState.preview(scenario: .recalculatingYesterday)
+        let date = Fmt.spokenDate(DayFormat.shift(state.env.clock.now(), days: -1))
+        let text = String(localized: "Readiness from \(date). Recalculating your baselines.")
+        try await today(state, ax3: ax3, height: Self.noteWindowHeight) { w in
+            let gauge = try node(w, "today.readinessGauge")
+            #expect(gauge.value?.hasPrefix("76,") == true && gauge.value?.hasSuffix(text) == true)
+            try expectNoteDrawn(text, symbol: "arrow.triangle.2.circlepath", ax3: ax3, in: w)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func scoredInBedOnlyNightExplainsUnavailableReadiness(ax3: Bool) async throws {
+        let state = AppState.preview()
+        let now = state.env.clock.now()
+        var score = DailyScore(day: DayFormat.string(from: now), state: .calibrating, sleepPerformance: 89,
+                               sleepNeedMin: 480, sleepActualMin: 427, baselineDays: 30, computedAt: now,
+                               sleepQuality: 89, scoringState: .scored, baselineHrvDays: 30, baselineRhrDays: 30)
+        score.sleepEstimated = true
+        let sleep = SleepDetail(totalMin: 427, inBedMin: 475, efficiency: 90, quality: 89, hasStages: false)
+        state.today = DayDetail(score: score, sleep: sleep, workouts: [])
+        state.syncStatus = TodayScenario.status(now: now, .scored)
+        let text = String(localized: "Readiness is unavailable from the data received.")
+
+        try await today(state, ax3: ax3, height: Self.noteWindowHeight) { w in
+            let gauge = try node(w, "today.readinessGauge")
+            #expect(gauge.value?.hasPrefix(String(localized: "Overall readiness, no data")) == true)
+            #expect(gauge.value?.contains(String(localized: "Sleep \(89)\u{00A0}percent")) == true)
+            #expect(gauge.value?.hasSuffix(text) == true)
+            try expectNoteDrawn(text, symbol: "info.circle", ax3: ax3, in: w)
+        }
+        try await today(.waitingForSleep, ax3: ax3) { w in
+            let gauge = try node(w, "today.pendingGauge")
+            #expect(gauge.value?.contains(String(localized: "Waiting for last night's sleep")) == true)
+        }
+    }
+
+    /// Tall enough for the hero and the first tile at AX3, short enough for `WindowPixels` to read.
+    private static let noteWindowHeight: CGFloat = 1400
+
+    /// The note is spoken with the gauge. Check its visible ink against the full note rendered at the same width.
+    private func expectNoteDrawn(_ text: String, symbol: String, ax3: Bool, in w: HostedWindow) throws {
+        let typeSize: DynamicTypeSize = ax3 ? .accessibility3 : .large
+        let width = Self.width - 2 * Theme.Metrics.screenPadding
+        let note = GaugeNote(text: text, systemImage: symbol)
+            .frame(width: width)
+            .background(Theme.background)
+            .environment(\.dynamicTypeSize, typeSize)
+            .environment(\.colorScheme, .dark)
+        let reference = try #require(ControlRender(note, scale: 1))
+        let expected = try #require(reference.bounds(xs: 0...width, ys: 0...reference.size.height) { $0.r > 0.4 })
+
+        let tile = try node(w, "today.tile.recovery").frame
+        let bottom = tile.minY - TodayLayout.heroToTiles
+        let area = CGRect(x: Theme.Metrics.screenPadding, y: bottom - reference.size.height - 1,
+                          width: width, height: reference.size.height + 2)
+        let pixels = try WindowPixels(w, scale: 1)
+        let shown = try #require(pixels.box(in: area) { $0.r > 0.4 })
+        #expect(abs(shown.width - expected.width) <= 3 && abs(shown.height - expected.height) <= 3,
+                "visible note \(shown), full note \(expected)")
+        if ax3 {
+            let line = try #require(ControlRender(Text("A").font(.ryft(.caption)).environment(\.dynamicTypeSize, typeSize)))
+            #expect(shown.height > line.size.height, "the note wraps at AX3")
         }
     }
 

@@ -48,6 +48,36 @@ struct TodayViewModelTests {
         #expect(vm.lastUpdated == env.clock.now())
     }
 
+    @Test func readinessDeltaFollowsTheOrbitAcrossTrendRefreshes() {
+        let (env, state, _) = makeState()
+        let now = env.clock.now()
+        let key = day(0, from: now)
+        let score = DailyScore(day: key, readiness: 50, baselineDays: 30, computedAt: now, scoringState: .scored)
+        state.today = DayDetail(score: score, sleep: nil, workouts: [])
+        let sync = SyncService.ungated(env: env)
+        let vm = TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
+
+        #expect(vm.readiness == 50 && vm.readinessDelta == nil)
+        func series(_ values: [(Int, Double?)]) -> TrendSeries {
+            TrendSeries(metric: "readiness", range: "7d",
+                        points: values.map { TrendPoint(day: day($0.0, from: now), value: $0.1) },
+                        avg: nil, min: nil, max: nil, baseline: nil)
+        }
+        state.readinessWeek = series([(-9, 30), (-8, 100), (-7, nil)])
+        #expect(vm.readinessDelta == nil, "no earlier value in the orbit's window")
+
+        let prior: [(Int, Double?)] = [(-8, 100), (-7, 60), (-3, nil), (-2, 70), (-1, 80)]
+        let expected = MetricDelta(current: 50, reference: 70)
+        state.readinessWeek = series(prior)
+        #expect(vm.readinessDelta == expected, "the stale series ends at yesterday's 80")
+
+        state.readinessWeek = series(prior + [(0, 76)])
+        #expect(vm.readinessDelta == expected, "the series still has an older score for today's date")
+
+        state.readinessWeek = series(prior + [(0, 50)])
+        #expect(vm.readinessDelta == expected, "the refreshed series ends on the orbit's day")
+    }
+
     /// Nothing cached at all: the card shows after one failed pass (a blank Today is the alternative).
     @Test func failureWithoutDataShowsTheCardAfterOnePass() async {
         let api = MockPlatformAPI()
@@ -1376,11 +1406,11 @@ struct TodayPresentationTests {
         #expect(d.hero == .score && d.readiness == 80 && d.readinessDelta == nil)
         #expect(d.recoveryText == Fmt.percent(75) && !d.tilesDimmed && d.recoveryBand != nil)
         #expect(d.gaugeNote == .recalculating && d.gaugeSpokenNote == TodayPresentation.Note.recalculating.text)
-        // D, from yesterday: the tiles and the orbit name the day.
+        // D, from yesterday: the tiles and the orbit use the earlier score; the note shows and speaks its date.
         let dy = model(today: scoredWithoutReadiness, history: history(), status: .scored)
         #expect(dy.hero == .score && dy.readiness == 76 && dy.tilesDimmed && dy.tileCaption == yesterdayTitle)
-        let date = yesterday.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        #expect(dy.gaugeSpokenNote == TodayPresentation.Note.recalculating.text + ". " + String(localized: "From \(date)"))
+        let borrowed = String(localized: "Readiness from \(Fmt.spokenDate(yesterday)). Recalculating your baselines.")
+        #expect(dy.content.gaugeNoteText == borrowed && dy.gaugeSpokenNote == borrowed)
         // E: during the import, the card explains the missing scores.
         let e = model(today: nil, history: [], status: nil)
         #expect(e.hero.isImporting && e.presentation.row == .firstImport && !e.showsTiles && e.gaugeNote == nil)
@@ -1395,11 +1425,12 @@ struct TodayPresentationTests {
         #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
     }
 
+    /// A settled day without readiness: the night is in, so the note doesn't promise a sync.
     @Test func scoredDayWithoutReadinessExplainsTheMissingScore() {
         let score = DailyScore(day: key, recovery: 60, strain: 3, baselineDays: 30, computedAt: now, scoringState: .scored)
         let content = model(today: score, history: history(), status: .scored).content
         #expect(content.hero == .score && content.presentation.row == .scored && content.readiness == nil)
-        let text = String(localized: "No readiness yet today. It appears once last night has synced.")
+        let text = String(localized: "Readiness is unavailable from the data received.")
         #expect(content.gaugeNote?.text == text && content.gaugeSpokenNote == text)
     }
 

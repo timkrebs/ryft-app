@@ -317,22 +317,13 @@ struct TodayView: View {
                             .modifier(gaugeEntranceConsumer(day.orbit))
                     }
                     labelRow(day)
-                    // Why the nights don't fill (row B over a long history without HRV), or why only one signal's
-                    // count (F3); read on its own after the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: false)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
+                    noteBlock(day)
                 }
             case .score:
                 VStack(spacing: 0) {
                     gaugeSlot { readinessGauge(day) }
                     labelRow(day)
-                    // The note sits under the label row and is read as part of the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: day.gaugeSpokenNote != nil)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
+                    noteBlock(day)
                 }
             }
         }
@@ -425,22 +416,24 @@ struct TodayView: View {
         }
     }
 
-    /// The note under the label row and, under it, its link when there is one (a blocked baseline with `devices.setup`
-    /// on). `readWithGauge`: VoiceOver hears the note in the gauge's value, so the line itself is hidden; the link stays
-    /// its own button either way.
-    private func noteBlock(_ note: TodayPresentation.Note, readWithGauge: Bool) -> some View {
-        VStack(spacing: 0) {
-            GaugeNote(text: note.text, systemImage: note.systemImage)
-                .transition(.opacity)
-                .accessibilityIdentifier("today.gaugeNote")
-                .accessibilityHidden(readWithGauge)
-            if let link = note.link {
-                GaugeNoteLink(title: link.title) { open(link) }
+    /// The note under the label row. If VoiceOver reads it in the gauge's value, hide the duplicate line.
+    @ViewBuilder
+    private func noteBlock(_ day: TodayContent) -> some View {
+        if let note = day.gaugeNote, let text = day.gaugeNoteText {
+            VStack(spacing: 0) {
+                GaugeNote(text: text, systemImage: note.systemImage)
                     .transition(.opacity)
-                    .accessibilityIdentifier("today.gaugeNote.link")
+                    .accessibilityIdentifier("today.gaugeNote")
+                    .accessibilityHidden(day.gaugeSpokenNote != nil)
+                if let link = note.link {
+                    GaugeNoteLink(title: link.title) { open(link) }
+                        .transition(.opacity)
+                        .accessibilityIdentifier("today.gaugeNote.link")
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, TodayLayout.labelToNote)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// The note's link: Check sync's model is made here, on the tap, for the sheet to keep.
