@@ -27,7 +27,7 @@ final class MealPhotoFlowModel {
     struct Message {
         enum Kind: Equatable {
             case noFood, failed, failedRetryable, offline, unavailable, quotaUsedUp
-            case imageUnsupported, expired, unknownDraft, declined
+            case imageUnsupported, expired, unknownDraft, declined, freshPhotoRequired
         }
 
         enum Action: Equatable {
@@ -58,6 +58,7 @@ final class MealPhotoFlowModel {
             case .expired: "This suggestion has expired."
             case .unknownDraft: "Nothing could be recognised. You can log it by hand."
             case .declined: "Meal photos are turned off. You can turn them on in Profile → Privacy and data."
+            case .freshPhotoRequired: "Take or choose the photo again."
             }
         }
     }
@@ -68,18 +69,34 @@ final class MealPhotoFlowModel {
     private let timezone: String
     private let mealType: String
     private let language: String
-    private let upload: (Data) async -> MealPhotoUploadOutcome
+    typealias SendGate = @MainActor @Sendable () -> Bool
+    private let canSend: SendGate
+    private let upload: (Data, @escaping SendGate) async -> MealPhotoUploadOutcome
+    private let pendingDeletion: MealPhotoPendingDeletion?
+    private let onDiscardStarted: () -> Void
     private let onSaved: (NutritionMeal) -> Void
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var operationID: UUID?
-    @ObservationIgnored private var method: NutritionRecognitionInputMethod?
-    @ObservationIgnored private var revision: String?
+    @ObservationIgnored private var sourceAuthorization: (id: UUID, revision: String)?
+    private var captured: CapturedPhoto?
     private(set) var state: State
-    private(set) var photo: PreparedMealPhoto?
     private(set) var hidesEntry = false
 
+    private struct CapturedPhoto {
+        let photo: PreparedMealPhoto
+        let method: NutritionRecognitionInputMethod
+        let revision: String
+    }
+
+    var photo: PreparedMealPhoto? {
+        if case .analysing(let photo) = state { return photo }
+        return captured?.photo
+    }
+
     init(session: MealPhotoSession, connectivity: ConnectivityMonitor, consumedAt: Date, timezone: String,
-         mealType: String, catalogLocale: NutritionCatalogLocale, upload: @escaping (Data) async -> MealPhotoUploadOutcome,
+         mealType: String, catalogLocale: NutritionCatalogLocale, pendingDeletion: MealPhotoPendingDeletion? = nil,
+         canSend: @escaping SendGate = { true }, upload: @escaping (Data, @escaping SendGate) async -> MealPhotoUploadOutcome,
+         onDiscardStarted: @escaping () -> Void = {},
          onSaved: @escaping (NutritionMeal) -> Void = { _ in }, initialState: State = .idle) {
         self.session = session
         self.connectivity = connectivity
@@ -87,32 +104,50 @@ final class MealPhotoFlowModel {
         self.timezone = timezone
         self.mealType = mealType
         language = catalogLocale.language
+        self.pendingDeletion = pendingDeletion
+        self.canSend = canSend
         self.upload = upload
+        self.onDiscardStarted = onDiscardStarted
         self.onSaved = onSaved
         state = initialState
-        if case .analysing(let photo) = initialState { self.photo = photo }
         if case .route(.featureOff) = initialState { hidesEntry = true }
     }
 
-    convenience init?(env: AppEnvironment, diary: NutritionDiaryModel, consumedAt: Date, mealType: String,
-                      catalogLocale: NutritionCatalogLocale, onSaved: @escaping (NutritionMeal) -> Void) {
-        guard let session = MealPhotoSession(env: env), let transport = env.mealPhotoTransport else { return nil }
-        let upload = MealPhotoUpload(transport: transport, clock: env.clock)
-        self.init(session: session, connectivity: env.connectivityMonitor, consumedAt: consumedAt, timezone: diary.timezone,
-                  mealType: mealType, catalogLocale: catalogLocale, upload: { await upload.run(body: $0) },
-                  onSaved: { meal in
-                      diary.catalogUsageChanged()
-                      onSaved(meal)
-                  })
+    /// One source presentation, with the revision read before the camera or library opens.
+    func authorizeSource() async -> UUID? {
+        guard operation == nil, !hidesEntry else { return nil }
+        let next: Message.Action?
+        switch state {
+        case .idle, .route(.sourceChoice), .route(.sourceChoiceAfterConsentChange): next = nil
+        case .message(let message) where message.actions.contains(.tryAnotherPhoto): next = .tryAnotherPhoto
+        default: return nil
+        }
+        dropPhoto()
+        guard canSend(), session.isCurrent else { close(); return nil }
+        guard connectivity.isOnline else { show(.offline, next: next); return nil }
+        await run {
+            do {
+                let consent = try await self.readConsent()
+                guard self.canSend(), self.session.isCurrent else { self.close(); return }
+                guard consent?.choice == .granted, let revision = consent?.revision, !revision.isEmpty else {
+                    self.routeToConsent(consent?.choice)
+                    return
+                }
+                self.sourceAuthorization = (UUID(), revision)
+            } catch {
+                self.handleReadFailure(error, next: next)
+            }
+        }
+        return sourceAuthorization?.id
     }
 
     func photoTaken(_ image: CGImage, orientation: CGImagePropertyOrientation = .up,
-                    method: NutritionRecognitionInputMethod = .photoCapture) async {
-        await prepare(method: method) { try await Self.prepareImage(image, orientation: orientation) }
+                    method: NutritionRecognitionInputMethod = .photoCapture, source: UUID? = nil) async {
+        await prepare(method: method, source: source) { try await Self.prepareImage(image, orientation: orientation) }
     }
 
-    func photoChosen(_ data: Data, method: NutritionRecognitionInputMethod = .photoImport) async {
-        await prepare(method: method) { try await Self.prepareData(data) }
+    func photoChosen(_ data: Data, method: NutritionRecognitionInputMethod = .photoImport, source: UUID? = nil) async {
+        await prepare(method: method, source: source) { try await Self.prepareData(data) }
     }
 
     func consentFinished(_ outcome: MealPhotoConsentModel.Outcome) {
@@ -122,7 +157,8 @@ final class MealPhotoFlowModel {
         }
         switch outcome {
         case .choice(.granted): route(.sourceChoice)
-        case .choice(.declined), .notAvailableYet: close()
+        case .choice(.declined): show(.declined)
+        case .noUsableGrant, .notAvailableYet: show(.unavailable)
         case .featureOff:
             hidesEntry = true
             route(.featureOff)
@@ -131,8 +167,8 @@ final class MealPhotoFlowModel {
 
     func tryAgain() async {
         guard operation == nil, case .message(let message) = state, message.actions.contains(.tryAgain),
-              let photo, let method else { return }
-        await run { await self.sendPreparedPhoto(photo, method: method) }
+              captured != nil else { return }
+        await run { await self.sendPreparedPhoto() }
     }
 
     func tryAnotherPhoto() {
@@ -153,24 +189,33 @@ final class MealPhotoFlowModel {
         close()
     }
 
-    private func prepare(method: NutritionRecognitionInputMethod, work: @escaping () async throws -> PreparedMealPhoto) async {
+    private func prepare(method: NutritionRecognitionInputMethod, source: UUID?,
+                         work: @escaping () async throws -> PreparedMealPhoto) async {
         guard operation == nil, !hidesEntry else { return }
         switch state {
         case .idle, .route(.sourceChoice), .route(.sourceChoiceAfterConsentChange): break
+        case .message where captured == nil: break
         default: return
         }
+        let authorization = sourceAuthorization
+        dropPhoto()
+        guard canSend(), session.isCurrent else { close(); return }
         state = .preparing
         await run {
             do {
                 let photo = try await work()
                 try Task.checkCancellation()
-                self.photo = photo
-                self.method = method
-                await self.sendPreparedPhoto(photo, method: method)
+                guard let authorization, authorization.id == source else {
+                    self.show(.freshPhotoRequired, next: .tryAnotherPhoto)
+                    return
+                }
+                self.captured = CapturedPhoto(photo: photo, method: method, revision: authorization.revision)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.show(.imageUnsupported, next: .tryAnotherPhoto)
+                return
             }
+            await self.sendPreparedPhoto()
         }
     }
 
@@ -190,41 +235,30 @@ final class MealPhotoFlowModel {
         if task.isCancelled { close() }
     }
 
-    private func sendPreparedPhoto(_ photo: PreparedMealPhoto, method: NutritionRecognitionInputMethod) async {
+    private func sendPreparedPhoto() async {
         guard !Task.isCancelled else { return }
+        guard canSend(), session.isCurrent else { close(); return }
         guard connectivity.isOnline else { show(.offline, next: .tryAgain); return }
-        state = .analysing(photo)
-        let revision: String
-        if let stored = self.revision {
-            revision = stored
-        } else {
-            // Read once before the first send. An offline precheck may have prevented that first read.
-            do {
-                let consent = try await readConsent()
-                guard consent?.choice == .granted, let fresh = consent?.revision, !fresh.isEmpty else {
-                    routeToConsent(consent?.choice)
-                    return
-                }
-                revision = fresh
-                self.revision = fresh
-            } catch {
-                guard !Task.isCancelled else { return }
-                dropPhoto()
-                handleReadFailure(error)
-                return
-            }
-        }
+        guard captured != nil else { show(.freshPhotoRequired, next: .tryAnotherPhoto); return }
         do {
-            let context = MealPhotoLogContext(inputMethod: method, consumedAt: consumedAt, timezone: timezone,
-                                              mealType: mealType, language: language)
-            let body = try await encodeMealPhotoBody(photo, revision: revision, context: context)
-            try Task.checkCancellation()
-            guard connectivity.isOnline else { show(.offline, next: .tryAgain); return }
-            let outcome = try await session.perform { _ in await upload(body) }
+            let outcome = try await uploadCapturedPhoto()
             try Task.checkCancellation()
             await show(outcome)
         } catch {
             handleReadFailure(error)
+        }
+    }
+
+    private func uploadCapturedPhoto() async throws -> MealPhotoUploadOutcome {
+        guard let captured else { return .cancelled }
+        state = .analysing(captured.photo)
+        let context = MealPhotoLogContext(inputMethod: captured.method, consumedAt: consumedAt, timezone: timezone,
+                                          mealType: mealType, language: language)
+        let body = try await encodeMealPhotoBody(captured.photo, revision: captured.revision, context: context)
+        try Task.checkCancellation()
+        guard connectivity.isOnline else { return .offline }
+        return try await session.perform { _ in
+            await upload(body) { [session, canSend] in session.isCurrent && canSend() }
         }
     }
 
@@ -234,7 +268,10 @@ final class MealPhotoFlowModel {
             switch draft.state {
             case .ready:
                 state = .review(MealPhotoReviewModel(draft: draft, session: session, connectivity: connectivity,
-                                                    onSaved: onSaved))
+                                                    pendingDeletion: pendingDeletion, onDiscardStarted: { [weak self] in
+                    self?.dropPhoto()
+                    self?.onDiscardStarted()
+                }, onSaved: onSaved))
             case .noFood: show(.noFood, next: .tryAnotherPhoto)
             case .failed:
                 if draft.failureReason == .unclear || draft.failureReason == .invalidAnswer {
@@ -270,6 +307,7 @@ final class MealPhotoFlowModel {
 
     private func refreshConsent(changed: Bool, requestID: String?) async {
         dropPhoto()
+        state = .preparing
         do {
             let consent = try await readConsent()
             if changed && consent?.choice == .granted && consent?.revision.isEmpty == false {
@@ -279,7 +317,7 @@ final class MealPhotoFlowModel {
             }
         } catch {
             guard !Task.isCancelled else { return }
-            if changed { handleReadFailure(error) }
+            if changed { handleReadFailure(error, next: .tryAnotherPhoto) }
             else if error.isCancellation || FailureKind.of(error) == .signedOut { close() }
             else { route(.aiConsent) }
         }
@@ -294,7 +332,7 @@ final class MealPhotoFlowModel {
         }
     }
 
-    private func handleReadFailure(_ error: Error) {
+    private func handleReadFailure(_ error: Error, next: Message.Action? = nil) {
         guard !Task.isCancelled else { return }
         let response = error as? APIError
         switch error {
@@ -302,8 +340,8 @@ final class MealPhotoFlowModel {
         default:
             if error.isCancellation || response?.gate == .inviteRequired { close() }
             else if response?.gate == .consentRequired { route(.healthConsent) }
-            else if !connectivity.isOnline { show(.offline, next: photo == nil ? nil : .tryAgain) }
-            else { show(.failed, requestID: response?.requestID) }
+            else if !connectivity.isOnline { show(.offline, next: captured == nil ? next : .tryAgain) }
+            else { show(.failed, next: next, requestID: response?.requestID) }
         }
     }
 
@@ -312,9 +350,8 @@ final class MealPhotoFlowModel {
     }
 
     private func dropPhoto() {
-        photo = nil
-        method = nil
-        revision = nil
+        captured = nil
+        sourceAuthorization = nil
     }
 
     private func route(_ route: Route) {

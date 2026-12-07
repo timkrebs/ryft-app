@@ -42103,13 +42103,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The photo is not kept. The text of the suggestion is kept for 24 hours."
+            "value" : "RYFT doesn't keep the photo. Anthropic may keep it if the law requires it or its safety checks flag it. The text of the suggestion is kept for 24 hours."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Foto wird nicht gespeichert. Der Text des Vorschlags wird 24 Stunden aufbewahrt."
+            "value" : "RYFT speichert das Foto nicht. Anthropic darf es aufbewahren, wenn das Gesetz es verlangt oder seine Sicherheitsprüfung es markiert. Der Text des Vorschlags wird 24 Stunden aufbewahrt."
           }
         }
       }
@@ -42127,6 +42127,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wenn du eine Mahlzeit per Foto erfasst, sendet RYFT das Foto und deine App-Sprache an Anthropic (USA). Die KI von Anthropic schlägt Lebensmittel und Mengen vor."
+          }
+        }
+      }
+    },
+    "mealPhoto.discard.pending" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT couldn't remove the suggestion yet and will try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte den Vorschlag noch nicht löschen und versucht es erneut."
+          }
+        }
+      }
+    },
+    "mealPhoto.discard.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discarding suggestion…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschlag wird verworfen…"
           }
         }
       }

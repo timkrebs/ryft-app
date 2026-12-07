@@ -36,9 +36,15 @@ struct MealPhotoShotsTests {
                 ("de-ax5", .accessibility5, .accessibilityExtraExtraExtraLarge, Locale(identifier: "de")),
             ]
         }
+        if name == "review-ready" {
+            variants.append(("en-ax5", .accessibility5, .accessibilityExtraExtraExtraLarge, Locale(identifier: "en")))
+        }
         for (suffix, typeSize, category, locale) in variants {
             try await HostedWindow.run(width: 390, height: 844, typeSize: typeSize, category: category,
+                                       // A hosted window has no SwiftUI scene, so `scenePhase` isn't `.active` and the
+                                       // privacy cover (F3) would hide the flow; the app's own scene is active.
                                        MealPhotoPreview.screen(name).environment(\.locale, locale)
+                                           .environment(\.scenePhase, .active)
                                            .environment(\.colorScheme, .dark).tint(Theme.textPrimary)) { window in
                 try await window.settle()
                 try await window.settle()

@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class MealPhotoReviewModel {
     enum State: Equatable {
-        case editing, saving, discarding, discarded, saved
+        case editing, saving, discarding, discardPending, discarded, saved
         case saveFailed(requestID: String?)
         case closed(ClosureReason, requestID: String?)
     }
@@ -154,15 +154,16 @@ final class MealPhotoReviewModel {
 
     private let session: MealPhotoSession
     private let connectivity: ConnectivityMonitor
+    private let pendingDeletion: MealPhotoPendingDeletion?
+    private let onDiscardStarted: () -> Void
     private let onSaved: (NutritionMeal) -> Void
-    private let originalContext: (consumedAt: Date?, timezone: String?, mealType: String?)
+    private var originalContext: (consumedAt: Date?, timezone: String?, mealType: String?)
     @ObservationIgnored private var unitChoices: [UUID: UnitChoices] = [:]
     private var replayBody: Data?
     @ObservationIgnored private var leaveRequested = false
     let draftID: UUID
-    let language: String?
-    let expiresAt: Date
-    let generatedBy: NutritionRecognitionGeneratedBy?
+    private(set) var language: String?
+    private(set) var discardRequestID: String?
     private(set) var state: State
     private(set) var rows: [Row]
     private(set) var clarifications: [String]
@@ -172,13 +173,14 @@ final class MealPhotoReviewModel {
     private(set) var hasEdits = false
 
     init(draft: NutritionRecognitionDraft, session: MealPhotoSession, connectivity: ConnectivityMonitor,
+         pendingDeletion: MealPhotoPendingDeletion? = nil, onDiscardStarted: @escaping () -> Void = {},
          onSaved: @escaping (NutritionMeal) -> Void = { _ in }, initialState: State = .editing) {
         self.session = session
         self.connectivity = connectivity
+        self.pendingDeletion = pendingDeletion
+        self.onDiscardStarted = onDiscardStarted
         self.onSaved = onSaved
         draftID = draft.id
-        expiresAt = draft.expiresAt
-        generatedBy = draft.generatedBy
         language = draft.language
         originalContext = (draft.consumedAt, draft.timezone, draft.mealType)
         consumedAt = draft.consumedAt
@@ -214,6 +216,13 @@ final class MealPhotoReviewModel {
     var canSave: Bool {
         switch state {
         case .editing, .saveFailed: saveBlocker == nil
+        default: false
+        }
+    }
+
+    var canDiscard: Bool {
+        switch state {
+        case .editing, .saveFailed: true
         default: false
         }
     }
@@ -316,16 +325,17 @@ final class MealPhotoReviewModel {
         case .saving:
             leaveRequested = true
             return
-        case .saved, .discarded, .discarding: return
+        case .saved, .discarded, .discarding, .discardPending: return
         default: break
         }
         let checkForSavedMeal = leaveRequested || replayBody != nil
         state = .discarding
         clearSuggestion()
+        onDiscardStarted()
         // Cleanup still runs when leaving cancelled the view's task.
         let session = session, id = draftID
-        await Task {
-            if checkForSavedMeal,
+        await Task { [self] in
+            if connectivity.isOnline, checkForSavedMeal,
                let draft = try? await session.perform({ try await $0.mealRecognitionDraft(id: id) }),
                draft.state == .confirmed, let mealID = draft.mealId {
                 let meal = try? await session.perform { try await $0.nutritionMeal(mealID) }
@@ -333,8 +343,18 @@ final class MealPhotoReviewModel {
                 if let meal { onSaved(meal) }
                 return
             }
-            try? await session.perform { try await $0.discardMealRecognition(id: id) }
-            state = .discarded
+            do {
+                guard connectivity.isOnline else { throw URLError(.notConnectedToInternet) }
+                try await session.perform { try await $0.discardMealRecognition(id: id) }
+                state = .discarded
+            } catch {
+                discardRequestID = (error as? APIError)?.requestID
+                state = .discardPending
+                pendingDeletion?.enqueue(id, session: session) { [weak self] in
+                    self?.discardRequestID = nil
+                    self?.state = .discarded
+                }
+            }
         }.value
     }
 
@@ -389,6 +409,9 @@ final class MealPhotoReviewModel {
     private func clearSuggestion() {
         rows = []
         clarifications = []
+        language = nil
+        (consumedAt, timezone, mealType) = (nil, nil, nil)
+        originalContext = (nil, nil, nil)
         replayBody = nil
         unitChoices = [:]
     }

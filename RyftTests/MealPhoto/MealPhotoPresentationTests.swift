@@ -1,12 +1,24 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import SwiftUI
 import Testing
 @testable import Ryft
 
 @MainActor
 struct MealPhotoPresentationTests {
     private typealias Message = MealPhotoFlowModel.Message
+
+    @Test func f3_privacyCoverAppearsBeforeBackgrounding() {
+        #expect(!NutritionPhotoFlowView.showsPrivacyCover(in: .active))
+        #expect(NutritionPhotoFlowView.showsPrivacyCover(in: .inactive))
+        #expect(NutritionPhotoFlowView.showsPrivacyCover(in: .background))
+    }
+
+    @Test(arguments: DynamicTypeSize.allCases)
+    func d3_saveBarIsCompactAtAccessibilitySizes(size: DynamicTypeSize) {
+        #expect(NutritionPhotoReviewView.saveBarLayout(for: size) == (size.isAccessibilitySize ? .compact : .regular))
+    }
 
     @Test func outcomeUsesModelActionOrderAndRequestID() {
         let message = Message(kind: .expired, requestID: "sample-expired",

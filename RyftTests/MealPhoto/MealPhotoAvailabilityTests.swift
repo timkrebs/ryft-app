@@ -106,6 +106,33 @@ struct MealPhotoAvailabilityTests {
         #expect(!FeatureFlag.nutritionRecognition.compiledDefault)
     }
 
+    @MainActor
+    @Test(arguments: [true, false])
+    func d1_photoEntryOpensPlusWhenPhotoMealsAreIncluded(recognitionOn: Bool) throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        flags.overrides[.nutritionRecognition] = recognitionOn
+        flags.plus = PlusConfig(productIds: rig.config.productIds, subscriptionGroupId: rig.config.subscriptionGroupId,
+                                features: ["nutrition.photo": true])
+
+        var user = rig.user(plus: nil)
+        user.birthYear = 1990
+        user.aiConsents = ["meal_photo": Self.granted]
+        rig.state.repository.store(user: user)
+        let intro = PlusIntroduction(env: rig.env, store: rig.store)
+        let entry = MealPhotoPickerPresentation()
+        let availability = entry.availability(env: rig.env, user: user, introduction: intro)
+        let context = MealPhotoPickerPresentation.Context(diary: NutritionDiaryModel(preview: nil), mealType: nil,
+                                                          mealTypeDisabled: false, locale: NutritionCatalogLocale(), saved: {})
+        entry.begin(availability, context: context, env: rig.env, currentUser: { [user] in user })
+
+        #expect(availability == (recognitionOn ? .plusIntroduction : .hidden))
+        #expect(entry.plus == recognitionOn)
+        #expect(intro.features.included == (recognitionOn ? [.photoMeals] : []))
+        #expect(intro.features.later == (recognitionOn ? [] : [.photoMeals]))
+    }
+
     private static func consent(_ choice: AIConsentState?) -> AIConsentPurposeState {
         .init(choice: choice, policyVersion: nil, decidedAt: nil, revision: revision)
     }

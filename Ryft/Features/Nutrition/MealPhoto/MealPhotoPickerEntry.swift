@@ -67,8 +67,10 @@ final class MealPhotoPickerPresentation {
                                              now: env.clock.now(), calendar: Calendar(identifier: .gregorian))
     }
 
-    func begin(_ availability: MealPhotoAvailability, context: Context, env: AppEnvironment) {
+    func begin(_ availability: MealPhotoAvailability, context: Context, env: AppEnvironment,
+               currentUser: @escaping @MainActor @Sendable () -> User?) {
         clearNotice()
+        Task { await env.mealPhotoPendingDeletion.retry() }
         switch availability {
         case .hidden: return
         case .plusIntroduction:
@@ -87,12 +89,17 @@ final class MealPhotoPickerPresentation {
         let upload = MealPhotoUpload(transport: transport, clock: env.clock)
         flow = MealPhotoFlowModel(session: session, connectivity: env.connectivityMonitor, consumedAt: context.diary.date,
                                   timezone: context.diary.timezone, mealType: (context.mealType ?? .other).rawValue,
-                                  catalogLocale: context.locale, upload: { [weak self] body in
-            let outcome = await upload.run(body: body)
+                                  catalogLocale: context.locale, pendingDeletion: env.mealPhotoPendingDeletion,
+                                  canSend: { MealPhotoAvailability.allowsCapture(env: env, user: currentUser()) },
+                                  upload: { [weak self] body, canSend in
+            let outcome = await upload.run(body: body, canSend: canSend)
             if self?.flowID == id, !Task.isCancelled, case .draft(let draft) = outcome {
                 self?.portions = MealPhotoCandidatePortions(draft)
             }
             return outcome
+        }, onDiscardStarted: { [weak self] in
+            guard self?.flowID == id else { return }
+            self?.portions = MealPhotoCandidatePortions()
         }, onSaved: { [weak self, diary = context.diary] _ in
             diary.catalogUsageChanged()
             Task { await diary.reload() }
@@ -110,15 +117,26 @@ final class MealPhotoPickerPresentation {
         sourceNotice = nil
     }
 
-    func receive(_ photo: MealPhotoSourceImage, env: AppEnvironment) {
+    func authorizeSource(env: AppEnvironment) async -> UUID? {
+        guard let flow else { return nil }
+        let source = await flow.authorizeSource()
+        guard binding?.isCurrent(in: env) == true, self.flow === flow else { return nil }
+        if case .message(let message) = flow.state, source == nil { notice = message }
+        if case .route(.aiConsent) = flow.state { showConsent(env: env) }
+        return source
+    }
+
+    func receive(_ photo: MealPhotoSourceImage, source: UUID, env: AppEnvironment) {
         guard let flow, binding?.isCurrent(in: env) == true else { return }
         cover = true
         photoTask = Task {
-            if case .message = flow.state { flow.tryAnotherPhoto() }
             switch photo {
-            case .camera(let capture): await flow.photoTaken(capture.image, orientation: capture.orientation)
-            case .library(let bytes): await flow.photoChosen(bytes)
+            case .camera(let capture): await flow.photoTaken(capture.image, orientation: capture.orientation, source: source)
+            case .library(let bytes): await flow.photoChosen(bytes, source: source)
             }
+            // A gate can close before preparation starts, leaving the model idle throughout.
+            guard self.flow === flow else { return }
+            flowMoved(to: destination)
         }
     }
 
@@ -184,7 +202,8 @@ final class MealPhotoPickerPresentation {
         flow?.consentFinished(consentOutcome)
         switch consentOutcome {
         case .choice(.granted): source = true
-        case .choice(.declined), .notAvailableYet: break
+        case .choice(.declined), .noUsableGrant, .notAvailableYet:
+            if case .message(let message) = flow?.state { notice = message }
         case .featureOff: hideEntry()
         }
         if let repository {
@@ -238,7 +257,7 @@ struct MealPhotoPickerEntry: View {
             MealPhotoEntryRow(online: context.diary.online) {
                 guard context.diary.hasCurrentAccount else { return }
                 beforePresent()
-                presentation.begin(availability, context: context, env: env)
+                presentation.begin(availability, context: context, env: env, currentUser: { [state] in state?.user })
             }
         }
     }
@@ -284,7 +303,8 @@ struct MealPhotoPickerPresenter: ViewModifier {
     private func presentations(_ content: Content) -> some View {
         content
             .modifier(MealPhotoSourcePresenter(isPresented: $presentation.source,
-                                               selected: { presentation.receive($0, env: env) },
+                                               authorize: { await presentation.authorizeSource(env: env) },
+                                               selected: { presentation.receive($0, source: $1, env: env) },
                                                cameraRefused: { onCameraFailure(MealPhotoSourcePresenter.cameraFailure) }))
             .fullScreenCover(isPresented: $presentation.cover, onDismiss: coverDismissed) {
                 if let flow = presentation.flow {
@@ -295,7 +315,7 @@ struct MealPhotoPickerPresenter: ViewModifier {
                                            close: { presentation.close() }, searchInstead: {
                         resumesSearch = true
                         presentation.close(search: true)
-                    }, newPhoto: { presentation.receive($0, env: env) })
+                    }, newPhoto: { presentation.receive($0, source: $1, env: env) })
                     .presentedRoot()
                 }
             }

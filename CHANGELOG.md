@@ -11,6 +11,7 @@ Store "What's New".
 ## [Unreleased]
 
 ### Security
+- Meal photo logging checks access before each upload, hides the photo flow in the app switcher, and retries failed suggestion deletions when you reconnect.
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.
@@ -18,6 +19,7 @@ Store "What's New".
 
 ### Added
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
+- The Plus introduction shows meal photos when they’re available with Plus.
 - Choose the meal type on the serving preview when adding a food to a new or existing meal.
 - Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
 - Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.

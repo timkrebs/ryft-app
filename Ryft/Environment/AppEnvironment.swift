@@ -30,6 +30,7 @@ final class AppEnvironment {
     let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
+    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
     let content: ContentSource

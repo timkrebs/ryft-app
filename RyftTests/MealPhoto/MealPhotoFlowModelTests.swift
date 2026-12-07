@@ -10,6 +10,146 @@ struct MealPhotoFlowModelTests {
     typealias Message = MealPhotoFlowModel.Message
     typealias Route = MealPhotoFlowModel.Route
 
+    @Test(arguments: ["offline-before-source", "missing-revision", "read-failed", "offline-after-source"])
+    func f1_sourceRequiresRevisionAndOfflineRetryKeepsIt(scenario: String) async throws {
+        let rig = Rig(online: scenario != "offline-before-source")
+        if scenario != "offline-after-source" {
+            if scenario == "missing-revision" {
+                rig.api.users = [.success(MealPhotoConsentModelTests.user(.granted, revision: ""))]
+            } else if scenario == "read-failed" {
+                rig.api.users = [.failure(.http(503, ""))]
+            }
+            #expect(await rig.model.authorizeSource() == nil)
+            if scenario == "offline-before-source" {
+                rig.expectMessage(.offline, [.searchInstead])
+                #expect(rig.api.calls.isEmpty)
+                await rig.model.photoTaken(try Self.solidImage())
+                rig.expectMessage(.freshPhotoRequired, [.tryAnotherPhoto, .searchInstead])
+            } else if scenario == "missing-revision" {
+                rig.expectRoute(.aiConsent)
+            } else {
+                rig.expectMessage(.failed, [.searchInstead])
+            }
+            #expect(rig.model.photo == nil)
+            #expect(rig.bodies.isEmpty)
+            return
+        }
+
+        rig.api.users = [.success(MealPhotoConsentModelTests.user(.granted, revision: "sample-r1"))]
+        let transport = FakeMealPhotoTransport(clock: rig.clock, steps: [
+            .failure(.http(409, "", requestID: "sample-stale", code: .consentChanged)),
+        ], tokenWait: .zero)
+        rig.transport = transport
+        let source = try #require(await rig.model.authorizeSource())
+        #expect(rig.api.calls == ["me"])
+        rig.connectivity.update(false)
+        await rig.model.photoTaken(try Self.solidImage(), source: source)
+        rig.expectMessage(.offline, [.tryAgain, .searchInstead])
+        #expect(await transport.sends.isEmpty)
+
+        rig.api.users = [.success(MealPhotoConsentModelTests.user(.granted, revision: "sample-r2"))]
+        rig.connectivity.update(true)
+        await rig.model.tryAgain()
+
+        let body = try Self.body(try #require(await transport.sends.first).body)
+        #expect(body["ai_consent_revision"] as? String == "sample-r1")
+        #expect(rig.model.photo == nil)
+        rig.expectRoute(.sourceChoiceAfterConsentChange)
+        await rig.model.tryAgain()
+        #expect(await transport.sends.count == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func f2_closingALocalGateStopsTheFirstPostOrThe503Resend(alreadySent: Bool) async throws {
+        let rig = Rig()
+        let account = try PlusRig(kit: MockStoreKitClient())
+        let flags = try #require(account.env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        flags.overrides[.nutritionRecognition] = true
+        flags.plus = PlusConfig(productIds: [], subscriptionGroupId: nil, features: ["nutrition.photo": false])
+        var user = account.user(plus: nil)
+        user.birthYear = 1990
+        user.aiConsents = MealPhotoConsentModelTests.user(.granted, revision: "").aiConsents
+        rig.canSend = { [user] in
+            MealPhotoAvailability.allowsCapture(env: account.env, user: user)
+        }
+        let transport = FakeMealPhotoTransport(clock: rig.clock,
+                                               steps: [.http(503, retryAfter: 5), .draft(MockMealPhoto.ready)],
+                                               tokenWait: .zero)
+        rig.transport = transport
+        let source = try #require(await rig.model.authorizeSource())
+        if !alreadySent { flags.overrides[.nutritionRecognition] = false }
+        let image = try Self.solidImage()
+        let task = Task { await rig.model.photoTaken(image, source: source) }
+        if alreadySent {
+            let waiting = await eventually(timeout: .seconds(5)) {
+                rig.clock.pendingDeadlines.contains(rig.clock.now().addingTimeInterval(5))
+            }
+            #expect(waiting)
+            flags.overrides[.nutritionRecognition] = false
+            if waiting { rig.clock.advance(by: .seconds(5)) } else { task.cancel() }
+        }
+        await task.value
+
+        #expect(await transport.sends.count == (alreadySent ? 1 : 0))
+        rig.expectIdle()
+        #expect(rig.model.photo == nil)
+    }
+
+    @Test(arguments: ["offline", "transport", "server", "account-switch"])
+    func f4_failedDiscardClearsTheSuggestionAndRetriesOnlyForItsAccount(failure: String) async throws {
+        let account = try PlusRig(kit: MockStoreKitClient())
+        let rig = Rig()
+        rig.session = MealPhotoSession(api: rig.api, env: account.env)
+        let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity)
+        rig.pendingDeletion = pendingDeletion
+        let draft = MockMealPhoto.ready
+        rig.outcomes = [.draft(draft)]
+        try await rig.takePhoto()
+        try #require(rig.model.photo != nil)
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a review")
+            return
+        }
+        try #require(!review.rows.isEmpty && !review.clarifications.isEmpty)
+        if failure == "offline" {
+            rig.connectivity.update(false)
+        } else {
+            rig.api.discardError = failure == "transport" ? .transport(URLError(.networkConnectionLost)) : .http(503, "")
+        }
+        rig.api.onDiscard = {
+            #expect(review.state == .discarding)
+            #expect(!review.canSave)
+            #expect(!review.canDiscard)
+        }
+        await review.discard()
+        rig.api.onDiscard = nil
+
+        #expect(review.state == .discardPending)
+        #expect(rig.model.photo == nil)
+        #expect(review.rows.isEmpty)
+        #expect(review.clarifications.isEmpty)
+        #expect(rig.api.discardedIDs == (failure == "offline" ? [] : [draft.id]))
+
+        rig.api.discardError = nil
+        switch failure {
+        case "account-switch":
+            try await account.switchAccount()
+            await pendingDeletion.retry()
+            #expect(rig.api.discardedIDs == [draft.id])
+            #expect(review.state == .discardPending)
+        case "server":
+            await pendingDeletion.retry()
+            #expect(rig.api.discardedIDs == [draft.id, draft.id])
+            #expect(review.state == .discarded)
+        default:
+            rig.connectivity.update(false)
+            rig.connectivity.update(true)
+            #expect(await eventually(timeout: .seconds(5)) { review.state == .discarded })
+            #expect(rig.api.discardedIDs == (failure == "offline" ? [draft.id] : [draft.id, draft.id]))
+        }
+    }
+
     @Test(arguments: ["no_food", "failed_timeout", "expired"])
     func draftFixturesOfferTheContractActions(fixture: String) async throws {
         let draft = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_\(fixture)")
@@ -95,10 +235,16 @@ struct MealPhotoFlowModelTests {
 
     @Test(arguments: [false, true])
     func offlineCanRetryTheSamePhotoAndThePrecheckSendsNothing(preflight: Bool) async throws {
-        let rig = Rig(online: !preflight)
+        let rig = Rig()
         rig.api.users.append(.success(MealPhotoConsentModelTests.user(.granted, revision: "next")))
         rig.outcomes = preflight ? [.signedOut] : [.offline, .signedOut]
-        try await rig.takePhoto()
+        let source = try #require(await rig.model.authorizeSource())
+        if preflight {
+            #expect(rig.api.calls == ["me"])
+            rig.api.clearRecordedCalls()
+            rig.connectivity.update(false)
+        }
+        await rig.model.photoTaken(try Self.solidImage(), source: source)
         rig.expectMessage(.offline, [.tryAgain, .searchInstead])
         #expect(rig.bodies.count == (preflight ? 0 : 1))
         if preflight { #expect(rig.api.calls.isEmpty) }
@@ -173,7 +319,7 @@ struct MealPhotoFlowModelTests {
         }
     }
 
-    @Test func sendReadsAfterPhotoAndRetryUsesNewIDAndTheSameRevision() async throws {
+    @Test func sendUsesTheSourceRevisionAndRetryUsesNewIDAndTheSameRevision() async throws {
         let rig = Rig()
         rig.api.users.append(.success(MealPhotoConsentModelTests.user(.granted, revision: "after-retry")))
         rig.outcomes = [.draft(MockMealPhoto.failed), .draft(MockMealPhoto.ready)]
@@ -232,7 +378,8 @@ struct MealPhotoFlowModelTests {
         let rig = Rig()
         rig.outcomes = [.signedOut]
         let jpeg = try MealPhotoPreparer.prepare(Self.solidImage(), orientation: .up).jpeg
-        await rig.model.photoChosen(jpeg)
+        let source = try #require(await rig.model.authorizeSource())
+        await rig.model.photoChosen(jpeg, source: source)
 
         let body = try Self.body(try #require(rig.bodies.first))
         #expect(body["input_method"] as? String == "photo_import")
@@ -247,7 +394,8 @@ struct MealPhotoFlowModelTests {
             return .draft(MockMealPhoto.ready)
         }
         let image = try Self.solidImage()
-        let task = Task { await rig.model.photoTaken(image) }
+        let source = try #require(await rig.model.authorizeSource())
+        let task = Task { await rig.model.photoTaken(image, source: source) }
         var events = started.stream.makeAsyncIterator()
         _ = await events.next()
         started.continuation.finish()
@@ -280,11 +428,18 @@ struct MealPhotoFlowModelTests {
         var outcomes: [MealPhotoUploadOutcome] = []
         var onUpload: (() async -> MealPhotoUploadOutcome)?
         var bodies: [Data] = []
+        var canSend: @MainActor @Sendable () -> Bool = { true }
+        var transport: FakeMealPhotoTransport?
+        var session: MealPhotoSession?
+        var pendingDeletion: MealPhotoPendingDeletion?
         lazy var model = MealPhotoFlowModel(
-            session: MealPhotoSession(api: api), connectivity: connectivity,
+            session: session ?? MealPhotoSession(api: api), connectivity: connectivity,
             consumedAt: Date(timeIntervalSince1970: 1_796_668_200), timezone: "Europe/Berlin", mealType: "dinner",
             catalogLocale: NutritionCatalogLocale(locale: Locale(identifier: "en_US"), appLanguage: "de-DE"),
-            upload: { [unowned self] body in
+            pendingDeletion: pendingDeletion,
+            canSend: canSend,
+            upload: { [unowned self] body, canSend in
+                if let transport { return await MealPhotoUpload(transport: transport, clock: clock).run(body: body, canSend: canSend) }
                 bodies.append(body)
                 if let onUpload { return await onUpload() }
                 return outcomes.isEmpty ? .cancelled : outcomes.removeFirst()
@@ -296,7 +451,9 @@ struct MealPhotoFlowModelTests {
         }
 
         func takePhoto() async throws {
-            await model.photoTaken(try MealPhotoFlowModelTests.solidImage())
+            if let source = await model.authorizeSource() {
+                await model.photoTaken(try MealPhotoFlowModelTests.solidImage(), source: source)
+            }
         }
 
         func expectMessage(_ kind: Message.Kind, _ actions: [Message.Action], requestID: String? = nil) {

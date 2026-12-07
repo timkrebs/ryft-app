@@ -14,9 +14,16 @@
     and the outcome messages, in EN and DE;
   - Photos or Videos in `PrivacyInfo.xcprivacy` and `docs/APP_STORE.md`.
 - Hidden for everyone today: every server serves `ai_consents: null`, and the flag is not seeded.
-- For a user without Plus, the entry opens the Plus introduction only when that can open. It can't in this build
-  (`PlusIntroFeature.shippedInThisBuild` is empty), so today the entry stays hidden for users without Plus. Owner
-  question.
+- Owner decisions (2026-12-07): the Plus introduction sells photo meals (`shippedInThisBuild = [.photoMeals]`, the
+  Plus feature follows `nutrition.recognition`), so for a user without Plus the entry opens the Plus introduction; the
+  best match stays preselected and Save still needs the tap; at accessibility sizes the Save bar holds only Discard and
+  Save, and the caption moves into the list.
+- Codex review r1, all six fixed with a test each (`docs/work/2026-12-07-meal-photo/review.md`, round 3): the consent
+  revision is read before the camera or library opens and bound to that photo; local gates are rechecked before every
+  POST; an opaque cover hides the flow outside `.active`; Discard counts only after a `204`, and a failed one retries
+  for the same account; the consent copy matches policy #338; the consent read-back decides.
+- Known residuals: a pending discard lives in memory only (the server expires the draft after 24 h); the app-switcher
+  cover is verified by test and preview only, **the owner checks it on an iPhone**.
 - Simulator only (iOS 27.2, 1 worker): Nutrition, networking/decoding, Plus, Profile, onboarding and every new suite,
   518 tests passed. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
   and nothing is served until D2.

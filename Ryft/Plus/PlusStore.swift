@@ -100,7 +100,8 @@ final class PlusStore {
 
     func access(_ feature: PlusFeature) -> PlusAccess {
         guard eligible, flagsAreCurrent else { return .notOffered }
-        return PlusAccess.resolve(feature, flagOn: env.flags.isOn(feature.flag), config: env.flags.plusConfig,
+        let flagOn = env.flags.isOn(feature.flag) && (feature != .nutritionPhoto || env.flags.newest(feature.flag))
+        return PlusAccess.resolve(feature, flagOn: flagOn, config: env.flags.plusConfig,
                                   plus: cachedUser?.plus, now: env.clock.now())
     }
 

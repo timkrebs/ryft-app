@@ -30,7 +30,7 @@ struct PlusLogicTests {
         }
         let features: [PlusFeature] = [.coachNote, .coachWeeklyReview, .coachProposals, .coachAsk, .nutritionPhoto]
         #expect(Set(features.map(\.key)) == Set(required.features.keys))
-        #expect(features.map(\.flag) == [.coachEnabled, .coachEnabled, .coachEnabled, .coachEnabled, .nutritionEnabled])
+        #expect(features.map(\.flag) == [.coachEnabled, .coachEnabled, .coachEnabled, .coachEnabled, .nutritionRecognition])
     }
 
     @Test func outcomesDecideWhetherToFinish() throws {

@@ -54,13 +54,13 @@ struct MealPhotoUpload: Sendable {
     }
 
     @concurrent
-    func run(body: Data) async -> MealPhotoUploadOutcome {
+    func run(body: Data, canSend: @escaping MealPhotoFlowModel.SendGate = { true }) async -> MealPhotoUploadOutcome {
         let epoch = await transport.epoch()
         let (sent, markSent) = AsyncStream.makeStream(of: Duration.self)
         let outcome = await withTaskGroup(of: Lap.self) { group in
             group.addTask {
                 defer { markSent.finish() }
-                return .done(await attempts(body: body, epoch: epoch, markSent: markSent))
+                return .done(await attempts(body: body, epoch: epoch, markSent: markSent, canSend: canSend))
             }
             group.addTask {
                 for await first in sent {
@@ -86,11 +86,14 @@ struct MealPhotoUpload: Sendable {
         return Task.isCancelled ? .cancelled : outcome
     }
 
-    private func attempts(body: Data, epoch: Int, markSent: AsyncStream<Duration>.Continuation) async
+    private func attempts(body: Data, epoch: Int, markSent: AsyncStream<Duration>.Continuation,
+                          canSend: @escaping MealPhotoFlowModel.SendGate) async
         -> MealPhotoUploadOutcome {
         let first = SendStamp()
         let beforeAttempt: @Sendable () async throws -> Void = {
             try await checkAccount(epoch)
+            guard await canSend() else { throw CancellationError() }
+            try Task.checkCancellation()
             // Token acquisition precedes this hook. The same stamp bounds APIClient's own resends.
             try first.uptime.withLock { sent in
                 let now = clock.uptime()

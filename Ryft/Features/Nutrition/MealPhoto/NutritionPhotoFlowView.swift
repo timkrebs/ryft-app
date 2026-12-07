@@ -10,8 +10,9 @@ struct NutritionPhotoFlowView: View {
     var allowsMealTypeChanges = true
     var close: () -> Void = {}
     var searchInstead: () -> Void = {}
-    var newPhoto: (MealPhotoSourceImage) -> Void = { _ in }
+    var newPhoto: (MealPhotoSourceImage, UUID) -> Void = { _, _ in }
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @State private var announcedDraft: UUID?
@@ -19,6 +20,8 @@ struct NutritionPhotoFlowView: View {
     @State private var cameraFailure: String?
 
     private var photo: PreparedMealPhoto? { flow.photo ?? samplePhoto }
+
+    static func showsPrivacyCover(in phase: ScenePhase) -> Bool { phase != .active }
 
     private var isAnalysing: Bool {
         switch flow.state {
@@ -28,6 +31,7 @@ struct NutritionPhotoFlowView: View {
     }
 
     var body: some View {
+        let covered = Self.showsPrivacyCover(in: scenePhase)
         NavigationStack {
             ZStack {
                 switch flow.state {
@@ -41,6 +45,17 @@ struct NutritionPhotoFlowView: View {
             }
             .animation(Theme.Motion.respecting(reduceMotion), value: isAnalysing)
         }
+        .accessibilityHidden(covered)
+        .allowsHitTesting(!covered)
+        .overlay {
+            if covered {
+                Theme.background.ignoresSafeArea().accessibilityHidden(true)
+            }
+        }
+        .transaction(value: covered) {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .onDisappear {
             switch flow.state {
             case .preparing, .analysing: flow.cancel()
@@ -51,7 +66,20 @@ struct NutritionPhotoFlowView: View {
     }
 
     @ViewBuilder private func reviewPage(_ review: MealPhotoReviewModel) -> some View {
+        reviewContent(review)
+            .onChange(of: review.state) { _, state in
+                if state == .discarded { close() }
+            }
+    }
+
+    @ViewBuilder private func reviewContent(_ review: MealPhotoReviewModel) -> some View {
         switch review.state {
+        case .discardPending:
+            SubpageScaffold(Text("Your photo"), navigation: .close(label: Text("Close"), .perform(close))) {
+                InlineMessage(message: LocalizedStringResource("mealPhoto.discard.pending").localized(in: locale),
+                              systemImage: "exclamationmark.circle",
+                              details: mealPhotoRequestDetails(review.discardRequestID, locale: locale))
+            }
         case .closed(let reason, let requestID):
             SubpageScaffold(Text("Your photo"), navigation: .close(label: Text("Close"), .perform(close))) {
                 VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
@@ -65,7 +93,7 @@ struct NutritionPhotoFlowView: View {
             }
         default:
             NutritionPhotoReviewView(model: review, photo: photo, portions: portions, search: search,
-                                     showsMealType: showsMealType, allowsMealTypeChanges: allowsMealTypeChanges, close: close)
+                                     showsMealType: showsMealType, allowsMealTypeChanges: allowsMealTypeChanges)
                 .task(id: review.draftID) {
                     guard announcedDraft != review.draftID else { return }
                     announcedDraft = review.draftID
@@ -97,9 +125,10 @@ struct NutritionPhotoFlowView: View {
                 }
             }
         }
-        .modifier(MealPhotoSourcePresenter(isPresented: $choosesAnotherPhoto, selected: { image in
+        .modifier(MealPhotoSourcePresenter(isPresented: $choosesAnotherPhoto, authorize: flow.authorizeSource,
+                                           selected: { image, source in
             cameraFailure = nil
-            newPhoto(image)
+            newPhoto(image, source)
         }, cameraRefused: { cameraFailure = MealPhotoSourcePresenter.cameraFailure }))
     }
 }

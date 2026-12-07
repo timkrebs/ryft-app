@@ -13,7 +13,7 @@ extension MockMealPhoto {
         MealPhotoFlowModel(session: MealPhotoSession(api: API()), connectivity: .preview(online: true),
                            consumedAt: ready.consumedAt ?? ready.createdAt, timezone: ready.timezone ?? "Europe/Berlin",
                            mealType: ready.mealType ?? "dinner", catalogLocale: NutritionCatalogLocale(appLanguage: "de"),
-                           upload: { _ in .draft(ready) }, initialState: state)
+                           upload: { _, _ in .draft(ready) }, initialState: state)
     }
 
     static func review(state: MealPhotoReviewModel.State = .editing) -> MealPhotoReviewModel {

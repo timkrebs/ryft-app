@@ -32,6 +32,27 @@ All rows fixed in `8e47a822` (round 5), with tests that failed without the fix; 
 | U6 | nit | Mock photo was a black square. | Fixed: a synthetic Core Graphics photo. |
 | U7 | nit | "Could also be" and "Estimated" lines in the item header beyond the spec. | Kept: the contract asks to show alternatives as hints and the model's amount as an estimate. |
 
+## Round 3: Codex review r1 and the owner's decisions of 2026-12-07
+
+| # | Severity | Finding / decision | Fix | Test (fails without the fix) |
+|---|---|---|---|---|
+| F1 | high | A later grant could authorize a photo taken before a withdrawal (the revision was read after the photo, so an offline Try again could attach a newer revision). | The revision is read when the user picks Camera or Library, before either opens, and bound to that one photo (single-use source id). No read after the photo exists. A photo without a bound revision is never sent; a stale `409 consent_changed` drops it and asks for a new one. | `f1_sourceRequiresRevisionAndOfflineRetryKeepsIt` (4 cases) |
+| F2 | medium | An open flow ignored a local gate closing. | Before every POST attempt (first send and each 503 / connection / App Attest resend) the newest recognition flag, diary access, Plus, age, account and local consent are rechecked (`MealPhotoAvailability.allowsCapture`); closed → no POST, flow closes, photo released. | `f2_closingALocalGateStopsTheFirstPostOrThe503Resend` |
+| F3 | medium | The app-switcher snapshot could keep the photo. | Opaque theme-background cover over the whole flow whenever `scenePhase != .active`, no animation, hidden from VoiceOver. | `f3_privacyCoverAppearsBeforeBackgrounding`. **Device check by the owner** (the snapshot itself can't be checked in the simulator). |
+| F4 | medium | Discard reported success when the DELETE never arrived. | Discard waits for the `204`. On failure the photo and all draft text are released, only the draft id stays, bound to the account; a quiet "will try again" screen; retried when connectivity returns or the entry opens; sign-out or an account switch drops it. | `f4_failedDiscardClearsTheSuggestionAndRetriesOnlyForItsAccount` (4 cases); `discardAndLeaveDeleteOnlyOnceEvenAfterFailure` line 229 changed to `.discardPending` (lead-authorised behaviour change) |
+| F5 | medium | Consent copy promised more than the policy (#338). | `mealPhoto.consent.kept`: RYFT doesn't keep the photo; Anthropic may keep it if the law requires it or its safety checks flag it; suggestion text 24 h (EN, DE). | `f5_consentNamesRYFTRetentionAndAnthropicExceptionsInBothLanguages` |
+| F6 | medium | Consent read-back ignored a newer choice. | Completion, the next step and the Profile card use the read-back; a newer decline closes capture and shows the decline. | `f6_aNewerDeclineControlsCompletionCaptureAndProfile` |
+| D1 | owner | The Plus introduction sells photo meals. | `shippedInThisBuild = [.photoMeals]`; `PlusFeature.nutritionPhoto` follows `nutrition.recognition`. The pinned `shippedInThisBuild.isEmpty` (PlusProfileTests ×2) and the flag row (PlusLogicTests) changed on the lead's instruction; those scenarios now inject `shipped: []`. | `d1_photoEntryOpensPlusWhenPhotoMealsAreIncluded` |
+| D2 | owner | Best match preselected; Save still needs the tap. | Already built; now pinned. | `d2_readyReviewPreselectsServerRankedCandidatesWithoutSaving` |
+| D3 | owner | Compact Save bar at the largest sizes (was ~40 %). | At accessibility sizes the bar holds only Discard and Save (same style and size, capped at AX3 with the Large Content Viewer); the caption and footnote move to the end of the list. | `d3_saveBarIsCompactAtAccessibilitySizes`; capture `review-ready-en-ax5.png` |
+
+Residuals:
+- F4: the pending deletion lives in memory only. If the app is closed first, the draft stays on the server until it
+  expires (24 h). If a confirm's answer was lost and the user then discards offline, the retry deletes without first
+  checking for a saved meal; the meal stays saved (the DELETE answers `204` on a confirmed tombstone), but the diary
+  sees it only on its next reload.
+- F3: verified by test and preview only; the owner checks the app switcher on an iPhone.
+
 Verified sound by both: no resend after 403/409 except App Attest (within 45 s); a new id per send; the 503 window;
 units on confirm; tombstone fields; the TaskGroup race and epoch pin; no logging/disk/analytics of photo or draft text;
 `allowedBehindInviteGate` only on decline and DELETE.

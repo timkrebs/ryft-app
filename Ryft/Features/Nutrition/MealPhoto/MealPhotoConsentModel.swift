@@ -12,13 +12,14 @@ final class MealPhotoConsentModel {
 
     enum Outcome: Equatable {
         case choice(AIConsentChoice)
+        case noUsableGrant(AIConsentState?)
         case featureOff
         case notAvailableYet
     }
 
     private enum Read {
         case open
-        case accepted(AIConsentChoice)
+        case accepted
         case conflict
     }
 
@@ -86,7 +87,7 @@ final class MealPhotoConsentModel {
                                  revision: revision, purpose: .mealPhoto)
         do {
             try await session.perform { try await $0.postAIConsent(post) }
-            await read(.accepted(choice))
+            await read(.accepted)
         } catch {
             let response = error as? APIError
             switch (response?.status, response?.code) {
@@ -114,12 +115,12 @@ final class MealPhotoConsentModel {
             currentChoice = consent?.choice
             pendingRead = nil
             switch reason {
-            case .accepted(let choice):
-                finish(.choice(choice))
+            case .accepted:
+                finish(readBackOutcome(consent))
                 return
             case .conflict:
-                if let currentChoice, let choice = AIConsentChoice(rawValue: currentChoice.rawValue) {
-                    finish(.choice(choice))
+                if currentChoice != nil {
+                    finish(readBackOutcome(consent))
                     return
                 }
             case .open: break
@@ -136,6 +137,14 @@ final class MealPhotoConsentModel {
                 failure = "Your choice couldn't be loaded. Try again."
                 requestID = (error as? APIError)?.requestID
             }
+        }
+    }
+
+    private func readBackOutcome(_ consent: AIConsentPurposeState?) -> Outcome {
+        switch consent?.choice {
+        case .declined: .choice(.declined)
+        case .granted where consent?.revision.isEmpty == false: .choice(.granted)
+        default: .noUsableGrant(consent?.choice)
         }
     }
 

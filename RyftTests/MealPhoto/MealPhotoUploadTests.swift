@@ -450,7 +450,7 @@ private final class UploadClock: AppClock, @unchecked Sendable {
     }
 }
 
-private actor FakeMealPhotoTransport: MealPhotoTransport {
+actor FakeMealPhotoTransport: MealPhotoTransport {
     indirect enum Step: Sendable {
         case draft(NutritionRecognitionDraft, after: Duration = .zero)
         case lateDraft(NutritionRecognitionDraft)

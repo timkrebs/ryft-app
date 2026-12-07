@@ -7,14 +7,44 @@ struct MealPhotoPrivacyCard: View {
     var onChange: () async -> Void = {}
 
     @Environment(\.locale) private var locale
-    @State private var changedChoice: AIConsentState?
+    @State private var readBack: MealPhotoConsentModel.Outcome?
     @State private var model: MealPhotoConsentModel?
     @State private var presentsConsent = false
     @State private var busy = false
 
-    private var selected: AIConsentState { changedChoice ?? choice }
+    private var selected: AIConsentState? {
+        if let readBack { return Self.choice(after: readBack) }
+        return choice
+    }
+
+    static func choice(after outcome: MealPhotoConsentModel.Outcome) -> AIConsentState? {
+        switch outcome {
+        case .choice(let answer): AIConsentState(rawValue: answer.rawValue)
+        case .noUsableGrant(let choice): choice
+        case .featureOff, .notAvailableYet: nil
+        }
+    }
 
     var body: some View {
+        Group {
+            if let selected {
+                card(selected)
+            }
+        }
+        .onChange(of: choice) { readBack = nil }
+        .sheet(isPresented: $presentsConsent, onDismiss: { model = nil }) {
+            if let model {
+                MealPhotoConsentView(model: model, policy: policy, onFinished: { outcome in
+                    apply(outcome)
+                    presentsConsent = false
+                    Task { await onChange() }
+                })
+                .presentedRoot()
+            }
+        }
+    }
+
+    private func card(_ selected: AIConsentState) -> some View {
         GroupedCard(GroupTitle(Text("AI meal photos"))) {
             GroupedRow.select(Text("Allow"), isSelected: selected == .granted,
                               identifier: ProfileRow.mealPhotoAllow.identifier) {
@@ -40,17 +70,6 @@ struct MealPhotoPrivacyCard: View {
             }
         }
         .disabled(busy)
-        .onChange(of: choice) { changedChoice = nil }
-        .sheet(isPresented: $presentsConsent, onDismiss: { model = nil }) {
-            if let model {
-                MealPhotoConsentView(model: model, policy: policy, onFinished: { outcome in
-                    apply(outcome)
-                    presentsConsent = false
-                    Task { await onChange() }
-                })
-                .presentedRoot()
-            }
-        }
     }
 
     private func decline() async {
@@ -67,8 +86,9 @@ struct MealPhotoPrivacyCard: View {
     }
 
     private func apply(_ outcome: MealPhotoConsentModel.Outcome) {
-        if case .choice(let answer) = outcome {
-            changedChoice = AIConsentState(rawValue: answer.rawValue)
+        switch outcome {
+        case .choice, .noUsableGrant: readBack = outcome
+        case .featureOff, .notAvailableYet: break
         }
     }
 }

@@ -4,6 +4,31 @@ import Testing
 
 @MainActor
 struct MealPhotoConsentModelTests {
+    @Test func f6_aNewerDeclineControlsCompletionCaptureAndProfile() async throws {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "sample-opened")),
+                     .success(Self.user(.declined, revision: "sample-newer"))]
+        let model = makeModel(api)
+        await model.open()
+        await model.grant()
+
+        #expect(api.posts.map(\.choice) == [.granted])
+        #expect(model.currentChoice == .declined)
+        guard case .finished(let outcome) = model.state else {
+            Issue.record("Expected an authoritative consent outcome")
+            return
+        }
+        #expect(outcome == .choice(.declined))
+        #expect(MealPhotoPrivacyCard.choice(after: outcome) == .declined)
+        let flow = MockMealPhoto.flow(state: .route(.aiConsent))
+        flow.consentFinished(outcome)
+        guard case .message(let message) = flow.state else {
+            Issue.record("Expected the current choice instead of source choice")
+            return
+        }
+        #expect(message.kind == .declined)
+    }
+
     @Test(arguments: [
         ("en", "Your choice couldn't be loaded. Try again.", "Your choice couldn't be saved. Try again."),
         ("de", "Deine Auswahl konnte nicht geladen werden. Versuche es erneut.",
@@ -177,6 +202,7 @@ final class MealPhotoModelAPI: MealPhotoAPI {
     var postError: APIError?
     var onPost: (() async -> Void)?
     var onConfirm: (() async -> Void)?
+    var onDiscard: (() -> Void)?
     var confirmResults: [Result<NutritionMeal, APIError>] = []
     var draftResult: Result<NutritionRecognitionDraft, APIError>?
     var mealResult: Result<NutritionMeal, APIError>?
@@ -190,6 +216,8 @@ final class MealPhotoModelAPI: MealPhotoAPI {
     private(set) var discardedIDs: [UUID] = []
     private(set) var readMealIDs: [UUID] = []
     private(set) var portionFoodIDs: [UUID] = []
+
+    func clearRecordedCalls() { calls.removeAll() }
 
     func me() async throws -> User {
         calls.append("me")
@@ -229,6 +257,7 @@ final class MealPhotoModelAPI: MealPhotoAPI {
     func discardMealRecognition(id: UUID) async throws {
         calls.append("discard")
         discardedIDs.append(id)
+        onDiscard?()
         if let discardError { throw discardError }
     }
 

@@ -172,13 +172,13 @@ struct PlusIntroductionTests {
         #expect(PlusIntroFeatures.resolve(config: someOff, shipped: shipped) { _ in .needsPlus }
             == PlusIntroFeatures(included: [.weeklyReview], later: [.photoMeals]))
         #expect(PlusIntroFeatures.resolve(config: nil, shipped: shipped) { _ in .usable } == PlusIntroFeatures())
-        // This build's own set: every feature in `features` is later, whatever the flags say.
-        #expect(PlusIntroFeatures.resolve(config: config) { _ in .usable }
+        // A build with nothing shipped lists every feature in `features` under Later, whatever the flags say.
+        #expect(PlusIntroFeatures.resolve(config: config, shipped: []) { _ in .usable }
             == PlusIntroFeatures(included: [], later: [.coachNote, .weeklyReview, .proposals, .ask, .photoMeals]))
     }
 
     /// Guideline 3.1.2(c): the production feature map (`coach.note` and `coach.weekly_review` true), `coach.enabled` and
-    /// `plus.enabled` on, products to buy, no Plus. This build ships none of the paid features, so nothing is "Included now",
+    /// `plus.enabled` on, products to buy, no Plus. This scenario ships none of the paid features, so nothing is "Included now",
     /// the sheet can't open and the teaser row doesn't show.
     @Test func productionFeatureMapSellsNothingThisBuildDoesntShip() throws {
         let rig = try PlusRig(kit: MockStoreKitClient())

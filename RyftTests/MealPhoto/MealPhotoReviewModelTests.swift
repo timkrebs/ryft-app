@@ -4,6 +4,23 @@ import Testing
 
 @MainActor
 struct MealPhotoReviewModelTests {
+    @Test func d2_readyReviewPreselectsServerRankedCandidatesWithoutSaving() async throws {
+        let rig = try Rig(draft: MockMealPhoto.saveReady)
+        let ranked = rig.draft.items.compactMap { $0.candidates.first?.foodId }
+        try #require(ranked.count == rig.draft.items.count && ranked.count > 1)
+        #expect(rig.model.rows.map(\.chosenCandidate?.foodID) == ranked.map(Optional.some))
+        #expect(rig.model.canSave)
+        #expect(rig.api.confirmedIDs.isEmpty)
+        #expect(rig.saved.isEmpty)
+
+        await rig.model.save()
+
+        let items = try Rig.items(rig.api)
+        #expect(items.compactMap { $0["food_id"] as? String } == ranked.map(\.uuidString))
+        #expect(rig.api.confirmedIDs == [rig.draft.id])
+        #expect(rig.saved.map(\.id) == [rig.meal.id])
+    }
+
     @Test func editedAppleAndAddedWalnutsConfirmTheContractList() async throws {
         let rig = try Rig()
         let apple = rig.model.rows[0]
@@ -226,7 +243,8 @@ struct MealPhotoReviewModelTests {
 
         #expect(rig.api.calls == ["discard"])
         #expect(rig.api.discardedIDs == [rig.draft.id])
-        #expect(rig.model.state == .discarded)
+        // F4 (owner-approved behaviour change): a failed DELETE is pending, not discarded.
+        #expect(rig.model.state == .discardPending)
         #expect(rig.model.rows.isEmpty)
     }
 

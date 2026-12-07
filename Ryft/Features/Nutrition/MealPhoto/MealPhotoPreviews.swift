@@ -41,6 +41,9 @@ enum MealPhotoPreview {
                 if let photo {
                     NutritionPhotoFlowView(flow: MockMealPhoto.flow(state: .analysing(photo)), portions: .init())
                 }
+            case "discarding", "discard-pending":
+                let review = MockMealPhoto.review(state: name == "discarding" ? .discarding : .discardPending)
+                NutritionPhotoFlowView(flow: MockMealPhoto.flow(state: .review(review)), portions: .init())
             case "declined":
                 SubpageScaffold(Text("Add food")) {
                     MealPhotoPickerNotice(presentation: declined()) {}
@@ -154,6 +157,11 @@ enum MealPhotoPreview {
 
 #Preview("Meal photo · entry") { MealPhotoPreview.dark("entry") }
 #Preview("Meal photo · analysing") { MealPhotoPreview.dark("analysing") }
+#Preview("Meal photo · privacy cover") {
+    MealPhotoPreview.dark("analysing").environment(\.scenePhase, .inactive)
+}
+#Preview("Meal photo · discarding") { MealPhotoPreview.dark("discarding") }
+#Preview("Meal photo · discard pending") { MealPhotoPreview.dark("discard-pending") }
 #Preview("Meal photo · review") { MealPhotoPreview.dark("review") }
 #Preview("Meal photo · review · ready to save") { MealPhotoPreview.dark("review-ready") }
 #Preview("Meal photo · nothing found") { MealPhotoPreview.dark("nothing-found") }

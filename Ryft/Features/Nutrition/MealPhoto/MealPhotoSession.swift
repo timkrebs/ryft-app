@@ -18,13 +18,19 @@ extension APIClient: MealPhotoAPI {}
 @MainActor
 struct MealPhotoSession {
     private let api: any MealPhotoAPI
-    private let env: AppEnvironment?
+    private weak var env: AppEnvironment?
     private let binding: AccountBinding?
 
-    init(api: any MealPhotoAPI) {
+    init(api: any MealPhotoAPI, env: AppEnvironment? = nil) {
         self.api = api
-        env = nil
-        binding = nil
+        self.env = env
+        binding = env.map(AccountBinding.init)
+    }
+
+    var isCurrent: Bool {
+        guard let binding else { return true }
+        guard let env else { return false }
+        return binding.isCurrent(in: env) && !env.auth.isLeaving && !env.auth.isDeletingAccount
     }
 
     init?(env: AppEnvironment) {
@@ -41,15 +47,15 @@ struct MealPhotoSession {
 
     func perform<Result>(_ operation: (any MealPhotoAPI) async throws -> Result) async throws -> Result {
         try Task.checkCancellation()
-        guard let env, let binding else { return try await operation(api) }
-        guard binding.isCurrent(in: env) else { throw CancellationError() }
+        guard let binding else { return try await operation(api) }
+        guard let env, isCurrent else { throw CancellationError() }
         let result = if binding.demo || api is MockMealPhoto.API {
             try await operation(api)
         } else {
             try await env.auth.withBoundAccount(binding) { try await operation(api) }
         }
         try Task.checkCancellation()
-        guard binding.isCurrent(in: env) else { throw CancellationError() }
+        guard isCurrent else { throw CancellationError() }
         return result
     }
 }
