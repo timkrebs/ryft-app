@@ -582,6 +582,7 @@ struct AboutYouView: View {
     @State private var year: Int?
     @State private var sex: Sex?
     @State private var weight = ""
+    @State private var baseline: OnboardingCoordinator.AboutYouBaseline?
     @State private var editing: BodySetting?
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -592,8 +593,10 @@ struct AboutYouView: View {
         self.model = model
         self.progress = progress
         self.back = back
-        _year = State(initialValue: model.user?.birthYear)
-        _sex = State(initialValue: sex ?? (model.isRevisitingAboutYou ? model.bodySettings.sex : nil))
+        let baseline = model.aboutYouBaseline
+        _baseline = State(initialValue: baseline)
+        _year = State(initialValue: baseline?.birthYear)
+        _sex = State(initialValue: sex ?? baseline?.sex)
     }
 
     private var years: [Int] { OnboardingCoordinator.birthYears(now: env.clock.now()) }
@@ -602,7 +605,7 @@ struct AboutYouView: View {
     /// A weight typed but not valid holds Continue (its footer says why): never saved without it, silently.
     private var weightIsInvalid: Bool { offersBodyDetails && !weight.isEmpty && weightKg == nil }
     private var canContinue: Bool {
-        !weightIsInvalid && (year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)))
+        !weightIsInvalid && (baseline != nil || year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)))
     }
     private var isSaved: Bool { model.aboutYouSaved && model.user != nil }
 
@@ -654,9 +657,10 @@ struct AboutYouView: View {
                     }
                 }
                 if offersBodyDetails {
-                    BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight)
-                        .disabled(model.isWorking)
-                        .padding(.top, OnboardingSpec.actionGap)
+                    BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight,
+                                      didPrefillWeight: { baseline?.weightKg = BodyWeight.parse($0, locale: locale) })
+                    .disabled(model.isWorking)
+                    .padding(.top, OnboardingSpec.actionGap)
                 }
                 OnboardingError(model: model)
             }
@@ -667,7 +671,7 @@ struct AboutYouView: View {
                     .accessibilityIdentifier("aboutYou.continue")
             } else {
                 PillButton(Text("Continue"), busy: model.isWorking) {
-                    await model.saveAboutYou(birthYear: year, sex: sex, weightKg: weightKg)
+                    await model.saveAboutYou(birthYear: year, sex: sex, weightKg: weightKg, baseline: baseline)
                 }
                 .disabled(!canContinue)
                 .accessibilityIdentifier("aboutYou.save")

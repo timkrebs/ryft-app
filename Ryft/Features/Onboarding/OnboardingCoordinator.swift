@@ -183,6 +183,7 @@ final class OnboardingCoordinator {
     private(set) var firstRunShown: [FirstRunStep] = []
     /// The screen Back left first, then each revisit in reverse order of forward navigation.
     private(set) var firstRunReturnPath: [FirstRunStep] = []
+    private var wearDraft: (owner: AccountBinding, trackers: [String])?
     private let push: PushRegistrar?
     /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
     @ObservationIgnored private var pushStatusRead = false
@@ -281,6 +282,7 @@ final class OnboardingCoordinator {
         guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         firstRunDone = true
         firstRunReturnPath = []
+        wearDraft = nil
         defaults.set(true, forKey: Self.key("firstRunDone", account))
         env.analytics.track(.onboardingStep(.done))
     }
@@ -362,7 +364,10 @@ final class OnboardingCoordinator {
         return isDue(step) ? step : nil
     }
 
-    var isRevisitingAboutYou: Bool { firstRunReturnScreen == .aboutYou }
+    var aboutYouBaseline: AboutYouBaseline? {
+        guard firstRunReturnScreen == .aboutYou else { return nil }
+        return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex)
+    }
 
     private func firstRunBackTarget(from step: FirstRunStep) -> FirstRunStep? {
         guard firstRunScreen == step, firstRunPlan != nil else { return nil }
@@ -863,6 +868,7 @@ final class OnboardingCoordinator {
         self.account = account
         firstRunShown = []
         firstRunReturnPath = []
+        wearDraft = nil
         pushStatusRead = false
         syncStatus = nil
         syncStatusAskedAt = nil
@@ -1095,19 +1101,32 @@ final class OnboardingCoordinator {
         if timer.isSaved { timer.save(in: env) }
     }
 
+    struct AboutYouBaseline {
+        let birthYear: Int?
+        let sex: Sex?
+        var weightKg: Double?
+    }
+
     /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
     @discardableResult
-    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil) async -> Bool {
+    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil, baseline: AboutYouBaseline? = nil) async -> Bool {
+        let changedYear = birthYear == baseline?.birthYear ? nil : birthYear
+        let changedSex = sex == baseline?.sex ? nil : sex
         let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
-        let patch = UserPatch(sex: sex.map { .some($0) }, weightKg: validWeight.map { .some($0) })
+        let changedWeight = validWeight == baseline?.weightKg ? nil : validWeight
+        let patch = UserPatch(sex: changedSex.map { .some($0) }, weightKg: changedWeight.map { .some($0) })
         let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
-        guard birthYear != nil || hasBodyDetails else { return false }
+        guard changedYear != nil || hasBodyDetails else {
+            guard baseline != nil, flowStep == .aboutYou, !isWorking else { return false }
+            finishAboutYou()
+            return true
+        }
         return await perform { sent in
             self.savingAboutYou = true
             defer { if sent == self.flight { self.savingAboutYou = false } }
-            if let birthYear {
+            if let changedYear {
                 let change = self.state.repository.userChange()
-                let patched = try await self.api.patchMe(UserPatch(birthYear: birthYear))
+                let patched = try await self.api.patchMe(UserPatch(birthYear: changedYear))
                 try self.answered(sent)
                 await self.state.repository.store(user: patched, asOf: change).committed()
                 try self.answered(sent)
@@ -1117,7 +1136,7 @@ final class OnboardingCoordinator {
                 try self.answered(sent)
                 self.showsBodyDetailsNotice = true
             }
-            if birthYear != nil {
+            if changedYear != nil {
                 self.aboutYouSaved = true
             } else {
                 self.finishAboutYou()
@@ -1447,6 +1466,18 @@ extension AccountHint: Identifiable {
 // MARK: - what do you wear (devices.setup)
 
 extension OnboardingCoordinator {
+    /// The in-progress picker selection for this first run, seeded from the saved trackers.
+    var wearSelection: [String] {
+        get {
+            if let wearDraft, wearDraft.owner.isCurrent(in: env) { return wearDraft.trackers }
+            return devices.trackers
+        }
+        set {
+            guard !env.isDemo, let account, account == env.auth.accountID else { return }
+            wearDraft = (AccountBinding(env), newValue)
+        }
+    }
+
     /// Continue on "What do you wear?": the choice, saved for this account (Skip is `later(.wear)`).
     func answerWear(_ ids: [String]) {
         devices.set(ids)
@@ -1455,6 +1486,7 @@ extension OnboardingCoordinator {
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
     private func finishWear(result: OnboardingStepResult = .continued) {
+        wearDraft = nil
         let answersNow = !wearAsked
         recordFirstRunStep(.wear)
         if answersNow {

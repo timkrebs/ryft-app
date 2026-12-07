@@ -6,19 +6,26 @@ struct TrackerPickerView: View {
     let model: OnboardingCoordinator
     let progress: FirstRunProgress?
     let back: (() -> Void)?
-    @State private var picked: [String]
+    @State private var fixtureSelection: [String]?
     @State private var showsDirectConnection = false
     @Environment(\.appEnvironment) private var env
     #if DEBUG && targetEnvironment(simulator)
     @State private var fixture = OnboardingConnectionsSimulatorFixture.requested()
     #endif
 
-    /// Previews can supply their own selection.
+    /// Previews and debug screens can supply their own selection.
     init(model: OnboardingCoordinator, picked: [String]? = nil, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
         self.model = model
         self.progress = progress
         self.back = back
-        _picked = State(initialValue: picked ?? model.devices.trackers)
+        _fixtureSelection = State(initialValue: picked)
+    }
+
+    private var picked: [String] {
+        get { fixtureSelection ?? model.wearSelection }
+        nonmutating set {
+            if fixtureSelection != nil { fixtureSelection = newValue } else { model.wearSelection = newValue }
+        }
     }
 
     var body: some View {
@@ -36,7 +43,6 @@ struct TrackerPickerView: View {
         }
         .onChange(of: directAccount) { _, _ in
             showsDirectConnection = false
-            picked = []
         }
     }
 
@@ -67,7 +73,7 @@ struct TrackerPickerView: View {
         OnboardingScreen(title: Text("What do you wear?"),
                          lead: Text("Pick your watch, tracker or ring to see the available ways to sync."),
                          showsLockup: model.isFirstRun, progress: progress, back: back) {
-            TrackerPickerGrid(catalog: env.trackerCatalog, picked: $picked)
+            TrackerPickerGrid(catalog: env.trackerCatalog, picked: Binding(get: { picked }, set: { picked = $0 }))
             Text("You can manage your trackers and connected accounts in Profile → Devices & sync.")
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textTertiary)

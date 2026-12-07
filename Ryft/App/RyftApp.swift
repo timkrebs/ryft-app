@@ -1122,7 +1122,7 @@ private struct DebugDevices: View {
             Theme.background.ignoresSafeArea()
             if ready {
                 switch screen {
-                case .wear: TrackerPickerView(model: screens.onboarding)
+                case .wear: TrackerPickerView(model: screens.onboarding, picked: [])
                 case .trackerSetup: TrackerSetupStepView(model: screens.onboarding)
                 case .trackerCard:
                     NavigationStack {

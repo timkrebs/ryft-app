@@ -190,6 +190,82 @@ struct AnalyticsOnboardingStepTests {
         #expect(model.firstRunScreen == .health)
     }
 
+    @Test func prefilledAboutYouWritesOnlyEditsAndKeepsConsentDeferred() async throws {
+        let rig = try await rigOnAboutYou(policy: "2026-11-28")
+        let model = rig.model
+        try #require(rig.env.consent.coversBodyDetails(of: model.user))
+        model.firstRunScreenShown(.aboutYou)
+        try #require(await model.saveAboutYou(birthYear: 1990, sex: .female))
+        model.finishAboutYou()
+        try #require(model.firstRunScreen == .wear)
+
+        let back = try #require(model.firstRunBackAction(from: .wear))
+        back()
+        var baseline = try #require(model.aboutYouBaseline)
+        let weight = try #require(await model.bodyDetailsPrefillWeight())
+        baseline.weightKg = weight
+        #expect(baseline.birthYear == 1990 && baseline.sex == .female && model.user?.weightSource == .healthkit)
+        let patchCount = rig.api.mePatches.count
+
+        try #require(await model.saveAboutYou(birthYear: 1991, sex: baseline.sex, weightKg: weight, baseline: baseline))
+        let edits = rig.api.mePatches.dropFirst(patchCount)
+        #expect(edits.count == 1 && edits.first?.birthYear == 1991 && edits.first?.carriesBodyDetails == false)
+        #expect(model.user?.weightSource == .healthkit)
+        model.finishAboutYou()
+
+        rig.api.remoteConfig.privacyPolicyVersion = "2026-12-01"
+        try await rig.env.consent.fetchConfig()
+        try #require(model.firstRunScreen == .consent)
+        model.firstRunScreenShown(.consent)
+        model.later(.consent)
+        try #require(model.firstRunScreen == .wear)
+        back()
+        baseline = try #require(model.aboutYouBaseline)
+        baseline.weightKg = weight
+        let writesBeforeContinue = rig.api.mePatches.count
+
+        try #require(await model.saveAboutYou(birthYear: baseline.birthYear, sex: baseline.sex, weightKg: weight, baseline: baseline))
+        #expect(rig.api.mePatches.count == writesBeforeContinue)
+        #expect(!model.bodySettings.holdsBodyDetails)
+        #expect(model.deferred.contains(.consent))
+        #expect(model.firstRunScreen == .wear)
+    }
+
+    @Test func wearKeepsUnsubmittedTrackersAcrossBack() async throws {
+        let rig = try await rigOnAboutYou()
+        let model = rig.model
+        let saved = ["apple_watch"]
+        let draft = ["garmin", "oura"]
+        model.devices.set(saved)
+        model.firstRunScreenShown(.aboutYou)
+        model.finishAboutYou()
+        try #require(model.firstRunScreen == .wear)
+        #expect(model.wearSelection == saved)
+
+        model.wearSelection = draft
+        let back = try #require(model.firstRunBackAction(from: .wear))
+        back()
+        try #require(model.firstRunScreen == .aboutYou)
+        model.finishAboutYou()
+        try #require(model.firstRunScreen == .wear)
+        #expect(model.wearSelection == draft)
+        #expect(model.devices.trackers == saved)
+
+        model.later(.wear)
+        #expect(model.wearSelection == saved)
+        model.firstRunScreenShown(.health)
+        let backFromHealth = try #require(model.firstRunBackAction(from: .health))
+        backFromHealth()
+        try #require(model.firstRunScreen == .wear)
+        model.wearSelection = []
+        #expect(model.wearSelection.isEmpty)
+
+        let account = try #require(rig.env.auth.accountID)
+        model.switchAccount(nil)
+        model.switchAccount(account)
+        #expect(model.wearSelection == saved)
+    }
+
     @Test func consentInterruptsARevisitAndReturnsThroughWearToHealth() async throws {
         let rig = try await rigOnAboutYou()
         let model = rig.model
@@ -289,10 +365,11 @@ struct AnalyticsOnboardingStepTests {
         #expect(model.firstRunScreen == .health)
     }
 
-    private func rigOnAboutYou() async throws -> StepRig {
+    private func rigOnAboutYou(policy: String = MockData.policyVersion) async throws -> StepRig {
         let health = MockHealthStore()
         health.access = .notAsked
         let rig = StepRig(walk: true, health: health)
+        rig.api.remoteConfig.privacyPolicyVersion = policy
         let model = rig.model
         await model.check()
         model.firstRunScreenShown(.invite)
