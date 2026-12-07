@@ -1,6 +1,6 @@
 // The header row of Nocturne's screens (docs/work/2026-11-16-nocturne/design.md §P4-1 row 1, §P4-2 row 1): 40 pt high,
-// the content's first row (with `ScreenScaffold(showsHeader: false)`). Today: the lock-up leading and one circle button
-// trailing. Sleep: a circle button each side and the title between them, centred. Strain, Insights and Profile (PR 5,
+// the content's first row (with `ScreenScaffold(showsHeader: false)`). Today: lock-up leading, controls trailing.
+// Sleep: a circle button each side and the title between them, centred. Strain, Insights and Profile (PR 5,
 // §P5-3.1 row 1, §P5-5.1 row 1, §P5-6.1 row 1): the screen's title leading, 26 Light, and a circle button or a control
 // trailing. A circle button at either edge puts its 40 pt circle's edge on the content inset; its 44 pt tap box reaches 2 pt
 // past it (and past the row's top and bottom), not clipped.
@@ -55,7 +55,7 @@ struct ScreenHeaderTitle: View {
 
 /// A header row: `leading`, `center`, `trailing`, vertically centred in 40 pt. The slots are the caller's views; the
 /// header adds no element of its own (`children: .contain`), so VoiceOver reads leading, centre, trailing. A slot may be
-/// empty (Today without My Day, a mode without night buttons): the row keeps its height and the others their places.
+/// empty (a mode without night buttons): the row keeps its height and the others their places.
 struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
     private enum Style: Equatable { case lockUp, threeSlot, title(ScreenHeaderSpec.Trailing) }
 
@@ -126,7 +126,7 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
 }
 
 extension ScreenHeader where Leading == WordmarkLockup, Center == EmptyView {
-    /// Today's header: the lock-up (mark 26, wordmark 15) leading, a `CircleButton` trailing. `handOff`: the lock-up is
+    /// Today's header: the lock-up (mark 26, wordmark 15) leading, controls trailing. `handOff`: the lock-up is
     /// the launch's hand-off target (`WordmarkLockup(handOff:)`, design.md §P4-7); only Today's header passes `true`.
     init(handOff: Bool = false, @ViewBuilder trailing: () -> Trailing) {
         style = .lockUp
@@ -179,10 +179,10 @@ private struct ScreenHeaderPreviewTitle: View {
     DarkPreview {
         VStack(spacing: 24) {
             ScreenHeader {
-                CircleButton(systemImage: "calendar", iconSize: 16, accessibilityLabel: Text(verbatim: "Calendar")) {}
+                CircleButton(systemImage: "arrow.triangle.2.circlepath", iconSize: 16, accessibilityLabel: Text(verbatim: "Sync")) {}
             }
             .border(Theme.separator)
-            // My Day off: the button is gone, the row keeps its 40 pt.
+            // An empty trailing slot keeps the row's 40 pt.
             ScreenHeader { EmptyView() }
                 .border(Theme.separator)
             ScreenHeader {
@@ -204,7 +204,7 @@ private struct ScreenHeaderPreviewTitle: View {
     DarkPreview {
         VStack(spacing: 24) {
             ScreenHeader {
-                CircleButton(systemImage: "calendar", iconSize: 16, accessibilityLabel: Text(verbatim: "Calendar")) {}
+                CircleButton(systemImage: "arrow.triangle.2.circlepath", iconSize: 16, accessibilityLabel: Text(verbatim: "Sync")) {}
             }
             ScreenHeader {
                 CircleButton(systemImage: "chevron.left", accessibilityLabel: Text(verbatim: "Previous night")) {}

@@ -31,13 +31,15 @@ struct ScoringWord: Equatable, Sendable {
     /// `day`'s scoring state, for Today (`TodayStates.todayState`) and the widget (`Repository.widgetFacts`) alike.
     /// The platform's: its latest status when it's about `day`, else the cached row's. While no later status read has
     /// answered this phone's word, the word adjusts it: `pending` wins over anything; `scored` rules out `pending` and
-    /// `stale` (the push means new data arrived), but a push for a day without last night's sleep leaves it waiting
-    /// for sleep. A `waiting_for_sleep` beside a row that says scored is a status from before the night: the push
-    /// ended the polling that would replace it, so the row rules.
+    /// `stale` (the push means new data arrived). A scored push supersedes `waiting_for_sleep` once the row says
+    /// scored. Without a local word, the scored row supersedes `waiting_for_sleep` when it contains the night's sleep.
     static func state(day: String, word: ScoringWord?, status: TodayState?, row: DailyScore?) -> ScoringState? {
         let platform = status?.day == day ? status?.state : row?.scoringState
         switch word?.kind {
-        case nil: return platform
+        case nil:
+            guard platform == .waitingForSleep, let row, row.day == day,
+                  row.scoringState == .scored, (row.sleepActualMin ?? 0) > 0 else { return platform }
+            return .scored
         case .pending?: return .pending
         case .scored?: return platform == .waitingForSleep && row?.scoringState != .scored ? .waitingForSleep : .scored
         }

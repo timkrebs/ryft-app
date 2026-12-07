@@ -192,15 +192,15 @@ struct FormattingAuditTests {
 
     // MARK: - bands and thresholds
 
-    /// One rule for the readiness and recovery bands everywhere: Today's ruler word, `MetricSpec.scoreBand` and the
+    /// One rule for the readiness and recovery bands everywhere: `MetricSpec.scoreBand` and the
     /// band colour agree for every whole score 0…100 (≥ 67 high, 34–66 moderate, < 34 low).
     @Test func scoreBandsAgreeAcrossScreens() {
         for score in 0...100 {
-            let ruler = TodayContent.band(Double(score))
-            let want: TodayContent.Band = score >= 67 ? .high : score >= 34 ? .moderate : .low
-            #expect(ruler == want, "\(score)")
-            #expect(MetricSpec.scoreBand(Double(score)).color == Theme.band(forScore: score), "\(score)")
-            let colour: Color = want == .high ? Theme.recovery : want == .moderate ? Theme.warning : Theme.alert
+            let band = MetricSpec.scoreBand(Double(score))
+            let label = score >= 67 ? String(localized: "High") : score >= 34 ? String(localized: "Moderate") : String(localized: "Low")
+            #expect(band.label == label, "\(score)")
+            #expect(band.color == Theme.band(forScore: score), "\(score)")
+            let colour: Color = score >= 67 ? Theme.recovery : score >= 34 ? Theme.warning : Theme.alert
             #expect(Theme.band(forScore: score) == colour, "\(score)")
         }
     }

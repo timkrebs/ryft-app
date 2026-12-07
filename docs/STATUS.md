@@ -1,21 +1,28 @@
 # Status — 2026-12-07
 
-## 2026-12-07 · Meal photo UI review (round 6)
+## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
-- Review, outcomes and consent resolve their copy in the view's locale. Review uses 12 pt before the AI hints.
-- Previews and captures share an illustrated meal photo. The new Save-ready fixture omits the unmatched item.
-  Stitched Review captures keep the pinned bar once at the bottom. Capture generation and test execution are pending the lead's run.
-- The app, wire models and meal-photo test sources passed swiftc type-checking. The English and German string lint passed.
-
-## 2026-12-07 · Meal photo review fixes
-
-- Photo retries reuse the consent revision read for the photo. The user cache keeps purpose choices, policy versions and
-  decision dates, with blank revisions. Malformed purpose entries no longer hide the valid ones. Declining AI meal
-  photos works without a policy version or revision, and photo upload refusals leave the app-wide gates alone.
-- Photo preparation keeps baseline JPEG image data through the first end-of-image marker. Uploads clean up late drafts
-  and wait at least one second after a 503. Leaving review after an unanswered confirm checks for the saved meal first.
-- The wire models, app sources and changed test sources passed swiftc type-checking. The app and test checks used
-  Swift 5 mode without the project's upcoming concurrency and member-import checks. Test execution is pending the lead's run.
+The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
+three PRs, one per tab.
+- **Today (this PR, Q11 and Q12).**
+  - Done. Today has the compact header: the lock-up and its trailing controls. The greeting, its sub-line and the
+    Calendar button are gone. My Day opens from its card. The sync status line sits small below the header. The
+    readiness ruler is gone, and the orbit's label row carries the band and the seven-day change.
+  - Done. The two empty states that only the sub-line explained get a note under the orbit: no night scored yet, and
+    a scored day without readiness. 24 catalog keys that are no longer used are removed.
+- **Q14.** Already so: the coach brief card is first under the tiles, above My Day (#184). Nothing changed.
+- **Onboarding (Q5).**
+  - Done. Back sits beside the step strip. It re-opens only About you (from Wear) and Wear (from the next screen).
+  - Not done: Back into consent, invite, the analytics opt-in, Apple Health or notifications. Those are gates or
+    system prompts.
+  - So About you, which follows consent, shows no Back in a normal run.
+- **Nutrition (Q41).** Done. The serving preview has a Meal type row. The choice applies on Add to meal.
+- Checked on the iOS 27.2 simulator (1 worker): targeted unit suites for each PR and `NutritionUITests`, plus
+  `make lint` on this PR.
+- Simulator only: no preview captures, and no device run for any of the three.
+- #203's CI failure in `aFailedLoadUsesTheStatusLineAndKeepsCachedReadiness`: the test cached the day after its
+  failure (fetchedAt = now), so the policy rightly showed no card. The test now caches it first, moves past 2 h and
+  fails three loads in a row. Product code unchanged.
 
 ## 2026-12-07 · Conditional goal-profile writes (CB12)
 
