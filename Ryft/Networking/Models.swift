@@ -1453,13 +1453,24 @@ struct User: Codable, Hashable {
     var weightSource: WeightSource? = nil
     var weightMeasuredAt: Date? = nil
     var plus: Plus? = nil
+    /// Per-purpose AI consent. A missing map means the server does not serve this state yet.
+    var aiConsents: [String: AIConsentPurposeState]? = nil
+    var mealPhotoConsent: AIConsentPurposeState? { aiConsents?["meal_photo"] }
     // The presence of "goal", including an explicit null, is the server capability.
     var servesBodyFields = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
         case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
-        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus
+        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents
+    }
+
+    private struct DecodedAIConsent: Decodable {
+        let state: AIConsentPurposeState?
+
+        init(from decoder: Decoder) {
+            state = try? AIConsentPurposeState(from: decoder)
+        }
     }
 
     init(id: UUID, name: String, email: String? = nil, provider: String? = nil, tz: String, maxHr: Int,
@@ -1468,8 +1479,10 @@ struct User: Codable, Hashable {
          consent: Consent? = nil, birthYear: Int? = nil, maxHrSource: MaxHRSource = .default,
          sources: [UserSource] = [], accountHint: AccountHint? = nil,
          goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
-         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil) {
+         weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil,
+         aiConsents: [String: AIConsentPurposeState]? = nil) {
         self.plus = plus
+        self.aiConsents = aiConsents
         self.goal = goal
         self.sex = sex
         self.weightKg = weightKg
@@ -1521,6 +1534,9 @@ struct User: Codable, Hashable {
         weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
         weightMeasuredAt = try c.decodeIfPresent(Date.self, forKey: .weightMeasuredAt)
         plus = try? c.decodeIfPresent(Plus.self, forKey: .plus)
+        // Dictionary keys are wire purpose names, so keep their spelling through the decoder's key conversion.
+        let purposes = try? c.decodeIfPresent([String: DecodedAIConsent?].self, forKey: .aiConsents)
+        aiConsents = purposes?.compactMapValues { $0?.state }
         servesBodyFields = c.contains(.goal)
     }
 
@@ -1549,6 +1565,12 @@ struct User: Codable, Hashable {
         try c.encodeIfPresent(weightSource, forKey: .weightSource)
         try c.encodeIfPresent(weightMeasuredAt, forKey: .weightMeasuredAt)
         try c.encodeIfPresent(plus, forKey: .plus)
+        // A revision is valid only for the flow that read it from the server.
+        let cachedConsents = aiConsents?.mapValues { consent in
+            AIConsentPurposeState(choice: consent.choice, policyVersion: consent.policyVersion,
+                                  decidedAt: consent.decidedAt, revision: "")
+        }
+        try c.encodeIfPresent(cachedConsents, forKey: .aiConsents)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).
@@ -2191,6 +2213,16 @@ enum APIErrorCode: String, Codable, CaseIterable, Sendable {
     case plusOtherAccount = "plus_other_account"
     case plusUnlinked = "plus_unlinked"
     case plusPurchaseNotFound = "plus_purchase_not_found"
+    /// `409` for a stale consent revision. Read `GET /v1/me` and ask the user to answer again or choose a new photo.
+    case consentChanged = "consent_changed"
+    /// `403` when meal-photo AI consent is missing, outdated or withdrawn. Show the photo consent ask if eligible.
+    case aiConsentRequired = "ai_consent_required"
+    /// `429` when the recognition quota is exhausted. Honor `Retry-After` and offer search without retrying.
+    case recognitionQuota = "recognition_quota"
+    /// `422` when the image fails the JPEG checks. Ask for a different photo.
+    case imageUnsupported = "image_unsupported"
+    /// `409` when the draft cannot be confirmed. Fetch its current state and offer manual logging.
+    case recognitionNotOpen = "recognition_not_open"
 
     /// The two beta gates (`X-RYFT-Gate`, `SyncStatus.gate`, the onboarding screens). The import and App Attest codes
     /// are not gates.
@@ -3538,7 +3570,7 @@ struct NutritionFoodMatch: Decodable, Hashable, Identifiable, Sendable {
 }
 
 /// A measured catalog selection with optional nutrient preview, also used for account-specific reuse.
-struct NutritionCatalogSelection: Decodable, Hashable, Sendable {
+struct NutritionCatalogSelection: Codable, Hashable, Sendable {
     var portionId: UUID?
     let quantity: Double
     let unit: String
@@ -3675,6 +3707,227 @@ struct DirectConnectionDeleted: Decodable, Sendable {
     let status: String
     let deregistered: Bool?
     let dataDeleted: Bool
+}
+
+// MARK: - Meal recognition from a photo (D370–D374)
+
+enum AIConsentChoice: String, Codable, Sendable {
+    case granted, declined
+}
+
+enum AIConsentPurpose: String, Codable, Sendable {
+    case coach
+    case mealPhoto = "meal_photo"
+}
+
+struct AIConsentPost: Encodable, Sendable {
+    let choice: AIConsentChoice
+    let policyVersion: String
+    let appVersion: String
+    /// A grant sends the purpose's revision as read when the user was asked.
+    var revision: String? = nil
+    /// Omitting the purpose selects the server's default, coach.
+    var purpose: AIConsentPurpose? = nil
+
+    private enum CodingKeys: String, CodingKey { case choice, policyVersion, appVersion, revision, purpose }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(choice, forKey: .choice)
+        try c.encode(policyVersion, forKey: .policyVersion)
+        try c.encode(appVersion, forKey: .appVersion)
+        try c.encodeIfPresent(revision, forKey: .revision)
+        try c.encodeIfPresent(purpose, forKey: .purpose)
+    }
+}
+
+struct AIConsentState: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let granted = AIConsentState(rawValue: "granted")
+    static let declined = AIConsentState(rawValue: "declined")
+}
+
+struct AIConsentPurposeState: Codable, Hashable, Sendable {
+    /// Nil until the user answers for this purpose.
+    let choice: AIConsentState?
+    let policyVersion: String?
+    let decidedAt: Date?
+    let revision: String
+}
+
+enum NutritionRecognitionInputMethod: String, Codable, Sendable {
+    case photoCapture = "photo_capture"
+    case photoImport = "photo_import"
+}
+
+struct NutritionRecognitionState: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let ready = NutritionRecognitionState(rawValue: "ready")
+    static let noFood = NutritionRecognitionState(rawValue: "no_food")
+    static let failed = NutritionRecognitionState(rawValue: "failed")
+    static let expired = NutritionRecognitionState(rawValue: "expired")
+    static let confirmed = NutritionRecognitionState(rawValue: "confirmed")
+    static let discarded = NutritionRecognitionState(rawValue: "discarded")
+}
+
+struct NutritionRecognitionFailureReason: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let unclear = NutritionRecognitionFailureReason(rawValue: "unclear")
+    static let invalidAnswer = NutritionRecognitionFailureReason(rawValue: "invalid_answer")
+    static let timeout = NutritionRecognitionFailureReason(rawValue: "timeout")
+    static let providerError = NutritionRecognitionFailureReason(rawValue: "provider_error")
+}
+
+struct NutritionRecognitionGeneratedBy: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let ai = NutritionRecognitionGeneratedBy(rawValue: "ai")
+}
+
+struct NutritionItemKind: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let food = NutritionItemKind(rawValue: "food")
+    static let drink = NutritionItemKind(rawValue: "drink")
+}
+
+struct NutritionRecognitionUnit: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let g = NutritionRecognitionUnit(rawValue: "g")
+    static let ml = NutritionRecognitionUnit(rawValue: "ml")
+    static let l = NutritionRecognitionUnit(rawValue: "l")
+    static let glass = NutritionRecognitionUnit(rawValue: "glass")
+    static let cup = NutritionRecognitionUnit(rawValue: "cup")
+    static let piece = NutritionRecognitionUnit(rawValue: "piece")
+    static let slice = NutritionRecognitionUnit(rawValue: "slice")
+    static let tbsp = NutritionRecognitionUnit(rawValue: "tbsp")
+    static let tsp = NutritionRecognitionUnit(rawValue: "tsp")
+    static let bowl = NutritionRecognitionUnit(rawValue: "bowl")
+    static let plate = NutritionRecognitionUnit(rawValue: "plate")
+    static let portion = NutritionRecognitionUnit(rawValue: "portion")
+}
+
+struct NutritionRecognitionConfidence: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let low = NutritionRecognitionConfidence(rawValue: "low")
+    static let medium = NutritionRecognitionConfidence(rawValue: "medium")
+    static let high = NutritionRecognitionConfidence(rawValue: "high")
+}
+
+struct NutritionMatchBasis: CoachOpenCode {
+    let rawValue: String
+    init(rawValue: String) { self.rawValue = rawValue }
+    static let name = NutritionMatchBasis(rawValue: "name")
+    static let alias = NutritionMatchBasis(rawValue: "alias")
+    static let language = NutritionMatchBasis(rawValue: "language")
+    static let market = NutritionMatchBasis(rawValue: "market")
+    static let favorite = NutritionMatchBasis(rawValue: "favorite")
+    static let recent = NutritionMatchBasis(rawValue: "recent")
+}
+
+struct NutritionRecognitionCandidate: Codable, Hashable, Sendable {
+    let foodId: UUID
+    let name: String
+    let brand: String
+    let matchConfidence: NutritionRecognitionConfidence
+    let matchBasis: [NutritionMatchBasis]
+    /// The catalog's preview, with nil when the amount cannot be mapped to this food.
+    let proposedPortion: NutritionCatalogSelection?
+}
+
+struct NutritionRecognitionItem: Codable, Hashable, Identifiable, Sendable {
+    let id: UUID
+    let label: String
+    let kind: NutritionItemKind
+    let quantity: Double?
+    let unit: NutritionRecognitionUnit?
+    let assumptions: [String]
+    let alternatives: [String]
+    let recognitionConfidence: NutritionRecognitionConfidence
+    let portionConfidence: NutritionRecognitionConfidence
+    let candidates: [NutritionRecognitionCandidate]
+}
+
+struct NutritionRecognitionDraft: Codable, Hashable, Identifiable, Sendable {
+    /// The saved meal uses this ID as its client request ID.
+    let id: UUID
+    let state: NutritionRecognitionState
+    let failureReason: NutritionRecognitionFailureReason?
+    // Tombstones clear all five request echoes.
+    let inputMethod: String?
+    let consumedAt: Date?
+    let timezone: String?
+    let mealType: String?
+    let language: String?
+    let items: [NutritionRecognitionItem]
+    let clarifications: [String]
+    let generatedBy: NutritionRecognitionGeneratedBy?
+    let model: String?
+    let generatedAt: Date?
+    let createdAt: Date
+    let expiresAt: Date
+    let mealId: UUID?
+}
+
+struct NutritionRecognitionImagePost: Encodable, Sendable {
+    let clientRequestId: UUID
+    let inputMethod: NutritionRecognitionInputMethod
+    let consumedAt: Date
+    let timezone: String
+    let mealType: String
+    let language: String
+    var market: String? = nil
+    let aiConsentRevision: String
+    /// One upright, metadata-free JPEG. JSONEncoder writes padded standard base64.
+    let image: Data
+}
+
+struct NutritionRecognitionConfirmItem: Encodable, Sendable {
+    /// Nil for an item added by the user.
+    var draftItemId: UUID? = nil
+    let foodId: UUID
+    let quantity: Double
+    let unit: String
+    var portionId: UUID? = nil
+    var language: String? = nil
+
+    private enum CodingKeys: String, CodingKey { case draftItemId, foodId, quantity, unit, portionId, language }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encodeIfPresent(draftItemId, forKey: .draftItemId)
+        try c.encode(foodId, forKey: .foodId)
+        try c.encode(quantity, forKey: .quantity)
+        try c.encode(unit, forKey: .unit)
+        try c.encodeIfPresent(portionId, forKey: .portionId)
+        try c.encodeIfPresent(language, forKey: .language)
+    }
+}
+
+struct NutritionRecognitionConfirm: Encodable, Sendable {
+    let items: [NutritionRecognitionConfirmItem]
+    var consumedAt: Date? = nil
+    var timezone: String? = nil
+    var mealType: String? = nil
+    var name: String? = nil
+    var notes: String? = nil
+
+    private enum CodingKeys: String, CodingKey { case items, consumedAt, timezone, mealType, name, notes }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(items, forKey: .items)
+        try c.encodeIfPresent(consumedAt, forKey: .consumedAt)
+        try c.encodeIfPresent(timezone, forKey: .timezone)
+        try c.encodeIfPresent(mealType, forKey: .mealType)
+        try c.encodeIfPresent(name, forKey: .name)
+        try c.encodeIfPresent(notes, forKey: .notes)
+    }
 }
 
 // MARK: - Nutrition diary and coaching (API.md → Nutrition)

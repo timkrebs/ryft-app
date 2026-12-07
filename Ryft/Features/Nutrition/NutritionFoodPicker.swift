@@ -74,6 +74,7 @@ struct NutritionFoodPicker: View {
     @State private var loadingMore = false
     @State private var failure: String?
     @State private var cameraFailure: String?
+    @State private var mealPhoto = MealPhotoPickerPresentation()
     @State private var retry = 0
     /// The search last reported as `nutrition_search_completed`: the page's `.task(id:)` restarts the same search when it
     /// reappears (Back, Add to meal, Edit amount, Create private food), and that isn't a new one. A Retry is (`retry`).
@@ -124,6 +125,11 @@ struct NutritionFoodPicker: View {
 
     private var searchPage: some View {
         let task = SearchTask(lookup: lookup, retry: retry, language: catalogLocale.language, market: catalogLocale.market)
+        let photoContext = MealPhotoPickerPresentation.Context(
+            diary: model, mealType: mealType?.wrappedValue, mealTypeDisabled: mealTypeDisabled, locale: catalogLocale,
+            saved: {
+                if items.isEmpty && !mealTypeDisabled { onBack() }
+            })
         return SubpageScaffold(Text("Add food"), navigation: .back(.perform({
             editing = false
             onBack()
@@ -138,6 +144,7 @@ struct NutritionFoodPicker: View {
         } content: {
             VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
                 searchControls
+                MealPhotoPickerNotice(presentation: mealPhoto, search: focusPhotoSearch)
                 if !items.isEmpty {
                     Text("Foods in meal: \(items.count)")
                         .font(.ryft(.caption))
@@ -152,6 +159,10 @@ struct NutritionFoodPicker: View {
                 searchResults
                 if lookup == nil || (resultFor == lookup && matches.isEmpty) {
                     GroupedCard {
+                        MealPhotoPickerEntry(presentation: mealPhoto, context: photoContext) {
+                            editing = false
+                            cameraFailure = nil
+                        }
                         GroupedRow.push(Text("Create private food"), icon: "plus") {
                             editing = false
                             createsFood = true
@@ -161,6 +172,10 @@ struct NutritionFoodPicker: View {
                 }
             }
         }
+        .modifier(MealPhotoPickerPresenter(presentation: mealPhoto, context: photoContext, api: api,
+                                            onSearch: focusPhotoSearch, onCameraFailure: { cameraFailure = $0 }))
+        .onChange(of: query) { mealPhoto.clearNotice() }
+        .onChange(of: barcode) { mealPhoto.clearNotice() }
         .defaultFocus($editing, true)
         .task(id: task) { await search(task) }
         .task(id: quickAddition?.itemID) {
@@ -193,6 +208,11 @@ struct NutritionFoodPicker: View {
         .sheet(isPresented: $scanner) {
             scannerContent.presentedRoot()
         }
+    }
+
+    private func focusPhotoSearch() {
+        searchesBarcode = false
+        editing = true
     }
 
     private var searchControls: some View {

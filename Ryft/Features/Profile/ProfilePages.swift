@@ -6,10 +6,12 @@ struct ProfilePageView: View {
 
     @Environment(ScreenModels.self) private var screens
     @Environment(\.appEnvironment) private var env
+    @Environment(AppState.self) private var state: AppState?
 
     private var rowFacts: ProfileRowFacts {
         var facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     showsAnalytics: env.analytics.showsToggle)
+        facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && state?.user?.mealPhotoConsent?.choice != nil
         facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
         return facts
     }
@@ -19,10 +21,29 @@ struct ProfilePageView: View {
         SubpageScaffold(page.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 ForEach(ProfilePage.sections(page, facts)) { section in
-                    ProfilePageCard(section: section)
+                    if section.id == .mealPhotoConsent {
+                        if let consent = state?.user?.mealPhotoConsent, let choice = consent.choice {
+                            MealPhotoPrivacyCard(choice: choice, policy: screens.profile.policyPage, makeModel: {
+                                MealPhotoConsentModel(env: env,
+                                                      privacyPolicyVersion: env.consent.latestPolicyVersion ?? consent.policyVersion)
+                            }, onChange: refreshPhotoChoice)
+                        }
+                    } else {
+                        ProfilePageCard(section: section)
+                    }
                 }
             }
         }
+        .task(id: AccountBinding(env)) {
+            if page == .privacyAndData, state?.user?.aiConsents != nil || env.flags.newest(.nutritionRecognition) {
+                await refreshPhotoChoice()
+            }
+        }
+    }
+
+    private func refreshPhotoChoice() async {
+        guard !env.isDemo, env.auth.accountID != nil, let state else { return }
+        _ = try? await state.repository.readUserBack(since: env.clock.now())
     }
 }
 
@@ -77,7 +98,7 @@ struct ProfilePageCard: View {
         case .advanced: return model.bodySettings.rescoreStatus != nil || model.demoExitError != nil
         case .consent: return model.consentError != nil || model.consentCheckMessage != nil || model.consentDetail != nil
         case .yourData: return model.exportError != nil || (model.isSignedIn && model.accountError != nil) || showsDeletionNote
-        case .analytics, .nutritionPrivacy, .version, .syncDetails: return false
+        case .mealPhotoConsent, .analytics, .nutritionPrivacy, .version, .syncDetails: return false
         }
     }
 
@@ -163,7 +184,7 @@ struct ProfilePageCard: View {
                 if model.isSignedIn { accountError }
                 deletionNote
             }
-        case .analytics, .nutritionPrivacy, .version, .syncDetails:
+        case .mealPhotoConsent, .analytics, .nutritionPrivacy, .version, .syncDetails:
             EmptyView()
         }
     }

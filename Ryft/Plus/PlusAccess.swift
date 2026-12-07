@@ -8,7 +8,7 @@ struct PlusFeature: Hashable, Sendable {
     static let coachWeeklyReview = Self(key: "coach.weekly_review", flag: .coachEnabled)
     static let coachProposals = Self(key: "coach.proposals", flag: .coachEnabled)
     static let coachAsk = Self(key: "coach.ask", flag: .coachEnabled)
-    static let nutritionPhoto = Self(key: "nutrition.photo", flag: .nutritionEnabled)
+    static let nutritionPhoto = Self(key: "nutrition.photo", flag: .nutritionRecognition)
 }
 
 enum PlusAccess: Equatable, Sendable {

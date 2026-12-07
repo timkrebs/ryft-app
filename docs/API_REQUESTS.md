@@ -3,6 +3,30 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Meal recognition from a photo (D3, 2026-12-07)
+
+From building the app side of platform #334 (D370–D374) against the contract and its fixtures (nothing served yet).
+
+1. **MR1: the server's `market` list (P3).**
+   - **Motivation.** `NutritionRecognitionImagePost.market` must be "an ISO 3166-1 alpha-2 code from the server's
+     list" (else `422`), but the list is neither in API.md nor in `GET /v1/config`. A region the server doesn't list
+     would cost the user a refused photo, so the app sends no `market` (allowed: absent is fine) and loses the
+     `match_basis` `market` hint.
+   - **Desired shape.** `GET /v1/config` → `nutrition.markets: [string]` (or the list written into API.md next to the
+     field). The app sends `Locale.current.region` only when it is listed.
+   - **Screens.** Food picker → Photo (the request only; nothing visible).
+2. **MR2: the AI recipient in the contract's consent text (P2, question).**
+   - **Motivation.** The owner decided on 2026-12-07 that the server calls Anthropic's API directly for now, not Vertex
+     AI. API.md → The AI consent → "What the app does" (purpose `meal_photo`) and D371 still say "Anthropic's Claude
+     through Google Cloud's Vertex AI, EU endpoint". The app's consent sheet names the recipient as "Anthropic (USA)"
+     (one string per language, so it switches back easily).
+   - **Desired.** API.md and the privacy version that `model.NamesMealPhotoAI` will list name the same recipient and
+     the transfer to the USA, so the sheet, the privacy text and the server agree before any `granted` is accepted.
+3. **MR3: the four new codes in the app's `APIErrorCode` (question).** The platform's mirror adds
+   `ai_consent_required`, `recognition_quota`, `image_unsupported` and `recognition_not_open` with D2; the app adds them
+   now (with `consent_changed`), because `APIError` carries the typed code only. Please keep the four strings exactly
+   as in Errors → Meal recognition in D2.
+
 ## Coach brief (RFT-171, 2026-12-03)
 
 From mirroring `GET /v1/coach/brief` (API.md 2026-12-03, D358-D361) for the brief card and the Why sheet. The contract

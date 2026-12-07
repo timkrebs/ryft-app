@@ -1,5 +1,47 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
+
+- Done. The app side of platform #334 (D370–D374):
+  - wire models and fixture tests for every contract example, `User.ai_consents`, `AIConsentPost.purpose` and the
+    five new error codes;
+  - on-device photo prep: upright, long edge 1568 px, JPEG, and only allowlisted JPEG segments (no EXIF, GPS, XMP,
+    ICC or thumbnail);
+  - the 45 s request rules, pinned to the account;
+  - the gates: `nutrition.recognition` (compiled off), the diary flag, the Plus feature map, age 19+ by birth year,
+    and the AI consent for `meal_photo`;
+  - the AI consent sheet, the Profile → Privacy and data card, the food-picker entry, Analysing, the editable Review
+    and the outcome messages, in EN and DE;
+  - Photos or Videos in `PrivacyInfo.xcprivacy` and `docs/APP_STORE.md`.
+- Hidden for everyone today: every server serves `ai_consents: null`, and the flag is not seeded.
+- Owner decisions (2026-12-07): the Plus introduction sells photo meals (`shippedInThisBuild = [.photoMeals]`, the
+  Plus feature follows `nutrition.recognition`), so for a user without Plus the entry opens the Plus introduction; the
+  best match stays preselected and Save still needs the tap; at accessibility sizes the Save bar holds only Discard and
+  Save, and the caption moves into the list.
+- Codex review r1, all six fixed with a test each (`docs/work/2026-12-07-meal-photo/review.md`, round 3): the consent
+  revision is read before the camera or library opens and bound to that photo; local gates are rechecked before every
+  POST; an opaque cover hides the flow outside `.active`; Discard counts only after a `204`, and a failed one retries
+  for the same account; the consent copy matches policy #338; the consent read-back decides.
+- Codex review r2 (last round), all four fixed with a test each, and each test was run once with its fix reverted and
+  failed: capture and every image POST need the shared health-data upload gate (`UploadPath.mealPhoto`: consent to
+  the policy in force) and no local withdrawal (recorded, in flight, unresolved) or consent refusal; each explicit
+  Don't allow in Profile submits from a fresh model (only the inline retry reuses the failed one); the image POST
+  uses its own fail-fast session (no `waitsForConnectivity`, 45 s), so a resend after a drop passes the gate hook
+  again; the camera presentation gets the same opaque cover outside `.active`.
+- Known residuals: a pending discard lives in memory only (the server expires the draft after 24 h); the app-switcher
+  cover is verified by test only, **the owner checks it on an iPhone**, including the camera's Use Photo screen
+  (open the app switcher there: RYFT's card must show the dark cover, not the photo).
+- Simulator only (iOS 27.2, 1 worker): meal photo, Nutrition, consent and Plus suites, 492 tests in 36 suites passed
+  after the r2 fixes. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
+  and nothing is served until D2.
+- Reviews: code-reviewer, security-privacy-reviewer and ui-validator. Findings and decisions are in
+  `docs/work/2026-12-07-meal-photo/review.md`.
+- Blocked on the owner, lawyer or platform:
+  - the privacy text and `NamesMealPhotoAI`;
+  - the transfer basis for Anthropic (USA);
+  - App Store Connect's App Privacy answers;
+  - the requests MR1–MR3 in `docs/API_REQUESTS.md`.
+
 ## PR #206 · Demo day review fixes
 
 - Strain, Sleep, My Day and the activity seed follow the frozen demo day. The account's clock resumes when Demo data is switched off.

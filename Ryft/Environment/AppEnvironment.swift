@@ -30,6 +30,7 @@ final class AppEnvironment {
     let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
+    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
     let content: ContentSource
@@ -116,6 +117,8 @@ final class AppEnvironment {
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
     /// once RYFT's word is stored, like every other upload. Closed until wired.
     var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
+    /// The shared health-data upload gate for meal photos. Closed until `ScreenModels` wires it.
+    var mealPhotoGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
     /// store, or `nil` with Demo data on, whose documents live in that feature's memory only. Demo data never reads the
     /// account's documents and never writes any (`docs/APP_STORE.md`: never mixed with an account's data); `Repository`
