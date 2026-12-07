@@ -139,8 +139,13 @@ and the coach brief's account-midnight refresh on a visible tab.
 **Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, NutritionDayLayoutTests, CoachRowsTests,
 CoachBriefPresentationTests, AthleteStatusStoreTests, InsightsDataTests, TrendStatusDaysTests, 242 tests passed; each new
 test fails with its fix reverted; `make lint` green.
-**Known residual (deferred):** when the account's day is ahead of the phone's, the Fitness and Sleep pickers stop at the
-phone's today, so the account's day and its coach row can't be reached there until the pickers use the account day.
+**Fixed (2026-12-07):** the Fitness and Sleep pickers can reach the account's day and its coach row when that day is
+ahead of the phone's today (`AccountClock.lastSelectableDay`). Otherwise the pickers end at the phone's today. The default
+selection, the Volt dot and VoiceOver's "Today" stay on the phone's today.
+**Verified:** simulator only (iOS 27.2, 1 worker): DayPickerBoundTests (4 new, each fails with the helper returning the
+phone's today) plus the Strain, Sleep, Coach and My Day suites, 366 tests, 365 passed. The one failure,
+MyDayNocturneTests "Offline with nothing saved…" (Try again frame under 44 pt), is in a view this change doesn't touch.
+`make lint` green.
 
 ## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
 
