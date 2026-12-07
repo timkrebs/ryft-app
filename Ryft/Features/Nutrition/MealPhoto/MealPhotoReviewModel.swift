@@ -1,0 +1,393 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+final class MealPhotoReviewModel {
+    enum State: Equatable {
+        case editing, saving, discarding, discarded, saved
+        case saveFailed(requestID: String?)
+        case closed(ClosureReason, requestID: String?)
+    }
+
+    enum ClosureReason: Equatable {
+        case expired, discarded, gone, noLongerOpen
+
+        var message: String {
+            switch self {
+            case .expired: String(localized: "This suggestion has expired.")
+            case .discarded: String(localized: "This suggestion was discarded.")
+            case .gone: String(localized: "This suggestion is gone.")
+            case .noLongerOpen: String(localized: "This suggestion is no longer open.")
+            }
+        }
+    }
+
+    enum SaveBlocker {
+        case empty, tooManyRows, missingFood, invalidAmount, offline
+
+        var message: String {
+            switch self {
+            case .empty: String(localized: "Add a food to save a meal.")
+            case .tooManyRows: String(localized: "Keep at most 50 foods in this meal.")
+            case .missingFood: String(localized: "Choose a food for each item, or remove it.")
+            case .invalidAmount: String(localized: "Check the amounts.")
+            case .offline: String(localized: "Connect to the internet to save.")
+            }
+        }
+    }
+
+    struct Estimate {
+        let quantity: Double
+        let unit: NutritionRecognitionUnit
+    }
+
+    struct Candidate: Identifiable {
+        var id: UUID { foodID }
+        let foodID: UUID
+        let name: String
+        let brand: String
+        let matchConfidence: NutritionRecognitionConfidence
+        let kcal: Double?
+        fileprivate let proposedAmount: NutritionMealSelection?
+
+        var needsCheck: Bool { matchConfidence == .low }
+
+        fileprivate init(_ candidate: NutritionRecognitionCandidate) {
+            foodID = candidate.foodId
+            name = candidate.name
+            brand = candidate.brand
+            matchConfidence = candidate.matchConfidence.forReview
+            kcal = candidate.proposedPortion?.kcal
+            proposedAmount = candidate.proposedPortion.map {
+                .init(foodId: candidate.foodId, quantity: $0.quantity, unit: $0.unit, portionId: $0.portionId)
+            }
+        }
+    }
+
+    struct Row: Identifiable {
+        let id: UUID
+        let draftItemID: UUID?
+        let label: String
+        let kind: NutritionItemKind
+        let estimate: Estimate?
+        let assumptions: String
+        let alternatives: [String]
+        let candidates: [Candidate]
+        let recognitionConfidence: NutritionRecognitionConfidence?
+        let portionConfidence: NutritionRecognitionConfidence?
+        fileprivate(set) var chosenCandidate: Candidate?
+        fileprivate(set) var foodID: UUID?
+        fileprivate(set) var foodName: String?
+        fileprivate(set) var foodBrand: String?
+        fileprivate(set) var amount: NutritionMealSelection?
+
+        var needsCheck: Bool { recognitionConfidence == .low || portionConfidence == .low }
+        var needsAmount: Bool { foodID != nil && amount?.quantity == nil }
+        var amountPrompt: String? { needsAmount ? String(localized: "Set the amount") : nil }
+
+        fileprivate init(_ item: NutritionRecognitionItem) {
+            id = item.id
+            draftItemID = item.id
+            label = item.label
+            kind = item.kind == .drink ? .drink : .food
+            estimate = Self.estimate(quantity: item.quantity, unit: item.unit)
+            assumptions = item.assumptions.joined(separator: " · ")
+            alternatives = item.alternatives
+            recognitionConfidence = item.recognitionConfidence.forReview
+            portionConfidence = item.portionConfidence.forReview
+            candidates = item.candidates.map(Candidate.init)
+            if let candidate = candidates.first { choose(candidate) }
+        }
+
+        fileprivate init(food: NutritionFoodMatch) {
+            id = UUID()
+            draftItemID = nil
+            label = food.name
+            kind = .food
+            estimate = nil
+            assumptions = ""
+            alternatives = []
+            recognitionConfidence = nil
+            portionConfidence = nil
+            candidates = []
+            replace(with: food)
+        }
+
+        fileprivate mutating func choose(_ candidate: Candidate) {
+            chosenCandidate = candidate
+            foodID = candidate.foodID
+            foodName = candidate.name
+            foodBrand = candidate.brand
+            amount = candidate.proposedAmount
+        }
+
+        fileprivate mutating func replace(with food: NutritionFoodMatch) {
+            chosenCandidate = nil
+            foodID = food.id
+            foodName = food.name
+            foodBrand = food.brand
+            amount = nil
+        }
+
+        fileprivate var validSelection: NutritionMealSelection? {
+            guard let foodID, let amount, amount.foodId == foodID, let quantity = amount.quantity, let unit = amount.unit,
+                  NutritionCatalogSelection(portionId: amount.portionId, quantity: quantity, unit: unit).isSupported
+            else { return nil }
+            return amount
+        }
+
+        private static func estimate(quantity: Double?, unit: NutritionRecognitionUnit?) -> Estimate? {
+            guard let quantity, let unit else { return nil }
+            switch unit {
+            case .g, .ml, .l, .glass, .cup, .piece, .slice, .tbsp, .tsp, .bowl, .plate, .portion:
+                return Estimate(quantity: quantity, unit: unit)
+            default: return nil
+            }
+        }
+    }
+
+    struct UnitChoices {
+        let metricUnits: [String]
+        let portions: [NutritionFoodPortion]
+    }
+
+    private let session: MealPhotoSession
+    private let connectivity: ConnectivityMonitor
+    private let onSaved: (NutritionMeal) -> Void
+    private let originalContext: (consumedAt: Date?, timezone: String?, mealType: String?)
+    @ObservationIgnored private var unitChoices: [UUID: UnitChoices] = [:]
+    private var replayBody: Data?
+    @ObservationIgnored private var leaveRequested = false
+    let draftID: UUID
+    let language: String?
+    let expiresAt: Date
+    let generatedBy: NutritionRecognitionGeneratedBy?
+    private(set) var state: State
+    private(set) var rows: [Row]
+    private(set) var clarifications: [String]
+    private(set) var consumedAt: Date?
+    private(set) var timezone: String?
+    private(set) var mealType: String?
+    private(set) var hasEdits = false
+
+    init(draft: NutritionRecognitionDraft, session: MealPhotoSession, connectivity: ConnectivityMonitor,
+         onSaved: @escaping (NutritionMeal) -> Void = { _ in }, initialState: State = .editing) {
+        self.session = session
+        self.connectivity = connectivity
+        self.onSaved = onSaved
+        draftID = draft.id
+        expiresAt = draft.expiresAt
+        generatedBy = draft.generatedBy
+        language = draft.language
+        originalContext = (draft.consumedAt, draft.timezone, draft.mealType)
+        consumedAt = draft.consumedAt
+        timezone = draft.timezone
+        mealType = draft.mealType
+        rows = draft.items.map(Row.init)
+        clarifications = draft.clarifications
+        state = initialState
+        if initialState == .saved || initialState == .discarded || offersSearchInstead { clearSuggestion() }
+    }
+
+    var canEdit: Bool {
+        switch state {
+        case .editing, .saveFailed: replayBody == nil
+        default: false
+        }
+    }
+
+    var offersSearchInstead: Bool {
+        if case .closed = state { return true }
+        return false
+    }
+
+    var saveBlocker: SaveBlocker? {
+        if rows.isEmpty { return .empty }
+        if rows.count > 50 { return .tooManyRows }
+        if rows.contains(where: { $0.foodID == nil }) { return .missingFood }
+        if rows.contains(where: { $0.validSelection == nil }) { return .invalidAmount }
+        if !connectivity.isOnline { return .offline }
+        return nil
+    }
+
+    var canSave: Bool {
+        switch state {
+        case .editing, .saveFailed: saveBlocker == nil
+        default: false
+        }
+    }
+
+    var saveFailureMessage: String {
+        String(localized: "Couldn't save this meal. Your list is still here.")
+    }
+
+    func chooseCandidate(_ foodID: UUID, for rowID: UUID) {
+        guard canEdit, let index = rowIndex(rowID),
+              let candidate = rows[index].candidates.first(where: { $0.foodID == foodID }),
+              rows[index].chosenCandidate?.foodID != foodID else { return }
+        rows[index].choose(candidate)
+        hasEdits = true
+    }
+
+    func setAmount(_ amount: NutritionMealSelection?, for rowID: UUID) {
+        guard canEdit, let index = rowIndex(rowID), let foodID = rows[index].foodID,
+              amount?.foodId == nil || amount?.foodId == foodID else { return }
+        let selection = amount.map {
+            NutritionMealSelection(foodId: foodID, quantity: $0.quantity, unit: $0.unit, portionId: $0.portionId)
+        }
+        guard rows[index].amount != selection else { return }
+        rows[index].amount = selection
+        hasEdits = true
+    }
+
+    func removeRow(_ rowID: UUID) {
+        guard canEdit, let index = rowIndex(rowID) else { return }
+        rows.remove(at: index)
+        hasEdits = true
+    }
+
+    func replaceFood(for rowID: UUID, with food: NutritionFoodMatch) {
+        guard canEdit, let index = rowIndex(rowID) else { return }
+        rows[index].replace(with: food)
+        hasEdits = true
+    }
+
+    @discardableResult
+    func addFood(_ food: NutritionFoodMatch) -> UUID? {
+        guard canEdit, rows.count < 50 else { return nil }
+        let row = Row(food: food)
+        rows.append(row)
+        hasEdits = true
+        return row.id
+    }
+
+    func updateLogContext(consumedAt: Date? = nil, timezone: String? = nil, mealType: String? = nil) {
+        guard canEdit else { return }
+        let next = (consumedAt ?? self.consumedAt, timezone ?? self.timezone, mealType ?? self.mealType)
+        guard next != (self.consumedAt, self.timezone, self.mealType) else { return }
+        (self.consumedAt, self.timezone, self.mealType) = next
+        hasEdits = true
+    }
+
+    /// Called when editing an amount. Applying a suggestion or switching candidate needs no catalog request.
+    func loadUnitChoices(for rowID: UUID) async throws -> UnitChoices? {
+        guard canEdit, let index = rowIndex(rowID), let foodID = rows[index].foodID else { return nil }
+        if let choices = unitChoices[foodID] { return choices }
+        let language = language ?? APIClient.acceptLanguage
+        let choices = try await session.perform { api in
+            let portions = try await api.nutritionFoodPortions(id: foodID, language: language)
+            let food = try await api.nutritionFood(id: foodID, language: language)
+            return UnitChoices(metricUnits: food.supportsVolume ? ["g", "ml"] : ["g"], portions: portions
+                .filter(\.isSelectable).sorted { ($0.sortOrder ?? .max) < ($1.sortOrder ?? .max) })
+        }
+        try Task.checkCancellation()
+        guard canEdit, let current = rowIndex(rowID), rows[current].foodID == foodID else { return nil }
+        unitChoices[foodID] = choices
+        return choices
+    }
+
+    func save() async {
+        guard canSave else { return }
+        state = .saving
+        var attemptedBody: Data?
+        do {
+            let body: Data
+            if let replayBody {
+                body = replayBody
+            } else {
+                body = try await Self.encode(confirm())
+            }
+            attemptedBody = body
+            let meal = try await session.perform { try await $0.confirmMealRecognition(id: draftID, encodedBody: body) }
+            state = .saved
+            clearSuggestion()
+            onSaved(meal)
+        } catch {
+            await handleSaveFailure(error, attemptedBody: attemptedBody)
+        }
+        if leaveRequested { await discard() }
+    }
+
+    func leave() async { await discard() }
+
+    func discard() async {
+        switch state {
+        case .saving:
+            leaveRequested = true
+            return
+        case .saved, .discarded, .discarding: return
+        default: break
+        }
+        state = .discarding
+        clearSuggestion()
+        // Cleanup still runs when leaving cancelled the view's task.
+        let session = session, id = draftID
+        await Task { try? await session.perform { try await $0.discardMealRecognition(id: id) } }.value
+        state = .discarded
+    }
+
+    private func confirm() -> NutritionRecognitionConfirm {
+        let items = rows.compactMap { row -> NutritionRecognitionConfirmItem? in
+            guard let selection = row.validSelection, let foodID = selection.foodId,
+                  let quantity = selection.quantity, let unit = selection.unit else { return nil }
+            return .init(draftItemId: row.draftItemID, foodId: foodID, quantity: quantity, unit: unit,
+                         portionId: selection.portionId, language: language)
+        }
+        return .init(items: items, consumedAt: consumedAt == originalContext.consumedAt ? nil : consumedAt,
+                     timezone: timezone == originalContext.timezone ? nil : timezone,
+                     mealType: mealType == originalContext.mealType ? nil : mealType)
+    }
+
+    private func handleSaveFailure(_ error: Error, attemptedBody: Data?) async {
+        let response = error as? APIError
+        switch (response?.status, response?.code) {
+        case (409?, .recognitionNotOpen?):
+            let reason = await closureReason()
+            state = .closed(reason, requestID: response?.requestID)
+            clearSuggestion()
+        case (404?, _):
+            state = .closed(.gone, requestID: response?.requestID)
+            clearSuggestion()
+        default:
+            switch error {
+            case APIError.transport, is URLError, is CancellationError:
+                replayBody = attemptedBody ?? replayBody
+            default:
+                replayBody = nil
+            }
+            state = error.isCancellation ? .editing : .saveFailed(requestID: response?.requestID)
+        }
+    }
+
+    private func closureReason() async -> ClosureReason {
+        do {
+            let state = try await session.perform { try await $0.mealRecognitionDraft(id: draftID).state }
+            switch state {
+            case .expired: return .expired
+            case .discarded: return .discarded
+            default: return .noLongerOpen
+            }
+        } catch {
+            return (error as? APIError)?.status == 404 ? .gone : .noLongerOpen
+        }
+    }
+
+    private func rowIndex(_ rowID: UUID) -> Int? { rows.firstIndex { $0.id == rowID } }
+
+    private func clearSuggestion() {
+        rows = []
+        clarifications = []
+        replayBody = nil
+        unitChoices = [:]
+    }
+
+    @concurrent
+    private static func encode(_ confirm: NutritionRecognitionConfirm) async throws -> Data {
+        try APIClient.jsonEncoder.encode(confirm)
+    }
+}
+
+private extension NutritionRecognitionConfidence {
+    var forReview: Self { self == .medium || self == .high ? self : .low }
+}

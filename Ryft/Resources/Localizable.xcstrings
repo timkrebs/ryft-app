@@ -4624,6 +4624,22 @@
         }
       }
     },
+    "Add a food to save a meal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a food to save a meal."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge ein Lebensmittel hinzu, um eine Mahlzeit zu speichern."
+          }
+        }
+      }
+    },
     "Add a habit" : {
       "comment" : "Journal settings: the header's button to add one of your own habits, and the title of that sheet.",
       "localizations" : {
@@ -6801,6 +6817,22 @@
         }
       }
     },
+    "Check the amounts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check the amounts."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfe die Mengen."
+          }
+        }
+      }
+    },
     "Check the target: % 1RM 30–110, RPE 1–10, kg 0–500." : {
       "comment" : "Plan builder: why a target is out of range. The allowed ranges for % 1RM, RPE and kg.",
       "localizations" : {
@@ -6988,6 +7020,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird geprüft …"
+          }
+        }
+      }
+    },
+    "Choose a food for each item, or remove it." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a food for each item, or remove it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle für jeden Eintrag ein Lebensmittel oder entferne ihn."
           }
         }
       }
@@ -11771,6 +11819,22 @@
         }
       }
     },
+    "Connect to the internet to save." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect to the internet to save."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbinde dich mit dem Internet, um zu speichern."
+          }
+        }
+      }
+    },
     "Connect to the internet to search the food catalog." : {
       "localizations" : {
         "de" : {
@@ -11972,6 +12036,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Schlaf für diesen Tag konnte noch nicht geprüft werden."
+          }
+        }
+      }
+    },
+    "Couldn't save this meal. Your list is still here." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save this meal. Your list is still here."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Mahlzeit konnte nicht gespeichert werden. Deine Liste ist noch da."
           }
         }
       }
@@ -16209,6 +16289,22 @@
         }
       }
     },
+    "Keep at most 50 foods in this meal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep at most 50 foods in this meal."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Mahlzeit kann höchstens 50 Lebensmittel enthalten."
+          }
+        }
+      }
+    },
     "Keep editing" : {
       "comment" : "Journal sheet's confirmation: keeps the answers and stays on the day.",
       "localizations" : {
@@ -16940,6 +17036,22 @@
         }
       }
     },
+    "Meal photos are turned off. You can turn them on in Profile → Privacy and data." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meal photos are turned off. You can turn them on in Profile → Privacy and data."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mahlzeitenfotos sind ausgeschaltet. Du kannst sie unter Profil → Datenschutz und Daten wieder einschalten."
+          }
+        }
+      }
+    },
     "Meal size, timing and composition contributed to this adjustment. See whether moving a large meal earlier changes how the next night feels." : {
       "localizations" : {
         "de" : {
@@ -17392,6 +17504,22 @@
         }
       }
     },
+    "No connection. Check it and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No connection. Check it and try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Verbindung. Prüfe sie und versuche es erneut."
+          }
+        }
+      }
+    },
     "No data in this range" : {
       "comment" : "A trend card's note: the selected range has no value.",
       "localizations" : {
@@ -17436,6 +17564,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ohne Einfluss auf dein RYFT Age"
+          }
+        }
+      }
+    },
+    "No food found in this photo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No food found in this photo."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Foto wurde kein Lebensmittel erkannt."
           }
         }
       }
@@ -18621,6 +18765,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empfundene Anstrengung (0–10)"
+          }
+        }
+      }
+    },
+    "Photo logging isn't available right now." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photo logging isn't available right now."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Foto-Erfassung ist gerade nicht verfügbar."
           }
         }
       }
@@ -20494,6 +20654,22 @@
         }
       }
     },
+    "Search instead" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search instead"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stattdessen suchen"
+          }
+        }
+      }
+    },
     "Searching foods" : {
       "localizations" : {
         "de" : {
@@ -20647,6 +20823,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ziele festlegen"
+          }
+        }
+      }
+    },
+    "Set the amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set the amount"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge festlegen"
           }
         }
       }
@@ -22064,6 +22256,22 @@
         }
       }
     },
+    "Take or choose the photo again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take or choose the photo again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm das Foto erneut auf oder wähle es erneut aus."
+          }
+        }
+      }
+    },
     "Tap a tile for the details. The word under recovery is its level, so the colour is never the only cue." : {
       "comment" : "Coach mark on Today's tiles: tap a tile for its details. The word under Recovery names its level; colour is never the only cue.",
       "localizations" : {
@@ -22498,6 +22706,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Parameter wurden nicht an RYFT-Nutzern angepasst oder getestet."
+          }
+        }
+      }
+    },
+    "The photo couldn't be read this time." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photo couldn't be read this time."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Foto konnte diesmal nicht gelesen werden."
           }
         }
       }
@@ -28162,6 +28386,22 @@
         }
       }
     },
+    "This photo can't be used. Try another one." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This photo can't be used. Try another one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Foto kann nicht verwendet werden. Versuche ein anderes."
+          }
+        }
+      }
+    },
     "This plan has %lld days. RYFT plans have at most 7." : {
       "comment" : "Training import, step 3: why a plan can't be imported.",
       "localizations" : {
@@ -28296,6 +28536,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du stoppst den direkten Abgleich und entfernst die Gesundheitsdaten aus dieser Verbindung. Über Apple Health abgeglichene Kopien bleiben erhalten. Wenn der Anbieter es unterstützt, bittet RYFT ihn um Widerruf des Zugriffs."
+          }
+        }
+      }
+    },
+    "This suggestion couldn't be read. You can log the meal by hand." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This suggestion couldn't be read. You can log the meal by hand."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Vorschlag konnte nicht gelesen werden. Du kannst die Mahlzeit von Hand erfassen."
+          }
+        }
+      }
+    },
+    "This suggestion has expired." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This suggestion has expired."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Vorschlag ist abgelaufen."
+          }
+        }
+      }
+    },
+    "This suggestion is gone." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This suggestion is gone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Vorschlag ist nicht mehr verfügbar."
+          }
+        }
+      }
+    },
+    "This suggestion is no longer open." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This suggestion is no longer open."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Vorschlag kann nicht mehr bearbeitet werden."
+          }
+        }
+      }
+    },
+    "This suggestion was discarded." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This suggestion was discarded."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Vorschlag wurde verworfen."
           }
         }
       }
@@ -28563,6 +28883,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heute · %@"
+          }
+        }
+      }
+    },
+    "Today's photo logs are used up." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's photo logs are used up."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Foto-Erfassungen für heute sind aufgebraucht."
           }
         }
       }
@@ -29026,6 +29362,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versucht erneut, deine Daten zu laden"
+          }
+        }
+      }
+    },
+    "Try another photo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try another photo"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderes Foto versuchen"
           }
         }
       }
@@ -31155,6 +31507,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Auswahl"
+          }
+        }
+      }
+    },
+    "Your choice couldn't be loaded. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice couldn't be loaded. Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl konnte nicht geladen werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "Your choice couldn't be saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your choice couldn't be saved. Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut."
           }
         }
       }

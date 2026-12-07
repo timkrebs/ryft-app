@@ -1,5 +1,11 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Meal photo, part 3
+
+- Done. The consent, upload and review models use fresh account reads, keep photos and suggestions in memory, and
+  send the edited list on Save. A dropped confirm can replay the same body, and leaving an unsaved review discards it.
+- Checked. The meal-photo sources and tests typecheck with `swiftc`. The app build, test runs and picker UI are open.
+
 ## 2026-12-07 · Coach Why score guide
 
 - Done. The guide opened from the Why sheet uses Today's resolved scores on every tab. Three tests cover a newer history

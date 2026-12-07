@@ -21,12 +21,18 @@ extension APIClient {
     }
 
     func mealRecognitionDraft(id: UUID) async throws -> NutritionRecognitionDraft {
-        try await send("GET", path: mealRecognitionPath(id), body: Optional<Int>.none)
+        let answer = try await exchange("GET", path: mealRecognitionPath(id), encodedBody: nil,
+                                        unavailableRetries: 0, retriesRateLimit: false)
+        return try Self.decode(NutritionRecognitionDraft.self, from: answer)
     }
 
     func confirmMealRecognition(id: UUID, _ confirm: NutritionRecognitionConfirm) async throws -> NutritionMeal {
-        let body = try Self.jsonEncoder.encode(confirm)
-        let answer = try await exchange("POST", path: mealRecognitionPath(id) + "/confirm", encodedBody: body,
+        try await confirmMealRecognition(id: id, encodedBody: Self.jsonEncoder.encode(confirm))
+    }
+
+    @concurrent
+    func confirmMealRecognition(id: UUID, encodedBody: Data) async throws -> NutritionMeal {
+        let answer = try await exchange("POST", path: mealRecognitionPath(id) + "/confirm", encodedBody: encodedBody,
                                         unavailableRetries: 0, retriesRateLimit: false)
         guard answer.status == 200 || answer.status == 201 else {
             throw APIError.http(answer.status, "", requestID: answer.requestID)
@@ -36,12 +42,13 @@ extension APIClient {
 
     func discardMealRecognition(id: UUID) async throws {
         let answer = try await exchange("DELETE", path: mealRecognitionPath(id), encodedBody: nil,
-                                        allowedBehindInviteGate: true)
+                                        unavailableRetries: 0, retriesRateLimit: false, allowedBehindInviteGate: true)
         guard answer.status == 204 else {
             throw APIError.http(answer.status, "", requestID: answer.requestID)
         }
     }
 
+    @concurrent
     func postAIConsent(_ post: AIConsentPost) async throws {
         let body = try Self.jsonEncoder.encode(post)
         let answer = try await exchange("POST", path: "/v1/me/ai-consent", encodedBody: body,

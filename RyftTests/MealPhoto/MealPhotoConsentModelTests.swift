@@ -1,0 +1,187 @@
+import Foundation
+import Testing
+@testable import Ryft
+
+@MainActor
+struct MealPhotoConsentModelTests {
+    @Test(arguments: [AIConsentChoice.granted, .declined])
+    func postsThePurposeAndOnlyGrantsCarryTheRevision(choice: AIConsentChoice) async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "opened")), .success(Self.user(choice, revision: "after-choice"))]
+        let model = makeModel(api)
+        await model.open()
+
+        switch choice {
+        case .granted: await model.grant()
+        case .declined: await model.decline()
+        }
+
+        #expect(api.calls == ["me", "choice", "me"])
+        #expect(api.posts.first?.purpose == .mealPhoto)
+        #expect(api.posts.first?.choice == choice)
+        #expect(api.posts.first?.revision == (choice == .granted ? "opened" : nil))
+        #expect(api.posts.first?.policyVersion == "2027-01-15")
+        #expect(api.posts.first?.appVersion == "1.3.0 (58)")
+        #expect(model.state == .finished(.choice(choice)))
+    }
+
+    @Test(arguments: [404, 422])
+    func terminalResponsesDropTheChoice(status: Int) async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "opened"))]
+        api.postError = .http(status, "")
+        let model = makeModel(api)
+        await model.open()
+        await model.grant()
+        await model.grant()
+
+        #expect(model.state == .finished(status == 404 ? .featureOff : .notAvailableYet))
+        #expect(api.calls == ["me", "choice"])
+    }
+
+    @Test(arguments: [nil, .granted, .declined] as [AIConsentChoice?])
+    func conflictReadsTheCurrentChoiceAndRevision(choice: AIConsentChoice?) async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "opened")), .success(Self.user(choice, revision: "refreshed")),
+                     .success(Self.user(.granted, revision: "after-choice"))]
+        api.postError = .http(409, "", code: .consentChanged)
+        let model = makeModel(api)
+        await model.open()
+        await model.grant()
+
+        #expect(api.calls == ["me", "choice", "me"])
+        if let choice {
+            #expect(model.state == .finished(.choice(choice)))
+        } else {
+            #expect(model.state == .ask)
+            api.postError = nil
+            await model.grant()
+            #expect(api.posts.map(\.revision) == ["opened", "refreshed"])
+        }
+    }
+
+    @Test(arguments: ["entry", "revision", "policy"])
+    func missingInputNeverOffersGrant(missing: String) async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: missing == "entry" ? nil : missing == "revision" ? "" : "opened"))]
+        let model = makeModel(api, policyVersion: missing == "policy" ? nil : "2027-01-15")
+        await model.open()
+        await model.grant()
+
+        #expect(model.state == .unavailable)
+        #expect(api.calls == ["me"])
+    }
+
+    @Test func aTransportFailureNeedsAnotherTapAndDoubleTapPostsOnce() async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "opened")), .success(Self.user(.granted, revision: "after-choice"))]
+        api.postError = .transport(URLError(.networkConnectionLost))
+        let model = makeModel(api)
+        await model.open()
+        await model.grant()
+
+        #expect(model.state == .ask)
+        #expect(model.failure != nil)
+        #expect(api.calls == ["me", "choice"])
+
+        api.postError = nil
+        api.onPost = { await model.decline() }
+        await model.grant()
+        #expect(api.posts.map(\.choice) == [.granted, .granted])
+        #expect(model.state == .finished(.choice(.granted)))
+    }
+
+    @Test func retryingTheReadAfter204NeverPostsTheChoiceAgain() async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: "opened")), .failure(.transport(URLError(.networkConnectionLost))),
+                     .success(Self.user(.granted, revision: "after-choice"))]
+        let model = makeModel(api)
+        await model.open()
+        await model.grant()
+        #expect(model.state == .refreshFailed)
+        await model.grant()
+        await model.retryRead()
+
+        #expect(model.state == .finished(.choice(.granted)))
+        #expect(api.calls == ["me", "choice", "me", "me"])
+    }
+
+    private func makeModel(_ api: MealPhotoModelAPI, policyVersion: String? = "2027-01-15") -> MealPhotoConsentModel {
+        MealPhotoConsentModel(session: MealPhotoSession(api: api), privacyPolicyVersion: policyVersion,
+                              appVersion: "1.3.0 (58)")
+    }
+
+    static func user(_ choice: AIConsentChoice? = nil, revision: String?) -> User {
+        let consents = revision.map {
+            [AIConsentPurpose.mealPhoto.rawValue: AIConsentPurposeState(
+                choice: choice.map { AIConsentState(rawValue: $0.rawValue) }, policyVersion: nil, decidedAt: nil, revision: $0)]
+        }
+        return User(id: UUID(), name: "Sample User", tz: "Europe/Berlin", maxHr: 190, sleepBaseMin: 480,
+                    aiConsents: consents)
+    }
+}
+
+@MainActor
+final class MealPhotoModelAPI: MealPhotoAPI {
+    var users: [Result<User, APIError>] = []
+    var postError: APIError?
+    var onPost: (() async -> Void)?
+    var onConfirm: (() async -> Void)?
+    var confirmResults: [Result<NutritionMeal, APIError>] = []
+    var draftResult: Result<NutritionRecognitionDraft, APIError>?
+    var discardError: APIError?
+    var foodDetail: NutritionFoodDetail?
+    var portions: [NutritionFoodPortion] = []
+    private(set) var calls: [String] = []
+    private(set) var posts: [AIConsentPost] = []
+    private(set) var confirms: [Data] = []
+    private(set) var confirmedIDs: [UUID] = []
+    private(set) var discardedIDs: [UUID] = []
+    private(set) var portionFoodIDs: [UUID] = []
+
+    func me() async throws -> User {
+        calls.append("me")
+        guard !users.isEmpty else { throw APIError.notConfigured }
+        return try users.removeFirst().get()
+    }
+
+    func postAIConsent(_ post: AIConsentPost) async throws {
+        calls.append("choice")
+        posts.append(post)
+        await onPost?()
+        if let postError { throw postError }
+    }
+
+    func confirmMealRecognition(id: UUID, encodedBody: Data) async throws -> NutritionMeal {
+        calls.append("confirm")
+        confirms.append(encodedBody)
+        confirmedIDs.append(id)
+        await onConfirm?()
+        guard !confirmResults.isEmpty else { throw APIError.notConfigured }
+        return try confirmResults.removeFirst().get()
+    }
+
+    func mealRecognitionDraft(id: UUID) async throws -> NutritionRecognitionDraft {
+        calls.append("draft")
+        guard let draftResult else { throw APIError.notConfigured }
+        return try draftResult.get()
+    }
+
+    func discardMealRecognition(id: UUID) async throws {
+        calls.append("discard")
+        discardedIDs.append(id)
+        if let discardError { throw discardError }
+    }
+
+    func nutritionFood(id: UUID, language: String) async throws -> NutritionFoodDetail {
+        calls.append("food")
+        guard let foodDetail else { throw APIError.notConfigured }
+        return foodDetail
+    }
+
+    func nutritionFoodPortions(id: UUID, language: String) async throws -> [NutritionFoodPortion] {
+        calls.append("portions")
+        portionFoodIDs.append(id)
+        return portions
+    }
+}
