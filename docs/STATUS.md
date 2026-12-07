@@ -21,6 +21,28 @@ three PRs, one per tab.
   `make lint` on this PR.
 - Simulator only: no preview captures, and no device run for any of the three.
 
+## 2026-12-07 · Coach Why score guide
+
+- Done. The guide opened from the Why sheet uses Today's resolved scores on every tab. Three tests cover a newer history
+  score, Recovery withheld during calibration, and a morning check-in estimate.
+- Checked (iOS 27.2 simulator, one worker). The Coach and score-guide suites pass: 261 tests in 12 suites. Each new test
+  fails with the old link's content (the cached day detail's score). `make lint` passes. Not checked on a device; the
+  link sits behind `today.recommendation` (off by default).
+- Review round 1. The guide shows only the explainer when the brief and score dates differ. Fitness and Sleep use the
+  same resolved score as Today after a history refresh. The guide restores the morning check-in estimate when it opens.
+  Checked (iOS 27.2 simulator, one worker): the Coach, score-guide, Fitness and Sleep suites pass, 533 tests in 57
+  suites; each new test fails with its fix reverted. `make lint` passes. Not checked on a device.
+- Review round 2 (last). Round 1's change to Fitness and Sleep is reverted: both read what they read before this PR.
+  The Why sheet gets the originating tab's day and the values it shows (Nutrition: none). A guide section keeps its
+  values only when that tab, the brief and Today's resolved score agree on the day and the values; otherwise it opens
+  explanation-only. Today's guide shows Readiness only as the gauge presents it (none beside the baseline counter).
+  Opening the guide restores only the account's cached Recovery status (no request, no outbox pass).
+  Checked (iOS 27.2 simulator, one worker): the Coach, score-guide, Fitness, Sleep and Recovery suites pass, 389 tests
+  in 22 suites. `make lint` passes. Not checked on a device; behind `today.recommendation` (off).
+  Known residuals: from Fitness or Sleep the guide shows only that tab's section (Strain, Sleep); Sleep's section shows
+  values only for a scored night. `main` has moved on (#200, picker day boundary); the branch needs a merge before it
+  lands.
+
 ## 2026-12-06 · Analytics consent paths, PR #199
 
 - Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent

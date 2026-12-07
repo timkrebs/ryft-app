@@ -18,14 +18,14 @@ enum ScoreGuideSection: String, Hashable, CaseIterable {
 }
 
 /// The guide's copy and served values for the same day as the Today tiles.
-struct ScoreGuideContent {
+struct ScoreGuideContent: Equatable {
     struct Value: Equatable {
         let title: String
         let text: String
         var detail: String?
     }
 
-    struct Section {
+    struct Section: Equatable {
         let id: ScoreGuideSection
         let measures: String
         let scale: String
@@ -39,7 +39,16 @@ struct ScoreGuideContent {
     // night (none, or `sleep_estimated`); minus up to 10 points, growing from yesterday's Strain 14 to 21, when that Strain
     // was above 14 and today's Recovery is below 50; kept within 1–100. An estimated night is no Recovery input either.
     let comparison: [String]
-    let sections: [Section]
+    private(set) var sections: [Section]
+
+    func keepingValues(in shown: Set<ScoreGuideSection>) -> Self {
+        var guide = self
+        guide.sections = sections.map { section in
+            guard !shown.contains(section.id) else { return section }
+            return Section(id: section.id, measures: section.measures, scale: section.scale, inputs: section.inputs, values: [])
+        }
+        return guide
+    }
 
     /// The guide's words in `locale`'s language and its numbers in `locale`'s formats. In the app that is the app's own
     /// language and the region's formats (`Locale.current`, as `String(localized:)`); tests ask for German.
@@ -58,10 +67,9 @@ struct ScoreGuideContent {
         }
     }
 
-    /// What Today's tiles show for Recovery, Sleep and which day, so the guide never says more or less than the tiles:
-    /// no Recovery beside the baselines counter, the check-in estimate with its source, the night's minutes from the
-    /// opened detail, an earlier day by its name.
+    /// What Today's gauge and tiles show, including a check-in estimate or an earlier day's values.
     struct Shown: Equatable {
+        var readiness: Int?
         /// The tile's Recovery (`TodayContent.recovery`): nil where the tile shows "–".
         var recovery: Int?
         /// A check-in estimate's confidence (`TodayContent.recoveryConfidence`): its source is the value's detail, as on
@@ -84,6 +92,7 @@ struct ScoreGuideContent {
             Value(title: w("Sleep performance"), text: w.percent($0), detail: estimatedSleep)
         }
         let dayTitle = shown?.day ?? w("Today")
+        let readiness = shown.map(\.readiness) ?? score?.readiness
         let recovery = shown.map(\.recovery) ?? score?.recovery
         let estimate = recovery == nil ? nil : shown?.recoveryConfidence
         let sleptMinutes = shown.map(\.sleepMinutes) ?? score?.sleepActualMin
@@ -94,7 +103,7 @@ struct ScoreGuideContent {
             strainAdjustment,
             w("Recovery compares last night's HRV and resting heart rate with your usual levels, and also weighs your breathing rate and the sleep performance of a measured night."),
         ]
-        let readinessFromRecovery = sleepEstimated && score?.readiness != nil
+        let readinessFromRecovery = sleepEstimated && readiness != nil
         let recoveryWithoutSleep = sleepEstimated && recovery != nil && estimate == nil
         sections = [
             Section(id: .readiness,
@@ -104,7 +113,7 @@ struct ScoreGuideContent {
                         + " " + strainAdjustment,
                     notes: readinessFromRecovery
                         ? [w("The night's sleep was only estimated from time in bed, so this Readiness starts from Recovery alone.")] : [],
-                    values: score?.readiness.map { [Value(title: dayTitle, text: $0.formatted())] } ?? []),
+                    values: readiness.map { [Value(title: dayTitle, text: $0.formatted())] } ?? []),
             Section(id: .recovery,
                     measures: w("How your body is doing overnight against your own usual levels."),
                     scale: w("1 to 100. Higher is better: 67 and up is high, 34 to 66 moderate, under 34 low. RYFT needs 7 days to learn your baseline; until then Recovery is still calibrating."),
