@@ -37,7 +37,32 @@ struct NutritionGoalEditorModelTests {
         #expect(api.goalProfilePutPreconditions == [initial, .ifMatch(savedVersion)])
         #expect(editor.savedProfile == api.goalProfile && api.goalProfile?.heightCm == 181)
         #expect(editor.savedProfile?.version != savedVersion)
-        #expect(api.count("nutritionGoalProfile") == 1)
+        switch initial {
+        case .ifMatch:
+            #expect(api.count("nutritionGoalProfile") == 1)
+        case .ifAbsent, .unconditional:
+            #expect(api.count("nutritionGoalProfile") == 2)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func aConcurrentChangeAfterAnUnversionedReadBlocksTheSave(previouslyExisted: Bool) async throws {
+        api.goalProfilePreconditionsEnabled = false
+        let original = previouslyExisted ? profile(version: nil) : nil
+        api.goalProfile = original
+        let editor = editor()
+        await editor.load()
+        try #require(editor.loaded && editor.savedProfile == original)
+        editor.values["height"] = "180"
+        let current = profile(version: nil, height: 179)
+        api.goalProfile = current
+
+        #expect(!(await editor.save()))
+        #expect(api.count("nutritionGoalProfile") == 2 && api.goalProfilePutPreconditions.isEmpty)
+        #expect(api.goalProfilePuts.isEmpty && api.goalProfile == current)
+        let conflict = try #require(editor.conflict)
+        #expect(conflict.operation == .save && conflict.previous == original && conflict.latest == current)
+        #expect(editor.conflictMessage != nil && editor.values["height"] == "180" && !editor.canSubmit)
     }
 
     @Test func aSaveConflictKeepsTheDraftAndConfirmsAgainstTheNewVersion() async throws {

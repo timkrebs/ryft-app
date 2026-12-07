@@ -569,6 +569,11 @@ final class NutritionGoalEditorModel {
         let latest: NutritionGoalProfile?
     }
 
+    private enum SaveResult: Sendable {
+        case saved(NutritionGoalProfile)
+        case conflict(NutritionGoalProfile?)
+    }
+
     private let env: AppEnvironment
     private let owner: AccountBinding
     private let locale: Locale
@@ -716,8 +721,24 @@ final class NutritionGoalEditorModel {
             case .save:
                 let draft = try draft()
                 let precondition = GoalProfilePrecondition(replacing: previous)
-                savedProfile = try await request { try await $0.saveNutritionGoalProfile(draft, precondition: precondition) }
-                saved = true
+                let result = try await request { api -> SaveResult in
+                    if previous?.version == nil {
+                        // Older servers can ignore the create precondition and serve profiles without a version.
+                        let current = try await api.nutritionGoalProfile()
+                        try Task.checkCancellation()
+                        guard hasProfileAccess else { throw CancellationError() }
+                        guard current == previous else { return .conflict(current) }
+                    }
+                    return .saved(try await api.saveNutritionGoalProfile(draft, precondition: precondition))
+                }
+                switch result {
+                case .saved(let profile):
+                    savedProfile = profile
+                    saved = true
+                case .conflict(let current):
+                    conflict = Conflict(operation: .save, previous: previous, latest: current)
+                    return false
+                }
             case .remove:
                 try await request(requiringProfileAccess: false) { try await $0.deleteNutritionGoalProfile(ifMatch: previous?.version) }
                 fill(nil)

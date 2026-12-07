@@ -4,19 +4,25 @@
 
 - Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.
   Both handle conflicts before another write. Training goal removal also uses the last visible version.
-- Coach setup compares a fresh GET whenever it has no `version`, including after a `null` read. Creates send
-  `If-None-Match: *`. Training goal settings retain the plain write for existing profiles without a version.
+- Coach setup and Training goal settings compare a fresh GET with the expected profile whenever they have no
+  `version`, including after a `null` read. Creates send `If-None-Match: *`.
 - Training goal removal stays available from Nutrition privacy when the pilot is off. That row now shows for every
   signed-in account, not only while Nutrition is available. If the profile cannot be read after a DELETE conflict,
-  the removal intent is kept. A DELETE without `If-Match` is sent only after a fresh "Delete your training goal and
-  coaching history anyway?" confirmation, under the bound account, and never automatically. A profile read as `null`
-  offers no removal.
+  the removal intent is kept and "Delete your training goal and coaching history anyway?" asks for fresh confirmation
+  under the bound account. An unconditional DELETE surfaces `429` and `503` failures without retrying. A profile read
+  as `null` offers no removal.
 - Before the review fixes, simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
   nutrition, decoding, APIClient and analytics suites, 187 tests passed. Lint passed and the D381 contract examples
   decoded with the app's models. Device and live-server checks are pending.
 - Review fixes (round 1), simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
   nutrition diary and editor safety, decoding, APIClient, consent and profile-data suites, 251 tests passed.
   `make lint` passed. Each new regression test failed with its fix reverted.
+- Review fixes (round 2, last), simulator only (iOS 27.2, 1 worker): a goal-profile DELETE without `If-Match` makes
+  one attempt (no resend on `429`/`503`) and the next try needs a new confirmation; with `If-Match` it keeps the normal
+  retry. Training goal settings compare a fresh GET before a versionless or create PUT. Coach setup, Training goal
+  editor, editor safety, goal-profile seam and decoding, and APIClient suites: 133 tests passed; each new test failed
+  with its fix reverted. `make lint` passed. Known residual: against a server that ignores D381 preconditions, a change
+  landing between that GET and the PUT can still be overwritten; only server-enforced preconditions close it.
 
 ## 2026-12-07 · Coach Why score guide
 

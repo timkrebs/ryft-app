@@ -118,8 +118,15 @@ extension APIClient {
     }
 
     func deleteNutritionGoalProfile(ifMatch version: String?) async throws {
-        let precondition = version.map(GoalProfilePrecondition.ifMatch) ?? .unconditional
-        _ = try await exchange("DELETE", path: Self.goalProfilePath, body: Optional<Int>.none, headers: precondition.headers)
+        if let version {
+            let precondition = GoalProfilePrecondition.ifMatch(version)
+            _ = try await exchange("DELETE", path: Self.goalProfilePath, body: Optional<Int>.none, headers: precondition.headers)
+        } else {
+            // A retry could erase a profile created after the user confirmed removal.
+            _ = try await Self.$singleAttempt.withValue(true) {
+                try await exchange("DELETE", path: Self.goalProfilePath, body: Optional<Int>.none)
+            }
+        }
     }
 
     func saveNutritionFeedback(_ feedback: NutritionCoachingFeedback, day: String) async throws {

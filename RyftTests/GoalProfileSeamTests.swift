@@ -2,15 +2,27 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// Answers every request with one scripted reply and records method, URL and body (its own state: other suites' stubs
-/// run in parallel with this one).
+/// Records each request and repeats the last scripted reply once the earlier replies are used.
 private final class GoalProfileURLProtocol: URLProtocol {
+    struct Reply {
+        let status: Int
+        var body = Data()
+        var retryAfter: Int?
+    }
+
     private static let lock = NSLock()
-    nonisolated(unsafe) private static var reply: (status: Int, body: Data) = (200, Data())
+    nonisolated(unsafe) private static var replies = [Reply(status: 200)]
     nonisolated(unsafe) private static var seen: [(request: URLRequest, body: Data?)] = []
 
     static func script(status: Int, body: Data) {
-        lock.withLock { reply = (status, body); seen = [] }
+        script(Reply(status: status, body: body))
+    }
+
+    static func script(_ first: Reply, then rest: Reply...) {
+        lock.withLock {
+            replies = [first] + rest
+            seen = []
+        }
     }
 
     static var requests: [(request: URLRequest, body: Data?)] { lock.withLock { seen } }
@@ -20,12 +32,14 @@ private final class GoalProfileURLProtocol: URLProtocol {
 
     override func startLoading() {
         let body = request.httpBody ?? request.httpBodyStream.map(Self.read)
-        let reply = Self.lock.withLock { () -> (status: Int, body: Data) in
+        let reply = Self.lock.withLock {
             Self.seen.append((request, body))
-            return Self.reply
+            return Self.replies.count > 1 ? Self.replies.removeFirst() : Self.replies[0]
         }
+        var headers = ["Content-Type": "application/json"]
+        headers["Retry-After"] = reply.retryAfter.map(String.init)
         let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": "application/json"])!
+                                       headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: reply.body)
         client?.urlProtocolDidFinishLoading(self)
@@ -147,6 +161,36 @@ struct GoalProfileSeamTests {
         #expect(request.httpMethod == "DELETE" && request.url?.path == "/v1/users/goal-profile")
         #expect(request.value(forHTTPHeaderField: "If-Match") == version.map { "\"\($0)\"" })
         #expect(request.value(forHTTPHeaderField: "If-None-Match") == nil)
+    }
+
+    @Test(arguments: [503, 429])
+    func liveUnconditionalDeleteSurfacesRetryableFailureWithoutResending(_ status: Int) async throws {
+        let retryAfter = status == 503 ? 7 : nil
+        GoalProfileURLProtocol.script(.init(status: status, retryAfter: retryAfter), then: .init(status: 204))
+        let api = live()
+
+        await #expect { try await api.deleteNutritionGoalProfile(ifMatch: nil) } throws: {
+            let error = $0 as? APIError
+            return error?.status == status && error?.retryAfter == retryAfter
+        }
+        let requests = GoalProfileURLProtocol.requests
+        try #require(requests.count == 1)
+        let request = requests[0].request
+        #expect(request.httpMethod == "DELETE" && request.url?.path == "/v1/users/goal-profile")
+        #expect(request.value(forHTTPHeaderField: "If-Match") == nil)
+    }
+
+    @Test func liveConditionalDeleteRetriesAfterServiceUnavailable() async throws {
+        GoalProfileURLProtocol.script(.init(status: 503, retryAfter: 7), then: .init(status: 204))
+
+        try await live().deleteNutritionGoalProfile(ifMatch: "original")
+
+        let requests = GoalProfileURLProtocol.requests
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy {
+            $0.request.httpMethod == "DELETE" && $0.request.url?.path == "/v1/users/goal-profile"
+                && $0.request.value(forHTTPHeaderField: "If-Match") == "\"original\""
+        })
     }
 
     @Test(arguments: ["PUT", "DELETE"])
