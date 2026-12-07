@@ -1,0 +1,9 @@
+{
+  "goal_ml": 2900,
+  "base_ml": 2500,
+  "sweat_ml": 400,
+  "body_mass_kg": null,
+  "fallback": true,
+  "sweat_source": "n2r",
+  "formula_version": "1.0.0"
+}

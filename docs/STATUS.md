@@ -1,5 +1,13 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Hydration B1, slice 1
+
+- Added the hydration wire models, API client and guide calculation from platform PR #342 at `c9e200ff`.
+  The feature flag defaults to off, including when the remote config omits it.
+- Added contract fixtures and tests for decoding, patch encoding, API requests, the guide and the flag.
+  The app sources, affected test files and contract check passed Swift compilation checks. The lead will run
+  the unit tests. Persistence, sticker routing and UI follow in slices 2–4.
+
 ## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
 
 - Done. The app side of platform #334 (D370–D374):

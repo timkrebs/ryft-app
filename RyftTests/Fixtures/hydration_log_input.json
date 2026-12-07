@@ -1,0 +1,9 @@
+{
+  "client_log_id": "c42f2a67-434b-44ed-9499-80b9df95036b",
+  "tag_id": "0b4a1f48-07a1-464f-a274-8ce9b4dcdc3a",
+  "volume_ml": 500,
+  "drink_type": "water",
+  "logged_at": "2026-12-07T10:15:00+01:00",
+  "timezone": "Europe/Berlin",
+  "source": "nfc"
+}

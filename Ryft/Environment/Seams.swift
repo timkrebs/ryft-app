@@ -236,6 +236,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case nutritionEnabled = "nutrition.enabled"
     /// The Nutrition diary, catalog and totals without optional health coaching.
     case nutritionDiaryEnabled = "nutrition.diary_enabled"
+    /// Hydration sticker setup, drink logging and the daily guide value.
+    case hydrationEnabled = "hydration.enabled"
     /// Meal recognition from a photo (D370). Dark until enabled for the account alongside diary access.
     case nutritionRecognition = "nutrition.recognition"
     /// The live session one exercise at a time (Focused). Off or absent, every session is List, whatever Profile says.
@@ -272,8 +274,9 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .trainEnabled, .sleepPlanner: return true
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
-        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .structureV2,
-             .nutritionRecognition, .recoveryCheckin, .ageEnabled, .todayRecommendation, .plusEnabled: return false
+        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
+             .structureV2, .nutritionRecognition, .recoveryCheckin, .ageEnabled, .todayRecommendation, .plusEnabled:
+            return false
         }
     }
 }

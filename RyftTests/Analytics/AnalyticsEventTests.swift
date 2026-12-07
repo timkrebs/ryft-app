@@ -299,9 +299,12 @@ struct AnalyticsEventTests {
     }
 
     @Test func errorCodeCoversEveryAPIErrorCode() {
-        let connectionCodes: Set<APIErrorCode> = [.unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired]
+        let unknownCodes: Set<APIErrorCode> = [
+            .unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired,
+            .hydrationTagLimit, .hydrationTagDeleted, .hydrationSyncReset, .hydrationConflict, .revisionConflict,
+        ]
         for code in APIErrorCode.allCases {
-            let expected = connectionCodes.contains(code) ? "unknown" : code.rawValue
+            let expected = unknownCodes.contains(code) ? "unknown" : code.rawValue
             #expect(AnalyticsErrorCode(code.rawValue).rawValue == expected, "\(code)")
         }
         // And the other way: nothing but the two bucket words is outside the platform's codes.

@@ -368,6 +368,8 @@ enum AnalyticsErrorCode: String, AnalyticsToken {
         case .imageUnsupported: self = .imageUnsupported
         case .recognitionNotOpen: self = .recognitionNotOpen
         case .unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired: self = .unknown
+        case .hydrationTagLimit, .hydrationTagDeleted, .hydrationSyncReset, .hydrationConflict, .revisionConflict:
+            self = .unknown
         }
     }
 }

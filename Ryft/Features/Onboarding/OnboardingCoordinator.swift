@@ -758,7 +758,8 @@ final class OnboardingCoordinator {
                  .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
                  .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
                  .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?, .preconditionFailed?,
-                 .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?:
+                 .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?,
+                 .hydrationTagLimit?, .hydrationTagDeleted?, .hydrationSyncReset?, .hydrationConflict?, .revisionConflict?:
                 break
             }
         }

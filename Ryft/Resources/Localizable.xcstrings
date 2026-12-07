@@ -11687,6 +11687,16 @@
         }
       }
     },
+    "Coffee" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee"
+          }
+        }
+      }
+    },
     "Collapsed" : {
       "comment" : "VoiceOver value of a closed setup card.",
       "localizations" : {
@@ -13283,6 +13293,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anstrengung"
+          }
+        }
+      }
+    },
+    "Electrolytes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elektrolyte"
           }
         }
       }
@@ -27792,6 +27812,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dauert länger als üblich · Details"
+          }
+        }
+      }
+    },
+    "Tea" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tee"
           }
         }
       }

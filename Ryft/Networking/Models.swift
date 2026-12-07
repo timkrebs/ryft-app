@@ -2223,6 +2223,11 @@ enum APIErrorCode: String, Codable, CaseIterable, Sendable {
     case imageUnsupported = "image_unsupported"
     /// `409` when the draft cannot be confirmed. Fetch its current state and offer manual logging.
     case recognitionNotOpen = "recognition_not_open"
+    case hydrationTagLimit = "hydration_tag_limit"
+    case hydrationTagDeleted = "hydration_tag_deleted"
+    case hydrationSyncReset = "hydration_sync_reset"
+    case hydrationConflict = "hydration_conflict"
+    case revisionConflict = "revision_conflict"
 
     /// The two beta gates (`X-RYFT-Gate`, `SyncStatus.gate`, the onboarding screens). The import and App Attest codes
     /// are not gates.

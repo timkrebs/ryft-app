@@ -1,0 +1,8 @@
+{
+  "revision": 2,
+  "name": "Bottle",
+  "volume_ml": 500,
+  "drink_type": "water",
+  "default_mode": "ask_half",
+  "caffeine_mg": null
+}

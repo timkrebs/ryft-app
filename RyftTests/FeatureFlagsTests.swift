@@ -59,6 +59,24 @@ struct FlagStoreTests {
         #expect(flags.ttl == 3600)
     }
 
+    @Test func hydrationIsOffByDefaultAndWithTheKeyMissing() {
+        let flag = FeatureFlag.hydrationEnabled
+        let flags = FlagStore(store: store, defaults: defaults)
+        #expect(flag.rawValue == "hydration.enabled")
+        #expect(!flag.compiledDefault && !flags.isOn(flag) && !flags.newest(flag))
+
+        flags.apply(RemoteConfig(flags: [flag.rawValue: true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(flags.isOn(flag) && flags.newest(flag) && flags.source(of: flag) == .remote)
+
+        flags.apply(config, fetchedAt: .now)
+        #expect(!flags.newest(flag))
+        flags.applyPending()
+        #expect(!flags.isOn(flag) && flags.source(of: flag) == .compiled)
+
+        flags.setOverride(flag, true)
+        #expect(flags.isOn(flag) && flags.source(of: flag) == .override)
+    }
+
     @Test func anOverrideWinsAndIsRemembered() {
         let flags = FlagStore(store: store, defaults: defaults)
         flags.apply(config, fetchedAt: .now)

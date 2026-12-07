@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// Serves scripted replies in order and records the requests (body included) it saw. Its own class, so these tests
-/// never share a script with the other suites' `StubURLProtocol`.
+/// Serves scripted replies in order and records request bodies. Each test suite uses its own host.
 final class ImportStubProtocol: URLProtocol {
     struct Reply {
         var status: Int
@@ -16,26 +15,36 @@ final class ImportStubProtocol: URLProtocol {
         let body: Data
     }
 
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var replies: [Reply] = []
-    nonisolated(unsafe) private static var log: [Seen] = []
-
-    static func script(_ r: [Reply]) {
-        lock.withLock { replies = r; log = [] }
+    private struct Script {
+        var replies: [Reply] = []
+        var log: [Seen] = []
     }
 
-    static var seen: [Seen] { lock.withLock { log } }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var scripts: [String: Script] = [:]
+
+    static func script(_ replies: [Reply], host: String = "api.test") {
+        lock.withLock { scripts[host] = Script(replies: replies) }
+    }
+
+    static var seen: [Seen] { seen(host: "api.test") }
+
+    static func seen(host: String) -> [Seen] { lock.withLock { scripts[host]?.log ?? [] } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override func startLoading() {
+        guard let url = request.url, let host = url.host else { return }
         let body = request.httpBody ?? request.httpBodyStream.map(Self.read) ?? Data()
         let reply = Self.lock.withLock { () -> Reply in
-            Self.log.append(Seen(request: request, body: body))
-            return Self.replies.isEmpty ? Reply(status: 500) : Self.replies.removeFirst()
+            Self.scripts[host, default: Script()].log.append(Seen(request: request, body: body))
+            if Self.scripts[host]?.replies.isEmpty == false {
+                return Self.scripts[host, default: Script()].replies.removeFirst()
+            }
+            return Reply(status: 500)
         }
-        let response = HTTPURLResponse(url: request.url!, statusCode: reply.status, httpVersion: "HTTP/1.1",
+        let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
                                        headerFields: reply.headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: reply.body)
