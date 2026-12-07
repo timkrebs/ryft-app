@@ -57,7 +57,7 @@ private enum CrashReportsPromptCopy {
     static var detail: Text {
         Text("""
              If RYFT crashes or hits an error, it sends a report to Sentry in the EU with where in the code it failed, \
-             the screens and requests just before it (without their contents), the app and iOS version and the device model, \
+             the screens just before it (without their contents), the app and iOS version and the device model, \
              but nothing about your health, your location or who you are.
              """, comment: "Crash reporting opt-in explanation of what RYFT sends to Sentry.")
     }

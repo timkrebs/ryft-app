@@ -19,7 +19,7 @@ private struct CrashReportsToggle: View {
         GroupedRow.toggle(Text("Crash reports", comment: "Profile → Privacy and data crash-reporting switch."),
                           detail: Text("""
                                        When RYFT crashes, freezes or hits an error, it sends a report to Sentry in the EU: \
-                                       where it failed in the code, the screens and requests just before it (without their contents), \
+                                       where it failed in the code, the screens just before it (without their contents), \
                                        the app version, the device model and the iOS version. Never your health data, your account or your e-mail.
                                        """,
                                        comment: "Profile → Privacy and data explains what a crash report contains."),

@@ -3,7 +3,8 @@ import Testing
 
 @Suite("Crash reporting: diagnostic scrubbing")
 struct CrashScrubberTests {
-    private let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.signed-token"
+    /// JWT-shaped for the scrubber (`eyJ…` header, three parts), short and plainly fake for the secret scan.
+    private let jwt = "eyJfake.eyJfake.fake-signature"
     private let url = "https://api.ryftlab.de/v1/sync?account=private#fragment"
 
     @Test func eventKeepsOnlyScrubbedText() {
