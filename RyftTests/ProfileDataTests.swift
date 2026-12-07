@@ -322,8 +322,7 @@ struct ProfileDataTests {
     @Test("Every pre-P1 row has its home when visible across account, demo and devices states", arguments: [false, true])
     func homes(devicesEnabled: Bool) {
         var live = ProfileRowFacts(devicesEnabled: devicesEnabled, canAskForHealth: true, showsImport: true, showsSessionLayout: true,
-                                   journalLive: true, showsAnalytics: true, canChangePassword: true, showsEmail: true,
-                                   nutritionAvailable: true)
+                                   journalLive: true, showsAnalytics: true, canChangePassword: true, showsEmail: true)
         var demo = live
         demo.isDemo = true
         var signedOutDemo = demo
@@ -390,7 +389,7 @@ struct ProfileDataTests {
         #expect(ProfilePage.sections(.training, importOnly).flatMap(\.rows) == [.importTraining])
 
         let signedIn = ProfileRowFacts(showsImport: true, showsSessionLayout: true, consentAwaitsConfirmation: true, showsAnalytics: true,
-                                      canChangePassword: true, showsEmail: true, nutritionAvailable: true)
+                                      canChangePassword: true, showsEmail: true)
         #expect(ProfilePage.sections(.account, signedIn).flatMap(\.rows) ==
                 [.email, .timezone, .signInMethods, .changePassword, .logOutRow, .deleteAccount])
         #expect(ProfilePage.sections(.training, signedIn).flatMap(\.rows) ==
