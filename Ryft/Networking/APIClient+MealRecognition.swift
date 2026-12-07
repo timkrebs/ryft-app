@@ -1,6 +1,8 @@
 import Foundation
 
 extension APIClient {
+    static let mealRecognitionImagePath = "/v1/nutrition/recognition/image"
+
     static func encodeMealRecognitionImage(_ post: NutritionRecognitionImagePost) throws -> Data {
         try jsonEncoder.encode(post)
     }
@@ -10,7 +12,7 @@ extension APIClient {
         beforeAttempt: @escaping @Sendable () async throws -> Void
     ) async throws -> NutritionRecognitionDraft {
         // The caller owns the upload window. The hook also runs after an App Attest renewal.
-        let answer = try await exchange("POST", path: "/v1/nutrition/recognition/image", encodedBody: encodedBody,
+        let answer = try await exchange("POST", path: Self.mealRecognitionImagePath, encodedBody: encodedBody,
                                         unavailableRetries: 0, retriesRateLimit: false, beforeAttempt: beforeAttempt)
         guard answer.status == 200 || answer.status == 201 else {
             throw APIError.http(answer.status, "", requestID: answer.requestID)

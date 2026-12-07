@@ -757,7 +757,8 @@ final class OnboardingCoordinator {
             case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
                  .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
                  .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
-                 .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?:
+                 .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?,
+                 .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?:
                 break
             }
         }

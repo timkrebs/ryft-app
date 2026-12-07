@@ -1,0 +1,159 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+@testable import Ryft
+
+struct MealPhotoPreparerTests {
+    private static let caption = "Synthetic caption for meal photo"
+    private static let latitude = 12.345678
+    private static let longitude = 98.765432
+    private static let altitude = 4321.987
+
+    @Test func producesAnUprightBaselineJPEGWithoutSourceMetadata() throws {
+        let properties: [CFString: Any] = [
+            kCGImagePropertyOrientation: 6,
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFOrientation: 6],
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifDateTimeOriginal: "2001:02:03 04:05:06",
+                kCGImagePropertyExifLensModel: "Synthetic lens",
+                kCGImagePropertyExifUserComment: "Synthetic maker comment"
+            ],
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: Self.latitude,
+                kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: Self.longitude,
+                kCGImagePropertyGPSLongitudeRef: "E",
+                kCGImagePropertyGPSAltitude: Self.altitude
+            ],
+            kCGImagePropertyIPTCDictionary: [kCGImagePropertyIPTCCaptionAbstract: Self.caption]
+        ]
+        let input = try encoded(image(width: 4032, height: 3024), properties: properties)
+        let inputSource = try #require(CGImageSourceCreateWithData(input as CFData, nil))
+        let inputProperties = try #require(CGImageSourceCopyPropertiesAtIndex(inputSource, 0, nil) as? [String: Any])
+        #expect(inputProperties[kCGImagePropertyOrientation as String] as? Int == 6)
+        for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyIPTCDictionary] {
+            #expect(inputProperties[key as String] != nil)
+        }
+
+        let photo = try MealPhotoPreparer.prepare(input)
+
+        #expect(photo.jpeg.starts(with: [0xFF, 0xD8, 0xFF]))
+        #expect(photo.jpeg.range(of: Data([0xFF, 0xC0])) != nil) // Baseline start of frame.
+        #expect(photo.jpeg.range(of: Data([0xFF, 0xC2])) == nil) // Progressive start of frame.
+        #expect(photo.jpeg.count <= 3 * 1024 * 1024)
+        #expect(photo.pixelWidth == 1176)
+        #expect(photo.pixelHeight == 1568)
+        let source = try #require(CGImageSourceCreateWithData(photo.jpeg as CFData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(decoded.width == 1176)
+        #expect(decoded.height == 1568)
+        #expect(decoded.colorSpace?.name == CGColorSpace.sRGB)
+        try expectRedTopLeft(in: decoded)
+
+        let outputProperties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any])
+        for key in [kCGImagePropertyExifDictionary, kCGImagePropertyGPSDictionary, kCGImagePropertyIPTCDictionary,
+                    kCGImagePropertyTIFFDictionary] {
+            #expect(outputProperties[key as String] == nil)
+        }
+        let orientation = outputProperties[kCGImagePropertyOrientation as String] as? Int
+        #expect(orientation == nil || orientation == 1)
+        if let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) {
+            let removedPrefixes = ["exif", "exifex", "tiff", "gps", "photoshop", "dc", "xmp"]
+            let removedNamespaces = [kCGImageMetadataNamespaceExif, kCGImageMetadataNamespaceExifEX,
+                                     kCGImageMetadataNamespaceTIFF, kCGImageMetadataNamespacePhotoshop,
+                                     kCGImageMetadataNamespaceDublinCore, kCGImageMetadataNamespaceXMPBasic]
+            let options = [kCGImageMetadataEnumerateRecursively: true] as CFDictionary
+            CGImageMetadataEnumerateTagsUsingBlock(metadata, nil, options) { _, tag in
+                if let prefix = CGImageMetadataTagCopyPrefix(tag) {
+                    #expect(!removedPrefixes.contains((prefix as String).lowercased()))
+                }
+                if let namespace = CGImageMetadataTagCopyNamespace(tag) {
+                    #expect(!removedNamespaces.contains(namespace))
+                }
+                return true
+            }
+        }
+        for marker in ["Exif\0\0", "http://ns.adobe.com/xap", Self.caption, "Synthetic maker comment",
+                       String(Self.latitude), String(Self.longitude), String(Self.altitude)] {
+            #expect(photo.jpeg.range(of: Data(marker.utf8)) == nil)
+        }
+    }
+
+    @Test func cameraImageAppliesOrientationToThePixels() throws {
+        let photo = try MealPhotoPreparer.prepare(image(width: 800, height: 600), orientation: .right)
+        #expect(photo.pixelWidth == 600)
+        #expect(photo.pixelHeight == 800)
+        let source = try #require(CGImageSourceCreateWithData(photo.jpeg as CFData, nil))
+        try expectRedTopLeft(in: #require(CGImageSourceCreateImageAtIndex(source, 0, nil)))
+    }
+
+    @Test(arguments: ["public.jpeg", "public.png"])
+    func keepsSmallImagesAtTheirOriginalSize(type: String) throws {
+        let photo = try MealPhotoPreparer.prepare(encoded(image(width: 800, height: 600), type: type))
+        #expect(photo.pixelWidth == 800)
+        #expect(photo.pixelHeight == 600)
+    }
+
+    @Test func rejectsAnEdgeUnder256Pixels() throws {
+        let input = try encoded(image(width: 200, height: 100))
+        #expect(throws: MealPhotoPreparer.PreparationError.tooSmall) { try MealPhotoPreparer.prepare(input) }
+        let panorama = try encoded(image(width: 3200, height: 300))
+        #expect(throws: MealPhotoPreparer.PreparationError.tooSmall) { try MealPhotoPreparer.prepare(panorama) }
+    }
+
+    @Test func rejectsDataThatIsNotAnImage() {
+        #expect(throws: MealPhotoPreparer.PreparationError.notDecodable) {
+            try MealPhotoPreparer.prepare(Data("not a real photo".utf8))
+        }
+    }
+
+    @Test(.enabled(if: heicEncoderAvailable, "HEIC encoding is unavailable on this test host"))
+    func acceptsHEIC() throws {
+        let input = try encoded(image(width: 800, height: 600), type: "public.heic")
+        let photo = try MealPhotoPreparer.prepare(input)
+        #expect(photo.jpeg.starts(with: [0xFF, 0xD8, 0xFF]))
+        #expect(photo.pixelWidth == 800)
+        #expect(photo.pixelHeight == 600)
+    }
+
+    private static var heicEncoderAvailable: Bool {
+        (CGImageDestinationCopyTypeIdentifiers() as? [String])?.contains("public.heic") == true
+    }
+
+    private func image(width: Int, height: Int) throws -> CGImage {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: space,
+                                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        // Lower left in the stored pixels becomes upper left after a 90° clockwise rotation.
+        context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height / 2))
+        return try #require(context.makeImage())
+    }
+
+    private func encoded(_ image: CGImage, type: String = "public.jpeg",
+                         properties: [CFString: Any] = [:]) throws -> Data {
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, type as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+        try #require(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    private func expectRedTopLeft(in image: CGImage) throws {
+        let pixel = try #require(image.cropping(to: CGRect(x: 0, y: 0, width: 1, height: 1)))
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                             space: space,
+                                             bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue |
+                                                CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let bytes = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+        #expect(bytes[0] > 220)
+        #expect(bytes[1] < 30)
+        #expect(bytes[2] < 30)
+    }
+}
