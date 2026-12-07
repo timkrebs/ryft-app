@@ -18,7 +18,6 @@ struct NutritionTab: View {
         }
         // The brief behind the coach row: Today's trigger, joining its flight (Nutrition first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
-        .task(id: AccountBinding(state.env)) { await screens.hydration.refresh() }
         .coachWhySheet($whyOpening, model: screens.coachBrief) { .unavailable }
         .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
         // Another account or Demo data: the sheet goes (what it saved stays saved).

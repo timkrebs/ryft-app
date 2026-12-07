@@ -39,6 +39,9 @@ struct NutritionEntryView: View {
                                 CoachRow(coachRow.content, action: coachRow.open)
                                     .transition(.opacity)
                             }
+                            if let screens, screens.hydration.scanAvailable {
+                                HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan)
+                            }
                             if scope == nil || api == nil {
                                 InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
                             }
@@ -119,6 +122,7 @@ struct NutritionView: View {
     @State private var editor: NutritionMealEditorRoute?
     @State private var confirmingDiscard = false
     @Environment(AppState.self) private var state: AppState?
+    @Environment(ScreenModels.self) private var screens: ScreenModels?
     @Environment(\.scenePhase) private var scenePhase
     var tabMealEditor: Binding<NutritionMealEditorRoute?>?
     /// The tab's coach row, shown on today only (`NutritionDayLayoutView`).
@@ -180,6 +184,9 @@ struct NutritionView: View {
         if let tabMealEditor {
             ScreenScaffold(showsHeader: false, refresh: { await refreshDay() }) {
                 NutritionTab.header
+                if let screens, screens.hydration.scanAvailable {
+                    HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan)
+                }
                 NutritionDayLayoutView(model: model, overview: overview, coachRow: coachRow,
                                        retry: { await loadDay(force: true) }) {
                     editor = $0

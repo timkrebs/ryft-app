@@ -5,10 +5,14 @@ import UIKit
 @MainActor
 @Observable
 final class HydrationScanCoordinator {
-    enum Presentation: Equatable {
+    static let quickAddVolumeRange = 1...5_000
+
+    enum Presentation: Hashable, Identifiable {
         case setup(tagID: UUID, restoreRevision: Int?)
         case duplicate(tag: HydrationTag, lastLogID: UUID)
         case askPortion(tag: HydrationTag)
+
+        var id: Self { self }
     }
 
     struct Banner: Equatable {
@@ -68,12 +72,17 @@ final class HydrationScanCoordinator {
 
     func completeSetup(_ input: HydrationTagInput, logNow: Bool = true) {
         guard case .setup(let id, let revision) = presented else { return }
-        dismissPresentation()
         if let revision {
             store.restoreTag(id, input: input.atRevision(revision))
         } else {
             store.setUpTag(id, input: input)
         }
+        finishSetup(logNow: logNow)
+    }
+
+    func finishSetup(logNow: Bool) {
+        guard case .setup(let id, _) = presented else { return }
+        dismissPresentation()
         if logNow, let tag = store.tag(id) { log(tag) }
     }
 
@@ -102,7 +111,7 @@ final class HydrationScanCoordinator {
     }
 
     func quickAdd(volumeMl: Int) {
-        guard store.scanAvailable, (1...5000).contains(volumeMl) else { return }
+        guard store.scanAvailable, Self.quickAddVolumeRange.contains(volumeMl) else { return }
         clearScan()
         log(tag: nil, volumeMl: volumeMl, drinkType: "water", caffeineMg: nil, source: .quickAdd)
     }

@@ -1,0 +1,233 @@
+import SwiftUI
+
+struct NFCTagSetupSheet: View {
+    enum Mode {
+        case setup
+        case edit(Int)
+        case restore(Int?)
+
+        var title: Text {
+            switch self {
+            case .setup: Text("Set up sticker")
+            case .edit: Text("Edit sticker")
+            case .restore: Text("This sticker was deleted.")
+            }
+        }
+
+        var revision: Int? {
+            switch self {
+            case .setup: 0
+            case .edit(let revision): revision
+            case .restore(let revision): revision
+            }
+        }
+
+        var isSetup: Bool {
+            if case .setup = self { return true }
+            return false
+        }
+
+        var buttonTitle: Text {
+            if case .restore = self { return Text("Restore") }
+            return Text("Save")
+        }
+    }
+
+    let store: HydrationStore
+    let tagID: UUID
+    let mode: Mode
+    let didSave: ((Bool) -> Void)?
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @Environment(\.appEnvironment) private var env
+    @State private var draft: NFCTagDraft
+    @State private var selectedPreset: Int?
+    @State private var customVolume: String
+    @State private var caffeine = ""
+    @State private var logNow = true
+    @State private var validationRequested = false
+    @State private var saving = false
+    @State private var saveFailed = false
+
+    init(store: HydrationStore, tagID: UUID, mode: Mode, preset: HydrationTag? = nil,
+         didSave: ((Bool) -> Void)? = nil) {
+        self.store = store
+        self.tagID = tagID
+        self.mode = mode
+        self.didSave = didSave
+        let draft = NFCTagDraft(tag: preset)
+        let volume = draft.volumeMl ?? 500
+        let isPreset = NFCTagDraft.volumePresets.contains(volume)
+        _draft = State(initialValue: draft)
+        _selectedPreset = State(initialValue: isPreset ? volume : nil)
+        _customVolume = State(initialValue: isPreset ? "" : String(volume))
+    }
+
+    private var currentMode: Mode {
+        if mode.isSetup, store.isTombstoned(tagID) {
+            return .restore(store.restoreRevision(for: tagID))
+        }
+        if case .restore(nil) = mode {
+            return .restore(store.restoreRevision(for: tagID))
+        }
+        return mode
+    }
+
+    var body: some View {
+        SheetFrame(currentMode.title) {
+            VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
+                form
+                    .disabled(saving)
+                #if DEBUG
+                GroupedCard { HydrationLabels.writeStickerRow }
+                #endif
+                if let message {
+                    InlineMessage(message: message, systemImage: "exclamationmark.circle",
+                                  details: saveFailed ? store.syncFailureDetails : nil)
+                }
+                PillButton(currentMode.buttonTitle, systemImage: PillButton.Icon.confirm, busy: saving) {
+                    validationRequested = true
+                    if let revision = currentMode.revision, draft.input(revision: revision) != nil { saving = true }
+                }
+                .disabled(currentMode.revision == nil)
+            }
+            .frame(maxWidth: SubpageSpec.maxContentWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .closeDisabled(saving)
+        .interactiveDismissDisabled(saving)
+        .presentationDetents([.large])
+        .onAppear {
+            if let amount = draft.caffeineMg {
+                caffeine = String(amount).replacingOccurrences(of: ".", with: locale.decimalSeparator ?? ".")
+            }
+        }
+        .task(id: saving) {
+            if saving { await save() }
+        }
+    }
+
+    private var form: some View {
+        GroupedCard {
+            GroupedRow.value(Text("Sticker ID"),
+                             value: Text(verbatim: String(tagID.uuidString.prefix(8))).font(.ryft(.caption)).monospaced(),
+                             identifier: "hydration.sticker.id")
+                .accessibilityValue(Text(verbatim: tagID.uuidString))
+            FormField(Text("Name")) {
+                TextField(text: $draft.name, prompt: Text("Sticker name").fieldPrompt(), axis: .vertical) { Text("Name") }
+            }
+            volumePicker
+            if selectedPreset == nil {
+                FormField(Text("Custom volume (ml)")) {
+                    TextField("Custom volume (ml)", text: $customVolume)
+                        .keyboardType(.numberPad)
+                        .onChange(of: customVolume) { _, value in
+                            draft.volumeMl = Int(value.trimmingCharacters(in: .whitespacesAndNewlines))
+                        }
+                }
+            }
+            GroupedRow.menu(Text("Drink type"), value: HydrationLabels.drink(draft.drinkType)) {
+                Picker("Drink type", selection: $draft.drinkType) {
+                    if HydrationDrinkType(rawValue: draft.drinkType) == nil {
+                        HydrationLabels.drink(draft.drinkType).tag(draft.drinkType)
+                    }
+                    ForEach(HydrationDrinkType.allCases, id: \.self) { type in
+                        HydrationLabels.drink(type.rawValue).tag(type.rawValue)
+                    }
+                }
+            }
+            GroupedRow.menu(Text("Logging mode"), value: HydrationLabels.mode(draft.mode)) {
+                Picker("Logging mode", selection: $draft.mode) {
+                    HydrationLabels.mode(.instant).tag(HydrationDefaultMode.instant)
+                    HydrationLabels.mode(.askHalf).tag(HydrationDefaultMode.askHalf)
+                }
+            }
+            GroupedRow.toggle(Text("Include caffeine"), isOn: $draft.hasCaffeine)
+            if draft.hasCaffeine {
+                FormField(Text("Caffeine (mg)")) {
+                    TextField("Caffeine (mg)", text: $caffeine)
+                        .keyboardType(.decimalPad)
+                        .onChange(of: caffeine) { _, value in
+                            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                            draft.caffeineMg = Double(trimmed.replacingOccurrences(of: locale.decimalSeparator ?? ".", with: "."))
+                        }
+                }
+            }
+            if currentMode.isSetup {
+                GroupedRow.toggle(Text("Log a drink now"), isOn: $logNow)
+            }
+        }
+    }
+
+    private var volumePicker: some View {
+        let selection = Binding<Int?>(get: { selectedPreset }, set: { preset in
+            selectedPreset = preset
+            draft.volumeMl = preset ?? Int(customVolume.trimmingCharacters(in: .whitespacesAndNewlines))
+        })
+        let title = Text("Volume")
+        let value = selectedPreset.map { HydrationLabels.volume($0, locale: locale) } ?? Text("Custom")
+        return GroupedRow.menu(title, value: value) {
+            Picker(selection: selection) {
+                ForEach(NFCTagDraft.volumePresets, id: \.self) { volume in
+                    HydrationLabels.volume(volume, locale: locale).tag(Optional(volume))
+                }
+                Text("Custom").tag(nil as Int?)
+            } label: { title }
+        }
+    }
+
+    private var message: String? {
+        if currentMode.revision == nil { return String(localized: "The sticker can be restored after its deletion syncs.") }
+        if validationRequested {
+            if !draft.validName { return String(localized: "Enter a name with 1–60 characters.") }
+            if !draft.validVolume { return String(localized: "Enter a volume from 50 to 3,000 ml.") }
+            if !draft.validCaffeine { return String(localized: "Enter a caffeine amount from 0 to 1,000 mg.") }
+        }
+        if let problem = store.lastProblem {
+            if case .tagDeleted(let id) = problem, id == tagID, !currentMode.isSetup { return nil }
+            return problem.message
+        }
+        if saveFailed {
+            if case .failed(let reason) = store.syncState { return reason }
+            return String(localized: "The sticker couldn’t be saved. Try again.")
+        }
+        return nil
+    }
+
+    private func save() async {
+        defer { saving = false }
+        let mode = currentMode
+        let account = AccountBinding(env)
+        guard store.scanAvailable, let revision = mode.revision, let input = draft.input(revision: revision) else { return }
+        saveFailed = false
+        switch mode {
+        case .setup: store.setUpTag(tagID, input: input)
+        case .edit: store.updateTag(tagID, input: input)
+        case .restore: store.restoreTag(tagID, input: input)
+        }
+        await store.sync()
+        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
+        guard store.lastProblem == nil, !store.hasUnsavedWrites, store.tag(tagID)?.revision == revision + 1 else {
+            saveFailed = true
+            return
+        }
+        if let didSave {
+            didSave(mode.isSetup && logNow)
+        } else {
+            dismiss()
+        }
+    }
+}
+
+#Preview("Set up sticker") {
+    HydrationMock.setup(.setup)
+}
+
+#Preview("Edit sticker") {
+    HydrationMock.setup(.edit(1))
+}
+
+#Preview("Restore sticker") {
+    HydrationMock.setup(.restore(2))
+}

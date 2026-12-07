@@ -1,28 +1,19 @@
 # Status — 2026-12-07
 
-## 2026-12-07 · Hydration B1, slice 3
+## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
 
-- Added sticker links and scan coordination for setup, restore, portion choice, duplicate detection,
-  quick add, and a timed confirmation banner with Adjust and Undo.
-- Added Swift Testing coverage for routing, signed-out links, offline and online scans, account changes,
-  and VoiceOver timing. The app and the new suites passed Swift compiler checks. The lead runs the iOS
-  tests. The interface follows in slice 4.
-
-## 2026-12-07 · Hydration B1, slice 2
-
-- Added the account-bound hydration mirror and outbox, including paged changes, conflict resolution,
-  offline totals, guide-value fallback and Demo data. Pending erasures survive sign-out and are purged
-  on account deletion.
-- Added Swift Testing coverage for persistence, replay, erasures, conflicts, gates, account changes
-  and guide values. The lead runs the iOS tests. Sticker routing and the interface follow in slices 3 and 4.
-
-## 2026-12-07 · Hydration B1, slice 1
-
-- Added the hydration wire models, API client and guide calculation from platform PR #342 at `c9e200ff`.
-  The feature flag defaults to off, including when the remote config omits it.
-- Added contract fixtures and tests for decoding, patch encoding, API requests, the guide and the flag.
-  The app sources, affected test files and contract check passed Swift compilation checks. The lead will run
-  the unit tests. Persistence, sticker routing and UI follow in slices 2–4.
+- Done. The app side of platform PR #342 at `c9e200ff` (D390–D395, not merged): wire models, the client, the five
+  `409` codes, `HydrationGuide` (formula 1.0.0, all eight vectors), an offline-first `HydrationStore` (per-account
+  mirror and change feed, an ordered queue replayed by `client_log_id`, `hydration_sync_reset`, the conflict table,
+  erasures kept through sign-out), the `/h/{uuid}` link and `HydrationScanCoordinator` (setup, restore, 120 s
+  duplicate sheet, ask 50 %/100 %, haptic and the 4 s banner with Adjust and Undo), the Nutrition card, the sticker
+  sheets and list, and Add water in Quick log. EN + DE. Plan and decisions: `docs/work/2026-12-07-hydration-b1/plan.md`.
+- Verified on the simulator only (iOS 27.2): unit suites, and the previews as shots (`HydrationShotsTests`, EN/DE,
+  default and AX3). Nothing on a device: a real sticker scan needs the Associated Domains capability and the AASA.
+- Open: B2 (CoreNFC writer, HealthKit water and caffeine, `healthkit_sample_uuid`); a scan that waited for sign-in is
+  dropped if the account's first config hasn't arrived yet when it runs (scan again).
+- Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
+  lists `/h/*` for the app.
 
 ## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
 

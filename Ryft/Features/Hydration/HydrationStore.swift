@@ -56,6 +56,20 @@ final class HydrationStore {
             case .local(let goal): return goal.sweatMl
             }
         }
+
+        var baseMl: Int {
+            switch self {
+            case .served(let goal): return goal.baseMl
+            case .local(let goal): return goal.baseMl
+            }
+        }
+
+        var fallback: Bool {
+            switch self {
+            case .served(let goal): return goal.fallback
+            case .local(let goal): return goal.fallback
+            }
+        }
     }
 
     struct Owner: Equatable {
@@ -103,6 +117,10 @@ final class HydrationStore {
     var today: String { DayFormat.string(from: now) }
     var lastProblem: Problem? { hasCurrentAccount ? problem : nil }
     var syncFailureDetails: String? { hasCurrentAccount ? failureDetails : nil }
+    var hasUnsavedWrites: Bool { hasCurrentAccount && needsSave }
+    var hasOfflineWrites: Bool {
+        hasSignedInAccount && !env.connectivity.isOnline && !state.queue.isEmpty && !needsSave
+    }
 
     var syncState: SyncState {
         guard hasSignedInAccount else { return .idle }
@@ -133,6 +151,28 @@ final class HydrationStore {
     }
 
     func deletedTagSnapshot(_ id: UUID) -> HydrationTag? { hasCurrentAccount ? state.deletedTagSnapshots[id] : nil }
+
+    var recentlyDeletedTags: [HydrationTag] {
+        guard hasCurrentAccount else { return [] }
+        let visible = state.visibleTags
+        return state.deletedTagSnapshots.values.filter { visible[$0.tagId] == nil }.sorted {
+            let first = deletionDate(for: $0)
+            let second = deletionDate(for: $1)
+            return first == second ? $0.tagId.uuidString < $1.tagId.uuidString : first > second
+        }
+    }
+
+    private func deletionDate(for tag: HydrationTag) -> Date {
+        state.tags[tag.tagId]?.deletedAt
+            ?? state.queue.last { $0.write.tagID == tag.tagId && $0.write.isErasure }?.queuedAt
+            ?? tag.updatedAt ?? .distantPast
+    }
+
+    func restoreRevision(for id: UUID) -> Int? {
+        guard tag(id) == nil,
+              !state.queue.contains(where: { $0.write.isErasure && $0.write.tagID == id }) else { return nil }
+        return tombstoneRevision(id)
+    }
 
     func recentLog(forTag tagID: UUID, within seconds: TimeInterval = 120) -> HydrationLog? {
         let now = now
@@ -216,24 +256,27 @@ final class HydrationStore {
 
     func setUpTag(_ id: UUID, input: HydrationTagInput) {
         guard prepareAccount() else { return }
+        problem = nil
         enqueue(.putTag(id, input.atRevision(0)))
     }
 
     func updateTag(_ id: UUID, input: HydrationTagInput) {
         guard prepareAccount(), tag(id) != nil else { return }
+        problem = nil
         enqueue(.putTag(id, input))
     }
 
-    func deleteTag(_ id: UUID) {
+    func deleteTag(_ id: UUID, revision: Int? = nil) {
         guard prepareAccount(), let live = tag(id) else { return }
+        problem = nil
         state.deletedTagSnapshots[id] = live
-        enqueue(.deleteTag(id, revision: live.revision))
+        enqueue(.deleteTag(id, revision: revision ?? live.revision))
     }
 
     func restoreTag(_ id: UUID, input: HydrationTagInput) {
-        guard prepareAccount(), let tombstone = state.tags[id], tombstone.deletedAt != nil,
-              tag(id) == nil, !state.queue.contains(where: { $0.write.isErasure && $0.write.tagID == id }) else { return }
-        enqueue(.restoreTag(id, input.atRevision(tombstone.revision)))
+        guard prepareAccount(), let revision = restoreRevision(for: id) else { return }
+        problem = nil
+        enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input))
     }
 
     func consentClosed() {

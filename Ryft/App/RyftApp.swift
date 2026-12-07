@@ -749,7 +749,7 @@ struct RootTabs: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(TrainCoordinator.self) private var train
     @Environment(\.appEnvironment) private var env
-    @State private var quickLogSelection: (action: QuickLogAction, account: AccountBinding)?
+    @State private var quickLogSelection: (action: QuickLogRoute, account: AccountBinding)?
     @State private var nutritionMealEditor: NutritionMealEditorRoute?
     /// `profile_sheet` was sent for the sheet on screen.
     @State private var profileSheetTracked = false
@@ -817,6 +817,7 @@ struct RootTabs: View {
         }
         .onChange(of: AccountBinding(env)) { _, _ in resetQuickLog() }
         .onChange(of: env.showsNutritionEntry) { _, available in if !available { nutritionMealEditor = nil } }
+        .modifier(HydrationScanOverlay(store: screens.hydration, coordinator: screens.hydrationScan))
     }
 
     private func tab<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {
@@ -827,14 +828,14 @@ struct RootTabs: View {
     }
 
     private var activityDay: Date {
-        QuickLogAction.activityDay(selectedTab: state.selectedTab, fitnessDay: screens.strain.date, today: screens.myDay.today)
+        QuickLogRoute.activityDay(selectedTab: state.selectedTab, fitnessDay: screens.strain.date, today: screens.myDay.today)
     }
 
-    private var quickLogActions: [QuickLogAction] {
+    private var quickLogActions: [QuickLogRoute] {
         let myDay = screens.myDay
-        return QuickLogAction.available(nutrition: env.showsNutritionEntry, train: screens.today.showsTrain,
-                                        myDay: myDay.isEnabled, canAddActivity: myDay.canAdd(on: activityDay),
-                                        journal: screens.journal.isLive, sleep: sleepRoute)
+        return QuickLogRoute.available(nutrition: env.showsNutritionEntry, train: screens.today.showsTrain,
+                                       myDay: myDay.isEnabled, canAddActivity: myDay.canAdd(on: activityDay),
+                                       journal: screens.journal.isLive, sleep: sleepRoute)
     }
 
     /// A4: the morning check-in when it's offered for the night (no tracker sleep), else the manual Add sleep.
@@ -847,7 +848,7 @@ struct RootTabs: View {
                                           manualOffered: offersAddSleep)
     }
 
-    private func selectQuickLogAction(_ action: QuickLogAction) {
+    private func selectQuickLogAction(_ action: QuickLogRoute) {
         guard state.structureV2 else { return }
         env.analytics.track(.quickLogAction(action.analytics))
         quickLogSelection = (action, AccountBinding(env))

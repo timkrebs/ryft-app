@@ -106,7 +106,7 @@ final class AppEnvironment {
         flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
     }
     var hydrationEnabled: Bool {
-        flags.isOn(.hydrationEnabled) && flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+        flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
     }
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)

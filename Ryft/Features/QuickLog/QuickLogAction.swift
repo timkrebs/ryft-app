@@ -1,6 +1,24 @@
 import Foundation
 
-enum QuickLogAction: String, CaseIterable, Identifiable {
+enum QuickLogAction: Hashable, Identifiable {
+    case route(QuickLogRoute)
+    case water
+
+    var id: String {
+        switch self {
+        case .route(let route): route.id
+        case .water: "water"
+        }
+    }
+
+    static func available(_ routes: [QuickLogRoute], hydration: Bool) -> [Self] {
+        let actions = routes.map(Self.route)
+        return hydration ? actions + [.water] : actions
+    }
+}
+
+/// Quick log selections presented by the tab container. Water is presented by QuickLogSheet.
+enum QuickLogRoute: String, CaseIterable, Identifiable {
     case meal, barcode, workout, activity, journal, sleep
 
     var id: String { rawValue }
@@ -63,7 +81,7 @@ enum QuickLogDestination: Identifiable {
     /// Add sleep with `recovery.checkin` on and no tracker sleep for the night (A4).
     case checkin(CheckinSheetModel)
 
-    var id: QuickLogAction {
+    var id: QuickLogRoute {
         switch self {
         case .activity: .activity
         case .journal: .journal
