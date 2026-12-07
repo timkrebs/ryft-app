@@ -36,6 +36,7 @@ struct CrashReportingSettings: Equatable, Sendable {
 struct CrashReportingConfiguration: Equatable, Sendable {
     /// Public DSN for the ryft-ios project in Sentry's EU region.
     static let publicDSN = "https://71b326047c8de8e1c630849ef27ca523@o4512561151344640.ingest.de.sentry.io/4512561210261584"
+    static var hasConfiguredDSN: Bool { !publicDSN.isEmpty }
 
     let dsn: String
     let environment: String

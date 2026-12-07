@@ -4,6 +4,7 @@ import Sentry
 
 @MainActor
 final class SentryCrashReportingSDK: CrashReportingSDK {
+    let canSend = true
     private var transport: CrashReportingTransport?
 
     func start(_ configuration: CrashReportingConfiguration, cacheDirectory: URL?) -> Bool {

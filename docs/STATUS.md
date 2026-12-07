@@ -2,6 +2,13 @@
 
 ## 2026-12-07 · Crash reports (ADR 0028)
 
+- **Opt-in decision.** Crash reporting defaults to off for each account. First-run onboarding and re-consent ask
+  eligible accounts once, and Profile → Privacy and data lets them change the answer. Opting out stops Sentry
+  and purges the queue. The earlier simulator results below cover the SDK and privacy-version gate before this change.
+  The row is hidden in Demo. Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting, consent,
+  onboarding/first-run, Profile/Privacy, analytics prompt and policy-gate and privacy-manifest suites pass (334 tests
+  in 26 suites), and `make lint` passes. Pending: preview captures against the brand board, the question on a device,
+  and a report from a device after opting in.
 - **Done.** Added the privacy-version gate, Profile switch, Sentry adapter, scrubbers, unit suites and dSYM upload step.
   Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting suites, the analytics policy gate, the privacy
   manifest, Profile data, consent withdrawal and the launch suites pass (125 tests). `make lint` passes. The Release
@@ -12,7 +19,7 @@
   and `make lint` passes. Simulator end-to-end run through the gate with its Debug override: `Sentry test error
   1796666930`, captured at 2026-12-07T18:08:50Z; a 2.4 KB request got HTTP 200 0.5 s later.
 - **Open.** Arrival in Sentry is to be confirmed in the `ryft-ios` project. Merge condition: the published privacy
-  2026-12-08 must name Sentry (platform PR #338 didn't on 2026-12-07).
+  2026-12-08 must name Sentry and describe opt-in crash reporting.
 - **PR #208 review round 1.** Disabled HTTP breadcrumbs, removed report URLs, normalized stack and image paths, and
   closed transport and cache access on confirmed withdrawal, opt-out and account departure. The crash gate reads
   the confirmed `GET /v1/me` consent and closes in the same turn a confirmed withdrawal is stored. Simulator (RYFT

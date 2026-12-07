@@ -934,11 +934,11 @@ struct ConsentAgreeTests {
         let profile = h.profile()
         await profile.checkConsent()
         let facts = { ProfileRowFacts(profile, journalLive: false, bedtimeEnabled: true) }
-        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
+        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .crashReports, .nutritionPrivacy])
         (h.env.flags as? StaticFlags)?.overrides[flag] = true
-        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
+        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .crashReports, .nutritionPrivacy])
         (h.env.flags as? StaticFlags)?.overrides[flag] = false
-        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .nutritionPrivacy])
+        #expect(ProfilePage.sections(.privacyAndData, facts()).filter { $0.id != .yourData }.flatMap(\.rows) == [.consent, .withdrawConsent, .crashReports, .nutritionPrivacy])
     }
 
     @Test("S2: Withdraw from a consent not confirmed yet: held while on its way, then Not given", .timeLimit(.minutes(1)))

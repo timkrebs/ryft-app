@@ -74,6 +74,7 @@ final class AppEnvironment {
                                                  guard let auth = self?.auth, !auth.isLeaving else { return nil }
                                                  return auth.session?.user.id.uuidString
                                              },
+                                             isDemo: { [weak self] in self?.isDemo ?? true },
                                              isRestoringAccount: { [weak self] in self?.auth.isRestoring ?? false },
                                              confirmedConsent: { [weak self] in
                                                  guard let self, !isDemo else { return nil }

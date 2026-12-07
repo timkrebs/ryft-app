@@ -625,6 +625,14 @@ struct RootView: View {
                         onboarding.answerAnalytics(share, for: account)
                     })
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                case .signedIn where onboarding.firstRunScreen == .crashReports:
+                    let account = AccountBinding(env)
+                    CrashReportsOptInStepView(progress: onboarding.progress(for: .crashReports),
+                                              back: onboarding.firstRunBackAction(from: .crashReports)) { answer in
+                        guard onboarding.showsCrashReportsStep else { return }
+                        onboarding.answerCrashReports(answer, for: account)
+                    }
+                    .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn where onboarding.firstRunScreen == .health || (!onboarding.isFirstRun && needsHealthIntro):
                     HealthPermissionView(progress: onboarding.progress(for: .health),
                                          back: onboarding.firstRunBackAction(from: .health),

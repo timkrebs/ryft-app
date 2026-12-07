@@ -15,12 +15,161 @@ struct CrashReportingGateTests {
     func aClosedGateNeverStartsTheSDK(inputs: CrashReporting.Inputs) throws {
         let rig = try Rig(inputs: inputs)
         #expect(!CrashReporting.shouldStart(inputs))
+        rig.reporting.setEnabled(true)
+        rig.deliverFreshGET(to: rig.reporting)
         rig.reporting.reevaluate()
         #expect(rig.sdk.starts.isEmpty)
     }
 
-    @Test func aNamingConsentStartsOnceWithTheDefaultOn() throws {
+    @Test(arguments: [false, true])
+    func unansweredAccountsAreOffAndTheLegacyKeyIsDiscarded(legacyOn: Bool) throws {
         let rig = try Rig()
+        if legacyOn { rig.defaults.set(true, forKey: "crashReports.enabled") }
+
+        #expect(!rig.reporting.isEnabled)
+        #expect(rig.reporting.answer == nil)
+        #expect(rig.defaults.object(forKey: "crashReports.enabled") == nil)
+    }
+
+    @Test func freshNamingConsentDoesNotStartWithoutOptIn() throws {
+        let rig = try Rig()
+        rig.deliverFreshGET(to: rig.reporting)
+        rig.reporting.reevaluate()
+        #expect(rig.sdk.starts.isEmpty)
+
+        rig.reporting.setAnswer(.optedOut)
+        rig.reporting.reevaluate()
+        #expect(rig.sdk.starts.isEmpty)
+
+        rig.reporting.setAnswer(.optedIn)
+        #expect(rig.sdk.starts == [rig.configuration])
+    }
+
+    @Test func answersBelongToTheirAccounts() throws {
+        let rig = try Rig()
+        let first = rig.account
+        rig.reporting.setAnswer(.optedIn)
+        #expect(rig.reporting.isEnabled)
+
+        rig.account = UUID().uuidString
+        rig.deliverFreshGET(to: rig.reporting)
+        #expect(!rig.reporting.isEnabled)
+        #expect(rig.reporting.answer == nil)
+        #expect(rig.sdk.starts.isEmpty)
+
+        rig.account = first
+        #expect(rig.reporting.answer == .optedIn)
+        #expect(rig.reporting.isEnabled)
+        rig.inputs.signedIn = false
+        #expect(!rig.reporting.isEnabled)
+        #expect(!rig.reporting.showsPrompt)
+    }
+
+    @Test func promptAvailabilityIsKnownBeforeStoreKitResolvesDistribution() throws {
+        let rig = try Rig()
+        let waiting = rig.makeReporting(sdk: rig.sdk, waitsForConfiguration: true)
+        #expect(waiting.showsPrompt)
+        #expect(!rig.makeReporting(sdk: NoopCrashReportingSDK()).showsPrompt)
+        waiting.setAnswer(.optedIn)
+        rig.deliverFreshGET(to: waiting)
+        #expect(!waiting.showsPrompt)
+        #expect(rig.sdk.starts.isEmpty)
+
+        waiting.setConfiguration(rig.configuration)
+        #expect(rig.sdk.starts == [rig.configuration])
+    }
+
+    @Test func demoIgnoresTheAccountAnswerAndNeverStarts() throws {
+        let rig = try Rig()
+        rig.reporting.setAnswer(.optedIn)
+        rig.demo = true
+        rig.deliverFreshGET(to: rig.reporting)
+        rig.reporting.setAnswer(.optedOut)
+        #expect(!rig.reporting.isEnabled)
+        #expect(!rig.reporting.showsPrompt)
+        #expect(rig.sdk.starts.isEmpty)
+        rig.demo = false
+        #expect(rig.reporting.answer == .optedIn)
+    }
+
+    @Test func profileSwitchStoresBothAnswersAndPurgesOnOptOut() throws {
+        let rig = try Rig()
+        rig.deliverFreshGET(to: rig.reporting)
+        let key = CrashReporting.answerKey(rig.account)
+
+        rig.reporting.setEnabled(true)
+        #expect(rig.reporting.answer == .optedIn)
+        #expect(rig.reporting.isEnabled)
+        #expect(rig.defaults.string(forKey: key) == "in")
+        #expect(rig.sdk.starts == [rig.configuration])
+        let cache = try #require(rig.sdk.cacheDirectories.last)
+        try Data("queued".utf8).write(to: cache.appendingPathComponent("queued-envelope"))
+
+        rig.reporting.setEnabled(false)
+        #expect(rig.reporting.answer == .optedOut)
+        #expect(!rig.reporting.isEnabled)
+        #expect(rig.defaults.string(forKey: key) == "out")
+        #expect(rig.sdk.stops == 1)
+        #expect(!FileManager.default.fileExists(atPath: rig.cacheDirectory.path))
+    }
+
+    @Test func decliningPurgesEvenBeforeTheSDKStarts() throws {
+        let rig = try Rig()
+        try FileManager.default.createDirectory(at: rig.cacheDirectory, withIntermediateDirectories: true)
+        try Data("queued".utf8).write(to: rig.cacheDirectory.appendingPathComponent("queued-envelope"))
+
+        rig.reporting.setAnswer(.optedOut)
+        #expect(rig.reporting.answer == .optedOut)
+        #expect(!rig.reporting.showsPrompt)
+        #expect(rig.sdk.starts.isEmpty)
+        #expect(rig.sdk.stops == 0)
+        #expect(!FileManager.default.fileExists(atPath: rig.cacheDirectory.path))
+    }
+
+    @Test func optingInDiscardsReportsRetainedBeforeTheAnswer() throws {
+        let rig = try Rig()
+        rig.reporting.setEnabled(true)
+        rig.deliverFreshGET(to: rig.reporting)
+        let legacyCache = try #require(rig.sdk.cacheDirectories.last)
+        let report = legacyCache.appendingPathComponent("queued-envelope")
+        try Data("queued".utf8).write(to: report)
+        rig.defaults.removeObject(forKey: CrashReporting.answerKey(rig.account))
+
+        let nextSDK = RecordingSDK()
+        let next = rig.makeReporting(sdk: nextSDK)
+        next.setEnabled(true)
+        #expect(!FileManager.default.fileExists(atPath: report.path))
+        rig.deliverFreshGET(to: next)
+        #expect(nextSDK.starts == [rig.configuration])
+        #expect(nextSDK.cacheDirectories.last != legacyCache)
+    }
+
+    @Test func restoringAnOptedInAccountKeepsItsQueueUntilFreshConsent() throws {
+        let rig = try Rig()
+        rig.reporting.setEnabled(true)
+        rig.deliverFreshGET(to: rig.reporting)
+        let cache = try #require(rig.sdk.cacheDirectories.last)
+        let report = cache.appendingPathComponent("queued-envelope")
+        try Data("queued".utf8).write(to: report)
+
+        let nextSDK = RecordingSDK()
+        let next = rig.makeReporting(sdk: nextSDK)
+        rig.inputs.signedIn = false
+        rig.restoring = true
+        next.reevaluate()
+        #expect(nextSDK.starts.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: report.path))
+
+        rig.inputs.signedIn = true
+        rig.restoring = false
+        rig.deliverFreshGET(to: next)
+        #expect(nextSDK.cacheDirectories == [cache])
+        #expect(FileManager.default.fileExists(atPath: report.path))
+    }
+
+    @Test func aNamingConsentStartsOnceWithExplicitOptIn() throws {
+        let rig = try Rig()
+        rig.reporting.setEnabled(true)
         #expect(rig.reporting.isEnabled)
         #expect(CrashReporting.shouldStart(rig.inputs))
         rig.deliverFreshGET(to: rig.reporting)
@@ -32,6 +181,7 @@ struct CrashReportingGateTests {
 
     @Test func optingOutStopsImmediatelyAndSurvivesRelaunch() throws {
         let rig = try Rig()
+        rig.reporting.setEnabled(true)
         rig.deliverFreshGET(to: rig.reporting)
         rig.reporting.reevaluate()
         rig.reporting.setEnabled(false)
@@ -49,6 +199,7 @@ struct CrashReportingGateTests {
 
     @Test func aWithdrawalStopsAStartedSDKAndPreventsRestart() throws {
         let rig = try Rig()
+        rig.reporting.setEnabled(true)
         rig.deliverFreshGET(to: rig.reporting)
         rig.reporting.reevaluate()
         rig.inputs.consentWithdrawn = true
@@ -60,6 +211,7 @@ struct CrashReportingGateTests {
 
     @Test func signingOutStopsAStartedSDK() throws {
         let rig = try Rig()
+        rig.reporting.setEnabled(true)
         rig.deliverFreshGET(to: rig.reporting)
         rig.reporting.reevaluate()
         rig.inputs.signedIn = false
@@ -74,6 +226,7 @@ struct CrashReportingGateTests {
         var granted = try Fixture.decode(User.self, "me")
         let env = rig.makeEnvironment(sdk: rig.sdk, clock: clock, account: granted.id)
         let state = AppState(env: env)
+        env.crashReporting.setEnabled(true)
         let grant = Consent(policyVersion: "2026-12-08", grantedAt: clock.now())
         granted.consent = grant
         let original = state.repository.store(fetchedUser: granted, askedAt: clock.now())
@@ -118,6 +271,7 @@ struct CrashReportingGateTests {
         do {
             let env = rig.makeEnvironment(sdk: rig.sdk, clock: clock, account: user.id, store: TrainStore(url: storeURL))
             let state = AppState(env: env)
+            env.crashReporting.setEnabled(true)
             #expect(await state.repository.store(fetchedUser: user, askedAt: clock.now()).committed().saved)
         }
         let original = try #require(rig.sdk.cacheDirectories.last)
@@ -167,6 +321,7 @@ struct CrashReportingGateTests {
         let waiting = rig.makeEnvironment(sdk: waitingSDK, waitsForConfiguration: true)
         let state = AppState(env: waiting)
         rig.account = try #require(waiting.auth.accountID)
+        rig.reporting.setEnabled(true)
         rig.deliverFreshGET(to: rig.reporting)
         rig.reporting.reevaluate()
         let original = try #require(rig.sdk.cacheDirectories.last)
@@ -183,6 +338,7 @@ struct CrashReportingGateTests {
         rig.account = incoming
         let nextSDK = RecordingSDK()
         let next = rig.makeReporting(sdk: nextSDK, waitsForConfiguration: true)
+        next.setEnabled(true)
         rig.deliverFreshGET(to: next)
         next.setConfiguration(rig.configuration)
         let replacement = try #require(nextSDK.cacheDirectories.last)
@@ -218,6 +374,7 @@ struct CrashReportingGateTests {
         let lastReport = renewed.appendingPathComponent("account-envelope")
         try Data("queued".utf8).write(to: lastReport)
         rig.account = UUID().uuidString
+        rig.defaults.set("in", forKey: CrashReporting.answerKey(rig.account))
         let newAccountSDK = RecordingSDK()
         rig.deliverFreshGET(to: rig.makeReporting(sdk: newAccountSDK))
         let newAccountPath = try #require(newAccountSDK.cacheDirectories.last)
@@ -225,7 +382,8 @@ struct CrashReportingGateTests {
         #expect(!FileManager.default.fileExists(atPath: lastReport.path))
     }
 
-    private final class RecordingSDK: CrashReportingSDK {
+    final class RecordingSDK: CrashReportingSDK {
+        let canSend = true
         var starts: [CrashReportingConfiguration] = []
         var stops = 0
         var cacheDirectories: [URL] = []
@@ -256,6 +414,8 @@ struct CrashReportingGateTests {
         var cacheDirectory: URL { directory.appendingPathComponent("crash-reports", isDirectory: true) }
         var account = UUID().uuidString
         var grantedAt = Date(timeIntervalSince1970: 1_796_000_000)
+        var demo = false
+        var restoring = false
         var inputs: CrashReporting.Inputs
         lazy var reporting = makeReporting(sdk: sdk)
 
@@ -276,9 +436,11 @@ struct CrashReportingGateTests {
             reporting.confirmFetchedConsent(consent, replacing: consent, for: account)
         }
 
-        func makeReporting(sdk: RecordingSDK, waitsForConfiguration: Bool = false) -> CrashReporting {
+        func makeReporting(sdk: CrashReportingSDK, waitsForConfiguration: Bool = false) -> CrashReporting {
             CrashReporting(sdk: sdk, defaults: defaults, configuration: waitsForConfiguration ? nil : configuration,
                            cacheDirectory: cacheDirectory, accountID: { [unowned self] in inputs.signedIn ? account : nil },
+                           isDemo: { [unowned self] in demo },
+                           isRestoringAccount: { [unowned self] in restoring },
                            confirmedConsent: { [unowned self] in consent },
                            consentWithdrawn: { [unowned self] in inputs.consentWithdrawn })
         }

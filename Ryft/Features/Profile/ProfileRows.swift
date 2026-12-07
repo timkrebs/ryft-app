@@ -165,7 +165,8 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
             return [
                 .init(.consent, consentRows(f)),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
-                .init(.crashReports, f.isSignedIn ? [.crashReports] : []),
+                // Demo keeps no per-account answer, so the switch would do nothing there.
+                .init(.crashReports, f.isSignedIn && !f.isDemo ? [.crashReports] : []),
                 .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo ? [.nutritionPrivacy] : []),
                 .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
                     + (f.isSignedIn ? [.deleteAccount] : [])),

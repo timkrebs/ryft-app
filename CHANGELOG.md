@@ -17,7 +17,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
-- Crash reports help diagnose crashes, freezes and errors after you agree to a privacy policy that names Sentry. You can turn them off in Profile → Privacy and data.
+- Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
 - Choose the meal type on the serving preview when adding a food to a new or existing meal.
 - Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
 - Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.

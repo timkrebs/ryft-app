@@ -34,7 +34,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Requirement (guideline) | Status | Evidence |
 | --- | --- | --- |
 | Privacy manifest in the app target. `NSPrivacyTracking = false`, no tracking domains (5.1.2) | ok (fixed) | `Ryft/PrivacyInfo.xcprivacy` |
-| Collected data types for App Functionality (5.1.1), linked to the user and unused for tracking. Health (including sex and body weight, RFT-142), Fitness, Email Address, Name, User ID, **Device ID** (per-install sync id), **Other User Content** (workout notes, journal answers, feedback) and **Other Diagnostic Data** (Report a problem → Include diagnostics, including catalog tracker IDs with tracker setup on). Opt-in PostHog analytics also use unlinked **Product Interaction**, **Other Usage Data** and **Performance Data** (timing ranges), and add the Analytics purpose to **Device ID** and **Other Diagnostic Data** (ADR 0026). Gated Sentry reporting uses unlinked **Crash Data**, **Performance Data** and **Other Diagnostic Data** for App Functionality (ADR 0028). Other Diagnostic Data stays linked in the declaration because the support flow links it. | update App Store Connect before shipping Sentry | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes`, `PostHogSink.configuration`, `SentryCrashReportingSDK` |
+| Collected data types for App Functionality (5.1.1), linked to the user and unused for tracking. Health (including sex and body weight, RFT-142), Fitness, Email Address, Name, User ID, **Device ID** (per-install sync id), **Other User Content** (workout notes, journal answers, feedback) and **Other Diagnostic Data** (Report a problem → Include diagnostics, including catalog tracker IDs with tracker setup on). Opt-in PostHog analytics also use unlinked **Product Interaction**, **Other Usage Data** and **Performance Data** (timing ranges), and add the Analytics purpose to **Device ID** and **Other Diagnostic Data** (ADR 0026). Opt-in Sentry reporting uses unlinked **Crash Data**, **Performance Data** and **Other Diagnostic Data** for App Functionality and never for tracking (ADR 0028). Other Diagnostic Data stays linked in the declaration because the support flow links it. | update App Store Connect before shipping Sentry | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes`, `PostHogSink.configuration`, `SentryCrashReportingSDK` |
 | Required-reason APIs. App code uses only `UserDefaults` (`CA92.1`). No file timestamps, boot time, disk space or keyboards in app code (the manifest's `C617.1` and `35F9.1` cover the cleanup and the PostHog SDK; next row) | ok (fixed) | grep of `Ryft/`, `RyftWidgets/` |
 | Packages. swift-crypto ships its own manifests, and so do posthog-ios (Product Interaction, Other Usage Data; `CA92.1`, `35F9.1`, `C617.1`, merged into the app's) and its vendored PLCrashReporter. supabase-swift, swift-http-types, swift-clocks, swift-concurrency-extras, xctest-dynamic-overlay and swift-asn1 call no required-reason API, so they need none. The session is in the Keychain, not `UserDefaults`. Apple frameworks (SwiftData, HealthKit) are exempt | ok | grep of `SourcePackages/checkouts/*/Sources` |
 | Xcode **Generate Privacy Report** on an archive lists exactly the declared types | user | Organizer → Archives → Generate Privacy Report (needs the signed archive) |
@@ -44,7 +44,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | HealthKit data never used for ads or marketing, never sold, only sent to the user's own RYFT account (5.1.2(vi), 5.1.3(i)) | ok | No ad SDK. Analytics events are closed tokens (`AnalyticsEvent`), never a health value, sent to PostHog EU only after the opt-in; `APIClient` talks only to the RYFT hosts |
 | Health permission requested in context. An explanation screen comes first, after sign-in, never on cold launch (5.1.1(iv), HIG HealthKit) | ok (fixed) | `Features/Onboarding/HealthPermissionView.swift`; `RyftApp.bootstrap` |
 | App fully usable when Health access is denied. Calm empty state with a way to the Health permissions (5.1.1(iv)) | ok (fixed) | `HealthAccessHint` on Today, Sleep and Strain |
-| Processors for the privacy policy. RYFT hosts health data on AWS (eu-central-1), Supabase (EU) handles authentication, PostHog (EU) receives opt-in usage analytics, and Sentry (EU) receives gated crash and performance data. | user | privacy policy text (below) |
+| Processors for the privacy policy. RYFT hosts health data on AWS (eu-central-1), Supabase (EU) handles authentication, PostHog (EU) receives opt-in usage analytics, and Sentry (EU) receives opt-in crash and performance data. | user | privacy policy text (below) |
 | Analytics only with consent (GDPR Art. 6(1)(a)): its own onboarding step before Apple Health, two equal buttons, a switch in Profile → Privacy and data. Off stops sending at once and deletes the queue and the anonymous id. Nothing is sent in the simulator, demo mode or before the opt-in | ok | `AnalyticsOptInStepView`, `AnalyticsOptInRow` (`ProfileRows` `.analytics`), `Analytics`, `PostHogSink`, `PostHogFence`; ADR 0026 |
 | Privacy policy linked in the app (5.1.1(i)): Profile → Legal, Welcome, Create account | ok (fixed) | `ProfileRows` (`.legal`), `WelcomeView`, `CreateAccountView` (in-app Safari) |
 | Terms of Use in Profile → Legal | ok (fixed) | same |
@@ -75,8 +75,8 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 1. Add **Crash Data** for **App Functionality**, unlinked and unused for tracking. Add **App Functionality** to
    **Performance Data**, which is also unlinked and unused for tracking. **Other Diagnostic Data** already lists
    **App Functionality** and remains linked in the declaration because of support reports.
-2. The privacy policy must name Sentry as the EU crash and performance processor and describe the accepted-version
-   gate, the default-on switch in Profile → Privacy and data, what the reports include, and the retention period.
+2. The privacy policy must name Sentry as the EU crash and performance processor and describe the separate opt-in,
+   the accepted-version gate, withdrawal in Profile → Privacy and data, what the reports include, and the retention period.
 
 ## 2. Health claims and content
 
@@ -183,7 +183,8 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
    - what is collected (the types above, and what comes from Apple Health) and why
    - processors: AWS eu-central-1 hosts the RYFT platform; Supabase (EU) handles sign-in; PostHog (EU)
      receives usage analytics only from users who opt in (consent, Art. 6(1)(a)). Sentry (EU) receives crash reports
-     after agreement to a privacy version that names Sentry and while the Crash reports switch is on.
+     only after the user separately opts in and agrees to a privacy version that names Sentry. The reports are unlinked
+     and unused for tracking.
    - retention, and deletion: in the app via Delete account, which also revokes Sign in
      with Apple
    - GDPR rights (access, export via Export my data, rectification, erasure,

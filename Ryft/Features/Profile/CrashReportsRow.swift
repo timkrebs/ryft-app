@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Profile → Privacy and data's install-wide crash-reporting preference.
+/// Profile → Privacy and data's crash-reporting choice for the current account.
 struct CrashReportsRow: View {
     @Environment(\.appEnvironment) private var env
 

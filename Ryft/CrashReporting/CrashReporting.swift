@@ -7,6 +7,7 @@ import OSLog
 
 @MainActor
 protocol CrashReportingSDK {
+    var canSend: Bool { get }
     func start(_ configuration: CrashReportingConfiguration, cacheDirectory: URL?) -> Bool
     func stop()
     #if DEBUG
@@ -16,6 +17,7 @@ protocol CrashReportingSDK {
 
 struct NoopCrashReportingSDK: CrashReportingSDK {
     nonisolated init() {}
+    var canSend: Bool { false }
     func start(_ configuration: CrashReportingConfiguration, cacheDirectory: URL?) -> Bool { false }
     func stop() {}
     #if DEBUG
@@ -28,10 +30,15 @@ enum CrashReportingPolicy {
     nonisolated static let namingPolicyVersions: Set<String> = ["2026-12-08"]
 }
 
-/// Owns the install's preference and the lifetime of the crash-reporting SDK.
+/// Owns each account's answer on this device and the lifetime of the crash-reporting SDK.
 @MainActor
 @Observable
 final class CrashReporting {
+    enum OptIn: String, Sendable {
+        case optedIn = "in"
+        case optedOut = "out"
+    }
+
     struct Inputs: Sendable {
         var signedIn: Bool
         var consentedVersion: String?
@@ -53,12 +60,13 @@ final class CrashReporting {
         case signedOut, consentWithdrawn, disabled, privacyVersion
     }
 
-    nonisolated static let enabledKey = "crashReports.enabled"
+    nonisolated static func answerKey(_ account: String) -> String { "crashReports.answer.\(account)" }
 
     private let sdk: CrashReportingSDK
     private let defaults: UserDefaults
     private let cache: CrashReportCache?
     private let accountID: @MainActor () -> String?
+    private let isDemo: @MainActor () -> Bool
     private let isRestoringAccount: @MainActor () -> Bool
     private let confirmedConsent: @MainActor () -> Consent?
     private let consentWithdrawn: @MainActor () -> Bool
@@ -67,11 +75,21 @@ final class CrashReporting {
     @ObservationIgnored private var runningOwner: String?
     @ObservationIgnored private var observing = false
 
-    // UserDefaults supplies the persisted preference and this revision makes writes observable.
-    private var preferenceRevision = 0
-    var isEnabled: Bool {
-        _ = preferenceRevision
-        return defaults.object(forKey: Self.enabledKey) == nil || defaults.bool(forKey: Self.enabledKey)
+    private var currentAccount: String? { isDemo() ? nil : accountID() }
+
+    // UserDefaults supplies the answer and this revision makes writes observable.
+    private var answerRevision = 0
+    var answer: OptIn? {
+        _ = answerRevision
+        guard let account = currentAccount else { return nil }
+        return defaults.string(forKey: Self.answerKey(account)).flatMap(OptIn.init(rawValue:))
+    }
+
+    var isEnabled: Bool { answer == .optedIn }
+
+    /// The SDK and DSN are known at launch, even when StoreKit is still resolving the distribution.
+    var showsPrompt: Bool {
+        sdk.canSend && CrashReportingConfiguration.hasConfiguredDSN && currentAccount != nil && answer == nil
     }
 
     #if DEBUG
@@ -80,6 +98,7 @@ final class CrashReporting {
 
     init(sdk: CrashReportingSDK = NoopCrashReportingSDK(), defaults: UserDefaults,
          configuration: CrashReportingConfiguration?, cacheDirectory: URL? = nil, accountID: @escaping @MainActor () -> String?,
+         isDemo: @escaping @MainActor () -> Bool = { false },
          isRestoringAccount: @escaping @MainActor () -> Bool = { false },
          confirmedConsent: @escaping @MainActor () -> Consent?, consentWithdrawn: @escaping @MainActor () -> Bool) {
         self.sdk = sdk
@@ -87,17 +106,30 @@ final class CrashReporting {
         self.configuration = configuration
         cache = cacheDirectory.map { CrashReportCache(directory: $0, defaults: defaults) }
         self.accountID = accountID
+        self.isDemo = isDemo
         self.isRestoringAccount = isRestoringAccount
         self.confirmedConsent = confirmedConsent
         self.consentWithdrawn = consentWithdrawn
+        defaults.removeObject(forKey: "crashReports.enabled")
     }
 
     nonisolated static func shouldStart(_ inputs: Inputs) -> Bool { inputs.stopReason == nil }
 
     func setEnabled(_ enabled: Bool) {
-        defaults.set(enabled, forKey: Self.enabledKey)
-        preferenceRevision += 1
-        reevaluate()
+        setAnswer(enabled ? .optedIn : .optedOut)
+    }
+
+    func setAnswer(_ answer: OptIn) {
+        guard let account = currentAccount else { return }
+        // A new opt-in only covers reports collected after the answer.
+        if answer == .optedIn, !isEnabled { stopAndPurge() }
+        defaults.set(answer.rawValue, forKey: Self.answerKey(account))
+        answerRevision += 1
+        if answer == .optedOut {
+            stopAndPurge()
+        } else {
+            reevaluate()
+        }
     }
 
     /// Release resolves the app's distribution through StoreKit before the SDK can start.
@@ -109,7 +141,7 @@ final class CrashReporting {
 
     /// Called in the same turn that the repository accepts a live account's GET /v1/me answer.
     func confirmFetchedConsent(_ consent: Consent?, replacing previousConsent: Consent?, for account: String) {
-        guard accountID() == account else { return }
+        guard currentAccount == account else { return }
         verifiedGrant = consent.map { (account, $0) }
         if consent == nil || consent != previousConsent { stopAndPurge() }
         reevaluate()
@@ -118,7 +150,8 @@ final class CrashReporting {
     func reevaluate() {
         let (inputs, account, consent, restoring, verified) = readInputs()
         if let verifiedGrant, verifiedGrant.account != account { self.verifiedGrant = nil }
-        if restoring, !inputs.signedIn, inputs.enabled, !inputs.consentWithdrawn { return }
+        // Wait for auth to identify whose answer and queue this is.
+        if restoring, !inputs.signedIn, !inputs.consentWithdrawn { return }
         if let reason = inputs.stopReason {
             let wasRunning = runningOwner != nil
             stopAndPurge()
@@ -141,7 +174,7 @@ final class CrashReporting {
         let owner = Data(SHA256.hash(data: binding)).base64EncodedString()
         guard runningOwner != owner else { return }
         if runningOwner != nil { stopAndPurge() }
-        guard let configuration else { return }
+        guard sdk.canSend, let configuration, !configuration.dsn.isEmpty else { return }
         let cacheDirectory: URL?
         do {
             cacheDirectory = try cache?.prepare(owner: owner)
@@ -192,20 +225,15 @@ final class CrashReporting {
     }
 
     private func readInputs() -> (Inputs, String?, Consent?, restoring: Bool, verified: Bool) {
-        var account = accountID()
+        let account = currentAccount
         var consent = confirmedConsent()
-        let restoring = isRestoringAccount()
+        let restoring = !isDemo() && isRestoringAccount()
         #if DEBUG
-        // `-RyftCrashReportingAssumeConsent YES` (Debug only, compiled out of Release) stands in for a signed-in
-        // account with a freshly confirmed grant for the newest listed version.
-        // A withdrawal and the switch still decide.
-        let assumedVersion = Self.hasLaunchFlag("RyftCrashReportingAssumeConsent")
+        // Debug can stand in for a fresh grant to the newest named policy. It still needs an opted-in account.
+        let assumedVersion = account != nil && Self.hasLaunchFlag("RyftCrashReportingAssumeConsent")
             ? CrashReportingPolicy.namingPolicyVersions.max() : nil
-        if let version = assumedVersion {
-            account = account ?? "debug-simulator"
-            if consent?.policyVersion != version {
-                consent = Consent(policyVersion: version, grantedAt: .distantPast)
-            }
+        if let version = assumedVersion, consent?.policyVersion != version {
+            consent = Consent(policyVersion: version, grantedAt: .distantPast)
         }
         let assumesConsent = assumedVersion != nil
         #else
