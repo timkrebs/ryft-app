@@ -58,6 +58,11 @@ enum CrashReportingSelfCheck {
         let user = Sentry.User(userId: "private account")
         user.email = "name@example.com"
         user.ipAddress = "192.0.2.1"
+        user.username = "private name"
+        let geo = Geo()
+        geo.city = "Synthetic City"
+        geo.countryCode = "DE"
+        user.geo = geo
         event.user = user
         event.serverName = "192.0.2.1"
         event.extra = ["body": "private payload"]
@@ -66,7 +71,14 @@ enum CrashReportingSelfCheck {
         event.breadcrumbs = [http, touch]
 
         guard let scrubbed = beforeSend(event) else { return failures + ["event dropped"] }
-        check(scrubbed.user == nil, "user kept")
+        // Only the placeholder address: nothing that names the person, and nothing for Sentry to locate.
+        check(scrubbed.user?.ipAddress == CrashScrubber.placeholderIPAddress, "ip address not the placeholder")
+        check(scrubbed.user?.userId == nil, "user id kept")
+        check(scrubbed.user?.email == nil, "user email kept")
+        check(scrubbed.user?.username == nil, "username kept")
+        check(scrubbed.user?.name == nil, "user name kept")
+        check(scrubbed.user?.geo == nil, "user geo kept")
+        check(scrubbed.user?.data == nil, "user data kept")
         check(scrubbed.serverName == nil, "server name kept")
         check(scrubbed.extra == nil, "extra kept")
         check(scrubbed.request?.url == cleanURL, "request url query kept")

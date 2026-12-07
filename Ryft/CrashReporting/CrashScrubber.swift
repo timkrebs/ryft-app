@@ -9,6 +9,10 @@ enum CrashScrubber {
         let data: [String: Any]
     }
 
+    /// The only `user.ip_address` an event carries: unspecified (`0.0.0.0`), so Sentry has no address to locate and
+    /// doesn't fall back to the connection's (ADR 0028). Never a person's address.
+    static let placeholderIPAddress = "0.0.0.0"
+
     private static let messageCategories: Set<String> = ["app.lifecycle", "device.event", "navigation", "ui.lifecycle"]
     private static let breadcrumbCategories = messageCategories.union(["http", "network.event"])
     private static let breadcrumbTypes: Set<String> = ["default", "http", "navigation", "system"]

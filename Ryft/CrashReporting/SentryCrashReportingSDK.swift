@@ -38,8 +38,10 @@ final class SentryCrashReportingSDK: CrashReportingSDK {
 
     #if DEBUG
     func captureTestError(message: String) {
+        // 9.36.1 builds an NSError's exception value (the issue title) from `NSDebugDescriptionErrorKey`, not from
+        // the localized description (`SentryClient+ErrorEvents.m`, `exceptionForError:`), so the message goes there.
         let error = NSError(domain: "dev.timkrebs.ryft.crash-reporting", code: 1,
-                            userInfo: [NSLocalizedDescriptionKey: message])
+                            userInfo: [NSLocalizedDescriptionKey: message, NSDebugDescriptionErrorKey: message])
         _ = SentrySDK.capture(error: error)
     }
     #endif
@@ -81,7 +83,13 @@ final class SentryCrashReportingSDK: CrashReportingSDK {
         fields["message"] = event.message?.formatted
         let scrubbed = CrashScrubber.eventFields(fields)
 
-        event.user = nil
+        // No user, except a fixed non-routable address. `sendDefaultPii = false` already makes 9.36.1 send
+        // `sdk.settings.infer_ip = "never"` (SentrySdkInfo.swift, CHANGELOG #5877), yet Sentry still filled `user.geo`
+        // (a city) from the connection's IP for an event with no `user.ip_address` (event RYFT-IOS-1, 2026-12-07). With
+        // an address of its own the event has nothing to locate, and no person's address is ever sent.
+        let user = Sentry.User()
+        user.ipAddress = CrashScrubber.placeholderIPAddress
+        event.user = user
         event.serverName = nil
         event.extra = nil
         event.tags = nil

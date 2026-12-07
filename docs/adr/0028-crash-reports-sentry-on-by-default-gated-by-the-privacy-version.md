@@ -30,6 +30,11 @@ analytics service under ADR 0026. The platform already stores the account's acce
   are disabled.
 - Sentry Cocoa creates a local installation identifier. The event hook removes it from outgoing reports with the
   rest of the user context. Closing the SDK cancels its network session and clears its dedicated diagnostic cache.
+- **No location.** `sendDefaultPii = false` makes 9.36.1 send `sdk.settings.infer_ip = "never"` (`SentrySdkInfo.swift`;
+  CHANGELOG #5877). Even so, the first test event (RYFT-IOS-1, 2026-12-07) arrived with `user.geo` (city, region,
+  country). For an event with no `user.ip_address`, Sentry had located the connection's IP. So `beforeSend` replaces
+  the user with one that holds only `ip_address = "0.0.0.0"` (`CrashScrubber.placeholderIPAddress`). Sentry gets an
+  unspecified address and no person's address. Every test event must be checked for an absent `user.geo`.
 
 ## Consequences
 
