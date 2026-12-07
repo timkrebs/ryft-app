@@ -211,6 +211,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Demo data left open past midnight: Strain and My Day show the demo's today with its workouts, not an empty day.
 - “How RYFT scores” in the coach’s Why sheet shows personal values where the tab and guide agree on the brief’s day.
   The guide can restore a saved morning check-in estimate when it opens.
 - The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
