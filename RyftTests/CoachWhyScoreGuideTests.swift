@@ -131,6 +131,26 @@ struct CoachWhyScoreGuideTests {
         #expect(todayLink(briefDay: yesterday).content == day.scoreGuide)
     }
 
+    /// #200: the pickers' day is `selectedDay`; the guide compares against the day the tab shows, so a step back to
+    /// yesterday withholds Today's values from Fitness and Sleep.
+    @Test func guideFollowsThePickersSelectedDay() {
+        let window = MockData.Window(endingOn: now)
+        state.today = window.today
+        // Sleep's Previous reaches the oldest cached night: give it the three before today.
+        state.history = (1...3).map { window.detail(for: DayFormat.shift(now, days: -$0)).score } + [window.today.score]
+        let fitness = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        let sleep = SleepViewModel(state: state)
+        sleep.mode = .day
+        let yesterday = DayFormat.string(from: DayFormat.shift(now, days: -1))
+        fitness.step(to: DayFormat.shift(now, days: -1))
+        sleep.step(by: -1)
+        #expect(fitness.selectedDay == yesterday && sleep.selectedDay == yesterday)
+        #expect(fitness.coachScoreGuideDisplay.day == yesterday)
+        #expect(sleep.coachScoreGuideDisplay.day == yesterday)
+        #expect(link(briefDay: todayKey) { fitness.coachScoreGuideDisplay }.content == ScoreGuideContent(score: nil))
+        #expect(link(briefDay: todayKey) { sleep.coachScoreGuideDisplay }.content == ScoreGuideContent(score: nil))
+    }
+
     @Test func whyGuideWithholdsRecoveryDuringBaselineCalibration() throws {
         var score = DailyScore(day: todayKey, readiness: 74, state: .calibrating, recovery: 73, baselineDays: 3,
                                calibrating: true, computedAt: now, scoringState: .scored)
