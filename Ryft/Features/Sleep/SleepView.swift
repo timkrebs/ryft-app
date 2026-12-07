@@ -47,13 +47,19 @@ struct SleepView: View {
     /// The brief's Recovery slice in Day mode on the account's current day.
     private var coachRow: CoachRowSlot? {
         screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
-                               displayedDay: DayFormat.string(from: model.date))
+                               displayedDay: model.selectedDay)
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
     }
 
     var body: some View {
+        let night = model.mode == .day ? model.selectedDay : nil
+        // Keep the selected night's load running when the phone's today changes.
+        let refreshed = if let night { state.repository.detailFetchedAt(night) } else { state.lastUpdated }
+        let key = TaskKey(mode: model.mode, night: night, refreshed: refreshed, account: AccountBinding(state.env),
+                          schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
+                          plannerOnline: model.mode == .plan ? model.isOnline : nil)
         NavigationStack {
-            SleepPage(header: model.header, mode: Bindable(model).mode, modes: model.modes, step: step,
+            SleepPage(header: model.header, mode: Bindable(model).mode, modes: model.modes, step: model.step(by:),
                       structureV2: state.structureV2) {
                 switch model.mode {
                 case .day:
@@ -79,10 +85,15 @@ struct SleepView: View {
             }
         }
         // Bedtime follows Bedtime & wake: a new schedule loads again (tonight's bedtime, until the picker moves).
-        .task(id: TaskKey(mode: model.mode, refreshed: state.lastUpdated,
-                          schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
-                          plannerOnline: model.mode == .plan ? model.isOnline : nil)) {
+        .task(id: key) {
             await model.load(bedtime: screens.bedtime)
+            guard !Task.isCancelled else { return }
+            if let announcement = model.takeStepAnnouncement(for: key.night) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
         }
         // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
@@ -97,17 +108,11 @@ struct SleepView: View {
 
     private struct TaskKey: Equatable {
         let mode: SleepMode
+        let night: String?
         let refreshed: Date?
+        let account: AccountBinding
         let schedule: SleepSchedule?
         let plannerOnline: Bool?
-    }
-
-    /// A step re-reads the new night once it has loaded (§P4-8).
-    private func step(_ days: Int) {
-        Task {
-            await model.step(by: days)
-            AccessibilityNotification.Announcement(model.stepAnnouncement).post()
-        }
     }
 }
 

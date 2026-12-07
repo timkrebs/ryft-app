@@ -140,6 +140,8 @@ final class AppState {
 
     let env: AppEnvironment
     let repository: Repository
+    /// The day boundary shared by Fitness and Sleep, including when their models are built directly in tests.
+    @ObservationIgnored private(set) lazy var pickerDayBoundary = PickerDayBoundary(state: self)
     /// RYFT's local notifications (ADR 0024): bedtime's wind-down, the journal reminder and "not syncing". The one writer
     /// of the account's local requests; it forgets with the other account-state forgetters.
     @ObservationIgnored private(set) lazy var reminders: ReminderScheduler = {

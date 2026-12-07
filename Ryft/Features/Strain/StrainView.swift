@@ -28,7 +28,11 @@ struct StrainView: View {
         // The brief behind the coach row: Today's trigger, joining its flight (Fitness first by a deep link reads it too).
         .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
         .coachWhySheet($whyOpening, model: screens.coachBrief)
-        .task(id: TaskKey(date: model.date, refreshed: state.lastUpdated)) {
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
+        }
+        .task(id: TaskKey(day: model.selectedDay, refreshed: state.repository.detailFetchedAt(model.selectedDay),
+                          account: AccountBinding(state.env))) {
             await model.load()
             guard !Task.isCancelled else { return }
             if let announcement = model.takeStepAnnouncement() {
@@ -49,8 +53,9 @@ struct StrainView: View {
     }
 
     private struct TaskKey: Equatable {
-        let date: Date
+        let day: String
         let refreshed: Date?
+        let account: AccountBinding
     }
 
     private var content: StrainPageContent {
@@ -70,7 +75,7 @@ struct StrainView: View {
     /// The brief's Training slice, today only (`CoachBriefModel.row`); its tap opens the Why sheet at Training.
     private var coachRow: CoachRowSlot? {
         screens.coachBrief.row(.training, strainSoFar: model.strainSoFar, locale: locale, structureV2: state.structureV2,
-                               displayedDay: DayFormat.string(from: model.date))
+                               displayedDay: model.selectedDay)
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .training) } }
     }
 
