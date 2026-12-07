@@ -30,7 +30,9 @@ private func day(_ offset: Int, from date: Date = .now) -> String {
 @MainActor
 struct TodayViewModelTests {
     @Test func loadsTheBriefing() async {
-        let (env, state, _) = makeState()
+        // Noon on the mock's frozen day: today's score exists only there.
+        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: MockData.today)!
+        let (env, state, _) = makeState(now: noon)
         let vm = {
             let sync = SyncService.ungated(env: env)
             return TodayViewModel(state: state, sync: sync, coordinator: coordinator(state, sync), apiStatus: APIStatus())
@@ -237,8 +239,8 @@ struct TodayViewModelTests {
     /// With data on screen a failure changes nothing until it lasts: 3 in a row and older than 2 h.
     @Test func failureWithDataShowsNoCardUntilThreeFailuresAndTwoHours() async {
         let api = MockPlatformAPI()
-        // Morning, so 2 h later is still the same day (a new day has no data of its own yet).
-        let morning = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: .now)!
+        // Morning on the mock's frozen day, so 2 h later is still the same day (a new day has no data of its own yet).
+        let morning = Calendar.current.date(bySettingHour: 8, minute: 0, second: 0, of: MockData.today)!
         let (env, state, clock) = makeState(api: api, now: morning)
         let vm = {
             let sync = SyncService.ungated(env: env)
@@ -1725,23 +1727,41 @@ struct StrainViewModelTests {
     }
 
     @Test func pastDayLoadsItsDetail() async {
-        let api = MockPlatformAPI()
-        let (_, state, _) = makeState(api: api)
-        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
-        vm.select(DayFormat.shift(.now, days: -1))
+        await checkPastDayLoadsItsDetail(now: TestClock().now())
+    }
 
-        await vm.load()
+    @Test func pastDayUsesTheOriginalTestDateWhenTheLoadCrossesMidnight() async throws {
+        let midnight = try #require(DayFormat.date(from: "2020-03-01"))
+        await checkPastDayLoadsItsDetail(now: midnight.addingTimeInterval(-1), advanceDuringLoad: .seconds(2))
+    }
+
+    private func checkPastDayLoadsItsDetail(now: Date, advanceDuringLoad: Duration = .zero) async {
+        let source = HeldDayAnswers(detail: [12], list: 0, held: true)
+        let api = MockPlatformAPI(screens: source)
+        let (_, state, clock) = makeState(api: api, now: now)
+        let requested = DayFormat.shift(now, days: -1)
+        let expected = DayFormat.string(from: requested)
+        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        vm.select(requested)
+
+        let load = Task { await vm.load() }
+        #expect(await eventually { source.dayHold.waiting == 1 })
+        clock.advance(by: advanceDuringLoad)
+        source.dayHold.release()
+        await load.value
 
         #expect(!vm.isToday)
         #expect(vm.title == String(localized: "Yesterday"))
-        #expect(vm.detail?.score.day == day(-1))
+        #expect(vm.detail?.score.day == expected)
         #expect(api.count("day") == 1)
         #expect(vm.week[5].isSelected)
     }
 
     @Test func deltaAgainstTheSevenDaysBefore() {
-        let (_, state, _) = makeState()
-        state.history = (1...7).map { DailyScore(day: day(-$0), strain: 10) } + [DailyScore(day: day(0), strain: 13)]
+        let (_, state, clock) = makeState()
+        let now = clock.now()
+        state.history = (1...7).map { DailyScore(day: day(-$0, from: now), strain: 10) }
+            + [DailyScore(day: day(0, from: now), strain: 13)]
         let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
         #expect(vm.strain == 13)
         #expect(vm.strainDelta == MetricDelta(current: 13, reference: 10))
@@ -1762,8 +1782,10 @@ struct StrainViewModelTests {
 
     @Test func offlineKeepsTheCachedDay() async throws {
         let api = MockPlatformAPI()
-        let (_, state, _) = makeState(api: api)
-        _ = try await state.dayDetail(for: .now) // cached once
+        let (_, state, clock) = makeState(api: api)
+        let now = clock.now()
+        let key = DayFormat.string(from: now)
+        _ = try await state.dayDetail(for: now) // cached once
         api.failure = APIError.transport(URLError(.notConnectedToInternet))
         let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
 
@@ -1771,6 +1793,7 @@ struct StrainViewModelTests {
 
         #expect(vm.error == nil)
         #expect(vm.detail != nil)
+        #expect(vm.detail?.score.day == key)
     }
 }
 

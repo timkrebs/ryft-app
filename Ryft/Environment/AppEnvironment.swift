@@ -79,11 +79,20 @@ final class AppEnvironment {
         return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
                      consentWithdrawn: withdrawn)
     }
-    /// Fixed for previews (on) and tests (off); live follows the Demo data switch.
+    /// Previews and tests pin Demo data by default; live follows the switch.
     private let demoOverride: Bool?
 
     /// Demo mode serves the realistic sample history instead of the account.
     var isDemo: Bool { demoOverride ?? settings.demoMode }
+
+    /// Day selection follows the demo's history even when the phone has moved to another day.
+    func daySelectionNow(in calendar: Calendar, liveNow: Date? = nil) -> Date {
+        guard isDemo else { return liveNow ?? clock.now() }
+        let window = (demoAPI as? MockPlatformAPI)?.demoWindow ?? MockData.window
+        let day = DayFormat.string(from: window.lastDay, calendar: window.calendar)
+        return DayFormat.date(from: day, calendar: calendar) ?? window.lastDay
+    }
+
     var showsNutritionEntry: Bool {
         !isDemo && auth.accountID != nil && flags.nutritionAccess != .unavailable
     }
@@ -194,7 +203,7 @@ final class AppEnvironment {
                      analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
                      persistence: Persistence? = nil, background: BackgroundAvailability? = nil,
                      defaults: UserDefaults? = nil, storeKit: StoreKitClient = MockStoreKitClient(),
-                     demo: Bool = false) -> AppEnvironment {
+                     demo: Bool? = false) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
         // every sign-out) write `lastSync` and `healthIntroDone` there. A test of a relaunch passes the first graph's.
