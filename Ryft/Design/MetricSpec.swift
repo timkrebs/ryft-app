@@ -185,12 +185,14 @@ struct MetricDelta: Equatable {
     /// "vs 7 d", the one rule for Today, Sleep, Strain and Insights (T5.3): the newest value against the mean of the others
     /// in the `windowDays` that end on its day, with one of them at least. Points may come in any order, with gaps and
     /// `nil` values; a longer series (30 D, 90 D) gives the same change as its last 7 days. `excluding`: days left out of
-    /// the prior mean (days the user marked with a status, `TrendStatusDays`); the newest value stays itself.
-    static func vsSevenDayMean(_ points: [TrendPoint], excluding: Set<String> = []) -> MetricDelta? {
-        let valued = points.compactMap { p in p.value.map { (day: p.day, value: $0) } }.sorted { $0.day < $1.day }
-        guard let last = valued.last, let lastDate = DayFormat.date(from: last.day) else { return nil }
+    /// the prior mean (days the user marked with a status, `TrendStatusDays`). An explicit endpoint supplies both
+    /// the current value and the window's last day.
+    static func vsSevenDayMean(_ points: [TrendPoint], endingAt endpoint: TrendPoint? = nil,
+                               excluding: Set<String> = []) -> MetricDelta? {
+        let valued = points.filter { $0.value != nil }.sorted { $0.day < $1.day }
+        guard let last = endpoint ?? valued.last, let lastDate = DayFormat.date(from: last.day) else { return nil }
         let from = DayFormat.string(from: DayFormat.shift(lastDate, days: -(windowDays - 1)))
-        let prior = valued.filter { $0.day >= from && $0.day < last.day && !excluding.contains($0.day) }.map(\.value)
+        let prior = valued.filter { $0.day >= from && $0.day < last.day && !excluding.contains($0.day) }.compactMap(\.value)
         return against(last.value, prior: prior)
     }
 

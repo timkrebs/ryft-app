@@ -5,8 +5,7 @@ import Testing
 // What PR 4 promises about the string catalog and the wire models (docs/work/2026-11-16-nocturne/design.md §P4-11 tests 34 and
 // 50): every key of §P4-9 is in `Localizable.xcstrings` with a comment for the translator and the removed ones are gone;
 // `strain_target_*` and `sleep_need_met` are not decoded, because nothing in `Models.swift` changes in this PR (they are
-// requests R-N1 and R-N3 in `docs/API_REQUESTS.md`; R-N2, an editable name, is a PATCH the app has no model for. The `name` that
-// `GET /v1/me` already sends is decoded since PR 1 and is the greeting's). `make lint` checks the catalog's shape; this checks its content.
+// requests R-N1 and R-N3 in `docs/API_REQUESTS.md`).
 
 struct NocturneStringsTests {
     private struct Entry: Decodable {
@@ -28,10 +27,7 @@ struct NocturneStringsTests {
     /// tiles' VoiceOver), the parts are listed.
     static let keys: [String] = [
         // Today
-        "Good morning, %@", "Good afternoon, %@", "Good evening, %@", "Good morning", "Good afternoon", "Good evening",
-        "Readiness · %@", "today.ruler.low", "today.ruler.moderate", "today.ruler.high", "Calendar", "Opens My Day",
-        "Readiness scale", "%lld, %@, on a scale from 0 to 100", "%lld, on a scale from 0 to 100",
-        "No readiness yet, on a scale from 0 to 100",
+        "Readiness · %@", "%lld, %@, on a scale from 0 to 100", "%lld, on a scale from 0 to 100", "Readiness scale",
         "of 21", "of 21 · light", "of 21 · moderate", "of 21 · high", "of 21 · all out", "Strain · %@", "Strain scale",
         "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14.",
         "HRV %lld\u{00A0}milliseconds, lowest %lld and highest %lld over the last 7\u{00A0}days",
@@ -55,6 +51,15 @@ struct NocturneStringsTests {
         "Good morning,", "Good afternoon,", "Good evening,", "in bed %@ to %@",
         // PR 5 (T5.4): Profile's list drops the Display heading.
         "Display",
+        // Today's compact header and orbit replace the greeting, sub-line, Calendar button and ruler.
+        "Good morning", "Good morning, %@", "Good afternoon", "Good afternoon, %@", "Good evening", "Good evening, %@",
+        "today.ruler.low", "today.ruler.moderate", "today.ruler.high", "No readiness yet, on a scale from 0 to 100",
+        "Calendar", "Opens My Day", "Let's get you set up.", "Your history is on its way.",
+        "Your baselines are still forming.", "Your baselines are being recalculated.",
+        "Readiness from %@, until last night is scored.", "Yesterday's readiness, until last night is scored.",
+        "Readiness from %@, while your baselines are recalculated.", "Readiness from the signals that reached RYFT.",
+        "Your health is in balance.", "Take it a little easier today.", "Your body is asking for rest.",
+        "Learning your baseline — %lld\u{00A0}nights to go.",
     ]
 
     /// Kept on purpose (§P4-9, last paragraph).

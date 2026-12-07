@@ -3,10 +3,8 @@ import OSLog
 import SwiftUI
 import UIKit
 
-/// Today in Nocturne (docs/work/2026-11-16-nocturne/design.md §P4-1): the header lock-up and the calendar, the greeting
-/// and the sub-line, the sync's status row, the hero gauge with its label row and ruler (or what's true while data is on
-/// its way: the first import, a night being scored, the baselines being learned), the attention cards, the glow tiles
-/// (Recovery and Sleep, then Strain), and the cards below. Layout only: everything shown comes from `TodayViewModel`.
+/// Today: the compact header, sync status, the hero orbit and its label, attention cards, the glow tiles
+/// (Recovery and Sleep, then Strain), and the cards below. `TodayViewModel` decides what each row shows.
 struct TodayView: View {
     /// Previews and tests: the hero numerals and Reduce Transparency; `nil` follows the setting and the system.
     var heroNumerals: HeroNumerals?
@@ -139,9 +137,9 @@ struct TodayView: View {
                 ScreenScaffold(showsHeader: false) {
                     VStack(spacing: 0) {
                         TodayHeader()
-                        intro(day)
-                            .padding(.top, TodayLayout.headerToGreeting)
-                        if model.hasDataSource {
+                        if day.hasDataSource {
+                            syncStatus(day)
+                                .padding(.top, TodayLayout.headerToStatus)
                             if let row = day.importRow {
                                 ImportRow(progress: row)
                                     .padding(.top, TodayLayout.statusToImportRow)
@@ -154,7 +152,7 @@ struct TodayView: View {
                             if day.showsTiles {
                                 TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
                                            open: { model.open($0) }, explain: { guideOpening = $0 })
-                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.rulerToTiles)
+                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
                                 .coachMarkTarget(.physiology)
                                 .id(CoachMarkTarget.physiology)
                             }
@@ -284,50 +282,18 @@ struct TodayView: View {
         }
     }
 
-    // MARK: rows 2–4: greeting, sub-line, status
-
-    /// "Good evening, Alex", then "Sunday, Nov 15 · Your health is in balance." (one VoiceOver element, a header), then
-    /// the sync's status row, all leading.
-    private func intro(_ day: TodayContent) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: TodayLayout.greetingToSubLine) {
-                Text(verbatim: model.greeting)
-                    .font(.ryft(.title))
-                    .tracking(TodayLayout.greetingTracking)
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                Text(verbatim: day.subLine(locale: locale))
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: Self.spokenIntro(greeting: model.greeting, day: day, locale: locale)))
-            .accessibilityAddTraits(.isHeader)
-            if model.hasDataSource {
-                // While anything is being scored, the line is asked again every 15 s: "Taking longer than usual"
-                // comes with time alone. One read of the line per tick.
-                TimelineView(.periodic(from: .now, by: day.facts.scoringSince != nil ? 15 : 3_600)) { _ in
-                    SyncStatusLineView(line: model.syncLine, action: { model.resolveLine() },
-                                       retry: { await model.refresh() }, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, TodayLayout.subLineToStatus)
-            }
+    /// While scoring, read the line every 15 s so slow scoring can show up with time alone.
+    private func syncStatus(_ day: TodayContent) -> some View {
+        TimelineView(.periodic(from: .now, by: day.facts.scoringSince != nil ? 15 : 3_600)) { _ in
+            SyncStatusLineView(line: model.syncLine, action: { model.resolveLine() },
+                               retry: { await model.refresh() }, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "Good evening, Alex. Sunday, November 15. Your health is in balance." (§P4-8 row 3).
-    static func spokenIntro(greeting: String, day: TodayContent, locale: Locale) -> String {
-        let intro = "\(greeting). \(TodayContent.spokenDate(day.facts.now, locale: locale))."
-        let sentence = day.sentence
-        return sentence.isEmpty ? intro : "\(intro) \(sentence)"
-    }
+    // MARK: the hero
 
-    // MARK: rows 6–9: the hero
-
-    /// The gauge with its label row, note and ruler, or what takes their place while data is on its way.
+    /// The gauge with its label and note, or the first-import card.
     @ViewBuilder
     private func hero(_ day: TodayContent) -> some View {
         Group {
@@ -353,24 +319,13 @@ struct TodayView: View {
                             .modifier(gaugeEntranceConsumer(day.orbit))
                     }
                     labelRow(day)
-                    // Why the nights don't fill (row B over a long history without HRV), or why only one signal's
-                    // count (F3); read on its own after the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: false)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
-                    ruler(day)
+                    noteBlock(day)
                 }
             case .score:
                 VStack(spacing: 0) {
                     gaugeSlot { readinessGauge(day) }
                     labelRow(day)
-                    // Rows D and B: under the label row, read as part of the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: day.gaugeSpokenNote != nil)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
-                    ruler(day)
+                    noteBlock(day)
                 }
             }
         }
@@ -417,7 +372,7 @@ struct TodayView: View {
     private func readinessGauge(_ day: TodayContent) -> some View {
         OrbitGauge(mode: day.orbit, size: .hero,
                    caption: OrbitGauge.Caption(title: String(localized: "Overall readiness"), delta: day.readinessDelta,
-                                               showsBand: day.showsReadinessBand),
+                                               showsBand: day.showsReadinessBand, speaksReadinessScale: true),
                    showsCaption: false, accessibilityNote: day.gaugeSpokenNote, identifier: "today.readinessGauge",
                    numeral: numeral, entrance: gaugeEntrance(day.orbit), recoveryConfidence: day.recoveryConfidence)
             .modifier(gaugeEntranceConsumer(day.orbit))
@@ -431,7 +386,7 @@ struct TodayView: View {
 
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
     /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
-    /// expect it; then the ruler without a needle. VoiceOver hears the title and the day in the gauge's value, then "About
+    /// expect it. VoiceOver hears the title and the day in the gauge's value, then "About
     /// Readiness"; the detail is read on its own.
     private func pendingHero(_ day: TodayContent) -> some View {
         VStack(spacing: 0) {
@@ -460,38 +415,27 @@ struct TodayView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .padding(.top, TodayLayout.gaugeToLabel)
-            ruler(day)
         }
     }
 
-    /// Row 9: 0–100, the high band marked (not "the current band"), the needle at the readiness. No zone and only the
-    /// ends labelled where the number isn't placed in a band; no needle without a number. The next block is measured
-    /// from its 36 pt box; the labels overflow it (VF1).
-    private func ruler(_ day: TodayContent) -> some View {
-        RulerScale(range: 0...100, value: day.rulerValue, zone: day.rulerZone, zoneStyle: .standard,
-                   tickCount: RulerScale.Ticks.today, labels: day.rulerLabels, size: .regular,
-                   accessibilityLabel: Text("Readiness scale", comment: "VoiceOver label of Today's readiness ruler (0 to 100)."),
-                   accessibilityValue: Text(verbatim: day.rulerSpoken), followingGap: belowRuler(day))
-            .accessibilityIdentifier("today.ruler")
-            .padding(.top, TodayLayout.labelToRuler)
-    }
-
-    /// The note under the label row and, under it, its link when there is one (a blocked baseline with `devices.setup`
-    /// on). `readWithGauge`: VoiceOver hears the note in the gauge's value, so the line itself is hidden; the link stays
-    /// its own button either way.
-    private func noteBlock(_ note: TodayPresentation.Note, readWithGauge: Bool) -> some View {
-        VStack(spacing: 0) {
-            GaugeNote(text: note.text, systemImage: note.systemImage)
-                .transition(.opacity)
-                .accessibilityIdentifier("today.gaugeNote")
-                .accessibilityHidden(readWithGauge)
-            if let link = note.link {
-                GaugeNoteLink(title: link.title) { open(link) }
+    /// The note under the label row. If VoiceOver reads it in the gauge's value, hide the duplicate line.
+    @ViewBuilder
+    private func noteBlock(_ day: TodayContent) -> some View {
+        if let note = day.gaugeNote, let text = day.gaugeNoteText {
+            VStack(spacing: 0) {
+                GaugeNote(text: text, systemImage: note.systemImage)
                     .transition(.opacity)
-                    .accessibilityIdentifier("today.gaugeNote.link")
+                    .accessibilityIdentifier("today.gaugeNote")
+                    .accessibilityHidden(day.gaugeSpokenNote != nil)
+                if let link = note.link {
+                    GaugeNoteLink(title: link.title) { open(link) }
+                        .transition(.opacity)
+                        .accessibilityIdentifier("today.gaugeNote.link")
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, TodayLayout.labelToNote)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// The note's link: Check sync's model is made here, on the tap, for the sheet to keep.
@@ -500,18 +444,13 @@ struct TodayView: View {
         calibrationLink = link
     }
 
-    // MARK: row 10: attention cards
+    // MARK: attention cards
 
     private func hasAttentionCard(_ day: TodayContent) -> Bool {
         day.rawNight != nil || day.watchHint != nil
     }
 
-    /// The gap under the ruler: to the attention cards, else the tiles, else the cards below.
-    private func belowRuler(_ day: TodayContent) -> CGFloat {
-        TodayLayout.belowRuler(hasAttentionCard: hasAttentionCard(day), showsTiles: day.showsTiles)
-    }
-
-    /// Last night from Apple Health and the night hint (pending only), 12 below the ruler and 12 apart.
+    /// Last night from Apple Health and the night hint, below the hero.
     @ViewBuilder
     private func attentionCards(_ day: TodayContent) -> some View {
         if hasAttentionCard(day) {
@@ -519,7 +458,7 @@ struct TodayView: View {
                 if let night = day.rawNight { RawNightCard(night: night, sourceName: day.rawNightSource) }
                 if let hint = day.watchHint { WatchSyncHintCard(hint: hint, showsAction: !model.showsRefreshIssue) }
             }
-            .padding(.top, TodayLayout.rulerToCards)
+            .padding(.top, TodayLayout.cardGap)
         }
     }
 
@@ -531,7 +470,7 @@ struct TodayView: View {
         }
     }
 
-    // MARK: row 13: the cards below
+    // MARK: cards below
 
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
     private func cardsBelow(_ day: TodayContent) -> some View {
@@ -1234,10 +1173,10 @@ private func offlineAccountState() -> AppState {
     return state
 }
 
-/// The account without a name (Sign in with Apple may deliver none, R-N2): "Good evening", no comma.
+/// The compact header's profile control when the account has no name.
 @MainActor
 private func namelessState() -> AppState {
-    let state = AppState.preview()
+    let state = AppState.preview(flags: [.structureV2: true])
     let user = MockData.user
     state.user = User(id: user.id, name: "", tz: user.tz, maxHr: user.maxHr, sleepBaseMin: user.sleepBaseMin)
     return state

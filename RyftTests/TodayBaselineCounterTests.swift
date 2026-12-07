@@ -278,7 +278,7 @@ struct TodayBaselineCounterTests {
         let off = Self.content(facts(today, prior: Self.fourteenDays))
         #expect(off.hero == .score && off.readiness == 71)
         #expect(off.gaugeNote == .blocked(Self.noHRV) && off.gaugeNote?.text == "No HRV has reached RYFT from your nights.")
-        #expect(off.sentence == "Readiness from the signals that reached RYFT.")
+        #expect(off.gaugeSpokenNote == off.gaugeNote?.text)
         #expect(off.recoveryText == Fmt.percent(71) && off.recoveryBand != nil && off.tileCaption == nil)
         let garmin = Self.content(facts(today, prior: Self.fourteenDays, trackers: ["garmin"], flag: true))
         #expect(garmin.gaugeNote == .blocked(Self.garminNoHRV)
@@ -317,7 +317,7 @@ struct TodayBaselineCounterTests {
         #expect(off.hero == .score && off.readiness == 71)
         #expect(off.gaugeNote == .learning(CalibrationProgress(nights: 3, signals: [.restingHR], absent: Self.noHRV)))
         #expect(off.gaugeNote?.text.contains("3 of 7") == true)
-        #expect(off.sentence == String(localized: "Your baselines are still forming."))
+        #expect(off.gaugeSpokenNote == off.gaugeNote?.text)
         #expect(off.recoveryText == Fmt.percent(71) && off.recoveryBand != nil && off.tileCaption == nil)
         #expect(!off.showsReadinessBand && off.readinessDelta == nil)
         #expect(widgetKind(facts(reported)) == .score)
@@ -326,7 +326,7 @@ struct TodayBaselineCounterTests {
         let garmin = Self.content(facts(reported, trackers: ["garmin"], flag: true))
         #expect(garmin.readiness == 71 && garmin.gaugeNote == .blocked(Self.garminNoHRV))
         #expect(garmin.gaugeNote?.link == Self.garminSetup)
-        #expect(garmin.sentence == String(localized: "Readiness from the signals that reached RYFT."))
+        #expect(garmin.gaugeSpokenNote == garmin.gaugeNote?.text)
         let garminText = garmin.gaugeNote?.text ?? ""
         #expect(!garminText.isEmpty && !garminText.contains(where: \.isNumber))
 
@@ -339,7 +339,7 @@ struct TodayBaselineCounterTests {
         let counter = Self.content(facts(noReadiness))
         #expect(counter.hero == .calibrating(nights: 3))
         #expect(counter.recoveryText == Fmt.percent(Int?.none) && counter.recovery == nil)
-        #expect(counter.sentence == String(localized: "Your baselines are still forming."))
+        #expect(counter.orbit.calibration?.counted == 3 && counter.readinessLabel == String(localized: "Baselines"))
         let snapshot = ReadinessSnapshot.make(day: day, presentation: .decide(facts(noReadiness)), now: snapshotTime)
         #expect(snapshot?.kind == .calibrating && snapshot?.baselineNights == 3)
     }

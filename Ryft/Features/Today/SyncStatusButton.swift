@@ -12,6 +12,7 @@ struct SyncStatusButton: View {
     @State private var success = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let iconSize: CGFloat = 16
     /// The rotate effect's speed: 1 is the system's own pace, about a turn a second.
     nonisolated static let rotationSpeed: Double = 1
 
@@ -25,7 +26,7 @@ struct SyncStatusButton: View {
             // what the device test expected. Under Reduce Motion they stand still; the accessibility value says
             // "Syncing" either way.
             Image(systemName: "arrow.triangle.2.circlepath")
-                .font(.system(size: TodayHeader.calendarIconSize, weight: .regular))
+                .font(.system(size: Self.iconSize, weight: .regular))
                 .symbolEffect(.rotate.clockwise.wholeSymbol, options: .repeat(.continuous).speed(Self.rotationSpeed),
                               isActive: state == .syncing && !reduceMotion)
         }

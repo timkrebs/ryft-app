@@ -23,6 +23,8 @@ struct OrbitGauge: View {
         var delta: MetricDelta?
         /// Off where a calibration note takes the band word's line (S2, N1). Speech follows what is shown.
         var showsBand = true
+        /// Today includes the 0–100 scale when it speaks a readiness number.
+        var speaksReadinessScale = false
     }
 
     let mode: OrbitGaugeMode
@@ -399,7 +401,8 @@ struct OrbitGauge: View {
         switch mode {
         case .scored(let v, _):
             spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta,
-                                      recoveryConfidence: recoveryConfidence)
+                                      recoveryConfidence: recoveryConfidence,
+                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false)
         case .calibrating(let calibration):
             spoken = Self.spokenValue(calibration)
         case .pending(let previous):
@@ -436,7 +439,7 @@ struct OrbitGauge: View {
 
     /// The readiness part ("71, High, Up 4 vs 7 d"), then the three scores.
     static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil,
-                            recoveryConfidence: RecoveryConfidence? = nil) -> String {
+                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false) -> String {
         if v.isEmpty { return String(localized: "No data") }
         let noData = { (title: String) in String(localized: "\(title), not scored") }
         var scores: [String] = []
@@ -452,8 +455,20 @@ struct OrbitGauge: View {
         scores.append(v.strain.map { spokenStrain($0, band: v.strainBand) } ?? noData(String(localized: "Strain")))
         let readiness: String
         if let r = v.readiness {
-            var parts = [String(r)]
-            if showsBand { parts.append(MetricSpec.scoreBand(Double(r)).label) }
+            let band = showsBand ? MetricSpec.scoreBand(Double(r)).label : nil
+            var parts: [String]
+            if speaksReadinessScale {
+                if let band {
+                    parts = [String(localized: "\(r), \(band), on a scale from 0 to 100",
+                                    comment: "VoiceOver's readiness score, band and scale on Today.")]
+                } else {
+                    parts = [String(localized: "\(r), on a scale from 0 to 100",
+                                    comment: "VoiceOver's readiness score and scale on Today, when the band is hidden.")]
+                }
+            } else {
+                parts = [String(r)]
+                if let band { parts.append(band) }
+            }
             if let delta { parts.append(DeltaLabel.spoken(delta, spec: .readiness, reference: Self.deltaReference)) }
             readiness = parts.joined(separator: ", ")
         } else {
