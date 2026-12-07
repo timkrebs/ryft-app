@@ -4,6 +4,11 @@
 
 - Strain, Sleep, My Day and the activity seed follow the frozen demo day. The account's clock resumes when Demo data is switched off.
 - Demo day detail uses the requested Gregorian day across time zones. Merge fixtures and their test clocks share the frozen mock day.
+- Checked on the iOS 27.2 simulator (1 worker): 298 tests in 47 suites (Strain, Sleep, My Day, activities, Repository,
+  Today, the picker) pass normally and with `RYFT_MOCK_NOW` on the prior day; each new test fails with its fix undone.
+  `make lint` passes. Simulator only.
+- Known residual (demo only, needs a phone time-zone change while the demo is open): demo activity lists still filter
+  by absolute timestamps, so an activity can move to the neighbouring day's list. Day detail keeps its day.
 
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
