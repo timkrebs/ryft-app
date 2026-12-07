@@ -2,7 +2,7 @@ import XCTest
 
 final class NutritionUITests: XCTestCase {
     @MainActor
-    func testNutritionTabLayoutAddsBreakfast() {
+    func testNutritionTabSavesDinnerChosenOnServingPreview() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionTab",
@@ -16,10 +16,10 @@ final class NutritionUITests: XCTestCase {
         app.reveal(add)
         XCTAssertTrue(add.isHittable)
         add.tap()
-        searchAndSaveMeal(in: app)
+        searchAndSaveMeal(in: app, changesMealType: true)
 
-        let breakfast = app.descendants(matching: .any)["nutrition.section.breakfast"].firstMatch
-        let meal = breakfast.buttons["nutrition.meal.ea0ac98d-9c71-410d-ac6a-61ce6f97f092"]
+        let dinner = app.descendants(matching: .any)["nutrition.section.dinner"].firstMatch
+        let meal = dinner.buttons["nutrition.meal.ea0ac98d-9c71-410d-ac6a-61ce6f97f092"]
         XCTAssertTrue(meal.waitForExistence(timeout: 8))
         XCTAssertTrue(meal.label.contains("Apple"))
     }
@@ -265,7 +265,7 @@ final class NutritionUITests: XCTestCase {
     }
 
     @MainActor
-    private func searchAndSaveMeal(in app: XCUIApplication) {
+    private func searchAndSaveMeal(in app: XCUIApplication, changesMealType: Bool = false) {
         let query = app.textFields["nutrition.foodQuery"]
         XCTAssertTrue(query.waitForExistence(timeout: 8))
         query.tap()
@@ -279,8 +279,20 @@ final class NutritionUITests: XCTestCase {
         quickAdd.tap()
         XCTAssertTrue(app.staticTexts["Foods in meal: 1"].exists)
         match.tap()
+        if changesMealType {
+            chooseDinner(in: app)
+            let back = app.buttons["subpage.back"]
+            for _ in 0..<4 where !back.isHittable { app.swipeDown() }
+            XCTAssertTrue(back.isHittable)
+            back.tap()
+            XCTAssertTrue(match.waitForExistence(timeout: 8))
+            match.tap()
+            chooseDinner(in: app)
+        }
         let include = app.buttons["Add to meal"]
         XCTAssertTrue(include.waitForExistence(timeout: 8))
+        app.reveal(include)
+        XCTAssertTrue(include.isHittable)
         include.tap()
         let review = app.buttons["nutrition.reviewMeal"]
         XCTAssertTrue(review.waitForExistence(timeout: 8))
@@ -295,6 +307,20 @@ final class NutritionUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 8))
         save.tap()
         XCTAssertTrue(app.buttons["nutrition.meal.ea0ac98d-9c71-410d-ac6a-61ce6f97f092"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func chooseDinner(in app: XCUIApplication) {
+        let mealType = app.buttons["nutrition.mealType"]
+        XCTAssertTrue(mealType.waitForExistence(timeout: 8))
+        app.reveal(mealType)
+        XCTAssertTrue(mealType.isHittable)
+        XCTAssertEqual(mealType.value as? String, "Breakfast")
+        mealType.tap()
+        let dinner = app.buttons["Dinner"].firstMatch
+        XCTAssertTrue(dinner.waitForExistence(timeout: 8))
+        dinner.tap()
+        XCTAssertEqual(mealType.value as? String, "Dinner")
     }
 
     @MainActor

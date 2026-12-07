@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -42,6 +43,25 @@ struct NutritionEditorSafetyTests {
         #expect(NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: true))
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: true, hasReviewed: false), "the first search: Back leaves")
         #expect(!NutritionMealEditor.blocksBackSwipe(isAdding: false, hasReviewed: true), "the review: Back leaves")
+    }
+
+    // MARK: meal type on the serving preview
+
+    @Test @MainActor func mealChoiceRequiresAMealAndAnAdd() {
+        let mealType = Binding.constant(NutritionMealType.breakfast)
+        let selection = NutritionMealSelection(foodId: UUID(), quantity: 100, unit: "g")
+        #expect(NutritionFoodDetailView.mealChoice(mealType, startingSelection: nil) != nil)
+        #expect(NutritionFoodDetailView.mealChoice(mealType, startingSelection: selection) == nil)
+        #expect(NutritionFoodDetailView.mealChoice(nil, startingSelection: nil) == nil)
+    }
+
+    @Test func theMealWriteEncodesTheSelectedMealType() throws {
+        let item = NutritionDraftItem(name: "Apple", inputMethod: "manual_search",
+                                      selection: NutritionMealSelection(foodId: UUID(), quantity: 100, unit: "g"))
+        let write = NutritionMealEditor.mealWrite(consumedAt: Date(timeIntervalSince1970: 1_800_000_000), timezone: "Europe/Berlin",
+                                                 mealType: .dinner, name: "", notes: "", items: [item])
+        let payload = try #require(JSONSerialization.jsonObject(with: APIClient.jsonEncoder.encode(write)) as? [String: Any])
+        #expect(payload["meal_type"] as? String == "dinner")
     }
 
     // MARK: Retry save after a definitive refusal

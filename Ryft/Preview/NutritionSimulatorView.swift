@@ -25,7 +25,7 @@ struct NutritionSimulatorView: View {
     }
 
     @MainActor
-    private static func makeEnvironment() -> AppEnvironment {
+    fileprivate static func makeEnvironment() -> AppEnvironment {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [NutritionSimulatorProtocol.self]
         let defaults = UserDefaults(suiteName: "ryft.nutrition.simulator") ?? .standard
@@ -52,6 +52,37 @@ struct NutritionSimulatorView: View {
         }
         return env
     }
+}
+
+private struct NutritionMealChoicePreview: View {
+    @State private var mealType = NutritionMealType.breakfast
+    @State private var model = Self.makeDiary()
+
+    private let food = NutritionFoodMatch(id: UUID(uuidString: NutritionSimulatorProtocol.foodID) ?? UUID(),
+                                          name: "Apple", brand: "", type: "generic", quality: "source_reported")
+
+    var body: some View {
+        NavigationStack {
+            NutritionFoodDetailView(model: model, food: food, inputMethod: "manual_search", mealType: $mealType,
+                                    onBack: {}) { _ in true }
+        }
+    }
+
+    private static func makeDiary() -> NutritionDiaryModel {
+        let env = NutritionSimulatorView.makeEnvironment()
+        guard let api = env.liveAPI as? APIClient else { return NutritionDiaryModel(preview: nil) }
+        let account = env.auth.accountID ?? "nutrition-fixture"
+        return NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
+    }
+}
+
+#Preview("Serving preview · Meal type") {
+    DarkPreview { NutritionMealChoicePreview() }
+}
+
+#Preview("Serving preview · Meal type · AX3") {
+    DarkPreview { NutritionMealChoicePreview() }
+        .environment(\.dynamicTypeSize, .accessibility3)
 }
 
 private final class NutritionSimulatorToken: AccessTokenProvider, Sendable {

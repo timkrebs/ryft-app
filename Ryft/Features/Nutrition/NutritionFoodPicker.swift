@@ -53,6 +53,8 @@ struct NutritionFoodPicker: View {
     let api: APIClient
     @Binding var initialFood: NutritionFoodMatch?
     @Binding var items: [NutritionDraftItem]
+    private let mealType: Binding<NutritionMealType>?
+    private let mealTypeDisabled: Bool
     let onBack: () -> Void
     let review: () -> Void
 
@@ -81,12 +83,15 @@ struct NutritionFoodPicker: View {
     @Environment(\.appEnvironment) private var env
 
     init(model: NutritionDiaryModel, api: APIClient, initialFood: Binding<NutritionFoodMatch?>,
-         items: Binding<[NutritionDraftItem]>, startsWithBarcode: Bool = false,
+         items: Binding<[NutritionDraftItem]>, mealType: Binding<NutritionMealType>? = nil, mealTypeDisabled: Bool = false,
+         startsWithBarcode: Bool = false,
          onBack: @escaping () -> Void, review: @escaping () -> Void) {
         self.model = model
         self.api = api
         _initialFood = initialFood
         _items = items
+        self.mealType = mealType
+        self.mealTypeDisabled = mealTypeDisabled
         _searchesBarcode = State(initialValue: startsWithBarcode)
         self.onBack = onBack
         self.review = review
@@ -110,9 +115,11 @@ struct NutritionFoodPicker: View {
     var body: some View {
         if let food = initialFood {
             NutritionFoodDetailView(model: model, food: food, inputMethod: "manual_search", entryPoint: .suggestion,
+                                    mealType: mealType, mealTypeDisabled: mealTypeDisabled,
                                     onBack: onBack) { item in
-                append(item)
+                let added = append(item)
                 initialFood = nil
+                return added
             }
         } else {
             searchPage
@@ -170,16 +177,19 @@ struct NutritionFoodPicker: View {
             let starting = items.first { $0.id == entry.editingID }?.selection
             NutritionFoodDetailView(model: model, food: entry.food, inputMethod: entry.inputMethod,
                                     entryPoint: entry.entryPoint, startingSelection: starting,
+                                    mealType: mealType, mealTypeDisabled: mealTypeDisabled,
                                     onBack: { detail = nil }) { item in
                 if let id = entry.editingID {
-                    guard model.hasCurrentAccount, let index = items.firstIndex(where: { $0.id == id }) else { return }
+                    guard model.hasCurrentAccount, let index = items.firstIndex(where: { $0.id == id }) else { return false }
                     var replacement = item
                     replacement.id = id
                     items[index] = replacement
-                } else {
-                    append(item)
+                    detail = nil
+                    return true
                 }
+                let added = append(item)
                 detail = nil
+                return added
             }
         }
         .navigationDestination(isPresented: $createsFood) {
@@ -336,9 +346,11 @@ struct NutritionFoodPicker: View {
         detail = FoodRoute(food: food, inputMethod: lookup.inputMethod, entryPoint: lookup.entryPoint(quickAdd: false))
     }
 
-    private func append(_ item: NutritionDraftItem) {
-        guard canAdd, model.hasCurrentAccount else { return }
+    @discardableResult
+    private func append(_ item: NutritionDraftItem) -> Bool {
+        guard canAdd, model.hasCurrentAccount else { return false }
         items.append(item)
+        return true
     }
 
     private var barcodeFooter: Text? {
@@ -503,9 +515,12 @@ struct NutritionFoodDetailView: View {
     /// Where Add to meal counts as added, for `nutrition_food_logged` (the item's local `logContext`).
     var entryPoint: AnalyticsNutritionEntryPoint?
     var startingSelection: NutritionMealSelection?
+    var mealType: Binding<NutritionMealType>?
+    var mealTypeDisabled = false
     let onBack: () -> Void
-    let selected: (NutritionDraftItem) -> Void
+    let selected: (NutritionDraftItem) -> Bool
 
+    @State private var chosenMealType = NutritionMealType.other
     @State private var detail: NutritionFoodDetail?
     @State private var loading = false
     @State private var failure: String?
@@ -521,6 +536,13 @@ struct NutritionFoodDetailView: View {
 
     private var language: String { NutritionCatalogLocale(locale: locale).language }
     private var displayName: String { detail?.displayName(language: language, fallback: food.name) ?? food.name }
+
+    nonisolated static func mealChoice(_ mealType: Binding<NutritionMealType>?,
+                                       startingSelection: NutritionMealSelection?) -> Binding<NutritionMealType>? {
+        startingSelection == nil ? mealType : nil
+    }
+
+    private var mealChoice: Binding<NutritionMealType>? { Self.mealChoice(mealType, startingSelection: startingSelection) }
 
     var body: some View {
         SubpageScaffold(Text(verbatim: displayName), navigation: .back(.perform(onBack))) {
@@ -554,6 +576,10 @@ struct NutritionFoodDetailView: View {
                     } else {
                         GroupFooter(Text("Enter a quantity with an available measure."))
                     }
+                    if mealChoice != nil {
+                        NutritionServingMealRow(mealType: $chosenMealType)
+                            .disabled(mealTypeDisabled)
+                    }
                     PillButton(startingSelection == nil ? Text("Add to meal") : Text("Apply amount")) {
                         add(detail, portion: portion, preview: preview)
                     }
@@ -584,6 +610,7 @@ struct NutritionFoodDetailView: View {
                 }
             }
         }
+        .onAppear { chosenMealType = mealChoice?.wrappedValue ?? .other }
         .task { await load() }
         .confirmationDialog("Report a catalog issue?", isPresented: $confirmsReport, titleVisibility: .visible) {
             Button("Send report") { Task { await reportIssue() } }
@@ -765,7 +792,9 @@ struct NutritionFoodDetailView: View {
                                           portionLabel: portion?.displayLabel(language: language), weightG: preview?.weightG,
                                           volumeMl: portion?.volumeMl == nil ? nil : preview?.volumeMl)
             item.logContext = entryPoint.map { NutritionLogContext($0, lastUsed: food.lastUsedSelection) }
-            selected(item)
+            if selected(item), !mealTypeDisabled {
+                mealChoice?.wrappedValue = chosenMealType
+            }
         } catch {
             failure = error.localizedDescription
         }
@@ -801,6 +830,18 @@ struct NutritionFoodDetailView: View {
             reported = true
         } catch {
             if !error.isCancellation { failure = String(localized: "Could not send the food report. Try again.") }
+        }
+    }
+}
+
+private struct NutritionServingMealRow: View {
+    @Binding var mealType: NutritionMealType
+
+    var body: some View {
+        GroupedCard {
+            GroupedRow.menu(Text("Meal type"), value: Text(verbatim: mealType.title), identifier: "nutrition.mealType") {
+                NutritionMealType.picker(selection: $mealType)
+            }
         }
     }
 }
