@@ -157,6 +157,93 @@ struct DayPickerBoundTests {
         }
     }
 
+    @Test func bothPickersKeepTheSelectedDayWhenThePhoneTimeZoneChanges() async throws {
+        var phone = Calendar(identifier: .gregorian)
+        phone.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        let today = try #require(DayFormat.date(from: "2026-12-07", calendar: phone))
+        let now = try #require(phone.date(bySettingHour: 23, minute: 30, second: 0, of: today))
+        let rig = try await Rig(now: now, accountTimeZone: "Asia/Tokyo")
+        let boundary = PickerDayBoundary(state: rig.state, phoneCalendar: { phone })
+        let fitness = StrainViewModel(state: rig.state, store: rig.store, dayBoundary: boundary)
+        let sleep = SleepViewModel(state: rig.state, dayBoundary: boundary)
+        let berlinSelection = try #require(DayFormat.date(from: "2026-12-08", calendar: phone))
+        fitness.step(to: berlinSelection)
+        sleep.show(night: berlinSelection)
+        try #require(fitness.date == berlinSelection && sleep.date == berlinSelection)
+
+        phone.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        boundary.refresh()
+
+        let newYorkSelection = try #require(DayFormat.date(from: "2026-12-08", calendar: phone))
+        #expect(DayFormat.string(from: boundary.today, calendar: phone) == "2026-12-07")
+        #expect(boundary.lastSelectableDay == newYorkSelection)
+        #expect(fitness.date == newYorkSelection)
+        #expect(fitness.week.last?.isSelected == true)
+        #expect(sleep.date == newYorkSelection && !sleep.canStepForward)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func visibleSleepKeepsAnInFlightLoadAcrossPhoneMidnight() async throws {
+        let now = try localTime(hour: 23)
+        let today = Calendar.current.startOfDay(for: now)
+        let accountDay = DayFormat.shift(today, days: 1)
+        let reads = HeldSleepReads()
+        defer { reads.dayHold.release() }
+        let api = MockPlatformAPI(screens: reads)
+        let rig = try await Rig(now: now, accountTimeZone: accountZone(at: now, offsetFromPhone: 3600),
+                                coaching: false, online: true, api: api)
+        var cached = MockData.todayDetail
+        cached.score = DailyScore(day: DayFormat.string(from: today))
+        rig.state.today = cached
+        try #require(rig.state.lastUpdated != nil)
+        try #require(rig.state.cachedDayDetail(for: accountDay) == nil)
+        let screens = rig.makeScreens()
+        screens.sleep.show(night: accountDay)
+        let view = SleepView()
+            .environment(screens)
+            .environment(rig.state)
+            .environment(\.appEnvironment, rig.state.env)
+
+        try await HostedWindow.run(width: 390, height: 844, view) { window in
+            try await window.wait("the linked night to start loading and the boundary to wait for midnight") {
+                reads.dayHold.waiting == 1 && rig.clock.pendingDeadlines.contains(accountDay)
+            }
+            #expect(!screens.sleep.isToday)
+
+            rig.clock.advance(by: .seconds(accountDay.timeIntervalSince(now) + 1))
+            try await window.wait("the linked night to become the phone's today") { screens.sleep.isToday }
+            try await window.settle()
+
+            #expect(rig.state.lastUpdated == nil)
+            #expect(screens.sleep.isLoading)
+            #expect(api.count("day") == 1)
+            reads.dayHold.release()
+            try await window.wait("the linked night to finish loading") {
+                screens.sleep.detail?.score.day == DayFormat.string(from: accountDay) && !screens.sleep.isLoading
+            }
+            #expect(api.count("day") == 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func sleepOpensTheLinkedAccountDayWhenTheProfileArrives() async throws {
+        let now = try localTime(hour: 23)
+        let today = Calendar.current.startOfDay(for: now)
+        let accountDay = DayFormat.shift(today, days: 1)
+        let rig = try await Rig(now: now, accountTimeZone: nil)
+        let account = try #require(rig.state.env.auth.accountID.flatMap(UUID.init(uuidString:)))
+        let screens = rig.makeScreens()
+        try #require(rig.state.user == nil)
+
+        await screens.router.open(.sleep(accountDay))
+
+        #expect(rig.state.selectedTab == .sleep)
+        #expect(screens.sleep.date == today)
+        await rig.storeUser(id: account, timeZone: try accountZone(at: now, offsetFromPhone: 3600))
+
+        #expect(await eventually(timeout: .seconds(5)) { screens.sleep.date == accountDay })
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func accountSwitchResetsAndProfileTimeZoneChangeClampsBothSelections() async throws {
         let now = try localTime(hour: 23)
@@ -251,9 +338,10 @@ struct DayPickerBoundTests {
         let state: AppState
         let clock: TestClock
 
-        init(now: Date, accountTimeZone: String?, coaching: Bool = true, online: Bool = false) async throws {
+        init(now: Date, accountTimeZone: String?, coaching: Bool = true, online: Bool = false,
+             api: MockPlatformAPI = MockPlatformAPI()) async throws {
             clock = TestClock(now: now)
-            let env = AppEnvironment.test(clock: clock, flags: [.todayRecommendation: coaching, .trainEnabled: true],
+            let env = AppEnvironment.test(api: api, clock: clock, flags: [.todayRecommendation: coaching, .trainEnabled: true],
                                           online: online, persistence: store)
             state = AppState(env: env)
             if let accountTimeZone {

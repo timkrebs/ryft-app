@@ -5,23 +5,28 @@ import UIKit
 @MainActor
 @Observable
 final class PickerDayBoundary {
+    private(set) var phoneCalendar: Calendar
     private(set) var today: Date
     private(set) var lastSelectableDay: Date
+    var hasAccountTimeZone: Bool { accountTimeZone.flatMap(TimeZone.init(identifier:)) != nil }
     /// Restarts a visible wait when its midnight might have moved.
     private(set) var scheduleRevision = 0
 
     private weak var state: AppState?
     private let clock: AppClock
+    private let currentPhoneCalendar: () -> Calendar
     private var accountTimeZone: String?
     @ObservationIgnored private var timeZoneWatch: ObservationWatch?
     @ObservationIgnored private var timeObservers: [NSObjectProtocol] = []
 
-    init(state: AppState) {
+    init(state: AppState, phoneCalendar: @escaping () -> Calendar = { .current }) {
         self.state = state
         let clock = state.env.clock
         self.clock = clock
+        currentPhoneCalendar = phoneCalendar
         let now = clock.now()
-        let phone = Calendar.current
+        let phone = phoneCalendar()
+        self.phoneCalendar = phone
         let zone = state.user?.tz
         accountTimeZone = zone
         today = phone.startOfDay(for: now)
@@ -47,7 +52,7 @@ final class PickerDayBoundary {
 
     /// Catch up before selecting a day, including when a deep link opens a tab that wasn't visible at midnight.
     func refresh() {
-        refresh(at: clock.now(), phone: .current)
+        refresh(at: clock.now(), phone: currentPhoneCalendar())
     }
 
     private func refresh(at now: Date, phone: Calendar) {
@@ -58,6 +63,7 @@ final class PickerDayBoundary {
         }
         let phoneToday = phone.startOfDay(for: now)
         let lastDay = AccountClock.lastSelectableDay(at: now, accountTimeZone: zone, phoneCalendar: phone)
+        if phoneCalendar != phone { phoneCalendar = phone }
         if today != phoneToday { today = phoneToday }
         if lastSelectableDay != lastDay { lastSelectableDay = lastDay }
     }
@@ -66,7 +72,7 @@ final class PickerDayBoundary {
     func followWhileVisible() async {
         while !Task.isCancelled {
             let now = clock.now()
-            let phone = Calendar.current
+            let phone = currentPhoneCalendar()
             refresh(at: now, phone: phone)
             var account = Calendar(identifier: .gregorian)
             account.timeZone = AccountClock(accountTimeZone: accountTimeZone, phone: phone.timeZone).timeZone

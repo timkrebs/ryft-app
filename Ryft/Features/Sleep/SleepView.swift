@@ -47,12 +47,15 @@ struct SleepView: View {
     /// The brief's Recovery slice in Day mode on the account's current day.
     private var coachRow: CoachRowSlot? {
         screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
-                               displayedDay: DayFormat.string(from: model.date))
+                               displayedDay: model.selectedDay)
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
     }
 
     var body: some View {
-        let key = TaskKey(mode: model.mode, night: model.mode == .day ? model.date : nil, refreshed: state.lastUpdated,
+        let night = model.mode == .day ? model.selectedDay : nil
+        // Keep the selected night's load running when the phone's today changes.
+        let refreshed = if let night { state.repository.detailFetchedAt(night) } else { state.lastUpdated }
+        let key = TaskKey(mode: model.mode, night: night, refreshed: refreshed, account: AccountBinding(state.env),
                           schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
                           plannerOnline: model.mode == .plan ? model.isOnline : nil)
         NavigationStack {
@@ -105,8 +108,9 @@ struct SleepView: View {
 
     private struct TaskKey: Equatable {
         let mode: SleepMode
-        let night: Date?
+        let night: String?
         let refreshed: Date?
+        let account: AccountBinding
         let schedule: SleepSchedule?
         let plannerOnline: Bool?
     }
