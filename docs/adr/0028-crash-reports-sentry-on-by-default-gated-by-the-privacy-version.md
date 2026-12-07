@@ -20,16 +20,22 @@ analytics service under ADR 0026. The platform already stores the account's acce
   persists on the iPhone. Turning it off, starting sign-out or withdrawing consent closes Sentry immediately.
   Turning it back on can start Sentry again while the gate is open.
 - Reports include stack traces, app and OS versions, device model and scrubbed breadcrumbs from recent screens
-  and requests. Sentry samples performance traces at 5% in Release and 100% in Debug. Release distinguishes
+  and lifecycle events. Stack frames and debug images use app-relative paths for binaries in device and simulator
+  app containers. Binary debug IDs, image sizes and addresses needed for symbolication are preserved.
+  Sentry samples performance traces at 5% in Release and 100% in Debug. Release distinguishes
   TestFlight from production using the signed StoreKit app transaction. Release uses production if the transaction
   is unavailable or unverified. Debug reports use their own environment.
 - The app supplies no account, e-mail, token, IP address or health data to Sentry. The adapter removes user
-  context, request content and free-form metadata. It strips URL queries and fragments and redacts e-mail addresses,
-  tokens and IP addresses in report text. Breadcrumbs retain reviewed metadata only. Session replay, screenshots,
+  context, requests and free-form metadata. It removes URLs and routes from report text and breadcrumb fields and
+  redacts e-mail addresses, tokens and IP addresses. Automatic HTTP breadcrumbs and network tracing are disabled.
+  Breadcrumbs retain reviewed metadata only. Session replay, screenshots,
   view hierarchy, failed-request capture, user-interaction tracing, release-health sessions, logs and profiling
   are disabled.
 - Sentry Cocoa creates a local installation identifier. The event hook removes it from outgoing reports with the
-  rest of the user context. Closing the SDK cancels its network session and clears its dedicated diagnostic cache.
+  rest of the user context. Closing the gate rejects new sends and cancels pending requests. The app purges the
+  diagnostic cache on opt-out, withdrawal and account departure, including before SDK startup. A local digest of
+  the account and confirmed grant binds each cache directory to the consent that authorized it. Before starting
+  Sentry the app purges older or unbound cache directories.
 - **No location.** `sendDefaultPii = false` makes 9.36.1 send `sdk.settings.infer_ip = "never"` (`SentrySdkInfo.swift`;
   CHANGELOG #5877). Even so, the first test event (RYFT-IOS-1, 2026-12-07) arrived with `user.geo` (city, region,
   country). For an event with no `user.ip_address`, Sentry had located the connection's IP. So `beforeSend` replaces

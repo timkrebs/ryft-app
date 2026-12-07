@@ -21,9 +21,6 @@ enum CrashScrubber {
 
     static func eventFields(_ fields: [String: Any]) -> [String: Any] {
         var result: [String: Any] = [:]
-        if let request = fields["request"] as? [String: Any], let url = url(request["url"] as? String) {
-            result["request"] = ["url": url]
-        }
         result["message"] = (fields["message"] as? String).map(text)
         result["exceptions"] = (fields["exceptions"] as? [String]).map { $0.map(text) }
         return result
@@ -47,8 +44,6 @@ enum CrashScrubber {
     static func breadcrumb(category: String, type: String?, message: String?, data: [String: Any]) -> BreadcrumbFields? {
         guard breadcrumbCategories.contains(category), type.map(breadcrumbTypes.contains) ?? true else { return nil }
         var allowed: [String: Any] = [:]
-        // URL identifies the route. Drop credentials, query and fragment before retaining it.
-        allowed["url"] = url(data["url"] as? String)
         // HTTP verb and response status are protocol metadata.
         if let method = data["method"] as? String, methods.contains(method) { allowed["method"] = method }
         if let status = data["status_code"] as? Int, (100...599).contains(status) { allowed["status_code"] = status }
@@ -67,29 +62,11 @@ enum CrashScrubber {
 
     static func text(_ input: String) -> String {
         let input = replace(bearer, in: input, with: "[token]")
-        var output = ""
-        var cursor = input.startIndex
-        let range = NSRange(input.startIndex..., in: input)
-        for match in urls.matches(in: input, range: range) {
-            guard let matchRange = Range(match.range, in: input) else { continue }
-            output += redact(String(input[cursor..<matchRange.lowerBound]))
-            output += url(String(input[matchRange])) ?? "[url]"
-            cursor = matchRange.upperBound
-        }
-        return output + redact(String(input[cursor...]))
+        return redact(replace(urls, in: input, with: "[url]"))
     }
 
-    private static func url(_ input: String?) -> String? {
-        guard let input, !input.isEmpty else { return nil }
-        let base = String(input.prefix { $0 != "?" && $0 != "#" })
-        guard var parts = URLComponents(string: base),
-              (parts.scheme != nil && parts.host != nil) || base.hasPrefix("/") else { return nil }
-        parts.user = nil
-        parts.password = nil
-        let path = redact(parts.path)
-        if path != parts.path { parts.path = path }
-        guard let sanitized = parts.string else { return nil }
-        return redactAddresses(sanitized)
+    static func normalizedAppContainerPath(_ path: String) -> String {
+        replace(appContainer, in: path, with: "")
     }
 
     private static func redact(_ input: String) -> String {
@@ -133,7 +110,12 @@ enum CrashScrubber {
         }
     }
 
-    private static let urls = expression(#"(?i)(?:[a-z][a-z0-9+.-]*://|(?<![\w/])(?=/[\w.~%-]))[^\s<>"']+"#)
+    private static let urls = expression(
+        #"(?i)(?:[a-z][a-z0-9+.-]*://|(?<![\w./])(?=(?:[\w.~%-]+)?/[\w/.~%-]))[^\s<>"']+"#)
+    private static let uuidPathComponent = #"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"#
+    private static let appContainer = expression(
+        #"(?i)^(?:(?:/private)?/var/containers/Bundle/Application/|(?:/.*?)?/CoreSimulator/Devices/"# + uuidPathComponent
+        + #"/data/Containers/Bundle/Application/)"# + uuidPathComponent + #"(?:/|$)"#)
     private static let bearer = expression(#"(?i)\bBearer[ \t]+[A-Za-z0-9._~+/\-=]+"#)
     private static let email = expression(#"(?i)[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+"#)
     /// A JWT's header is base64url JSON, so it starts `eyJ` (`{"`). Requiring it keeps versions (`9.36.1`), bundle ids

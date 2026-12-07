@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Observation
 #if DEBUG
@@ -6,7 +7,7 @@ import OSLog
 
 @MainActor
 protocol CrashReportingSDK {
-    func start(_ configuration: CrashReportingConfiguration) -> Bool
+    func start(_ configuration: CrashReportingConfiguration, cacheDirectory: URL?) -> Bool
     func stop()
     #if DEBUG
     func captureTestError(message: String)
@@ -15,7 +16,7 @@ protocol CrashReportingSDK {
 
 struct NoopCrashReportingSDK: CrashReportingSDK {
     nonisolated init() {}
-    func start(_ configuration: CrashReportingConfiguration) -> Bool { false }
+    func start(_ configuration: CrashReportingConfiguration, cacheDirectory: URL?) -> Bool { false }
     func stop() {}
     #if DEBUG
     func captureTestError(message: String) {}
@@ -56,11 +57,12 @@ final class CrashReporting {
 
     private let sdk: CrashReportingSDK
     private let defaults: UserDefaults
-    private let signedIn: @MainActor () -> Bool
-    private let consentedVersion: @MainActor () -> String?
+    private let cache: CrashReportCache?
+    private let accountID: @MainActor () -> String?
+    private let confirmedConsent: @MainActor () -> Consent?
     private let consentWithdrawn: @MainActor () -> Bool
     @ObservationIgnored private var configuration: CrashReportingConfiguration?
-    @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private var runningOwner: String?
     @ObservationIgnored private var observing = false
 
     // UserDefaults supplies the persisted preference and this revision makes writes observable.
@@ -75,13 +77,14 @@ final class CrashReporting {
     #endif
 
     init(sdk: CrashReportingSDK = NoopCrashReportingSDK(), defaults: UserDefaults,
-         configuration: CrashReportingConfiguration?, signedIn: @escaping @MainActor () -> Bool,
-         consentedVersion: @escaping @MainActor () -> String?, consentWithdrawn: @escaping @MainActor () -> Bool) {
+         configuration: CrashReportingConfiguration?, cacheDirectory: URL? = nil, accountID: @escaping @MainActor () -> String?,
+         confirmedConsent: @escaping @MainActor () -> Consent?, consentWithdrawn: @escaping @MainActor () -> Bool) {
         self.sdk = sdk
         self.defaults = defaults
         self.configuration = configuration
-        self.signedIn = signedIn
-        self.consentedVersion = consentedVersion
+        cache = cacheDirectory.map { CrashReportCache(directory: $0, defaults: defaults) }
+        self.accountID = accountID
+        self.confirmedConsent = confirmedConsent
         self.consentWithdrawn = consentWithdrawn
     }
 
@@ -101,10 +104,11 @@ final class CrashReporting {
     }
 
     func reevaluate() {
-        if let reason = readInputs().stopReason {
-            guard isRunning else { return }
-            sdk.stop()
-            isRunning = false
+        let (inputs, account, consent) = readInputs()
+        if let reason = inputs.stopReason {
+            let wasRunning = runningOwner != nil
+            stopAndPurge()
+            guard wasRunning else { return }
             #if DEBUG
             switch reason {
             case .signedOut: Self.log.debug("crash reporting stopped: signed-out")
@@ -117,8 +121,20 @@ final class CrashReporting {
             #endif
             return
         }
-        guard !isRunning, let configuration, sdk.start(configuration) else { return }
-        isRunning = true
+        guard let account, let consent else { return }
+        let binding = Data("\(account)\n\(consent.policyVersion)\n\(consent.grant)".utf8)
+        let owner = Data(SHA256.hash(data: binding)).base64EncodedString()
+        guard runningOwner != owner else { return }
+        if runningOwner != nil { stopAndPurge() }
+        guard let configuration else { return }
+        let cacheDirectory: URL?
+        do {
+            cacheDirectory = try cache?.prepare(owner: owner)
+        } catch {
+            return
+        }
+        guard sdk.start(configuration, cacheDirectory: cacheDirectory) else { return }
+        runningOwner = owner
         #if DEBUG
         Self.log.debug("crash reporting started")
         if Self.hasLaunchFlag("RyftSentryTestError") {
@@ -127,6 +143,15 @@ final class CrashReporting {
             Self.log.debug("\(message, privacy: .public)")
         }
         #endif
+    }
+
+    /// Also used before a session replacement, when the old session may still be visible to the gate.
+    func stopAndPurge() {
+        if runningOwner != nil {
+            sdk.stop()
+            runningOwner = nil
+        }
+        try? cache?.purge()
     }
 
     func observeInputs() {
@@ -146,19 +171,24 @@ final class CrashReporting {
         }
     }
 
-    private func readInputs() -> Inputs {
-        var inputs = Inputs(signedIn: signedIn(), consentedVersion: consentedVersion(),
-                            consentWithdrawn: consentWithdrawn(), enabled: isEnabled)
+    private func readInputs() -> (Inputs, String?, Consent?) {
+        var account = accountID()
+        var consent = confirmedConsent()
         #if DEBUG
         // `-RyftCrashReportingAssumeConsent YES` (Debug only, compiled out of Release) stands in for a signed-in
         // account that agreed to the newest listed version, so a simulator without an account can prove the send.
         // A withdrawal and the switch still decide.
-        if Self.hasLaunchFlag("RyftCrashReportingAssumeConsent") {
-            inputs.signedIn = true
-            inputs.consentedVersion = CrashReportingPolicy.namingPolicyVersions.max()
+        if Self.hasLaunchFlag("RyftCrashReportingAssumeConsent"),
+           let version = CrashReportingPolicy.namingPolicyVersions.max() {
+            account = account ?? "debug-simulator"
+            if consent?.policyVersion != version {
+                consent = Consent(policyVersion: version, grantedAt: .distantPast)
+            }
         }
         #endif
-        return inputs
+        let inputs = Inputs(signedIn: account != nil, consentedVersion: consent?.policyVersion,
+                            consentWithdrawn: consentWithdrawn(), enabled: isEnabled)
+        return (inputs, account, consent)
     }
 
     #if DEBUG

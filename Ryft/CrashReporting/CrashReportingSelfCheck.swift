@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 #if canImport(Sentry)
-import Sentry
+@_spi(Private) import Sentry
 #endif
 
 /// Tests only (Debug builds): the Sentry adapter's checks on real SDK objects, run inside the app module. Sentry is
@@ -15,7 +15,7 @@ enum CrashReportingSelfCheck {
         #if canImport(Sentry)
         let options = SentryCrashReportingSDK.options(for: configuration(debug: debug))
         return CrashReportingSettings(options) == .required(debug: debug)
-            && options.beforeSend != nil && options.beforeBreadcrumb != nil
+            && options.beforeSend != nil && options.beforeBreadcrumb != nil && options.beforeSendSpan != nil
         #else
         return nil
         #endif
@@ -32,7 +32,6 @@ enum CrashReportingSelfCheck {
             return ["callbacks missing"]
         }
         let url = "https://api.ryftlab.de/v1/sync?private=value#hidden"
-        let cleanURL = "https://api.ryftlab.de/v1/sync"
         var failures: [String] = []
         func check(_ ok: Bool, _ name: String) { if !ok { failures.append(name) } }
 
@@ -45,7 +44,7 @@ enum CrashReportingSelfCheck {
         let touch = Breadcrumb(level: .info, category: "touch")
         touch.message = "private text"
         check(beforeBreadcrumb(touch) == nil, "touch breadcrumb kept")
-        check(beforeBreadcrumb(http)?.data?["url"] as? String == cleanURL, "breadcrumb url query kept")
+        check(beforeBreadcrumb(http)?.data?["url"] == nil, "breadcrumb URL kept")
 
         let event = Event(level: .error)
         let request = SentryRequest()
@@ -81,21 +80,78 @@ enum CrashReportingSelfCheck {
         check(scrubbed.user?.data == nil, "user data kept")
         check(scrubbed.serverName == nil, "server name kept")
         check(scrubbed.extra == nil, "extra kept")
-        check(scrubbed.request?.url == cleanURL, "request url query kept")
+        check(scrubbed.request == nil, "request kept")
         check(scrubbed.request?.headers == nil, "request headers kept")
         check(scrubbed.request?.bodySize == nil, "request body kept")
         check(scrubbed.request?.cookies == nil, "request cookies kept")
         check(scrubbed.request?.queryString == nil, "request query string kept")
-        check(scrubbed.message?.formatted == "Request to \(cleanURL) from [ip]", "message not scrubbed")
+        check(scrubbed.message?.formatted == "Request to [url] from [ip]", "message not scrubbed")
         check(scrubbed.exceptions?.first?.value == "Name [email], [token]", "exception value not scrubbed")
         check(scrubbed.breadcrumbs?.count == 1, "event breadcrumbs not filtered")
         let crumb = scrubbed.breadcrumbs?.first
         check(crumb?.message == nil, "http breadcrumb message kept")
-        check(crumb?.data?["url"] as? String == cleanURL, "event breadcrumb url query kept")
+        check(crumb?.data?["url"] == nil, "event breadcrumb URL kept")
         check(crumb?.data?["status_code"] as? Int == 204, "status code dropped")
         check(crumb?.data?["body"] == nil, "breadcrumb body kept")
         check(crumb?.data?["headers"] == nil, "breadcrumb headers kept")
         return failures
+        #else
+        return nil
+        #endif
+    }
+
+    @MainActor
+    static func networkReportingIsDisabled() -> Bool? {
+        #if canImport(Sentry)
+        let options = SentryCrashReportingSDK.options(for: configuration(debug: false))
+        return !options.enableNetworkBreadcrumbs && !options.enableNetworkTracking
+        #else
+        return nil
+        #endif
+    }
+
+    @MainActor
+    static func serializedStackFixture(container: String, simulator: String, debugID: String) -> Data? {
+        #if canImport(Sentry)
+        let device = "/var/containers/Bundle/Application/\(container)/"
+        let privateDevice = "/private" + device
+        let simulated = "/Users/fixture/Library/Developer/CoreSimulator/Devices/\(simulator)"
+            + "/data/Containers/Bundle/Application/\(container)/"
+
+        func stack(at path: String, binary: String, instruction: String) -> SentryStacktrace {
+            let frame = Frame()
+            frame.package = path + binary
+            frame.fileName = path + binary + ".swift"
+            frame.imageAddress = "0x100000000"
+            frame.instructionAddress = instruction
+            return SentryStacktrace(frames: [frame], registers: [:])
+        }
+
+        let event = Event(level: .fatal)
+        event.stacktrace = stack(at: device, binary: "Fixture.app/Top", instruction: "0x100000010")
+        let thread = SentryThread(threadId: 1)
+        thread.stacktrace = stack(at: privateDevice, binary: "Fixture.app/Thread", instruction: "0x100000020")
+        let simulatorThread = SentryThread(threadId: 2)
+        simulatorThread.stacktrace = stack(at: simulated, binary: "Fixture.app/Simulator", instruction: "0x100000030")
+        event.threads = [thread, simulatorThread]
+        let exception = Exception(value: "Synthetic crash", type: "Test")
+        exception.stacktrace = stack(at: device, binary: "Fixture.app/Exception", instruction: "0x100000040")
+        event.exceptions = [exception]
+        let image = DebugMeta()
+        image.type = "macho"
+        image.codeFile = device + "Fixture.app/DebugImage"
+        image.debugID = debugID
+        image.imageAddress = "0x100000000"
+        image.imageVmAddress = "0x100100000"
+        image.imageSize = 4096
+        event.debugMeta = [image]
+
+        let options = SentryCrashReportingSDK.options(for: configuration(debug: false))
+        guard let scrubbed = options.beforeSend?(event) else { return nil }
+        // SentryEnvelopeItem.init(event:) serializes the payload; SentryNSURLRequestBuilder.createEnvelopeRequest
+        // uses SentrySerializationSwift.data(with:) to serialize that item with the envelope headers.
+        let envelope = SentryEnvelope(id: scrubbed.eventId, singleItem: SentryEnvelopeItem(event: scrubbed))
+        return SentrySerializationSwift.data(with: envelope)
         #else
         return nil
         #endif

@@ -16,6 +16,7 @@ struct CrashReportingSettings: Equatable, Sendable {
     let enableProfiling: Bool
     let enableMemoryIntrospection: Bool
     let enableNetworkTracking: Bool
+    let enableNetworkBreadcrumbs: Bool
     let enableFileIOTracing: Bool
     let enableCoreDataTracing: Bool
     let propagateTraces: Bool
@@ -26,7 +27,7 @@ struct CrashReportingSettings: Equatable, Sendable {
              attachScreenshot: false, attachViewHierarchy: false, enableCaptureFailedRequests: false,
              enableUserInteractionTracing: false, enableAutoSessionTracking: false, enableCrashHandler: true,
              enableAppHangTracking: true, tracesSampleRate: debug ? 1 : 0.05, enableLogs: false,
-             enableProfiling: false, enableMemoryIntrospection: false, enableNetworkTracking: false,
+             enableProfiling: false, enableMemoryIntrospection: false, enableNetworkTracking: false, enableNetworkBreadcrumbs: false,
              enableFileIOTracing: false, enableCoreDataTracing: false, propagateTraces: false,
              enableScopePersistence: false)
     }

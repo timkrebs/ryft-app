@@ -6,7 +6,7 @@ struct CrashScrubberTests {
     private let jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.signed-token"
     private let url = "https://api.ryftlab.de/v1/sync?account=private#fragment"
 
-    @Test func eventKeepsOnlyScrubbedRequestAndText() {
+    @Test func eventKeepsOnlyScrubbedText() {
         let event: [String: Any] = [
             "request": ["url": url, "headers": ["Authorization": "Bearer \(jwt)"], "data": "private body",
                         "cookies": "private cookies", "query_string": "account=private"],
@@ -18,9 +18,9 @@ struct CrashScrubberTests {
                            "ip:2001:db8::2, account 6a9d227f-e3a0-4775-8037-722ab7987010"],
         ]
         let scrubbed = CrashScrubber.eventFields(event)
-        #expect(Set(scrubbed.keys) == ["request", "message", "exceptions"])
-        #expect(scrubbed["request"] as? [String: String] == ["url": "https://api.ryftlab.de/v1/sync"])
-        #expect(scrubbed["message"] as? String == "GET https://api.ryftlab.de/v1/sync for [email] from [ip]")
+        #expect(Set(scrubbed.keys) == ["message", "exceptions"])
+        #expect(scrubbed["request"] == nil)
+        #expect(scrubbed["message"] as? String == "GET [url] for [email] from [ip]")
         #expect(scrubbed["exceptions"] as? [String] == ["[token] from [ip]", "JWT [token] and scope [ip]", "ip:[ip], account [id]"])
     }
 
@@ -30,8 +30,8 @@ struct CrashScrubberTests {
             data: ["url": url, "method": "POST", "status_code": 204, "reason": "no error",
                    "screen": "ProfileViewController", "state": "foreground", "body": "private body",
                    "headers": ["Authorization": "Bearer \(jwt)"], "ip": "192.0.2.1"]))
-        #expect(Set(breadcrumb.data.keys) == ["url", "method", "status_code", "reason", "screen", "state"])
-        #expect(breadcrumb.data["url"] as? String == "https://api.ryftlab.de/v1/sync")
+        #expect(Set(breadcrumb.data.keys) == ["method", "status_code", "reason", "screen", "state"])
+        #expect(breadcrumb.data["url"] == nil)
         #expect(breadcrumb.data["method"] as? String == "POST")
         #expect(breadcrumb.data["status_code"] as? Int == 204)
         #expect(breadcrumb.data["reason"] as? String == "no error")
@@ -52,12 +52,12 @@ struct CrashScrubberTests {
         #expect(CrashScrubber.text(value) == value)
     }
 
-    @Test func lifecycleMessageAndURLCredentialsAreScrubbed() throws {
+    @Test func lifecycleMessageIsScrubbedAndURLIsDropped() throws {
         let breadcrumb = try #require(CrashScrubber.breadcrumb(
             category: "app.lifecycle", type: "navigation", message: "Active at 2001:db8::2 and name@example.com",
             data: ["url": "https://user:password@192.0.2.1/path?hidden#private"]))
         #expect(breadcrumb.message == "Active at [ip] and [email]")
-        #expect(breadcrumb.data["url"] as? String == "https://[ip]/path")
+        #expect(breadcrumb.data["url"] == nil)
     }
 
     @Test func navigationKeepsTheControllerAndDropsTitles() throws {

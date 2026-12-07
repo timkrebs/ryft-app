@@ -323,6 +323,8 @@ final class Repository {
         store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
         forget([.user])
         if kept.map({ $0.consent != consent }) ?? true {
+            // Close or rebind the crash gate in the same turn as the confirmed grant changes.
+            env.crashReporting.reevaluate()
             let id = store.epoch.store
             let changed = now
             if let last = grantChangedAt[id], last >= changed {} else { grantChangedAt[id] = changed }

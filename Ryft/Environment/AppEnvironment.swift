@@ -66,15 +66,17 @@ final class AppEnvironment {
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
     private let crashReportingSDK: CrashReportingSDK
     private let initialCrashReportingConfiguration: CrashReportingConfiguration?
+    private let crashReportingCacheDirectory: URL?
     lazy var crashReporting = CrashReporting(sdk: crashReportingSDK, defaults: defaults,
                                              configuration: initialCrashReportingConfiguration,
-                                             signedIn: { [weak self] in
-                                                 guard let auth = self?.auth else { return false }
-                                                 return auth.session != nil && !auth.isLeaving
+                                             cacheDirectory: crashReportingCacheDirectory,
+                                             accountID: { [weak self] in
+                                                 guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                                 return auth.session?.user.id.uuidString
                                              },
-                                             consentedVersion: { [weak self] in
+                                             confirmedConsent: { [weak self] in
                                                  guard let self, !isDemo else { return nil }
-                                                 return consentedPolicyVersion()
+                                                 return confirmedConsent()
                                              },
                                              consentWithdrawn: { [weak self] in self?.consentWithdrawn ?? true })
     /// The latest `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included;
@@ -138,11 +140,12 @@ final class AppEnvironment {
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
          analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil,
          storeKit: StoreKitClient = MockStoreKitClient(), crashReportingSDK: CrashReportingSDK = NoopCrashReportingSDK(),
-         crashReportingConfiguration: CrashReportingConfiguration? = .current()) {
+         crashReportingConfiguration: CrashReportingConfiguration? = .current(), crashReportingCacheDirectory: URL? = nil) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
         self.crashReportingSDK = crashReportingSDK
         initialCrashReportingConfiguration = crashReportingConfiguration
+        self.crashReportingCacheDirectory = crashReportingCacheDirectory
         self.content = content
         self.contentDirectory = contentDirectory ?? Self.temporaryContentDirectory()
         self.defaults = defaults
@@ -181,7 +184,8 @@ final class AppEnvironment {
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
             analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient(),
-            crashReportingSDK: crashSDK, crashReportingConfiguration: crashConfiguration)
+            crashReportingSDK: crashSDK, crashReportingConfiguration: crashConfiguration,
+            crashReportingCacheDirectory: URL.cachesDirectory.appendingPathComponent("ryft-crash-reporting", isDirectory: true))
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true

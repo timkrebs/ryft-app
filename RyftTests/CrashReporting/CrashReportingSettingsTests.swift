@@ -20,6 +20,7 @@ struct CrashReportingSettingsTests {
         #expect(!settings.enableProfiling)
         #expect(!settings.enableMemoryIntrospection)
         #expect(!settings.enableNetworkTracking)
+        #expect(!settings.enableNetworkBreadcrumbs)
         #expect(!settings.enableFileIOTracing)
         #expect(!settings.enableCoreDataTracing)
         #expect(!settings.propagateTraces)

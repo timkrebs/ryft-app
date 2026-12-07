@@ -13,6 +13,15 @@
   1796666930`, captured at 2026-12-07T18:08:50Z; a 2.4 KB request got HTTP 200 0.5 s later.
 - **Open.** Arrival in Sentry is to be confirmed in the `ryft-ios` project. Merge condition: the published privacy
   2026-12-08 must name Sentry (platform PR #338 didn't on 2026-12-07).
+- **PR #208 review round 1.** Disabled HTTP breadcrumbs, removed report URLs, normalized stack and image paths, and
+  closed transport and cache access on confirmed withdrawal, opt-out and account departure. The crash gate reads
+  the confirmed `GET /v1/me` consent and closes in the same turn a confirmed withdrawal is stored. Simulator (RYFT
+  sentry, iOS 27.2, 1 worker): the crash-reporting, Profile/Privacy, consent-withdrawal, analytics-policy and
+  privacy-manifest suites pass (71 tests in 10 suites, then the three Profile subpages suites), with one new regression test per finding. `make lint`
+  passes. End-to-end run through the gate's Debug override: `Sentry test error 1796669628`, captured at
+  2026-12-07T18:53:48Z; a 2.35 KB request got HTTP 200 0.2 s later. **Known residual:** an SDK file write
+  already in progress can recreate files in a retired cache directory after purge. Later starts use a fresh
+  directory and remove retired files.
 
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
