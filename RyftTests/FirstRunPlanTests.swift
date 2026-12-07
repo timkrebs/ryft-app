@@ -4,6 +4,33 @@ import Testing
 @Suite("First run steps")
 @MainActor
 struct FirstRunPlanTests {
+    @Test nonisolated func backOnlyTargetsTheImmediatelyPreviousLocalStep() {
+        let cases: [([FirstRunStep], FirstRunStep, FirstRunStep?)] = [
+            ([.wear], .wear, nil),
+            ([.consent, .aboutYou], .aboutYou, nil),
+            ([.invite, .aboutYou], .aboutYou, nil),
+            ([.aboutYou, .wear], .wear, .aboutYou),
+            ([.aboutYou, .wear, .health], .health, .wear),
+            ([.wear, .analytics, .health], .health, nil),
+            ([.wear, .analytics], .analytics, .wear),
+            ([.aboutYou, .analytics], .analytics, nil),
+            ([.aboutYou, .health], .health, nil),
+            ([.aboutYou, .notifications], .notifications, nil),
+            ([.aboutYou, .consent], .consent, nil),
+            ([.aboutYou, .consent, .wear], .wear, nil),
+            ([.aboutYou, .invite, .wear], .wear, nil),
+            ([.wear, .invite], .invite, nil),
+            ([.wear, .consent], .consent, nil),
+            ([.wear, .health, .notifications], .notifications, nil),
+            ([.wear, .notifications], .notifications, .wear),
+            ([.wear, .trackerSetup], .trackerSetup, .wear),
+            ([.wear], .health, nil),
+        ]
+        for (shown, current, previous) in cases {
+            #expect(FirstRunPlan.backTarget(shown: shown, from: current) == previous, "\(shown), on \(current)")
+        }
+    }
+
     @Test(arguments: [false, true], [[], ["apple_watch"], ["garmin"]])
     func aTrackerChoiceAddsOnlyTheSetupItNeeds(invited: Bool, trackers: [String]) throws {
         let needsSetup = trackers.compactMap(TrackerCatalog.bundled.tracker).contains(where: TrackerSelectionStore.needsSetup)

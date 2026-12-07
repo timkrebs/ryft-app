@@ -51,6 +51,7 @@ struct BodyDetailsFields: View {
     @Binding var sex: Sex?
     @Binding var weight: String
     let prefillWeight: () async -> Double?
+    var didPrefillWeight: (String) -> Void = { _ in }
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
     @State private var readWeight = false
@@ -93,6 +94,7 @@ struct BodyDetailsFields: View {
             readWeight = true
             guard let prefill = await prefillWeight(), !Task.isCancelled, !editedWeight, weight.isEmpty else { return }
             weight = BodyWeight.number(prefill, locale: locale)
+            didPrefillWeight(weight)
         }
     }
 }
