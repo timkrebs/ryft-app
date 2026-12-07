@@ -12311,6 +12311,22 @@
         }
       }
     },
+    "Couldn't read the sticker yet. Scan it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the sticker yet. Scan it again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sticker konnte noch nicht gelesen werden. Scanne ihn erneut."
+          }
+        }
+      }
+    },
     "Couldn't refresh. Last updated %@." : {
       "localizations" : {
         "en" : {
@@ -34160,6 +34176,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ein Tag aus %@"
+          }
+        }
+      }
+    },
+    "A drink from %@ may not have saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A drink from %@ may not have saved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Getränk von %@ Uhr wurde möglicherweise nicht gespeichert."
           }
         }
       }

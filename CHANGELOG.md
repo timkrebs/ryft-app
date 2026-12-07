@@ -217,6 +217,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.
 - Strain, Sleep and My Day keep showing the demo's day after midnight, including its workouts and activities. Changing the phone's time zone keeps demo day details on the selected date.
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
 - Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.

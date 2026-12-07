@@ -8,7 +8,8 @@ enum HydrationMock {
     static var bottle: HydrationTag { tags(at: .now).bottle }
 
     static var banner: HydrationScanCoordinator.Banner {
-        .init(logID: id(3), tagName: bottle.name, volumeMl: 500, todayTotalMl: 1_250, goalMl: 2_950, shownAt: .now)
+        .init(logID: id(3), tagName: bottle.name, volumeMl: 500, todayTotalMl: 1_250, goalMl: 2_950, shownAt: .now,
+              serving: .init(volumeMl: 500, caffeineMg: nil))
     }
 
     private static func id(_ value: UInt8) -> UUID {

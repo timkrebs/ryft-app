@@ -77,6 +77,16 @@ final class HydrationStore {
         let generation: Int
     }
 
+    struct DrinkStaging {
+        let id: UUID
+        let durable: Bool
+    }
+
+    struct Serving: Equatable {
+        let volumeMl: Int
+        let caffeineMg: Double?
+    }
+
     private struct StorageFailure: Error {}
     private typealias Entry = HydrationStoreState.Entry
 
@@ -85,6 +95,7 @@ final class HydrationStore {
     private let storedWeightKg: () -> Double?
     private let healthSink: any HydrationHealthSink
     private let externalWater: any HydrationExternalWater
+    private let refreshConsent: (Date) async throws -> Bool
     private var state = HydrationStoreState()
     private var binding: AccountBinding?
     private var generation = 0
@@ -92,6 +103,7 @@ final class HydrationStore {
     private var status: SyncState = .idle
     private var problem: Problem?
     private var failureDetails: String?
+    private var confirmedTagWrites: [UUID: HydrationTag] = [:]
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private var dailyTasks: [String: Task<Void, Never>] = [:]
@@ -99,12 +111,14 @@ final class HydrationStore {
 
     init(env: AppEnvironment, api: (any HydrationAPI)? = nil,
          storedWeightKg: @escaping () -> Double? = { nil },
-         healthSink: (any HydrationHealthSink)? = nil, externalWater: (any HydrationExternalWater)? = nil) {
+         healthSink: (any HydrationHealthSink)? = nil, externalWater: (any HydrationExternalWater)? = nil,
+         refreshConsent: @escaping (Date) async throws -> Bool = { _ in false }) {
         self.env = env
         self.api = api ?? (env.liveAPI as? any HydrationAPI)
         self.storedWeightKg = storedWeightKg
         self.healthSink = healthSink ?? NoHydrationHealthSink()
         self.externalWater = externalWater ?? NoHydrationExternalWater()
+        self.refreshConsent = refreshConsent
         restoreAccount()
     }
 
@@ -113,6 +127,7 @@ final class HydrationStore {
 
     var enabled: Bool { env.hydrationEnabled }
     var scanAvailable: Bool { enabled && hasActiveAccount }
+    var scanConfigPending: Bool { hasActiveAccount && env.flags.known(.hydrationEnabled) == nil }
     var now: Date { env.clock.now() }
     var today: String { DayFormat.string(from: now) }
     var lastProblem: Problem? { hasCurrentAccount ? problem : nil }
@@ -188,6 +203,27 @@ final class HydrationStore {
         return sortedLogs { log, _ in log.localDate == today }
     }
 
+    var unresolvedDrinks: [HydrationLog] {
+        guard hasCurrentAccount else { return [] }
+        return state.queue.compactMap { entry in
+            guard entry.unresolved == true, case .createLog(let input) = entry.write else { return nil }
+            return input.localLog
+        }
+    }
+
+    func resendUnresolvedDrink(_ id: UUID) {
+        guard prepareAccount(), let index = unresolvedCreate(id) else { return }
+        state.queue[index].unresolved = nil
+        state.queue[index].attempted = false
+        staged()
+    }
+
+    func discardUnresolvedDrink(_ id: UUID) {
+        guard prepareAccount(), unresolvedCreate(id) != nil else { return }
+        state.queue.removeAll { $0.write.logID == id && !$0.write.isErasure }
+        staged()
+    }
+
     var todayTotalMl: Int {
         guard hasCurrentAccount else { return 0 }
         return todayLogs.reduce(externalWater.waterMl(on: today)) { total, log in
@@ -209,9 +245,9 @@ final class HydrationStore {
 
     @discardableResult
     func logDrink(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?,
-                  source: HydrationLogSource) -> UUID {
+                  source: HydrationLogSource) -> DrinkStaging {
         let id = UUID()
-        guard prepareAccount() else { return id }
+        guard prepareAccount() else { return DrinkStaging(id: id, durable: false) }
         let zone = TimeZone.current
         let now = now
         let format = DateFormatter()
@@ -220,15 +256,26 @@ final class HydrationStore {
         format.timeZone = zone
         // RFC 3339 with the device's offset, as API.md's example (`2026-12-07T10:15:00+01:00`).
         format.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
-        enqueue(.createLog(HydrationLogInput(clientLogId: id, tagId: tag?.tagId, volumeMl: volumeMl, drinkType: drinkType,
-                                             caffeineMg: caffeineMg, loggedAt: format.string(from: now),
-                                             timezone: zone.identifier, source: source)))
-        return id
+        let input = HydrationLogInput(clientLogId: id, tagId: tag?.tagId, volumeMl: volumeMl, drinkType: drinkType,
+                                      caffeineMg: caffeineMg, loggedAt: format.string(from: now),
+                                      timezone: zone.identifier, source: source)
+        let durable = enqueue(.createLog(input)).durable
+        return DrinkStaging(id: id, durable: durable)
     }
 
-    func adjustToHalf(_ logID: UUID) {
-        guard prepareAccount(), let log = state.visibleLogs[logID], let volume = log.volumeMl else { return }
-        let half = Self.halfPortion(volumeMl: volume, caffeineMg: log.caffeineMg)
+    func retryDrinkSave(_ id: UUID) -> Bool {
+        guard prepareAccount(), state.visibleLogs[id] != nil else { return false }
+        return staged()
+    }
+
+    func canAdjustToHalf(_ logID: UUID, serving: Serving) -> Bool {
+        guard hasCurrentAccount, let volume = state.visibleLogs[logID]?.volumeMl else { return false }
+        return volume > Self.halfPortion(volumeMl: serving.volumeMl, caffeineMg: serving.caffeineMg).volumeMl
+    }
+
+    func adjustToHalf(_ logID: UUID, serving: Serving) {
+        guard prepareAccount(), canAdjustToHalf(logID, serving: serving), let log = state.visibleLogs[logID] else { return }
+        let half = Self.halfPortion(volumeMl: serving.volumeMl, caffeineMg: serving.caffeineMg)
         if let index = unattemptedCreate(logID), case .createLog(let input) = state.queue[index].write {
             state.queue[index].write = .createLog(input.withPortion(volumeMl: half.volumeMl, caffeineMg: half.caffeineMg))
             staged()
@@ -254,16 +301,18 @@ final class HydrationStore {
         }
     }
 
-    func setUpTag(_ id: UUID, input: HydrationTagInput) {
-        guard prepareAccount() else { return }
+    @discardableResult
+    func setUpTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
+        guard prepareAccount() else { return nil }
         problem = nil
-        enqueue(.putTag(id, input.atRevision(0)))
+        return enqueue(.putTag(id, input.atRevision(0))).id
     }
 
-    func updateTag(_ id: UUID, input: HydrationTagInput) {
-        guard prepareAccount(), tag(id) != nil else { return }
+    @discardableResult
+    func updateTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
+        guard prepareAccount(), tag(id) != nil else { return nil }
         problem = nil
-        enqueue(.putTag(id, input))
+        return enqueue(.putTag(id, input)).id
     }
 
     func deleteTag(_ id: UUID, revision: Int? = nil) {
@@ -273,16 +322,36 @@ final class HydrationStore {
         enqueue(.deleteTag(id, revision: revision ?? live.revision))
     }
 
-    func restoreTag(_ id: UUID, input: HydrationTagInput) {
-        guard prepareAccount(), let revision = restoreRevision(for: id) else { return }
+    @discardableResult
+    func restoreTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
+        guard prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
         problem = nil
-        enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input))
+        return enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input)).id
+    }
+
+    func confirmedTag(for entryID: UUID) -> HydrationTag? {
+        guard hasCurrentAccount, problem == nil, !hasUnsavedWrites else { return nil }
+        return confirmedTagWrites[entryID]
+    }
+
+    func isTrackingTagWrite(_ entryID: UUID) -> Bool {
+        hasCurrentAccount && (confirmedTagWrites[entryID] != nil || state.queue.contains { $0.id == entryID })
     }
 
     func consentClosed() {
         guard prepareAccount(), state.queue.contains(where: { !$0.write.isErasure }) else { return }
-        state.queue.removeAll { !$0.write.isErasure }
+        dropDataWrites()
         staged()
+    }
+
+    private func dropDataWrites() {
+        state.queue.removeAll { !$0.write.isErasure }
+    }
+
+    private func dropObsoleteGrants(comparedTo grant: Consent?) throws {
+        let count = state.queue.count
+        state.queue.removeAll { !$0.write.isErasure && $0.grant.map { $0 != grant } == true }
+        if state.queue.count != count { try persist() }
     }
 
     func accountChanged() {
@@ -296,6 +365,7 @@ final class HydrationStore {
         status = .idle
         problem = nil
         failureDetails = nil
+        confirmedTagWrites = [:]
         needsSave = false
         restoreAccount()
     }
@@ -358,18 +428,31 @@ final class HydrationStore {
         }
     }
 
-    private func enqueue(_ write: HydrationWrite) {
-        state.queue.append(Entry(queuedAt: now, write: write))
-        staged()
+    private func unresolvedCreate(_ id: UUID) -> Int? {
+        state.queue.firstIndex { $0.unresolved == true && $0.write.logID == id }
     }
 
-    private func staged() {
-        do { try persist() } catch { showFailure(error) }
+    @discardableResult
+    private func enqueue(_ write: HydrationWrite) -> (id: UUID, durable: Bool) {
+        let entry = Entry(queuedAt: now, write: write, grant: write.isErasure || env.isDemo ? nil : env.confirmedConsent())
+        state.queue.append(entry)
+        return (entry.id, staged())
+    }
+
+    @discardableResult
+    private func staged() -> Bool {
+        do {
+            try persist()
+        } catch {
+            showFailure(error)
+            return false
+        }
         if syncTask != nil {
             syncAgain = true
         } else {
             _ = startSync()
         }
+        return true
     }
 
     private func savedErasures(_ account: String) -> [Entry] {
@@ -398,8 +481,11 @@ final class HydrationStore {
         if !added.isEmpty { try storeErasures(saved + added, account: account) }
         guard let data = WireCoding.encode(state) else { throw StorageFailure() }
         disk.saveDocumentData(data, key: Self.stateKey(account), at: now)
-        guard disk.save() else { throw StorageFailure() }
-        if Set(erasures.map(\.id)) != savedIDs.union(added.map(\.id)) { try storeErasures(erasures, account: account) }
+        guard disk.save(), !env.isLive || disk.isDurable else { throw StorageFailure() }
+        let previous = Dictionary(uniqueKeysWithValues: (saved + added).map { ($0.id, $0.write) })
+        if erasures.count != previous.count || erasures.contains(where: { previous[$0.id] != $0.write }) {
+            try storeErasures(erasures, account: account)
+        }
         needsSave = false
     }
 
@@ -503,38 +589,92 @@ extension HydrationStore {
 
     private func syncPass(as owner: Owner, api: any HydrationAPI) async -> Bool {
         guard owns(owner), env.connectivity.isOnline else { return false }
+        let startedAt = now
         status = .sending
         failureDetails = nil
         var rejected: Error?
         var feedIsCurrent = false
+        var checkedDelayedGrant = false
+        var canSendData = true
         do {
             if needsSave { try persist() }
             if enabled, heldBy(.data) == .policyUnknown, state.queue.contains(where: { !$0.write.isErasure }) {
                 try? await env.consent.revalidate()
             }
             while owns(owner), env.connectivity.isOnline {
-                guard let index = nextWriteIndex() else { break }
-                let entry = state.queue[index]
+                guard let index = nextWriteIndex(canSendData: canSendData) else { break }
+                var entry = state.queue[index]
                 if let conflict = entry.conflict {
                     try await resolve(conflict, entry: entry, as: owner, api: api)
                     feedIsCurrent = true
                     continue
                 }
-                feedIsCurrent = false
+                if !entry.write.isErasure {
+                    if !checkedDelayedGrant, startedAt.timeIntervalSince(entry.queuedAt) > 60 {
+                        checkedDelayedGrant = true
+                        do {
+                            canSendData = try await refreshConsent(startedAt)
+                        } catch {
+                            rejected = error
+                            canSendData = false
+                        }
+                        guard owns(owner) else { return false }
+                        if canSendData { try dropObsoleteGrants(comparedTo: env.confirmedConsent()) }
+                        // The read can change both the gate and which writes are still queued.
+                        continue
+                    }
+                    let grant = env.confirmedConsent()
+                    if let bound = entry.grant, bound != grant {
+                        try dropObsoleteGrants(comparedTo: grant)
+                        continue
+                    }
+                    if entry.grant == nil, let grant {
+                        try commitState { $0.queue[index].grant = grant }
+                        entry.grant = grant
+                    }
+                    if entry.attempted, case .createLog(let input) = entry.write {
+                        try await pullChanges(as: owner, api: api)
+                        guard owns(owner) else { return false }
+                        feedIsCurrent = true
+                        guard let current = state.queue.first(where: { $0.id == entry.id }),
+                              current.attempted, current.unresolved != true else { continue }
+                        let id = input.clientLogId
+                        if state.logs[id] != nil || state.confirmedLogDeletes.contains(id) {
+                            try remove(entry)
+                            continue
+                        }
+                    }
+                }
                 do {
+                    feedIsCurrent = false
                     try await send(entry, as: owner, api: api)
                 } catch {
                     guard owns(owner) else { return false }
                     if error is StorageFailure { throw error }
                     // Consent withdrawal can remove an in-flight write while its answer is on the way.
                     guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
-                    if error.isCancellation, !entry.write.isErasure, !enabled || heldBy(.data) != nil { continue }
+                    if error.isCancellation, !entry.write.isErasure,
+                       !enabled || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
                     guard let response = error as? APIError, let code = response.status else { throw error }
                     if code == 403 && response.code == .consentRequired {
                         env.consent.refused(.consentRequired, at: now)
+                        // A refusal ends the grant the queued data writes were staged under. Erasures stay owed.
+                        if !entry.write.isErasure {
+                            dropDataWrites()
+                            try persist()
+                        }
                         status = .waitingForConsent
                         failureDetails = error.diagnosticDetails
                         return false
+                    }
+                    if code == 404, response.code == nil, entry.write.canHaveMissingTarget {
+                        try await pullChanges(as: owner, api: api)
+                        guard owns(owner) else { return false }
+                        feedIsCurrent = true
+                        guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
+                        problem = .conflictResolved
+                        try remove(entry)
+                        continue
                     }
                     if code == 409, let conflict = response.code, try recordConflict(conflict, for: entry) { continue }
                     guard Self.isDefinitive(response, write: entry.write) else { throw error }
@@ -575,12 +715,14 @@ extension HydrationStore {
         return gate
     }
 
-    private func nextWriteIndex() -> Int? {
-        if enabled, heldBy(.data) == nil { return state.queue.indices.first }
+    private func nextWriteIndex(canSendData: Bool) -> Int? {
+        let dataAllowed = canSendData && enabled && heldBy(.data) == nil
         let erasuresAllowed = heldBy(.erasure) == nil
-        return state.queue.firstIndex {
-            if $0.conflict != nil { return enabled }
-            return $0.write.isErasure && erasuresAllowed
+        let unresolvedIDs = Set(state.queue.compactMap { $0.unresolved == true ? $0.write.logID : nil })
+        return state.queue.firstIndex { entry in
+            if entry.conflict != nil { return enabled }
+            if entry.write.isErasure { return erasuresAllowed }
+            return dataAllowed && entry.write.logID.map { !unresolvedIDs.contains($0) } != false
         }
     }
 
@@ -602,6 +744,7 @@ extension HydrationStore {
         let write: UploadWrite = entry.write.isErasure ? .erasure : .data
         let allowed: @MainActor @Sendable () -> Bool = {
             (write == .erasure || self.enabled) && self.heldBy(write) == nil
+                && (write == .erasure || entry.grant == self.env.confirmedConsent())
                 && self.state.queue.contains { $0.id == entry.id }
         }
         guard allowed(), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { throw CancellationError() }
@@ -620,16 +763,10 @@ extension HydrationStore {
             try remove(entry)
         case .putTag(let id, let input):
             let tag = try await request(as: owner, allowed: allowed) { try await api.putHydrationTag(id: id, input: input) }
-            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
-            state.confirmedTagDeletes[id] = nil
-            state.upsert(tag)
-            try remove(entry)
+            try confirmTag(tag, input: input, entry: entry)
         case .restoreTag(let id, let input):
             let tag = try await request(as: owner, allowed: allowed) { try await api.restoreHydrationTag(id: id, input: input) }
-            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
-            state.confirmedTagDeletes[id] = nil
-            state.upsert(tag)
-            try remove(entry)
+            try confirmTag(tag, input: input, entry: entry)
         case .deleteTag(let id, let revision):
             // A gated edit can be ahead of this delete. Use the revision the edit started from.
             let skippedRevision = state.queue[..<index].lazy.compactMap { entry -> Int? in
@@ -655,6 +792,34 @@ extension HydrationStore {
             }
             try confirmErasure(entry)
         }
+    }
+
+    private func confirmTag(_ tag: HydrationTag, input: HydrationTagInput, entry: Entry) throws {
+        guard let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+        let id = tag.tagId
+        state.confirmedTagDeletes[id] = nil
+        state.upsert(tag)
+        var optimistic = input.revision + 1
+        var confirmed = tag.revision
+        if optimistic != confirmed {
+            rebase: for later in state.queue.indices.dropFirst(index + 1) where state.queue[later].write.tagID == id {
+                switch state.queue[later].write {
+                case .putTag(_, let queued) where queued.revision == optimistic:
+                    state.queue[later].write = .putTag(id, queued.atRevision(confirmed))
+                case .restoreTag(_, let queued) where queued.revision == optimistic:
+                    state.queue[later].write = .restoreTag(id, queued.atRevision(confirmed))
+                case .deleteTag(_, let revision) where revision == optimistic:
+                    state.queue[later].write = .deleteTag(id, revision: confirmed)
+                    break rebase
+                default:
+                    break rebase
+                }
+                optimistic += 1
+                confirmed += 1
+            }
+        }
+        confirmedTagWrites[entry.id] = tag
+        try remove(entry)
     }
 
     private func erase(as owner: Owner, allowed: @escaping @MainActor @Sendable () -> Bool,

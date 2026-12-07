@@ -658,6 +658,7 @@ struct RootView: View {
                              keep: { onboarding.keepThisAccount() }, useOther: { await onboarding.useOtherAccount() })
                 // An email-only account in a build without email sign-in: the warning first (RFT-195).
                 .accountSwitchWarning(onboarding, origin: .hint)
+                .hydrationScanSurface()
                 .presentedRoot()
         }
         // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
@@ -665,8 +666,9 @@ struct RootView: View {
         .liveSessionCover(train, active: !state.showsProfile)
         // A password-reset link signed the user in; ask for the new password now.
         .sheet(isPresented: Bindable(auth).needsNewPassword) {
-            SetNewPasswordView(mode: .recovery).presentedRoot()
+            SetNewPasswordView(mode: .recovery).hydrationScanSurface().presentedRoot()
         }
+        .environment(\.hydrationScan, screens.hydrationScan)
     }
 
     /// One screen of the root replacing another (PR 6 A G10): `quick`, or none under Reduce Motion.
@@ -723,7 +725,7 @@ extension View {
     /// which presents it itself); `live` stays, so the other presenter shows it.
     func liveSessionCover(_ train: TrainCoordinator, active: Bool = true) -> some View {
         fullScreenCover(item: Binding(get: { active ? train.live : nil }, set: { if active { train.live = $0 } })) {
-            SessionView(controller: $0).presentedRoot()
+            SessionView(controller: $0).hydrationScanSurface().presentedRoot()
         }
     }
 }
@@ -735,6 +737,7 @@ private extension View {
                             set: { if $0 == nil { onboarding.sheetStep = nil } })) { step in
             OnboardingStepView(step: step, model: onboarding)
                 .interactiveDismissDisabled(!onboarding.canDefer(step))
+                .hydrationScanSurface()
                 .presentedRoot()
         }
     }
@@ -767,7 +770,7 @@ struct RootTabs: View {
         .ryftTabBar(RyftTabBar(items: RyftTabBar.appTabs(structureV2: structureV2), selection: state.selectedTab.rawValue,
                                select: { state.selectedTab = AppTab(rawValue: $0) ?? state.selectedTab },
                                reselect: { if let tab = AppTab(rawValue: $0) { state.reselect(tab) } }))
-        .sheet(isPresented: Bindable(train).showsStart) { StartWorkoutSheet().presentedRoot() }
+        .sheet(isPresented: Bindable(train).showsStart) { StartWorkoutSheet().hydrationScanSurface().presentedRoot() }
         .sheet(isPresented: Bindable(state).showsProfile, onDismiss: {
             profileSheetTracked = false
             screens.router.profileDismissed()
@@ -776,6 +779,7 @@ struct RootTabs: View {
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Theme.background)
+                .hydrationScanSurface()
                 // What starts over the tabs from Profile's rows (Review consent, a gate's step, Profile → Data →
                 // Import) or meanwhile (a Live Activity's resume) shows over the sheet; the root's presenters step aside.
                 .importPresentations(screens.importer)
@@ -792,6 +796,7 @@ struct RootTabs: View {
         }
         .sheet(isPresented: Bindable(state).showsQuickLog, onDismiss: openQuickLogSelection) {
             QuickLogSheet(actions: quickLogActions, workoutInProgress: train.active != nil, select: selectQuickLogAction)
+                .hydrationScanSurface()
                 .presentedRoot()
                 .onAppear { env.analytics.track(.screenViewed(.quickLog)) }
                 .task {
@@ -799,7 +804,7 @@ struct RootTabs: View {
                 }
         }
         .sheet(item: Bindable(state).quickLogDestination, onDismiss: { screens.recoveryCheckin.isPresentingSheet = false }) {
-            quickLogSheet(for: $0).presentedRoot()
+            quickLogSheet(for: $0).hydrationScanSurface().presentedRoot()
         }
         // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off, a new day) closes.
         .onChange(of: screens.recoveryCheckin.sheetStatus?.date) { _, _ in
@@ -817,7 +822,8 @@ struct RootTabs: View {
         }
         .onChange(of: AccountBinding(env)) { _, _ in resetQuickLog() }
         .onChange(of: env.showsNutritionEntry) { _, available in if !available { nutritionMealEditor = nil } }
-        .modifier(HydrationScanOverlay(store: screens.hydration, coordinator: screens.hydrationScan))
+        .hydrationScanSurface()
+        .environment(\.hydrationScan, screens.hydrationScan)
     }
 
     private func tab<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {

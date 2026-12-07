@@ -127,7 +127,10 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
-        let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg })
+        let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg },
+                                       refreshConsent: { [repository = state.repository] in
+                                           try await repository.readUserBack(since: $0)
+                                       })
         self.hydration = hydration
         state.forgetsAccountState { [weak hydration] in hydration?.accountChanged() }
         hydrationScan = HydrationScanCoordinator(state: state, store: hydration)

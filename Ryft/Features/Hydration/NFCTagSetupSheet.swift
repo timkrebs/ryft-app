@@ -49,6 +49,7 @@ struct NFCTagSetupSheet: View {
     @State private var validationRequested = false
     @State private var saving = false
     @State private var saveFailed = false
+    @State private var pendingWrite: UUID?
 
     init(store: HydrationStore, tagID: UUID, mode: Mode, preset: HydrationTag? = nil,
          didSave: ((Bool) -> Void)? = nil) {
@@ -74,11 +75,16 @@ struct NFCTagSetupSheet: View {
         return mode
     }
 
+    private var existingWrite: UUID? {
+        guard let pendingWrite, store.isTrackingTagWrite(pendingWrite) else { return nil }
+        return pendingWrite
+    }
+
     var body: some View {
         SheetFrame(currentMode.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 form
-                    .disabled(saving)
+                    .disabled(saving || existingWrite != nil)
                 #if DEBUG
                 GroupedCard { HydrationLabels.writeStickerRow }
                 #endif
@@ -201,14 +207,16 @@ struct NFCTagSetupSheet: View {
         let account = AccountBinding(env)
         guard store.scanAvailable, let revision = mode.revision, let input = draft.input(revision: revision) else { return }
         saveFailed = false
-        switch mode {
-        case .setup: store.setUpTag(tagID, input: input)
-        case .edit: store.updateTag(tagID, input: input)
-        case .restore: store.restoreTag(tagID, input: input)
+        if existingWrite == nil {
+            switch mode {
+            case .setup: pendingWrite = store.setUpTag(tagID, input: input)
+            case .edit: pendingWrite = store.updateTag(tagID, input: input)
+            case .restore: pendingWrite = store.restoreTag(tagID, input: input)
+            }
         }
         await store.sync()
         guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
-        guard store.lastProblem == nil, !store.hasUnsavedWrites, store.tag(tagID)?.revision == revision + 1 else {
+        guard let pendingWrite, store.confirmedTag(for: pendingWrite) != nil else {
             saveFailed = true
             return
         }

@@ -8,10 +8,13 @@
   erasures kept through sign-out), the `/h/{uuid}` link and `HydrationScanCoordinator` (setup, restore, 120 s
   duplicate sheet, ask 50 %/100 %, haptic and the 4 s banner with Adjust and Undo), the Nutrition card, the sticker
   sheets and list, and Add water in Quick log. EN + DE. Plan and decisions: `docs/work/2026-12-07-hydration-b1/plan.md`.
-- Verified on the simulator only (iOS 27.2): unit suites, and the previews as shots (`HydrationShotsTests`, EN/DE,
+- Codex review r1, all seven fixed with a test each. Queued writes follow their consent grant, a missing edit checks the change
+  feed, ambiguous drinks wait for a decision after a reset, sticker setup uses the server revision, scan success waits
+  for a local save, the 50 % action uses the full serving, and the banner appears and starts its timer on the active surface.
+- Verified on the simulator only (iOS 27.2) before review r1: unit suites, and the previews as shots (`HydrationShotsTests`, EN/DE,
   default and AX3). Nothing on a device: a real sticker scan needs the Associated Domains capability and the AASA.
-- Open: B2 (CoreNFC writer, HealthKit water and caffeine, `healthkit_sample_uuid`); a scan that waited for sign-in is
-  dropped if the account's first config hasn't arrived yet when it runs (scan again).
+- A sticker scan waits up to 5 seconds for the account's first config. If it still hasn't arrived, RYFT asks for another scan.
+- Open: B2 (CoreNFC writer, HealthKit water and caffeine, `healthkit_sample_uuid`).
 - Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
   lists `/h/*` for the app.
 

@@ -63,6 +63,31 @@ struct HydrationScanCoordinatorTests {
         #expect(rig.store.todayLogs.isEmpty)
     }
 
+    @Test func setupAcceptsTheServerRevisionAndRebasesTheQueuedEditBeforeLogging() async throws {
+        let rig = HydrationRig(online: false)
+        let scan = coordinator(rig)
+        let id = UUID()
+        await scan.scanned(id)
+        try #require(scan.presented == .setup(tagID: id, restoreRevision: nil))
+        let setup = try #require(rig.store.setUpTag(id, input: rig.tagInput))
+        #expect(rig.store.confirmedTag(for: setup) == nil)
+        let edit = try #require(rig.store.updateTag(id, input: rig.tagInput.atRevision(1)))
+        rig.api.put = { id, input in
+            rig.tag(id: id, revision: input.revision == 0 ? 3 : input.revision + 1)
+        }
+
+        await rig.goOnline()
+
+        #expect(rig.api.calls == [.put(id, 0), .put(id, 3), .changes(nil)])
+        #expect(rig.store.confirmedTag(for: setup)?.revision == 3)
+        #expect(rig.store.confirmedTag(for: edit)?.revision == 4)
+        scan.finishSetup(logNow: true)
+        await rig.store.sync()
+        #expect(scan.presented == nil)
+        #expect(scan.banner?.volumeMl == 500)
+        #expect(rig.api.creates.map(\.tagId) == [id])
+    }
+
     @Test func successfulLookupSavesTheStickerAndLogsIt() async {
         let rig = HydrationRig()
         let tag = rig.tag()
@@ -205,6 +230,87 @@ struct HydrationScanCoordinatorTests {
         #expect(rig.store.todayLogs.map(\.clientLogId) == [first])
     }
 
+    @Test func halfStickerServingStaysAtHalfInTheBannerAndDuplicateSheet() async throws {
+        let rig = HydrationRig()
+        let tag = rig.tag(volume: 500, mode: .askHalf, type: "coffee", caffeine: 60)
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        let scan = coordinator(rig)
+        await scan.scanned(tag.tagId)
+        scan.choose(half: true)
+        let banner = try #require(scan.banner)
+        let before = try #require(rig.disk?.queue.first?.write)
+        #expect(!rig.store.canAdjustToHalf(banner.logID, serving: banner.serving))
+        scan.adjustToHalf()
+        await scan.scanned(tag.tagId)
+        #expect(scan.presented == .duplicate(tag: tag, lastLogID: banner.logID))
+        #expect(!scan.canChangeLastToHalf)
+        scan.changeLastToHalf()
+        #expect(rig.disk?.queue.map(\.write) == [before])
+        #expect(rig.store.todayLogs.first?.volumeMl == 250)
+        #expect(rig.store.todayLogs.first?.caffeineMg == 30)
+
+        await rig.goOnline()
+        await scan.scanned(tag.tagId)
+        #expect(scan.presented == .duplicate(tag: tag, lastLogID: banner.logID))
+        #expect(!scan.canChangeLastToHalf)
+        scan.changeLastToHalf()
+        await rig.store.sync()
+        #expect(rig.store.todayLogs.first?.volumeMl == 250)
+        #expect(rig.store.todayLogs.first?.caffeineMg == 30)
+        #expect(rig.api.creates.map(\.volumeMl) == [250])
+        #expect(rig.api.patches.isEmpty)
+    }
+
+    @Test func failedDrinkSaveOnlyShowsSuccessAfterRetryPersistsIt() async throws {
+        let disk = HydrationDocumentStore()
+        let rig = HydrationRig(online: false, persistence: disk)
+        let scan = coordinator(rig)
+        disk.refusesWrites = true
+        scan.quickAdd(volumeMl: 250)
+        let log = try #require(rig.store.todayLogs.first)
+        #expect(scan.banner == nil)
+        #expect(scan.hapticTrigger == 0)
+        #expect(scan.notice == .saveFailed)
+        #expect(rig.store.hasUnsavedWrites)
+        #expect(rig.disk == nil)
+
+        disk.refusesWrites = false
+        scan.retrySave()
+        #expect(scan.banner?.logID == log.clientLogId)
+        #expect(scan.hapticTrigger == 1)
+        #expect(scan.notice == nil)
+        #expect(!rig.store.hasUnsavedWrites)
+        #expect(rig.disk?.queue.map(\.write.logID) == [log.clientLogId])
+    }
+
+    @Test(arguments: [false, true])
+    func bannerTimerStartsWhenTheBannerAppears(_ voiceOver: Bool) async throws {
+        let rig = HydrationRig(online: false)
+        let scan = coordinator(rig, voiceOver: voiceOver)
+        let root = UUID()
+        let workout = UUID()
+        scan.surfaceAppeared(root)
+        scan.surfaceAppeared(workout)
+        #expect(scan.activeSurface == workout)
+        scan.quickAdd(volumeMl: 250)
+        rig.clock.advance(by: .seconds(31))
+        await Task.yield()
+        try #require(scan.banner != nil)
+        #expect(rig.clock.pendingSleeps == 0)
+
+        let seconds = voiceOver ? 30 : 4
+        let deadline = rig.clock.now().addingTimeInterval(TimeInterval(seconds))
+        scan.bannerAppeared()
+        try #require(await eventually { rig.clock.pendingDeadlines == [deadline] })
+        rig.clock.advance(by: .seconds(seconds - 1))
+        #expect(scan.banner != nil)
+        rig.clock.advance(by: .seconds(1))
+        #expect(await eventually { scan.banner == nil })
+        scan.surfaceDisappeared(workout)
+        #expect(scan.activeSurface == root)
+    }
+
     @Test(arguments: [false, true])
     func bannerExpiresAtFourSecondsOrThirtyWithVoiceOver(_ voiceOver: Bool) async throws {
         let rig = HydrationRig(online: false)
@@ -212,6 +318,7 @@ struct HydrationScanCoordinatorTests {
         let seconds = voiceOver ? 30 : 4
         let deadline = rig.clock.now().addingTimeInterval(TimeInterval(seconds))
         scan.quickAdd(volumeMl: 250)
+        scan.bannerAppeared()
         try #require(await eventually { rig.clock.pendingDeadlines.contains(deadline) })
 
         rig.clock.advance(by: .seconds(seconds - 1))
@@ -227,11 +334,13 @@ struct HydrationScanCoordinatorTests {
         rig.env.connectivityMonitor.update(false)
         let scan = coordinator(rig)
         scan.quickAdd(volumeMl: 250)
+        scan.bannerAppeared()
         try #require(await eventually { rig.clock.pendingSleeps == 1 })
 
         rig.clock.advance(by: .seconds(3))
         let newDeadline = rig.clock.now().addingTimeInterval(4)
         await scan.scanned(tag.tagId)
+        scan.bannerAppeared()
         try #require(await eventually { rig.clock.pendingDeadlines == [newDeadline] })
         rig.clock.advance(by: .seconds(1))
         #expect(scan.banner?.tagName == tag.name)

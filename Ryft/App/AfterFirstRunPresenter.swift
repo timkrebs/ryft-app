@@ -100,6 +100,7 @@ private struct AfterFirstRunSheets: ViewModifier {
                         presenter.analyticsStep(for: shown, onboarding: onboarding)
                     }
                 }
+                .hydrationScanSurface()
                 .presentedRoot()
                 .onAppear { presenter.didAppear(shown.id) }
                 .environment(\.tabPresentations, nil)

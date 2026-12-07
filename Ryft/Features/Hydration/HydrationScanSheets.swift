@@ -5,6 +5,7 @@ struct HydrationDuplicateSheet: View {
     let logAgain: () -> Void
     let changeLast: () -> Void
     let deleteLast: () -> Void
+    var canChangeLast = true
 
     var body: some View {
         SheetFrame(Text("Already logged just now")) {
@@ -16,7 +17,9 @@ struct HydrationDuplicateSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 PillButton(Text("Log again"), systemImage: "plus", action: logAgain)
-                PillButton(Text("Change the last one to 50 %"), style: .secondary, action: changeLast)
+                if canChangeLast {
+                    PillButton(Text("Change the last one to 50 %"), style: .secondary, action: changeLast)
+                }
                 PillButton(Text("Delete the last one"), style: .destructive, action: deleteLast)
             }
             .frame(maxWidth: SubpageSpec.maxContentWidth)

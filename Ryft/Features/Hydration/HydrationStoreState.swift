@@ -1,6 +1,6 @@
 import Foundation
 
-enum HydrationWrite: Codable, Sendable {
+enum HydrationWrite: Codable, Equatable, Sendable {
     case putTag(UUID, HydrationTagInput)
     case restoreTag(UUID, HydrationTagInput)
     case deleteTag(UUID, revision: Int)
@@ -29,6 +29,14 @@ enum HydrationWrite: Codable, Sendable {
         default: return nil
         }
     }
+
+    var canHaveMissingTarget: Bool {
+        switch self {
+        case .patchLog, .restoreTag: return true
+        case .putTag(_, let input): return input.revision > 0
+        default: return false
+        }
+    }
 }
 
 struct HydrationStoreState: Codable {
@@ -36,7 +44,9 @@ struct HydrationStoreState: Codable {
         var id = UUID()
         let queuedAt: Date
         var write: HydrationWrite
+        var grant: Consent?
         var attempted = false
+        var unresolved: Bool?
         var rebased = false
         /// A conflict must finish its feed read before the write can be resolved, even after relaunch.
         var conflict: APIErrorCode?
@@ -105,6 +115,10 @@ struct HydrationStoreState: Codable {
     mutating func apply(_ page: HydrationChanges) {
         for tag in page.tags { upsert(tag) }
         for log in page.logs { upsert(log) }
+        let knownLogs = logs
+        queue.removeAll { entry in
+            entry.unresolved == true && entry.write.logID.map { knownLogs[$0] != nil } == true
+        }
         cursor = page.nextCursor
     }
 
@@ -127,6 +141,14 @@ struct HydrationStoreState: Codable {
     }
 
     mutating func resetMirror() {
+        // A full read can outlive this pass. Keep the replay hold even if that read is interrupted.
+        let alreadyErased = confirmedLogDeletes
+        queue.removeAll { entry in
+            entry.attempted && entry.write.logID.map { alreadyErased.contains($0) } == true
+        }
+        for index in queue.indices where queue[index].attempted && queue[index].conflict == nil {
+            if case .createLog = queue[index].write { queue[index].unresolved = true }
+        }
         tags = [:]
         logs = [:]
         cursor = nil

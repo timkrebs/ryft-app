@@ -64,7 +64,7 @@ struct HydrationStoreTests {
 
         rig.api.create = { rig.confirm($0) }
         await rig.store.sync()
-        #expect(rig.api.calls == [.put(tag.tagId, 0), .create(id), .create(id), .create(nextID), .changes(nil)])
+        #expect(rig.api.calls == [.put(tag.tagId, 0), .create(id), .changes(nil), .create(id), .create(nextID), .changes("first")])
     }
 
     @Test func pagingCommitsOnlyAppliedCursors() async {
@@ -107,6 +107,63 @@ struct HydrationStoreTests {
         #expect(Set(rig.store.todayLogs.map(\.clientLogId)) == [id, newLog.clientLogId])
     }
 
+    @Test(arguments: [true, false])
+    func cursorResetHoldsAmbiguousDrinkUntilResentOrDiscarded(_ resend: Bool) async throws {
+        let rig = HydrationRig()
+        await rig.seed()
+        rig.env.connectivityMonitor.update(false)
+        let ambiguous = rig.drink()
+        rig.api.create = { _ in throw URLError(.networkConnectionLost) }
+        await rig.goOnline()
+        try #require(rig.disk?.queue.first?.attempted == true)
+
+        rig.env.connectivityMonitor.update(false)
+        let later = rig.drink()
+        rig.api.calls = []
+        rig.api.pages = [.failure(APIError.http(409, "", code: .hydrationSyncReset)), .success(rig.page("reset"))]
+        rig.api.create = { rig.confirm($0) }
+        await rig.goOnline()
+
+        #expect(rig.api.calls == [.changes("seed"), .changes(nil), .create(later), .changes("reset")])
+        #expect(rig.store.unresolvedDrinks.map(\.clientLogId) == [ambiguous])
+        #expect(Set(rig.store.todayLogs.map(\.clientLogId)) == [ambiguous, later])
+
+        let relaunched = HydrationStore(env: rig.env, api: rig.api)
+        #expect(relaunched.unresolvedDrinks.map(\.clientLogId) == [ambiguous])
+        rig.api.calls = []
+        if resend {
+            relaunched.resendUnresolvedDrink(ambiguous)
+        } else {
+            relaunched.discardUnresolvedDrink(ambiguous)
+        }
+        await relaunched.sync()
+        #expect(rig.api.calls == (resend ? [.create(ambiguous), .changes("reset")] : [.changes("reset")]))
+        #expect(relaunched.unresolvedDrinks.isEmpty)
+        #expect(Set(relaunched.todayLogs.map(\.clientLogId)) == (resend ? [ambiguous, later] : [later]))
+        #expect(rig.disk?.queue.isEmpty == true)
+    }
+
+    @Test func attemptedCreateFoundAsTombstoneIsNeverReplayed() async throws {
+        let rig = HydrationRig()
+        await rig.seed()
+        rig.env.connectivityMonitor.update(false)
+        let id = rig.drink()
+        rig.api.create = { _ in throw URLError(.networkConnectionLost) }
+        await rig.goOnline()
+        try #require(rig.disk?.queue.first?.attempted == true)
+
+        rig.api.calls = []
+        rig.api.create = { rig.confirm($0) }
+        rig.api.pages = [.success(rig.page("erased", logs: [rig.log(id: id, revision: 2, deleted: true)]))]
+        await rig.store.sync()
+
+        #expect(rig.api.calls == [.changes("seed")])
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(rig.disk?.logs[id]?.deletedAt != nil)
+        #expect(rig.store.todayLogs.isEmpty)
+        #expect(rig.store.unresolvedDrinks.isEmpty)
+    }
+
     @Test func hydrationConflictOnCreateUsesTheFeedAndDropsTheWrite() async {
         let rig = HydrationRig(online: false)
         let id = rig.drink()
@@ -127,7 +184,7 @@ struct HydrationStoreTests {
         let log = rig.log()
         await rig.seed(logs: [log])
         rig.env.connectivityMonitor.update(false)
-        rig.store.adjustToHalf(log.clientLogId)
+        rig.store.adjustToHalf(log.clientLogId, serving: .init(volumeMl: 500, caffeineMg: nil))
         rig.api.patch = { _, _ in throw APIError.http(409, "", code: .hydrationConflict) }
         rig.api.pages = [.success(rig.page("deleted", logs: [rig.log(id: log.clientLogId, revision: 2, deleted: true)]))]
         await rig.goOnline()
@@ -140,7 +197,7 @@ struct HydrationStoreTests {
         let log = rig.log()
         await rig.seed(logs: [log])
         rig.env.connectivityMonitor.update(false)
-        rig.store.adjustToHalf(log.clientLogId)
+        rig.store.adjustToHalf(log.clientLogId, serving: .init(volumeMl: 500, caffeineMg: nil))
         rig.api.patch = { _, _ in throw APIError.http(409, "", code: .revisionConflict) }
         let latest = rig.log(id: log.clientLogId, volume: 900, revision: 4)
         rig.api.pages = [.success(rig.page("first", logs: [rig.log(id: log.clientLogId, volume: 750, revision: 3)])),
@@ -159,7 +216,7 @@ struct HydrationStoreTests {
         let log = rig.log()
         await rig.seed(logs: [log])
         rig.env.connectivityMonitor.update(false)
-        rig.store.adjustToHalf(log.clientLogId)
+        rig.store.adjustToHalf(log.clientLogId, serving: .init(volumeMl: 500, caffeineMg: nil))
         rig.api.patch = { _, _ in throw APIError.http(409, "", code: .revisionConflict) }
         rig.api.pages = [.success(rig.page("deleted", logs: [rig.log(id: log.clientLogId, revision: 2, deleted: true)]))]
         await rig.goOnline()
@@ -239,6 +296,31 @@ struct HydrationStoreTests {
         #expect(rig.store.tag(tag.tagId)?.revision == 6)
     }
 
+    @Test(arguments: [true, false])
+    func restoreNotFoundDropsTheWriteOnlyWhenTheFeedIsAvailable(_ available: Bool) async {
+        let rig = HydrationRig()
+        let tag = rig.tag(revision: 7, deleted: true)
+        await rig.seed(tags: [tag])
+        rig.env.connectivityMonitor.update(false)
+        rig.store.restoreTag(tag.tagId, input: rig.tagInput)
+        let drink = rig.drink()
+        rig.api.restore = { _, _ in throw APIError.http(404, "") }
+        rig.api.pages = [available ? .success(rig.page("available")) : .failure(APIError.http(404, ""))]
+
+        await rig.goOnline()
+
+        if available {
+            #expect(rig.api.calls == [.restore(tag.tagId, 7), .changes("seed"), .create(drink), .changes("available")])
+            #expect(rig.store.lastProblem == .conflictResolved)
+            #expect(rig.disk?.queue.isEmpty == true)
+        } else {
+            #expect(rig.api.calls == [.restore(tag.tagId, 7), .changes("seed")])
+            #expect(rig.store.lastProblem == nil)
+            #expect(rig.disk?.queue.map(\.write.tagID) == [tag.tagId, nil])
+            #expect(rig.api.creates.isEmpty)
+        }
+    }
+
     @Test func tagLimitDropsThePut() async {
         let rig = HydrationRig(online: false)
         let tag = rig.tag()
@@ -268,8 +350,8 @@ struct HydrationStoreTests {
         let rig = HydrationRig(online: false)
         let id = rig.drink()
         let tinyID = rig.drink(volume: 1)
-        rig.store.adjustToHalf(id)
-        rig.store.adjustToHalf(tinyID)
+        rig.store.adjustToHalf(id, serving: .init(volumeMl: 500, caffeineMg: nil))
+        rig.store.adjustToHalf(tinyID, serving: .init(volumeMl: 1, caffeineMg: nil))
         #expect(rig.store.todayTotalMl == 251)
         rig.store.undo(id)
         #expect(rig.store.todayTotalMl == 1)
@@ -288,8 +370,8 @@ struct HydrationStoreTests {
         rig.api.create = { _ in throw URLError(.networkConnectionLost) }
         await rig.goOnline()
         rig.env.connectivityMonitor.update(false)
-        rig.store.adjustToHalf(id)
-        rig.store.adjustToHalf(confirmed.clientLogId)
+        rig.store.adjustToHalf(id, serving: .init(volumeMl: 500, caffeineMg: nil))
+        rig.store.adjustToHalf(confirmed.clientLogId, serving: .init(volumeMl: 500, caffeineMg: nil))
         #expect(rig.store.todayTotalMl == 500)
         rig.store.undo(id)
         rig.store.undo(confirmed.clientLogId)
@@ -357,7 +439,7 @@ struct HydrationStoreTests {
         await rig.seed(tags: [tag], logs: [kept, erased])
         rig.env.connectivityMonitor.update(false)
         _ = rig.drink()
-        rig.store.adjustToHalf(kept.clientLogId)
+        rig.store.adjustToHalf(kept.clientLogId, serving: .init(volumeMl: 500, caffeineMg: nil))
         rig.store.setUpTag(UUID(), input: rig.tagInput)
         rig.store.undo(erased.clientLogId)
         rig.store.consentClosed()
@@ -367,6 +449,36 @@ struct HydrationStoreTests {
         #expect(relaunched.liveTags == [tag])
         #expect(rig.disk?.queue.count == 1)
         #expect(rig.defaultsHaveDeletes)
+    }
+
+    @Test func delayedWritesAreDroppedWhenTheServerConfirmsAReplacementGrant() async throws {
+        let rig = HydrationRig()
+        let grant = Consent(policyVersion: "2026-12-08", grantedAt: rig.clock.now())
+        rig.platform.accountConsent = grant
+        let repository = rig.repository
+        rig.env.confirmedConsent = { repository.confirmedConsent() }
+        try #require(try await repository.readUserBack(since: rig.clock.now()))
+        let erased = rig.log()
+        await rig.seed(logs: [erased])
+        rig.env.connectivityMonitor.update(false)
+        let drink = rig.drink()
+        let tag = UUID()
+        rig.store.setUpTag(tag, input: rig.tagInput)
+        rig.store.undo(erased.clientLogId)
+        #expect(rig.disk?.queue.map(\.grant) == [grant, grant, nil])
+
+        rig.clock.advance(by: .seconds(61))
+        let replacement = Consent(policyVersion: grant.policyVersion, grantedAt: rig.clock.now())
+        rig.platform.accountConsent = replacement
+        #expect(rig.env.confirmedConsent() == grant)
+        await rig.goOnline()
+
+        #expect(rig.platform.count("me") == 2)
+        #expect(rig.env.confirmedConsent() == replacement)
+        #expect(rig.api.calls == [.deleteLog(erased.clientLogId), .changes("seed")])
+        #expect(rig.store.todayLogs.allSatisfy { $0.clientLogId != drink })
+        #expect(rig.store.tag(tag) == nil)
+        #expect(rig.disk?.queue.isEmpty == true)
     }
 
     @Test func aDefaultsOnlyErasureStaysWithItsAccountAcrossAWipe() async throws {
@@ -486,7 +598,7 @@ struct HydrationStoreTests {
         harness.state.forgetsAccountState { store.accountChanged() }
         let account = try #require(harness.auth.accountID)
         harness.env.connectivityMonitor.update(false)
-        let id = store.logDrink(tag: nil, volumeMl: 500, drinkType: "water", caffeineMg: nil, source: .manual)
+        let id = store.logDrink(tag: nil, volumeMl: 500, drinkType: "water", caffeineMg: nil, source: .manual).id
         let started = AsyncStream<Void>.makeStream()
         let resume = AsyncStream<Void>.makeStream()
         api.create = { input in
@@ -575,8 +687,7 @@ struct HydrationStoreTests {
         #expect(Set(rig.store.todayLogs.map(\.clientLogId)) == [id, included.clientLogId])
     }
 
-    @Test(arguments: [APIError.http(401, ""), .http(403, "", code: .consentRequired),
-                      .http(403, "", code: .appAttestRequired), .http(403, "", code: .inviteRequired),
+    @Test(arguments: [APIError.http(401, ""), .http(403, "", code: .appAttestRequired), .http(403, "", code: .inviteRequired),
                       .http(404, ""), .http(408, ""), .http(429, ""), .http(500, "")])
     func retryableResponsesKeepTheWrite(_ error: APIError) async {
         let rig = HydrationRig(online: false)
@@ -585,10 +696,29 @@ struct HydrationStoreTests {
         await rig.goOnline()
         #expect(rig.api.calls == [.create(id)])
         #expect(rig.disk?.queue.count == 1)
-        if error.code == .consentRequired {
-            #expect(rig.env.consent.refusals.contains(.consentRequired))
-            #expect(rig.store.syncState == .waitingForConsent)
-        }
+    }
+
+    @Test func consentRequiredDropsDataWritesAndKeepsErasures() async {
+        let rig = HydrationRig()
+        let erased = rig.log()
+        await rig.seed(logs: [erased])
+        rig.env.connectivityMonitor.update(false)
+        let id = rig.drink()
+        rig.store.setUpTag(UUID(), input: rig.tagInput)
+        rig.store.undo(erased.clientLogId)
+        rig.api.create = { _ in throw APIError.http(403, "", code: .consentRequired) }
+
+        await rig.goOnline()
+        #expect(rig.api.calls == [.create(id)])
+        #expect(rig.env.consent.refusals.contains(.consentRequired))
+        #expect(rig.store.syncState == .waitingForConsent)
+        #expect(rig.disk?.queue.map(\.write) == [.deleteLog(erased.clientLogId)])
+        #expect(rig.defaultsHaveDeletes)
+        #expect(rig.store.todayLogs.isEmpty)
+
+        await rig.store.sync()
+        #expect(rig.api.calls == [.create(id), .deleteLog(erased.clientLogId), .changes("seed")])
+        #expect(!rig.defaultsHaveDeletes)
     }
 
     @Test(arguments: [400, 422])

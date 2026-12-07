@@ -37,9 +37,32 @@ struct HydrationDashboardCard: View {
                 }
                 .tint(Theme.textPrimary)
 
-                if store.hasOfflineWrites {
+                if store.hasUnsavedWrites {
+                    InlineMessage(message: String(localized: "This couldn't be saved on your iPhone. Free up some storage and try again."),
+                                  systemImage: "exclamationmark.circle", announces: false, readsAsOne: true)
+                } else if store.hasOfflineWrites {
                     InlineMessage(message: String(localized: "Saved on this iPhone, syncs when online"),
                                   systemImage: "wifi.slash", announces: false, readsAsOne: true)
+                }
+                if let problem = store.lastProblem, problem == .conflictResolved {
+                    InlineMessage(message: problem.message, systemImage: "exclamationmark.circle", readsAsOne: true)
+                }
+                ForEach(store.unresolvedDrinks, id: \.clientLogId) { drink in
+                    if let date = drink.loggedAt.flatMap(DateParsing.rfc3339) {
+                        let time = date.formatted(.dateTime.hour().minute().locale(locale))
+                        VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+                            InlineMessage(message: String(localized: "A drink from \(time) may not have saved."),
+                                          systemImage: "exclamationmark.circle", announces: false, readsAsOne: true)
+                            actions {
+                                PillButton(Text("Log again"), style: .secondary) {
+                                    store.resendUnresolvedDrink(drink.clientLogId)
+                                }
+                                PillButton(Text("Discard"), style: .secondary) {
+                                    store.discardUnresolvedDrink(drink.clientLogId)
+                                }
+                            }
+                        }
+                    }
                 }
                 actions {
                     quickAdd(250)
@@ -56,7 +79,7 @@ struct HydrationDashboardCard: View {
             if online { Task { await store.refreshDaily() } }
         }
         .sheet(isPresented: $showsStickers) {
-            NFCTagListView(store: store).presentedRoot()
+            NFCTagListView(store: store).hydrationScanSurface().presentedRoot()
         }
         .onChange(of: AccountBinding(env)) { _, _ in showsStickers = false }
     }

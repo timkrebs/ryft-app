@@ -1,18 +1,24 @@
 import Foundation
+import SwiftData
 @testable import Ryft
 
 @MainActor
 struct HydrationRig {
     let clock = TestClock()
     let api = HydrationAPIFake()
+    let platform = MockPlatformAPI()
     let health = HydrationHealthFake()
     let env: AppEnvironment
+    let repository: Repository
     let store: HydrationStore
 
-    init(online: Bool = true) {
-        env = .test(clock: clock, flags: [.hydrationEnabled: true], online: online)
+    init(online: Bool = true, persistence: Persistence? = nil) {
+        env = .test(api: platform, clock: clock, flags: [.hydrationEnabled: true], online: online, persistence: persistence)
         env.hydrationGate = { _ in nil }
-        store = HydrationStore(env: env, api: api, healthSink: health)
+        let repository = Repository(env: env)
+        self.repository = repository
+        store = HydrationStore(env: env, api: api, healthSink: health,
+                               refreshConsent: { try await repository.readUserBack(since: $0) })
         let clock = clock
         api.create = { Self.confirm($0, day: DayFormat.string(from: clock.now())) }
     }
@@ -30,7 +36,7 @@ struct HydrationRig {
                                      defaultMode: .instant, caffeineMg: nil)
 
     func drink(tag: HydrationTag? = nil, volume: Int = 500) -> UUID {
-        store.logDrink(tag: tag, volumeMl: volume, drinkType: "water", caffeineMg: nil, source: .manual)
+        store.logDrink(tag: tag, volumeMl: volume, drinkType: "water", caffeineMg: nil, source: .manual).id
     }
 
     func goOnline() async {
@@ -78,6 +84,28 @@ struct HydrationRig {
                      timezone: input.timezone, localDate: day, source: input.source, healthkitSampleUuid: nil,
                      createdAt: nil, updatedAt: nil)
     }
+}
+
+@MainActor
+final class HydrationDocumentStore: Persistence {
+    private let base = TrainStore(inMemory: true)
+    var refusesWrites = false
+
+    var container: ModelContainer { base.container }
+    var context: ModelContext { base.context }
+    var isDurable: Bool { base.isDurable }
+    var epoch: StoreEpoch { base.epoch }
+
+    func save() -> Bool { !refusesWrites && base.save() }
+    func wipe() -> Bool { base.wipe() }
+    func document<T: Decodable>(_ type: T.Type, key: String) -> T? { base.document(type, key: key) }
+    func saveDocument<T: Encodable>(_ value: T, key: String, at date: Date) {
+        if !refusesWrites { base.saveDocument(value, key: key, at: date) }
+    }
+    func saveDocumentData(_ data: Data, key: String, at date: Date) {
+        if !refusesWrites { base.saveDocumentData(data, key: key, at: date) }
+    }
+    func removeDocument(key: String) { base.removeDocument(key: key) }
 }
 
 @MainActor

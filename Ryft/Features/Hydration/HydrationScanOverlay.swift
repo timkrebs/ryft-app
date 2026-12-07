@@ -5,12 +5,16 @@ struct HydrationScanOverlay: ViewModifier {
     let coordinator: HydrationScanCoordinator
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var surfaceID = UUID()
+    @State private var showsScanSheet = false
+
+    private var isActive: Bool { coordinator.activeSurface == surfaceID }
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .top) {
                 Group {
-                    if let banner = coordinator.banner {
+                    if isActive, !showsScanSheet, let banner = coordinator.banner {
                         ViewThatFits(in: .vertical) {
                             bannerView(banner)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -19,14 +23,26 @@ struct HydrationScanOverlay: ViewModifier {
                         .padding(Theme.Metrics.itemSpacing)
                         .frame(maxWidth: SubpageSpec.maxContentWidth)
                         .id(banner.logID)
+                        .onAppear { coordinator.bannerAppeared() }
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -Theme.Metrics.itemSpacing)))
+                    } else if isActive, !showsScanSheet, let notice = coordinator.notice {
+                        ViewThatFits(in: .vertical) {
+                            noticeView(notice).fixedSize(horizontal: false, vertical: true)
+                            ScrollView { noticeView(notice) }
+                        }
+                        .padding(Theme.Metrics.itemSpacing)
+                        .frame(maxWidth: SubpageSpec.maxContentWidth)
                     }
                 }
                 .animation(Theme.Motion.standard, value: coordinator.banner?.logID)
             }
-            .sensoryFeedback(.success, trigger: coordinator.hapticTrigger)
-            .sheet(item: Binding(get: { coordinator.presented }, set: { if $0 == nil { coordinator.dismissPresentation() } })) {
-                sheet($0).presentedRoot()
+            .onAppear { coordinator.surfaceAppeared(surfaceID) }
+            .onDisappear { coordinator.surfaceDisappeared(surfaceID) }
+            .sensoryFeedback(.success, trigger: coordinator.hapticTrigger) { _, _ in isActive }
+            .sheet(item: Binding(get: { isActive ? coordinator.presented : nil },
+                                 set: { if isActive, $0 == nil { coordinator.dismissPresentation() } }),
+                   onDismiss: { showsScanSheet = false }) {
+                sheet($0).presentedRoot().onAppear { showsScanSheet = true }
             }
             .onChange(of: store.scanAvailable) { _, available in
                 if !available {
@@ -38,7 +54,25 @@ struct HydrationScanOverlay: ViewModifier {
 
     private func bannerView(_ banner: HydrationScanCoordinator.Banner) -> some View {
         HydrationLogBanner(banner: banner, adjust: coordinator.adjustToHalf, undo: coordinator.undo,
-                           dismiss: coordinator.dismissBanner)
+                           dismiss: coordinator.dismissBanner,
+                           canAdjust: store.canAdjustToHalf(banner.logID, serving: banner.serving))
+    }
+
+    private func noticeView(_ notice: HydrationScanCoordinator.Notice) -> some View {
+        let failedSave = notice == .saveFailed
+        let message = failedSave
+            ? String(localized: "This couldn't be saved on your iPhone. Free up some storage and try again.")
+            : String(localized: "Couldn't read the sticker yet. Scan it again.")
+        return VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+            InlineMessage(message: message, systemImage: "exclamationmark.circle")
+            if failedSave {
+                PillButton(Text("Try again"), style: .secondary, action: coordinator.retrySave)
+            }
+            PillButton(Text("Dismiss"), style: .secondary, action: coordinator.dismissNotice)
+        }
+        .padding(CardSpec.padding)
+        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: UndoToast.radius))
+        .accessibilityAction(.escape) { coordinator.dismissNotice() }
     }
 
     @ViewBuilder private func sheet(_ presentation: HydrationScanCoordinator.Presentation) -> some View {
@@ -48,10 +82,39 @@ struct HydrationScanOverlay: ViewModifier {
                              preset: store.deletedTagSnapshot(id), didSave: coordinator.finishSetup)
         case .duplicate(let tag, _):
             HydrationDuplicateSheet(tag: tag, logAgain: coordinator.logAgain, changeLast: coordinator.changeLastToHalf,
-                                   deleteLast: coordinator.deleteLast)
+                                   deleteLast: coordinator.deleteLast, canChangeLast: coordinator.canChangeLastToHalf)
         case .askPortion(let tag):
             HydrationPortionSheet(tag: tag, choose: coordinator.choose)
         }
+    }
+}
+
+private struct HydrationScanEnvironmentKey: EnvironmentKey {
+    static var defaultValue: HydrationScanCoordinator? { nil }
+}
+
+extension EnvironmentValues {
+    var hydrationScan: HydrationScanCoordinator? {
+        get { self[HydrationScanEnvironmentKey.self] }
+        set { self[HydrationScanEnvironmentKey.self] = newValue }
+    }
+}
+
+private struct HydrationScanSurface: ViewModifier {
+    @Environment(\.hydrationScan) private var coordinator
+
+    func body(content: Content) -> some View {
+        if let coordinator {
+            content.modifier(HydrationScanOverlay(store: coordinator.store, coordinator: coordinator))
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func hydrationScanSurface() -> some View {
+        modifier(HydrationScanSurface())
     }
 }
 
@@ -60,6 +123,7 @@ struct HydrationLogBanner: View {
     let adjust: () -> Void
     let undo: () -> Void
     let dismiss: () -> Void
+    var canAdjust = true
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -82,7 +146,9 @@ struct HydrationLogBanner: View {
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             layout {
-                PillButton(Text("Adjust to 50 %"), style: .secondary, action: adjust)
+                if canAdjust {
+                    PillButton(Text("Adjust to 50 %"), style: .secondary, action: adjust)
+                }
                 PillButton(Text("Undo"), style: .secondary, action: undo)
             }
         }

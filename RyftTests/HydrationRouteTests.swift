@@ -82,6 +82,46 @@ struct HydrationDeepLinkRouterTests {
         #expect(harness.state.selectedTab == .strain)
     }
 
+    @Test(arguments: [true, false])
+    func stickerWaitsForTheFirstConfigThenLogsOrAsksForAnotherScan(_ configArrives: Bool) async throws {
+        let rig = HydrationRig()
+        let persistence = TrainStore(inMemory: true)
+        let base = rig.env
+        let flags = FlagStore(store: persistence, defaults: base.defaults, account: base.auth.accountID)
+        let env = AppEnvironment(settings: base.settings, health: base.health, liveAPI: base.liveAPI, demoAPI: base.demoAPI,
+                                 auth: base.auth, persistence: persistence, clock: rig.clock, notifier: base.notifier,
+                                 flags: flags, connectivity: base.connectivityMonitor, defaults: base.defaults, demoOverride: false)
+        let state = AppState(env: env)
+        let store = HydrationStore(env: env, api: rig.api)
+        let scan = HydrationScanCoordinator(state: state, store: store)
+        let router = router(state: state, scan: scan)
+        let tag = rig.tag()
+        rig.api.getTag = { _ in tag }
+        let start = rig.clock.now()
+        let pending = Task { await router.open(.hydrationTag(tag.tagId)) }
+        defer { pending.cancel() }
+        try #require(await eventually { rig.clock.pendingDeadlines.contains(start.addingTimeInterval(0.1)) })
+        #expect(rig.api.calls.isEmpty)
+
+        if configArrives {
+            flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: true], evaluatedAt: start, ttlSec: 21_600),
+                        fetchedAt: start.addingTimeInterval(2))
+            rig.clock.advance(by: .seconds(2))
+            await pending.value
+            await store.sync()
+            #expect(scan.notice == nil)
+            #expect(scan.banner?.tagName == tag.name)
+            #expect(store.todayLogs.map(\.tagId) == [tag.tagId])
+        } else {
+            rig.clock.advance(by: .seconds(5))
+            await pending.value
+            #expect(scan.notice == .configUnavailable)
+            #expect(scan.banner == nil)
+            #expect(rig.api.calls.isEmpty)
+            #expect(store.todayLogs.isEmpty)
+        }
+    }
+
     @Test func ignoredLinksLeaveTheTabSheetsAndPendingLinkAlone() async throws {
         let harness = WipeHarness()
         let router = router(state: harness.state)

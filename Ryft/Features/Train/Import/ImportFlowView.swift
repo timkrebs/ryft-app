@@ -11,10 +11,12 @@ extension View {
     /// presents them itself); the coordinator's state stays, so the other presenter shows it.
     func importPresentations(_ importer: ImportCoordinator, active: Bool = true) -> some View {
         fullScreenCover(item: Binding(get: { active ? importer.flow : nil },
-                                      set: { if active { importer.flow = $0 } })) { ImportFlowView(model: $0).presentedRoot() }
+                                      set: { if active { importer.flow = $0 } })) {
+            ImportFlowView(model: $0).hydrationScanSurface().presentedRoot()
+        }
             .sheet(isPresented: Binding(get: { active && importer.showsUnavailable },
                                         set: { if active { importer.showsUnavailable = $0 } })) {
-                ImportUnavailableSheet().presentedRoot()
+                ImportUnavailableSheet().hydrationScanSurface().presentedRoot()
             }
     }
 }
