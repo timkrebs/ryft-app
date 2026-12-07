@@ -2,10 +2,10 @@
 
 Goal: a sticker scan (`https://ryftlab.de/h/{tag_id}`) or a quick add logs a drink offline first, syncs later, and
 shows today's progress against the guide value. Behind `hydration.enabled` (off), free, the diary's consent.
-Contract: platform PR #342 at `c9e200ff` (not merged). Codex writes the code in four slices; ios-lead reviews every
-hunk, runs the tests and owns the PR. One PR: `feat/hydration-b1`.
+Contract: platform PR #342 at `c9e200ff` (not merged). The code lands in four slices; ios-lead reviews every hunk,
+runs the tests and owns the PR. One PR: `feat/hydration-b1`.
 
-## Slices (one Codex run each, tests first)
+## Slices (one commit each, tests first)
 
 | # | Slice | Acceptance (tests) |
 | --- | --- | --- |
