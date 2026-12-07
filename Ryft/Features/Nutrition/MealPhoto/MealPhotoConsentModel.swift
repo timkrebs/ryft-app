@@ -60,12 +60,30 @@ final class MealPhotoConsentModel {
     func grant() async { await submit(.granted) }
     func decline() async { await submit(.declined) }
 
+    var canDecline: Bool {
+        switch state {
+        case .idle, .ask, .unavailable: return true
+        case .refreshFailed:
+            if case .accepted = pendingRead { return false }
+            return true
+        default: return false
+        }
+    }
+
     private func submit(_ choice: AIConsentChoice) async {
-        guard state == .ask, let privacyPolicyVersion, let currentRevision else { return }
+        let revision: String?
+        if choice == .granted {
+            guard state == .ask, privacyPolicyVersion != nil, let currentRevision else { return }
+            revision = currentRevision
+        } else {
+            guard canDecline else { return }
+            revision = nil
+        }
+        let previousState = state
         state = .submitting(choice)
         clearFailure()
-        let post = AIConsentPost(choice: choice, policyVersion: privacyPolicyVersion, appVersion: appVersion,
-                                 revision: choice == .granted ? currentRevision : nil, purpose: .mealPhoto)
+        let post = AIConsentPost(choice: choice, policyVersion: privacyPolicyVersion ?? "", appVersion: appVersion,
+                                 revision: revision, purpose: .mealPhoto)
         do {
             try await session.perform { try await $0.postAIConsent(post) }
             await read(.accepted(choice))
@@ -76,7 +94,7 @@ final class MealPhotoConsentModel {
             case (422?, _): finish(.notAvailableYet)
             case (409?, .consentChanged?): await read(.conflict)
             default:
-                state = error.isCancellation ? .idle : .ask
+                state = error.isCancellation ? .idle : previousState
                 if !error.isCancellation {
                     failure = String(localized: "Your choice couldn't be saved. Try again.")
                     requestID = response?.requestID

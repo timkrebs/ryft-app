@@ -72,6 +72,33 @@ struct MealPhotoConsentModelTests {
         #expect(api.calls == ["me"])
     }
 
+    @Test(arguments: [nil, "2027-01-15"] as [String?])
+    func declineWorksWithoutARevisionAndUsesThePolicyVersionIfKnown(policyVersion: String?) async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(revision: nil)), .success(Self.user(.declined, revision: "after-choice"))]
+        let model = makeModel(api, policyVersion: policyVersion)
+        await model.open()
+        await model.decline()
+
+        #expect(api.calls == ["me", "choice", "me"])
+        #expect(api.posts.first?.choice == .declined)
+        #expect(api.posts.first?.purpose == .mealPhoto)
+        #expect(api.posts.first?.revision == nil)
+        #expect(api.posts.first?.policyVersion == (policyVersion ?? ""))
+        #expect(model.state == .finished(.choice(.declined)))
+    }
+
+    @Test func declineCanBeTheFirstRequestWithoutConfig() async {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(.declined, revision: "after-choice"))]
+        let model = makeModel(api, policyVersion: nil)
+
+        await model.decline()
+
+        #expect(api.calls == ["choice", "me"])
+        #expect(model.state == .finished(.choice(.declined)))
+    }
+
     @Test func aTransportFailureNeedsAnotherTapAndDoubleTapPostsOnce() async {
         let api = MealPhotoModelAPI()
         api.users = [.success(Self.user(revision: "opened")), .success(Self.user(.granted, revision: "after-choice"))]
@@ -129,6 +156,7 @@ final class MealPhotoModelAPI: MealPhotoAPI {
     var onConfirm: (() async -> Void)?
     var confirmResults: [Result<NutritionMeal, APIError>] = []
     var draftResult: Result<NutritionRecognitionDraft, APIError>?
+    var mealResult: Result<NutritionMeal, APIError>?
     var discardError: APIError?
     var foodDetail: NutritionFoodDetail?
     var portions: [NutritionFoodPortion] = []
@@ -137,6 +165,7 @@ final class MealPhotoModelAPI: MealPhotoAPI {
     private(set) var confirms: [Data] = []
     private(set) var confirmedIDs: [UUID] = []
     private(set) var discardedIDs: [UUID] = []
+    private(set) var readMealIDs: [UUID] = []
     private(set) var portionFoodIDs: [UUID] = []
 
     func me() async throws -> User {
@@ -165,6 +194,13 @@ final class MealPhotoModelAPI: MealPhotoAPI {
         calls.append("draft")
         guard let draftResult else { throw APIError.notConfigured }
         return try draftResult.get()
+    }
+
+    func nutritionMeal(_ id: UUID) async throws -> NutritionMeal {
+        calls.append("meal")
+        readMealIDs.append(id)
+        guard let mealResult else { throw APIError.notConfigured }
+        return try mealResult.get()
     }
 
     func discardMealRecognition(id: UUID) async throws {

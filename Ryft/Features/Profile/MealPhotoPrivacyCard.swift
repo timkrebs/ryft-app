@@ -58,12 +58,8 @@ struct MealPhotoPrivacyCard: View {
         busy = true
         self.model = model
         defer { busy = false }
-        switch model.state {
-        case .refreshFailed: await model.retryRead()
-        case .ask: break
-        default: await model.open()
-        }
-        if model.state == .ask { await model.decline() }
+        if model.canDecline { await model.decline() }
+        else if model.state == .refreshFailed { await model.retryRead() }
         if case .finished(let outcome) = model.state {
             apply(outcome)
             await onChange()

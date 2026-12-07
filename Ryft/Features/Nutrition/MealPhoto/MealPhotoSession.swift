@@ -5,6 +5,7 @@ protocol MealPhotoAPI {
     func me() async throws -> User
     func postAIConsent(_ post: AIConsentPost) async throws
     func mealRecognitionDraft(id: UUID) async throws -> NutritionRecognitionDraft
+    func nutritionMeal(_ id: UUID) async throws -> NutritionMeal
     func confirmMealRecognition(id: UUID, encodedBody: Data) async throws -> NutritionMeal
     func discardMealRecognition(id: UUID) async throws
     func nutritionFood(id: UUID, language: String) async throws -> NutritionFoodDetail

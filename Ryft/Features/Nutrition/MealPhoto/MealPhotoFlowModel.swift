@@ -73,6 +73,7 @@ final class MealPhotoFlowModel {
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var operationID: UUID?
     @ObservationIgnored private var method: NutritionRecognitionInputMethod?
+    @ObservationIgnored private var revision: String?
     private(set) var state: State
     private(set) var photo: PreparedMealPhoto?
     private(set) var hidesEntry = false
@@ -131,7 +132,7 @@ final class MealPhotoFlowModel {
     func tryAgain() async {
         guard operation == nil, case .message(let message) = state, message.actions.contains(.tryAgain),
               let photo, let method else { return }
-        await run { await self.send(photo, method: method) }
+        await run { await self.sendPreparedPhoto(photo, method: method) }
     }
 
     func tryAnotherPhoto() {
@@ -165,7 +166,7 @@ final class MealPhotoFlowModel {
                 try Task.checkCancellation()
                 self.photo = photo
                 self.method = method
-                await self.send(photo, method: method)
+                await self.sendPreparedPhoto(photo, method: method)
             } catch {
                 guard !Task.isCancelled else { return }
                 self.show(.imageUnsupported, next: .tryAnotherPhoto)
@@ -189,16 +190,31 @@ final class MealPhotoFlowModel {
         if task.isCancelled { close() }
     }
 
-    private func send(_ photo: PreparedMealPhoto, method: NutritionRecognitionInputMethod) async {
+    private func sendPreparedPhoto(_ photo: PreparedMealPhoto, method: NutritionRecognitionInputMethod) async {
         guard !Task.isCancelled else { return }
         guard connectivity.isOnline else { show(.offline, next: .tryAgain); return }
         state = .analysing(photo)
-        do {
-            let consent = try await readConsent()
-            guard consent?.choice == .granted, let revision = consent?.revision, !revision.isEmpty else {
-                routeToConsent(consent?.choice)
+        let revision: String
+        if let stored = self.revision {
+            revision = stored
+        } else {
+            // Read once before the first send. An offline precheck may have prevented that first read.
+            do {
+                let consent = try await readConsent()
+                guard consent?.choice == .granted, let fresh = consent?.revision, !fresh.isEmpty else {
+                    routeToConsent(consent?.choice)
+                    return
+                }
+                revision = fresh
+                self.revision = fresh
+            } catch {
+                guard !Task.isCancelled else { return }
+                dropPhoto()
+                handleReadFailure(error)
                 return
             }
+        }
+        do {
             let context = MealPhotoLogContext(inputMethod: method, consumedAt: consumedAt, timezone: timezone,
                                               mealType: mealType, language: language)
             let body = try await encodeMealPhotoBody(photo, revision: revision, context: context)
@@ -298,6 +314,7 @@ final class MealPhotoFlowModel {
     private func dropPhoto() {
         photo = nil
         method = nil
+        revision = nil
     }
 
     private func route(_ route: Route) {

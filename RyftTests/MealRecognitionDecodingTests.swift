@@ -212,7 +212,29 @@ struct MealRecognitionDecodingTests {
         let encodedPurposes = try #require(encoded["ai_consents"] as? [String: Any])
         #expect(Set(encodedPurposes.keys) == ["coach", "meal_photo", "future_purpose"])
         let cached = try APIClient.jsonDecoder.decode(User.self, from: data)
-        #expect(cached.aiConsents == original.aiConsents)
+        let cachedConsents = try #require(cached.aiConsents)
+        let originalConsents = try #require(original.aiConsents)
+        #expect(Set(cachedConsents.keys) == Set(originalConsents.keys))
+        for (purpose, originalConsent) in originalConsents {
+            let cachedConsent = try #require(cachedConsents[purpose])
+            #expect(cachedConsent.choice == originalConsent.choice)
+            #expect(cachedConsent.policyVersion == originalConsent.policyVersion)
+            #expect(cachedConsent.decidedAt == originalConsent.decidedAt)
+            #expect(cachedConsent.revision == "")
+        }
+    }
+
+    @Test func aMalformedConsentEntryDoesNotHideTheOtherPurposes() throws {
+        let coach = try json("ai_consent_purpose_granted")
+        let photo = try json("ai_consent_purpose_never_asked")
+        let decoded = try user(with: [
+            "coach": coach, "meal_photo": photo, "future_purpose": ["revision": 42], "null_purpose": NSNull()
+        ])
+        #expect(decoded.aiConsents?["coach"]?.choice == .granted)
+        #expect(decoded.mealPhotoConsent?.revision == "Kd82nQp4WxT7")
+        #expect(decoded.aiConsents?["future_purpose"] == nil)
+        #expect(decoded.aiConsents?["null_purpose"] == nil)
+        #expect(try user(with: [coach]).aiConsents == nil)
     }
 
     @Test func absentAndNullConsentMapsDecodeAsNilAndAreOmittedOnEncode() throws {

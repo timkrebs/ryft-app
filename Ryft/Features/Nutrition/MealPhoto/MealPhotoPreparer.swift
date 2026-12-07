@@ -86,42 +86,59 @@ enum MealPhotoPreparer {
         return PreparedMealPhoto(jpeg: jpeg, pixelWidth: width, pixelHeight: height)
     }
 
-    /// ImageIO can write its own metadata even when the destination receives only pixels.
+    /// Keep only baseline JPEG image data, including the first EOI.
     nonisolated static func strippingMetadataSegments(_ jpeg: Data) throws(PreparationError) -> Data {
-        guard jpeg.starts(with: [0xFF, 0xD8, 0xFF]), jpeg.suffix(2).elementsEqual([0xFF, 0xD9]) else {
-            throw .encodingFailed
-        }
+        guard jpeg.starts(with: [0xFF, 0xD8, 0xFF]) else { throw .encodingFailed }
 
-        let eoiStart = jpeg.endIndex - 2
         var offset = jpeg.startIndex + 2
         var stripped = Data(jpeg.prefix(2))
-        while offset < eoiStart {
-            let segmentStart = offset
+        while offset < jpeg.endIndex {
             guard jpeg[offset] == 0xFF else { throw .encodingFailed }
-            repeat { offset += 1 } while offset < eoiStart && jpeg[offset] == 0xFF
-            guard eoiStart - offset >= 3 else { throw .encodingFailed }
+            repeat { offset += 1 } while offset < jpeg.endIndex && jpeg[offset] == 0xFF
+            guard jpeg.endIndex - offset >= 3 else { throw .encodingFailed }
 
+            let segmentStart = offset - 1
             let marker = jpeg[offset]
             guard (0xC0...0xFE).contains(marker), !(0xD0...0xD9).contains(marker) else { throw .encodingFailed }
             offset += 1
             // The big-endian segment length includes the two length bytes.
             let length = (Int(jpeg[offset]) << 8) | Int(jpeg[offset + 1])
-            guard length >= 2, length <= eoiStart - offset else { throw .encodingFailed }
+            guard length >= 2, length <= jpeg.endIndex - offset else { throw .encodingFailed }
+            let segmentEnd = offset + length
 
-            if marker == 0xDA { // Start of scan. Preserve the compressed bytes through EOI.
-                stripped.append(jpeg[segmentStart...])
+            switch marker {
+            case 0xDB, 0xC0, 0xC4, 0xDD: // Quantization, baseline frame, Huffman tables and restart interval.
+                stripped.append(jpeg[segmentStart..<segmentEnd])
+            case 0xDA:
+                let scanEnd = try endOfScan(in: jpeg, from: segmentEnd)
+                stripped.append(jpeg[segmentStart..<scanEnd])
                 let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
                 guard let source = CGImageSourceCreateWithData(stripped as CFData, nil),
                       CGImageSourceCreateImageAtIndex(source, 0, options) != nil,
                       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw .encodingFailed }
                 return stripped
-            }
-
-            let segmentEnd = offset + length
-            if !(0xE1...0xEF).contains(marker), marker != 0xFE {
-                stripped.append(jpeg[segmentStart..<segmentEnd])
+            default:
+                break
             }
             offset = segmentEnd
+        }
+        throw .encodingFailed
+    }
+
+    private nonisolated static func endOfScan(in jpeg: Data, from start: Int) throws(PreparationError) -> Int {
+        var offset = start
+        while offset < jpeg.endIndex {
+            let byte = jpeg[offset]
+            offset += 1
+            guard byte == 0xFF else { continue }
+            guard offset < jpeg.endIndex else { throw .encodingFailed }
+            let marker = jpeg[offset]
+            offset += 1
+            switch marker {
+            case 0x00, 0xD0...0xD7: continue // Byte stuffing and restart markers.
+            case 0xD9: return offset
+            default: throw .encodingFailed
+            }
         }
         throw .encodingFailed
     }

@@ -1465,6 +1465,14 @@ struct User: Codable, Hashable {
         case goal, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents
     }
 
+    private struct DecodedAIConsent: Decodable {
+        let state: AIConsentPurposeState?
+
+        init(from decoder: Decoder) {
+            state = try? AIConsentPurposeState(from: decoder)
+        }
+    }
+
     init(id: UUID, name: String, email: String? = nil, provider: String? = nil, tz: String, maxHr: Int,
          sleepBaseMin: Int, sleepBaseSource: SleepBaseSource = .default, sleepBaseLearnedMin: Int? = nil,
          sleepBaseLearnedAt: Date? = nil, notifications: NotificationPrefs = .allOn, betaAccess: Bool = true,
@@ -1526,7 +1534,9 @@ struct User: Codable, Hashable {
         weightSource = try c.decodeIfPresent(WeightSource.self, forKey: .weightSource)
         weightMeasuredAt = try c.decodeIfPresent(Date.self, forKey: .weightMeasuredAt)
         plus = try? c.decodeIfPresent(Plus.self, forKey: .plus)
-        aiConsents = try? c.decodeIfPresent([String: AIConsentPurposeState].self, forKey: .aiConsents)
+        // Dictionary keys are wire purpose names, so keep their spelling through the decoder's key conversion.
+        let purposes = try? c.decodeIfPresent([String: DecodedAIConsent?].self, forKey: .aiConsents)
+        aiConsents = purposes?.compactMapValues { $0?.state }
         servesBodyFields = c.contains(.goal)
     }
 
@@ -1555,7 +1565,12 @@ struct User: Codable, Hashable {
         try c.encodeIfPresent(weightSource, forKey: .weightSource)
         try c.encodeIfPresent(weightMeasuredAt, forKey: .weightMeasuredAt)
         try c.encodeIfPresent(plus, forKey: .plus)
-        try c.encodeIfPresent(aiConsents, forKey: .aiConsents)
+        // A revision is valid only for the flow that read it from the server.
+        let cachedConsents = aiConsents?.mapValues { consent in
+            AIConsentPurposeState(choice: consent.choice, policyVersion: consent.policyVersion,
+                                  decidedAt: consent.decidedAt, revision: "")
+        }
+        try c.encodeIfPresent(cachedConsents, forKey: .aiConsents)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).

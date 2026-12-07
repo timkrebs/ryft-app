@@ -70,7 +70,7 @@ struct MealPhotoConsentView: View {
                 PillButton(Text("Don't allow"), style: .secondary, busy: submitting && choice == .declined) {
                     await submit(.declined)
                 }
-                .disabled(model.state != .ask && !(submitting && choice == .declined))
+                .disabled(!model.canDecline && !(submitting && choice == .declined))
             } trailing: {
                 PillButton(Text("Allow"), style: .secondary, busy: submitting && choice == .granted) {
                     await submit(.granted)

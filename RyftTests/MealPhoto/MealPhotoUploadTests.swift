@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import Ryft
 
@@ -26,6 +27,21 @@ struct MealPhotoUploadTests {
         rig.clock.advance(by: .seconds(5))
         assertOutcome(await task.value, .draft(draft))
         await rig.expectSends(at: [.zero, .seconds(5)])
+    }
+
+    @Test(arguments: [0, -3])
+    func shortRetryAfterStillWaitsOneSecond(retryAfter: Int) async throws {
+        let draft = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_ready")
+        let rig = Rig([.http(503, retryAfter: retryAfter), .draft(draft)])
+        let task = Task { await rig.run() }
+        defer { task.cancel() }
+        let waitsBeforeRetry = await eventually { rig.uploadClock.requestedSleeps.contains(.seconds(1)) }
+        try #require(waitsBeforeRetry)
+        try await rig.waitForSleeps(1, 45)
+        await rig.expectSends(at: [.zero])
+        rig.clock.advance(by: .seconds(1))
+        assertOutcome(await task.value, .draft(draft))
+        await rig.expectSends(at: [.zero, .seconds(1)])
     }
 
     @Test func repeated503sStopBeforeTheWindowCloses() async throws {
@@ -66,6 +82,26 @@ struct MealPhotoUploadTests {
         rig.clock.advance(by: .seconds(45))
         assertOutcome(await task.value, .unavailable(.abandoned, requestID: nil))
         #expect(await rig.transport.cancelled)
+        await rig.expectSends(at: [.zero])
+    }
+
+    @Test(arguments: [false, true])
+    func anAbandonedUploadDiscardsItsLateDraft(deadlineWins: Bool) async throws {
+        let draft = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_ready")
+        let rig = Rig([.lateDraft(draft)], holdDeadline: !deadlineWins)
+        let task = Task { await rig.run() }
+        defer { task.cancel() }
+        if deadlineWins {
+            try await rig.waitForSleeps(45, 600)
+            rig.clock.advance(by: .seconds(45))
+        } else {
+            try await rig.waitForSleeps(600)
+            rig.clock.advance(by: .seconds(600))
+        }
+
+        assertOutcome(await task.value, .unavailable(.abandoned, requestID: nil))
+        let discarded = await eventually { rig.transport.discardedOnly(draft.id) }
+        #expect(discarded)
         await rig.expectSends(at: [.zero])
     }
 
@@ -417,6 +453,7 @@ private final class UploadClock: AppClock, @unchecked Sendable {
 private actor FakeMealPhotoTransport: MealPhotoTransport {
     indirect enum Step: Sendable {
         case draft(NutritionRecognitionDraft, after: Duration = .zero)
+        case lateDraft(NutritionRecognitionDraft)
         case failure(APIError, after: Duration = .zero)
         case failureBeforeSend(APIError)
         case renewAppAttest(after: Duration, then: Step)
@@ -437,6 +474,7 @@ private actor FakeMealPhotoTransport: MealPhotoTransport {
     private let tokenWait: Duration
     private var steps: [Step]
     private var accountEpoch = 0
+    nonisolated private let discards = Mutex<[UUID]>([])
     private(set) var sends: [Send] = []
     private(set) var cancelled = false
 
@@ -448,6 +486,15 @@ private actor FakeMealPhotoTransport: MealPhotoTransport {
 
     func epoch() async -> Int { accountEpoch }
     func changeAccount() { accountEpoch += 1 }
+
+    nonisolated func discardedOnly(_ id: UUID) -> Bool {
+        discards.withLock { $0 == [id] }
+    }
+
+    func discard(id: UUID) async throws {
+        discards.withLock { $0.append(id) }
+        throw APIError.transport(URLError(.networkConnectionLost))
+    }
 
     func post(encodedBody: Data, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws
         -> NutritionRecognitionDraft {
@@ -469,6 +516,10 @@ private actor FakeMealPhotoTransport: MealPhotoTransport {
         switch step {
         case .draft(let draft, let delay):
             try await wait(delay)
+            return draft
+        case .lateDraft(let draft):
+            // A response can arrive as cancellation reaches the transport.
+            try? await wait(.seconds(600))
             return draft
         case .failure(let error, let delay):
             try await wait(delay)

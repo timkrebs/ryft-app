@@ -78,6 +78,9 @@ struct MealPhotoUpload: Sendable {
             if case .noSend = lap { lap = await group.next() }
             group.cancelAll()
             if case .done(let result) = lap { return result }
+            if case .deadline = lap, case .done(.draft(let draft)) = await group.next() {
+                discardLateDraft(draft.id, epoch: epoch)
+            }
             return MealPhotoUploadOutcome.unavailable(.abandoned, requestID: nil)
         }
         return Task.isCancelled ? .cancelled : outcome
@@ -104,8 +107,9 @@ struct MealPhotoUpload: Sendable {
             do {
                 try await checkAccount(epoch)
                 let draft = try await transport.post(encodedBody: body, beforeAttempt: beforeAttempt)
-                try await checkAccount(epoch)
+                guard await transport.epoch() == epoch else { return .cancelled }
                 if let sent = first.uptime.withLock({ $0 }), clock.uptime() >= sent + window {
+                    discardLateDraft(draft.id, epoch: epoch)
                     return .unavailable(.abandoned, requestID: nil)
                 }
                 return .draft(draft)
@@ -128,6 +132,13 @@ struct MealPhotoUpload: Sendable {
                     catch { return .cancelled }
                 }
             }
+        }
+    }
+
+    private func discardLateDraft(_ id: UUID, epoch: Int) {
+        Task {
+            guard await transport.epoch() == epoch else { return }
+            try? await transport.discard(id: id)
         }
     }
 
@@ -159,7 +170,7 @@ struct MealPhotoUpload: Sendable {
             case (429, .recognitionQuota): return .finish(.quotaUsedUp(retryAfter: retryAfter, requestID: id))
             case (429, _): return .finish(.unavailable(.rateLimited, requestID: id))
             case (503, _):
-                let wait = max(0, retryAfter ?? 5)
+                let wait = max(1, retryAfter ?? 5)
                 if wait >= 60 { return .finish(.unavailable(.switchClosed, requestID: id)) }
                 return .retry(after: .seconds(wait), requestID: id)
             case (500..<600, _): return .finish(.unavailable(.serverError, requestID: id))

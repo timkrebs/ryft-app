@@ -34,6 +34,7 @@ extension MockMealPhoto {
         private var choice: AIConsentChoice?
         private var revision = "sample-revision"
         private var discarded = false
+        private var savedMeal: NutritionMeal?
 
         init(choice: AIConsentChoice? = .granted) {
             self.choice = choice
@@ -57,22 +58,31 @@ extension MockMealPhoto {
 
         func mealRecognitionDraft(id: UUID) async throws -> NutritionRecognitionDraft {
             guard id == ready.id else { throw APIError.http(404, "") }
-            guard discarded else { return ready }
-            return .init(id: id, state: .discarded, failureReason: nil, inputMethod: nil, consumedAt: nil,
+            guard discarded || savedMeal != nil else { return ready }
+            return .init(id: id, state: savedMeal == nil ? .discarded : .confirmed,
+                         failureReason: nil, inputMethod: nil, consumedAt: nil,
                          timezone: nil, mealType: nil, language: nil, items: [], clarifications: [], generatedBy: nil,
-                         model: nil, generatedAt: nil, createdAt: ready.createdAt, expiresAt: ready.expiresAt, mealId: nil)
+                         model: nil, generatedAt: nil, createdAt: ready.createdAt, expiresAt: ready.expiresAt,
+                         mealId: savedMeal?.id)
+        }
+
+        func nutritionMeal(_ id: UUID) async throws -> NutritionMeal {
+            guard let savedMeal, savedMeal.id == id else { throw APIError.http(404, "") }
+            return savedMeal
         }
 
         func confirmMealRecognition(id: UUID, encodedBody: Data) async throws -> NutritionMeal {
             guard id == ready.id else { throw APIError.http(404, "") }
             guard !discarded else { throw APIError.http(409, "", code: .recognitionNotOpen) }
-            return NutritionMeal(id: savedMealID, clientRequestId: id, consumedAt: ready.consumedAt ?? ready.createdAt,
-                                 timezone: "Europe/Berlin", localDate: "2026-12-07", mealType: "dinner",
-                                 inputMethod: "photo_capture", name: "", notes: "", revision: 1, items: [])
+            let meal = NutritionMeal(id: savedMealID, clientRequestId: id, consumedAt: ready.consumedAt ?? ready.createdAt,
+                                     timezone: "Europe/Berlin", localDate: "2026-12-07", mealType: "dinner",
+                                     inputMethod: "photo_capture", name: "", notes: "", revision: 1, items: [])
+            savedMeal = meal
+            return meal
         }
 
         func discardMealRecognition(id: UUID) async throws {
-            if id == ready.id { discarded = true }
+            if id == ready.id, savedMeal == nil { discarded = true }
         }
 
         func nutritionFood(id: UUID, language: String) async throws -> NutritionFoodDetail {

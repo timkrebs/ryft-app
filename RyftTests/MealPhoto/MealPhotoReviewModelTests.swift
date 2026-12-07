@@ -255,6 +255,43 @@ struct MealPhotoReviewModelTests {
         #expect(rig.saved.map(\.id) == [rig.meal.id])
     }
 
+    @Test(arguments: [false, true])
+    func leavingAfterAnUnansweredConfirmRecoversTheMeal(whileSaving: Bool) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(whileSaving ? .http(503, "") : .transport(URLError(.networkConnectionLost)))]
+        rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self,
+                                                          "meal_recognition_draft_confirmed"))
+        rig.api.mealResult = .success(rig.meal)
+        if whileSaving { rig.api.onConfirm = { await rig.model.leave() } }
+
+        await rig.model.save()
+        await rig.model.leave()
+        await rig.model.leave()
+
+        #expect(rig.api.calls == ["confirm", "draft", "meal"])
+        #expect(rig.api.readMealIDs == [rig.meal.id])
+        #expect(rig.api.discardedIDs.isEmpty)
+        #expect(rig.saved.map(\.id) == [rig.meal.id])
+        #expect(rig.model.state == .saved)
+    }
+
+    @Test(arguments: [false, true])
+    func leavingAfterAnUnansweredConfirmDiscardsWhenTheDraftCannotProveItSaved(readFails: Bool) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        rig.api.draftResult = readFails ? .failure(.transport(URLError(.networkConnectionLost))) : .success(rig.draft)
+
+        await rig.model.save()
+        await rig.model.leave()
+
+        #expect(rig.api.calls == ["confirm", "draft", "discard"])
+        #expect(rig.api.discardedIDs == [rig.draft.id])
+        #expect(rig.saved.isEmpty)
+        #expect(rig.model.state == .discarded)
+    }
+
     @MainActor
     private final class Rig {
         let api = MealPhotoModelAPI()

@@ -130,6 +130,22 @@ struct APIClientMealRecognitionTests {
 
     private enum Refusal: Error { case changed }
 
+    @Test @MainActor func imageConsentRequiredDoesNotCloseTheGlobalGate() async throws {
+        let status = APIStatus()
+        let refusal = Data(#"{"error":"Synthetic refusal","code":"consent_required"}"#.utf8)
+        MealRecognitionURLProtocol.script(status: 403, body: refusal)
+        let encoded = try Fixture.data("meal_recognition_image_post")
+        do {
+            _ = try await client(status: status).postMealRecognitionImage(encodedBody: encoded, beforeAttempt: {})
+            Issue.record("Expected the photo route to report the refusal")
+        } catch let error as APIError {
+            #expect(error.status == 403)
+            #expect(error.code == .consentRequired)
+        }
+        #expect(status.gates.isEmpty)
+        _ = try request("POST", "/v1/nutrition/recognition/image")
+    }
+
     @Test func aThrowFromBeforeAttemptLeavesTheRequestUnsent() async throws {
         MealRecognitionURLProtocol.script(status: 201)
         let body = try Fixture.data("meal_recognition_image_post")

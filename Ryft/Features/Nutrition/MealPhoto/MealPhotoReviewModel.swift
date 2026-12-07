@@ -319,12 +319,23 @@ final class MealPhotoReviewModel {
         case .saved, .discarded, .discarding: return
         default: break
         }
+        let checkForSavedMeal = leaveRequested || replayBody != nil
         state = .discarding
         clearSuggestion()
         // Cleanup still runs when leaving cancelled the view's task.
         let session = session, id = draftID
-        await Task { try? await session.perform { try await $0.discardMealRecognition(id: id) } }.value
-        state = .discarded
+        await Task {
+            if checkForSavedMeal,
+               let draft = try? await session.perform({ try await $0.mealRecognitionDraft(id: id) }),
+               draft.state == .confirmed, let mealID = draft.mealId {
+                let meal = try? await session.perform { try await $0.nutritionMeal(mealID) }
+                state = .saved
+                if let meal { onSaved(meal) }
+                return
+            }
+            try? await session.perform { try await $0.discardMealRecognition(id: id) }
+            state = .discarded
+        }.value
     }
 
     private func confirm() -> NutritionRecognitionConfirm {

@@ -79,7 +79,7 @@ struct MealPhotoAvailabilityTests {
             $0.features = ["nutrition.photo": true]
             $0.consents = ["meal_photo": consent(nil)]
         },
-        Row("never asked", .askConsent(revision: revision)) { $0.consents = ["meal_photo": consent(nil)] },
+        Row("never asked", .askConsent) { $0.consents = ["meal_photo": consent(nil)] },
         Row("granted", .ready),
         Row("declined", .declined) { $0.consents = ["meal_photo": consent(.declined)] },
         Row("unknown consent choice", .declined) {

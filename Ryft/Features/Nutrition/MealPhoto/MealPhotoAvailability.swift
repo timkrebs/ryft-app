@@ -3,7 +3,7 @@ import Foundation
 enum MealPhotoAvailability: Equatable, Sendable {
     case hidden
     case plusIntroduction
-    case askConsent(revision: String)
+    case askConsent
     case ready
     case declined
 
@@ -24,7 +24,7 @@ enum MealPhotoAvailability: Equatable, Sendable {
         case .needsPlus: return plusEnabled && canPresentPlusIntroduction ? .plusIntroduction : .hidden
         case .usable: break
         }
-        guard let choice = consent.choice else { return .askConsent(revision: consent.revision) }
+        guard let choice = consent.choice else { return .askConsent }
         return choice == .granted ? .ready : .declined
     }
 }

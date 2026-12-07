@@ -108,6 +108,38 @@ struct MealPhotoPreparerTests {
         }
     }
 
+    @Test func stripsJFXXReservedSegmentsAndTrailingBytesFromTheJPEG() throws {
+        let baseline = try encoded(image(width: 320, height: 256, redOrigin: CGPoint(x: 0, y: 128)))
+        var input = baseline
+        var thumbnail = Data("JFXX\0".utf8)
+        thumbnail.append(contentsOf: [0x13, 1, 1, 0xFF, 0x00, 0x00]) // A 1 × 1 RGB thumbnail.
+        input.insert(contentsOf: jpegSegment(0xE0, payload: thumbnail), at: 2)
+        input.insert(contentsOf: jpegSegment(0xF0, payload: Data("Synthetic reserved data".utf8)), at: 2)
+        input.append(Data("Synthetic trailing bytes".utf8))
+
+        let output = try MealPhotoPreparer.strippingMetadataSegments(input)
+        #expect(output.range(of: Data([0xFF, 0xE0])) == nil)
+        #expect(output.range(of: Data([0xFF, 0xF0])) == nil)
+        #expect(output.suffix(2) == Data([0xFF, 0xD9]))
+        let scanStart = try #require(baseline.range(of: Data([0xFF, 0xDA]))?.lowerBound)
+        let scan = baseline[scanStart...]
+        #expect(output.suffix(scan.count) == scan)
+        let source = try #require(CGImageSourceCreateWithData(output as CFData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(decoded.width == 320)
+        #expect(decoded.height == 256)
+        try expectRedTopLeft(in: decoded)
+    }
+
+    @Test(arguments: [0xE0, 0xDA, 0xF0, 0xFF] as [UInt8])
+    func rejectsUnexpectedMarkersInsideTheScan(marker: UInt8) throws {
+        var jpeg = try encoded(image(width: 320, height: 256))
+        jpeg.insert(contentsOf: [0xFF, marker], at: jpeg.endIndex - 2)
+        #expect(throws: MealPhotoPreparer.PreparationError.encodingFailed) {
+            try MealPhotoPreparer.strippingMetadataSegments(jpeg)
+        }
+    }
+
     @Test func strippingMetadataSegmentsIsIdempotent() throws {
         let stripped = try MealPhotoPreparer.strippingMetadataSegments(jpegWithMetadata())
         #expect(try MealPhotoPreparer.strippingMetadataSegments(stripped) == stripped)
@@ -119,6 +151,29 @@ struct MealPhotoPreparerTests {
         #expect(photo.pixelHeight == 800)
         let source = try #require(CGImageSourceCreateWithData(photo.jpeg as CFData, nil))
         try expectRedTopLeft(in: #require(CGImageSourceCreateImageAtIndex(source, 0, nil)))
+    }
+
+    @Test(arguments: [
+        (CGImagePropertyOrientation.up, CGPoint(x: 0, y: 300), 800, 600),
+        (.upMirrored, CGPoint(x: 400, y: 300), 800, 600),
+        (.down, CGPoint(x: 400, y: 0), 800, 600),
+        (.downMirrored, CGPoint.zero, 800, 600),
+        (.leftMirrored, CGPoint(x: 0, y: 300), 600, 800),
+        (.right, CGPoint.zero, 600, 800),
+        (.rightMirrored, CGPoint(x: 400, y: 0), 600, 800),
+        (.left, CGPoint(x: 400, y: 300), 600, 800)
+    ])
+    func cameraAppliesEachOrientation(orientation: CGImagePropertyOrientation, redOrigin: CGPoint,
+                                      expectedWidth: Int, expectedHeight: Int) throws {
+        let input = try image(width: 800, height: 600, redOrigin: redOrigin)
+        let photo = try MealPhotoPreparer.prepare(input, orientation: orientation)
+        #expect(photo.pixelWidth == expectedWidth)
+        #expect(photo.pixelHeight == expectedHeight)
+        let source = try #require(CGImageSourceCreateWithData(photo.jpeg as CFData, nil))
+        let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(decoded.width == expectedWidth)
+        #expect(decoded.height == expectedHeight)
+        try expectRedTopLeft(in: decoded)
     }
 
     @Test(arguments: ["public.jpeg", "public.png"])
@@ -183,16 +238,15 @@ struct MealPhotoPreparerTests {
         return segment
     }
 
-    private func image(width: Int, height: Int) throws -> CGImage {
+    private func image(width: Int, height: Int, redOrigin: CGPoint = .zero) throws -> CGImage {
         let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                                              bytesPerRow: 0, space: space,
                                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
         context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        // Lower left in the stored pixels becomes upper left after a 90° clockwise rotation.
         context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: width / 2, height: height / 2))
+        context.fill(CGRect(origin: redOrigin, size: CGSize(width: width / 2, height: height / 2)))
         return try #require(context.makeImage())
     }
 

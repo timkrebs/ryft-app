@@ -1,5 +1,15 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Meal photo review fixes
+
+- Photo retries reuse the consent revision read for the photo. The user cache keeps purpose choices, policy versions and
+  decision dates, with blank revisions. Malformed purpose entries no longer hide the valid ones. Declining AI meal
+  photos works without a policy version or revision, and photo upload refusals leave the app-wide gates alone.
+- Photo preparation keeps baseline JPEG image data through the first end-of-image marker. Uploads clean up late drafts
+  and wait at least one second after a 503. Leaving review after an unanswered confirm checks for the saved meal first.
+- The wire models, app sources and changed test sources passed swiftc type-checking. The app and test checks used
+  Swift 5 mode without the project's upcoming concurrency and member-import checks. Test execution is pending the lead's run.
+
 ## 2026-12-07 · Conditional goal-profile writes (CB12)
 
 - Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.

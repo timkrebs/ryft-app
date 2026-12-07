@@ -3,6 +3,7 @@ import Foundation
 protocol MealPhotoTransport: Sendable {
     func post(encodedBody: Data, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws
         -> NutritionRecognitionDraft
+    func discard(id: UUID) async throws
     func epoch() async -> Int
 }
 
@@ -23,6 +24,10 @@ struct LiveMealPhotoTransport: MealPhotoTransport, @unchecked Sendable {
     func post(encodedBody: Data, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws
         -> NutritionRecognitionDraft {
         try await api.postMealRecognitionImage(encodedBody: encodedBody, beforeAttempt: beforeAttempt)
+    }
+
+    func discard(id: UUID) async throws {
+        try await api.discardMealRecognition(id: id)
     }
 }
 

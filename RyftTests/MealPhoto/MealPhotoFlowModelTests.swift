@@ -173,7 +173,7 @@ struct MealPhotoFlowModelTests {
         }
     }
 
-    @Test func sendReadsAfterPhotoAndRetryUsesNewIDAndFreshRevision() async throws {
+    @Test func sendReadsAfterPhotoAndRetryUsesNewIDAndTheSameRevision() async throws {
         let rig = Rig()
         rig.api.users.append(.success(MealPhotoConsentModelTests.user(.granted, revision: "after-retry")))
         rig.outcomes = [.draft(MockMealPhoto.failed), .draft(MockMealPhoto.ready)]
@@ -185,9 +185,9 @@ struct MealPhotoFlowModelTests {
 
         let bodies = try rig.bodies.map(Self.body)
         try #require(bodies.count == 2)
-        #expect(rig.api.calls == ["me", "me"])
+        #expect(rig.api.calls == ["me"])
         #expect(bodies[0]["ai_consent_revision"] as? String == "after-photo")
-        #expect(bodies[1]["ai_consent_revision"] as? String == "after-retry")
+        #expect(bodies[1]["ai_consent_revision"] as? String == "after-photo")
         let first = try #require(bodies[0]["client_request_id"] as? String)
         let second = try #require(bodies[1]["client_request_id"] as? String)
         #expect(UUID(uuidString: first) != nil)
@@ -205,6 +205,27 @@ struct MealPhotoFlowModelTests {
             return
         }
         #expect(review.rows.count == 3)
+    }
+
+    @Test func consentChangingDuringRetryRequiresAnotherPhoto() async throws {
+        let rig = Rig()
+        rig.api.users += Array(repeating: .success(MealPhotoConsentModelTests.user(.granted, revision: "after-change")),
+                               count: 2)
+        rig.outcomes = [.draft(MockMealPhoto.failed), .gate(.consentChanged, requestID: "changed"), .signedOut]
+        try await rig.takePhoto()
+        await rig.model.tryAgain()
+
+        rig.expectRoute(.sourceChoiceAfterConsentChange)
+        #expect(rig.model.photo == nil)
+        await rig.model.tryAgain()
+        #expect(rig.bodies.count == 2)
+        #expect(rig.api.calls == ["me", "me"])
+        try await rig.takePhoto()
+
+        let bodies = try rig.bodies.map(Self.body)
+        #expect(bodies.compactMap { $0["ai_consent_revision"] as? String } ==
+            ["after-photo", "after-photo", "after-change"])
+        #expect(rig.api.calls == ["me", "me", "me"])
     }
 
     @Test func importUsesItsProvenance() async throws {

@@ -138,6 +138,7 @@ enum MockMealPhoto {
 
 extension MockPlatformAPI: MealPhotoTransport {
     func epoch() async -> Int { 0 }
+    func discard(id: UUID) async throws {}
 
     func post(encodedBody: Data, beforeAttempt: @escaping @Sendable () async throws -> Void) async throws
         -> NutritionRecognitionDraft {
