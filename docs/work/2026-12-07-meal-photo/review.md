@@ -18,6 +18,20 @@
 | S5 | security | owner | Recipient in the USA: transfer basis (DPF or SCCs + TIA), an Art. 9(2)(a) consent that names the USA, and whether Anthropic retains API inputs (else "the photo is not kept" is wrong). | Owner/lawyer; listed in the PR's open questions. |
 | S6 | security | PR content | App Privacy label: "Photos or Videos", linked, app functionality (`docs/APP_STORE.md`). | Lead adds to `docs/APP_STORE.md` in this PR. |
 
+All rows fixed in `8e47a822` (round 5), with tests that failed without the fix; S5 open with the owner, S6 in `8321a517`.
+
+## Round 2: ui-validator on the captures (`f0b45f48`)
+
+| # | Severity | Finding | Decision |
+|---|---|---|---|
+| U1 | should-fix | German Review showed the English Save caption (models built copy with `String(localized:)`). | Fixed in `8321a517`: models expose kinds/resources, views render with the view's locale. |
+| U2 | should-fix | At AX5 the pinned bar takes about 40 % of the screen (spec: about a third). | Open, nit for the owner: the caption wraps to three lines at AX5; shortening the copy is an owner call. |
+| U3 | should-fix | No Save-enabled capture. | Fixed: `review-ready-en.png`. |
+| U4 | should-fix | The stitched capture repeated the pinned bar (a capture artifact; the screen pins one bar). | Fixed in the stitcher (`PagedWindowShot`, opt-in parameter). |
+| U5 | nit | Hints 18 pt under the AI label (spec 12). | Fixed. |
+| U6 | nit | Mock photo was a black square. | Fixed: a synthetic Core Graphics photo. |
+| U7 | nit | "Could also be" and "Estimated" lines in the item header beyond the spec. | Kept: the contract asks to show alternatives as hints and the model's amount as an estimate. |
+
 Verified sound by both: no resend after 403/409 except App Attest (within 45 s); a new id per send; the 503 window;
 units on confirm; tombstone fields; the TaskGroup race and epoch pin; no logging/disk/analytics of photo or draft text;
 `allowedBehindInviteGate` only on decline and DELETE.

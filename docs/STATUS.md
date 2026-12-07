@@ -1,5 +1,33 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
+
+- Done. The app side of platform #334 (D370–D374):
+  - wire models and fixture tests for every contract example, `User.ai_consents`, `AIConsentPost.purpose` and the
+    five new error codes;
+  - on-device photo prep: upright, long edge 1568 px, JPEG, and only allowlisted JPEG segments (no EXIF, GPS, XMP,
+    ICC or thumbnail);
+  - the 45 s request rules, pinned to the account;
+  - the gates: `nutrition.recognition` (compiled off), the diary flag, the Plus feature map, age 19+ by birth year,
+    and the AI consent for `meal_photo`;
+  - the AI consent sheet, the Profile → Privacy and data card, the food-picker entry, Analysing, the editable Review
+    and the outcome messages, in EN and DE;
+  - Photos or Videos in `PrivacyInfo.xcprivacy` and `docs/APP_STORE.md`.
+- Hidden for everyone today: every server serves `ai_consents: null`, and the flag is not seeded.
+- For a user without Plus, the entry opens the Plus introduction only when that can open. It can't in this build
+  (`PlusIntroFeature.shippedInThisBuild` is empty), so today the entry stays hidden for users without Plus. Owner
+  question.
+- Simulator only (iOS 27.2, 1 worker): Nutrition, networking/decoding, Plus, Profile, onboarding and every new suite,
+  518 tests passed. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
+  and nothing is served until D2.
+- Reviews: code-reviewer, security-privacy-reviewer and ui-validator. Findings and decisions are in
+  `docs/work/2026-12-07-meal-photo/review.md`.
+- Blocked on the owner, lawyer or platform:
+  - the privacy text and `NamesMealPhotoAI`;
+  - the transfer basis for Anthropic (USA);
+  - App Store Connect's App Privacy answers;
+  - the requests MR1–MR3 in `docs/API_REQUESTS.md`.
+
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
 The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
