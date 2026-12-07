@@ -70,6 +70,7 @@ struct MealPhotoFlowModelTests {
         var user = account.user(plus: nil)
         user.birthYear = 1990
         user.aiConsents = MealPhotoConsentModelTests.user(.granted, revision: "").aiConsents
+        account.env.mealPhotoGate = { nil }
         rig.canSend = { [user] in
             MealPhotoAvailability.allowsCapture(env: account.env, user: user)
         }

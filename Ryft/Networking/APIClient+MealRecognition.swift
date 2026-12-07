@@ -3,6 +3,16 @@ import Foundation
 extension APIClient {
     static let mealRecognitionImagePath = "/v1/nutrition/recognition/image"
 
+    /// A reconnect must reach the upload's gate again before the session sends the image.
+    static var mealRecognitionImageConfiguration: URLSessionConfiguration {
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = false
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 45
+        configuration.timeoutIntervalForResource = 45
+        return configuration
+    }
+
     static func encodeMealRecognitionImage(_ post: NutritionRecognitionImagePost) throws -> Data {
         try jsonEncoder.encode(post)
     }
@@ -14,6 +24,7 @@ extension APIClient {
         // The caller owns the upload window. The hook also runs after an App Attest renewal.
         let answer = try await exchange("POST", path: Self.mealRecognitionImagePath, encodedBody: encodedBody,
                                         unavailableRetries: 0, retriesRateLimit: false, reportsGates: false,
+                                        sessionOverride: mealRecognitionImageSession,
                                         beforeAttempt: beforeAttempt)
         guard answer.status == 200 || answer.status == 201 else {
             throw APIError.http(answer.status, "", requestID: answer.requestID)

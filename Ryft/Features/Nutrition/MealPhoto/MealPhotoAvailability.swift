@@ -13,6 +13,9 @@ enum MealPhotoAvailability: Equatable, Sendable {
               let account = env.auth.accountID, let user, account == "apikey" || account == user.id.uuidString else {
             return false
         }
+        let consent = env.consent
+        guard env.mealPhotoGate() == nil, consent.withdrawnAt == nil, consent.withdrawalUnresolvedSince == nil,
+              !consent.withdrawalInFlight, !consent.refusals.contains(.consentRequired) else { return false }
         let flags = env.flags
         let recognition = flags.newest(.nutritionRecognition)
         let availability = resolve(recognitionOn: recognition, recognitionNewest: recognition,

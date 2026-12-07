@@ -45,13 +45,16 @@ struct MealPhotoSourcePresenter: ViewModifier {
                 capture = nil
             }) {
                 if MealPhotoCamera.available {
-                    MealPhotoCamera { capture in
+                    Self.cameraContent(MealPhotoCamera { capture in
                         self.capture = capture
                         showsCamera = false
-                    }
-                    .ignoresSafeArea()
+                    })
                 }
             }
+    }
+
+    static func cameraContent(_ camera: some View) -> some View {
+        camera.ignoresSafeArea().modifier(MealPhotoPrivacyCover())
     }
 
     private func openSource(camera: Bool) async {

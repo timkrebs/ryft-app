@@ -22,10 +22,17 @@
   revision is read before the camera or library opens and bound to that photo; local gates are rechecked before every
   POST; an opaque cover hides the flow outside `.active`; Discard counts only after a `204`, and a failed one retries
   for the same account; the consent copy matches policy #338; the consent read-back decides.
+- Codex review r2 (last round), all four fixed with a test each, and each test was run once with its fix reverted and
+  failed: capture and every image POST need the shared health-data upload gate (`UploadPath.mealPhoto`: consent to
+  the policy in force) and no local withdrawal (recorded, in flight, unresolved) or consent refusal; each explicit
+  Don't allow in Profile submits from a fresh model (only the inline retry reuses the failed one); the image POST
+  uses its own fail-fast session (no `waitsForConnectivity`, 45 s), so a resend after a drop passes the gate hook
+  again; the camera presentation gets the same opaque cover outside `.active`.
 - Known residuals: a pending discard lives in memory only (the server expires the draft after 24 h); the app-switcher
-  cover is verified by test and preview only, **the owner checks it on an iPhone**.
-- Simulator only (iOS 27.2, 1 worker): Nutrition, networking/decoding, Plus, Profile, onboarding and every new suite,
-  518 tests passed. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
+  cover is verified by test only, **the owner checks it on an iPhone**, including the camera's Use Photo screen
+  (open the app switcher there: RYFT's card must show the dark cover, not the photo).
+- Simulator only (iOS 27.2, 1 worker): meal photo, Nutrition, consent and Plus suites, 492 tests in 36 suites passed
+  after the r2 fixes. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
   and nothing is served until D2.
 - Reviews: code-reviewer, security-privacy-reviewer and ui-validator. Findings and decisions are in
   `docs/work/2026-12-07-meal-photo/review.md`.

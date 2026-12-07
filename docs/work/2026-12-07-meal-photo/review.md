@@ -56,3 +56,18 @@ Residuals:
 Verified sound by both: no resend after 403/409 except App Attest (within 45 s); a new id per send; the 503 window;
 units on confirm; tombstone fields; the TaskGroup race and epoch pin; no logging/disk/analytics of photo or draft text;
 `allowedBehindInviteGate` only on decline and DELETE.
+
+## Round 4: Codex review r2 (last round)
+
+Fixes written by Codex, checked hunk by hunk by the lead. Each test was run once with its fix reverted (it failed) and
+again with the fix (it passed), on iOS 27.2 with 1 worker.
+
+| # | Severity | Finding | Fix | Test (revert-checked) |
+|---|---|---|---|---|
+| R2-1 | medium | The image POST ignored the local health-consent gate. | `allowsCapture` (before capture and every POST) needs the shared upload gate open (`UploadPath.mealPhoto`, `AppEnvironment.mealPhotoGate`, wired in `ScreenModels`, closed by default), and no recorded, in-flight or unresolved withdrawal and no consent refusal. | `healthConsentWithdrawalStopsTheNextPhotoAttempt` |
+| R2-2 | medium | A second withdrawal could reuse the finished consent model without a POST. | `MealPhotoPrivacyCard.declineModel`: each Don't allow tap gets a fresh model; only the inline retry reuses the failed one. | `explicitWithdrawalAfterARegrantPostsAgainAndRetryReusesTheOperation` |
+| R2-3 | medium | URLSession could send a queued photo after the gate check expired (`waitsForConnectivity`). | Own session for the image POST: `waitsForConnectivity = false`, no URL cache, 45 s request and resource timeouts; a drop comes back through `MealPhotoUpload`'s resend and the gate hook. | `imagePostFailsFastAndRechecksTheGateBeforeResending` |
+| R2-4 | medium | The camera's Use Photo screen sat outside the privacy cover. | `MealPhotoPrivacyCover` is shared by the flow and the camera's full-screen content. | `cameraPresentationCoversItsContentWhenTheSceneIsInactiveOrBackgrounded` (renders the cover over a stand-in) |
+
+Residual: R2-4 is verified by a rendering test only. Whether UIKit's app-switcher snapshot of the native camera
+picks up the SwiftUI cover needs an iPhone: open the app switcher on Use Photo.

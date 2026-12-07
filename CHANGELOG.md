@@ -11,7 +11,7 @@ Store "What's New".
 ## [Unreleased]
 
 ### Security
-- Meal photo logging checks access before each upload, hides the photo flow in the app switcher, and retries failed suggestion deletions when you reconnect.
+- Meal photo logging checks health-data consent and access before capture and each upload, covers the camera and photo review in the app switcher, and retries failed suggestion deletions when you reconnect.
 - An account deletion stops if the signed-in account changes while the request is being prepared.
 - Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
 - A workout you discard while your iPhone can't save the change stays open, with a message to try again.

@@ -267,6 +267,7 @@ final class APIClient: RyftDataSource {
     private let settings: Settings
     private let session: URLSession
     private let backgroundSession: URLSession
+    let mealRecognitionImageSession: URLSession
     private let tokens: AccessTokenProvider?
     private let sleep: @Sendable (Int) async throws -> Void
     /// Replaces the configured API URL (tests).
@@ -337,11 +338,11 @@ final class APIClient: RyftDataSource {
 
     /// `tokens` defaults to `AuthService.shared`, resolved per request on the
     /// main actor. `sleep` waits out `Retry-After` (tests skip the wait).
-    /// `session` (tests: a stubbed one) serves background runs too unless `backgroundSession` is given.
+    /// An injected `session` also serves background runs and image POSTs by default. Each can inject its own session.
     /// `settings` (tests: their own) supplies the hosts `baseURL` / `ingestURL` don't replace, and the device ID.
     /// `appAttest` supplies `X-RYFT-App-Token` (nil: none, as in every test that doesn't give one).
     /// `build` is the raw `CFBundleVersion` (tests: their own); one that fails `AppInfo.headerBuild` is never sent.
-    init(session: URLSession? = nil, backgroundSession: URLSession? = nil,
+    init(session: URLSession? = nil, backgroundSession: URLSession? = nil, mealRecognitionImageSession: URLSession? = nil,
          tokens: AccessTokenProvider? = nil,
          sleep: @escaping @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
@@ -349,6 +350,8 @@ final class APIClient: RyftDataSource {
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
         self.backgroundSession = backgroundSession ?? session
             ?? URLSession(configuration: APIClient.backgroundConfiguration)
+        self.mealRecognitionImageSession = mealRecognitionImageSession ?? session
+            ?? URLSession(configuration: APIClient.mealRecognitionImageConfiguration)
         self.baseURL = baseURL
         self.ingestURL = ingestURL
         self.settings = settings ?? .shared
@@ -537,6 +540,7 @@ final class APIClient: RyftDataSource {
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
                   retriesRateLimit: Bool = true, reportsGates: Bool = true,
                   allowedBehindInviteGate: Bool = false,
+                  sessionOverride: URLSession? = nil,
                   beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         let host = base ?? Self.root(method: method, path: path, api: baseURL ?? settings.apiURL,
                                      ingest: ingestURL ?? settings.ingestURL)
@@ -625,7 +629,7 @@ final class APIClient: RyftDataSource {
             let started = Date()
             let data: Data, response: HTTPURLResponse?
             do {
-                (data, response) = try await perform(req, bearer: bearer, appToken: appToken)
+                (data, response) = try await perform(req, bearer: bearer, appToken: appToken, sessionOverride: sessionOverride)
             } catch {
                 // No response: recorded with its duration and URLError name (status 0), so Sync
                 // details and Copy diagnostics show timeouts too. A cancellation isn't a failure.
@@ -736,13 +740,15 @@ final class APIClient: RyftDataSource {
     /// run: 20 s, and no waiting for a network that isn't there (the scheduler retries). A cancelled
     /// task's `URLError.cancelled` comes back as `CancellationError`: cancelling isn't failing.
     /// `appToken`: `X-RYFT-App-Token`, set on each attempt (the 403 retry sends a new one).
-    private func perform(_ request: URLRequest, bearer: String, appToken: String?) async throws -> (Data, HTTPURLResponse?) {
+    private func perform(_ request: URLRequest, bearer: String, appToken: String?,
+                         sessionOverride: URLSession?) async throws -> (Data, HTTPURLResponse?) {
         var req = request
         req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         req.setValue(appToken, forHTTPHeaderField: "X-RYFT-App-Token")
         let failFast = Self.runsInBackground || Self.singleAttempt
+        let requestSession = sessionOverride ?? (failFast ? backgroundSession : session)
         do {
-            let (data, resp) = try await (failFast ? backgroundSession : session).data(for: req)
+            let (data, resp) = try await requestSession.data(for: req)
             return (data, resp as? HTTPURLResponse)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()

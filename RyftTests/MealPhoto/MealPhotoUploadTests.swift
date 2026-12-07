@@ -257,6 +257,91 @@ struct MealPhotoUploadTests {
         #expect(MealPhotoReplyProtocol.bodies(host) == [body, body])
     }
 
+    @Test func healthConsentWithdrawalStopsTheNextPhotoAttempt() async throws {
+        let account = try PlusRig(kit: MockStoreKitClient())
+        let env = account.env
+        let flags = try #require(env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        flags.overrides[.nutritionRecognition] = true
+        flags.plus = PlusConfig(productIds: [], subscriptionGroupId: nil, features: ["nutrition.photo": false])
+        var user = account.user(plus: nil)
+        user.birthYear = 1990
+        user.aiConsents = MealPhotoConsentModelTests.user(.granted, revision: "granted").aiConsents
+        account.state.repository.store(user: user)
+        let allowsCapture: MealPhotoFlowModel.SendGate = { [user] in
+            MealPhotoAvailability.allowsCapture(env: env, user: user)
+        }
+
+        #expect(!allowsCapture())
+        let onboarding = OnboardingCoordinator(state: account.state, apiStatus: APIStatus()) {}
+        env.mealPhotoGate = { onboarding.uploadGate(for: .mealPhoto) }
+        #expect(!allowsCapture())
+        let now = env.clock.now()
+        let policyVersion = try #require(user.consent?.policyVersion)
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 60, privacyPolicyVersion: policyVersion)
+        env.consent.isProtectedDataAvailable = { true }
+        env.consent.received(config, at: now, binding: AccountBinding(env))
+        #expect(allowsCapture())
+
+        let rig = Rig([.http(503, retryAfter: 5), .draft(MockMealPhoto.ready)])
+        let task = Task { await rig.upload.run(body: rig.body, canSend: allowsCapture) }
+        defer { task.cancel() }
+        try await rig.waitForSleeps(5, 45)
+        env.mealPhotoGate = { nil }
+        env.consent.withdrawalRequestStarted()
+        defer { env.consent.withdrawalRequestEnded() }
+        rig.clock.advance(by: .seconds(5))
+
+        assertOutcome(await task.value, .cancelled)
+        await rig.expectSends(at: [.zero])
+    }
+
+    @Test func imagePostFailsFastAndRechecksTheGateBeforeResending() async throws {
+        let host = "offline-photo.test"
+        MealPhotoReplyProtocol.reset(host)
+        OfflineMealPhotoProtocol.reset()
+        let foreground = APIClient.defaultConfiguration.copy() as! URLSessionConfiguration
+        foreground.protocolClasses = [MealPhotoReplyProtocol.self]
+        let foregroundSession = URLSession(configuration: foreground)
+        let image = APIClient.mealRecognitionImageConfiguration
+        image.protocolClasses = [OfflineMealPhotoProtocol.self]
+        let imageSession = URLSession(configuration: image)
+        defer {
+            foregroundSession.invalidateAndCancel()
+            imageSession.invalidateAndCancel()
+        }
+        #expect(!imageSession.configuration.waitsForConnectivity)
+        #expect(imageSession.configuration.urlCache == nil)
+        #expect(imageSession.configuration.timeoutIntervalForRequest == 45)
+
+        let status = APIStatus()
+        let client = APIClient(session: foregroundSession, mealRecognitionImageSession: imageSession,
+                               tokens: FakeTokens(), baseURL: URL(string: "https://\(host)")!, status: status)
+        let transport = LiveMealPhotoTransport(api: client, epochSource: { @MainActor in status.epoch })
+        let clock = TestClock()
+        let upload = MealPhotoUpload(transport: transport, clock: clock)
+        let body = try Fixture.data("meal_recognition_image_post")
+        var gateOpen = true
+        var gateChecks = 0
+        let task = Task {
+            await upload.run(body: body) {
+                gateChecks += 1
+                return gateOpen
+            }
+        }
+        defer { task.cancel() }
+        let retry = clock.now().addingTimeInterval(1)
+        let waiting = await eventually(timeout: .seconds(5)) { clock.pendingDeadlines.contains(retry) }
+        #expect(waiting)
+        gateOpen = false
+        if waiting { clock.advance(by: .seconds(1)) } else { task.cancel() }
+
+        assertOutcome(await task.value, .cancelled)
+        #expect(gateChecks == 2)
+        #expect(MealPhotoReplyProtocol.bodies(host).isEmpty)
+        #expect(OfflineMealPhotoProtocol.requests == ["POST /v1/nutrition/recognition/image"])
+    }
+
     @Test(arguments: ["not-found.test", "coded-not-found.test"])
     func liveTransportTreatsA404AsFeatureOff(host: String) async {
         let body = Data("synthetic-body".utf8)
@@ -575,6 +660,33 @@ private final class MealPhotoReplyProtocol: URLProtocol {
         if host == "coded-not-found.test" {
             client?.urlProtocol(self, didLoad: Data(#"{"error":"Synthetic response","code":"future_recognition_code"}"#.utf8))
         }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
+}
+
+private final class OfflineMealPhotoProtocol: URLProtocol {
+    private static let received = Mutex<[String]>([])
+
+    static var requests: [String] { received.withLock { $0 } }
+    static func reset() { received.withLock { $0.removeAll() } }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        let url = request.url!
+        let first = Self.received.withLock { requests in
+            requests.append("\(request.httpMethod ?? "") \(url.path)")
+            return requests.count == 1
+        }
+        if first {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
+        }
+        let response = HTTPURLResponse(url: url, statusCode: 404, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocolDidFinishLoading(self)
     }
 

@@ -25,6 +25,11 @@ struct MealPhotoPrivacyCard: View {
         }
     }
 
+    static func declineModel(retrying: Bool, retained: MealPhotoConsentModel?,
+                             makeModel: () -> MealPhotoConsentModel?) -> MealPhotoConsentModel? {
+        retrying ? retained : makeModel()
+    }
+
     var body: some View {
         Group {
             if let selected {
@@ -56,14 +61,15 @@ struct MealPhotoPrivacyCard: View {
             GroupedRow.select(Text("Don't allow"), isSelected: selected == .declined,
                               identifier: ProfileRow.mealPhotoDeny.identifier) {
                 guard selected != .declined else { return }
-                Task { await decline() }
+                Task { await decline(retrying: false) }
             }
             .accessibilityValue(busy ? GroupedRow.busyValue : Text(verbatim: ""))
         } footer: {
             FooterStack {
                 if !presentsConsent, let model, let failure = model.failure {
                     InlineMessage(message: failure.localized(in: locale), systemImage: "exclamationmark.circle",
-                                  details: mealPhotoRequestDetails(model.requestID, locale: locale), retry: { await decline() })
+                                  details: mealPhotoRequestDetails(model.requestID, locale: locale),
+                                  retry: { await decline(retrying: true) })
                 }
                 GroupFooter(Text("mealPhoto.consent.sent"))
                 GroupFooter(Text("mealPhoto.consent.kept"))
@@ -72,8 +78,8 @@ struct MealPhotoPrivacyCard: View {
         .disabled(busy)
     }
 
-    private func decline() async {
-        guard !busy, let model = model ?? makeModel() else { return }
+    private func decline(retrying: Bool) async {
+        guard !busy, let model = Self.declineModel(retrying: retrying, retained: model, makeModel: makeModel) else { return }
         busy = true
         self.model = model
         defer { busy = false }

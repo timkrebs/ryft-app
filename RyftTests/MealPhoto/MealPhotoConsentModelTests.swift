@@ -181,6 +181,29 @@ struct MealPhotoConsentModelTests {
         #expect(api.calls == ["me", "choice", "me", "me"])
     }
 
+    @Test func explicitWithdrawalAfterARegrantPostsAgainAndRetryReusesTheOperation() async throws {
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(.declined, revision: "first-withdrawal")),
+                     .success(Self.user(.granted, revision: "remote-grant")),
+                     .failure(.transport(URLError(.networkConnectionLost))),
+                     .success(Self.user(.declined, revision: "second-withdrawal"))]
+        let retained = makeModel(api)
+        await retained.decline()
+        #expect(retained.state == .finished(.choice(.declined)))
+        let refreshed = try await api.me()
+        #expect(refreshed.mealPhotoConsent?.choice == .granted)
+
+        let next = try #require(MealPhotoPrivacyCard.declineModel(retrying: false, retained: retained) { makeModel(api) })
+        await next.decline()
+        #expect(api.posts.map(\.choice) == [.declined, .declined])
+        #expect(next.state == .refreshFailed)
+        let retry = try #require(MealPhotoPrivacyCard.declineModel(retrying: true, retained: next) { makeModel(api) })
+        #expect(retry === next)
+        await retry.retryRead()
+        #expect(retry.state == .finished(.choice(.declined)))
+        #expect(api.posts.map(\.choice) == [.declined, .declined])
+    }
+
     private func makeModel(_ api: MealPhotoModelAPI, policyVersion: String? = "2027-01-15") -> MealPhotoConsentModel {
         MealPhotoConsentModel(session: MealPhotoSession(api: api), privacyPolicyVersion: policyVersion,
                               appVersion: "1.3.0 (58)")

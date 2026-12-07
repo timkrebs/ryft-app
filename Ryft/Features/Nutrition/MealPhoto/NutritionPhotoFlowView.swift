@@ -12,7 +12,6 @@ struct NutritionPhotoFlowView: View {
     var searchInstead: () -> Void = {}
     var newPhoto: (MealPhotoSourceImage, UUID) -> Void = { _, _ in }
 
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @State private var announcedDraft: UUID?
@@ -31,7 +30,6 @@ struct NutritionPhotoFlowView: View {
     }
 
     var body: some View {
-        let covered = Self.showsPrivacyCover(in: scenePhase)
         NavigationStack {
             ZStack {
                 switch flow.state {
@@ -45,17 +43,7 @@ struct NutritionPhotoFlowView: View {
             }
             .animation(Theme.Motion.respecting(reduceMotion), value: isAnalysing)
         }
-        .accessibilityHidden(covered)
-        .allowsHitTesting(!covered)
-        .overlay {
-            if covered {
-                Theme.background.ignoresSafeArea().accessibilityHidden(true)
-            }
-        }
-        .transaction(value: covered) {
-            $0.animation = nil
-            $0.disablesAnimations = true
-        }
+        .modifier(MealPhotoPrivacyCover())
         .onDisappear {
             switch flow.state {
             case .preparing, .analysing: flow.cancel()
@@ -130,6 +118,26 @@ struct NutritionPhotoFlowView: View {
             cameraFailure = nil
             newPhoto(image, source)
         }, cameraRefused: { cameraFailure = MealPhotoSourcePresenter.cameraFailure }))
+    }
+}
+
+struct MealPhotoPrivacyCover: ViewModifier {
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        let covered = NutritionPhotoFlowView.showsPrivacyCover(in: scenePhase)
+        content
+            .accessibilityHidden(covered)
+            .allowsHitTesting(!covered)
+            .overlay {
+                if covered {
+                    Theme.background.ignoresSafeArea().accessibilityHidden(true)
+                }
+            }
+            .transaction(value: covered) {
+                $0.animation = nil
+                $0.disablesAnimations = true
+            }
     }
 }
 

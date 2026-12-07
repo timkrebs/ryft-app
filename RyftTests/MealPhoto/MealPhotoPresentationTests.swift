@@ -15,6 +15,17 @@ struct MealPhotoPresentationTests {
         #expect(NutritionPhotoFlowView.showsPrivacyCover(in: .background))
     }
 
+    @Test func cameraPresentationCoversItsContentWhenTheSceneIsInactiveOrBackgrounded() throws {
+        let background = try #require(RenderedBitmap(Theme.background.frame(width: 8, height: 8), scale: 1))
+        for phase in [ScenePhase.active, .inactive, .background] {
+            let camera = MealPhotoSourcePresenter.cameraContent(Color.red)
+                .frame(width: 8, height: 8)
+                .environment(\.scenePhase, phase)
+            let rendered = try #require(RenderedBitmap(camera, scale: 1))
+            #expect((rendered.bytes == background.bytes) == (phase != .active))
+        }
+    }
+
     @Test(arguments: DynamicTypeSize.allCases)
     func d3_saveBarIsCompactAtAccessibilitySizes(size: DynamicTypeSize) {
         #expect(NutritionPhotoReviewView.saveBarLayout(for: size) == (size.isAccessibilitySize ? .compact : .regular))
