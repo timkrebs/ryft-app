@@ -38,15 +38,25 @@ struct CoachWhySheet: View {
     }
 }
 
-/// The sheet's link opens the guide at the top with the values resolved by Today.
+/// The guide shows Today's resolved values when they belong to the brief's day.
 struct CoachScoreGuideLink: View {
     let today: TodayViewModel
     let recovery: RecoveryCheckinStore
+    let briefDay: String
 
-    var content: ScoreGuideContent { today.content(recovery: recovery).scoreGuide }
+    var content: ScoreGuideContent {
+        let day = today.content(recovery: recovery)
+        guard day.presentation.tiles.source?.day == briefDay else { return ScoreGuideContent(score: nil) }
+        return day.scoreGuide
+    }
 
     var body: some View {
         RecoveryScoreGuide(content: content, opening: nil)
+            .task { await loadRecovery() }
+    }
+
+    func loadRecovery() async {
+        await recovery.load()
     }
 }
 
@@ -148,7 +158,8 @@ private struct CoachWhyBody: View {
                 }
             }
             NavigationLink {
-                CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin)
+                CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin,
+                                    briefDay: presentation.brief.day)
             } label: {
                 Text(verbatim: words.link)
                     .multilineTextAlignment(.leading)

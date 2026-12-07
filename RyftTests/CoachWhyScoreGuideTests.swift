@@ -24,6 +24,20 @@ struct CoachWhyScoreGuideTests {
     private var now: Date { clock.now() }
     private var todayKey: String { DayFormat.string(from: now) }
 
+    @Test func whyGuideWithholdsValuesForABriefFromAnotherDay() throws {
+        state.today = MockData.Window(endingOn: now).today
+        let day = today.content(recovery: recovery)
+        try #require(day.presentation.tiles.source?.day == todayKey)
+        try #require(day.scoreGuide.sections.allSatisfy { !$0.values.isEmpty })
+
+        let yesterday = DayFormat.string(from: DayFormat.shift(now, days: -1))
+        let datedLink = CoachScoreGuideLink(today: today, recovery: recovery, briefDay: yesterday)
+        #expect(datedLink.content == ScoreGuideContent(score: nil))
+        #expect(datedLink.content.sections.allSatisfy { $0.values.isEmpty })
+        let sameDayLink = CoachScoreGuideLink(today: today, recovery: recovery, briefDay: todayKey)
+        #expect(sameDayLink.content == day.scoreGuide)
+    }
+
     @Test func whyGuideUsesTheNewerHistoryScore() async throws {
         var detail = MockData.Window(endingOn: now).today
         detail.score.computedAt = now.addingTimeInterval(-3600)
@@ -41,6 +55,31 @@ struct CoachWhyScoreGuideTests {
         // The old link would show the cached detail's 84 Readiness and 82% Recovery.
         #expect(guide.sections.first { $0.id == .readiness }?.values.first?.text == 91.formatted())
         #expect(guide.sections.first { $0.id == .recovery }?.values.first?.text == percent(88))
+    }
+
+    @Test func fitnessAndSleepMatchTheGuideAfterAHistoryRefresh() async throws {
+        var detail = MockData.Window(endingOn: now).today
+        detail.score.computedAt = now.addingTimeInterval(-3600)
+        detail.score.strain = 8.2
+        detail.score.sleepPerformance = 73
+        state.today = detail
+        let fitness = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        let sleep = SleepViewModel(state: state)
+        let strain = 12.6
+        let performance = 94
+        var newer = detail.score
+        newer.computedAt = now
+        newer.strain = strain
+        newer.sleepPerformance = performance
+        await state.repository.store(scores: [newer]).committed()
+        try #require(state.today?.score.strain == 8.2)
+        try #require(state.today?.score.sleepPerformance == 73)
+
+        let guide = whyGuide(matching: today.content(recovery: recovery))
+        #expect(fitness.board.hero.strain == strain)
+        #expect(sleep.board.caption == String(localized: "Asleep · \(performance)\u{00A0}% of your need"))
+        #expect(guide.sections.first { $0.id == .strain }?.values.first?.text == "\(Fmt.strain(strain)) \(TodayStrainBand(strain).caption)")
+        #expect(guide.sections.first { $0.id == .sleep }?.values.last?.text == percent(performance))
     }
 
     @Test func whyGuideWithholdsRecoveryDuringBaselineCalibration() throws {
@@ -64,19 +103,23 @@ struct CoachWhyScoreGuideTests {
         let score = DailyScore(day: todayKey, strain: 3, computedAt: now, scoringState: .scored)
         state.today = DayDetail(score: score, sleep: nil, workouts: [])
         state.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: now)
-        await recovery.load()
+        let link = CoachScoreGuideLink(today: today, recovery: recovery, briefDay: todayKey)
+        try #require(recovery.status == nil)
+        #expect(link.content.sections.first { $0.id == .recovery }?.values.isEmpty == true)
+
+        await link.loadRecovery()
 
         let day = today.content(recovery: recovery)
         try #require(day.recovery == 31)
-        let guide = whyGuide(matching: day)
-        // The old link would show no Recovery value because the detail has no wearable Recovery.
+        let guide = link.content
+        #expect(guide == day.scoreGuide)
         let value = try #require(guide.sections.first { $0.id == .recovery }?.values.first)
         #expect(value.text == percent(31))
         #expect(value.detail == RecoveryRing.source(.low))
     }
 
     private func whyGuide(matching day: TodayContent) -> ScoreGuideContent {
-        let guide = CoachScoreGuideLink(today: today, recovery: recovery).content
+        let guide = CoachScoreGuideLink(today: today, recovery: recovery, briefDay: todayKey).content
         #expect(guide == day.scoreGuide)
         return guide
     }

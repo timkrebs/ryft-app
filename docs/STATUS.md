@@ -7,6 +7,10 @@
 - Checked (iOS 27.2 simulator, one worker). The Coach and score-guide suites pass: 261 tests in 12 suites. Each new test
   fails with the old link's content (the cached day detail's score). `make lint` passes. Not checked on a device; the
   link sits behind `today.recommendation` (off by default).
+- Review round 1. The guide shows only the explainer when the brief and score dates differ. Fitness and Sleep use the
+  same resolved score as Today after a history refresh. The guide restores the morning check-in estimate when it opens.
+  Checked (iOS 27.2 simulator, one worker): the Coach, score-guide, Fitness and Sleep suites pass, 533 tests in 57
+  suites; each new test fails with its fix reverted. `make lint` passes. Not checked on a device.
 
 ## 2026-12-06 · Analytics consent paths, PR #199
 
