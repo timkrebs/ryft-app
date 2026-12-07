@@ -288,6 +288,15 @@ final class NutritionUITests: XCTestCase {
             XCTAssertTrue(match.waitForExistence(timeout: 8))
             match.tap()
             chooseDinner(in: app)
+            let today = app.tab("Today")
+            today.tap()
+            XCTAssertTrue(today.isSelected)
+            let nutrition = app.tab("Nutrition")
+            nutrition.tap()
+            XCTAssertTrue(nutrition.isSelected)
+            let mealType = app.buttons["nutrition.mealType"]
+            XCTAssertTrue(mealType.waitForExistence(timeout: 8))
+            XCTAssertEqual(mealType.value as? String, "Dinner")
         }
         let include = app.buttons["Add to meal"]
         XCTAssertTrue(include.waitForExistence(timeout: 8))

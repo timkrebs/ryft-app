@@ -64,6 +64,39 @@ struct NutritionEditorSafetyTests {
         #expect(payload["meal_type"] as? String == "dinner")
     }
 
+    @Test @MainActor func offlineAddKeepsTheServingPreviewOpenUntilRetrySucceeds() {
+        let connectivity = ConnectivityMonitor.preview(online: true)
+        let existing = NutritionDraftItem(name: "Apple Juice", inputMethod: "manual_search",
+                                          selection: .init(foodId: UUID(), quantity: 150, unit: "ml"))
+        let serving = NutritionDraftItem(name: "Apple", inputMethod: "manual_search",
+                                         selection: .init(foodId: UUID(), quantity: 75, unit: "g"))
+        var items = [existing]
+        var draftType = NutritionMealType.breakfast
+        let mealType = Binding(get: { draftType }, set: { draftType = $0 })
+        var closeCount = 0
+        func add() -> String? {
+            NutritionServingAddition.submit(serving, online: connectivity.isOnline, choice: .dinner, mealType: mealType,
+                                            selected: { item in
+                                                guard connectivity.isOnline else { return false }
+                                                items.append(item)
+                                                return true
+                                            }, onAdded: { closeCount += 1 })
+        }
+
+        connectivity.update(false)
+        let failure = add()
+        #expect(failure == String(localized: "No connection. Check your internet and try again."))
+        #expect(closeCount == 0)
+        #expect(items.map(\.selection) == [existing.selection])
+        #expect(draftType == .breakfast)
+
+        connectivity.update(true)
+        #expect(add() == nil)
+        #expect(closeCount == 1)
+        #expect(items.map(\.selection) == [existing.selection, serving.selection])
+        #expect(draftType == .dinner)
+    }
+
     // MARK: Retry save after a definitive refusal
 
     private func draft() throws -> NutritionMealWrite {

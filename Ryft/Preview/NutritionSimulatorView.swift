@@ -64,7 +64,7 @@ private struct NutritionMealChoicePreview: View {
     var body: some View {
         NavigationStack {
             NutritionFoodDetailView(model: model, food: food, inputMethod: "manual_search", mealType: $mealType,
-                                    onBack: {}) { _ in true }
+                                    onBack: {}, onAdded: {}) { _ in true }
         }
     }
 
