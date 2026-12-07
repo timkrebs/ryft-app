@@ -326,6 +326,8 @@ final class APIClient: RyftDataSource {
 
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Hydration checks the account and its write or read gate again immediately before dispatch.
+    @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
 
     /// A `PATCH /v1/me` that sets sex or weight (#170, Codex round 2): asked right before each attempt leaves, after the
     /// bearer and App Attest awaits and every retry's wait, since consent or the capability can change meanwhile. It
@@ -606,6 +608,9 @@ final class APIClient: RyftDataSource {
         while true {
             if !reportsGates, await status.epoch != epoch { throw CancellationError() }
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
+                throw CancellationError()
+            }
+            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
                 throw CancellationError()
             }
             if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {

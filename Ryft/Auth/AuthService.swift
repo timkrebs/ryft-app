@@ -1119,6 +1119,7 @@ final class AuthService {
         if let account = wipe.account, wipe.reason?.isDeletion == true {
             defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
             defaults.removeObject(forKey: RecoveryCheckinStore.erasuresKey(account))
+            defaults.removeObject(forKey: HydrationStore.deletesKey(account))
         }
         Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)

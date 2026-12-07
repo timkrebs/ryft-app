@@ -1,0 +1,679 @@
+import Foundation
+import Observation
+
+@MainActor
+protocol HydrationHealthSink {
+    func logConfirmed(_ log: HydrationLog)
+}
+
+@MainActor
+protocol HydrationExternalWater {
+    func waterMl(on date: String) -> Int
+}
+
+private struct NoHydrationHealthSink: HydrationHealthSink {
+    func logConfirmed(_ log: HydrationLog) {}
+}
+
+private struct NoHydrationExternalWater: HydrationExternalWater {
+    func waterMl(on date: String) -> Int { 0 }
+}
+
+@MainActor
+@Observable
+final class HydrationStore {
+    enum SyncState: Equatable {
+        case idle, sending, waitingOffline, waitingForConsent, failed(String)
+    }
+
+    enum Problem: Equatable {
+        case tagLimit, tagDeleted(UUID), conflictResolved
+    }
+
+    enum Goal: Equatable {
+        enum Source: Equatable { case served, local }
+
+        case served(HydrationGoal)
+        case local(HydrationGuideValue)
+
+        var source: Source {
+            switch self {
+            case .served: return .served
+            case .local: return .local
+            }
+        }
+
+        var goalMl: Int {
+            switch self {
+            case .served(let goal): return goal.goalMl
+            case .local(let goal): return goal.goalMl
+            }
+        }
+
+        var sweatMl: Int {
+            switch self {
+            case .served(let goal): return goal.sweatMl
+            case .local(let goal): return goal.sweatMl
+            }
+        }
+    }
+
+    struct Owner: Equatable {
+        let binding: AccountBinding
+        let generation: Int
+    }
+
+    private struct StorageFailure: Error {}
+    private typealias Entry = HydrationStoreState.Entry
+
+    private let env: AppEnvironment
+    private let api: (any HydrationAPI)?
+    private let storedWeightKg: () -> Double?
+    private let healthSink: any HydrationHealthSink
+    private let externalWater: any HydrationExternalWater
+    private var state = HydrationStoreState()
+    private var binding: AccountBinding?
+    private var generation = 0
+    private var needsSave = false
+    private var status: SyncState = .idle
+    private var problem: Problem?
+    private var failureDetails: String?
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    @ObservationIgnored private var syncAgain = false
+    @ObservationIgnored private var dailyTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var retryUntil: Duration?
+
+    init(env: AppEnvironment, api: (any HydrationAPI)? = nil,
+         storedWeightKg: @escaping () -> Double? = { nil },
+         healthSink: (any HydrationHealthSink)? = nil, externalWater: (any HydrationExternalWater)? = nil) {
+        self.env = env
+        self.api = api ?? (env.liveAPI as? any HydrationAPI)
+        self.storedWeightKg = storedWeightKg
+        self.healthSink = healthSink ?? NoHydrationHealthSink()
+        self.externalWater = externalWater ?? NoHydrationExternalWater()
+        restoreAccount()
+    }
+
+    nonisolated static func stateKey(_ account: String) -> String { "hydration.state.\(account)" }
+    nonisolated static func deletesKey(_ account: String) -> String { "hydration.deletes.\(account)" }
+
+    var enabled: Bool { env.hydrationEnabled }
+    var now: Date { env.clock.now() }
+    var today: String { DayFormat.string(from: now) }
+    var lastProblem: Problem? { hasCurrentAccount ? problem : nil }
+    var syncFailureDetails: String? { hasCurrentAccount ? failureDetails : nil }
+
+    var syncState: SyncState {
+        guard hasSignedInAccount else { return .idle }
+        if !env.connectivity.isOnline && (!state.queue.isEmpty || status != .idle) { return .waitingOffline }
+        return status
+    }
+
+    var liveTags: [HydrationTag] {
+        guard hasCurrentAccount else { return [] }
+        return state.visibleTags.values.sorted {
+            let first = $0.createdAt ?? .distantPast
+            let second = $1.createdAt ?? .distantPast
+            return first == second ? $0.tagId.uuidString < $1.tagId.uuidString : first > second
+        }
+    }
+
+    func tag(_ id: UUID) -> HydrationTag? { hasCurrentAccount ? state.visibleTags[id] : nil }
+
+    func isTombstoned(_ tagID: UUID) -> Bool {
+        guard hasCurrentAccount, tag(tagID) == nil else { return false }
+        return state.tags[tagID]?.deletedAt != nil || state.confirmedTagDeletes[tagID] != nil
+            || state.queue.contains { $0.write.isErasure && $0.write.tagID == tagID }
+    }
+
+    func deletedTagSnapshot(_ id: UUID) -> HydrationTag? { hasCurrentAccount ? state.deletedTagSnapshots[id] : nil }
+
+    func recentLog(forTag tagID: UUID, within seconds: TimeInterval = 120) -> HydrationLog? {
+        let now = now
+        return sortedLogs { log, date in
+            guard let date else { return false }
+            let age = now.timeIntervalSince(date)
+            return log.tagId == tagID && age >= 0 && age <= seconds
+        }.first
+    }
+
+    var todayLogs: [HydrationLog] {
+        let today = today
+        return sortedLogs { log, _ in log.localDate == today }
+    }
+
+    var todayTotalMl: Int {
+        guard hasCurrentAccount else { return 0 }
+        return todayLogs.reduce(externalWater.waterMl(on: today)) { total, log in
+            total + HydrationGuide.effectiveMl(volumeMl: log.volumeMl ?? 0, drinkType: log.drinkType ?? "")
+        }
+    }
+
+    func goal(for date: String) -> Goal {
+        guard hasCurrentAccount else { return .local(HydrationGuide.goal(bodyMassKg: nil, sweatMl: 0)) }
+        if env.connectivity.isOnline, let read = state.days[date] {
+            let age = now.timeIntervalSince(read.readAt)
+            if age >= 0, age < 15 * 60 { return .served(read.day.goal) }
+        }
+        let weight = storedWeightKg() ?? state.lastGoal?.bodyMassKg
+        return .local(HydrationGuide.goal(bodyMassKg: weight, sweatMl: state.sweatMl(on: date)))
+    }
+
+    func goal(for date: Date) -> Goal { goal(for: DayFormat.string(from: date)) }
+
+    @discardableResult
+    func logDrink(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?,
+                  source: HydrationLogSource) -> UUID {
+        let id = UUID()
+        guard prepareAccount() else { return id }
+        let zone = TimeZone.current
+        let now = now
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.calendar = Calendar(identifier: .gregorian)
+        format.timeZone = zone
+        // RFC 3339 with the device's offset, as API.md's example (`2026-12-07T10:15:00+01:00`).
+        format.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
+        enqueue(.createLog(HydrationLogInput(clientLogId: id, tagId: tag?.tagId, volumeMl: volumeMl, drinkType: drinkType,
+                                             caffeineMg: caffeineMg, loggedAt: format.string(from: now),
+                                             timezone: zone.identifier, source: source)))
+        return id
+    }
+
+    func adjustToHalf(_ logID: UUID) {
+        guard prepareAccount(), let log = state.visibleLogs[logID], let volume = log.volumeMl else { return }
+        let half = max(1, Int((Double(volume) / 2).rounded(Rounding.rule)))
+        if let index = unattemptedCreate(logID), case .createLog(let input) = state.queue[index].write {
+            state.queue[index].write = .createLog(input.withVolume(half))
+            staged()
+        } else {
+            enqueue(.patchLog(logID, HydrationLogPatch(revision: log.revision, volumeMl: half)))
+        }
+    }
+
+    func undo(_ logID: UUID) {
+        guard prepareAccount(), state.visibleLogs[logID] != nil else { return }
+        if let index = unattemptedCreate(logID) {
+            state.queue.remove(at: index)
+            staged()
+        } else {
+            enqueue(.deleteLog(logID))
+        }
+    }
+
+    func setUpTag(_ id: UUID, input: HydrationTagInput) {
+        guard prepareAccount() else { return }
+        enqueue(.putTag(id, input.atRevision(0)))
+    }
+
+    func updateTag(_ id: UUID, input: HydrationTagInput) {
+        guard prepareAccount(), tag(id) != nil else { return }
+        enqueue(.putTag(id, input))
+    }
+
+    func deleteTag(_ id: UUID) {
+        guard prepareAccount(), let live = tag(id) else { return }
+        state.deletedTagSnapshots[id] = live
+        enqueue(.deleteTag(id, revision: live.revision))
+    }
+
+    func restoreTag(_ id: UUID, input: HydrationTagInput) {
+        guard prepareAccount(), let tombstone = state.tags[id], tombstone.deletedAt != nil,
+              tag(id) == nil, !state.queue.contains(where: { $0.write.isErasure && $0.write.tagID == id }) else { return }
+        enqueue(.restoreTag(id, input.atRevision(tombstone.revision)))
+    }
+
+    func consentClosed() {
+        guard prepareAccount(), state.queue.contains(where: { !$0.write.isErasure }) else { return }
+        state.queue.removeAll { !$0.write.isErasure }
+        staged()
+    }
+
+    func accountChanged() {
+        generation += 1
+        syncTask?.cancel()
+        syncTask = nil
+        syncAgain = false
+        for task in dailyTasks.values { task.cancel() }
+        dailyTasks = [:]
+        retryUntil = nil
+        status = .idle
+        problem = nil
+        failureDetails = nil
+        needsSave = false
+        restoreAccount()
+    }
+
+    private var hasCurrentAccount: Bool {
+        binding?.isCurrent(in: env) == true && (env.isDemo || (env.auth.isSignedIn && !env.auth.isLeaving))
+    }
+
+    private var hasSignedInAccount: Bool { hasCurrentAccount && !env.isDemo && binding?.account != nil }
+
+    private var owner: Owner? {
+        guard hasSignedInAccount, let binding else { return nil }
+        return Owner(binding: binding, generation: generation)
+    }
+
+    private func owns(_ owner: Owner) -> Bool { owner == self.owner && !Task.isCancelled }
+
+    @discardableResult
+    private func prepareAccount() -> Bool {
+        if binding?.isCurrent(in: env) != true { accountChanged() }
+        return hasCurrentAccount
+    }
+
+    private func restoreAccount() {
+        let binding = AccountBinding(env)
+        self.binding = binding
+        if binding.demo {
+            state = MockData.hydration(at: now)
+        } else if let account = binding.account, !env.auth.isLeaving {
+            state = env.accountDocuments?.document(HydrationStoreState.self, key: Self.stateKey(account)) ?? .init()
+            // The defaults are authoritative for which erasures are still owed. Keep their place in the document's
+            // queue, and recover defaults-only erasures after a crash or a sign-out wipe.
+            let erasures = savedErasures(account)
+            let ids = Set(erasures.map(\.id))
+            state.queue.removeAll { $0.write.isErasure && !ids.contains($0.id) }
+            let present = Set(state.queue.map(\.id))
+            state.queue += erasures.filter { !present.contains($0.id) }
+        } else {
+            state = .init()
+        }
+    }
+
+    private func sortedLogs(where includes: (HydrationLog, Date?) -> Bool) -> [HydrationLog] {
+        guard hasCurrentAccount else { return [] }
+        return state.visibleLogs.values.compactMap { log -> (HydrationLog, Date)? in
+            let loggedAt = log.loggedAt.flatMap(DateParsing.rfc3339)
+            guard includes(log, loggedAt) else { return nil }
+            return (log, loggedAt ?? .distantPast)
+        }.sorted { first, second in
+            first.1 == second.1 ? first.0.clientLogId.uuidString < second.0.clientLogId.uuidString : first.1 > second.1
+        }.map(\.0)
+    }
+
+    private func unattemptedCreate(_ id: UUID) -> Int? {
+        state.queue.firstIndex { entry in
+            guard !entry.attempted, case .createLog(let input) = entry.write else { return false }
+            return input.clientLogId == id
+        }
+    }
+
+    private func enqueue(_ write: HydrationWrite) {
+        state.queue.append(Entry(queuedAt: now, write: write))
+        staged()
+    }
+
+    private func staged() {
+        do { try persist() } catch { showFailure(error) }
+        if syncTask != nil {
+            syncAgain = true
+        } else {
+            _ = startSync()
+        }
+    }
+
+    private func savedErasures(_ account: String) -> [Entry] {
+        WireCoding.decode([Entry].self, env.defaults.data(forKey: Self.deletesKey(account))) ?? []
+    }
+
+    private func storeErasures(_ entries: [Entry], account: String) throws {
+        let key = Self.deletesKey(account)
+        if entries.isEmpty {
+            env.defaults.removeObject(forKey: key)
+        } else {
+            guard let data = WireCoding.encode(entries) else { throw StorageFailure() }
+            env.defaults.set(data, forKey: key)
+        }
+    }
+
+    private func persist() throws {
+        guard let account = binding?.account, let disk = env.accountDocuments else { return }
+        needsSave = true
+        let erasures = state.queue.filter { $0.write.isErasure }
+        let saved = savedErasures(account)
+        let savedIDs = Set(saved.map(\.id))
+        let added = erasures.filter { !savedIDs.contains($0.id) }
+        // New erasures survive a failed document save. Confirmed erasures leave the defaults only after the
+        // document records the answer, so a crash between the two commits can safely replay the DELETE.
+        if !added.isEmpty { try storeErasures(saved + added, account: account) }
+        guard let data = WireCoding.encode(state) else { throw StorageFailure() }
+        disk.saveDocumentData(data, key: Self.stateKey(account), at: now)
+        guard disk.save() else { throw StorageFailure() }
+        if Set(erasures.map(\.id)) != savedIDs.union(added.map(\.id)) { try storeErasures(erasures, account: account) }
+        needsSave = false
+    }
+
+    private func commitState(_ update: (inout HydrationStoreState) -> Void) throws {
+        let previous = state
+        update(&state)
+        do {
+            try persist()
+        } catch {
+            state = previous
+            throw error
+        }
+    }
+}
+
+extension HydrationStore {
+    /// Joins an in-flight flush. Writes staged during the feed get another pass after a successful read.
+    func sync() async {
+        guard prepareAccount(), !Task.isCancelled else { return }
+        await startSync()?.value
+    }
+
+    private func startSync() -> Task<Void, Never>? {
+        if let syncTask { return syncTask }
+        guard let owner, let api, env.connectivity.isOnline,
+              retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return nil }
+        let task = Task { @MainActor in
+            defer { if self.owner == owner { syncTask = nil } }
+            repeat {
+                syncAgain = false
+                guard await syncPass(as: owner, api: api) else { break }
+            } while owns(owner) && syncAgain
+        }
+        syncTask = task
+        return task
+    }
+
+    func syncAfterGateChange() async {
+        let binding = AccountBinding(env)
+        if let syncTask { await syncTask.value }
+        guard binding.isCurrent(in: env) else { return }
+        await sync()
+    }
+
+    /// The Nutrition tab's appearance refreshes both the mirror and today's guide value.
+    func refresh() async {
+        guard prepareAccount(), let owner else { return }
+        await sync()
+        guard owns(owner) else { return }
+        await refreshDaily()
+    }
+
+    func refreshDaily() async {
+        guard prepareAccount(), let api, let owner, enabled, env.connectivity.isOnline, !Task.isCancelled else { return }
+        let date = today
+        if let task = dailyTasks[date] {
+            await task.value
+            return
+        }
+        let task = Task { @MainActor in
+            defer { if self.owner == owner { dailyTasks[date] = nil } }
+            do {
+                let daily = try await request(as: owner, allowed: { self.enabled }) {
+                    try await api.hydrationDaily(date: date)
+                }
+                guard daily.localDate == date else { return }
+                let readAt = now
+                try commitState { $0.record(daily, at: readAt) }
+            } catch {
+                // A failed daily read leaves the last successful guide and its inputs available.
+                guard owns(owner), error is StorageFailure else { return }
+                showFailure(error)
+            }
+        }
+        dailyTasks[date] = task
+        await task.value
+    }
+
+    private func syncPass(as owner: Owner, api: any HydrationAPI) async -> Bool {
+        guard owns(owner), env.connectivity.isOnline else { return false }
+        status = .sending
+        failureDetails = nil
+        var rejected: Error?
+        var feedIsCurrent = false
+        do {
+            if needsSave { try persist() }
+            if enabled, heldBy(.data) == .policyUnknown, state.queue.contains(where: { !$0.write.isErasure }) {
+                try? await env.consent.revalidate()
+            }
+            while owns(owner), env.connectivity.isOnline {
+                guard let index = nextWriteIndex() else { break }
+                let entry = state.queue[index]
+                if let conflict = entry.conflict {
+                    try await resolve(conflict, entry: entry, as: owner, api: api)
+                    feedIsCurrent = true
+                    continue
+                }
+                feedIsCurrent = false
+                do {
+                    try await send(entry, as: owner, api: api)
+                } catch {
+                    guard owns(owner) else { return false }
+                    if error is StorageFailure { throw error }
+                    // Consent withdrawal can remove an in-flight write while its answer is on the way.
+                    guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
+                    if error.isCancellation, !entry.write.isErasure, !enabled || heldBy(.data) != nil { continue }
+                    guard let response = error as? APIError, let code = response.status else { throw error }
+                    if code == 403 && response.code == .consentRequired {
+                        env.consent.refused(.consentRequired, at: now)
+                        status = .waitingForConsent
+                        failureDetails = error.diagnosticDetails
+                        return false
+                    }
+                    if code == 409, let conflict = response.code, try recordConflict(conflict, for: entry) { continue }
+                    guard Self.isDefinitive(response, write: entry.write) else { throw error }
+                    try remove(entry)
+                    rejected = error
+                }
+            }
+            guard owns(owner), env.connectivity.isOnline else { return false }
+            syncAgain = false
+            if enabled && !feedIsCurrent { try await pullChanges(as: owner, api: api) }
+            guard owns(owner) else { return false }
+            if let rejected {
+                showFailure(rejected)
+            } else {
+                status = enabled && heldBy(.data) != nil && state.queue.contains { !$0.write.isErasure }
+                    ? .waitingForConsent : .idle
+            }
+            return true
+        } catch {
+            guard owns(owner) else { return false }
+            if error.isCancellation {
+                status = .idle
+            } else {
+                if let seconds = (error as? APIError)?.retryAfter, seconds > 0 {
+                    retryUntil = env.clock.uptime() + .seconds(seconds)
+                }
+                showFailure(error)
+            }
+            return false
+        }
+    }
+
+    private func heldBy(_ write: UploadWrite) -> UploadGate? {
+        let gate = env.hydrationGate(write)
+        if write == .data, (gate == nil || gate == .policyUnknown), env.consent.refusals.contains(.consentRequired) {
+            return .gate(.consentRequired)
+        }
+        return gate
+    }
+
+    private func nextWriteIndex() -> Int? {
+        if enabled, heldBy(.data) == nil { return state.queue.indices.first }
+        let erasuresAllowed = heldBy(.erasure) == nil
+        return state.queue.firstIndex {
+            if $0.conflict != nil { return enabled }
+            return $0.write.isErasure && erasuresAllowed
+        }
+    }
+
+    private func request<Value>(as owner: Owner, allowed: @escaping @MainActor @Sendable () -> Bool,
+                                _ send: () async throws -> Value) async throws -> Value {
+        guard owns(owner), env.connectivity.isOnline, allowed() else { throw CancellationError() }
+        let value = try await env.auth.withBoundAccount(owner.binding) {
+            try await APIClient.$hydrationRequestAllowed.withValue({
+                self.owns(owner) && self.env.connectivity.isOnline && allowed()
+            }) {
+                try await APIClient.$singleAttempt.withValue(true) { try await send() }
+            }
+        }
+        guard owns(owner) else { throw CancellationError() }
+        return value
+    }
+
+    private func send(_ entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
+        let write: UploadWrite = entry.write.isErasure ? .erasure : .data
+        let allowed: @MainActor @Sendable () -> Bool = {
+            (write == .erasure || self.enabled) && self.heldBy(write) == nil
+                && self.state.queue.contains { $0.id == entry.id }
+        }
+        guard allowed(), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { throw CancellationError() }
+        switch entry.write {
+        case .createLog(let input):
+            if !entry.attempted { try commitState { $0.queue[index].attempted = true } }
+            let log = try await request(as: owner, allowed: allowed) { try await api.createHydrationLog(input) }
+            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
+            state.upsert(log)
+            try remove(entry)
+            if state.visibleLogs[log.clientLogId] != nil { healthSink.logConfirmed(log) }
+        case .patchLog(let id, let patch):
+            let log = try await request(as: owner, allowed: allowed) { try await api.patchHydrationLog(id: id, patch: patch) }
+            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
+            state.upsert(log)
+            try remove(entry)
+        case .putTag(let id, let input):
+            let tag = try await request(as: owner, allowed: allowed) { try await api.putHydrationTag(id: id, input: input) }
+            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
+            state.confirmedTagDeletes[id] = nil
+            state.upsert(tag)
+            try remove(entry)
+        case .restoreTag(let id, let input):
+            let tag = try await request(as: owner, allowed: allowed) { try await api.restoreHydrationTag(id: id, input: input) }
+            guard state.queue.contains(where: { $0.id == entry.id }) else { return }
+            state.confirmedTagDeletes[id] = nil
+            state.upsert(tag)
+            try remove(entry)
+        case .deleteTag(let id, let revision):
+            // A gated edit can be ahead of this delete. Use the revision the edit started from.
+            let skippedRevision = state.queue[..<index].lazy.compactMap { entry -> Int? in
+                switch entry.write {
+                case .putTag(let tag, let input), .restoreTag(let tag, let input):
+                    return tag == id ? input.revision : nil
+                default:
+                    return nil
+                }
+            }.first
+            let sendingRevision = skippedRevision.map { max(1, $0) } ?? revision
+            try await erase(as: owner, allowed: allowed) { try await api.deleteHydrationTag(id: id, revision: sendingRevision) }
+            if state.tags[id]?.deletedAt == nil {
+                state.tags[id] = nil
+                state.confirmedTagDeletes[id] = sendingRevision
+            }
+            try confirmErasure(entry)
+        case .deleteLog(let id):
+            try await erase(as: owner, allowed: allowed) { try await api.deleteHydrationLog(id: id) }
+            if state.logs[id]?.deletedAt == nil {
+                state.logs[id] = nil
+                state.confirmedLogDeletes.insert(id)
+            }
+            try confirmErasure(entry)
+        }
+    }
+
+    private func erase(as owner: Owner, allowed: @escaping @MainActor @Sendable () -> Bool,
+                       _ send: () async throws -> Void) async throws {
+        do {
+            try await request(as: owner, allowed: allowed, send)
+        } catch let error as APIError where error.status == 404 {
+            guard owns(owner) else { throw CancellationError() }
+        }
+    }
+
+    private func confirmErasure(_ entry: Entry) throws {
+        if let index = state.queue.firstIndex(where: { $0.id == entry.id }) {
+            // An erasure that overtook a held edit takes that earlier edit too. A later restore is independent.
+            let superseded = state.queue[..<index].filter { prior in
+                guard !prior.write.isErasure else { return false }
+                if let tag = entry.write.tagID { return prior.write.tagID == tag }
+                if let log = entry.write.logID { return prior.write.logID == log }
+                return false
+            }
+            let ids = Set(superseded.map(\.id))
+            state.queue.removeAll { ids.contains($0.id) }
+        }
+        try remove(entry)
+    }
+
+    private func remove(_ entry: Entry) throws {
+        state.queue.removeAll { $0.id == entry.id }
+        try persist()
+    }
+
+    private static func isDefinitive(_ error: APIError, write: HydrationWrite) -> Bool {
+        guard let status = error.status, (400..<500).contains(status), ![401, 408, 429].contains(status) else { return false }
+        if status == 403 && (error.code == .appAttestRequired || error.code == .inviteRequired) { return false }
+        if status == 404 && error.code == nil && !write.isErasure { return false }
+        return true
+    }
+
+    private func recordConflict(_ code: APIErrorCode, for entry: Entry) throws -> Bool {
+        switch (code, entry.write) {
+        case (.hydrationTagLimit, .putTag), (.hydrationTagLimit, .restoreTag):
+            problem = .tagLimit
+            try remove(entry)
+        case (.hydrationTagDeleted, .putTag),
+             (.hydrationConflict, .createLog), (.hydrationConflict, .patchLog),
+             (.revisionConflict, .patchLog), (.revisionConflict, .putTag),
+             (.revisionConflict, .restoreTag), (.revisionConflict, .deleteTag):
+            guard let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return false }
+            state.queue[index].conflict = code
+            try persist()
+        default:
+            return false
+        }
+        return true
+    }
+
+    private func resolve(_ conflict: APIErrorCode, entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
+        try await pullChanges(as: owner, api: api)
+        guard owns(owner), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+        if conflict == .revisionConflict, case .patchLog(let id, let patch) = entry.write, !entry.rebased,
+           let log = state.logs[id], log.deletedAt == nil, !state.confirmedLogDeletes.contains(id) {
+            state.queue[index].write = .patchLog(id, HydrationLogPatch(revision: log.revision, volumeMl: patch.volumeMl,
+                                                                      caffeineMg: patch.caffeineMg,
+                                                                      healthkitSampleUuid: patch.healthkitSampleUuid))
+            state.queue[index].rebased = true
+            state.queue[index].conflict = nil
+            try persist()
+        } else {
+            if conflict == .hydrationTagDeleted, let id = entry.write.tagID {
+                problem = .tagDeleted(id)
+            } else {
+                problem = .conflictResolved
+            }
+            try remove(entry)
+        }
+    }
+
+    private func pullChanges(as owner: Owner, api: any HydrationAPI) async throws {
+        var reset = false
+        while true {
+            let since = state.cursor
+            do {
+                let page = try await request(as: owner, allowed: { self.enabled }) {
+                    try await api.hydrationChanges(since: since, limit: 200)
+                }
+                try commitState { $0.apply(page) }
+                if !page.hasMore { return }
+            } catch let error as APIError where error.status == 409 && error.code == .hydrationSyncReset && !reset {
+                guard owns(owner) else { throw CancellationError() }
+                try commitState { $0.resetMirror() }
+                reset = true
+            }
+        }
+    }
+
+    private func showFailure(_ error: Error) {
+        let message = error is StorageFailure
+            ? String(localized: "This couldn't be saved on your iPhone. Free up some storage and try again.")
+            : String(localized: "Hydration couldn’t sync. Try again later.")
+        status = .failed(message)
+        failureDetails = error.diagnosticDetails
+    }
+}

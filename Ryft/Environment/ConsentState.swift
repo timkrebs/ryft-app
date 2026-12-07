@@ -44,6 +44,8 @@ enum UploadPath: Sendable {
     /// The morning check-in's outbox and a workout's session effort (`RecoveryCheckinStore`, `SessionRPEModel`,
     /// through `AppEnvironment.recoveryGate`): every request bound to its account or demo.
     case recovery
+    /// Hydration's drink and tag outbox (`HydrationStore`).
+    case hydration
     /// A meal photo's capture and every `POST /v1/nutrition/recognition/image` attempt (`MealPhotoAvailability`, through
     /// `AppEnvironment.mealPhotoGate`): health data, so it waits for the same consent as every other upload.
     case mealPhoto

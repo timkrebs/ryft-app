@@ -26,6 +26,7 @@ final class ScreenModels {
     /// The journal (M5), shared by Today, Profile and Insights.
     let journal: JournalStore
     let recoveryCheckin: RecoveryCheckinStore
+    let hydration: HydrationStore
     /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
     let coachBrief: CoachBriefModel
     /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
@@ -49,6 +50,8 @@ final class ScreenModels {
     private let widgetSetupWatch: ObservationWatch
     /// Registers with APNs when the invite gate opens (`PushRegistrar.refresh` held it back behind the gate).
     private let inviteGateWatch: ObservationWatch
+    /// Resumes the hydration outbox when an account, flag or upload gate becomes available.
+    private let hydrationSyncWatch: ObservationWatch
     /// Train's outbox (the app's; nil in tests and previews that don't upload sessions).
     private let trainSync: TrainSyncService?
     /// Train's plans and reads (the app's: `TrainLibrary.shared`, RyftApp's `trainLibrary`).
@@ -104,6 +107,7 @@ final class ScreenModels {
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
         state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
+        state.env.hydrationGate = { [onboarding] in onboarding.uploadGate(for: .hydration, write: $0) }
         state.env.mealPhotoGate = { [onboarding] in onboarding.uploadGate(for: .mealPhoto) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
@@ -122,6 +126,26 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
+        let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg })
+        self.hydration = hydration
+        state.forgetsAccountState { [weak hydration] in hydration?.accountChanged() }
+        let hydrationInputs: @MainActor () -> (account: AccountBinding, enabled: Bool, dataGate: UploadGate?,
+                                                erasureGate: UploadGate?) = { [env = state.env] in
+            (account: AccountBinding(env), enabled: env.hydrationEnabled,
+             dataGate: env.hydrationGate(.data), erasureGate: env.hydrationGate(.erasure))
+        }
+        var previousHydrationInputs = hydrationInputs()
+        hydrationSyncWatch = ObservationWatch(read: { _ = hydrationInputs() }, changed: { [weak hydration] in
+            let current = hydrationInputs()
+            let previous = previousHydrationInputs
+            previousHydrationInputs = current
+            guard current.account.account != nil, !current.account.demo else { return }
+            if previous.account != current.account || (!previous.enabled && current.enabled)
+                || (previous.dataGate != nil && current.dataGate == nil)
+                || (previous.erasureGate != nil && current.erasureGate == nil) {
+                Task { await hydration?.syncAfterGateChange() }
+            }
+        })
         // The brief is the account's (or demo data's): it goes with the account-state forgetters, and a read in flight is
         // dropped when it lands.
         let coachBrief = CoachBriefModel(state: state)
@@ -141,10 +165,12 @@ final class ScreenModels {
             Task { try? await state.refreshDays([], includeToday: true) }
         }
         // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
-        // to see the gate close, and a replay once consent is back can't come first. The brief's cached copy goes in the
-        // same step (one hook, so both: an agreement again the same day can't show the old copy), and the status's memory.
-        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak coachBrief, weak athleteStatus] in
+        // to see the gate close, and a replay once consent is back can't come first. Hydration's queued data writes go in
+        // the same step (its erasures stay). The brief's cached copy goes in the same step (one hook, so both: an
+        // agreement again the same day can't show the old copy), and the status's memory.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus] in
             recoveryCheckin?.consentClosed()
+            hydration?.consentClosed()
             coachBrief?.consentWithdrawn()
             athleteStatus?.forget()
         }
@@ -244,7 +270,7 @@ final class ScreenModels {
             // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
             let recoveryCheckin = recoveryCheckin
             Task { await recoveryCheckin.load() }
-        case .mealPhoto:
+        case .hydration, .mealPhoto:
             break
         }
     }

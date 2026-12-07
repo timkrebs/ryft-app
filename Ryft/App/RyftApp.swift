@@ -338,6 +338,7 @@ struct RyftApp: App {
                     guard online else { return }
                     Task { await coordinator.run(.reconnect) }
                     Task { await screens.recoveryCheckin.load() }
+                    Task { await screens.hydration.sync() }
                     // An agreement RYFT hasn't confirmed yet (its re-read failed offline): asked about again.
                     Task { await screens.onboarding.reconnected() }
                     Task { await refreshTrain() }
@@ -372,6 +373,7 @@ struct RyftApp: App {
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
+                Task { await screens.hydration.sync() }
                 Task { await screens.plus.revalidateIfStale() }
                 Task {
                     // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after

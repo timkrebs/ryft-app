@@ -85,7 +85,7 @@ struct HydrationLog: Codable, Hashable, Sendable {
     let updatedAt: Date?
 }
 
-struct HydrationLogPatch: Encodable, Hashable, Sendable {
+struct HydrationLogPatch: Codable, Hashable, Sendable {
     let revision: Int
     var volumeMl: Int? = nil
     // nil omits the field, .some(nil) clears it, .some(value) sets it.
@@ -102,6 +102,20 @@ struct HydrationLogPatch: Encodable, Hashable, Sendable {
         try container.encodeIfPresent(volumeMl, forKey: .volumeMl)
         if let caffeineMg { try container.encode(caffeineMg, forKey: .caffeineMg) }
         if let healthkitSampleUuid { try container.encode(healthkitSampleUuid, forKey: .healthkitSampleUuid) }
+    }
+}
+
+extension HydrationLogPatch {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        revision = try container.decode(Int.self, forKey: .revision)
+        volumeMl = try container.decodeIfPresent(Int.self, forKey: .volumeMl)
+        if container.contains(.caffeineMg) {
+            caffeineMg = .some(try container.decodeIfPresent(Double.self, forKey: .caffeineMg))
+        }
+        if container.contains(.healthkitSampleUuid) {
+            healthkitSampleUuid = .some(try container.decodeIfPresent(UUID.self, forKey: .healthkitSampleUuid))
+        }
     }
 }
 

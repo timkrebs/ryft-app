@@ -1,5 +1,13 @@
 # Status — 2026-12-07
 
+## 2026-12-07 · Hydration B1, slice 2
+
+- Added the account-bound hydration mirror and outbox, including paged changes, conflict resolution,
+  offline totals, guide-value fallback and Demo data. Pending erasures survive sign-out and are purged
+  on account deletion.
+- Added Swift Testing coverage for persistence, replay, erasures, conflicts, gates, account changes
+  and guide values. The lead runs the iOS tests. Sticker routing and the interface follow in slices 3 and 4.
+
 ## 2026-12-07 · Hydration B1, slice 1
 
 - Added the hydration wire models, API client and guide calculation from platform PR #342 at `c9e200ff`.

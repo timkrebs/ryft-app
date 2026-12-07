@@ -15418,6 +15418,17 @@
         }
       }
     },
+    "Hydration couldn’t sync. Try again later." : {
+      "comment" : "Hydration: the drink and tag store could not sync.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten konnten nicht synchronisiert werden. Versuch es später noch einmal."
+          }
+        }
+      }
+    },
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {
@@ -30162,6 +30173,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wasser"
+          }
+        }
+      }
+    },
+    "Water bottle" : {
+      "comment" : "Name of the sample hydration sticker in Demo data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasserflasche"
           }
         }
       }
