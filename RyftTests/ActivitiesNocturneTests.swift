@@ -154,7 +154,8 @@ struct ActivityDetailSyncLineTests {
         let state: AppState
 
         init(online: Bool) {
-            let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now
+            // Noon on the frozen mock day: `seedServer()`'s merged run exists only on that day.
+            let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: MockData.today) ?? MockData.today
             clock = TestClock(now: noon)
             api = MockPlatformAPI(activities: MockActivitiesSource(now: { [clock] in clock.now() }))
             env = .test(api: api, clock: clock, flags: [.todayMyDay: true, .activitiesManual: true], online: online)

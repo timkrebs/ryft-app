@@ -34,6 +34,26 @@
   analytics-policy and privacy-manifest suites, 72 tests. Open: the next TestFlight run must show its archive's dSYM
   UUID in Sentry.
 
+## PR #206 · Demo day review fixes
+
+- Strain, Sleep, My Day and the activity seed follow the frozen demo day. The account's clock resumes when Demo data is switched off.
+- Demo day detail uses the requested Gregorian day across time zones. Merge fixtures and their test clocks share the frozen mock day.
+- Checked on the iOS 27.2 simulator (1 worker): 298 tests in 47 suites (Strain, Sleep, My Day, activities, Repository,
+  Today, the picker) pass normally and with `RYFT_MOCK_NOW` on the prior day; each new test fails with its fix undone.
+  `make lint` passes. Simulator only.
+- Known residual (demo only, needs a phone time-zone change while the demo is open): demo activity lists still filter
+  by absolute timestamps, so an activity can move to the neighbouring day's list. Day detail keeps its day.
+- Round 2 (Codex r2): the demo day freezes on the first Demo read, not at a signed-in launch. Train's demo history
+  seeds lazily after launch and after reset. My Day keeps the selected day as a Gregorian key in the phone's current
+  calendar. Strain's tests take every date from one read of the test clock. iOS 27.2 simulator, 1 worker: 314 tests in
+  30 suites pass with the normal clock. With `RYFT_MOCK_NOW` on the prior day, all pass except the one below. Each new
+  test fails when its fix is undone. `make lint` passes. Simulator only; no device check of a launch before midnight
+  followed by the first Demo entry after it.
+- Known residual (test only, already on the previous head): `TodayPresentationTests.everyRowHasADemoScenario` fails
+  for `.watch` when the frozen demo day is behind the wall clock (`RYFT_MOCK_NOW` on the prior day, or a run across
+  midnight). The scenario takes Today's facts from the live clock, while the preview state's today comes from the
+  frozen window.
+
 ## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
 
 The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
