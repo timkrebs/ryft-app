@@ -314,6 +314,7 @@
 			packageReferences = (
 				F8194753AF81E028D7A11924 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 				34D3469830B31FF600B5514C /* XCRemoteSwiftPackageReference "posthog-ios" */,
+				345BEB4330C723B400D2ECAA /* XCRemoteSwiftPackageReference "sentry-cocoa" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 951CCC6E27AE2ED91A784299 /* Products */;
@@ -854,6 +855,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		345BEB4330C723B400D2ECAA /* XCRemoteSwiftPackageReference "sentry-cocoa" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/getsentry/sentry-cocoa";
+			requirement = {
+				kind = exactVersion;
+				version = 9.36.1;
+			};
+		};
 		34D3469830B31FF600B5514C /* XCRemoteSwiftPackageReference "posthog-ios" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/PostHog/posthog-ios";
