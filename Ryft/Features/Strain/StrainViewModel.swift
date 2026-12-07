@@ -40,8 +40,9 @@ final class StrainViewModel {
 
     private var calendar: Calendar { .current }
     private var today: Date { calendar.startOfDay(for: state.env.clock.now()) }
-    /// The strip's first day: today and the six before it.
-    private var oldestDay: Date { DayFormat.shift(today, days: -(DateStrip.length - 1)) }
+    private var lastSelectableDay: Date {
+        AccountClock.lastSelectableDay(at: state.env.clock.now(), accountTimeZone: state.user?.tz, phoneCalendar: calendar)
+    }
 
     /// The selected day as cached (SwiftData); `load()` revalidates it.
     var detail: DayDetail? { state.cachedDayDetail(for: date) }
@@ -73,7 +74,7 @@ final class StrainViewModel {
     var strainDelta: MetricDelta? { StrainHero.delta(strain, day: DayFormat.string(from: date), prior: priorStrains) }
 
     var week: [StripDay] {
-        DateStrip.week(endingAt: today, selected: date) { state.score(for: $0) }
+        DateStrip.week(endingAt: lastSelectableDay, selected: date, today: today, calendar: calendar) { state.score(for: $0) }
     }
 
     /// "Cardio 9.2 · Strength 4.1": the day's strain split in proportion to the
@@ -189,15 +190,17 @@ final class StrainViewModel {
 
     // MARK: selection
 
-    /// A deep link's day: shows it, never past today; an older day than the strip's opens too (no strip cell is selected,
-    /// the date line under the header names it). Announced once it has loaded.
+    /// A deep link's day, clamped to the last selectable day. An older day than the strip's opens too (the date line
+    /// names it). Announced once it has loaded.
     func select(_ day: Date) {
-        show(min(calendar.startOfDay(for: day), today))
+        show(min(calendar.startOfDay(for: day), lastSelectableDay))
     }
 
-    /// A strip tap: the day, kept within the strip's week (today and the six days before); announced once it has loaded.
+    /// A strip tap: the day, kept within the strip's week and announced once it has loaded.
     func step(to day: Date) {
-        show(min(max(calendar.startOfDay(for: day), oldestDay), today))
+        let lastDay = lastSelectableDay
+        let oldestDay = DayFormat.shift(lastDay, days: -(DateStrip.length - 1), calendar: calendar)
+        show(min(max(calendar.startOfDay(for: day), oldestDay), lastDay))
     }
 
     private func show(_ day: Date) {

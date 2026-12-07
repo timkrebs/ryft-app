@@ -64,6 +64,9 @@ final class SleepViewModel {
     }
 
     private var today: Date { Calendar.current.startOfDay(for: state.env.clock.now()) }
+    private var lastSelectableDay: Date {
+        AccountClock.lastSelectableDay(at: state.env.clock.now(), accountTimeZone: state.user?.tz)
+    }
 
     var isToday: Bool { Calendar.current.isDate(date, inSameDayAs: today) }
 
@@ -103,7 +106,7 @@ final class SleepViewModel {
     var subtitle: String { SleepHeaderContent.subtitle(mode: mode, night: date, today: today) }
 
     var canStepBack: Bool { mode == .day && date > oldestNight }
-    var canStepForward: Bool { mode == .day && date < today }
+    var canStepForward: Bool { mode == .day && date < lastSelectableDay }
 
     /// The header row: the night as shown and as spoken, its marker, the night buttons.
     var header: SleepHeaderContent {
@@ -187,15 +190,15 @@ final class SleepViewModel {
         await state.signInAgain()
     }
 
-    /// A deep link: Day mode on that night, clamped to the nights there are (never past today).
+    /// A deep link: Day mode on that night, clamped to the selectable nights.
     func show(night: Date) {
         mode = .day
-        date = SleepNights.clamp(Calendar.current.startOfDay(for: night), oldest: oldestNight, today: today)
+        date = SleepNights.clamp(Calendar.current.startOfDay(for: night), oldest: oldestNight, today: lastSelectableDay)
     }
 
-    /// The previous or next night, clamped to the oldest night and today; nothing at either end.
+    /// The previous or next night, clamped to the selectable nights.
     func step(by days: Int) async {
-        let next = SleepNights.clamp(DayFormat.shift(date, days: days), oldest: oldestNight, today: today)
+        let next = SleepNights.clamp(DayFormat.shift(date, days: days), oldest: oldestNight, today: lastSelectableDay)
         guard next != date else { return }
         date = next
         await load()
@@ -301,7 +304,7 @@ struct SleepLoadFailure: Equatable {
     }
 }
 
-/// The nights Sleep → Day can show (design.md §P4-4 S2, §P4-11 test 27): from the oldest night to today.
+/// The bounds of the nights Sleep → Day can show (design.md §P4-4 S2, §P4-11 test 27).
 enum SleepNights {
     /// The first day of `history` (oldest first) with a night (`sleepActualMin`); without one, `today − (reach − 1)`.
     static func oldest(in history: [DailyScore], today: Date, reach: Int) -> Date {
