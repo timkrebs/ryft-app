@@ -366,7 +366,7 @@ final class OnboardingCoordinator {
 
     var aboutYouBaseline: AboutYouBaseline? {
         guard firstRunReturnScreen == .aboutYou else { return nil }
-        return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex)
+        return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex, weightSource: bodySettings.weightSource)
     }
 
     private func firstRunBackTarget(from step: FirstRunStep) -> FirstRunStep? {
@@ -1105,6 +1105,7 @@ final class OnboardingCoordinator {
         let birthYear: Int?
         let sex: Sex?
         var weightKg: Double?
+        var weightSource: WeightSource?
     }
 
     /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
@@ -1115,15 +1116,30 @@ final class OnboardingCoordinator {
         let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
         let changedWeight = validWeight == baseline?.weightKg ? nil : validWeight
         let patch = UserPatch(sex: changedSex.map { .some($0) }, weightKg: changedWeight.map { .some($0) })
+        let clears = UserPatch(sex: sex == nil && baseline?.sex != nil ? .some(nil) : nil,
+                               weightKg: weightKg == nil && baseline?.weightKg != nil && baseline?.weightSource == .manual
+                                   ? .some(nil) : nil)
+        let hasClears = user?.servesBodyFields == true && clears.carriesBodyDetails
         let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
-        guard changedYear != nil || hasBodyDetails else {
+        guard changedYear != nil || hasBodyDetails || hasClears else {
             guard baseline != nil, flowStep == .aboutYou, !isWorking else { return false }
             finishAboutYou()
             return true
         }
-        return await perform { sent in
+        var cleared = true
+        let saved = await perform { sent in
             self.savingAboutYou = true
             defer { if sent == self.flight { self.savingAboutYou = false } }
+            // Nulls can be sent while a new value would still need consent.
+            if hasClears {
+                cleared = await self.bodySettings.saveBodyDetails(clears)
+                try self.answered(sent)
+                guard cleared else {
+                    self.errorMessage = self.bodySettings.bodyDetailsMessage ?? SettingsWriteFailure.noAnswer.saveMessage
+                    self.errorDetails = self.bodySettings.bodyDetailsDetails
+                    return
+                }
+            }
             if let changedYear {
                 let change = self.state.repository.userChange()
                 let patched = try await self.api.patchMe(UserPatch(birthYear: changedYear))
@@ -1146,6 +1162,7 @@ final class OnboardingCoordinator {
                 ? String(localized: "Choose a year between 1920 and \(Self.latestBirthYear(now: self.env.clock.now())).")
                 : nil
         }
+        return saved && cleared
     }
 
     /// Profile → Privacy: `DELETE /v1/me/consent`. Syncing stops; nothing is deleted. Never dropped for a step's request
@@ -1480,7 +1497,7 @@ extension OnboardingCoordinator {
 
     /// Continue on "What do you wear?": the choice, saved for this account (Skip is `later(.wear)`).
     func answerWear(_ ids: [String]) {
-        devices.set(ids)
+        devices.set(ids, preservingHiddenTrackers: true)
         finishWear()
     }
 

@@ -231,6 +231,55 @@ struct AnalyticsOnboardingStepTests {
         #expect(model.firstRunScreen == .wear)
     }
 
+    @Test func revisitingAboutYouClearsSavedAndConsentHeldBodyDetails() async throws {
+        let rig = try await rigOnAboutYou(policy: "2026-11-28")
+        let model = rig.model
+        model.firstRunScreenShown(.aboutYou)
+        try #require(await model.saveAboutYou(birthYear: 1990, sex: .female, weightKg: 64.5))
+        try #require(model.user?.sex == .female && model.user?.weightSource == .manual)
+        model.finishAboutYou()
+        model.firstRunScreenShown(.wear)
+        let back = try #require(model.firstRunBackAction(from: .wear))
+
+        let updatedPolicy = "2026-12-01"
+        rig.api.remoteConfig.privacyPolicyVersion = updatedPolicy
+        try await rig.env.consent.fetchConfig()
+        try #require(model.firstRunScreen == .consent)
+        model.firstRunScreenShown(.consent)
+        let patchCount = rig.api.mePatches.count
+        try #require(await model.bodySettings.saveBodyDetails(UserPatch(sex: .male, weightKg: 65.5)))
+        try #require(model.bodySettings.holdsBodyDetails && rig.api.mePatches.count == patchCount)
+        model.later(.consent)
+        back()
+        var baseline = try #require(model.aboutYouBaseline)
+        baseline.weightKg = await model.bodyDetailsPrefillWeight()
+        try #require(baseline.sex == .male && baseline.weightKg == 65.5)
+
+        rig.api.failNext = APIError.http(429, "busy")
+        #expect(!(await model.saveAboutYou(birthYear: baseline.birthYear, baseline: baseline)))
+        #expect(!model.bodySettings.holdsBodyDetails)
+        try #require(model.firstRunScreen == .aboutYou)
+
+        try #require(await model.saveAboutYou(birthYear: baseline.birthYear, baseline: baseline))
+        let clears = rig.api.mePatches.dropFirst(patchCount)
+        let clear = try #require(clears.first)
+        #expect(clears.count == 1 && clear.birthYear == nil && clear.sex == .some(nil) && clear.weightKg == .some(nil))
+        #expect(model.user?.sex == nil && model.user?.weightSource == .healthkit)
+        try #require(model.firstRunScreen == .wear)
+
+        back()
+        baseline = try #require(model.aboutYouBaseline)
+        baseline.weightKg = await model.bodyDetailsPrefillWeight()
+        try #require(baseline.weightKg != nil && model.bodySettings.weightSource == .healthkit)
+        try #require(await model.saveAboutYou(birthYear: baseline.birthYear, baseline: baseline))
+        #expect(rig.api.mePatches.count == patchCount + 1)
+
+        model.show(.consent)
+        try #require(await model.agree(shown: updatedPolicy))
+        #expect(rig.env.consent.coversBodyDetails(of: model.user))
+        #expect(rig.api.mePatches.count == patchCount + 1 && !model.bodySettings.holdsBodyDetails)
+    }
+
     @Test func wearKeepsUnsubmittedTrackersAcrossBack() async throws {
         let rig = try await rigOnAboutYou()
         let model = rig.model
@@ -264,6 +313,58 @@ struct AnalyticsOnboardingStepTests {
         model.switchAccount(nil)
         model.switchAccount(account)
         #expect(model.wearSelection == saved)
+    }
+
+    @Test func wearKeepsHiddenSavedTrackersOnContinueAndOnEdit() async throws {
+        let rig = try await rigOnAboutYou()
+        let model = rig.model
+        model.later(.aboutYou)
+        model.firstRunScreenShown(.wear)
+        model.answerWear(["apple_watch", "garmin", "oura"])
+        model.devices.markSetUp("garmin")
+        model.devices.markLater("oura")
+        let saved = try #require(model.devices.selection)
+        try #require(model.firstRunScreen == .health)
+        model.firstRunScreenShown(.health)
+        let back = try #require(model.firstRunBackAction(from: .health))
+
+        let catalog = TrackerCatalog.bundled
+        let bundledDate = try #require(DayFormat.date(from: String(catalog.version.prefix(10))))
+        let newer = DayFormat.string(from: DayFormat.shift(bundledDate, days: 1))
+        let clock = try #require(rig.env.clock as? TestClock)
+        clock.set(DayFormat.shift(bundledDate, days: 2))
+        var body = try #require(try JSONSerialization.jsonObject(with: Data(TrackerCatalog.bundledJSON.utf8)) as? [String: Any])
+        let trackers = try #require(body["trackers"] as? [[String: Any]])
+        body["version"] = "\(newer).1"
+        body["trackers"] = trackers.filter { tracker in
+            let id = tracker["id"] as? String
+            return id != "garmin" && id != "oura"
+        }
+        let hidden = try JSONSerialization.data(withJSONObject: body)
+        body["version"] = "\(newer).2"
+        body["trackers"] = trackers
+        let restored = try JSONSerialization.data(withJSONObject: body)
+        let content = try #require(rig.env.content as? MockContentSource)
+        content.script([.success(.fetched(hidden, etag: nil)), .success(.fetched(restored, etag: nil))])
+        await rig.env.catalogStore.refreshIfDue(force: true)
+
+        back()
+        try #require(model.firstRunScreen == .wear && model.wearSelection == ["apple_watch"])
+        model.answerWear(model.wearSelection)
+        #expect(model.firstRunScreen == .health)
+        #expect(model.devices.selection == saved)
+
+        back()
+        try #require(model.firstRunScreen == .wear)
+        model.wearSelection = ["polar"]
+        model.answerWear(model.wearSelection)
+        #expect(model.firstRunScreen == .health)
+        #expect(model.devices.trackers == ["polar"])
+        await rig.env.catalogStore.refreshIfDue(force: true)
+
+        let reloaded = TrackerSelectionStore(env: rig.env)
+        #expect(reloaded.trackers == ["garmin", "oura", "polar"])
+        #expect(reloaded.selection?.setUp == ["garmin"] && reloaded.selection?.later == ["oura"])
     }
 
     @Test func consentInterruptsARevisitAndReturnsThroughWearToHealth() async throws {

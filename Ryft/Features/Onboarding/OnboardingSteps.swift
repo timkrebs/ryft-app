@@ -658,7 +658,10 @@ struct AboutYouView: View {
                 }
                 if offersBodyDetails {
                     BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight,
-                                      didPrefillWeight: { baseline?.weightKg = BodyWeight.parse($0, locale: locale) })
+                                      didPrefillWeight: {
+                                          baseline?.weightKg = BodyWeight.parse($0, locale: locale)
+                                          baseline?.weightSource = model.bodySettings.weightSource
+                                      })
                     .disabled(model.isWorking)
                     .padding(.top, OnboardingSpec.actionGap)
                 }
