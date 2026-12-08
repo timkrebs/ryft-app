@@ -36,8 +36,9 @@ where the app already differs, and the one new piece, the muscle map.
 - Its type is Inter, because Satoshi is not in the Figma account. The roles in `tokens.md` are what counts.
 - A sheet is drawn as its own frame that slides up. In the app it is a sheet.
 - The muscle map screens show the male figure; the header's avatar still reads "MA" from the earlier sample person.
-- Since 2026-12-03 every frame has the glass look (translucent cards, soft light behind the content), and the
-  muscle screens follow the contract: three states, strength from sets in 7 days. See `tokens.md` → Glass and
+- Since 2026-12-03 every frame on the dark page `Prototyp` has the glass look (translucent cards, soft light behind
+  the content). The light page `Hell · App` has no glass: solid white cards with two soft shadows and no background
+  light (ADR 0030 §5). The muscle screens follow the contract: three states, strength from sets in 7 days. See `tokens.md` → Glass and
   `muscle-map/ui.md` §0.
 
 ## Reading the file from an agent

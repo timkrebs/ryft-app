@@ -155,8 +155,8 @@ Counts refer to the audit above. The counts for colour tokens cover text sites.
 | `metricStrain` on `background` (mark) | Hell | 2.92 | Light mark outline (0 direct `metricStrain` Text/Label sites). |
 | `signal` on `background` (mark) | Hell | 1.01 | Light mark outline (0 direct `signal` Text/Label sites). |
 | `signal` on `surface` (mark) | Hell | 1.15 | Light mark outline (0 direct `signal` Text/Label sites). |
-| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (1 `warning` glyph, `DateRangeControl`). |
-| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (1 `warning` glyph, `DateRangeControl`). |
+| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (no known site on the bare ground). |
+| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (1 `warning` glyph, `DateRangeControl` inside a `GroupedCard`). |
 | `alert` on `background` (mark) | Hell | 2.85 | Light mark outline (0 direct `alert` Text/Label sites + 1 Text label wrapper). |
 | `accentSecondary` on `background` (mark) | Hell | 2.40 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |
 | `accentSecondary` on `surface` (mark) | Hell | 2.72 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |

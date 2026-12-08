@@ -98,8 +98,8 @@
 - Decided (no owner question, per the instruction): ADR 0030 instead of 0029, which the glass PR #219 already uses.
   New tokens `textInverse` and `ring`, and `onSignal` stays `#0A0C0B` in both modes. Light `surface` is `#FFFFFF`
   (the light card's fill) and light `surfaceRaised` is `#E7E6E0` (the light off-switch), because Figma didn't return
-  the variables. PR 2 reads them, and Figma wins. The widget, the Live Activities and the control stay dark, because
-  no frame draws them. The flag is `app.light_mode`: config keys are open, so there is no contract change. Brand
+  the variables. PR 2 reads them, and Figma wins. The widget and the Live Activities stay dark, because no frame
+  draws them (the control stays system-styled). The flag is `app.light_mode`: config keys are open, so there is no contract change. Brand
   colours under 3:1 on the light ground keep their value. They are never text there. A data series gets a 1 pt ink edge
   (or is drawn in ink over the colour) so it reaches 3:1 by itself, and a small mark that carries a state alone gets the
   ink outline. PR 6 removes the flag and lets the launch screen follow the system.

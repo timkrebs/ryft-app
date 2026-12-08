@@ -19,7 +19,9 @@
   them into `docs/work/2026-12-08-light-mode/` (`variables.md`, `frames.md`, `komponenten.md`).
 - **The owner decided on 2026-12-08** that light mode ships, and gave the rules below.
 - **Two slices are in flight, dark only:** Figma slice D, the glass (#219, ADR 0029, `app.glass`), and slice C, Today
-  `t1` (#220, `today.redesign`). They merge first. Light mode is added on top of them.
+  `t1` (#220, `today.redesign`). They merge before the light-mode PRs that touch what they build (PR 3, the
+  components, after #219; PR 4a, Today, after #220), and light mode is added on top of them. PR 2 (tokens) doesn't
+  depend on either and may merge before or after #219.
 
 ## Decision
 
@@ -91,9 +93,12 @@ These come from the owner's instruction. The values are from the light frames (`
 ### 6. What stays dark
 
 - The camera screens `n4`, `n5` and `n6` (owner rule).
-- **The widget, the Live Activities and the control.** No Figma frame draws them in light, so a light version would
-  be unreviewed (ADR 0016's reason, which still holds for them). They keep ADR 0016 §1's forced dark until a frame
-  exists. If the shared colour sets get a Hell value, the widget keeps forcing `.dark` in code, as it does today.
+- **The widget and the Live Activities.** No Figma frame draws them in light, so a light version would be unreviewed
+  (ADR 0016's reason, which still holds for them). The Readiness widget keeps ADR 0016 §1's forced `.dark` in code,
+  and the Live Activities keep their fixed dark `Brand` colours, until a frame exists. If the shared colour sets get a
+  Hell value, the forced `.dark` makes the widget resolve the Dark entries.
+- **The control** (`StartWorkoutControl`) is a system-styled `ControlWidgetButton`, which the system draws in its own
+  appearance. It has never been forced dark, and this ADR doesn't change it.
 - The app icon (ADR 0016 §4): Light, Dark and Tinted stay identical.
 
 ### 7. Contrast in both modes

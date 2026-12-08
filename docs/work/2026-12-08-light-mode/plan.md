@@ -120,7 +120,7 @@ Owner: ui-designer (spec check against `komponenten.md`), ios-developer, test-en
 | Component | Figma | Change |
 | --- | --- | --- |
 | `Card`, `NeutralTile`, `GroupedCard` | Karte `92:1124`, Brief `92:522` | Light: solid `surface`, no stroke, the two shadows. Dark: glass (#219). A card on a card has no shadow. |
-| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour with a radial overlay strongest at the centre: `#0A0C0B` in dark, white in light (66 % at the centre down to 5 % at the edge, stops in `komponenten.md`), so the edge keeps the metric colour. In light all text is `textPrimary`. |
+| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour with a radial overlay strongest at the centre: `#0A0C0B` in dark, white in light (66 % at the centre down to 5 % at the end of the gradient radius, stops in `komponenten.md`; the radius reaches past the tile's sides, so the visible edge still has about 18–25 % white), so the edge is closest to the metric colour. In light all text is `textPrimary`. |
 | `PillButton` | Button/Primär `3:31`, Sekundär `3:37`, light `92:1154` | Primary: `textPrimary` fill, `textInverse` label, arrow circle `background`. Secondary: outlined in dark, filled in light. |
 | chips | Chip/Standard `3:39`, Ausgewählt `3:41` | 36 high with a hit area of at least 44. Standard: outlined in dark, filled in light (white on the ground, `background` on a card). |
 | `RyftToggleStyle` | Schalter/An `3:43`, Aus `3:45`, light `92:1133`/`92:1152` | 46 × 28, thumb 22. |
@@ -160,7 +160,7 @@ and lists what it checked:
 
 | Screens | PR |
 | --- | --- |
-| Train session, history and the training import (`ImportFlowView`), Activities, workout detail | 4c Fitness |
+| Train session, history and the training import (`ImportFlowView`), Activities (workout detail is `f4` and has its frame) | 4c Fitness |
 | My Day, the Journal, Today's coach rows, Coach setup (`CoachSetupFlow`, opened from Today and from Nutrition; 4d checks its Nutrition entry) | 4a Heute |
 | Nutrition settings, Hydration (the food picker is `n12` and has its frame) | 4d Ernährung |
 | RYFT Age sheets, Insights' sub-pages | 4e Insights |
@@ -168,13 +168,14 @@ and lists what it checked:
 
 Known fixes from `tokens.md` → Call-site audit:
 - Coloured text: the training import's discard action uses `Theme.alert` as text (2.85:1 on the light ground), and
-  `warning` is text in `SyncDetailsView` (4 sites) and `HealthAccessHint` (1). Each gets an ink label with an alert or
+  `warning` is text in `SyncDetailsView` (4 sites) and `HealthWriteAccessHint` (1, in `HealthAccessHint.swift`; shown in Profile and the Train session summary). Each gets an ink label with an alert or
   warning mark.
 - Conditional coloured text: `Theme.warning` is also picked conditionally as a text colour, for example the sync
   engine's state (`SyncDetailsView`), Apple Health's status (`DevicesAndSyncView`) and the character counter in
-  `ReportProblemView`. The direct counts above don't include them. The same rule applies, in PR 4f. That PR searches
-  for every `Theme.warning`, `Theme.alert` and `Theme.accentSecondary` that reaches a `Text` through a condition or a
-  computed style.
+  `ReportProblemView` (all Profile, PR 4f), and the sleep planner's warning text (`SleepPlannerView`, `s3`, PR 4b).
+  The direct counts above don't include them. The same rule applies, in the PR that owns each screen. Each tab PR
+  searches its own screens for every `Theme.warning`, `Theme.alert` and `Theme.accentSecondary` that reaches a `Text`
+  through a condition or a computed style.
 - A mark: `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
   (`ImportChooseView`), so on the light card `surface` it is 1.73:1; its text is already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
 
@@ -210,7 +211,8 @@ can be turned back off without a release. Once it has held, this PR:
 - removes the flag `app.light_mode` and the flag-off path (the forced `.dark` at the root and in the windows);
 - lets the launch screen follow the system: `UILaunchScreen` names `Background` again, and `LaunchBackground` goes;
 - updates the tests that pinned the flag-off path, and the flag count (trap 7);
-- keeps the widget, the Live Activities and the control dark (ADR 0030 §6) and the camera screens dark;
+- keeps the widget and the Live Activities dark (ADR 0030 §6; the control stays system-styled) and the camera screens
+  dark;
 - adds the CHANGELOG line that light mode is on, and updates `CLAUDE.md` if it still mentions the flag.
 
 ## Every PR
