@@ -164,8 +164,10 @@ small marks that carry a state, so in light they get the 1 pt ink outline (ADR 0
 
 ## 8. Accessibility
 
-- The figure is one element per view with a summary ("Front: 2 fatigued, 9 recovering, 5 fresh"); the list carries
-  the detail. The existing row labels and values in `FitnessMuscles.Row` stay.
+- The figure is one element per view. Its summary gives the counts and then names every muscle that is not fresh,
+  with its state ("Front: 2 fatigued, chest and triceps; 9 recovering, …; 5 fresh"), so the Fitness card (`f1`) is
+  usable without the fills (ADR 0030 §7). The list carries the rest of the detail (freshness, sets). The existing row
+  labels and values in `FitnessMuscles.Row` stay.
 - The fade and the strength lower a fill's contrast against the body. Do not rely on a fill to be read; check the
   state dots in legend and list at 3:1 against their ground.
 - Dynamic Type to AX3: the figure keeps its size; legend, filters and list wrap.

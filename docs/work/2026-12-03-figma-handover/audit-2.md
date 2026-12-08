@@ -328,6 +328,10 @@ Not built: the eight-step bar as drawn (first run counts the account's own steps
 notification step (`o8`, round 1's Q10). **Size M.** Owner decisions: H-1, H-2 (§4). Figma moves: skip on About you
 and Wear, the Health primer before iOS's sheet, no height, neutral progress with a spoken caption.
 
+**Changed 2026-12-08 (light mode program, ADR 0030):** Figma wins, so the progress keeps the frames' look: the active
+step is the volt marker (with the 1 pt ink outline in light), done steps are ink, upcoming ones `ring`. It still counts
+the account's own steps, not a fixed eight, and keeps the spoken caption ("Step 3 of 6").
+
 ### I. Insights and RYFT Age (`i1`–`i6`)
 
 | Ticket | Frames | Change | Data | Size |

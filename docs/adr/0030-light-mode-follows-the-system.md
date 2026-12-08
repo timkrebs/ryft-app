@@ -72,7 +72,7 @@ These come from the owner's instruction. The values are from the light frames (`
 | **A card on a card** | no shadow | no shadow |
 | **Colour tiles and glow cards** | The metric colour plus a radial fade from the centre toward `#0A0C0B`. | The metric colour plus a radial fade from the centre toward white (white at 66 %, 61 %, 34 % and 5 % at 0, 40, 75 and 100 % of the radius). All text on them is `textPrimary`. |
 | **Volt shapes** | no outline | a 1 pt ink (`#0A0C0B`) outline |
-| **Where volt may appear** | ADR 0016 §2.2's five marks (the ruler's needle, the readiness marker, the today dot, the active tab's mark, the Insights hint dot), plus the active step marker in first run (`o8` light `92:1116`, 18 × 3, radius 2). Never text. `scripts/check-accent-use.py` learns the new mark in the PR that builds it. | same |
+| **Where volt may appear** | The marks `scripts/check-accent-use.py` allows today, which is the authoritative list: ADR 0016 §2.2's five (the ruler's needle, the readiness marker, the today dot, the active tab's mark, the Insights hint dot), Train's active row dot and bar and the rest ring (L27), a series' end point (L17), and the Live Activity's resting dot and bar. This ADR adds one: the active step marker in first run (`o8` light `92:1116`, 18 × 3, radius 2). Never text. The checker learns the new mark in the PR that builds it. | same |
 | **Background light** (the glows behind the content) | yes (#219) | none |
 | **Controls that are outlined in dark** (a `line/ring` stroke, no fill: secondary button, chip, round icon button) | outlined | filled: white on the ground, `background` on a card. No stroke. |
 | **Muscle figure** | a glass body | a grey body with a white outline; muscle fills fade to white |

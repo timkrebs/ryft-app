@@ -69,6 +69,13 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   `Theme.background`, so its first frame matches in both modes. With the flag on in system light mode, the overlay then
   fades from dark into the light app. PR 6 puts both back on `Background`, which then match in each mode. A test pins
   that the two names are equal.
+- The launch stage's inks (`LaunchStage`, `LaunchFrame`: the rings, the wordmark, the tagline) resolve
+  `Theme.textPrimary` from the environment. While the ground is the fixed dark `LaunchBackground`, the stage renders
+  with `.environment(\.colorScheme, .dark)`, so its ink stays `#F2F1EC` on `#0A0C0B`. Without that, flag on and system
+  light would put `#0A0C0B` on `#0A0C0B`. A test renders the stage under a light trait and checks the ink.
+- At the cutover (PR 6) the stage follows the system. The tagline is ink at 55 % (`LaunchFrame.taglineInk`), which is
+  5.67:1 in dark but 4.22:1 on the light ground. PR 6 raises it in light to at least `textSecondary`'s 66 % (6.13:1),
+  or to whatever value passes in both modes.
 - Tests: `NocturneTokenTests` pins both modes. Its `noTokenDependsOnTheAppearance` is split into "brand sets have one
   value" and "neutral sets have the Hell and Dark values in `tokens.md`". A contrast test covers every text/ground
   pair in both modes. Search the tests for flag counts (trap 7).
@@ -135,6 +142,25 @@ captures each changed screen in both modes and compares it with the frames.
 | 4d | `nutrition: light mode and the Figma layout` | `n1`–`n14` | The macro rows (Protein, Kohlenhydrate, Fett) on one line. `n4`, `n5` and `n6` stay dark in both modes. Slice B's layout parts. |
 | 4e | `insights: light mode and the Figma layout` | `i1`–`i6`, `c1` | `c1` (chat) and `i5` (weekly review) aren't served: their reason goes into STATUS. |
 | 4f | `profile: light mode for Profile, first run and sheets` | `p1`–`p7`, `o1`–`o9`, the shared sheet frame | Slices H and J. |
+
+### Screens without a Figma frame
+
+Many app screens have no frame: Train (session, history, import), Activities, the Journal, My Day, Coach setup,
+Profile's sub-pages beyond `p1`–`p7`, and the Debug screens. They get light mode through the tokens (PR 2) and the
+components (PR 3). The PR of the tab that hosts them checks them in both modes, applies ADR 0030 §7's usage rules there
+and lists what it checked:
+
+| Screens | PR |
+| --- | --- |
+| Train session, history and the training import (`ImportFlowView`), Activities, workout detail | 4c Fitness |
+| My Day, the Journal, Today's coach rows | 4a Heute |
+| Nutrition settings, the food picker, Hydration | 4d Ernährung |
+| Coach setup, RYFT Age sheets, Insights' sub-pages | 4e Insights |
+| Profile sub-pages, sign-in, Licenses, the Debug screens | 4f Profile |
+
+Known fix from `tokens.md` → Call-site audit: the training import's discard action uses `Theme.alert` as text (2.85:1 on
+the light ground), and `warning` is text in `SyncDetailsView` (4), `HealthAccessHint` and `DateRangeControl`. Each gets
+an ink label with an alert or warning mark, in the PR above.
 
 ## PR 5 · `fitness: the muscle map in light and dark`
 
