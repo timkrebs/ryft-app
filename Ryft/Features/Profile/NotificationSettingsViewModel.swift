@@ -405,7 +405,7 @@ final class NotificationSettingsViewModel {
         let api = state.env.api
         return (try? await state.env.reads.run(key, storeAsked: { [weak self] (user: User, asked: Date) in
             guard let self, mine == self.saves, binding.isCurrent(in: self.state.env) else { return }
-            await self.state.repository.store(fetchedUser: user, askedAt: asked).committed()
+            await self.state.repository.acceptFetchedUser(user, askedAt: asked)
         }, { try await api.me() })) != nil
     }
 

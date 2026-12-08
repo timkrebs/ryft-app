@@ -12,8 +12,10 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
               declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse
     /// `POST /v1/me/apple-authorization`, once after Sign in with Apple.
     func postAppleAuthorization(code: String) async throws
-    /// `GET /v1/me/nutrition-export`. Each page contains only the account's saved meal snapshots.
+    /// `GET /v1/me/nutrition-export`. The first page may also include recognition memory and correction contributions.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage
+    /// `DELETE /v1/nutrition/recognition/memory`.
+    func deleteRecognitionMemory() async throws
     /// `GET /v1/config`: feature flags evaluated for the caller.
     func plusToken() async throws -> PlusToken
     func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus
@@ -195,6 +197,8 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     var failNext: Error?
     /// Scripts saved-meal export pages for the account's data export tests.
     var mealExportPage: (@Sendable (UUID?) async throws -> NutritionMealExportPage)?
+    private let initialRecognitionMemory: RecognitionMemorySetting?
+    private var recognitionMemoryRows: [RecognitionMemoryRow]?
     var syncResponse = SyncResponse(samples: 0, sleep: 0, workouts: 0, daysTouched: [])
     /// Demo data shows the features that ship dark for accounts: the tracker setup (`devices.setup`), My Day and
     /// activities.
@@ -333,10 +337,13 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     init(screens: RyftDataSource = MockDataSource.shared, train: TrainDataSource = MockTrainSource.shared,
          activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil,
+         recognitionMemory: RecognitionMemorySetting? = nil,
          showsCheckinDemo: @escaping @MainActor @Sendable () -> Bool = { false }) {
         self.screens = screens
         self.showsCheckinDemo = showsCheckinDemo
         self.train = train
+        initialRecognitionMemory = recognitionMemory
+        recognitionMemoryRows = recognitionMemory.map { $0.enabled && $0.applies ? [MockData.rememberedFood] : [] }
         activitySource = activities
         trainImportSource = trainImport ?? MockTrainImportSource()
         #if DEBUG
@@ -384,7 +391,23 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage {
         try enter("nutritionMealExport")
         let page = lock.withLock { mealExportPage }
-        return try await page?(cursor) ?? NutritionMealExportPage(meals: [], nextAfter: nil)
+        if let page { return try await page(cursor) }
+        let memory = cursor == nil ? lock.withLock { recognitionMemoryRows } : nil
+        return NutritionMealExportPage(meals: [], nextAfter: nil, recognitionMemory: memory,
+                                       recognitionCorrectionContributions: memory.map { _ in [] })
+    }
+
+    /// Runs after the erasure request arrives, before it takes effect or answers.
+    var beforeDeleteRecognitionMemory: (@Sendable () async throws -> Void)?
+
+    func deleteRecognitionMemory() async throws {
+        try enter("deleteRecognitionMemory")
+        try await beforeDeleteRecognitionMemory?()
+        lock.withLock { eraseRecognitionMemory() }
+    }
+
+    private func eraseRecognitionMemory() {
+        recognitionMemoryRows?.removeAll()
     }
 
     // MARK: services
@@ -804,7 +827,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         if let stored = lock.withLock({ scriptedMe ?? patchedUser }) {
             user = withAccount(stored)
         } else {
-            user = withAccount(try await screens.me())
+            var initial = try await screens.me()
+            initial.recognitionMemory = initial.recognitionMemory ?? initialRecognitionMemory
+            user = withAccount(initial)
         }
         await beforeMe?()
         return user
@@ -814,17 +839,34 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         try enter("patchMe")
         // APIClient's last check before the request leaves (`bodyDetailsCheck`), mirrored so tests see it.
         if let check = APIClient.bodyDetailsCheck { try await check() }
-        lock.withLock { mePatches.append(p) }
         // Applied and answered when the request arrives, as the platform does: on top of the earlier patches, with the
         // consent as it is then. An answer held on its way back (`beforePatchMe`) is from then.
-        let base = lock.withLock { patchedUser }
         let user: User
         if let mock = screens as? MockDataSource {
-            user = try await mock.patchMe(p, on: base ?? MockData.user, now: now())
+            user = try lock.withLock {
+                mePatches.append(p)
+                var base = patchedUser ?? MockData.user
+                if let latest = scriptedMe ?? patchedUser {
+                    base.recognitionMemory = latest.recognitionMemory
+                } else {
+                    base.recognitionMemory = initialRecognitionMemory
+                }
+                let updated = try mock.applying(p, to: base, now: now())
+                patchedUser = updated
+                if let memory = p.recognitionMemory {
+                    if !memory.enabled { eraseRecognitionMemory() }
+                    scriptedMe?.recognitionMemory = updated.recognitionMemory
+                }
+                return updated
+            }
         } else {
+            lock.withLock { mePatches.append(p) }
             user = try await screens.patchMe(p)
+            lock.withLock {
+                patchedUser = user
+                if p.recognitionMemory?.enabled == false { eraseRecognitionMemory() }
+            }
         }
-        lock.withLock { patchedUser = user }
         let answer = withAccount(user)
         await beforePatchMe?()
         return answer
