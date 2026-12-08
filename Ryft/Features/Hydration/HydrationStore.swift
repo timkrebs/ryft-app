@@ -108,6 +108,8 @@ final class HydrationStore {
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private var dailyTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var retryUntil: Duration?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var missingTargetBackoff = 30
 
     init(env: AppEnvironment, api: (any HydrationAPI)? = nil,
          storedWeightKg: @escaping () -> Double? = { nil },
@@ -361,7 +363,8 @@ final class HydrationStore {
         syncAgain = false
         for task in dailyTasks.values { task.cancel() }
         dailyTasks = [:]
-        retryUntil = nil
+        clearRetry()
+        missingTargetBackoff = 30
         status = .idle
         problem = nil
         failureDetails = nil
@@ -531,10 +534,41 @@ extension HydrationStore {
         await startSync()?.value
     }
 
+    func retrySync() async {
+        guard prepareAccount(), !Task.isCancelled else { return }
+        clearRetry()
+        await sync()
+    }
+
+    private func clearRetry() {
+        retryTask?.cancel()
+        retryTask = nil
+        retryUntil = nil
+    }
+
+    private func scheduleRetry(after seconds: Int, as owner: Owner) {
+        retryTask?.cancel()
+        let clock = env.clock
+        let deadline = clock.uptime() + .seconds(seconds)
+        retryUntil = deadline
+        retryTask = Task { @MainActor [weak self] in
+            do {
+                try await clock.sleep(for: deadline - clock.uptime())
+            } catch {
+                return
+            }
+            guard let self, self.owns(owner) else { return }
+            self.retryTask = nil
+            self.retryUntil = nil
+            _ = self.startSync()
+        }
+    }
+
     private func startSync() -> Task<Void, Never>? {
         if let syncTask { return syncTask }
         guard let owner, let api, env.connectivity.isOnline,
               retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return nil }
+        clearRetry()
         let task = Task { @MainActor in
             defer { if self.owner == owner { syncTask = nil } }
             repeat {
@@ -590,11 +624,12 @@ extension HydrationStore {
     private func syncPass(as owner: Owner, api: any HydrationAPI) async -> Bool {
         guard owns(owner), env.connectivity.isOnline else { return false }
         let startedAt = now
+        let apiStatus = (api as? APIClient)?.statusSink()
         status = .sending
         failureDetails = nil
         var rejected: Error?
         var feedIsCurrent = false
-        var checkedDelayedGrant = false
+        var checkedGrant = false
         var canSendData = true
         do {
             if needsSave { try persist() }
@@ -610,8 +645,8 @@ extension HydrationStore {
                     continue
                 }
                 if !entry.write.isErasure {
-                    if !checkedDelayedGrant, startedAt.timeIntervalSince(entry.queuedAt) > 60 {
-                        checkedDelayedGrant = true
+                    if !checkedGrant {
+                        checkedGrant = true
                         do {
                             canSendData = try await refreshConsent(startedAt)
                         } catch {
@@ -645,33 +680,54 @@ extension HydrationStore {
                         }
                     }
                 }
+                let requestEpoch = apiStatus?.epoch
                 do {
                     feedIsCurrent = false
                     try await send(entry, as: owner, api: api)
                 } catch {
                     guard owns(owner) else { return false }
                     if error is StorageFailure { throw error }
-                    // Consent withdrawal can remove an in-flight write while its answer is on the way.
-                    guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
-                    if error.isCancellation, !entry.write.isErasure,
-                       !enabled || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
-                    guard let response = error as? APIError, let code = response.status else { throw error }
-                    if code == 403 && response.code == .consentRequired {
-                        env.consent.refused(.consentRequired, at: now)
-                        // A refusal ends the grant the queued data writes were staged under. Erasures stay owed.
-                        if !entry.write.isErasure {
-                            dropDataWrites()
-                            try persist()
+                    let entryIsQueued = state.queue.contains { $0.id == entry.id }
+                    let response = error as? APIError
+                    if response?.gate == .consentRequired, entryIsQueued || !entry.write.isErasure {
+                        guard requestEpoch == apiStatus?.epoch else { throw CancellationError() }
+                        let rejectedGrant = entry.grant
+                        let hasReplacement = !entry.write.isErasure
+                            && env.confirmedConsent().map { $0 != rejectedGrant } == true
+                        if !hasReplacement {
+                            env.consent.refused(.consentRequired, at: now)
+                            if !entry.write.isErasure, let apiStatus, let requestEpoch {
+                                apiStatus.observe([.consentRequired], enforced: true, epoch: requestEpoch)
+                            }
                         }
+                        if !entry.write.isErasure {
+                            let count = state.queue.count
+                            state.queue.removeAll {
+                                !$0.write.isErasure && ($0.grant == rejectedGrant || $0.grant == nil)
+                            }
+                            if state.queue.count != count { try persist() }
+                        }
+                        if hasReplacement { continue }
                         status = .waitingForConsent
                         failureDetails = error.diagnosticDetails
                         return false
                     }
+                    // Consent withdrawal can remove an in-flight write while its answer is on the way.
+                    guard entryIsQueued else { continue }
+                    if error.isCancellation, !entry.write.isErasure,
+                       !enabled || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
+                    guard let response, let code = response.status else { throw error }
                     if code == 404, response.code == nil, entry.write.canHaveMissingTarget {
                         try await pullChanges(as: owner, api: api)
                         guard owns(owner) else { return false }
                         feedIsCurrent = true
                         guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
+                        if state.hasLiveTarget(for: entry.write) {
+                            scheduleRetry(after: max(missingTargetBackoff, response.retryAfter ?? 0), as: owner)
+                            missingTargetBackoff = min(missingTargetBackoff * 2, 15 * 60)
+                            showFailure(error)
+                            return false
+                        }
                         problem = .conflictResolved
                         try remove(entry)
                         continue
@@ -686,7 +742,9 @@ extension HydrationStore {
             syncAgain = false
             if enabled && !feedIsCurrent { try await pullChanges(as: owner, api: api) }
             guard owns(owner) else { return false }
+            missingTargetBackoff = 30
             if let rejected {
+                if let seconds = (rejected as? APIError)?.retryAfter, seconds > 0 { throw rejected }
                 showFailure(rejected)
             } else {
                 status = enabled && heldBy(.data) != nil && state.queue.contains { !$0.write.isErasure }
@@ -699,7 +757,7 @@ extension HydrationStore {
                 status = .idle
             } else {
                 if let seconds = (error as? APIError)?.retryAfter, seconds > 0 {
-                    retryUntil = env.clock.uptime() + .seconds(seconds)
+                    scheduleRetry(after: seconds, as: owner)
                 }
                 showFailure(error)
             }
@@ -748,24 +806,29 @@ extension HydrationStore {
                 && self.state.queue.contains { $0.id == entry.id }
         }
         guard allowed(), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { throw CancellationError() }
+        func sendData<Value>(_ send: () async throws -> Value) async throws -> Value {
+            try await APIClient.$deferredConsentGate.withValue(true) {
+                try await request(as: owner, allowed: allowed, send)
+            }
+        }
         switch entry.write {
         case .createLog(let input):
             if !entry.attempted { try commitState { $0.queue[index].attempted = true } }
-            let log = try await request(as: owner, allowed: allowed) { try await api.createHydrationLog(input) }
+            let log = try await sendData { try await api.createHydrationLog(input) }
             guard state.queue.contains(where: { $0.id == entry.id }) else { return }
             state.upsert(log)
             try remove(entry)
             if state.visibleLogs[log.clientLogId] != nil { healthSink.logConfirmed(log) }
         case .patchLog(let id, let patch):
-            let log = try await request(as: owner, allowed: allowed) { try await api.patchHydrationLog(id: id, patch: patch) }
+            let log = try await sendData { try await api.patchHydrationLog(id: id, patch: patch) }
             guard state.queue.contains(where: { $0.id == entry.id }) else { return }
             state.upsert(log)
             try remove(entry)
         case .putTag(let id, let input):
-            let tag = try await request(as: owner, allowed: allowed) { try await api.putHydrationTag(id: id, input: input) }
+            let tag = try await sendData { try await api.putHydrationTag(id: id, input: input) }
             try confirmTag(tag, input: input, entry: entry)
         case .restoreTag(let id, let input):
-            let tag = try await request(as: owner, allowed: allowed) { try await api.restoreHydrationTag(id: id, input: input) }
+            let tag = try await sendData { try await api.restoreHydrationTag(id: id, input: input) }
             try confirmTag(tag, input: input, entry: entry)
         case .deleteTag(let id, let revision):
             // A gated edit can be ahead of this delete. Use the revision the edit started from.

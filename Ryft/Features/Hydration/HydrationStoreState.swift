@@ -75,6 +75,19 @@ struct HydrationStoreState: Codable {
     var confirmedTagDeletes: [UUID: Int] = [:]
     var confirmedLogDeletes: Set<UUID> = []
 
+    func hasLiveTarget(for write: HydrationWrite) -> Bool {
+        switch write {
+        case .patchLog(let id, _):
+            guard let log = logs[id] else { return false }
+            return log.deletedAt == nil && !confirmedLogDeletes.contains(id)
+        case .putTag(let id, let input) where input.revision > 0:
+            guard let tag = tags[id] else { return false }
+            return tag.deletedAt == nil
+        default:
+            return false
+        }
+    }
+
     var visibleTags: [UUID: HydrationTag] {
         var visible = tags.filter { $0.value.deletedAt == nil && confirmedTagDeletes[$0.key] == nil }
         for entry in queue {

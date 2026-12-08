@@ -41,7 +41,8 @@ struct HydrationStoreTests {
         #expect(rig.api.calls == [.create(id)])
 
         rig.api.create = { rig.confirm($0) }
-        let relaunched = HydrationStore(env: rig.env, api: rig.api, healthSink: rig.health)
+        let relaunched = HydrationStore(env: rig.env, api: rig.api, healthSink: rig.health,
+                                        refreshConsent: { try await rig.repository.readUserBack(since: $0) })
         await relaunched.sync()
         #expect(rig.api.creates.count == 2)
         #expect(rig.api.creates.first == rig.api.creates.last)
@@ -128,7 +129,8 @@ struct HydrationStoreTests {
         #expect(rig.store.unresolvedDrinks.map(\.clientLogId) == [ambiguous])
         #expect(Set(rig.store.todayLogs.map(\.clientLogId)) == [ambiguous, later])
 
-        let relaunched = HydrationStore(env: rig.env, api: rig.api)
+        let relaunched = HydrationStore(env: rig.env, api: rig.api,
+                                        refreshConsent: { try await rig.repository.readUserBack(since: $0) })
         #expect(relaunched.unresolvedDrinks.map(\.clientLogId) == [ambiguous])
         rig.api.calls = []
         if resend {
@@ -594,7 +596,8 @@ struct HydrationStoreTests {
         let flags = try #require(harness.env.flags as? StaticFlags)
         flags.overrides[.hydrationEnabled] = true
         harness.env.hydrationGate = { _ in nil }
-        let store = HydrationStore(env: harness.env, api: api, healthSink: health)
+        let store = HydrationStore(env: harness.env, api: api, healthSink: health,
+                                   refreshConsent: { try await harness.repository.readUserBack(since: $0) })
         harness.state.forgetsAccountState { store.accountChanged() }
         let account = try #require(harness.auth.accountID)
         harness.env.connectivityMonitor.update(false)

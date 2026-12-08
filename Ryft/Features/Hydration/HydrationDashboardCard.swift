@@ -43,6 +43,17 @@ struct HydrationDashboardCard: View {
                 } else if store.hasOfflineWrites {
                     InlineMessage(message: String(localized: "Saved on this iPhone, syncs when online"),
                                   systemImage: "wifi.slash", announces: false, readsAsOne: true)
+                } else if case .failed(let message) = store.syncState {
+                    VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+                        InlineMessage(message: message, systemImage: "exclamationmark.circle",
+                                      announces: false, readsAsOne: true)
+                        actions {
+                            PillButton(Text("Try again"), style: .secondary) {
+                                Task { await store.retrySync() }
+                            }
+                            .accessibilityIdentifier("hydration.retry")
+                        }
+                    }
                 }
                 if let problem = store.lastProblem, problem == .conflictResolved {
                     InlineMessage(message: problem.message, systemImage: "exclamationmark.circle", readsAsOne: true)
