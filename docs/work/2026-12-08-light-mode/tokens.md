@@ -4,9 +4,8 @@
 
 **Alphas are the 8-bit bytes Figma returned**, in the app, in the widget and in the asset catalog: `text/secondary`
 `0xA8` (65.9 %, written "66 %" below), `text/tertiary` `0x8A` (Dark, ≈ 54 %) and `0x9E` (Hell, ≈ 62 %), `line/ring`
-`0x2E` and `0x29`, `line/separator` `0x14` and `0x1A`. The contrast tables below computed `textSecondary` at 0.66; at
-`0xA8` the Dark ratios on `background` and `surface` are 0.01 lower (7.75 and 7.52), still far above 4.5. PR 2's
-token tests pin the bytes.
+`0x2E` and `0x29`, `line/separator` `0x14` and `0x1A`. The `textSecondary` rows below are measured at `0xA8` (the
+first run used 0.66, which read up to 0.02 higher). PR 2's token tests pin the bytes.
 
 New appearances use Hell for Any and Dark for Dark. The three app-only colours keep one value each (owner decision 4). The dark Schalter/Aus track matches `bg/raised`. PR 3 applies the card and tab bar effects. Shadow offsets and blur are in points. [Variables](variables.md) · [Components](komponenten.md) · [Light-mode plan](plan.md)
 
@@ -45,9 +44,9 @@ WCAG 2.x sRGB relative luminance. Alpha is composited in sRGB over each ground a
 | `textPrimary` on `background` | 17.35 | Yes | 17.35 | Yes | 17.35 (Yes) |
 | `textPrimary` on `surface` | 16.24 | Yes | 19.62 | Yes | 16.24 (Yes) |
 | `textPrimary` on `surfaceRaised` | 14.56 | Yes | 15.69 | Yes | 11.60 (Yes) |
-| `textSecondary` on `background` | 7.76 | Yes | 6.13 | Yes | 6.95 (Yes) |
-| `textSecondary` on `surface` | 7.53 | Yes | 6.43 | Yes | 6.76 (Yes) |
-| `textSecondary` on `surfaceRaised` | 7.04 | Yes | 5.91 | Yes | 5.50 (Yes) |
+| `textSecondary` on `background` | 7.75 | Yes | 6.13 | Yes | 6.95 (Yes) |
+| `textSecondary` on `surface` | 7.52 | Yes | 6.41 | Yes | 6.76 (Yes) |
+| `textSecondary` on `surfaceRaised` | 7.04 | Yes | 5.90 | Yes | 5.50 (Yes) |
 | `textTertiary` on `background` | 5.52 | Yes | 5.34 | Yes | 4.54 (Yes) |
 | `textTertiary` on `surface` | 5.43 | Yes | 5.59 | Yes | 4.56 (Yes) |
 | `textTertiary` on `surfaceRaised` | 5.19 | Yes | 5.14 | Yes | 3.94 (No) |
