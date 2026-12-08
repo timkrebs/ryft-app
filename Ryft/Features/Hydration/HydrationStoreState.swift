@@ -39,6 +39,40 @@ enum HydrationWrite: Codable, Equatable, Sendable {
     }
 }
 
+struct HydrationHealthChange: Codable, Equatable {
+    struct Authorization: Codable, Equatable {
+        // The document coder converts keys to snake case and back: `grant_id` returns as `grantId`.
+        private enum CodingKeys: String, CodingKey { case grantID = "grantId", writeSession }
+
+        let grantID: String
+        let writeSession: UUID?
+    }
+
+    struct Drink: Codable, Equatable {
+        let revision: Int
+        let volumeMl: Int
+        let caffeineMg: Double?
+        let date: Date
+        let replacing: Bool
+        let authorization: Authorization
+
+        subscript(kind: HydrationHealthKind) -> Double? {
+            kind == .water ? Double(volumeMl) : caffeineMg
+        }
+    }
+
+    enum Operation: Codable, Equatable {
+        case save(Drink)
+        case delete
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, logID = "logId", operation }
+
+    var id = UUID()
+    let logID: UUID
+    let operation: Operation
+}
+
 struct HydrationStoreState: Codable {
     struct Entry: Codable, Identifiable, Sendable {
         var id = UUID()
@@ -74,6 +108,15 @@ struct HydrationStoreState: Codable {
     /// (or, for tags, a later live revision). Restore always needs an actual fed tombstone.
     var confirmedTagDeletes: [UUID: Int] = [:]
     var confirmedLogDeletes: Set<UUID> = []
+    var healthChanges: [HydrationHealthChange]?
+    var hasLoadedMirror: Bool?
+
+    mutating func stageHealthChange(_ operation: HydrationHealthChange.Operation, for id: UUID) {
+        var changes = healthChanges ?? []
+        changes.removeAll { $0.logID == id }
+        changes.append(.init(logID: id, operation: operation))
+        healthChanges = changes
+    }
 
     func hasLiveTarget(for write: HydrationWrite) -> Bool {
         switch write {
@@ -133,6 +176,7 @@ struct HydrationStoreState: Codable {
             entry.unresolved == true && entry.write.logID.map { knownLogs[$0] != nil } == true
         }
         cursor = page.nextCursor
+        if !page.hasMore { hasLoadedMirror = true }
     }
 
     mutating func upsert(_ tag: HydrationTag) {
@@ -165,6 +209,7 @@ struct HydrationStoreState: Codable {
         tags = [:]
         logs = [:]
         cursor = nil
+        hasLoadedMirror = false
         confirmedTagDeletes = [:]
         confirmedLogDeletes = []
     }

@@ -27,6 +27,7 @@ final class ScreenModels {
     let journal: JournalStore
     let recoveryCheckin: RecoveryCheckinStore
     let hydration: HydrationStore
+    let hydrationHealth: HealthKitHydrationSync?
     let hydrationScan: HydrationScanCoordinator
     /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
     let coachBrief: CoachBriefModel
@@ -127,27 +128,43 @@ final class ScreenModels {
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
         recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
+        let hydrationHealth = (state.env.health as? any HydrationHealthStore).map {
+            HealthKitHydrationSync(env: state.env, health: $0)
+        }
+        self.hydrationHealth = hydrationHealth
         let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg },
+                                       healthSink: hydrationHealth, externalWater: hydrationHealth,
                                        refreshConsent: { [repository = state.repository] in
                                            try await repository.readUserBack(since: $0)
                                        })
         self.hydration = hydration
-        state.forgetsAccountState { [weak hydration] in hydration?.accountChanged() }
+        hydrationHealth?.connect(to: hydration)
+        state.forgetsAccountState { [weak hydration, weak hydrationHealth] in
+            hydrationHealth?.accountChanged()
+            hydration?.accountChanged()
+        }
         hydrationScan = HydrationScanCoordinator(state: state, store: hydration)
-        let hydrationInputs: @MainActor () -> (account: AccountBinding, enabled: Bool, dataGate: UploadGate?,
-                                                erasureGate: UploadGate?) = { [env = state.env] in
-            (account: AccountBinding(env), enabled: env.hydrationEnabled,
-             dataGate: env.hydrationGate(.data), erasureGate: env.hydrationGate(.erasure))
+        let hydrationInputs: @MainActor () -> (account: AccountBinding, leaving: Bool, enabled: Bool,
+                                                dataGate: UploadGate?, erasureGate: UploadGate?) = { [env = state.env] in
+            (account: AccountBinding(env), leaving: env.auth.isLeaving, enabled: env.hydrationEnabled,
+             dataGate: env.hydrationWriteHold(.data), erasureGate: env.hydrationWriteHold(.erasure))
         }
         var previousHydrationInputs = hydrationInputs()
-        hydrationSyncWatch = ObservationWatch(read: { _ = hydrationInputs() }, changed: { [weak hydration] in
+        hydrationSyncWatch = ObservationWatch(read: { _ = hydrationInputs() }, changed: { [weak hydration, weak hydrationHealth] in
             let current = hydrationInputs()
             let previous = previousHydrationInputs
             previousHydrationInputs = current
             guard current.account.account != nil, !current.account.demo else { return }
+            if previous.leaving != current.leaving, previous.account == current.account {
+                hydrationHealth?.accountChanged()
+            }
+            if previous.dataGate != current.dataGate, current.dataGate == .gate(.consentRequired) {
+                hydrationHealth?.consentGateClosed()
+            }
             if previous.account != current.account || (!previous.enabled && current.enabled)
                 || (previous.dataGate != nil && current.dataGate == nil)
                 || (previous.erasureGate != nil && current.erasureGate == nil) {
+                hydrationHealth?.retryPending()
                 Task { await hydration?.syncAfterGateChange() }
             }
         })

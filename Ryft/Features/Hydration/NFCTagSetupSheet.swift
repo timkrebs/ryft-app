@@ -31,12 +31,21 @@ struct NFCTagSetupSheet: View {
             if case .restore = self { return Text("Restore") }
             return Text("Save")
         }
+
+        var writeTitle: Text? {
+            switch self {
+            case .setup: Text("Write sticker")
+            case .edit: Text("Write again")
+            case .restore: nil
+            }
+        }
     }
 
     let store: HydrationStore
     let tagID: UUID
     let mode: Mode
     let didSave: ((Bool) -> Void)?
+    private let writer: any NFCTagWriter
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -50,19 +59,31 @@ struct NFCTagSetupSheet: View {
     @State private var saving = false
     @State private var saveFailed = false
     @State private var pendingWrite: UUID?
+    @State private var writingSticker = false
+    @State private var writeResult: Result<Void, NFCTagWriteError>?
+    @State private var overwriteRequest: OverwriteRequest?
+    @State private var confirmedOverwrite: OverwriteRequest?
+
+    private struct OverwriteRequest {
+        let contents: HydrationTagContents
+        let account: AccountBinding
+    }
 
     init(store: HydrationStore, tagID: UUID, mode: Mode, preset: HydrationTag? = nil,
+         writer: any NFCTagWriter = NFCTagWriterService(), writeError: NFCTagWriteError? = nil,
          didSave: ((Bool) -> Void)? = nil) {
         self.store = store
         self.tagID = tagID
         self.mode = mode
         self.didSave = didSave
+        self.writer = writer
         let draft = NFCTagDraft(tag: preset)
         let volume = draft.volumeMl ?? 500
         let isPreset = NFCTagDraft.volumePresets.contains(volume)
         _draft = State(initialValue: draft)
         _selectedPreset = State(initialValue: isPreset ? volume : nil)
         _customVolume = State(initialValue: isPreset ? "" : String(volume))
+        _writeResult = State(initialValue: writeError.map { .failure($0) })
     }
 
     private var currentMode: Mode {
@@ -84,10 +105,18 @@ struct NFCTagSetupSheet: View {
         SheetFrame(currentMode.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                 form
-                    .disabled(saving || existingWrite != nil)
-                #if DEBUG
-                GroupedCard { HydrationLabels.writeStickerRow }
-                #endif
+                    .disabled(saving || existingWrite != nil || writingSticker)
+                if let title = currentMode.writeTitle {
+                    GroupedCard {
+                        GroupedRow.action(title, icon: "wave.3.right", busy: writingSticker,
+                                          identifier: "hydration.sticker.write") {
+                            writeResult = nil
+                            writingSticker = true
+                        }
+                        .disabled(saving || !store.scanAvailable)
+                    }
+                    stickerWriteFeedback
+                }
                 if let message {
                     InlineMessage(message: message, systemImage: "exclamationmark.circle",
                                   details: saveFailed ? store.syncFailureDetails : nil)
@@ -96,13 +125,13 @@ struct NFCTagSetupSheet: View {
                     validationRequested = true
                     if let revision = currentMode.revision, draft.input(revision: revision) != nil { saving = true }
                 }
-                .disabled(currentMode.revision == nil)
+                .disabled(currentMode.revision == nil || writingSticker)
             }
             .frame(maxWidth: SubpageSpec.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
-        .closeDisabled(saving)
-        .interactiveDismissDisabled(saving)
+        .closeDisabled(saving || writingSticker)
+        .interactiveDismissDisabled(saving || writingSticker)
         .presentationDetents([.large])
         .onAppear {
             if let amount = draft.caffeineMg {
@@ -111,6 +140,64 @@ struct NFCTagSetupSheet: View {
         }
         .task(id: saving) {
             if saving { await save() }
+        }
+        .task(id: writingSticker) {
+            if writingSticker { await writeSticker() }
+        }
+        .confirmationDialog("Overwrite sticker?", isPresented: Binding(get: { overwriteRequest != nil }, set: {
+            if !$0 { overwriteRequest = nil }
+        }), titleVisibility: .visible, presenting: overwriteRequest) { request in
+            Button("Overwrite", role: .destructive) {
+                guard request.account.isCurrent(in: env) else { return }
+                confirmedOverwrite = request
+                writingSticker = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { request in
+            switch request.contents.kind {
+            case .otherSticker(let id):
+                if let name = store.tag(id)?.name ?? store.deletedTagSnapshot(id)?.name {
+                    Text("This sticker is set up as “\(name)”.")
+                } else {
+                    Text("This sticker is set up for another drink.")
+                }
+            case .foreign:
+                Text("This sticker holds other content.")
+            }
+        }
+    }
+
+    @ViewBuilder private var stickerWriteFeedback: some View {
+        switch writeResult {
+        case .success:
+            InlineMessage(message: String(localized: "Sticker written."), systemImage: "checkmark.circle")
+        case .failure(let error) where error != .cancelled:
+            InlineMessage(message: error.message, systemImage: "exclamationmark.circle")
+        default:
+            EmptyView()
+        }
+    }
+
+    private func writeSticker() async {
+        defer {
+            confirmedOverwrite = nil
+            writingSticker = false
+        }
+        let account = AccountBinding(env)
+        guard store.scanAvailable, currentMode.writeTitle != nil else { return }
+        if let confirmedOverwrite, confirmedOverwrite.account != account { return }
+        let result: Result<Void, NFCTagWriteError>
+        do {
+            try await writer.write(tagID: tagID, confirming: confirmedOverwrite?.contents)
+            result = .success(())
+        } catch {
+            result = .failure(error as? NFCTagWriteError ?? .unsupported)
+        }
+        guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
+        if case .failure(.needsOverwrite(let contents)) = result {
+            overwriteRequest = OverwriteRequest(contents: contents, account: account)
+        } else {
+            writeResult = result
         }
     }
 
@@ -234,6 +321,10 @@ struct NFCTagSetupSheet: View {
 
 #Preview("Edit sticker") {
     HydrationMock.setup(.edit(1))
+}
+
+#Preview("Sticker write error") {
+    HydrationMock.setup(.edit(1), writeError: .readOnly)
 }
 
 #Preview("Restore sticker") {
