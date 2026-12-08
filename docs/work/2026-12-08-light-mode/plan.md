@@ -55,8 +55,9 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   and `warning`, `alert` and `accentSecondary` keep one universal value. New sets: `Ring` (`line/ring`) and
   `TextInverse` (`text/inverse`). `onSignal` stays `#0A0C0B` in both modes, because volt doesn't change.
 - Dark values move to Figma: `textSecondary` 66 % (0xA8), `textTertiary` 54 % (0x8A), `separator` 0x14 (from
-  0.080) and `surfaceRaised` `#1C201F`. The
-  contrast table in `tokens.md` shows they pass. ADR 0016 §2.4 and §2.5 no longer apply.
+  0.080) and `surfaceRaised` `#1C201F`. The contrast table in `tokens.md` shows that the text pairs on these grounds
+  pass. The separator is a decorative divider (1.17:1 on the dark ground) and carries no contrast requirement.
+  ADR 0016 §2.4 and §2.5 no longer apply.
 - Typography: Figma's sizes (`display` 56, `title` 28, `body` 15, `button` 15), line heights and letter spacing per
   style (`tokens.md` → Type). Satoshi stays the face, and the sizes and tracking come from Figma's Inter styles.
 - The flag: `GET /v1/config` keys are open (`FeatureFlag` in `Ryft/Environment/Seams.swift`: "keys are open; these
