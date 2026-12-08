@@ -33,6 +33,40 @@
 - Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
   lists `/h/*` for the app.
 
+## 2026-12-07 · Crash reports (ADR 0028)
+
+- **Opt-in decision.** Crash reporting defaults to off for each account. First-run onboarding and re-consent ask
+  eligible accounts once, and Profile → Privacy and data lets them change the answer. Opting out stops Sentry
+  and purges the queue. The earlier simulator results below cover the SDK and privacy-version gate before this change.
+  The row is hidden in Demo. Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting, consent,
+  onboarding/first-run, Profile/Privacy, analytics prompt and policy-gate and privacy-manifest suites pass (334 tests
+  in 26 suites), and `make lint` passes. Pending: preview captures against the brand board, the question on a device,
+  and a report from a device after opting in.
+- **Done.** Added the privacy-version gate, Profile switch, Sentry adapter, scrubbers, unit suites and dSYM upload step.
+  Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting suites, the analytics policy gate, the privacy
+  manifest, Profile data, consent withdrawal and the launch suites pass (125 tests). `make lint` passes. The Release
+  build has zero warnings in our code. Nothing was verified on a device.
+- **Done, with the package.** The owner added sentry-cocoa 9.36.1 (`Ryft` target only) in Xcode. Debug and clean
+  Release builds have zero warnings in our code. The adapter's checks on real SDK objects run inside the app
+  (`CrashReportingSelfCheck`, Debug only), because the test target can't import Sentry. 60 tests in 8 suites pass,
+  and `make lint` passes. Simulator end-to-end run through the gate with its Debug override: `Sentry test error
+  1796666930`, captured at 2026-12-07T18:08:50Z; a 2.4 KB request got HTTP 200 0.5 s later.
+- **Open.** Arrival in Sentry is to be confirmed in the `ryft-ios` project. Merge condition: the published privacy
+  2026-12-08 must name Sentry and describe opt-in crash reporting.
+- **PR #208 review round 1.** Disabled HTTP breadcrumbs, removed report URLs, normalized stack and image paths, and
+  closed transport and cache access on confirmed withdrawal, opt-out and account departure. The crash gate reads
+  the confirmed `GET /v1/me` consent and closes in the same turn a confirmed withdrawal is stored. Simulator (RYFT
+  sentry, iOS 27.2, 1 worker): the crash-reporting, Profile/Privacy, consent-withdrawal, analytics-policy and
+  privacy-manifest suites pass (71 tests in 10 suites, then the three Profile subpages suites), with one new regression test per finding. `make lint`
+  passes. End-to-end run through the gate's Debug override: `Sentry test error 1796669628`, captured at
+  2026-12-07T18:53:48Z; a 2.35 KB request got HTTP 200 0.2 s later. **Known residual:** an SDK file write
+  already in progress can recreate files in a retired cache directory after purge. Later starts use a fresh
+  directory and remove retired files.
+- **PR #208 review round 2.** Crash reporting waits for a fresh account read, and TestFlight keeps dSYMs if the pinned
+  CLI (`@sentry/cli` 3.8.3 via `npx`) cannot upload them. Simulator-verified (iOS 27.2): crash-reporting, privacy,
+  analytics-policy and privacy-manifest suites, 72 tests. Open: the next TestFlight run must show its archive's dSYM
+  UUID in Sentry.
+
 ## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
 
 - Done. The app side of platform #334 (D370–D374):

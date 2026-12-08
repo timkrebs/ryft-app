@@ -3,8 +3,8 @@ import Testing
 @testable import Ryft
 
 /// The privacy-version gate (platform D322): the sync events and the Quick log action go only while the account's
-/// current consent and the policy in force are versions that name that event (privacy 2026-11-28 §7 and 2026-12-01 §7
-/// name them), on top of the flag, the config and the opt-in. The check-in is named by no version, so it never goes. A
+/// current consent and the policy in force are versions that name that event (privacy 2026-11-28, 2026-12-01 and
+/// 2026-12-08 §7 name them), on top of the flag, the config and the opt-in. The check-in is named by no version. A
 /// version that doesn't name an event, or an unknown one, drops it before the sink; every other event is untouched.
 /// When the standing stops naming an event it named, the queue goes.
 @Suite("Analytics: the privacy-version gate")
@@ -14,6 +14,7 @@ struct AnalyticsPolicyGateTests {
     nonisolated private static let older = "2026-11-26"
     /// The privacy version in force since 2026-12-01.
     nonisolated private static let current = "2026-12-01"
+    nonisolated private static let december8 = "2026-12-08"
 
     /// One of each policy-named event.
     private let gated: [AnalyticsEvent] = [
@@ -33,13 +34,12 @@ struct AnalyticsPolicyGateTests {
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
     }
 
-    /// Privacy 2026-11-28 §7 and 2026-12-01 §7 name the sync events and the Quick log action; neither names the morning
-    /// check-in. It stays listed with no version: an event missing from the list would pass.
+    /// The published §7 names the sync events and the Quick log action. The morning check-in has no naming version.
     @Test func eachEventHasItsOwnNamingVersions() {
         #expect(AnalyticsCatalog.namingPolicyVersions == [
-            "sync_triggered": [Self.named, Self.current],
-            "sync_completed": [Self.named, Self.current],
-            "quick_log_action": [Self.named, Self.current],
+            "sync_triggered": [Self.named, Self.current, Self.december8],
+            "sync_completed": [Self.named, Self.current, Self.december8],
+            "quick_log_action": [Self.named, Self.current, Self.december8],
             "recovery_checkin": [],
             "plus": [],
             "onboarding_step_result": [],
@@ -86,10 +86,10 @@ struct AnalyticsPolicyGateTests {
         #expect(rig.analytics.running != nil)
     }
 
-    @Test func theSyncAndQuickLogEventsGoUnderBothVersions() {
+    @Test(arguments: [named, current, december8])
+    func theSyncAndQuickLogEventsGoUnderEachNamingVersion(version: String) {
         for name in ["sync_triggered", "sync_completed", "quick_log_action"] {
-            #expect(Analytics.policyCovers(name, .init(consented: Self.current, inForce: Self.current)), "\(name)")
-            #expect(Analytics.policyCovers(name, .init(consented: Self.named, inForce: Self.named)), "\(name)")
+            #expect(Analytics.policyCovers(name, .init(consented: version, inForce: version)), "\(name)")
         }
     }
 

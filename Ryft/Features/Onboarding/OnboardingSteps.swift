@@ -410,8 +410,11 @@ struct ConsentView: View {
     let model: OnboardingCoordinator
     var progress: FirstRunProgress?
     var back: (() -> Void)?
+    @Environment(\.appEnvironment) private var env
     @State private var agreed = false
     @State private var legal: LegalPage?
+    @State private var decidedCrashReportsPrompt = false
+    @State private var crashReportsPromptAccount: AccountBinding?
 
     var body: some View {
         OnboardingScreen(title: Text("Your health data, your consent"),
@@ -467,6 +470,13 @@ struct ConsentView: View {
             .disabled(model.isWorking)
             .padding(.top, ConsentSpec.checkboxGap)
             .accessibilityIdentifier("consent.checkbox")
+            if let account = crashReportsPromptAccount {
+                CrashReportsConsentCard(selection: env.crashReporting.answer) { answer in
+                    model.answerCrashReports(answer, for: account)
+                }
+                .disabled(model.isWorking || !account.isCurrent(in: env) || env.auth.isLeaving)
+                .padding(.top, OnboardingSpec.actionGap)
+            }
             OnboardingError(model: model)
             // Agree records the version on screen: with none known (the config didn't load), it waits for one.
             if model.policyVersion == nil, model.policyRead == .failed {
@@ -478,10 +488,13 @@ struct ConsentView: View {
             }
             // The version this step drew: a newer one arriving before the tap isn't agreed to.
             let shown = model.policyVersion
+            let showsCrashReportsPrompt = crashReportsPromptAccount != nil
             PillButton(Text("Agree and continue"), systemImage: PillButton.Icon.confirm, busy: model.isWorking) {
+                guard crashReportsPromptAccount?.isCurrent(in: env) ?? true,
+                      model.canAgree(healthConsent: agreed, showsCrashReportsPrompt: showsCrashReportsPrompt) else { return }
                 await model.agree(shown: shown)
             }
-            .disabled(!agreed || !model.canAgree)
+            .disabled(!model.canAgree(healthConsent: agreed, showsCrashReportsPrompt: showsCrashReportsPrompt))
             .padding(.top, model.errorMessage == nil ? ConsentSpec.primaryGap : OnboardingSpec.actionGap)
             .accessibilityIdentifier("consent.agree")
             LaterButton(title: "Not now") { model.later(.consent) }
@@ -496,8 +509,12 @@ struct ConsentView: View {
         .safariSheet($legal)
         .task { await model.loadPolicyIfMissing() }
         // Another version on screen: the tick was for the old one, so it is given again, deliberately.
-        .onChange(of: model.policyVersion) { old, new in
+        .onChange(of: model.policyVersion, initial: true) { old, new in
             if old != nil, new != nil, old != new { agreed = false }
+            // Decide once when the policy is first shown. Keep the card visible after a choice.
+            guard new != nil, !decidedCrashReportsPrompt else { return }
+            decidedCrashReportsPrompt = true
+            if model.showsCrashReportsOnReconsent { crashReportsPromptAccount = AccountBinding(env) }
         }
     }
 

@@ -193,7 +193,7 @@ enum OnboardingStepName: String, AnalyticsToken {
 
     init?(firstRunStep step: FirstRunStep) {
         switch step {
-        case .analytics: return nil
+        case .analytics, .crashReports: return nil
         case .health: self = .health
         case .notifications: self = .notifications
         case .trackerSetup: self = .trackerSetup

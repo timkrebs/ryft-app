@@ -30,6 +30,7 @@ enum ProfileRow: String, CaseIterable, Hashable, Identifiable, Sendable {
     case notifications, journal, heroNumerals, bedtime
     // Privacy
     case consent, reviewConsent, checkConsent, withdrawConsent, mealPhotoAllow, mealPhotoDeny, nutritionPrivacy, analytics
+    case crashReports
     // Account
     case email, timezone, signInMethods, changePassword, deleteAccount, signedIn
     // Resources and legal
@@ -91,7 +92,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
     struct Section: Identifiable, Equatable, Sendable {
         enum ID: Hashable, Sendable {
             case body, account, display, training, healthAccess, sync, healthWrites, advanced, syncDetails
-            case consent, mealPhotoConsent, analytics, nutritionPrivacy, yourData, version
+            case consent, mealPhotoConsent, analytics, crashReports, nutritionPrivacy, yourData, version
         }
 
         let id: ID
@@ -167,6 +168,8 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
                 .init(.consent, consentRows(f)),
                 .init(.mealPhotoConsent, f.showsMealPhotoConsent ? [.mealPhotoAllow, .mealPhotoDeny] : []),
                 .init(.analytics, f.isSignedIn && f.showsAnalytics ? [.analytics] : []),
+                // Demo keeps no per-account answer, so the switch would do nothing there.
+                .init(.crashReports, f.isSignedIn && !f.isDemo ? [.crashReports] : []),
                 .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo ? [.nutritionPrivacy] : []),
                 .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
                     + (f.isSignedIn ? [.deleteAccount] : [])),

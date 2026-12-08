@@ -19,6 +19,7 @@ Store "What's New".
 
 ### Added
 - With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
+- Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
 - The Plus introduction shows meal photos when they’re available with Plus.
 - Choose the meal type on the serving preview when adding a food to a new or existing meal.

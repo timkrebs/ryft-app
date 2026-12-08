@@ -98,7 +98,7 @@ struct ProfilePageCard: View {
         case .advanced: return model.bodySettings.rescoreStatus != nil || model.demoExitError != nil
         case .consent: return model.consentError != nil || model.consentCheckMessage != nil || model.consentDetail != nil
         case .yourData: return model.exportError != nil || (model.isSignedIn && model.accountError != nil) || showsDeletionNote
-        case .mealPhotoConsent, .analytics, .nutritionPrivacy, .version, .syncDetails: return false
+        case .mealPhotoConsent, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails: return false
         }
     }
 
@@ -184,7 +184,7 @@ struct ProfilePageCard: View {
                 if model.isSignedIn { accountError }
                 deletionNote
             }
-        case .mealPhotoConsent, .analytics, .nutritionPrivacy, .version, .syncDetails:
+        case .mealPhotoConsent, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails:
             EmptyView()
         }
     }

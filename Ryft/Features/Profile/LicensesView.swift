@@ -35,6 +35,11 @@ struct LicensesView: View {
               url: "https://github.com/microsoft/plcrashreporter"),
         Entry(name: "libwebp (in posthog-ios)", license: "BSD 3-Clause", holder: "Google Inc.",
               url: "https://chromium.googlesource.com/webm/libwebp"),
+        // sentry-cocoa 9.36.1 (ADR 0028) and its crash reporter derived from KSCrash.
+        Entry(name: "sentry-cocoa", license: "MIT", holder: "Sentry",
+              url: "https://github.com/getsentry/sentry-cocoa/blob/9.36.1/LICENSE.md"),
+        Entry(name: "KSCrash (in sentry-cocoa)", license: "MIT", holder: "Karl Stenerud",
+              url: "https://github.com/kstenerud/KSCrash"),
         Entry(name: "Satoshi typeface (Light, Regular, Medium, Bold)", license: "ITF Free Font License", holder: "Indian Type Foundry (Fontshare)",
               url: "https://www.fontshare.com/fonts/satoshi"),
         Entry(name: "Google Sans Medium", license: "SIL Open Font License 1.1", holder: "The Google Sans Project Authors",
