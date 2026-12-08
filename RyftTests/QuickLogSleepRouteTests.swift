@@ -40,16 +40,16 @@ struct QuickLogSleepRouteTests {
 
     @Test func availabilityFollowsTheRoute() {
         for sleep in [QuickLogSleepRoute.checkin, .manual] {
-            #expect(QuickLogAction.available(nutrition: false, train: false, myDay: false, canAddActivity: false,
-                                            journal: false, sleep: sleep) == [.sleep])
+            #expect(QuickLogRoute.available(nutrition: false, train: false, myDay: false, canAddActivity: false,
+                                           journal: false, sleep: sleep) == [.sleep])
         }
-        #expect(QuickLogAction.available(nutrition: false, train: false, myDay: true, canAddActivity: false,
-                                        journal: false, sleep: nil).isEmpty)
+        #expect(QuickLogRoute.available(nutrition: false, train: false, myDay: true, canAddActivity: false,
+                                       journal: false, sleep: nil).isEmpty)
         // The old entry point keeps main's rule: My Day on and offering Add sleep.
-        #expect(QuickLogAction.available(nutrition: false, train: false, myDay: true, canAddActivity: false,
-                                        journal: false, offersAddSleep: true) == [.sleep])
-        #expect(QuickLogAction.available(nutrition: false, train: false, myDay: false, canAddActivity: false,
-                                        journal: false, offersAddSleep: true).isEmpty)
+        #expect(QuickLogRoute.available(nutrition: false, train: false, myDay: true, canAddActivity: false,
+                                       journal: false, offersAddSleep: true) == [.sleep])
+        #expect(QuickLogRoute.available(nutrition: false, train: false, myDay: false, canAddActivity: false,
+                                       journal: false, offersAddSleep: true).isEmpty)
     }
 
     /// The store's side of "the night has no tracker sleep": a due night is offered, a wearable night isn't, and

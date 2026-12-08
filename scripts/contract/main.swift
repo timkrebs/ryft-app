@@ -49,6 +49,17 @@ let types: [String: (Data) throws -> Void] = [
     "BehaviorImpacts": { _ = try decoder.decode(BehaviorImpacts.self, from: $0) },
     "GoalProfile": { _ = try decoder.decode(NutritionGoalProfile.self, from: $0) },
     "GoalProfilePreconditionFailed": { _ = try decoder.decode(GoalProfilePreconditionFailed.self, from: $0) },
+    "APIErrorBody": { _ = try decoder.decode(APIErrorBody.self, from: $0) },
+    "HydrationTag": { _ = try decoder.decode(HydrationTag.self, from: $0) },
+    "HydrationTagList": { _ = try decoder.decode(HydrationTagList.self, from: $0) },
+    "HydrationTagInput": { _ = try decoder.decode(HydrationTagInput.self, from: $0) },
+    "HydrationLogInput": { _ = try decoder.decode(HydrationLogInput.self, from: $0) },
+    "HydrationLog": { _ = try decoder.decode(HydrationLog.self, from: $0) },
+    "HydrationChanges": { _ = try decoder.decode(HydrationChanges.self, from: $0) },
+    "HydrationDay": { _ = try decoder.decode(HydrationDay.self, from: $0) },
+    "[HydrationDay]": { _ = try decoder.decode([HydrationDay].self, from: $0) },
+    "HydrationGoal": { _ = try decoder.decode(HydrationGoal.self, from: $0) },
+    "HydrationExportPage": { _ = try decoder.decode(HydrationExportPage.self, from: $0) },
 ]
 
 let dir = URL(fileURLWithPath: CommandLine.arguments[1])

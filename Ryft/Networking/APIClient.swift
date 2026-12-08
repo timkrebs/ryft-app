@@ -326,6 +326,10 @@ final class APIClient: RyftDataSource {
 
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Hydration checks the account and its write or read gate again immediately before dispatch.
+    @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// The hydration outbox checks which grant a data write's refusal belongs to.
+    @TaskLocal static var deferredConsentGate = false
 
     /// A `PATCH /v1/me` that sets sex or weight (#170, Codex round 2): asked right before each attempt leaves, after the
     /// bearer and App Attest awaits and every retry's wait, since consent or the capability can change meanwhile. It
@@ -608,6 +612,9 @@ final class APIClient: RyftDataSource {
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
+            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
+                throw CancellationError()
+            }
             if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
                 do {
                     try await check()
@@ -709,7 +716,10 @@ final class APIClient: RyftDataSource {
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
             APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
-            if reportsGates, let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
+            if reportsGates, let gate = error.gate,
+               !(Self.deferredConsentGate && path.hasPrefix("/v1/hydration/") && gate == .consentRequired) {
+                await status.observe([gate], enforced: true, epoch: epoch)
+            }
             await status.record(.init(date: .now, method: method, path: path, status: code,
                                       code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
             if code == 412, body?.code == .preconditionFailed,
@@ -764,9 +774,8 @@ final class APIClient: RyftDataSource {
         return await AuthService.shared
     }
 
-    private func statusSink() async -> APIStatus {
-        if let status { return status }
-        return await APIStatus.shared
+    @MainActor func statusSink() -> APIStatus {
+        status ?? .shared
     }
 
     /// Match translated Platform names to the app language. Unsupported languages fall back to English.

@@ -53,6 +53,23 @@
         }
       }
     },
+    "%@ + %@ from training" : {
+      "comment" : "Hydration guide breakdown. The base volume comes first, then the part from training.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ + %@ from training"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ + %@ durch Training"
+          }
+        }
+      }
+    },
     "%@ / %@ %@" : {
       "comment" : "Known nutrient intake, target and abbreviated unit.",
       "localizations" : {
@@ -466,6 +483,22 @@
         }
       }
     },
+    "%@ ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml"
+          }
+        }
+      }
+    },
     "%@ ml/kg/min" : {
       "localizations" : {
         "en" : {
@@ -538,6 +571,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ von %2$@ Kilokalorien"
+          }
+        }
+      }
+    },
+    "%@ of %@ ml" : {
+      "comment" : "Hydration progress. Today's total comes first, then the daily guide value.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ of %@ ml"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ von %@ ml"
           }
         }
       }
@@ -3954,6 +4004,22 @@
         }
       }
     },
+    "100 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 %"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "100 %"
+          }
+        }
+      }
+    },
     "10 h" : {
       "comment" : "Sleep's duration ruler: the scale's end, ten hours.",
       "localizations" : {
@@ -4057,6 +4123,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "4 h"
+          }
+        }
+      }
+    },
+    "50 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "50 %"
           }
         }
       }
@@ -4624,6 +4706,22 @@
         }
       }
     },
+    "Add %@ of water" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@ of water"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Wasser hinzufügen"
+          }
+        }
+      }
+    },
     "Add a food to save a meal." : {
       "localizations" : {
         "en" : {
@@ -4870,6 +4968,22 @@
         }
       }
     },
+    "Add water" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add water"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasser hinzufügen"
+          }
+        }
+      }
+    },
     "Add workouts file" : {
       "comment" : "Training import D2: opens the picker.",
       "localizations" : {
@@ -5077,6 +5191,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlaf erfassen"
+          }
+        }
+      }
+    },
+    "Adjust to 50 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust to 50 %"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf 50 % ändern"
           }
         }
       }
@@ -5360,6 +5490,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bereits in RYFT"
+          }
+        }
+      }
+    },
+    "Already logged just now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already logged just now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade eben schon erfasst"
           }
         }
       }
@@ -5711,6 +5857,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fragen"
+          }
+        }
+      }
+    },
+    "Ask (50 % or 100 %)" : {
+      "comment" : "Hydration sticker mode that asks for a portion.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask (50 % or 100 %)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fragen (50 % oder 100 %)"
           }
         }
       }
@@ -6462,6 +6625,22 @@
         }
       }
     },
+    "Caffeine (mg)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caffeine (mg)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koffein (mg)"
+          }
+        }
+      }
+    },
     "Caffeine cutoff" : {
       "localizations" : {
         "de" : {
@@ -6737,6 +6916,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antwort ändern"
+          }
+        }
+      }
+    },
+    "Change the last one to 50 %" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the last one to 50 %"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzten Eintrag auf 50 % ändern"
           }
         }
       }
@@ -11687,6 +11882,16 @@
         }
       }
     },
+    "Coffee" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee"
+          }
+        }
+      }
+    },
     "Collapsed" : {
       "comment" : "VoiceOver value of a closed setup card.",
       "localizations" : {
@@ -12106,6 +12311,22 @@
         }
       }
     },
+    "Couldn't read the sticker yet. Scan it again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't read the sticker yet. Scan it again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Sticker konnte noch nicht gelesen werden. Scanne ihn erneut."
+          }
+        }
+      }
+    },
     "Couldn't refresh. Last updated %@." : {
       "localizations" : {
         "en" : {
@@ -12320,6 +12541,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eigener Zeitraum"
+          }
+        }
+      }
+    },
+    "Custom volume" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom volume"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenes Volumen"
+          }
+        }
+      }
+    },
+    "Custom volume (ml)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom volume (ml)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigenes Volumen (ml)"
           }
         }
       }
@@ -12570,6 +12823,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mahlzeit löschen"
+          }
+        }
+      }
+    },
+    "Delete sticker?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete sticker?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber löschen?"
+          }
+        }
+      }
+    },
+    "Delete the last one" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete the last one"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Letzten Eintrag löschen"
           }
         }
       }
@@ -13006,6 +13291,54 @@
         }
       }
     },
+    "Drink logged" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drink logged"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getränk erfasst"
+          }
+        }
+      }
+    },
+    "Drink type" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drink type"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getränk"
+          }
+        }
+      }
+    },
+    "Drinks logged with this sticker are kept." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drinks logged with this sticker are kept."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getränke, die du mit diesem Aufkleber erfasst hast, bleiben gespeichert."
+          }
+        }
+      }
+    },
     "Duration · h:mm" : {
       "comment" : "Activity detail: under the hero numeral, what it shows and how (hours:minutes).",
       "localizations" : {
@@ -13175,6 +13508,22 @@
         }
       }
     },
+    "Edit sticker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit sticker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber bearbeiten"
+          }
+        }
+      }
+    },
     "Edit targets" : {
       "comment" : "Title of the sheet that edits one exercise's targets in a workout.",
       "localizations" : {
@@ -13283,6 +13632,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anstrengung"
+          }
+        }
+      }
+    },
+    "Electrolytes" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elektrolyte"
           }
         }
       }
@@ -13511,6 +13870,22 @@
         }
       }
     },
+    "Enter a caffeine amount from 0 to 1,000 mg." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a caffeine amount from 0 to 1,000 mg."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine Koffeinmenge von 0 bis 1.000 mg ein."
+          }
+        }
+      }
+    },
     "Enter a distance above 0." : {
       "comment" : "Add activity: the distance can't be read or is out of range.",
       "localizations" : {
@@ -13522,12 +13897,60 @@
         }
       }
     },
+    "Enter a name with 1–60 characters." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a name with 1–60 characters."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib einen Namen mit 1–60 Zeichen ein."
+          }
+        }
+      }
+    },
     "Enter a sport, duration, and start time on the selected day." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gib für den ausgewählten Tag Sportart, Dauer und Startzeit ein."
+          }
+        }
+      }
+    },
+    "Enter a volume from 1 to 5,000 ml." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a volume from 1 to 5,000 ml."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib ein Volumen von 1 bis 5.000 ml ein."
+          }
+        }
+      }
+    },
+    "Enter a volume from 50 to 3,000 ml." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a volume from 50 to 3,000 ml."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib ein Volumen von 50 bis 3.000 ml ein."
           }
         }
       }
@@ -13710,6 +14133,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geschätzt aus deinem Morgen-Check-in."
+          }
+        }
+      }
+    },
+    "Estimated guide value %@ ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimated guide value %@ ml"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzter Richtwert %@ ml"
           }
         }
       }
@@ -14735,6 +15174,38 @@
         }
       }
     },
+    "Guide value %@ ml" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide value %@ ml"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtwert %@ ml"
+          }
+        }
+      }
+    },
+    "Guide value %@ ml (no weight)" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guide value %@ ml (no weight)"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Richtwert %@ ml (ohne Gewicht)"
+          }
+        }
+      }
+    },
     "Gut-trained for endurance fueling" : {
       "localizations" : {
         "de" : {
@@ -15213,6 +15684,22 @@
         }
       }
     },
+    "How much did you drink?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How much did you drink?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel hast du getrunken?"
+          }
+        }
+      }
+    },
     "How much the midpoint of your sleep moves from night to night, over at least 7 nights. 30 minutes or less adds nothing; more adds years." : {
       "localizations" : {
         "en" : {
@@ -15394,6 +15881,49 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Huang, Mariani und Redline, Journal of the American College of Cardiology, 2020"
+          }
+        }
+      }
+    },
+    "Hydration" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hydration"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flüssigkeit"
+          }
+        }
+      }
+    },
+    "Hydration changed on another device. Review it and try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hydration changed on another device. Review it and try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten wurden auf einem anderen Gerät geändert. Prüfe sie und versuch es erneut."
+          }
+        }
+      }
+    },
+    "Hydration couldn’t sync. Try again later." : {
+      "comment" : "Hydration: the drink and tag store could not sync.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten konnten nicht synchronisiert werden. Versuch es später noch einmal."
           }
         }
       }
@@ -16019,6 +16549,22 @@
         }
       }
     },
+    "Include caffeine" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Include caffeine"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koffein erfassen"
+          }
+        }
+      }
+    },
     "Include diagnostics" : {
       "localizations" : {
         "de" : {
@@ -16057,6 +16603,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fläche über dem Ausgangswert"
+          }
+        }
+      }
+    },
+    "Instant" : {
+      "comment" : "Hydration sticker mode that logs immediately.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instant"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sofort"
           }
         }
       }
@@ -16722,6 +17285,38 @@
         }
       }
     },
+    "Log a drink now" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a drink now"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt ein Getränk erfassen"
+          }
+        }
+      }
+    },
+    "Log again" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log again"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch einmal erfassen"
+          }
+        }
+      }
+    },
     "Log at least 30% of your energy target and foods with enough nutrient information." : {
       "localizations" : {
         "de" : {
@@ -16763,12 +17358,44 @@
         }
       }
     },
+    "Logged %@, %@ ml. Today %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logged %@, %@ ml. Today %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfasst: %@, %@ ml. Heute %@."
+          }
+        }
+      }
+    },
     "Logged nutrients" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erfasste Nährstoffe"
+          }
+        }
+      }
+    },
+    "Logging mode" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Logging mode"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfassungsmodus"
           }
         }
       }
@@ -19364,6 +19991,22 @@
         }
       }
     },
+    "Recently deleted" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gelöscht"
+          }
+        }
+      }
+    },
     "Reconnect account" : {
       "localizations" : {
         "de" : {
@@ -19839,6 +20482,22 @@
         }
       }
     },
+    "Restore" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederherstellen"
+          }
+        }
+      }
+    },
     "Restore purchases" : {
       "comment" : "Button that checks the App Store for a subscription the user already has (Plus introduction and Profile). Use Apple's own wording.",
       "localizations" : {
@@ -19846,6 +20505,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Käufe wiederherstellen"
+          }
+        }
+      }
+    },
+    "Restore sticker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore sticker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber wiederherstellen"
           }
         }
       }
@@ -20490,6 +21165,22 @@
         }
       }
     },
+    "Saved on this iPhone, syncs when online" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on this iPhone, syncs when online"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone gespeichert. Wird synchronisiert, sobald du online bist."
+          }
+        }
+      }
+    },
     "Saved on this iPhone. It will be sent once you've agreed to the privacy policy." : {
       "comment" : "Today's morning check-in is waiting for the health data consent.",
       "localizations" : {
@@ -20550,6 +21241,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wird gespeichert …"
+          }
+        }
+      }
+    },
+    "Scan a RYFT sticker with your iPhone to set up a drink you can log with a tap." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan a RYFT sticker with your iPhone to set up a drink you can log with a tap."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanne einen RYFT-Aufkleber mit deinem iPhone, um ein Getränk einzurichten, das du per Antippen erfassen kannst."
           }
         }
       }
@@ -20822,6 +21529,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trainingsziel festlegen"
+          }
+        }
+      }
+    },
+    "Set up sticker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set up sticker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber einrichten"
           }
         }
       }
@@ -21329,6 +22052,70 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Status"
+          }
+        }
+      }
+    },
+    "Sticker" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticker"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber"
+          }
+        }
+      }
+    },
+    "Sticker ID" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticker ID"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber-ID"
+          }
+        }
+      }
+    },
+    "Sticker name" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sticker name"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name des Aufklebers"
+          }
+        }
+      }
+    },
+    "Stickers" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stickers"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber"
           }
         }
       }
@@ -22787,6 +23574,38 @@
         }
       }
     },
+    "The sticker can be restored after its deletion syncs." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sticker can be restored after its deletion syncs."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst den Aufkleber wiederherstellen, sobald die Löschung synchronisiert ist."
+          }
+        }
+      }
+    },
+    "The sticker couldn’t be saved. Try again." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sticker couldn’t be saved. Try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Aufkleber konnte nicht gespeichert werden. Versuch es erneut."
+          }
+        }
+      }
+    },
     "The study is observational: its figures describe groups of people, not what one habit does for you." : {
       "localizations" : {
         "en" : {
@@ -22991,6 +23810,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Übungsverlauf konnte nicht geladen werden. Versuche es erneut."
+          }
+        }
+      }
+    },
+    "This is a guide value. It is not a medical recommendation." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a guide value. It is not a medical recommendation."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist ein Richtwert und keine medizinische Empfehlung."
           }
         }
       }
@@ -27796,6 +28631,16 @@
         }
       }
     },
+    "Tea" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tee"
+          }
+        }
+      }
+    },
     "Tell RYFT what you wear to see how to set up your data." : {
       "comment" : "Devices & sync when no tracker is chosen.",
       "localizations" : {
@@ -28481,6 +29326,22 @@
         }
       }
     },
+    "This sticker was deleted." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker was deleted."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber wurde gelöscht."
+          }
+        }
+      }
+    },
     "This stops future direct sync and removes health data imported through this connection. Any copies synced through Apple Health are kept. RYFT asks the provider to revoke access when supported." : {
       "localizations" : {
         "de" : {
@@ -28827,6 +29688,22 @@
         }
       }
     },
+    "Today %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heute %@"
+          }
+        }
+      }
+    },
     "Today · %@" : {
       "comment" : "My Day's header under \"My Day\": today, then its date (\"Wed, Nov 18\").",
       "localizations" : {
@@ -28834,6 +29711,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heute · %@"
+          }
+        }
+      }
+    },
+    "Today's hydration" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's hydration"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutige Trinkmenge"
           }
         }
       }
@@ -29017,6 +29910,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Noch %1$@. Als Nächstes: %2$@"
+          }
+        }
+      }
+    },
+    "Travel mug" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travel mug"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thermobecher"
           }
         }
       }
@@ -30052,6 +30961,22 @@
         }
       }
     },
+    "Waiting to sync" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to sync"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wartet auf Synchronisierung"
+          }
+        }
+      }
+    },
     "waiting…" : {
       "localizations" : {
         "de" : {
@@ -30132,6 +31057,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wasser"
+          }
+        }
+      }
+    },
+    "Water bottle" : {
+      "comment" : "Name of the sample hydration sticker in Demo data.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasserflasche"
           }
         }
       }
@@ -30785,6 +31721,23 @@
         }
       }
     },
+    "Write a sticker — coming soon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write a sticker — coming soon"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber beschreiben – demnächst"
+          }
+        }
+      }
+    },
     "years" : {
       "localizations" : {
         "en" : {
@@ -30975,6 +31928,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für dieses Konto stehen folgende Anmeldemethoden zur Verfügung:"
+          }
+        }
+      }
+    },
+    "You have %lld stickers. Delete one to set up another." : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld sticker. Delete it to set up another."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "You have %lld stickers. Delete one to set up another."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du hast %lld Aufkleber. Lösche ihn, um einen neuen einzurichten."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Du hast %lld Aufkleber. Lösche einen, um einen neuen einzurichten."
+                }
+              }
+            }
           }
         }
       }
@@ -33183,6 +34176,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ein Tag aus %@"
+          }
+        }
+      }
+    },
+    "A drink from %@ may not have saved." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A drink from %@ may not have saved."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Getränk von %@ Uhr wurde möglicherweise nicht gespeichert."
           }
         }
       }

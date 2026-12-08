@@ -1,0 +1,16 @@
+{
+  "local_date": "2026-12-07",
+  "total_ml": 500,
+  "volume_ml": 500,
+  "log_count": 1,
+  "caffeine_mg": 0,
+  "goal": {
+    "goal_ml": 2950,
+    "base_ml": 2310,
+    "sweat_ml": 640,
+    "body_mass_kg": 70,
+    "fallback": false,
+    "sweat_source": "n2r",
+    "formula_version": "1.0.0"
+  }
+}

@@ -128,6 +128,9 @@ final class AppEnvironment {
     var recoveryCheckinEnabled: Bool {
         flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
     }
+    var hydrationEnabled: Bool {
+        flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+    }
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
     }
@@ -140,6 +143,8 @@ final class AppEnvironment {
     /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
     /// once RYFT's word is stored, like every other upload. Closed until wired.
     var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
+    /// The shared gate for hydration writes and erasures. Closed until `ScreenModels` wires it.
+    var hydrationGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
     /// The shared health-data upload gate for meal photos. Closed until `ScreenModels` wires it.
     var mealPhotoGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
@@ -245,6 +250,7 @@ final class AppEnvironment {
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
         env.recoveryGate = { _ in nil }
+        env.hydrationGate = { _ in nil }
         return env
     }
 
@@ -269,6 +275,7 @@ final class AppEnvironment {
             content: content, analyticsSink: analyticsSink, background: background, storeKit: storeKit)
         // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
         env.recoveryGate = { _ in nil }
+        env.hydrationGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second
         // window doesn't hold back reads issued at one instant. Suites about retry timing and the
         // budget set their own (`reads.random`, `reads.budget`).

@@ -3,6 +3,19 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Hydration: the expected consent grant on data writes (open, 2026-12-08)
+
+Follow-up to platform #342.
+
+- **Motivation.** The app revalidates the consent grant with `GET /v1/me` before draining hydration data writes. If
+  another device withdraws and regrants consent between that read and the write, the server can admit a drink staged
+  under the withdrawn grant.
+- **Desired shape.** Add an optional header or field to `POST /v1/hydration/logs`, `PATCH /v1/hydration/logs/{id}`,
+  `PUT /v1/hydration/tags/{id}` and `POST /v1/hydration/tags/{id}/restore`. It carries the grant the app staged the
+  write under, using `policy_version` and `granted_at` as returned by `GET /v1/me`. Compare it with the current grant
+  inside the write transaction and return `403 consent_required` on a mismatch. When the header or field is absent,
+  keep today's behaviour.
+
 ## Meal recognition from a photo (D3, 2026-12-07)
 
 From building the app side of platform #334 (D370–D374) against the contract and its fixtures (nothing served yet).

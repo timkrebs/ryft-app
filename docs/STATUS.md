@@ -1,5 +1,38 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
+
+- Done. The app side of platform PR #342 at `c9e200ff` (D390–D395, not merged): wire models, the client, the five
+  `409` codes, `HydrationGuide` (formula 1.0.0, all eight vectors), an offline-first `HydrationStore` (per-account
+  mirror and change feed, an ordered queue replayed by `client_log_id`, `hydration_sync_reset`, the conflict table,
+  erasures kept through sign-out), the `/h/{uuid}` link and `HydrationScanCoordinator` (setup, restore, 120 s
+  duplicate sheet, ask 50 %/100 %, haptic and the 4 s banner with Adjust and Undo), the Nutrition card, the sticker
+  sheets and list, and Add water in Quick log. EN + DE. Plan and decisions: `docs/work/2026-12-07-hydration-b1/plan.md`.
+- Codex review r1, all seven fixed with a test each. Queued writes follow their consent grant, a missing edit checks the change
+  feed, ambiguous drinks wait for a decision after a reset, sticker setup uses the server revision, scan success waits
+  for a local save, the 50 % action uses the full serving, and the banner appears and starts its timer on the active surface.
+- Review r2 adds a regression test for each fix. Each drain revalidates consent before sending data writes. A late
+  refusal for a replaced grant leaves the current grant open and resumes draining its writes in the same pass.
+  `Retry-After` schedules an account-bound retry, with a dashboard action for retrying immediately. A bare `404`
+  backs off when the reconciled log or edited sticker is still live.
+- Known residual (F1). A withdrawal and regrant on another device between this phone's `GET /v1/me` and its write can
+  still admit a drink staged under the old grant until the platform checks the expected grant ([API request](API_REQUESTS.md#hydration-the-expected-consent-grant-on-data-writes-open-2026-12-08)).
+- Known residual (F4). A queued sticker restore whose `404` came from a flag flip is dropped while its tombstone still
+  exists. The user can restore it again from Recently deleted. Review r1's test pins that drop, and r2 did not change it.
+- Known residual (F1). When the revalidating `GET /v1/me` sends nothing (`.me` is waiting out a `Retry-After`), data
+  writes stay queued without a scheduled retry. The next log, the card appearing or a reconnect sends them.
+- The r2 change lets the hydration outbox, not `APIClient`, record a data write's `403 consent_required`
+  (`APIClient.deferredConsentGate`, hydration paths only), so it can tell a stale grant's refusal from the current one's.
+- Review r2 was verified on the simulator only (iOS 27.2): 236 tests in the hydration, Nutrition, Quick log, router and
+  `APIClientStatus` suites, each new test revert-checked. The card's new failed state and Try again were not captured
+  as a preview shot.
+- Verified on the simulator only (iOS 27.2) before review r1: unit suites, and the previews as shots (`HydrationShotsTests`, EN/DE,
+  default and AX3). Nothing on a device: a real sticker scan needs the Associated Domains capability and the AASA.
+- A sticker scan waits up to 5 seconds for the account's first config. If it still hasn't arrived, RYFT asks for another scan.
+- Open: B2 (CoreNFC writer, HealthKit water and caffeine, `healthkit_sample_uuid`).
+- Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
+  lists `/h/*` for the app.
+
 ## 2026-12-07 · Crash reports (ADR 0028)
 
 - **Opt-in decision.** Crash reporting defaults to off for each account. First-run onboarding and re-consent ask

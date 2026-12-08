@@ -496,6 +496,40 @@ extension APIClientStatusTests {
         #expect(await status.failures.first?.code == "consent_required")
     }
 
+    @MainActor
+    @Test func hydrationConsentRefusalCanBeDeferredWithoutChangingTheError() async {
+        let status = APIStatus()
+        var refusals: [APIErrorCode] = []
+        status.onGate = { code, refused in
+            if refused { refusals.append(code) }
+        }
+        let reply = StubURLProtocol.Reply(status: 403, body: Self.codeBody("consent_required"))
+        StubURLProtocol.script([reply, reply])
+        let client = gatedClient(status)
+        let path = "/v1/hydration/logs"
+        let requestID = "01a15a69-7142-7a8b-aba2-c099a5fcd1e4"
+        let isExpectedError: (Error) -> Bool = { error in
+            let error = error as? APIError
+            return error?.status == 403 && error?.gate == .consentRequired && error?.requestID == requestID
+        }
+
+        await #expect {
+            try await APIClient.$deferredConsentGate.withValue(true) {
+                try await client.data("POST", path: path, body: ["a": 1], base: base)
+            }
+        } throws: { isExpectedError($0) }
+        #expect(status.gates.isEmpty)
+        #expect(refusals.isEmpty)
+        #expect(status.failures.map(\.code) == ["consent_required"])
+
+        await #expect {
+            try await client.data("POST", path: path, body: ["a": 1], base: base)
+        } throws: { isExpectedError($0) }
+        #expect(status.gates == [.consentRequired])
+        #expect(refusals == [.consentRequired])
+        #expect(status.failures.map(\.code) == ["consent_required", "consent_required"])
+    }
+
     @Test func everyAnsweredRequestIsLoggedForSyncDetails() async throws {
         let status = await APIStatus()
         StubURLProtocol.script([.init(status: 200, headers: ["X-Request-ID": "rid-ok"]),

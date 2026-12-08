@@ -18,6 +18,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
 - Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
 - The Plus introduction shows meal photos when they’re available with Plus.
@@ -217,6 +218,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.
 - Strain, Sleep and My Day keep showing the demo's day after midnight, including its workouts and activities. Changing the phone's time zone keeps demo day details on the selected date.
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
 - Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.

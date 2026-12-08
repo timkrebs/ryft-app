@@ -19,6 +19,8 @@ import Foundation
 /// | `/train/history` | past sessions (the `pr` insight) |
 /// | `/auth/callback` | email confirmation and password reset (Supabase) |
 /// | `/invite/<code>` | the invite step, with the code filled in |
+/// | `/h/<uuid>` | a hydration sticker, on `ryftlab.de` or via `ryft://h/<uuid>` |
+/// | malformed hydration sticker paths | ignored |
 /// | anything else on our host | Today |
 enum AppRoute: Equatable {
     case today
@@ -36,6 +38,8 @@ enum AppRoute: Equatable {
     case authCallback(URL)
     /// A beta invite: the code fills in the invite step.
     case invite(code: String)
+    case hydrationTag(UUID)
+    case ignored
 
     static let host = "ryftlab.de"
     static let scheme = "ryft"
@@ -44,15 +48,29 @@ enum AppRoute: Equatable {
     /// path the app doesn't know open Today.
     init?(url: URL) {
         let parts: [String]
-        switch url.scheme?.lowercased() {
+        let scheme = url.scheme?.lowercased()
+        let host = url.host?.lowercased()
+        switch scheme {
         case "https":
-            guard let host = url.host?.lowercased(), host == Self.host || host == "www." + Self.host else { return nil }
+            guard host == Self.host || host == "www." + Self.host else { return nil }
             parts = url.pathComponents.filter { $0 != "/" }
         case Self.scheme:
             // ryft://day/2026-10-19: the first segment is the URL's host.
             parts = [url.host].compactMap { $0 } + url.pathComponents.filter { $0 != "/" }
         default:
             return nil
+        }
+        if parts.first == "h", scheme == Self.scheme || host == Self.host {
+            let prefix = scheme == Self.scheme ? "/" : "/h/"
+            let path = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedPath
+            // Path components can hide repeated or trailing slashes.
+            guard parts.count == 2, path == prefix + parts[1], parts[1].utf8.count == 36,
+                  let id = UUID(uuidString: parts[1]), id.uuidString != "00000000-0000-0000-0000-000000000000" else {
+                self = .ignored
+                return
+            }
+            self = .hydrationTag(id)
+            return
         }
         self = Self.route(parts, url: url) ?? .today
     }
@@ -101,15 +119,19 @@ enum AppRoute: Equatable {
         case .trainPlan(let id): path = "train/plan/\(id.uuidString.lowercased())"
         case .trainHistory: path = "train/history"
         case .invite(let code): path = "invite/\(code)"
+        case .hydrationTag(let id): path = "h/\(id.uuidString.lowercased())"
         case .authCallback(let url): return url
+        case .ignored: return nil
         }
         return URL(string: "https://\(Self.host)/\(path)")
     }
 
-    /// Needs a signed-in account (everything but the auth callback).
+    /// Needs a signed-in account to open.
     var needsSession: Bool {
-        if case .authCallback = self { return false }
-        return true
+        switch self {
+        case .authCallback, .ignored: return false
+        default: return true
+        }
     }
 
     /// Where an insight card leads: its trend; `behavior-impact` the Behaviors

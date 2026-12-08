@@ -5,6 +5,7 @@
 set -eu
 api="${1:-../plattform/docs/API.md}"
 set -- Ryft/Networking/Models.swift Ryft/Networking/Models+Status.swift Ryft/Networking/Models+Coach.swift \
+  Ryft/Networking/Models+Hydration.swift \
   Ryft/Networking/DateParsing.swift Ryft/Networking/SleepMath.swift \
   Ryft/App/Formatting.swift Ryft/App/Rounding.swift scripts/contract/main.swift
 

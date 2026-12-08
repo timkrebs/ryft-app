@@ -42,7 +42,21 @@ MAP = [
     ("`GET /v1/behaviors/impact`", "BehaviorImpacts", 0),
 ]
 
-TAGGED_TYPES = ("GoalProfile", "GoalProfilePreconditionFailed")
+TAGGED_TYPES = {
+    "model.GoalProfile": "GoalProfile",
+    "model.GoalProfilePreconditionFailed": "GoalProfilePreconditionFailed",
+    "model.APIError": "APIErrorBody",
+    "model.HydrationTag": "HydrationTag",
+    "model.HydrationTagList": "HydrationTagList",
+    "model.HydrationTagInput": "HydrationTagInput",
+    "model.HydrationLogInput": "HydrationLogInput",
+    "model.HydrationLog": "HydrationLog",
+    "model.HydrationChanges": "HydrationChanges",
+    "model.HydrationDay": "HydrationDay",
+    "[]model.HydrationDay": "[HydrationDay]",
+    "model.HydrationGoal": "HydrationGoal",
+    "model.HydrationExportPage": "HydrationExportPage",
+}
 
 # Headings whose block is one JSON object per line, each a partial row ("the changed fields only").
 # They become a list of rows with the required `day` added, so the app decodes them as DailyScore.
@@ -88,11 +102,11 @@ def main() -> int:
             continue
         name = re.sub(r"[\[\]]", "", typ) + ("-list" if typ.startswith("[") else "")
         examples.append((needle, typ, name, found[index]))
-    for typ in TAGGED_TYPES:
-        tag = f"model.{typ}"
+    for tag, typ in TAGGED_TYPES.items():
+        name = f"{typ[1:-1]}-list" if typ.startswith("[") else typ
         pattern = rf"<!-- type: {re.escape(tag)} -->\s*^```json\n(.*?)\n```"
         for index, body in enumerate(re.findall(pattern, doc, re.M | re.S), start=1):
-            examples.append((tag, typ, f"{typ}-{index}", body))
+            examples.append((tag, typ, f"{name}-{index}", body))
     for needle, typ, name, example in examples:
         body = resolve(clean(example), known)
         if needle in FRAGMENTS:

@@ -299,9 +299,12 @@ struct AnalyticsEventTests {
     }
 
     @Test func errorCodeCoversEveryAPIErrorCode() {
-        let connectionCodes: Set<APIErrorCode> = [.unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired]
+        let unknownCodes: Set<APIErrorCode> = [
+            .unknownProvider, .connectionLimit, .connectTicketInvalid, .connectExpired,
+            .hydrationTagLimit, .hydrationTagDeleted, .hydrationSyncReset, .hydrationConflict, .revisionConflict,
+        ]
         for code in APIErrorCode.allCases {
-            let expected = connectionCodes.contains(code) ? "unknown" : code.rawValue
+            let expected = unknownCodes.contains(code) ? "unknown" : code.rawValue
             #expect(AnalyticsErrorCode(code.rawValue).rawValue == expected, "\(code)")
         }
         // And the other way: nothing but the two bucket words is outside the platform's codes.
@@ -327,7 +330,11 @@ struct AnalyticsEventTests {
 
     @Test func quickLogSendsOnlyTheChosenAction() {
         let tokens = ["log_meal", "scan_barcode", "start_workout", "add_activity", "journal", "add_sleep"]
-        let events = QuickLogAction.allCases.map { AnalyticsEvent.quickLogAction($0.analytics) }
+        let actions = QuickLogAction.available(QuickLogRoute.allCases, hydration: true)
+        let events = actions.compactMap { action -> AnalyticsEvent? in
+            guard case .route(let route) = action else { return nil }
+            return .quickLogAction(route.analytics)
+        }
         #expect(events.allSatisfy { $0.name == "quick_log_action" })
         #expect(events.map(\.properties) == tokens.map { ["action": $0] })
         #expect(AnalyticsCatalog.events["quick_log_action"] == ["action": Set(tokens)])

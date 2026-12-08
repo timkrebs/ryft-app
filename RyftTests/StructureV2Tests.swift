@@ -116,21 +116,30 @@ struct StructureV2Tests {
         #expect(!AppEnvironment.test(auth: signedOut, flags: [.nutritionEnabled: true]).showsNutritionEntry)
         #expect(!AppEnvironment.test().showsNutritionEntry)
 
-        #expect(QuickLogAction.available(nutrition: demo.showsNutritionEntry, train: true, myDay: false,
-                                        canAddActivity: false, journal: false, offersAddSleep: false) == [.workout])
-        #expect(QuickLogAction.available(nutrition: live.showsNutritionEntry, train: true, myDay: true,
-                                        canAddActivity: true, journal: true, offersAddSleep: true) == QuickLogAction.allCases)
-        #expect(QuickLogAction.available(nutrition: true, train: false, myDay: true,
-                                        canAddActivity: false, journal: true, offersAddSleep: false) == [.meal, .barcode, .journal])
-        #expect(QuickLogAction.available(nutrition: false, train: false, myDay: false,
-                                        canAddActivity: true, journal: false, offersAddSleep: true).isEmpty)
+        #expect(QuickLogRoute.available(nutrition: demo.showsNutritionEntry, train: true, myDay: false,
+                                       canAddActivity: false, journal: false, offersAddSleep: false) == [.workout])
+        #expect(QuickLogRoute.available(nutrition: live.showsNutritionEntry, train: true, myDay: true,
+                                       canAddActivity: true, journal: true, offersAddSleep: true) == QuickLogRoute.allCases)
+        #expect(QuickLogRoute.available(nutrition: true, train: false, myDay: true,
+                                       canAddActivity: false, journal: true, offersAddSleep: false) == [.meal, .barcode, .journal])
+        #expect(QuickLogRoute.available(nutrition: false, train: false, myDay: false,
+                                       canAddActivity: true, journal: false, offersAddSleep: true).isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func quickLogWaterFollowsHydrationFlag(_ enabled: Bool) {
+        let env = AppEnvironment.test(flags: [.hydrationEnabled: enabled])
+        let routes: [QuickLogRoute] = [.workout, .sleep]
+        #expect(QuickLogAction.available(routes, hydration: env.hydrationEnabled)
+                == (enabled ? [.route(.workout), .route(.sleep), .water] : [.route(.workout), .route(.sleep)]))
+        #expect(QuickLogAction.available([], hydration: env.hydrationEnabled) == (enabled ? [.water] : []))
     }
 
     @Test func addActivityUsesTheFitnessDateOrToday() {
         let today = Date(timeIntervalSince1970: 1_800_000_000)
         let earlier = DayFormat.shift(today, days: -3)
         for tab in AppTab.tabs(structureV2: true) {
-            #expect(QuickLogAction.activityDay(selectedTab: tab, fitnessDay: earlier, today: today)
+            #expect(QuickLogRoute.activityDay(selectedTab: tab, fitnessDay: earlier, today: today)
                     == (tab == .strain ? earlier : today))
         }
     }

@@ -1,0 +1,152 @@
+import Foundation
+import Testing
+@testable import Ryft
+
+struct HydrationRouteTests {
+    private let id = UUID(uuidString: "0b4a1f48-07a1-464f-a274-8ce9b4dcdc3a")!
+
+    @Test func stickerLinksAcceptBothUUIDCasesAndTheCustomScheme() {
+        let lower = id.uuidString.lowercased()
+        #expect(route("https://ryftlab.de/h/\(lower)") == .hydrationTag(id))
+        #expect(route("https://ryftlab.de/h/\(id.uuidString)") == .hydrationTag(id))
+        #expect(route("ryft://h/\(lower)") == .hydrationTag(id))
+        #expect(AppRoute.hydrationTag(id).needsSession)
+    }
+
+    @Test func malformedStickerLinksAreIgnored() {
+        let nilID = "00000000-0000-0000-0000-000000000000"
+        for path in ["", "/", "/abc", "/\(id)/x", "/\(nilID)", "//\(id)", "/\(id)/"] {
+            #expect(route("https://ryftlab.de/h\(path)") == .ignored)
+            #expect(route("ryft://h\(path)") == .ignored)
+        }
+    }
+
+    @Test func otherHostsSchemesAndPathsKeepTheirRoutes() {
+        let day = DayFormat.date(from: "2026-10-19")!
+        #expect(route("https://example.com/h/\(id)") == nil)
+        #expect(route("http://ryftlab.de/h/\(id)") == nil)
+        #expect(route("https://www.ryftlab.de/h/\(id)") == .today)
+        #expect(route("https://www.ryftlab.de/h/") == .today)
+        #expect(route("https://ryftlab.de/day/2026-10-19") == .day(day))
+        #expect(route("https://ryftlab.de/train/sessions/\(id)") == .trainSession(id))
+        #expect(route("https://ryftlab.de/somewhere") == .today)
+    }
+
+    @Test func stickerURLRoundTripsInLowercase() {
+        let link = AppRoute.hydrationTag(id)
+        #expect(link.url?.absoluteString == "https://ryftlab.de/h/\(id.uuidString.lowercased())")
+        #expect(link.url.flatMap(AppRoute.init(url:)) == link)
+    }
+
+    private func route(_ url: String) -> AppRoute? { URL(string: url).flatMap(AppRoute.init(url:)) }
+}
+
+@MainActor
+struct HydrationDeepLinkRouterTests {
+    @Test func stickerLinkUsesTheCoordinatorAndKeepsTheTab() async throws {
+        let rig = HydrationRig(online: false)
+        let state = AppState(env: rig.env)
+        let scan = HydrationScanCoordinator(state: state, store: rig.store)
+        let router = router(state: state, scan: scan)
+        let id = UUID()
+        state.selectedTab = .strain
+        let url = try #require(URL(string: "https://ryftlab.de/h/\(id)"))
+
+        #expect(await router.open(url))
+        #expect(scan.presented == .setup(tagID: id, restoreRevision: nil))
+        #expect(state.selectedTab == .strain)
+    }
+
+    @Test func signedOutStickerWaitsAndOpensAfterSignIn() async throws {
+        let harness = WipeHarness()
+        let flags = try #require(harness.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = true
+        harness.env.connectivityMonitor.update(false)
+        let store = HydrationStore(env: harness.env, api: HydrationAPIFake())
+        harness.state.forgetsAccountState { store.accountChanged() }
+        let scan = HydrationScanCoordinator(state: harness.state, store: store)
+        let router = router(state: harness.state, scan: scan)
+        let id = UUID()
+        await harness.auth.signOut()
+        harness.state.selectedTab = .strain
+
+        await router.open(.hydrationTag(id))
+        router.openPending()
+        #expect(router.pending == .hydrationTag(id))
+        #expect(scan.presented == nil)
+
+        await harness.signIn(WipeHarness.b)
+        router.openPending()
+        #expect(router.pending == nil)
+        #expect(await eventually { scan.presented == .setup(tagID: id, restoreRevision: nil) })
+        #expect(harness.state.selectedTab == .strain)
+    }
+
+    @Test(arguments: [true, false])
+    func stickerWaitsForTheFirstConfigThenLogsOrAsksForAnotherScan(_ configArrives: Bool) async throws {
+        let rig = HydrationRig()
+        let persistence = TrainStore(inMemory: true)
+        let base = rig.env
+        let flags = FlagStore(store: persistence, defaults: base.defaults, account: base.auth.accountID)
+        let env = AppEnvironment(settings: base.settings, health: base.health, liveAPI: base.liveAPI, demoAPI: base.demoAPI,
+                                 auth: base.auth, persistence: persistence, clock: rig.clock, notifier: base.notifier,
+                                 flags: flags, connectivity: base.connectivityMonitor, defaults: base.defaults, demoOverride: false)
+        let state = AppState(env: env)
+        let store = HydrationStore(env: env, api: rig.api)
+        let scan = HydrationScanCoordinator(state: state, store: store)
+        let router = router(state: state, scan: scan)
+        let tag = rig.tag()
+        rig.api.getTag = { _ in tag }
+        let start = rig.clock.now()
+        let pending = Task { await router.open(.hydrationTag(tag.tagId)) }
+        defer { pending.cancel() }
+        try #require(await eventually { rig.clock.pendingDeadlines.contains(start.addingTimeInterval(0.1)) })
+        #expect(rig.api.calls.isEmpty)
+
+        if configArrives {
+            flags.apply(RemoteConfig(flags: [FeatureFlag.hydrationEnabled.rawValue: true], evaluatedAt: start, ttlSec: 21_600),
+                        fetchedAt: start.addingTimeInterval(2))
+            rig.clock.advance(by: .seconds(2))
+            await pending.value
+            await store.sync()
+            #expect(scan.notice == nil)
+            #expect(scan.banner?.tagName == tag.name)
+            #expect(store.todayLogs.map(\.tagId) == [tag.tagId])
+        } else {
+            rig.clock.advance(by: .seconds(5))
+            await pending.value
+            #expect(scan.notice == .configUnavailable)
+            #expect(scan.banner == nil)
+            #expect(rig.api.calls.isEmpty)
+            #expect(store.todayLogs.isEmpty)
+        }
+    }
+
+    @Test func ignoredLinksLeaveTheTabSheetsAndPendingLinkAlone() async throws {
+        let harness = WipeHarness()
+        let router = router(state: harness.state)
+        let pending = AppRoute.hydrationTag(UUID())
+        let malformed = try #require(URL(string: "https://ryftlab.de/h/abc"))
+        await harness.auth.signOut()
+        await router.open(pending)
+        #expect(await router.open(malformed))
+        #expect(router.pending == pending)
+
+        await harness.signIn(WipeHarness.b)
+        harness.state.selectedTab = .strain
+        harness.state.showsProfile = true
+        router.profileAppeared()
+        #expect(await router.open(malformed))
+        #expect(router.pending == pending)
+        #expect(harness.state.showsProfile)
+        router.profileDismissed()
+        #expect(harness.state.selectedTab == .strain)
+        #expect(router.requestedJournalDay == nil)
+    }
+
+    private func router(state: AppState, scan: HydrationScanCoordinator? = nil) -> DeepLinkRouter {
+        DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
+                       strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
+                       insights: InsightsViewModel(state: state), hydration: scan)
+    }
+}
