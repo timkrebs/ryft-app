@@ -25,8 +25,10 @@ reading agent's approval policy, so the variables were collected frame by frame.
   The light `t1` and `o8` contexts were read in PR 1 (`komponenten.md`) but not saved as files, so their own PRs read
   them again: `t1` in PR 4a (Heute), `o8` in PR 4f (first run).
 - PR 2 reads what PR 1 could not (see "Not read" in `variables.md`): `bg/surface` in both modes, `bg/raised` in Hell,
-  `signal/volt` in Dark, and `Nocturne/numberLarge`. That is at most 4 calls. If a value differs from the decision in
-  `tokens.md`, Figma wins and PR 2 writes the change down.
+  `signal/volt` in Dark, and `Nocturne/numberLarge`. That is at most 4 calls. If a neutral (`bg/surface`, `bg/raised`)
+  or the type style differs from the decision in `tokens.md`, Figma wins and PR 2 writes the change down. The Dark
+  `signal/volt` read only verifies the fixed `#D8FF4F`: brand colours are the same in both modes (owner decision 3),
+  so a different Dark value goes to the owner as a Figma inconsistency, not into the app.
 
 **The file has no `f12`.** Both pages have `f7b · Muskelgruppen · Filter Ermüdet` instead, so there are still 61
 frames. The Hell page has no "Komponenten" frame. The light components are read from the screens that use them.

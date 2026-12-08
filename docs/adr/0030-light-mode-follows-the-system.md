@@ -106,9 +106,11 @@ These come from the owner's instruction. The values are from the light frames (`
 
 ### 7. Contrast in both modes
 
-- Text is at least 4.5:1, marks and graphics at least 3:1, in both modes. `tokens.md` → Contrast has every
-  text/ground pair, measured with the composited value. A pair that fails has a named fix there, for PR 2 or the PR
-  that owns the screen.
+- Text is at least 4.5:1, marks and graphics at least 3:1, in both modes. `tokens.md` → Contrast measures the
+  token pairs (each text token on each ground, inverse text, colour tiles, marks, coloured text), with the composited
+  value. A pair there that fails has a named fix, for PR 2 or the PR that owns the screen. Component-level values
+  outside the tokens are measured where they are planned: the launch tagline (55 % ink, 4.22:1 on the light ground)
+  is in `plan.md` → PR 2 and its fix in PR 6.
 - ADR 0016's rule that Signal is never text (§2.2) still holds. Its rule that a raised fill never carries
   `textTertiary` (§2.5) is no longer needed with Figma's values: the pair measures 5.19:1 in dark and 5.14:1 in light.
   It comes back if a later value drops that pair under 4.5:1.
@@ -170,7 +172,8 @@ both modes and checked against the tokens, the components and the rules of this 
   less from `surface`. That is Figma's look. PR 2's captures show it.
 - **Values that were not read in PR 1.** `bg/surface` was not returned for any sampled frame, `bg/raised` not in Hell,
   `signal/volt` not in Dark. `tokens.md` gives the decided value and its source (the light card's fill, the light
-  off-switch's track, decision 3). PR 2 reads them, and if Figma differs, Figma wins.
+  off-switch's track, decision 3). PR 2 reads them. For the two neutrals, if Figma differs, Figma wins. The Dark volt
+  read only verifies `#D8FF4F` (decision 3 fixes the brand colours); a different value goes to the owner.
 - **The glass contrast.** ADR 0029's peaks were measured with 62 % and 48 % inks. PR 2 or #219, whichever merges
   second, re-measures with 66 % and 54 %.
 
