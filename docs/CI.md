@@ -89,9 +89,11 @@ schedule stays on the **self-hosted M4 MacBook Pro** (`runs-on: [self-hosted, ma
     (apart from `ios.yml`'s `build/DerivedData` in the same workspace).
   - `if: always()` "Clean up" steps: TestFlight removes the key, the notes, the archive and the IPA, plus every
     provisioning profile and code-signing identity that wasn't there before the run ("Signing snapshot" records
-    them; cloud signing can download profiles into `~/Library/Developer/Xcode/UserData/Provisioning Profiles` and
-    create an Apple Development identity). A deleted identity is reported as a warning: revoke it at
-    developer.apple.com. No job creates a temporary keychain or imports a certificate. CodeQL removes `build/codeql/`.
+    them; the export can download profiles into `~/Library/Developer/Xcode/UserData/Provisioning Profiles`). The
+    archive is unsigned, so no identity should appear; one that does is deleted and reported as a warning: revoke it
+    at developer.apple.com. No job imports a certificate. Only where the login keychain is locked (the aws runners)
+    does TestFlight export with a temporary keychain; "Clean up" restores the default keychain and search list and
+    deletes it. CodeQL removes `build/codeql/`.
   - Xcode is selected with `DEVELOPER_DIR` (`.github/actions/setup`), never `xcode-select` or `defaults`.
 - **Priority.** The runner service runs at normal priority so builds aren't throttled as background work. The user
   sets it in the runner's launchd plist (`~/Library/LaunchAgents/actions.runner.*.plist`: `Nice` 0,
@@ -354,22 +356,33 @@ The choice is automatic signing with an App Store Connect API key, not fastlane 
 - There's no certificates repository or passphrase to maintain, and no Ruby toolchain.
 - The app's dependency rule (only `supabase-swift`) stays intact.
 
-`xcodebuild archive` and `-exportArchive` get `-allowProvisioningUpdates`,
-`-authenticationKeyPath`, `-authenticationKeyID` and `-authenticationKeyIssuerID`. With
-these, Xcode creates or renews the distribution certificate and profiles in the cloud.
-`scripts/ExportOptions-upload.plist` (`destination: upload`) sends the build straight to
-App Store Connect.
+No certificate is created or kept on a runner (since run 48015090796, 2026-12-08: archiving with automatic signing
+made Xcode create an Apple Development certificate on each runner without one, until the account hit Apple's limit):
+1. `xcodebuild archive … CODE_SIGNING_ALLOWED=NO`, no API key: no identity, no profile, no App Store Connect call.
+   (Xcode won't ad-hoc sign an iOS target whose entitlements need a profile, so the archive is built unsigned.)
+2. `scripts/adhoc-sign-archive.sh` signs the archived bundles ad hoc (`-`, no keychain), inside out, each app and
+   extension with the entitlements file its target names in `CODE_SIGN_ENTITLEMENTS`. A new extension fails here
+   until it's added to the script (and to `scripts/check-entitlements-signed.py`).
+   `check-entitlements-signed.py archive` checks each signature carries its file's entitlements exactly.
+3. `xcodebuild -exportArchive` with `-allowProvisioningUpdates`, `-authenticationKeyPath`, `-authenticationKeyID` and
+   `-authenticationKeyIssuerID` re-signs with Apple's cloud-managed distribution certificate and App Store profiles,
+   keeping the archived entitlements. The archive names no team, so both export plists set `teamID`.
+   `scripts/ExportOptions-upload.plist` (`destination: upload`) sends the build straight to App Store Connect.
+
+The project's own signing settings (automatic, Apple Development, for Xcode on a Mac) are untouched: the overrides
+live only in `_testflight.yml`. `make archive` on a Mac still signs the usual way.
 
 ### Dry run
 
-`gh workflow run nightly.yml -R timkrebs/ryft-app --ref <branch> -f dry_run=true` archives, signs and exports exactly
+`gh workflow run nightly.yml -R timkrebs/ryft-app --ref main -f dry_run=true` archives, signs and exports exactly
 as the nightly does, with `scripts/ExportOptions.plist` (`destination: export`) instead of the upload plist. It never
 uploads: "Distribute" and "Tag the build" are skipped, and "Dry run, the signed export" prints the IPA's signing
-authority and team for the app and each extension, then "Clean up" deletes the IPA. It still uses the
-`internal-testflight` key, so cloud signing may create an Apple Development identity, which "Clean up" deletes as
-usual. Use it to prove a new runner before a real build. "Keychain (diagnosis)" (every run, read-only) prints the user,
-the launchd session, the default keychain and whether it's locked: `errSecInternalComponent` at CodeSign means a
-locked or missing keychain.
+authority, team and entitlements for the app and each extension, failing unless every key of the target's
+entitlements file is there, with the profile's identifiers, `aps-environment` production and no `get-task-allow`.
+Then "Clean up" deletes the IPA. It uses the `internal-testflight` key, `internal-testflight` is limited to `main`, so
+dispatch it with `--ref main`. Use it to prove a new runner, or a signing change after merge, before a real build.
+"Keychain (diagnosis)" (every run, read-only) prints the user, the launchd session, the default keychain and whether
+it's locked.
 
 ### Secrets (Settings → Environments → `internal-testflight` and `external-testflight`)
 

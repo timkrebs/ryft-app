@@ -86,6 +86,8 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 	python3 scripts/ci-test-times.py --self-test
 	python3 scripts/ci-shards.py --self-test
 	python3 scripts/coverage-union.py --self-test
+	python3 scripts/check-entitlements-signed.py --self-test
+	sh -n scripts/adhoc-sign-archive.sh
 	sh -n scripts/ci-test.sh
 	sh -n scripts/ci-simulator-cleanup.sh
 	sh scripts/ci-simulator-cleanup.sh --self-test

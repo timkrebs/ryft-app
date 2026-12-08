@@ -9,6 +9,9 @@
 	<string>export</string>
 	<key>signingStyle</key>
 	<string>automatic</string>
+	<!-- The CI dry run archives unsigned (docs/CI.md → Signing), so the archive names no team: the export needs it here. -->
+	<key>teamID</key>
+	<string>M77SKHKG63</string>
 	<key>uploadSymbols</key>
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
