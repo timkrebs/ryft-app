@@ -10,6 +10,39 @@
 - Verified on this Mac: the unsigned Release archive builds (Xcode 27.2). Not verified: the ad-hoc re-sign and the
   cloud-signed export. They run only on a runner with the ASC key, so the post-merge dry run proves them:
   `gh workflow run nightly.yml -R timkrebs/ryft-app --ref main -f dry_run=true`.
+- Codex r2 fixes: "Restore keychain settings" is its own `always()` step right after the export; it restores and then
+  compares the default keychain and the full ordered search list with the snapshot. "Clean up" no longer stops at a
+  failed `rm`. The snapshot records read success apart from content (an empty list is valid); without a trusted
+  snapshot the export fails before changing any keychain setting. Exercised with a fake-`security` harness (11 cases:
+  empty list, failed read, failed `rm`, reordered list); real `security list-keychains -s` with no arguments is
+  unverified on a runner.
+
+## 2026-12-08 · Hydration B2 (M11, dark behind `hydration.enabled`, stacked on #211)
+
+- Done. CoreNFC sticker writer (`NFCTagWriterService`): one NDEF URI record `https://ryftlab.de/h/{uuid}`, read back
+  and verified; seven outcomes with EN + DE sentences; "Write sticker" in setup, "Write again" in the editor.
+  `HealthKitHydrationSync`: opt-in switch on the Stickers sheet (asks iOS only then); each live log writes water (mL)
+  and caffeine (mg, when > 0); undo/delete/fed tombstone/50 % remove or replace RYFT's samples by UUID; the water UUID
+  goes to the server as a queued `PATCH healthkit_sample_uuid`; other apps' water for the day shows as "from Apple
+  Health" and counts toward the total. Plan: `docs/work/2026-12-08-hydration-b2/plan.md`.
+- Review fixes. A device-local, account-scoped journal records HealthKit operations before they run and retries
+  unfinished work per sample type. Sync identifiers and increasing versions recover interrupted saves,
+  replace portions and let the same account undo a drink after signing back in. The sticker writer reads the tag
+  first and checks its contents again in a new session after an overwrite is confirmed.
+- Codex review r2. Late HealthKit saves are removed while earlier completed versions are kept. Drink changes and HealthKit
+  intents commit together. Drink IDs give both phones the same sample identifiers. NFC confirmation and read-back
+  compare the complete record. One test per fix, each shown to fail with its fix reverted.
+- Residual. Signing out, switching accounts or switching mirroring off cancels in-flight saves, including during a
+  sign-out that is later aborted. Those drinks then stay unmirrored until they are logged again. Without Apple Health
+  on the device, queued deletions stay in the account document (one per drink) because nothing completes them. HealthKit sync-version replacement, source-scoped deletion and the two-session NFC flow need verification
+  on an iPhone. Legacy samples with only an external UUID need the original on-device map. The device-local journal
+  (IDs, kinds, intents and versions only) is never pruned for an erased account, so its pending cleanups wait forever.
+  Decide whether account erasure should run them once or drop the file. Cross-device replacement and deletion
+  have unit-test coverage and need a check on two iPhones with iCloud Health sync enabled.
+- Verified on the simulator only (fakes): 273 tests in 21 hydration, HealthKit and Nutrition suites, iOS 27.2,
+  1 worker; `make lint`. NFC writing and HealthKit write/read/delete are unverified on a device.
+- Blocked on the owner (Xcode): + Capability → Near Field Communication Tag Reading
+  (`com.apple.developer.nfc.readersession.formats` = `TAG`). Until then the writer reports "NFC is unavailable".
 
 ## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
 

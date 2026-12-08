@@ -40,7 +40,8 @@ struct NutritionEntryView: View {
                                     .transition(.opacity)
                             }
                             if let screens, screens.hydration.scanAvailable {
-                                HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan)
+                                HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan,
+                                                       healthSync: screens.hydrationHealth)
                             }
                             if scope == nil || api == nil {
                                 InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
@@ -185,7 +186,8 @@ struct NutritionView: View {
             ScreenScaffold(showsHeader: false, refresh: { await refreshDay() }) {
                 NutritionTab.header
                 if let screens, screens.hydration.scanAvailable {
-                    HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan)
+                    HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan,
+                                           healthSync: screens.hydrationHealth)
                 }
                 NutritionDayLayoutView(model: model, overview: overview, coachRow: coachRow,
                                        retry: { await loadDay(force: true) }) {

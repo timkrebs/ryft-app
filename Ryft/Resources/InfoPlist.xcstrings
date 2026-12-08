@@ -37,6 +37,24 @@
         }
       }
     },
+    "NFCReaderUsageDescription" : {
+      "comment" : "Privacy - NFC Reader Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT writes a link to your drink stickers, so a tap logs the drink."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT schreibt einen Link auf deine Getränke-Sticker, damit ein Tippen das Getränk einträgt."
+          }
+        }
+      }
+    },
     "NSAlarmKitUsageDescription" : {
       "comment" : "Privacy - AlarmKit Usage Description",
       "extractionState" : "manual",
@@ -79,13 +97,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising."
+            "value" : "RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising. If you give RYFT access to water from Apple Health, water other apps record counts toward your daily total and stays on your iPhone."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT liest Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings, um deine Werte für Erholung, Belastung und Schlaf zu berechnen. Wenn du sie freigibst, liest RYFT auch Gewichtsmessungen fürs Coaching und Glukosewerte zur Bewertung deiner Mahlzeiten. Die Daten werden an dein RYFT-Konto gesendet und nie für Werbung verwendet."
+            "value" : "RYFT liest Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings, um deine Werte für Erholung, Belastung und Schlaf zu berechnen. Wenn du sie freigibst, liest RYFT auch Gewichtsmessungen fürs Coaching und Glukosewerte zur Bewertung deiner Mahlzeiten. Die Daten werden an dein RYFT-Konto gesendet und nie für Werbung verwendet. Wenn du Wasser aus Apple Health freigibst, zählt Wasser aus anderen Apps zu deiner täglichen Trinkmenge und bleibt auf deinem iPhone."
           }
         }
       }
@@ -97,13 +115,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT saves your strength workouts to Apple Health, only if you turn it on. It writes nothing else."
+            "value" : "RYFT saves your strength workouts, and the water and caffeine of drinks you log, to Apple Health, each only if you turn it on. It writes nothing else."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du die Funktion aktivierst, speichert RYFT deine Krafttrainings in Apple Health. RYFT schreibt keine weiteren Daten."
+            "value" : "RYFT speichert deine Krafttrainings sowie Wasser und Koffein deiner erfassten Getränke in Apple Health, jeweils nur, wenn du es aktivierst. RYFT schreibt keine weiteren Daten."
           }
         }
       }

@@ -499,6 +499,22 @@
         }
       }
     },
+    "%@ ml from Apple Health" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml from Apple Health"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml aus Apple Health"
+          }
+        }
+      }
+    },
     "%@ ml/kg/min" : {
       "localizations" : {
         "en" : {
@@ -11998,6 +12014,22 @@
         }
       }
     },
+    "Confirm the overwrite in RYFT." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the overwrite in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige das Überschreiben in RYFT."
+          }
+        }
+      }
+    },
     "Confirming…" : {
       "comment" : "Trailing words on a RYFT Plus product row while Apple's purchase confirmation is on screen.",
       "localizations" : {
@@ -15651,6 +15683,26 @@
         }
       }
     },
+    "Hold your iPhone near just one sticker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone an einen einzelnen Aufkleber."
+          }
+        }
+      }
+    },
+    "Hold your iPhone near the sticker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone an den Aufkleber."
+          }
+        }
+      }
+    },
     "How did you sleep?" : {
       "comment" : "Today's morning check-in prompt.",
       "localizations" : {
@@ -18055,6 +18107,16 @@
         }
       }
     },
+    "NFC is unavailable on this iPhone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone ist NFC nicht verfügbar."
+          }
+        }
+      }
+    },
     "no change" : {
       "localizations" : {
         "en" : {
@@ -19272,6 +19334,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit überschritten"
+          }
+        }
+      }
+    },
+    "Overwrite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overwrite"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschreiben"
+          }
+        }
+      }
+    },
+    "Overwrite sticker?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overwrite sticker?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber überschreiben?"
           }
         }
       }
@@ -21214,6 +21308,22 @@
         }
       }
     },
+    "Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert Wasser und Koffein deiner erfassten Getränke in Apple Health. Wasser aus anderen Apps zählt zu deiner heutigen Trinkmenge."
+          }
+        }
+      }
+    },
     "Saving opts in to contextual scoring and recovery calibration. Optional values use Platform defaults." : {
       "localizations" : {
         "de" : {
@@ -22100,6 +22210,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name des Aufklebers"
+          }
+        }
+      }
+    },
+    "Sticker writing was cancelled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Beschreiben des Aufklebers wurde abgebrochen."
+          }
+        }
+      }
+    },
+    "Sticker written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Aufkleber wurde beschrieben."
           }
         }
       }
@@ -23345,6 +23475,16 @@
         }
       }
     },
+    "The link on the sticker couldn’t be verified." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link auf dem Aufkleber konnte nicht überprüft werden."
+          }
+        }
+      }
+    },
     "The load of your day: the intensity and duration of your heart-rate activity plus logged strength work." : {
       "comment" : "Score guide: What Strain measures.",
       "localizations" : {
@@ -23384,6 +23524,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die neue Übung beginnt mit einem Satz."
+          }
+        }
+      }
+    },
+    "The NFC session timed out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zeitlimit für das Schreiben ist erreicht."
           }
         }
       }
@@ -23602,6 +23752,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Aufkleber konnte nicht gespeichert werden. Versuch es erneut."
+          }
+        }
+      }
+    },
+    "The sticker has too little space." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Aufkleber ist zu wenig Speicherplatz."
+          }
+        }
+      }
+    },
+    "The sticker is read-only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Aufkleber ist schreibgeschützt."
           }
         }
       }
@@ -29326,6 +29496,64 @@
         }
       }
     },
+    "This sticker holds other content." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker holds other content."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber enthält andere Inhalte."
+          }
+        }
+      }
+    },
+    "This sticker is set up as “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker is set up as “%@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber ist als „%@“ eingerichtet."
+          }
+        }
+      }
+    },
+    "This sticker is set up for another drink." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker is set up for another drink."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber ist für ein anderes Getränk eingerichtet."
+          }
+        }
+      }
+    },
+    "This sticker isn’t supported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber wird nicht unterstützt."
+          }
+        }
+      }
+    },
     "This sticker was deleted." : {
       "localizations" : {
         "en" : {
@@ -29727,6 +29955,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Heutige Trinkmenge"
+          }
+        }
+      }
+    },
+    "Today's hydration, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's hydration, %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutige Trinkmenge, %@"
           }
         }
       }
@@ -31721,19 +31965,38 @@
         }
       }
     },
-    "Write a sticker — coming soon" : {
-      "extractionState" : "manual",
+    "Write again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut beschreiben"
+          }
+        }
+      }
+    },
+    "Write sticker" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber beschreiben"
+          }
+        }
+      }
+    },
+    "Write to Apple Health" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write a sticker — coming soon"
+            "value" : "Write to Apple Health"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufkleber beschreiben – demnächst"
+            "value" : "In Apple Health speichern"
           }
         }
       }
@@ -31845,6 +32108,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kannst Schlaf für die letzten 14 Tage ergänzen."
+          }
+        }
+      }
+    },
+    "You can allow writing in Settings → Health → RYFT." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can allow writing in Settings → Health → RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst das Speichern unter Einstellungen → Health → RYFT erlauben."
           }
         }
       }

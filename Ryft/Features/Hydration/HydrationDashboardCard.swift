@@ -3,14 +3,17 @@ import SwiftUI
 struct HydrationDashboardCard: View {
     let store: HydrationStore
     let coordinator: HydrationScanCoordinator
+    var healthSync: HealthKitHydrationSync? = nil
 
     @Environment(\.locale) private var locale
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showsStickers = false
 
     var body: some View {
-        let presentation = HydrationDashboardPresentation(totalMl: store.todayTotalMl, goal: store.goal(for: store.today))
+        let presentation = HydrationDashboardPresentation(totalMl: store.todayTotalMl, healthMl: store.todayHealthMl,
+                                                           goal: store.goal(for: store.today))
         let actions = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: Theme.Metrics.itemSpacing))
             : AnyLayout(HStackLayout(spacing: Theme.Metrics.itemSpacing))
@@ -85,27 +88,47 @@ struct HydrationDashboardCard: View {
             }
         }
         .accessibilityIdentifier("hydration.dashboard")
-        .task(id: AccountBinding(env)) { await store.refresh() }
+        .task(id: AccountBinding(env)) {
+            async let externalWater: Void = store.refreshExternalWater()
+            await store.refresh()
+            await externalWater
+        }
         .onChange(of: env.connectivity.isOnline) { _, online in
-            if online { Task { await store.refreshDaily() } }
+            if online {
+                Task {
+                    async let externalWater: Void = store.refreshExternalWater()
+                    await store.refreshDaily()
+                    await externalWater
+                }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await store.refreshExternalWater() } }
         }
         .sheet(isPresented: $showsStickers) {
-            NFCTagListView(store: store).hydrationScanSurface().presentedRoot()
+            NFCTagListView(store: store, healthSync: healthSync).hydrationScanSurface().presentedRoot()
         }
         .onChange(of: AccountBinding(env)) { _, _ in showsStickers = false }
     }
 
     private func progress(_ presentation: HydrationDashboardPresentation) -> some View {
         let value = presentation.progressText(locale: locale)
+        let health = presentation.healthText(locale: locale)
         return VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
             Text("Today \(value)")
                 .font(.ryft(.metric))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             ImportProgressBar(fraction: presentation.fraction)
+            if let health {
+                Text(verbatim: health)
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Today's hydration"))
+        .accessibilityLabel(health.map { Text("Today's hydration, \($0)") } ?? Text("Today's hydration"))
         .accessibilityValue(Text(verbatim: value))
     }
 
@@ -122,6 +145,10 @@ struct HydrationDashboardCard: View {
 
 #Preview("Hydration card · No weight") {
     HydrationMock.card(.fallback)
+}
+
+#Preview("Hydration card · Apple Health") {
+    HydrationMock.card(externalWaterMl: 400)
 }
 
 #Preview("Hydration card · Queued offline") {

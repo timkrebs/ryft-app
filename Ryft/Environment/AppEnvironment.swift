@@ -145,6 +145,20 @@ final class AppEnvironment {
     var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
     /// The shared gate for hydration writes and erasures. Closed until `ScreenModels` wires it.
     var hydrationGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
+
+    func hydrationWriteHold(_ write: UploadWrite) -> UploadGate? {
+        let gate = hydrationGate(write)
+        if write == .data, (gate == nil || gate == .policyUnknown), consent.refusals.contains(.consentRequired) {
+            return .gate(.consentRequired)
+        }
+        return gate
+    }
+
+    var hydrationDataGrant: Consent? {
+        guard hydrationWriteHold(.data) == nil else { return nil }
+        return confirmedConsent()
+    }
+
     /// The shared health-data upload gate for meal photos. Closed until `ScreenModels` wires it.
     var mealPhotoGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
