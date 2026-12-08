@@ -4,7 +4,8 @@ import Testing
 @testable import Ryft
 
 @MainActor
-private func makeRepo(api: MockPlatformAPI = MockPlatformAPI(), now: Date = .now, online: Bool = true)
+func makeRepo(api: MockPlatformAPI = MockPlatformAPI(),
+              now: Date = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: MockData.today)!, online: Bool = true)
     -> (Repository, TestClock, AppEnvironment) {
     let clock = TestClock(now: now)
     let env = AppEnvironment.test(api: api, clock: clock, online: online)
@@ -41,9 +42,8 @@ struct RepositoryFreshnessTests {
 
     @Test func aPastDayFetchedAfterItEndedIsFreshForADay() async throws {
         let api = MockPlatformAPI()
-        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
-        let (repo, clock, _) = makeRepo(api: api, now: noon)
-        let yesterday = shift(noon, -1)
+        let (repo, clock, _) = makeRepo(api: api)
+        let yesterday = shift(clock.now(), -1)
         try await repo.refreshDay(yesterday)
         clock.advance(by: .seconds(23 * 3600))
         try await repo.refreshDay(yesterday)
@@ -55,7 +55,7 @@ struct RepositoryFreshnessTests {
 
     @Test func todaysCopyIsStaleOnceTheDayIsOver() async throws {
         let api = MockPlatformAPI()
-        let lateEvening = Calendar.current.date(bySettingHour: 23, minute: 58, second: 0, of: .now)!
+        let lateEvening = Calendar.current.date(bySettingHour: 23, minute: 58, second: 0, of: MockData.today)!
         let (repo, clock, _) = makeRepo(api: api, now: lateEvening)
         try await repo.refreshDay(lateEvening)
         clock.advance(by: .seconds(10 * 60)) // 00:08 the next day
@@ -65,8 +65,8 @@ struct RepositoryFreshnessTests {
 
     @Test func browsingCachedHistoryMakesNoRequests() async throws {
         let api = MockPlatformAPI()
-        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
-        let (repo, clock, _) = makeRepo(api: api, now: noon)
+        let (repo, clock, _) = makeRepo(api: api)
+        let noon = clock.now()
         clock.advance(by: .seconds(60)) // past days were "fetched after they ended"
         for d in 1...5 { try await repo.refreshDay(shift(noon, -d)) }
         try await repo.refreshHistory(from: shift(noon, -89), to: noon)
@@ -81,8 +81,8 @@ struct RepositoryFreshnessTests {
 
     @Test func todayCachedByAScreenDoesNotStandInForTheHistory() async throws {
         let api = MockPlatformAPI()
-        let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now)!
-        let (repo, _, _) = makeRepo(api: api, now: noon)
+        let (repo, clock, _) = makeRepo(api: api)
+        let noon = clock.now()
         try await repo.refreshDay(noon) // Strain's own load, first
         try await repo.refreshHistory(from: shift(noon, -89), to: noon)
         #expect(api.count("days") == 1)
@@ -174,6 +174,22 @@ struct RepositoryStorageTests {
         detail.score = DailyScore(day: key, strain: 12)
         await repo.store(detail: detail).committed()
         #expect(repo.score(key)?.strain == 12)
+    }
+
+    /// Codex #157 finding 2: a range refresh newer than the cached detail is the day's newest score (Fitness reads it,
+    /// its load is computed on read); a later detail is newest again. `score(_:)` keeps preferring the detail.
+    @Test func aLaterRangeRefreshIsTheNewestScore() async {
+        let (repo, clock, _) = makeRepo()
+        let key = DayFormat.string(from: shift(clock.now(), -1))
+        var detail = MockData.todayDetail
+        detail.score = DailyScore(day: key, strain: 12, vo2max: 47.5)
+        await repo.store(detail: detail).committed()
+        #expect(repo.newestScore(key)?.vo2max == 47.5)
+        await repo.store(scores: [DailyScore(day: key, strain: 12, vo2max: 48.1)]).committed()
+        #expect(repo.newestScore(key)?.vo2max == 48.1)
+        #expect(repo.score(key)?.vo2max == 47.5)
+        await repo.store(detail: detail).committed()
+        #expect(repo.newestScore(key)?.vo2max == 47.5)
     }
 
     @Test func readsAreObservableThroughTheRevision() async {
@@ -651,7 +667,6 @@ struct CalibrationSourceTests {
         let empty = DailyScore.empty(day: "2026-10-21")
         #expect(empty.state == nil && !empty.calibrating)
         #expect(empty.standing == .unscored)
-        #expect(!ReadinessCopy.sentence(score: empty).hasPrefix("Learning your baseline"))
     }
 
     /// The whole path in the app: wire row → repository → AppState.today → TodayViewModel: tiles say 75 %, the

@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// First screen without a session: brand, what RYFT does, and the ways in —
-/// Continue with Apple (one tap), Create account, Log in. After sign-in RootView switches to the tabs
-/// and bootstrap asks for HealthKit access. Nocturne (PR 6 A §A-1, F8, F9): the lock-up, three value lines with the metric
-/// legend rings (violet, teal, blue), then the white Apple button, Create account as an outline, "Have an account? Log in"
-/// and the privacy line, strongest at the bottom edge under the thumb.
+/// First screen without a session: brand, what RYFT does, and the ways in the build's auth entry offers
+/// (`AuthEntry.welcomeOptions`: Release is Apple and Google, Debug Apple, Create account and Log in). After sign-in RootView
+/// switches to the tabs and bootstrap asks for HealthKit access. Nocturne (PR 6 A §A-1, F8, F9): the lock-up, three value
+/// lines with the metric legend rings (violet, teal, blue), then the white Apple button, Google, Create account as an
+/// outline, "Have an account? Log in" and the privacy line, strongest at the bottom edge under the thumb.
 struct WelcomeView: View {
     @State private var legal: LegalPage?
     @Environment(AuthService.self) private var auth
@@ -79,7 +79,8 @@ struct WelcomeView: View {
     private var isConfigured: Bool { configProblem == nil && auth.isConfigured }
 
     private func actions(parked: ParkedActivitiesNotice.Parked?) -> some View {
-        VStack(spacing: WelcomeSpec.actionSpacing) {
+        let welcomeOptions = auth.authEntry.welcomeOptions
+        return VStack(spacing: WelcomeSpec.actionSpacing) {
             // Banners first, so the reason is read before the ways in.
             if let problem = configProblem {
                 InlineMessage(message: problem, systemImage: "key")
@@ -95,11 +96,21 @@ struct WelcomeView: View {
             }
             VStack(spacing: WelcomeSpec.actionSpacing) {
                 AppleSignInButton()
-                PillButton(Text("Create account"), style: .secondary) { path.append(.createAccount) }
+                if welcomeOptions.contains(.google) {
+                    GoogleSignInButton(title: "Continue with Google") {
+                        await auth.continueWithGoogle { try await DirectConnectionWebSession().authorize($0) }
+                    }
                     .disabled(auth.isWorking)
-                    .accessibilityIdentifier("welcome.createAccount")
-                logIn
-                    .disabled(auth.isWorking)
+                    .accessibilityIdentifier("welcome.google")
+                }
+                if welcomeOptions.contains(.createAccount) {
+                    PillButton(Text("Create account"), style: .secondary) { path.append(.createAccount) }
+                        .disabled(auth.isWorking)
+                        .accessibilityIdentifier("welcome.createAccount")
+                }
+                if welcomeOptions.contains(.logIn) {
+                    logIn.disabled(auth.isWorking)
+                }
             }
             .disabled(!isConfigured)
             AuthErrorMessage()
@@ -108,6 +119,14 @@ struct WelcomeView: View {
                 .foregroundStyle(Theme.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+            Link(destination: URL(string: "mailto:support@ryftlab.de")!) {
+                Text("Contact support")
+                    .font(.ryft(.caption))
+                    .foregroundStyle(InlineLink.ink)
+                    .underline()
+                    .frame(minHeight: Theme.Metrics.minHitTarget)
+            }
+            .accessibilityIdentifier("welcome.support")
             #if DEBUG
             Button {
                 settings.apiKeyMode = true
@@ -206,6 +225,13 @@ private extension VerticalAlignment {
 #Preview("Welcome") {
     WelcomeView()
         .environment(AuthService.preview(signedIn: false))
+        .environment(Settings.shared)
+}
+
+/// The Release (TestFlight) build: Apple and Google only (RFT-195).
+#Preview("Welcome · social") {
+    WelcomeView()
+        .environment(AuthService.preview(signedIn: false, authEntry: .social))
         .environment(Settings.shared)
 }
 

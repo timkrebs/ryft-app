@@ -12,7 +12,9 @@ struct OnboardingFlowView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             if let step = model.flowStep {
-                OnboardingStepView(step: step, model: model)
+                let screen = FirstRunStep(step)
+                OnboardingStepView(step: step, model: model, progress: model.progress(for: screen),
+                                   back: model.firstRunBackAction(from: screen))
                     .id(step)
                     .transition(.opacity)
             }
@@ -25,13 +27,15 @@ struct OnboardingFlowView: View {
 struct OnboardingStepView: View {
     let step: OnboardingCoordinator.Step
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
+    var back: (() -> Void)?
 
     var body: some View {
         switch step {
-        case .invite: InviteCodeView(model: model)
-        case .consent: ConsentView(model: model)
-        case .aboutYou: AboutYouView(model: model)
-        case .wear: TrackerPickerView(model: model)
+        case .invite: InviteCodeView(model: model, progress: progress, back: back)
+        case .consent: ConsentView(model: model, progress: progress, back: back)
+        case .aboutYou: AboutYouView(model: model, progress: progress, back: back)
+        case .wear: TrackerPickerView(model: model, progress: progress, back: back)
         }
     }
 }
@@ -52,42 +56,92 @@ enum OnboardingSpec {
     static let quietGap: CGFloat = 4
 }
 
-/// A step's frame: in the first run the lock-up row, 24 below it the title (26 Light, header trait), 12 below the lead
-/// (16 pt `textSecondary`), 24 below that the content; as a sheet (`showsLockup` false) the title starts 24 below the grabber.
+/// The first-run progress rule sits beside Back or below the lock-up.
+struct FirstRunHeader: View {
+    let progress: FirstRunProgress?
+    var back: (() -> Void)?
+    var backDisabled = false
+
+    var body: some View {
+        if let back {
+            HStack(spacing: FirstRunStepRuleSpec.captionGap) {
+                CircleButton(systemImage: "chevron.left", accessibilityLabel: CircleButton.backLabel, action: back)
+                    .disabled(backDisabled)
+                    .accessibilityIdentifier("firstRun.back")
+                    .accessibilitySortPriority(2)
+                    .padding(.leading, -ScreenHeaderSpec.buttonOverhang)
+                if let progress {
+                    FirstRunStepRule(step: progress.step, count: progress.count, wrapsCaption: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilitySortPriority(1)
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilitySortPriority(3)
+            .padding(.bottom, FirstRunStepRuleSpec.titleGap)
+        } else {
+            WordmarkLockup()
+                .frame(height: OnboardingSpec.headerHeight)
+                .accessibilityHidden(true)
+                .padding(.bottom, progress == nil ? OnboardingSpec.titleGap : FirstRunStepRuleSpec.topGap)
+            if let progress {
+                FirstRunStepRule(step: progress.step, count: progress.count)
+                    .padding(.bottom, FirstRunStepRuleSpec.titleGap)
+                    .accessibilitySortPriority(1)
+            }
+        }
+    }
+}
+
+/// A step's frame: first-run header, title (26 Light, header trait), lead 12 below it and content another 24 below.
+/// As a sheet (`showsLockup` false) the title starts 24 below the grabber.
 /// One scroll, 20 from the sides, at most 480 wide, the keyboard dismissed by a drag. A long step pins its actions with
 /// `.pinnedBar { … }` on this view.
 struct OnboardingScreen<Content: View>: View {
     private let title: Text
-    private let lead: Text
+    private let lead: Text?
+    private let leadIdentifier: String?
     private let showsLockup: Bool
     private let dismissible: Bool
+    private let progress: FirstRunProgress?
+    private let back: (() -> Void)?
+    private let backDisabled: Bool
     private let content: Content
 
     /// `dismissible`: the step can wait (`OnboardingCoordinator.canDefer`); as a sheet only then does it show the grabber.
-    init(title: Text, lead: Text, showsLockup: Bool, dismissible: Bool = true, @ViewBuilder content: () -> Content) {
+    init(title: Text, lead: Text?, showsLockup: Bool, dismissible: Bool = true, progress: FirstRunProgress? = nil,
+         leadIdentifier: String? = nil, back: (() -> Void)? = nil, backDisabled: Bool = false,
+         @ViewBuilder content: () -> Content) {
         self.title = title
         self.lead = lead
+        self.leadIdentifier = leadIdentifier
         self.showsLockup = showsLockup
         self.dismissible = dismissible
+        self.progress = progress
+        self.back = back
+        self.backDisabled = backDisabled
         self.content = content()
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if showsLockup {
-                    // Decoration: VoiceOver starts at the step's title, its first heading.
-                    WordmarkLockup()
-                        .frame(height: OnboardingSpec.headerHeight)
-                        .padding(.bottom, OnboardingSpec.titleGap)
-                        .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    if showsLockup { FirstRunHeader(progress: progress, back: back, backDisabled: backDisabled) }
+                    ScreenHeaderTitle(text: title)
+                        .accessibilitySortPriority(2)
                 }
-                ScreenHeaderTitle(text: title)
-                lead
+                .accessibilityElement(children: .contain)
+                if let lead {
+                    Group {
+                        if let leadIdentifier { lead.accessibilityIdentifier(leadIdentifier) }
+                        else { lead }
+                    }
                     .font(.ryft(.body))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, OnboardingSpec.leadGap)
+                }
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.top, OnboardingSpec.contentGap)
             }
@@ -143,10 +197,20 @@ struct LaterButton: View {
 /// element ("What RYFT reads. Heart rate, …"), the glyph hidden.
 struct OnboardingPoint: View {
     let symbol: String
-    let title: LocalizedStringKey
-    let text: LocalizedStringKey
+    let title: Text
+    let text: Text
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(symbol: String, title: LocalizedStringKey, text: LocalizedStringKey) {
+        self.init(symbol: symbol, title: Text(title), text: Text(text))
+    }
+
+    init(symbol: String, title: Text, text: Text) {
+        self.symbol = symbol
+        self.title = title
+        self.text = text
+    }
 
     var body: some View {
         let layout = typeSize.isAccessibilitySize
@@ -159,11 +223,11 @@ struct OnboardingPoint: View {
                 .frame(width: OnboardingPointSpec.glyphColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: OnboardingPointSpec.textGap) {
-                Text(title)
+                title
                     .font(.ryft(.button)) // 16 Medium
                     .foregroundStyle(Theme.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(text)
+                text
                     .font(.ryft(.callout))
                     .foregroundStyle(Theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -189,7 +253,8 @@ enum OnboardingPointSpec {
 /// out for the wrong account.
 struct InviteCodeView: View {
     let model: OnboardingCoordinator
-    @Environment(AuthService.self) private var auth
+    var progress: FirstRunProgress?
+    var back: (() -> Void)?
     /// The launch sequence plays over the root: no keyboard over its arcs, no keystrokes into a field nobody sees.
     @Environment(\.launchCoversRoot) private var launchCovers
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -208,7 +273,8 @@ struct InviteCodeView: View {
     var body: some View {
         OnboardingScreen(title: Text("Enter your invite code"),
                          lead: Text("RYFT is invite-only during the beta. The person who invited you has a code for you, like RYFT-7K3M-QX9P."),
-                         showsLockup: model.isFirstRun, dismissible: model.canDefer(.invite)) {
+                         showsLockup: model.isFirstRun, dismissible: model.canDefer(.invite), progress: progress,
+                         back: back, backDisabled: model.isWorking) {
             GroupedCard {
                 FormField(Text("Invite code"), isFocused: focused) {
                     TextField(text: Bindable(model).inviteCode, prompt: Text(verbatim: "RYFT-XXXX-XXXX").fieldPrompt()) {
@@ -255,10 +321,14 @@ struct InviteCodeView: View {
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            PillButton(Text("Use another account"), style: .secondary) { await auth.signOut() }
-                .disabled(model.isWorking)
-                .padding(.top, OnboardingSpec.actionGap)
+            PillButton(Text("Use another account"), style: .secondary, busy: model.checkingSwitch == .invite) {
+                await model.requestAccountSwitch(.invite)
+            }
+            .disabled(model.isWorking)
+            .padding(.top, OnboardingSpec.actionGap)
+            .accessibilityIdentifier(AccountSwitchID.inviteUseAnother)
         }
+        .accountSwitchWarning(model, origin: .invite)
         .onAppear {
             if Self.shouldFocus(inviteCodeEmpty: model.inviteCode.isEmpty, covered: launchCovers, typeSize: typeSize) {
                 focused = true
@@ -280,33 +350,104 @@ private enum InviteSpec {
     static let ruleGap: CGFloat = 20
 }
 
+/// Onboarding's account switch's accessibility identifiers (RFT-195).
+enum AccountSwitchID {
+    nonisolated static let inviteUseAnother = "invite.useAnotherAccount"
+    nonisolated static let addMethod = "accountSwitch.addMethod"
+    nonisolated static let anyway = "accountSwitch.anyway"
+}
+
+extension View {
+    /// The warning before onboarding signs out an account this build couldn't sign in to again (RFT-195).
+    func accountSwitchWarning(_ model: OnboardingCoordinator, origin: OnboardingCoordinator.AccountSwitch) -> some View {
+        modifier(AccountSwitchWarning(model: model, origin: origin))
+    }
+}
+
+/// "Use another account" (the invite gate) or "Use the other account" (the account hint) on an email-only account, in a
+/// build that signs in with Apple and Google only: why, then Add Apple or Google (Sign-in methods as a sheet; the session
+/// stays and links), Use another account anyway (signs out), or Cancel. Nothing signs out before an explicit answer.
+private struct AccountSwitchWarning: ViewModifier {
+    let model: OnboardingCoordinator
+    let origin: OnboardingCoordinator.AccountSwitch
+    @State private var addingMethod = false
+
+    func body(content: Content) -> some View {
+        content
+            .alert(Text("Add Apple or Google sign-in first?",
+                        comment: "Onboarding, before signing out an email-only account in a build without email sign-in."),
+                   isPresented: Binding(get: { model.switchWarning == origin },
+                                        set: { if !$0, model.switchWarning == origin { model.switchWarning = nil } })) {
+                Button {
+                    addingMethod = true
+                } label: {
+                    Text("Add Apple or Google", comment: "Onboarding's warning before another account: open Sign-in methods.")
+                }
+                .accessibilityIdentifier(AccountSwitchID.addMethod)
+                Button(role: .destructive) {
+                    Task { await model.confirmAccountSwitch(origin) }
+                } label: {
+                    Text("Use another account anyway", comment: "Onboarding's warning before another account: sign out all the same.")
+                }
+                .accessibilityIdentifier(AccountSwitchID.anyway)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This account signs in with email and password, which this version of RYFT doesn't offer. Without Apple or Google sign-in, you can't sign back in to this account yourself.",
+                     comment: "Onboarding's warning before signing out an email-only account in a build without email sign-in.")
+            }
+            .sheet(isPresented: $addingMethod) {
+                NavigationStack { SignInMethodsView(isSheet: true) }
+                    .presentedRoot()
+            }
+    }
+}
+
 /// Consent to health-data processing for the policy in force: a plain summary, the
 /// whole policy in Safari, and a separate checkbox that starts unticked. Nocturne (PR 6 A §A-8, D6A-11): the points card,
 /// the age line in ink (it is a gate), the policy link, the checkbox card, then Agree and continue (busy while it saves: the
 /// pill's spinner, the title stays), Not now and the version caption, all inline in one scroll.
 struct ConsentView: View {
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
+    var back: (() -> Void)?
+    @Environment(\.appEnvironment) private var env
     @State private var agreed = false
     @State private var legal: LegalPage?
+    @State private var decidedCrashReportsPrompt = false
+    @State private var crashReportsPromptAccount: AccountBinding?
 
     var body: some View {
         OnboardingScreen(title: Text("Your health data, your consent"),
-                         lead: Text("To calculate your scores, RYFT processes health data from Apple Health. Here is what that means."),
-                         showsLockup: model.isFirstRun) {
+                         lead: Text("To calculate your scores, RYFT processes health data from Apple Health and what you enter in the app. Here is what that means.",
+                                    comment: "Lead of the health data consent screen."),
+                         showsLockup: model.isFirstRun, progress: progress, back: back, backDisabled: model.isWorking) {
             if let earlier = model.earlierConsent {
                 InlineMessage(message: String(localized: "The privacy policy changed since you agreed on \(Fmt.date(earlier.grantedAt)). Read what changed, then agree again."),
                               systemImage: "doc.badge.clock")
                     .padding(.bottom, OnboardingSpec.actionGap)
             }
             GroupedCard {
-                OnboardingPoint(symbol: "waveform.path.ecg", title: "What RYFT reads",
-                                text: "Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts.")
+                OnboardingPoint(symbol: "waveform.path.ecg", title: Text("What RYFT reads"),
+                                text: Text("Heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, body mass, sleep and workouts.",
+                                           comment: "Health data consent: what RYFT reads from Apple Health. Body mass is the weight Apple Health holds."))
+                // This list names sex, weight and the body mass: a grant given on it is `ConsentState.bodyDetailsList` (#170).
+                OnboardingPoint(symbol: "square.and.pencil",
+                                title: Text("What you enter", comment: "Health data consent point about manual entries."),
+                                text: Text("Your sex and weight, if you add them. Where it's available to you: your morning check-in (bed and wake times, how you slept, how fresh you feel, soreness) and how hard a workout felt.",
+                                           comment: "Health data consent: what you can enter in the app."))
+                // Privacy 2026-12-01 names RYFT Age and the heart-zone minutes per day (platform D336, D337).
+                OnboardingPoint(symbol: "hourglass",
+                                title: Text("What RYFT calculates", comment: "Health data consent point about what RYFT derives from the data."),
+                                // swiftlint:disable:next line_length
+                                text: Text("Your scores and, from the year you turn 19, your RYFT Age: what your habits and fitness are worth in years. It uses resting heart rate, steps, sleep, VO₂ max and heart-zone minutes, the minutes each day your heart rate spends at moderate effort or above.",
+                                           comment: "Health data consent: what RYFT calculates. RYFT Age is a product name; say years and habits, never risk, health outcomes or diagnosis."))
                 OnboardingPoint(symbol: "lock.shield", title: "Where it is stored",
                                 text: "In your RYFT account, on servers in the EU. Never sold, never used for advertising.")
                 OnboardingPoint(symbol: "person.crop.circle.badge.checkmark", title: "Who can see it",
                                 text: "Only you, and the operator of RYFT when something needs fixing.")
-                OnboardingPoint(symbol: "arrow.down.doc", title: "Always yours",
-                                text: "Export or delete everything at any time in Profile. You can withdraw this consent in Profile → Privacy.")
+                OnboardingPoint(symbol: "arrow.down.doc", title: Text("Always yours"),
+                                text: Text("Export your data or delete your account at any time in Profile. You can withdraw this consent in Profile → Privacy.",
+                                           comment: "Health data consent: the controls in Profile."))
             }
             Text("You must be at least 16 to use RYFT.")
                 .font(.ryft(.callout))
@@ -322,12 +463,20 @@ struct ConsentView: View {
             .ryftLink()
             .accessibilityIdentifier("consent.policy")
             Toggle(isOn: $agreed) {
-                Text("I agree that RYFT processes my health data to calculate my scores.")
+                Text("I agree that RYFT processes my health data, from Apple Health and what I enter, to calculate my scores.",
+                     comment: "Health data consent checkbox.")
             }
             .toggleStyle(CheckboxToggleStyle())
             .disabled(model.isWorking)
             .padding(.top, ConsentSpec.checkboxGap)
             .accessibilityIdentifier("consent.checkbox")
+            if let account = crashReportsPromptAccount {
+                CrashReportsConsentCard(selection: env.crashReporting.answer) { answer in
+                    model.answerCrashReports(answer, for: account)
+                }
+                .disabled(model.isWorking || !account.isCurrent(in: env) || env.auth.isLeaving)
+                .padding(.top, OnboardingSpec.actionGap)
+            }
             OnboardingError(model: model)
             // Agree records the version on screen: with none known (the config didn't load), it waits for one.
             if model.policyVersion == nil, model.policyRead == .failed {
@@ -339,10 +488,13 @@ struct ConsentView: View {
             }
             // The version this step drew: a newer one arriving before the tap isn't agreed to.
             let shown = model.policyVersion
+            let showsCrashReportsPrompt = crashReportsPromptAccount != nil
             PillButton(Text("Agree and continue"), systemImage: PillButton.Icon.confirm, busy: model.isWorking) {
+                guard crashReportsPromptAccount?.isCurrent(in: env) ?? true,
+                      model.canAgree(healthConsent: agreed, showsCrashReportsPrompt: showsCrashReportsPrompt) else { return }
                 await model.agree(shown: shown)
             }
-            .disabled(!agreed || !model.canAgree)
+            .disabled(!model.canAgree(healthConsent: agreed, showsCrashReportsPrompt: showsCrashReportsPrompt))
             .padding(.top, model.errorMessage == nil ? ConsentSpec.primaryGap : OnboardingSpec.actionGap)
             .accessibilityIdentifier("consent.agree")
             LaterButton(title: "Not now") { model.later(.consent) }
@@ -357,8 +509,12 @@ struct ConsentView: View {
         .safariSheet($legal)
         .task { await model.loadPolicyIfMissing() }
         // Another version on screen: the tick was for the old one, so it is given again, deliberately.
-        .onChange(of: model.policyVersion) { old, new in
+        .onChange(of: model.policyVersion, initial: true) { old, new in
             if old != nil, new != nil, old != new { agreed = false }
+            // Decide once when the policy is first shown. Keep the card visible after a choice.
+            guard new != nil, !decidedCrashReportsPrompt else { return }
+            decidedCrashReportsPrompt = true
+            if model.showsCrashReportsOnReconsent { crashReportsPromptAccount = AccountBinding(env) }
         }
     }
 
@@ -438,18 +594,42 @@ struct CheckboxToggleStyle: ToggleStyle {
 /// "Choose your birth year", then the years newest first, as the wheel does.
 struct AboutYouView: View {
     let model: OnboardingCoordinator
+    var progress: FirstRunProgress?
+    var back: (() -> Void)?
     @State private var year: Int?
+    @State private var sex: Sex?
+    @State private var weight = ""
+    @State private var baseline: OnboardingCoordinator.AboutYouBaseline?
     @State private var editing: BodySetting?
     @Environment(\.appEnvironment) private var env
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.locale) private var locale
+
+    init(model: OnboardingCoordinator, sex: Sex? = nil, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
+        self.model = model
+        self.progress = progress
+        self.back = back
+        let baseline = model.aboutYouBaseline
+        _baseline = State(initialValue: baseline)
+        _year = State(initialValue: baseline?.birthYear)
+        _sex = State(initialValue: sex ?? baseline?.sex)
+    }
+
     private var years: [Int] { OnboardingCoordinator.birthYears(now: env.clock.now()) }
+    private var weightKg: Double? { BodyWeight.parse(weight, locale: locale) }
+    private var offersBodyDetails: Bool { model.user?.servesBodyFields == true }
+    /// A weight typed but not valid holds Continue (its footer says why): never saved without it, silently.
+    private var weightIsInvalid: Bool { offersBodyDetails && !weight.isEmpty && weightKg == nil }
+    private var canContinue: Bool {
+        !weightIsInvalid && (baseline != nil || year != nil || (offersBodyDetails && (sex != nil || weightKg != nil)))
+    }
     private var isSaved: Bool { model.aboutYouSaved && model.user != nil }
 
     var body: some View {
         OnboardingScreen(title: Text("About you"),
                          lead: Text("Your birth year gives an estimate of your maximum heart rate, which strain and heart-rate zones are measured against. RYFT keeps only the year."),
-                         showsLockup: model.isFirstRun) {
+                         showsLockup: model.isFirstRun, progress: progress, back: back, backDisabled: model.isWorking) {
             if isSaved {
                 let editor = model.bodySettings
                 GroupedCard(GroupTitle(Text("Estimated from your birth year"))) {
@@ -472,6 +652,10 @@ struct AboutYouView: View {
                         GroupFooter(Text("RYFT adjusts this from your nights unless you set it."))
                     }
                 }
+                if let message = model.aboutYouBodyDetailsMessage {
+                    BodyDetailsNotice(message: message, details: model.bodySettings.bodyDetailsDetails)
+                        .padding(.top, OnboardingSpec.actionGap)
+                }
             } else {
                 if typeSize.isAccessibilitySize {
                     // The row's title names the card: no group title above it.
@@ -489,6 +673,15 @@ struct AboutYouView: View {
                             .accessibilityIdentifier("aboutYou.year")
                     }
                 }
+                if offersBodyDetails {
+                    BodyDetailsFields(sex: $sex, weight: $weight, prefillWeight: model.bodyDetailsPrefillWeight,
+                                      didPrefillWeight: {
+                                          baseline?.weightKg = BodyWeight.parse($0, locale: locale)
+                                          baseline?.weightSource = model.bodySettings.weightSource
+                                      })
+                    .disabled(model.isWorking)
+                    .padding(.top, OnboardingSpec.actionGap)
+                }
                 OnboardingError(model: model)
             }
         }
@@ -498,12 +691,11 @@ struct AboutYouView: View {
                     .accessibilityIdentifier("aboutYou.continue")
             } else {
                 PillButton(Text("Continue"), busy: model.isWorking) {
-                    guard let year else { return }
-                    await model.saveAboutYou(birthYear: year)
+                    await model.saveAboutYou(birthYear: year, sex: sex, weightKg: weightKg, baseline: baseline)
                 }
-                .disabled(year == nil)
+                .disabled(!canContinue)
                 .accessibilityIdentifier("aboutYou.save")
-                LaterButton(title: "Skip") { model.finishAboutYou() }
+                LaterButton(title: "Skip") { model.later(.aboutYou) }
                     .disabled(model.isWorking)
                     .accessibilityIdentifier("aboutYou.skip")
             }
@@ -540,39 +732,74 @@ struct OnboardingStepPreview: View {
     /// About you after the birth year was saved: the values, editable.
     var saved = false
     /// Demo data: consent's version comes from the mock config, read by the step itself (`loadPolicyIfMissing()`).
-    @State private var model = OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {}
+    @State private var model: OnboardingCoordinator
+
+    let progress: FirstRunProgress?
+    let back: (() -> Void)?
+
+    init(step: OnboardingCoordinator.Step, saved: Bool = false, progress: FirstRunProgress? = nil, back: (() -> Void)? = nil) {
+        self.step = step
+        self.saved = saved
+        self.progress = progress
+        self.back = back
+        let state = AppState.preview()
+        if step == .aboutYou, !saved {
+            var user = MockData.user
+            user.weightKg = nil
+            user.weightSource = nil
+            user.weightMeasuredAt = nil
+            state.user = user
+        }
+        _model = State(initialValue: OnboardingCoordinator(state: state, apiStatus: APIStatus()) {})
+    }
 
     var body: some View {
-        OnboardingStepView(step: step, model: model)
+        OnboardingStepView(step: step, model: model, progress: progress, back: back)
             .task { if saved { await model.saveAboutYou(birthYear: 1990) } }
     }
 }
 
 // Dark only (NOCTURNE_STYLE §1).
 #Preview("Invite code") {
-    OnboardingStepPreview(step: .invite).previewEnvironment()
+    OnboardingStepPreview(step: .invite, progress: FirstRunProgress(step: 4, count: 7), back: {}).previewEnvironment()
 }
 
 #Preview("Invite code · AX3") {
-    OnboardingStepPreview(step: .invite).previewEnvironment()
+    OnboardingStepPreview(step: .invite, progress: FirstRunProgress(step: 4, count: 7), back: {}).previewEnvironment()
         .dynamicTypeSize(.accessibility3)
 }
 
 #Preview("Consent") {
-    OnboardingStepPreview(step: .consent).previewEnvironment()
+    OnboardingStepPreview(step: .consent, progress: FirstRunProgress(step: 4, count: 7), back: {}).previewEnvironment()
 }
 
 #Preview("Consent · AX3") {
-    OnboardingStepPreview(step: .consent).previewEnvironment()
+    OnboardingStepPreview(step: .consent, progress: FirstRunProgress(step: 4, count: 7), back: {}).previewEnvironment()
         .dynamicTypeSize(.accessibility3)
 }
 
 #Preview("About you") {
-    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+    OnboardingStepPreview(step: .aboutYou, progress: FirstRunProgress(step: 3, count: 7), back: {}).previewEnvironment()
 }
 
+@MainActor
+private func aboutYouHealthPreview() -> some View {
+    let health = MockHealthStore()
+    health.bodyMassKg = 64.5
+    let state = AppState(env: .test(health: health))
+    var user = MockData.user
+    user.weightKg = nil
+    user.weightSource = nil
+    user.weightMeasuredAt = nil
+    state.user = user
+    let model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
+    return AboutYouView(model: model, sex: .female).previewEnvironment(state)
+}
+
+#Preview("About you · Apple Health weight") { aboutYouHealthPreview() }
+
 #Preview("About you · AX3") {
-    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+    OnboardingStepPreview(step: .aboutYou, progress: FirstRunProgress(step: 3, count: 7), back: {}).previewEnvironment()
         .dynamicTypeSize(.accessibility3)
 }
 
@@ -604,3 +831,7 @@ struct AboutYouMissedSavePreview: View {
     AboutYouMissedSavePreview().previewEnvironment()
 }
 #endif
+
+#Preview("About you · no progress") {
+    OnboardingStepPreview(step: .aboutYou).previewEnvironment()
+}

@@ -380,8 +380,10 @@ struct OrbitGaugeMarks: View {
             OrbitStrainArc(radius: m.outerRadius, stroke: m.outerStroke, sweep: sweep, split: split,
                            plain: palette.strain, past: palette.strainPastBand)
         } else {
+            let dashed = orbit == .recovery && scene.values?.recoveryEstimated == true
             OrbitArc(radius: m.radius(of: orbit), start: orbit.startDegrees, sweep: sweep)
-                .stroke(palette.colour(of: orbit), style: StrokeStyle(lineWidth: m.arcStroke, lineCap: .round))
+                .stroke(palette.colour(of: orbit), style: StrokeStyle(lineWidth: m.arcStroke, lineCap: .round,
+                                                                    dash: dashed ? [m.arcStroke, m.arcStroke * 1.5] : []))
         }
     }
 

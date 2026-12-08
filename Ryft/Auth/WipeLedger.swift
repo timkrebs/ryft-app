@@ -76,12 +76,15 @@ final class WipeLedger {
     }
 
     /// Records `wipe`, merged with what's already owed: the earliest date stays, and parking only ever narrows, so a
-    /// wipe for another account or another reason can't keep rows the entry doesn't.
+    /// wipe for another account or another reason can't keep rows the entry doesn't. A session expiry of the entry's
+    /// own account over it is a new expiry, though: its date goes on the entry (`Wipe.expiredAt`), the one date the
+    /// workouts it parks for the first time carry (RFT-124, Codex round 9).
     func begin(_ wipe: AuthService.Wipe, at now: Date) {
         if var owed = entry {
             owed.wipe = Self.merged(owed.wipe, wipe, since: min(owed.since, now))
             // The account published over it is leaving: from here it's that sign-out.
             if wipe.reason != nil, wipe.account == owed.wipe.account { owed.publishedOver = false }
+            if wipe.reason == .sessionExpired, wipe.account == owed.wipe.account { owed.wipe.expiredAt = now }
             held = owed
         } else {
             var first = wipe
@@ -118,12 +121,18 @@ final class WipeLedger {
         }
     }
 
-    /// A deletion's reason always comes through: its notice is owed too.
+    /// A deletion's reason always comes through: its notice is owed too. An expiry's workouts stay parked through another
+    /// account's wipe (`Wipe.narrowed`), and only the account's own sign-out or deletion ends that.
     private static func merged(_ owed: AuthService.Wipe, _ next: AuthService.Wipe, since: Date) -> AuthService.Wipe {
         var merged = owed
         merged.since = since
         let keeps = owed.parking == nil || owed.parking == next.parking
-        if !keeps || next.reason?.isDeletion == true { merged.reason = next.parking == nil ? next.reason : nil }
+        if !keeps || next.reason?.isDeletion == true {
+            merged = merged.narrowed()
+            merged.reason = next.parking == nil ? next.reason : nil
+        }
+        let ownChoice = next.account == owed.account && next.reason != nil && next.reason != .sessionExpired
+        if ownChoice { merged.expired = false }
         return merged
     }
 

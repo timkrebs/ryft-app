@@ -4,10 +4,23 @@
 # (docs/CI.md). The job names are the required checks on `main`
 # (docs/RELEASING.md → Branch rules); rename them only together with the ruleset.
 #
-# The macOS jobs run on the self-hosted Mac (labels self-hosted, macOS, ARM64), which saves
-# Actions minutes. A pull request from a fork runs them on GitHub's `xcode-27` runner instead.
-# That alone doesn't protect the Mac (a fork can edit this file); the approval setting for
-# fork pull requests does (docs/CI.md → The self-hosted Mac).
+# Two macOS pools (docs/CI.md → Runners). Pull requests run on Avrea (`avrea-macos-27-8-vcpu`, an
+# ephemeral VM per job). Pushes to `main`, the nightly and manual runs stay on the self-hosted MacBook
+# (self-hosted, macOS, ARM64, ryft-mac); a manual run takes `-f runner=avrea|mac` (default mac).
+# A manual run also takes `-f plans=full|pr` (default full).
+# The repository variable PR_POOL picks the pull requests' pool: `mac` sends them to the MacBook, anything else
+# (or unset) to Avrea. When Avrea is out: `gh variable set PR_POOL -R timkrebs/ryft-app -b mac`; back: `-b avrea`.
+# The repository variable MAC_POOL=free (the Mac is off; docs/CI.md → Free runner) sends pull requests, pushes to main
+# and manual mac runs to GitHub's free `macos-26` with the newest Xcode 26 there, whatever PR_POOL says; the nightly
+# skips with a notice. Unset (or anything else): as above. Back: `gh variable delete MAC_POOL -R timkrebs/ryft-app`.
+# The fork check comes first in every runs-on, so a fork's pull request reaches no pool whatever PR_POOL or MAC_POOL say.
+# Avrea's Xcode Compilation Cache stays off: it arrives through XCODE_XCCONFIG_FILE
+# (/etc/avrea-xcode.xcconfig), which every xcodebuild step unsets, and the build fails if the log still
+# shows it (run 46451566296 broke on `CAS error: Load: context deadline exceeded`).
+# A pull request from a fork reaches neither pool: a job that would need macOS runs on ubuntu-latest
+# and fails on purpose, so the required checks block the merge instead of passing as skipped. A
+# maintainer re-runs the change from a branch in this repository. That alone doesn't protect the Mac
+# (a fork can edit this file); the approval setting for fork pull requests does (docs/CI.md → Runners).
 name: iOS
 
 on:
@@ -17,18 +30,37 @@ on:
   schedule:
     - cron: "30 0 * * *"   # 00:30 UTC, before the nightly TestFlight build
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS pool for Lint, Build/tests and Contract"
+        type: choice
+        options: [mac, avrea]
+        default: mac
+      plans:
+        description: "Choose full or pr (Unit + UISmoke, the pull request plans)"
+        type: choice
+        options: [full, pr]
+        default: full
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels that PR's older run (its checks would be stale anyway). Pushes to `main`,
+# the nightly and manual runs each get a group of their own (the run id), so nothing cancels them, not even a
+# pending one: a shared group with cancel-in-progress off would still drop a queued run when a third one arrives.
 concurrency:
-  group: ios-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Cheap Linux check: does this change touch anything that builds, or the wire
-  # models? A docs-only PR skips the macOS jobs, and a skipped required check counts
-  # as passed. Scheduled and manual runs do everything.
+  # models? Scheduled and manual runs do everything. The jobs below always run, so
+  # their required check names always report: when there is nothing for them to do
+  # (a docs-only PR; Contract on a PR outside Networking), they run one echo on
+  # ubuntu-latest and pass in seconds, without the Mac or xcodebuild. Fail-safe: only
+  # an explicit 'false' takes the Linux path. If this job fails (no outputs), the
+  # jobs below still run (`!cancelled()`) and do everything, so a broken Changes job
+  # can't turn a code PR's required checks into a skipped pass.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -39,6 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -48,6 +81,9 @@ jobs:
              || [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null; then
             { echo "code=true"; echo "contract=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # A PR's HEAD is its merge commit with the current base; HEAD^1 is that base. The event's
+          # base.sha can be older, and would then count code that landed on main in the meantime.
+          if [ "$EVENT" = "pull_request" ]; then BASE="$(git rev-parse HEAD^1)"; fi
           files="$(git diff --name-only "$BASE" HEAD)"
           echo "$files"
           # Everything except docs and Markdown can affect the build.
@@ -65,109 +101,556 @@ jobs:
   lint:
     name: Lint
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
+    env:
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
     steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly lint skips until it's back (docs/CI.md → Free runner)."
+      - name: Nothing to lint
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
+        run: echo "Docs-only change, no Swift, strings or entitlements touched. Nothing to lint."
+      - name: Fork pull request
+        if: env.FORK == 'true'
+        run: |
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
+        with:
+          persist-credentials: false
       - name: Pinned SwiftFormat and SwiftLint
+        if: env.RUN == 'true'
         run: sh scripts/install-tools.sh
       - name: Strings (English complete) and entitlements
+        if: env.RUN == 'true'
         run: make lint
       - name: SwiftFormat and SwiftLint
+        if: env.RUN == 'true'
         run: make style
 
-  test:
-    name: Build, unit tests, UI smoke
+  # MAC_POOL=free, Unit + UISmoke (docs/CI.md → Free runner): one macos-26 builds for testing, then each test process
+  # runs on a macos-26 of its own with one simulator (two simulators on one 3-core runner hung, run 47481280668), and
+  # "Build, unit tests, UI smoke" below is the gate on ubuntu. A manual Full run on the free pool stays in that job.
+  free-build:
+    name: "Free runner: build for testing"
     needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() && vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') && needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: macos-26
     timeout-minutes: 75
     env:
-      # Pull requests and main run Unit + UISmoke; the nightly runs Full.
-      FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      POOL: free
+      XCODE_FALLBACK_MAJOR: "26"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/setup
       - name: Package cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-      - name: Simulator
-        # Booted here, so its (slow, first-run) boot doesn't count against the tests.
-        run: |
-          dest="$(sh scripts/ci-simulator.sh)"
-          echo "DESTINATION=$dest" >> "$GITHUB_ENV"
-          udid="${dest##*id=}"
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
+          # The same hosted key as the test job's (AppleDouble entries in the Mac's archive, see there).
+          key: spm-${{ runner.os }}-hosted-${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Build for testing
-        # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
-        # only (Config/Production.xcconfig); the grep catches non-Swift warnings too.
-        # Signed ad hoc ("Sign to Run Locally": no team, no profile), not unsigned: an unsigned test host has no
-        # entitlements, and the simulator's Keychain then answers errSecMissingEntitlement (-34018) to every write,
-        # which failed the real-Keychain test of the App Attest key (#128).
+        # As in the test job: ad hoc signing, strict warnings, every compile error in one run. A simulator of its own
+        # (created, not booted) so the build is for its one architecture, as the test jobs' devices are.
         run: |
           set -o pipefail
+          unset XCODE_XCCONFIG_FILE
           mkdir -p build
-          xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" \
+          destination=$(sh scripts/ci-simulator.sh)
+          xcodebuild build-for-testing -scheme Ryft -destination "$destination" -IDEBuildingContinueBuildingAfterErrors=YES \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
             RYFT_STRICT_WARNINGS=YES | tee build/build.log
           ! grep -E "^/.*/(Ryft|RyftTests|RyftUITests|RyftWidgets|Shared)/.*: warning:" build/build.log
-      # Each test step first removes its own result bundle. The self-hosted runner keeps its workspace, and a
-      # bundle from a timed-out step (main, 2026-10-29) was there when the next run reached it, so xcodebuild refused
-      # to start ("Existing file at -resultBundlePath").
-      - name: Unit tests
-        if: env.FULL != 'true'
-        # 25: Nocturne PR 6's hosted accessibility tests took the plan to ~15 min on this runner (main ~10).
-        timeout-minutes: 25
-        # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
-        # No diagnostics collection: after a failure it waited 600 s on the simulator.
+      - name: Pack the test products
+        # A tar, not the folder: an artifact's zip drops the executable bit of the apps' binaries.
         run: |
-          rm -rf build/Unit.xcresult
-          xcodebuild test-without-building -scheme Ryft -testPlan Unit -destination "$DESTINATION" \
-            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
-            -resultBundlePath build/Unit.xcresult
-      - name: Coverage
-        if: env.FULL != 'true'
+          ls build/DerivedData/Build/Products/*.xctestrun
+          tar -cf build/test-products.tar -C build/DerivedData/Build Products
+          ls -lh build/test-products.tar
+      - name: Test products
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-products
+          path: build/test-products.tar
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  # Independent jobs give the gate a result for each shard. Their job IDs are also the ci-test.sh process names.
+  unit-1:
+    name: "Free runner: unit-1"
+    needs: &free-shard-needs [free-build]
+    if: &free-shard-if ${{ !cancelled() && needs.free-build.result == 'success' }}
+    runs-on: &free-shard-runner macos-26
+    timeout-minutes: &free-shard-timeout 60
+    env: &free-shard-env
+      POOL: free
+      XCODE_FALLBACK_MAJOR: "26"
+      FULL: "false"
+      UNIT_SHARDS: "3"
+      UI_WORKERS: "1"
+      UI_MODE: shards
+      CI_ENUMERATE_TIMEOUT: "900"
+      # One test at a time with 180 s each (docs/CI.md → Free runner): in parallel on 3 cores hosted tests starved.
+      CI_UNIT_SERIAL: "1"
+      CI_UNIT_TIME_ALLOWANCE: "180"
+    steps: &free-shard-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Test products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: test-products
+          path: build
+      - name: Unpack the test products
         run: |
-          xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
+          mkdir -p build/DerivedData/Build
+          tar -xf build/test-products.tar -C build/DerivedData/Build
+          rm build/test-products.tar
+      - name: Select shard
+        run: printf 'CI_ONLY=%s\n' "$GITHUB_JOB" >> "$GITHUB_ENV"
+      - name: Simulator
+        run: sh scripts/ci-test.sh devices
+      - name: Tests
+        id: tests
+        timeout-minutes: 50
+        run: exec sh scripts/ci-test.sh run
+      - name: Test failures
+        if: failure()
+        run: |
+          for bundle in build/Unit-*.xcresult build/UISmoke-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            xcrun xcresulttool get test-results summary --path "$bundle" --compact | python3 -c '
+          import json, sys
+          def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
+              s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+          try:
+              failures = json.load(sys.stdin).get("testFailures", [])
+          except ValueError:
+              failures = []
+          for f in failures:
+              title = sys.argv[1] + ": " + f.get("testName", "?")
+              print("::error title=%s::%s" % (esc(title, True), esc(f.get("failureText", ""))))' \
+              "$(basename "$bundle" .xcresult)"
+          done
+      - name: Coverage of the shard
+        if: startsWith(env.CI_ONLY, 'unit-') && steps.tests.outcome == 'success'
+        # The gate unions the shards' lines (scripts/coverage-union.py).
+        run: |
+          bundle="build/Unit-${CI_ONLY#unit-}.xcresult"
+          xcrun xccov view --report --json "$bundle" > "build/coverage-$(basename "$bundle" .xcresult).json"
+      - name: Coverage artifact
+        if: startsWith(env.CI_ONLY, 'unit-') && steps.tests.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ env.CI_ONLY }}
+          path: build/coverage-Unit-*.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - name: Test times
+        if: always() && steps.tests.outcome != 'skipped'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          bundles=()
+          for bundle in build/Unit-*.xcresult build/UISmoke-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then echo "No test result bundles to time."; exit 0; fi
+          python3 scripts/ci-test-times.py --summary "$GITHUB_STEP_SUMMARY" --json build/test-times.json "${bundles[@]}"
+      - name: Test times artifact
+        if: always() && steps.tests.outcome != 'skipped'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-times-${{ env.CI_ONLY }}-${{ github.run_attempt }}
+          path: build/test-times.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Failure attachments
+        if: failure()
+        continue-on-error: true
+        run: |
+          for bundle in build/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            out="build/attachments/$(basename "$bundle" .xcresult)"
+            mkdir -p "$out"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" --only-failures \
+              || echo "::warning::No attachments exported from $bundle"
+          done
+      - name: Results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ github.job }}-${{ github.run_attempt }}
+          path: |
+            build/*.xcresult
+            build/retries
+            build/attachments
+            build/logs
+          retention-days: 7
+
+  unit-2:
+    name: "Free runner: unit-2"
+    needs: *free-shard-needs
+    if: *free-shard-if
+    runs-on: *free-shard-runner
+    timeout-minutes: *free-shard-timeout
+    env: *free-shard-env
+    steps: *free-shard-steps
+
+  unit-3:
+    name: "Free runner: unit-3"
+    needs: *free-shard-needs
+    if: *free-shard-if
+    runs-on: *free-shard-runner
+    timeout-minutes: *free-shard-timeout
+    env: *free-shard-env
+    steps: *free-shard-steps
+
+  ui-1:
+    name: "Free runner: ui-1"
+    needs: *free-shard-needs
+    if: *free-shard-if
+    runs-on: *free-shard-runner
+    timeout-minutes: *free-shard-timeout
+    env: *free-shard-env
+    steps: *free-shard-steps
+
+  test:
+    name: Build, unit tests, UI smoke
+    needs: [changes, free-build, unit-1, unit-2, unit-3, ui-1]
+    # Run the free gate even if a dependency was cancelled or skipped. Keep the existing cancellation on other paths.
+    if: ${{ always() && (!cancelled() || (needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr'))) }}
+    # The free pool's Unit + UISmoke run (GATE below) is the jobs above; this job is then their gate on ubuntu.
+    runs-on: ${{ (needs.changes.outputs.code == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free') || (vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr'))) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
+    # GitHub's free macos-26 (MAC_POOL=free) has 3 cores: more time for a manual Full run there, the same per-test
+    # limits. The hosted verdict needs only enough time to check results and coverage.
+    timeout-minutes: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr' && 180 || 5) || 75 }}
+    env:
+      FORK: ${{ needs.changes.outputs.code != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      # MAC_POOL=free (docs/CI.md → Free runner): the nightly is the Mac's, and it is off.
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      # The free pool's Unit + UISmoke run: check the build and each shard's result.
+      GATE: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && github.event_name != 'schedule' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
+      RUN: ${{ needs.changes.outputs.code != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') && !(vars.MAC_POOL == 'free' && inputs.runner != 'avrea' && !(github.event_name == 'workflow_dispatch' && inputs.plans != 'pr')) }}
+      # The macOS pool this job landed on (same rule as runs-on): avrea, free (GitHub's macos-26) or mac. The Mac's
+      # housekeeping (disk floor, earlier simulators, the simulator cleanup) runs only on `mac`.
+      POOL: ${{ inputs.runner == 'avrea' && 'avrea' || vars.MAC_POOL == 'free' && 'free' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea' || 'mac' }}
+      # Not the pinned Xcode 27.2 on macos-26, which has none: the newest Xcode 26 there (scripts/select-xcode.sh).
+      XCODE_FALLBACK_MAJOR: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '26' || '' }}
+      # Unit and UI test concurrency per pool (same rule as POOL), found by measurement (docs/CI.md → Tests).
+      # The Mac (48 GB, shared with the agents): 2 + 2. With 3 + 3 and 3 + 2 the app's main thread stalled for 30 s
+      # and more under load: a hosted unit test got one layout sample in 35-45 s, a UI test "Unable to perform work on
+      # main" (runs 46981918210, 47011302482; both pass on main). Avrea's 3 + 3 isn't measured yet. The free macos-26
+      # (3 cores, 7 GB): 2 unit shards, each one test at a time (CI_UNIT_SERIAL), then 1 UI worker; one serial shard
+      # took 58:39 of a 118-minute job (run 47469617858), 2 + 2 would boot four simulators at once there.
+      UNIT_SHARDS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '2' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      UI_WORKERS: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || (inputs.runner == 'avrea' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && '3' || '2' }}
+      # On the Mac the UI shards start when the unit shards are done: with all four at once the hosted Profile tests
+      # still starved (1 layout sample in 54 s, run 47025737306), as they never did with Unit alone on main.
+      UI_START: ${{ (inputs.runner == 'avrea' || (vars.MAC_POOL != 'free' && github.event_name == 'pull_request' && vars.PR_POOL != 'mac')) && 'with-unit' || 'after-unit' }}
+      # UI smoke uses pre-booted shard devices. The alternative is clones (docs/CI.md → Tests).
+      UI_MODE: shards
+      # Listing a plan's tests launches the test host: 30-55 s on the Mac, more than ci-test.sh's 300 s on the free
+      # macos-26 (run 47449978020). Empty elsewhere, so the script's default stays.
+      CI_ENUMERATE_TIMEOUT: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '900' || '' }}
+      # The free macos-26 runs each unit shard's tests one at a time (two shards: two at once) with a 180 s allowance per
+      # test (ci-test.sh launch_unit). In parallel there (run 47455804904) ~19 ran at once on 3 cores: hosted tests got
+      # no layout sample in 40 s and six hit Unit.xctestplan's 60 s. Empty elsewhere: the Mac keeps the plan's parallel
+      # run and 60 s.
+      CI_UNIT_SERIAL: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '1' || '' }}
+      CI_UNIT_TIME_ALLOWANCE: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '180' || '' }}
+      # The nightly and manual runs default to Full. Pull requests, main and manual plans=pr run Unit + UISmoke.
+      FULL: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.plans != 'pr') }}
+    steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly Full plan skips until it's back (docs/CI.md → Free runner)."
+      - name: Nothing to build
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true' && env.GATE != 'true'
+        run: echo "Docs-only change, nothing that builds. No xcodebuild, no simulator."
+      - name: Free runner jobs
+        if: >-
+          always() && env.GATE == 'true' &&
+          (cancelled() || needs.free-build.result != 'success' || needs.unit-1.result != 'success' ||
+           needs.unit-2.result != 'success' || needs.unit-3.result != 'success' || needs.ui-1.result != 'success')
+        env:
+          BUILD: ${{ needs.free-build.result }}
+          UNIT_1: ${{ needs.unit-1.result }}
+          UNIT_2: ${{ needs.unit-2.result }}
+          UNIT_3: ${{ needs.unit-3.result }}
+          UI_1: ${{ needs.ui-1.result }}
+        run: |
+          echo "::error::The free runner requires a successful build and all four successful test shards."
+          echo "Free runner: build=${BUILD:-missing}, unit-1=${UNIT_1:-missing}, unit-2=${UNIT_2:-missing}, unit-3=${UNIT_3:-missing}, ui-1=${UI_1:-missing}."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.GATE == 'true'
+        with:
+          persist-credentials: false
+      - name: Shard coverage
+        if: env.GATE == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-unit-*
+          path: build/shard-coverage
+      - name: Coverage of the free runner
+        if: env.GATE == 'true'
+        # The union of the three shards' lines (scripts/coverage-union.py), against the floor as on the Mac.
+        run: |
+          reports=(build/shard-coverage/coverage-unit-*/coverage-Unit-*.json)
+          for shard in 1 2 3; do
+            report="build/shard-coverage/coverage-unit-$shard/coverage-Unit-$shard.json"
+            if [ ! -s "$report" ]; then
+              echo "::error::Missing coverage report for unit-$shard."
+              exit 1
+            fi
+          done
+          if [ "${#reports[@]}" -ne 3 ]; then
+            echo "::error::Expected exactly three unit coverage reports, found ${#reports[@]}."
+            exit 1
+          fi
+          python3 scripts/coverage-union.py --out build/coverage.json "${reports[@]}"
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
-      - name: UI smoke
-        if: env.FULL != 'true'
-        timeout-minutes: 25
-        # TestPlans/UISmoke: a failing test is retried up to twice before it counts.
+      - name: Fork pull request
+        if: env.FORK == 'true'
         run: |
-          rm -rf build/UISmoke.xcresult
-          xcodebuild test-without-building -scheme Ryft -testPlan UISmoke -destination "$DESTINATION" \
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
+        with:
+          persist-credentials: false
+      - name: No earlier results
+        if: env.RUN == 'true'
+        # The Mac keeps its workspace: without this, the always() steps below could time and upload an earlier job's
+        # bundles when a step before the tests fails.
+        # The .xctestrun files too: after an Xcode update the kept DerivedData would hold two per plan.
+        run: |
+          rm -rf build/*.xcresult build/test-times.json build/coverage*.json build/attachments build/DD-* build/shards build/logs build/unit.status \
+            build/retries build/simulators.tsv
+          rm -f build/DerivedData/Build/Products/*.xctestrun
+      - uses: ./.github/actions/setup
+        if: env.RUN == 'true'
+      - name: Package cache
+        if: env.RUN == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/SourcePackages
+          # The free macos-26 keeps a cache of its own: the archive the Mac and Avrea save carries macOS AppleDouble
+          # entries, which GitHub's image unpacked as `._*.h` files beside posthog-ios's libwebp headers, and its module
+          # failed to build ("source file is not valid UTF-8", run 47328389840).
+          key: spm-${{ runner.os }}-${{ env.POOL == 'free' && 'hosted-' || '' }}${{ hashFiles('Ryft.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Earlier simulators
+        # The devices an earlier job on the Mac left behind when it died before its cleanup: only runs whose lock is
+        # gone or stale (docs/CI.md → Runners).
+        # A wedged CoreSimulator can block simctl; the Simulator step after it then fails on its own if it must.
+        if: env.RUN == 'true' && env.POOL == 'mac'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: sh scripts/ci-simulator-cleanup.sh --before
+      - name: Simulator
+        if: env.RUN == 'true'
+        # A disk floor on the Mac, then this job's devices, booted before the tests (docs/CI.md → Runners).
+        run: sh scripts/ci-test.sh devices
+      - name: Build for testing
+        if: env.RUN == 'true'
+        # RYFT_STRICT_WARNINGS turns on SWIFT_TREAT_WARNINGS_AS_ERRORS for our targets
+        # only (Config/Production.xcconfig); scripts/ci-warnings.sh fails on non-Swift warnings in our code too (a bare
+        # `! grep` can't: bash's -e ignores a negated pipeline). `make check-ci-warnings` tests it against fixtures.
+        # Signed ad hoc ("Sign to Run Locally": no team, no profile), not unsigned: an unsigned test host has no
+        # entitlements, and the simulator's Keychain then answers errSecMissingEntitlement (-34018) to every write,
+        # which failed the real-Keychain test of the App Attest key (#128).
+        # Every xcodebuild step unsets XCODE_XCCONFIG_FILE: on Avrea it loads /etc/avrea-xcode.xcconfig, which turns on
+        # the remote compilation cache (run 46451566296: "CAS error: Load: context deadline exceeded", then "cache replay
+        # failed"). The last line fails the build if the cache comes back another way.
+        run: |
+          set -o pipefail
+          unset XCODE_XCCONFIG_FILE
+          mkdir -p build
+          # The free macos-26 builds for 25-40 min: there, every compile error in one run, not the first file's.
+          extra=()
+          if [ "$POOL" = free ]; then extra+=(-IDEBuildingContinueBuildingAfterErrors=YES); fi
+          xcodebuild build-for-testing -scheme Ryft -destination "$DESTINATION" "${extra[@]}" \
+            -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            RYFT_STRICT_WARNINGS=YES | tee build/build.log
+          sh scripts/ci-warnings.sh build/build.log
+          # Not CompilationCache.noindex: Xcode creates that directory with the cache off too, on the Mac as well.
+          cache="avrea-xcode\.xcconfig|ValidateCAS|CAS error|#CompilationCaching"
+          if grep -qE "$cache" build/build.log; then
+            grep -nE "$cache" build/build.log | head -5 || true
+            echo "::error::The Xcode compilation cache is on in this build (lines above); it must stay off (docs/CI.md → Runners)."
+            exit 1
+          fi
+      - name: Unit tests and UI smoke
+        id: tests
+        if: env.RUN == 'true' && env.FULL != 'true'
+        # About 20 min on the Mac with the UI shards after the unit shards; main's two steps one after the other took 36.
+        # The free macos-26 (3 cores) gets more; each test keeps its own limit (the test plans).
+        timeout-minutes: ${{ env.POOL == 'free' && 120 || 40 }}
+        # TestPlans/Unit: parallel, random order, 60 s per test, coverage of Ryft.
+        # TestPlans/UISmoke: retries a failing test up to twice.
+        # No diagnostics collection: after a failure it waited 600 s on the simulator.
+        # exec: the script gets the runner's cancel/timeout signal itself and stops its own xcodebuilds.
+        run: exec sh scripts/ci-test.sh run
+      - name: Unit test failures
+        if: failure() && env.RUN == 'true' && env.FULL != 'true'
+        # A parallel run's log names a failed Swift Testing test but not its issue: print the issues from the bundle.
+        run: |
+          bundles=()
+          for bundle in build/Unit-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then bundles=(build/Unit.xcresult); fi
+          for bundle in "${bundles[@]}"; do
+            [ -d "$bundle" ] || continue
+            xcrun xcresulttool get test-results summary --path "$bundle" --compact | python3 -c '
+          import json, sys
+          def esc(s, prop=False):  # workflow-command escaping; a property also escapes ":" and ","
+              s = s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              return s.replace(":", "%3A").replace(",", "%2C") if prop else s
+          try:
+              failures = json.load(sys.stdin).get("testFailures", [])
+          except ValueError:
+              failures = []  # an incomplete bundle (a timed-out step): the job is red already
+          for f in failures:
+              title = sys.argv[1] + ": " + f.get("testName", "?")
+              print("::error title=%s::%s" % (esc(title, True), esc(f.get("failureText", ""))))' \
+              "$(basename "$bundle" .xcresult)"
+          done
+      - name: Coverage
+        if: always() && env.RUN == 'true' && env.FULL != 'true' && steps.tests.outcome != 'skipped'
+        run: |
+          if [ ! -f build/unit.status ] || [ "$(cat build/unit.status)" != passed ]; then
+            echo "Unit tests did not pass. Skipping coverage."
+            exit 0
+          fi
+          # Shards: the union of their lines (scripts/coverage-union.py); xcresulttool's merged bundle loses coverage.
+          shards=()
+          for bundle in build/Unit-*.xcresult; do
+            [ -d "$bundle" ] || continue
+            name=$(basename "$bundle" .xcresult)
+            xcrun xccov view --report --json "$bundle" > "build/coverage-$name.json"
+            shards+=("build/coverage-$name.json")
+          done
+          if [ "${#shards[@]}" -gt 0 ]; then
+            python3 scripts/coverage-union.py --out build/coverage.json "${shards[@]}"
+            # For comparison only (not the gate): what the merged bundle claims.
+            xcrun xccov view --report --json build/Unit.xcresult > build/coverage-merged.json
+            echo "xcresulttool merge (not used):"
+            python3 scripts/coverage.py build/coverage-merged.json || true
+          else
+            xcrun xccov view --report --json build/Unit.xcresult > build/coverage.json
+          fi
+          python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
+      - name: Prime StoreKit
+        if: env.RUN == 'true' && env.FULL == 'true'
+        # On a new simulator the first purchase waits on the system's Apple Account prompt, and no purchase in that
+        # process answers. The next process's purchases do (docs/work/2026-12-03-plus-storekit/review.md). This
+        # throwaway run of the StoreKit suite is that first process. Its result doesn't count: the Full plan runs the
+        # suite again (RYFT_STOREKIT_SESSION_TESTS=1), and every scenario fails there if StoreKit still isn't primed.
+        timeout-minutes: 10
+        continue-on-error: true
+        run: |
+          rm -rf build/StoreKitPrime.xcresult
+          unset XCODE_XCCONFIG_FILE
+          xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
-            -resultBundlePath build/UISmoke.xcresult
-      - name: Full test pla
-        if: env.FULL == 'true'
-        timeout-minutes: 45
+            -only-testing:RyftTests/PlusStoreKitSessionTests -resultBundlePath build/StoreKitPrime.xcresult || true
+      - name: Full test plan
+        if: env.RUN == 'true' && env.FULL == 'true'
+        timeout-minutes: ${{ env.POOL == 'free' && 150 || 45 }}
         # TestPlans/Full: every unit and UI test plus the performance tests.
         run: |
           rm -rf build/Full.xcresult
+          unset XCODE_XCCONFIG_FILE
           xcodebuild test-without-building -scheme Ryft -testPlan Full -destination "$DESTINATION" \
             -derivedDataPath build/DerivedData -clonedSourcePackagesDirPath build/SourcePackages -collect-test-diagnostics never \
             -resultBundlePath build/Full.xcresult
           xcrun xccov view --report --json build/Full.xcresult > build/coverage.json
           python3 scripts/coverage.py build/coverage.json --summary "$GITHUB_STEP_SUMMARY"
-      - name: Results
-        if: failure() || env.FULL == 'true'
+      - name: Test times
+        if: always() && env.RUN == 'true'
+        # Timing must never fail the job. The JSON supplies the shard weights.
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          bundles=()
+          for bundle in build/Unit-*.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ] && [ -d build/Unit.xcresult ]; then
+            bundles+=(build/Unit.xcresult)
+          fi
+          for bundle in build/UISmoke-*.xcresult build/UISmoke.xcresult build/Full.xcresult; do
+            if [ -d "$bundle" ]; then bundles+=("$bundle"); fi
+          done
+          if [ "${#bundles[@]}" -eq 0 ]; then
+            echo "No test result bundles to time."
+            exit 0
+          fi
+          python3 scripts/ci-test-times.py --summary "$GITHUB_STEP_SUMMARY" --json build/test-times.json "${bundles[@]}"
+      - name: Test times artifact
+        if: always() && env.RUN == 'true'
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-results
-          path: build/*.xcresult
+          name: test-times-${{ github.run_attempt }}
+          path: |
+            build/test-times.json
+            build/coverage.json
+            build/coverage-Unit-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+      - name: Failure attachments
+        # The failed tests' screenshots and UI hierarchies as plain files (with manifest.json naming their tests), so
+        # they can be read without Xcode: a bundle's own blobs are compressed.
+        if: failure() && env.RUN == 'true'
+        continue-on-error: true
+        run: |
+          for bundle in build/*.xcresult; do
+            [ -d "$bundle" ] || continue
+            out="build/attachments/$(basename "$bundle" .xcresult)"
+            mkdir -p "$out"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" --only-failures \
+              || xcrun xcresulttool export attachments --path "$bundle" --output-path "$out" \
+              || echo "::warning::No attachments exported from $bundle"
+          done
+      - name: Results
+        if: env.RUN == 'true' && (failure() || env.FULL == 'true')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # One per attempt: a re-run's bundle would otherwise land in the same download as the first one's.
+          name: test-results-${{ github.run_attempt }}
+          path: |
+            build/*.xcresult
+            build/retries
+            build/attachments
+            build/logs
           retention-days: 7
       - name: Delete the simulator
-        # The job's device and its parallel-testing clones, plus any "RYFT CI*" device a
-        # crashed job left over for a day (docs/CI.md → The self-hosted Mac).
+        # Exactly the devices this job created (build/simulators.tsv) and their parallel-testing clones, then the run's
+        # lock goes (docs/CI.md → Runners). Its last line counts what is left. Only on the Mac: an Avrea VM is gone
+        # after the job.
         # A wedged CoreSimulator can block simctl; don't let that turn a passed job red.
-        if: always()
-        timeout-minutes: 3
+        if: always() && env.RUN == 'true' && env.POOL == 'mac'
+        timeout-minutes: 5
         continue-on-error: true
         run: sh scripts/ci-simulator-cleanup.sh
 
@@ -177,19 +660,42 @@ jobs:
   contract:
     name: Contract
     needs: changes
-    if: needs.changes.outputs.contract == 'true'
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'xcode-27' || fromJSON('["self-hosted", "macOS", "ARM64"]') }}
+    if: ${{ !cancelled() }}
+    runs-on: ${{ (needs.changes.outputs.contract == 'false' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) || (github.event_name == 'schedule' && vars.MAC_POOL == 'free')) && 'ubuntu-latest' || inputs.runner == 'avrea' && 'avrea-macos-27-8-vcpu' || vars.MAC_POOL == 'free' && 'macos-26' || (github.event_name == 'pull_request' && vars.PR_POOL != 'mac') && 'avrea-macos-27-8-vcpu' || fromJSON('["self-hosted", "macOS", "ARM64", "ryft-mac"]') }}
     timeout-minutes: 15
+    env:
+      FORK: ${{ needs.changes.outputs.contract != 'false' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      MAC_OFF: ${{ github.event_name == 'schedule' && vars.MAC_POOL == 'free' }}
+      RUN: ${{ needs.changes.outputs.contract != 'false' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !(github.event_name == 'schedule' && vars.MAC_POOL == 'free') }}
+      XCODE_FALLBACK_MAJOR: ${{ inputs.runner != 'avrea' && vars.MAC_POOL == 'free' && '26' || '' }}
     steps:
+      - name: Mac off
+        if: env.MAC_OFF == 'true'
+        run: echo "::notice::MAC_POOL=free, the Mac is off, so the nightly contract check skips until it's back (docs/CI.md → Free runner)."
+      - name: Nothing to check
+        if: env.RUN != 'true' && env.FORK != 'true' && env.MAC_OFF != 'true'
+        run: echo "Neither Ryft/Networking/ nor scripts/contract/ changed; the nightly checks the contract."
+      - name: Fork pull request
+        if: env.FORK == 'true'
+        run: |
+          echo "::error::A fork's code never runs on the self-hosted Mac. A maintainer re-runs this change from a branch in this repository (docs/CI.md → Runners)."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
+        with:
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.RUN == 'true'
         with:
           repository: timkrebs/ryft-platform
           path: plattform
+          persist-credentials: false
           sparse-checkout: docs/API.md
           sparse-checkout-cone-mode: false
       - name: Select Xcode
+        if: env.RUN == 'true'
         # DEVELOPER_DIR instead of sudo xcode-select (see .github/actions/setup).
         run: echo "DEVELOPER_DIR=$(sh scripts/select-xcode.sh)" >> "$GITHUB_ENV"
       - name: Decode every API.md example
+        if: env.RUN == 'true'
         run: sh scripts/contract/run.sh plattform/docs/API.md

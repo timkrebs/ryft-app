@@ -59,6 +59,8 @@ final class Repository {
     /// The last user submitted (`store(user:)`, `seed`) and the store it went to, until `invalidate()`: the upload gate
     /// reads it back in the same step. Only reads of that store return it.
     @ObservationIgnored private var writtenThroughUser: (store: StoreID, user: User)?
+    /// The last consent record written (`confirm`) and its store, until `invalidate()`.
+    @ObservationIgnored private var writtenConsent: (store: StoreID, record: ConfirmedConsent)?
     /// When this phone last changed the user (`store(user:asOf:)`: a `PATCH /v1/me` answer, the withdrawal). A
     /// `GET /v1/me` asked for before it may answer with the user from before the change (`store(fetchedUser:askedAt:)`).
     @ObservationIgnored private var lastUserChange: Date?
@@ -66,10 +68,27 @@ final class Repository {
     /// of them began before it (`store(user:asOf:)`). A count, not a time: two changes in one tick of the clock still
     /// differ.
     @ObservationIgnored private var userChanges = 0
+    /// The `GET /v1/me` answers stored so far (`store(fetchedUser:askedAt:)`), never reset: a `UserChange` taken before
+    /// the last of them can't tell whether its own answer or that GET's user is newer (`store(plus:asOf:)`).
+    @ObservationIgnored private var fetchedUsers = 0
+    /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
+    /// asked for after any answer without it (`bodyFieldsLostAt`). The cached user's `servesBodyFields` is for display only.
+    @ObservationIgnored private var bodyFieldsHeard: StoreID?
+    /// When this process last got an answer without the key `goal` (a rolled-back server): a read asked before it doesn't
+    /// bring the capability back.
+    @ObservationIgnored private var bodyFieldsLostAt: Date?
     /// A refused save of the user went again (`committed`): a second refusal in a row isn't retried.
     @ObservationIgnored private var resubmittedUser = false
     /// Stores whose cached user may not be what the platform holds (`userMayDiffer()`), until a user is stored in them.
     @ObservationIgnored private var userOutdated: Set<StoreID> = []
+    /// Per store: the latest time this phone changed what `GET /v1/trends` answers (`trendsChanged(at:)`, a status write).
+    /// A cached series counts only when its read was asked for at or after it (`trendAskedAt`).
+    @ObservationIgnored private var trendsChangedAt: [StoreID: Date] = [:]
+    /// Per store and series key: when the read whose answer was stored last was asked for (its flight's start).
+    @ObservationIgnored private var trendAskedAt: [StoreID: [String: Date]] = [:]
+    /// Per store: when the confirmed grant last changed (`confirm`). A series asked for before it is stored without its
+    /// status marks (`store(trend:askedAt:)`): the strip ran before it was written.
+    @ObservationIgnored private var grantChangedAt: [StoreID: Date] = [:]
     /// A misuse (`seed` while writes are pending, a preview setter on the live graph): Debug builds stop at it; in the
     /// unit tests' host it fails the test that made it (`Misuse.report`). A test that expects one records it here.
     @ObservationIgnored var onMisuse: (String) -> Void = { Misuse.report($0) }
@@ -95,6 +114,13 @@ final class Repository {
 
     /// Decoded values per kind (decoding JSON on every read would add up), until that kind changes.
     @ObservationIgnored private var memo: [String: Any] = [:]
+    private struct WorkoutRatingWrite: Equatable {
+        let id = UUID()
+        let value: Double?
+        let load: Int?
+    }
+    private(set) var accountGeneration = 0
+    @ObservationIgnored private var workoutRatingWrites: [UUID: WorkoutRatingWrite] = [:]
     /// JSON decodes behind the memo (tests and the perf notes count them).
     @ObservationIgnored private(set) var decodes = 0
 
@@ -190,6 +216,34 @@ final class Repository {
         }
     }
 
+    /// The day's newest score: the row's `scoreData`, which a detail fetch writes too and a later range refresh
+    /// replaces, so it is never older than the detail's; the detail's when a list replaced the row's (`replaceScores`).
+    /// Fitness reads it, since its training load is computed on read and changes with a backfill of an earlier day.
+    func newestScore(_ key: String) -> DailyScore? {
+        memoized(.days, "newestScore.\(key)") {
+            let row = dayRow(key)
+            return WireCoding.decode(DailyScore.self, row?.scoreData)
+                ?? WireCoding.decode(DayDetail.self, row?.detailData)?.score
+        }
+    }
+
+    /// The day's score Today and the widget show (#180 r1 T5, r2): the newer by `computedAt` of the opened detail's and
+    /// the range row's, so a list refresh after the detail, or a detail after the list, decides every tile, the recovery
+    /// ring (wearable or estimate) and the widget alike. The detail's when either lacks a `computedAt`, or on a tie.
+    func latestScore(_ key: String) -> DailyScore? {
+        memoized(.days, "latestScore.\(key)") {
+            let row = dayRow(key)
+            return Self.newest(detail: WireCoding.decode(DayDetail.self, row?.detailData)?.score,
+                               row: WireCoding.decode(DailyScore.self, row?.scoreData))
+        }
+    }
+
+    nonisolated static func newest(detail: DailyScore?, row: DailyScore?) -> DailyScore? {
+        guard let detail else { return row }
+        guard let row, let rowAt = row.computedAt, let detailAt = detail.computedAt, rowAt > detailAt else { return detail }
+        return row
+    }
+
     /// Scored days in `[from, to]`, oldest first.
     func history(from: Date, to: Date) -> [DailyScore] {
         let lo = calendar.startOfDay(for: from), hi = calendar.startOfDay(for: to)
@@ -232,6 +286,54 @@ final class Repository {
         }
     }
 
+    /// The account's consent as the latest `GET /v1/me` answered it (nil: none, or this phone's withdrawal since), kept
+    /// apart from the cached user: a `PATCH /v1/me` answer writes the profile, and one the platform read before a
+    /// withdrawal elsewhere would bring the old grant back with it (Codex r2, 1). What the coach brief binds to
+    /// (`env.confirmedConsent`). Nil until a `GET /v1/me` is stored in this store.
+    func confirmedConsent() -> Consent? { confirmedConsentRecord()?.consent }
+
+    /// `confirmedConsent()` and when its answer was asked for. Stored as a `CachedDocument`, so a sign-out wipes it.
+    struct ConfirmedConsent: Codable, Equatable, Sendable {
+        let consent: Consent?
+        let askedAt: Date
+    }
+
+    nonisolated static let confirmedConsentKey = "me.consent"
+
+    private func confirmedConsentRecord() -> ConfirmedConsent? {
+        if let written = writtenConsent, written.store == store.epoch.store {
+            touch(.user)
+            return written.record
+        }
+        return memoized(.user, "confirmedConsent") {
+            store.document(ConfirmedConsent.self, key: Self.confirmedConsentKey)
+        }
+    }
+
+    /// A `GET /v1/me` answer asked for at `askedAt`, or this phone's withdrawal (`consent` nil, now): kept unless an
+    /// answer asked for later is already kept.
+    /// A change of the grant (nil included, and a first record, whose grant before is unknown) strips the status marks
+    /// from every cached series (`forgetStatusMarks()`), whether or not Insights loaded them, and a trend read asked for
+    /// before now writes none back (`grantChangedAt`).
+    private func confirm(_ consent: Consent?, askedAt: Date, fetchedAccount: String? = nil) {
+        let kept = confirmedConsentRecord()
+        if let kept, askedAt < kept.askedAt { return }
+        let record = ConfirmedConsent(consent: consent, askedAt: askedAt)
+        writtenConsent = (store.epoch.store, record)
+        store.saveDocument(record, key: Self.confirmedConsentKey, at: now)
+        forget([.user])
+        if let fetchedAccount, !env.isDemo {
+            env.crashReporting.confirmFetchedConsent(consent, replacing: kept?.consent, for: fetchedAccount)
+        }
+        if kept.map({ $0.consent != consent }) ?? true {
+            if fetchedAccount == nil { env.crashReporting.reevaluate() }
+            let id = store.epoch.store
+            let changed = now
+            if let last = grantChangedAt[id], last >= changed {} else { grantChangedAt[id] = changed }
+            forgetStatusMarks()
+        }
+    }
+
     func sleepRange(_ kind: SleepRangeKind) -> SleepRange? {
         let k = kind.rawValue
         return memoized(.sleep, k) {
@@ -266,6 +368,10 @@ final class Repository {
     nonisolated static func activitiesKey(_ day: String) -> String { "\(activitiesPrefix)\(day)" }
     nonisolated static let activitiesPrefix = "activities."
 
+    /// `CachedDocument` key of the account's last coach brief (`env.accountDocuments`; Demo writes none). Like every
+    /// `CachedDocument`, `TrainStore.wipe` deletes it at sign-out, account switch and deletion.
+    nonisolated static let coachBriefKey = "coach.brief"
+
     private func activitiesDocument(_ day: String) -> CachedDocument? {
         let key = Self.activitiesKey(day)
         var d = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
@@ -277,6 +383,12 @@ final class Repository {
     /// (`AppState.lastUpdated`): one SwiftData fetch per change of the days, not one per read.
     func detailFetchedAt(_ key: String) -> Date? {
         memoized(.days, "fetchedAt.\(key)", decoded: false) { dayRow(key)?.detailFetchedAt }
+    }
+
+    /// When the day's score was last written, by its detail or a history read (`GET /v1/days`): the score Today shows
+    /// (`latestScore`) is never newer than this.
+    func scoreFetchedAt(_ key: String) -> Date? {
+        memoized(.days, "scoreFetchedAt.\(key)", decoded: false) { dayRow(key)?.scoreFetchedAt }
     }
 
     /// When the newest past day's score in the store was fetched: the history's age, also for a
@@ -336,9 +448,10 @@ final class Repository {
     /// The day's detail: cached and fresh → no request (`.ifStale`). A failure with a cached
     /// copy keeps the copy (offline browsing); without one it throws.
     @discardableResult
-    func refreshDay(_ date: Date, mode: ReadMode = .ifStale, userInitiated: Bool = false) async throws -> DayDetail? {
+    func refreshDay(_ date: Date, mode: ReadMode = .ifStale, userInitiated: Bool = false,
+                    requireNetworkResult: Bool = false) async throws -> DayDetail? {
         let key = DayFormat.string(from: date)
-        if mode == .ifStale, isDetailFresh(key) { return day(key) }
+        if !requireNetworkResult, mode == .ifStale, isDetailFresh(key) { return day(key) }
         let resource: ReadResource = key == DayFormat.string(from: now) ? .today : .day
         let binding = AccountBinding(env)
         do {
@@ -348,10 +461,11 @@ final class Repository {
             // The flight resolved for this account (`ReadScheduler.start`), but a sign-out or the Demo data switch may
             // have come before this caller resumed: then the answer is nobody's here.
             guard binding.isCurrent(in: env) else { return nil }
+            if requireNetworkResult { return fetched }
             // What the store has; the answer itself only if the store refused the save.
             return day(key) ?? fetched
         } catch {
-            if let cached = day(key) { return cached }
+            if !requireNetworkResult, let cached = day(key) { return cached }
             throw error
         }
     }
@@ -387,19 +501,26 @@ final class Repository {
         try await refreshHistory(from: from, to: to, mode: force ? .latest : .ifStale)
     }
 
+    /// Cached and fresh → no request (`.ifStale`, `Policy.trend`), unless this phone changed the trends since that copy was
+    /// asked for (`trendsChanged(at:)`): then it asks, and a read in flight that was asked before the change doesn't answer
+    /// it (`.changed(since:)`, one shared follow-up).
     func refreshTrend(_ metric: TrendMetric, _ range: TrendRange, mode: ReadMode = .ifStale,
                       userInitiated: Bool = false) async throws {
         let key = Self.trendKey(metric, range)
+        let storeID = store.epoch.store
+        let changedAt = trendsChangedAt[storeID]
         if mode == .ifStale {
             var d = FetchDescriptor<CachedTrend>(predicate: #Predicate { $0.key == key })
             d.fetchLimit = 1
-            if fresh((try? context.fetch(d))?.first?.fetchedAt, ttl: policy.trend) { return }
+            let askedAfterChange = changedAt.map { changed in trendAskedAt[storeID]?[key].map { $0 >= changed } ?? false }
+            if fresh((try? context.fetch(d))?.first?.fetchedAt, ttl: policy.trend), askedAfterChange ?? true { return }
         }
-        _ = try await scheduled(ReadKey(.trends, id: key), mode: mode, userInitiated: userInitiated,
-                                fetch: { [env] in try await env.api.trends(metric: metric, range: range) },
-                                store: { [weak self] in
-                                    await self?.store(trend: $0, metric: metric, range: range).committed()
-                                })
+        let effective: ReadMode = if mode == .ifStale, let changedAt { .changed(since: changedAt) } else { mode }
+        _ = try await env.reads.run(ReadKey(.trends, id: key), mode: effective, userInitiated: userInitiated,
+                                    storeAsked: { [weak self] (trend: TrendSeries, asked: Date) in
+                                        await self?.store(trend: trend, metric: metric, range: range, askedAt: asked)
+                                            .committed()
+                                    }, { [env] in try await env.api.trends(metric: metric, range: range) })
     }
 
     func refreshTrend(_ metric: TrendMetric, _ range: TrendRange, force: Bool) async throws {
@@ -439,11 +560,12 @@ final class Repository {
 
     /// `refreshUser(mode: .changed(since:))` for a page that reads its save back: `true` when a `GET /v1/me` started at or
     /// after `since` answered (and was stored), `false` when nothing was sent (offline, or `.me` waits out a retry-after),
-    /// so the cached user may be older than `since`.
-    func readUserBack(since: Date) async throws -> Bool {
+    /// so the cached user may be older than `since`. `settles`: whether the answer, when this read's store is the
+    /// flight's, may settle this phone's consent agreement (`ConsentState.heard`; a withdrawal's re-read doesn't).
+    func readUserBack(since: Date, settles: Bool = true) async throws -> Bool {
         try await env.reads.run(ReadKey(.me), mode: .changed(since: since),
                                 storeAsked: { [weak self] (user: User, asked: Date) in
-                                    await self?.store(fetchedUser: user, askedAt: asked).committed()
+                                    await self?.store(fetchedUser: user, askedAt: asked, settles: settles).committed()
                                 }, { [env] in try await env.api.me() }) != nil
     }
 
@@ -492,8 +614,13 @@ final class Repository {
             d.fetchLimit = 1
             if fresh((try? context.fetch(d))?.first?.fetchedAt, ttl: policy.workout) { return }
         }
-        guard let w = try await fetching({ try await env.api.workout(id: id) }) else { return }
-        // `fetching` checked the account and the Demo data switch; no await since.
+        let ratingBeforeRead = workoutRatingWrites[id]
+        guard var w = try await fetching({ try await env.api.workout(id: id) }) else { return }
+        // A rating acknowledged during this read is newer than the response can be assumed to be.
+        if let rating = workoutRatingWrites[id], rating != ratingBeforeRead {
+            w.workout.sessionRpe = rating.value
+            w.workout.sessionRpeLoad = rating.load
+        }
         await store(workout: w).committed()
     }
 
@@ -704,7 +831,8 @@ final class Repository {
     /// calibration note may name it, the tracker setup (a counter on the widget only where Today has one, F3).
     var widgetFacts: TodayScoreFacts {
         let key = DayFormat.string(from: now)
-        let today = score(key)
+        // The day's newest score, as Today reads it: the widget never shows another number.
+        let today = latestScore(key)
         var facts = TodayScoreFacts(day: key, today: today,
                                     scoringState: ScoringWord.state(day: key, word: scoringLedger()[key], status: todayStatus,
                                                                     row: today),
@@ -726,6 +854,19 @@ final class Repository {
         submit(.trend(trend, key: Self.trendKey(metric, range)))
     }
 
+    /// The same for a read asked for at `askedAt` (its flight's start): whether it answers `trendsChanged(at:)`. One asked
+    /// for before the confirmed grant last changed (`grantChangedAt`) keeps its series but not its status marks (§3.4):
+    /// they were served under the old grant, and the strip has already run.
+    @discardableResult
+    func store(trend: TrendSeries, metric: TrendMetric, range: TrendRange, askedAt: Date) -> WriteTicket {
+        let key = Self.trendKey(metric, range)
+        let id = store.epoch.store
+        if let kept = trendAskedAt[id]?[key], kept > askedAt {} else { trendAskedAt[id, default: [:]][key] = askedAt }
+        var trend = trend
+        if let changed = grantChangedAt[id], askedAt < changed { trend.statusPeriods = nil }
+        return submit(.trend(trend, key: key))
+    }
+
     /// Replaces the cards (the platform's list is the whole truth).
     @discardableResult
     func store(insights: [Insight]) -> WriteTicket { submit(.insights(insights)) }
@@ -741,18 +882,21 @@ final class Repository {
     }
 
     /// Where this phone's own change of the user began, before its request's first await: whose it was, what the
-    /// store held then, and how many changes of the user were stored before it (`userChange()`, `store(user:asOf:)`).
+    /// store held then, how many changes of the user were stored before it (`userChange()`, `store(user:asOf:)`), and how
+    /// many fetched users (`store(plus:asOf:)`).
     struct UserChange: Sendable {
         fileprivate let binding: AccountBinding
         fileprivate let store: StoreID
         fileprivate let epoch: Int
         fileprivate let began: Int
+        fileprivate let fetched: Int
     }
 
     /// Taken before a request that changes the user (`PATCH /v1/me`, the withdrawal): its answer is stored `asOf` it.
     func userChange() -> UserChange {
         let s = store
-        return UserChange(binding: AccountBinding(env), store: s.epoch.store, epoch: s.epoch.current, began: userChanges)
+        return UserChange(binding: AccountBinding(env), store: s.epoch.store, epoch: s.epoch.current, began: userChanges,
+                          fetched: fetchedUsers)
     }
 
     /// The change is stored: a `GET /v1/me` asked for before now (`lastUserChange`) and a change begun before it
@@ -764,7 +908,7 @@ final class Repository {
 
     /// The change for `change` is current: the same account, Demo data switch position and store contents. Demo data
     /// switched on and off again while the request was out passes (the same account's store, its epoch unchanged).
-    private func isCurrent(_ change: UserChange) -> Bool {
+    func isCurrent(_ change: UserChange) -> Bool {
         let s = store
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
@@ -778,17 +922,62 @@ final class Repository {
     ///   asked after the newer one still counts), and the user is asked again, so what the request changed shows.
     @discardableResult
     func store(user: User, asOf change: UserChange) -> WriteTicket {
+        // A PATCH answer without the key `goal` is a server without the body fields, whoever's answer it is (#170).
+        if !user.servesBodyFields { loseBodyFields() }
         guard isCurrent(change) else { return .dropped }
         guard change.began == userChanges else {
             let since = now
             Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
             return .dropped
         }
+        // The last GET (a cached one included) decides whether this server has the body fields: a PATCH answer doesn't.
+        var user = user
+        let cached = self.user()
+        user.servesBodyFields = cached?.servesBodyFields == true
+        user.plus = user.plus ?? cached?.plus
         noteUserChange()
         userOutdated.remove(change.store)
         writtenThroughUser = (change.store, user)
         forget([.user])
         return submit(.user(user), at: change.epoch)
+    }
+
+    /// Stores the server's entitlement on the current user, preserving other fields changed during the POST.
+    /// A running GET's store is dropped even when both have the same timestamp, and the user is asked again after it: the
+    /// platform's answer then carries this Plus with whatever else changed (body fields, consent). With no user cached,
+    /// nothing is written and that GET lands as it is. A GET that was stored while the POST was out may have read the
+    /// user before or after the platform took the transaction: neither is known to be newer, so nothing is written and the
+    /// user is asked again by a GET that starts after this answer; one in flight is superseded (ADR 0027).
+    func store(plus: Plus, asOf change: UserChange) -> WriteTicket {
+        guard isCurrent(change) else { return .dropped }
+        guard change.fetched == fetchedUsers else {
+            // Asked after this answer: a GET in flight may have read the user before the platform took the transaction,
+            // so it's neither joined nor stored.
+            env.reads.supersede(ReadKey(.me))
+            let since = now
+            Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
+            return .dropped
+        }
+        guard var user = user(), change.binding.account == "apikey" || user.id.uuidString == change.binding.account
+        else { return .dropped }
+        noteUserChange()
+        if env.reads.supersede(ReadKey(.me)) {
+            let since = now
+            Task { [weak self] in try? await self?.refreshUser(mode: .changed(since: since)) }
+        }
+        user.plus = plus
+        writtenThroughUser = (change.store, user)
+        forget([.user])
+        return submit(.user(user), at: change.epoch)
+    }
+
+    /// Sex and weight may be written (`AppState.patchUser`): this process's own `GET /v1/me` for this store said so, and
+    /// no answer without the key `goal` came after it was asked (#170). A cached user never does.
+    var takesBodyFields: Bool { bodyFieldsHeard != nil && bodyFieldsHeard == store.epoch.store }
+
+    private func loseBodyFields() {
+        bodyFieldsHeard = nil
+        bodyFieldsLostAt = now
     }
 
     /// A change of the user may have gone through without its answer reaching this phone (none came, or the store dropped
@@ -807,6 +996,7 @@ final class Repository {
     func storeConsentWithdrawn(asOf change: UserChange) -> WriteTicket {
         guard isCurrent(change) else { return .dropped }
         noteUserChange()
+        confirm(nil, askedAt: now)
         guard var user = user() else { return .dropped }
         user.consent = nil
         writtenThroughUser = (change.store, user)
@@ -816,12 +1006,17 @@ final class Repository {
 
     /// A `GET /v1/me` answer, asked for at `askedAt` (its flight's start). Dropped, unwritten, when this phone changed
     /// the user after that (`lastUserChange`): the platform may have read the user before the change, and a withdrawn
-    /// consent would come back with it. One that's written may end this phone's withdrawal (`ConsentState.heard`).
+    /// consent would come back with it. One that's written may end this phone's withdrawal, and settle its agreement
+    /// unless `settles` is false (`ConsentState.heard`).
     @discardableResult
-    func store(fetchedUser user: User, askedAt: Date) -> WriteTicket {
+    func store(fetchedUser user: User, askedAt: Date, settles: Bool = true) -> WriteTicket {
+        if !user.servesBodyFields { loseBodyFields() }
         if let changed = lastUserChange, askedAt < changed { return .dropped }
+        if user.servesBodyFields, bodyFieldsLostAt.map({ askedAt >= $0 }) ?? true { bodyFieldsHeard = store.epoch.store }
+        confirm(user.consent, askedAt: askedAt, fetchedAccount: user.id.uuidString)
         let ticket = store(user: user)
-        env.consent.heard(user, askedAt: askedAt)
+        fetchedUsers += 1
+        env.consent.heard(user, askedAt: askedAt, settles: settles)
         return ticket
     }
 
@@ -830,6 +1025,11 @@ final class Repository {
 
     @discardableResult
     func store(workout: WorkoutDetail) -> WriteTicket { submit(.workout(workout)) }
+
+    func storeWorkoutRating(id: UUID, value: Double?, load: Int?) {
+        workoutRatingWrites[id] = WorkoutRatingWrite(value: value, load: load)
+        _ = submit(.workoutRating(id: id, value: value, load: load))
+    }
 
     /// `day`'s activities as the platform listed them, replacing the cached ones. `route` and `hr_samples`
     /// are dropped first: list reads are expected without them (R16), and none is kept at rest if one
@@ -856,6 +1056,23 @@ final class Repository {
     /// Every cached series refetches the next time it's shown (new scores came in).
     @discardableResult
     func markTrendsStale() -> WriteTicket { submit(.markTrendsStale) }
+
+    /// This phone changed what `GET /v1/trends` answers at `at` (a status write: `status_periods`, design note §1.5):
+    /// every cached series counts as stale even inside its TTL, so the next `refreshTrend(.ifStale)` asks (Insights'
+    /// `load()`, Today's readiness week), and a read in flight asked before `at` doesn't answer it. On disk too
+    /// (`markTrendsStale`), so a relaunch asks as well. The precedent is `userMayDiffer()`. `at` is on `env.clock`.
+    @discardableResult
+    func trendsChanged(at: Date) -> WriteTicket {
+        let id = store.epoch.store
+        if let kept = trendsChangedAt[id], kept >= at {} else { trendsChangedAt[id] = at }
+        return submit(.markTrendsStale)
+    }
+
+    /// Strips `status_periods` from every cached series, loaded or not, and marks them stale (design note §3.4): the
+    /// confirmed grant changed (`confirm`, a remote or this phone's withdrawal, a new grant to a version that may not name
+    /// the status), so no mark read under the old grant stays on disk. A wipe removes the series anyway.
+    @discardableResult
+    func forgetStatusMarks() -> WriteTicket { submit(.forgetTrendStatusMarks) }
 
     /// Nightly (`BGProcessingTask`): days beyond a year, workouts and Train
     /// documents nobody opened for 30 days, series older than a week. What's
@@ -894,10 +1111,17 @@ final class Repository {
     /// The store changed underneath (sign-out wiped it): forget decoded values, the read contexts and the user
     /// written through.
     func invalidate() {
+        accountGeneration += 1
         readContexts = [:]
         writtenThroughUser = nil
+        writtenConsent = nil
         lastUserChange = nil
+        bodyFieldsHeard = nil
         resubmittedUser = false
+        trendsChangedAt = [:]
+        trendAskedAt = [:]
+        grantChangedAt = [:]
+        workoutRatingWrites = [:]
         forget(Kind.allCases)
         // A wipe's writer goes now, not at the next write: its context registered the account's rows.
         drain.retireWiped()
@@ -1034,12 +1258,15 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
     case syncStatus   // GET /v1/me/sync
     case trends       // GET /v1/trends (Today's readiness week, Insights' series)
     case insights     // GET /v1/insights
+    case recovery     // GET /v1/recovery/status
     case journal      // GET /v1/behaviors, /v1/journal/{day}, /v1/behaviors/impact
     case config       // GET /v1/config
     case train        // TrainLibrary: exercises, plans, plans/today, a plan, the session list, a session, an exercise's
                       // history; one key per owner (`TrainLibrary.readKey`), one record (and `Retry-After` hold) for all
     case sleepRange   // GET /v1/sleep
     case activities   // GET /v1/activities?from&to, one local day (My Day)
+    case coachBrief   // GET /v1/coach/brief (Today's brief card, behind today.recommendation); one key per owner
+    case athleteStatus // GET /v1/me/status (the coach's status sheet, behind today.recommendation); one key per owner
 
     var priority: RequestBudget.Priority { self == .today || self == .syncStatus ? .high : .normal }
 
@@ -1056,7 +1283,12 @@ enum ReadResource: String, Codable, CaseIterable, Sendable {
         case .config: return String(localized: "Remote settings")
         case .train: return String(localized: "Train")
         case .activities: return String(localized: "Activities")
-        case .day, .sleepRange: return nil
+        case .coachBrief: return String(localized: "sync.resource.coach_brief", defaultValue: "Coach brief",
+                                        comment: "Profile → Sync details → Loaded data: the coach's daily brief on Today.")
+        // The resource only: never the status itself, its dates or whether one is set.
+        case .athleteStatus: return String(localized: "sync.resource.athlete_status", defaultValue: "Status",
+                                           comment: "Profile → Sync details → Loaded data: the read of the status the user sets for the coach (sick, injured, travelling, on a break).")
+        case .day, .sleepRange, .recovery: return nil
         }
     }
 }
@@ -1178,6 +1410,8 @@ struct ResourceState: Codable, Equatable, Sendable {
 @MainActor
 @Observable
 final class ReadScheduler {
+    /// Scoring polls wait for their next interval before retrying a failed status read.
+    @TaskLocal static var automaticRetries = true
     /// Not observed: every read changes these (a journal's, config's or Train's too). Screens read
     /// what they need through `onChange` (AppState's stored summary) or `revision` (Sync details).
     @ObservationIgnored private(set) var states: [ReadResource: ResourceState] = [:]
@@ -1216,6 +1450,8 @@ final class ReadScheduler {
     private final class Outcome {
         private var result: Result<(any Sendable)?, Error>?
         private var waiters: [UUID: CheckedContinuation<(any Sendable)?, Error>] = [:]
+        /// When the flight that brought `result` was started (`runAsked`); set with it.
+        private(set) var started: Date?
 
         func value() async throws -> (any Sendable)? {
             if let result { return try result.get() }
@@ -1235,10 +1471,11 @@ final class ReadScheduler {
             }
         }
 
-        /// The first result wins; every waiter gets it.
-        func resolve(_ result: Result<(any Sendable)?, Error>) {
+        /// The first result wins; every waiter gets it. `started`: the start of the flight that brought it.
+        func resolve(_ result: Result<(any Sendable)?, Error>, started: Date? = nil) {
             guard self.result == nil else { return }
             self.result = result
+            self.started = started
             let pending = waiters
             waiters = [:]
             for continuation in pending.values { continuation.resume(with: result) }
@@ -1262,6 +1499,7 @@ final class ReadScheduler {
         var task: Task<Void, Never>?
         /// Run once on success, whoever started or joined the flight (the first store given wins).
         var store: Store?
+        var superseded = false
         /// One shared rerun for `.changed` callers that need data newer than this flight, and its store.
         var followUp: Outcome?
         var followUpStore: Store?
@@ -1315,6 +1553,20 @@ final class ReadScheduler {
         let store: Store = { value, started in if let value = value as? T { await storeAsked(value, started) } }
         guard let outcome = enter(key, mode: mode, userInitiated: userInitiated, store: store, fetch) else { return nil }
         return try await outcome.value() as? T
+    }
+
+    /// The answer, and when the flight that brought it was asked for (a joined flight's start, a `.changed` caller's
+    /// follow-up's), without giving the flight a store: one of its own would keep another caller's from running (the first
+    /// store given wins), and a caller that only decides by the start needs none. `OnboardingCoordinator.check()`'s status
+    /// read: a `consent_required` asked within the platform's cache time of this phone's consent `204` doesn't count
+    /// (`ConsentState.statusSpeaksForConsent`), and the sync's poll may have started the flight with its own store. Nil when
+    /// nothing was sent.
+    func runAsked<T: Sendable>(_ key: ReadKey, mode: ReadMode = .latest, userInitiated: Bool = false,
+                               _ fetch: @escaping @MainActor () async throws -> T) async throws -> (value: T, asked: Date)? {
+        try Task.checkCancellation()
+        guard let outcome = enter(key, mode: mode, userInitiated: userInitiated, store: nil, fetch) else { return nil }
+        guard let value = try await outcome.value() as? T, let asked = outcome.started else { return nil }
+        return (value, asked)
     }
 
     /// How many callers joined `key`'s flight in progress (none when nothing is in flight). For tests that need a read
@@ -1380,13 +1632,29 @@ final class ReadScheduler {
         return nil
     }
 
+    /// A confirmed write superseded this read. Let its callers finish and give new callers a fresh read. `true` when a
+    /// flight was in progress: its answer won't be stored, so the caller asks again if it needs what else it carried.
+    @discardableResult
+    func supersede(_ key: ReadKey) -> Bool {
+        guard let flight = flights[key] else { return false }
+        flight.superseded = true
+        flight.store = nil
+        return true
+    }
+
     /// The outcome to wait on: the flight for `key` (joined), its follow-up, or a new flight; nil
     /// when nothing is sent (offline, signed out, held back: `hold`). No await: two callers can't both start one.
     private func enter<T: Sendable>(_ key: ReadKey, mode: ReadMode, userInitiated: Bool, store: Store?,
                                     _ fetch: @escaping @MainActor () async throws -> T) -> Outcome? {
         guard hold(key, userInitiated: userInitiated) == nil else { return nil }
         if let flight = flights[key] {
-            if case .changed(let since) = mode, flight.started < since {
+            let needsFollowUp: Bool
+            if case .changed(let since) = mode {
+                needsFollowUp = flight.started < since
+            } else {
+                needsFollowUp = false
+            }
+            if flight.superseded || needsFollowUp {
                 if flight.followUpStore == nil { flight.followUpStore = store }
                 return flight.followUp ?? followUp(after: flight, key, userInitiated: userInitiated, fetch)
             }
@@ -1428,7 +1696,7 @@ final class ReadScheduler {
                 result = .failure(error)
             }
             self?.landed(key, flight.id)
-            flight.outcome.resolve(result)
+            flight.outcome.resolve(result, started: flight.started)
         }
         return flight
     }
@@ -1451,7 +1719,8 @@ final class ReadScheduler {
                 return
             }
             do {
-                outcome.resolve(.success(try await next.value()))
+                let value = try await next.value()
+                outcome.resolve(.success(value), started: next.started)
             } catch {
                 outcome.resolve(.failure(error))
             }
@@ -1474,7 +1743,8 @@ final class ReadScheduler {
     /// The tries for one flight: single attempts through the budget, backoff between them.
     private func attempts<T: Sendable>(_ key: ReadKey, account: String?,
                                        _ fetch: @escaping @MainActor () async throws -> T) async throws -> T {
-        let policy: RetryPolicy = APIClient.runsInBackground ? .background : .foreground
+        var policy: RetryPolicy = APIClient.runsInBackground ? .background : .foreground
+        if !Self.automaticRetries { policy.maxRetries = 0 }
         var attempt = 0
         while true {
             try Task.checkCancellation()

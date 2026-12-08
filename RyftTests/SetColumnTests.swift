@@ -71,16 +71,15 @@ struct SetColumnTests {
         #expect(SetColumn.tenRM.text(weightKg: 60, reps: 15, rpe: nil) == "63")
     }
 
-    @Test func theCellRoundsToHalfAKilo() {
-        // 100 × 5 = 116.67 → 116.5. 77.5 × 3 = 85.25 → 85.5 on the half-up tie; its 10RM 63.94 → 64.
-        #expect(SetColumn.e1rm.text(weightKg: 100, reps: 5, rpe: nil) == Fmt.kgNumber(116.5))
-        #expect(SetColumn.e1rm.text(weightKg: 77.5, reps: 3, rpe: nil) == Fmt.kgNumber(85.5))
+    @Test func theE1RMCellRoundsToATenthOfAKilo() {
+        #expect(SetColumn.e1rm.text(weightKg: 100, reps: 5, rpe: nil) == Fmt.kgNumber(116.7)) // RFT-173 F-11
+        #expect(SetColumn.e1rm.text(weightKg: 77.5, reps: 3, rpe: nil) == Fmt.kgNumber(85.3)) // RFT-173 F-11
         #expect(SetColumn.tenRM.text(weightKg: 77.5, reps: 3, rpe: nil) == "64")
     }
 
     @Test func theTenRMIsRoundedOnceFromTheExactEstimate() {
-        // 50.2 × 10: the exact e1RM 66.93 gives 50.2, shown as 50. From the e1RM on screen, 67, it would be 50.25 → 50.5.
-        #expect(SetColumn.tenRM.text(weightKg: 50.2, reps: 10, rpe: nil) == "50")
+        // Rounding 66.967 to 67 first would give 50.25. The exact 10RM is 50.225, shown as 50.
+        #expect(SetColumn.tenRM.text(weightKg: 49, reps: 11, rpe: nil) == "50")
     }
 
     @Test("No estimate is a dash", arguments: [
@@ -397,7 +396,7 @@ struct SessionColumnTests {
         let r = rig()
         r.settings.setColumn = .e1rm
         // The third row is empty; the ghost is the target, 5 × 80 (last time has one set).
-        #expect(r.controller.columnText(of: r.x.orderedSets[2], in: r.x) == Fmt.kgNumber(93.5))
+        #expect(r.controller.columnText(of: r.x.orderedSets[2], in: r.x) == Fmt.kgNumber(93.3)) // RFT-173 F-11
     }
 
     @Test func aTypedValueBeatsTheGhostPerField() {
@@ -405,7 +404,8 @@ struct SessionColumnTests {
         r.settings.setColumn = .e1rm
         let set = r.x.orderedSets[2]
         set.reps = 10
-        #expect(r.controller.columnText(of: set, in: r.x) == Fmt.kgNumber(106.5), "typed 10 reps at the ghost's 80 kg")
+        // RFT-173 F-11
+        #expect(r.controller.columnText(of: set, in: r.x) == Fmt.kgNumber(106.7), "typed 10 reps at the ghost's 80 kg")
     }
 
     @Test func anEmptySetIsADash() {
@@ -458,7 +458,7 @@ struct SessionColumnTests {
         let r = rig()
         let set = r.x.orderedSets[0] // 5 × 80, typed
         r.settings.setColumn = .e1rm
-        #expect(r.controller.columnSpoken(of: set, in: r.x) == "estimated one-rep max \(Fmt.kgNumber(93.5))\u{00A0}kilograms")
+        #expect(r.controller.columnSpoken(of: set, in: r.x) == "estimated one-rep max \(Fmt.kgNumber(93.3))\u{00A0}kilograms") // RFT-173 F-11
         r.settings.setColumn = .tenRM
         #expect(r.controller.columnSpoken(of: set, in: r.x) == "estimated ten-rep max 70\u{00A0}kilograms")
     }

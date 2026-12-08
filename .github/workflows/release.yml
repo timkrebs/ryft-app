@@ -1,5 +1,5 @@
 # A version release, second half: when a release PR (`make release`, scripts/release.sh) lands on main and raises
-# VERSION, tag vX.Y.Z on that commit, archive the tag and upload it to TestFlight's internal group. Submitting for App
+# VERSION, tag vX.Y.Z on that commit, archive the commit and upload it to TestFlight's internal group. Submitting for App
 # Review stays a person's decision in App Store Connect (docs/CI.md).
 #
 # The VERSION bump itself goes through a pull request: main's ruleset requires a PR, linear history and the required
@@ -24,15 +24,28 @@ jobs:
     permissions:
       contents: write   # the vX.Y.Z tag
     outputs:
-      version: ${{ steps.tag.outputs.version }}
       notes: ${{ steps.tag.outputs.notes }}
     steps:
+      # Shipping stays on the Mac with Xcode 27.2. While it's off (MAC_POOL=free, docs/CI.md → Free runner) a release
+      # stops here, before the tag: nothing is tagged or uploaded.
+      - name: The Mac is on
+        env:
+          MAC_POOL: ${{ vars.MAC_POOL }}
+        run: |
+          # Any case, as ios.yml's `==` compares.
+          if [ "$(printf '%s' "$MAC_POOL" | tr '[:upper:]' '[:lower:]')" = free ]; then
+            echo "::error::MAC_POOL=free: the Mac is off, and releases build only there (Xcode 27.2). Nothing was tagged. When it's back: gh variable delete MAC_POOL -R timkrebs/ryft-app, then re-run this workflow (docs/CI.md → Free runner)."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          # The token goes to the one `git push` below, not into .git.
+          persist-credentials: false
       - id: tag
         env:
           BEFORE: ${{ github.event.before }}
+          PUSH_TOKEN: ${{ github.token }}
         run: |
           version="$(tr -d '[:space:]' < VERSION)"
           tag="v$version"
@@ -53,13 +66,19 @@ jobs:
             echo "$tag is already on $GITHUB_SHA (a re-run)"
           else
             git tag "$tag" "$GITHUB_SHA"
-            git push origin "refs/tags/$tag"
+            # The token reaches git through its environment config (not argv), for this push only.
+            (
+              auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 | tr -d '\n')"
+              echo "::add-mask::$auth"
+              export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+                     GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+              git push origin "refs/tags/$tag"
+            )
           fi
           # What to Test: the commits since the previous version, without the release commit itself.
           last="$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA~1" 2>/dev/null || true)"
           delim="NOTES_$(openssl rand -hex 8)"
           {
-            echo "version=$version"
             echo "notes<<$delim"
             echo "RYFT $version"
             git log --no-merges --pretty='- %s' -n 40 "${last:+$last..}$GITHUB_SHA~1"
@@ -72,7 +91,7 @@ jobs:
       contents: write   # the build/<number> tag
     uses: ./.github/workflows/_testflight.yml
     with:
-      ref: v${{ needs.tag.outputs.version }}
+      ref: ${{ github.sha }}
       environment: internal-testflight
       group: Internal
       notes: ${{ needs.tag.outputs.notes }}

@@ -83,15 +83,14 @@ struct DataExportAccountTests {
         let state: AppState
     }
 
-    private func setup() throws -> Setup {
-        let api = MockPlatformAPI()
+    private func setup(flags: [FeatureFlag: Bool] = [:], api: MockPlatformAPI = MockPlatformAPI()) throws -> Setup {
         let clock = TestClock()
         let client = MockAuthClient(session: .preview())
         let auth = AuthService(client: client, defaults: UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard,
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                postAppleAuthorization: { _ in })
-        let env = AppEnvironment.test(api: api, clock: clock, auth: auth)
+        let env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: flags)
         let state = AppState(env: env)
         let sync = SyncService.ungated(env: env)
         let profile = ProfileViewModel(state: state, sync: sync,
@@ -111,6 +110,215 @@ struct DataExportAccountTests {
         #expect(s.profile.exportError == nil)
         #expect(s.profile.exported != nil)
         #expect(exportFiles(in: s.folder).count == 1)
+    }
+
+    private nonisolated static func meal(_ id: UUID = UUID()) -> NutritionMeal {
+        NutritionMeal(id: id, clientRequestId: UUID(), consumedAt: Date(timeIntervalSince1970: 1_790_000_000),
+                      timezone: "Europe/Berlin", localDate: "2026-09-21", mealType: "breakfast", inputMethod: "manual",
+                      name: "Fixture meal", notes: "", revision: 1,
+                      items: [NutritionMealItem(id: UUID(), foodId: nil, foodName: "Fixture food", brand: "", quantity: 100,
+                                                unit: "g", portionId: nil, weightG: 100, nutrients: [
+                                                    "protein_g": NutritionSnapshot(amount: 10, unit: "g", sourceId: UUID(),
+                                                                                   referenceAmount: 100, referenceUnit: "g"),
+                                                ], qualityProfile: nil, calculationVersion: 1)])
+    }
+
+    @Test func mealDiaryIncludesSavedSnapshotsAcrossPages() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let first = Self.meal(), second = Self.meal()
+        let cursor = UUID()
+        s.api.mealExportPage = { after in
+            if let after {
+                #expect(after == cursor)
+                return NutritionMealExportPage(meals: [second], nextAfter: nil)
+            }
+            return NutritionMealExportPage(meals: [first], nextAfter: cursor)
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        let meals = try #require(diary["meals"] as? [[String: Any]])
+        #expect(file.nutritionDiaryStatus == .included && diary["status"] as? String == "included")
+        #expect(meals.compactMap { $0["id"] as? String } == [first.id.uuidString, second.id.uuidString])
+        let items = try #require(meals.first?["items"] as? [[String: Any]])
+        let nutrients = try #require(items.first?["nutrients"] as? [String: [String: Any]])
+        #expect(items.first?["weight_g"] as? Double == 100 && items.first?["calculation_version"] as? Int == 1)
+        #expect(nutrients["protein_g"]?["reference_amount"] as? Double == 100)
+        #expect(s.api.count("nutritionMealExport") == 2)
+    }
+
+    /// Codex round 1, finding 4: a withdrawal deletes the weekly RYFT Age rows (D336), so the export offered before it
+    /// (the confirmation's "Export my data first") carries every stored week, and the confirmation says what goes.
+    @Test func theExportBeforeAWithdrawalCarriesTheRyftAgeHistory() async throws {
+        let s = try setup(flags: [.ageEnabled: true])
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let weeks = MockRyftAge.ok.history
+        try #require(!weeks.isEmpty)
+
+        await s.profile.export()
+
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        let history = try #require(age["history"] as? [[String: Any]])
+        #expect(age["status"] as? String == "included" && s.api.count("age") == 1)
+        #expect(history.compactMap { $0["week_end"] as? String } == weeks.map(\.weekEnd))
+        #expect(history.first?["components"] as? [[String: Any]] != nil && history.first?["model_version"] != nil)
+
+        let message = ProfileViewModel.withdrawalConsequences
+        #expect(message.contains("deletes your RYFT Age history and heart-zone minutes"))
+        #expect(!message.contains("Nothing is deleted"))
+    }
+
+    /// RFT-142 follow-up (Codex review of #171): weeks the export couldn't fetch are named in the file and before sharing,
+    /// since a withdrawal right after would erase them.
+    @Test(arguments: [
+        (FaultInjection.Fault.notFound, "not_served"), (.status(403, retryAfter: nil), "refused"),
+        (.unavailable, "failed"), (.timeout, "failed"), (.status(500, retryAfter: nil), "failed"),
+    ])
+    func ryftAgeHistoryItCouldNotFetchIsNamedInTheFileAndBeforeSharing(fault: FaultInjection.Fault,
+                                                                     reason: String) async throws {
+        let s = try setup(flags: [.ageEnabled: true])
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        s.api.faults["age"] = .init(fault)
+        await s.profile.export()
+        let file = try #require(s.profile.exported, "the rest of the export is still offered")
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(age["status"] as? String == "not_included" && age["reason"] as? String == reason)
+        #expect(age["history"] == nil && s.profile.exportError == nil)
+        let note = try #require(age["note"] as? String)
+        #expect(note == DataExport.ageHistoryMissing)
+        #expect(note.contains("withdrawing your consent deletes them permanently"))
+        #expect(file.ryftAgeStatus == .notIncluded && file.hasGaps, "the share sheet explains it first")
+    }
+
+    /// The platform keeps the weeks while `age.enabled` is off; a flag cached off on this iPhone doesn't skip them.
+    @Test(arguments: [[FeatureFlag.ageEnabled: false], [:]])
+    func theExportAsksForTheRyftAgeHistoryWhateverTheCachedFlagSays(flags: [FeatureFlag: Bool]) async throws {
+        let s = try setup(flags: flags)
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(s.api.count("age") == 1)
+        #expect(age["status"] as? String == "included" && age["note"] == nil && age["reason"] == nil)
+        #expect((age["history"] as? [[String: Any]])?.count == MockRyftAge.ok.history.count)
+        #expect(file.ryftAgeStatus == .included && !file.hasGaps)
+    }
+
+    /// RFT-142 follow-up: the day keys of D334/D336 (API.md → `DailyScore.heart_zone_minutes`, `hr_minutes_awake`),
+    /// decoded leniently and written into every exported day: the value, or `null` when RYFT holds none, never `0`.
+    @Test func theDayExportCarriesTheHeartZoneKeysAndNullWhenMissing() throws {
+        let json = """
+        [{"day": "2026-11-29", "baseline_days": 30, "calibrating": false, "zone_min": [10, 20, 30, 5, 1],
+          "heart_zone_minutes": 74, "hr_minutes_awake": 812},
+         {"day": "2026-11-30", "baseline_days": 30, "calibrating": false, "heart_zone_minutes": null, "hr_minutes_awake": null},
+         {"day": "2026-12-01", "baseline_days": 30, "calibrating": false},
+         {"day": "2026-12-02", "baseline_days": 30, "calibrating": false, "heart_zone_minutes": "lots", "hr_minutes_awake": 0}]
+        """
+        let days = try APIClient.jsonDecoder.decode([DailyScore].self, from: Data(json.utf8))
+        #expect(days.map(\.heartZoneMinutes) == [74, nil, nil, nil])
+        #expect(days.map(\.hrMinutesAwake) == [812, nil, nil, 0])
+
+        let archive = DataExport.Archive(exportedAt: .now, app: "RYFT test", user: nil, days: days.map(DataExport.Day.init(score:)),
+                                         workouts: [], sessions: [], rememberedMatches: [])
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = try DataExport.write(archive, to: folder)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]
+        let exported = try #require(raw?["days"] as? [[String: Any]])
+        #expect(exported.count == 4)
+        #expect(exported[0]["heart_zone_minutes"] as? Int == 74 && exported[0]["hr_minutes_awake"] as? Int == 812)
+        for day in exported[1...2] {
+            #expect(day["heart_zone_minutes"] is NSNull && day["hr_minutes_awake"] is NSNull, "null, never 0 or absent")
+        }
+        #expect(exported[3]["heart_zone_minutes"] is NSNull && exported[3]["hr_minutes_awake"] as? Int == 0)
+        #expect(exported[0]["day"] as? String == "2026-11-29" && exported[0]["baseline_days"] as? Int == 30)
+
+        // The day cache (`CachedDay.scoreData`, `detailData`) never holds them: a withdrawal strips them at RYFT (D336),
+        // and nothing on this iPhone would (Codex review of the RFT-142 follow-up).
+        let cached = try #require(WireCoding.encode(days[0]))
+        let cachedRaw = try #require(try JSONSerialization.jsonObject(with: cached) as? [String: Any])
+        #expect(cachedRaw["heart_zone_minutes"] == nil && cachedRaw["hr_minutes_awake"] == nil)
+        #expect(cachedRaw["day"] as? String == "2026-11-29")
+        let reread = try APIClient.jsonDecoder.decode(DailyScore.self, from: cached)
+        #expect(reread.heartZoneMinutes == nil && reread.hrMinutesAwake == nil)
+    }
+
+    @Test func anAccountRyftStoresNoAgeForSaysNoneWithoutANotice() async throws {
+        var source = MockDataSource()
+        source.ageAnswer = MockRyftAge.unavailable
+        let s = try setup(flags: [.ageEnabled: true], api: MockPlatformAPI(screens: source))
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let age = try #require(raw?["ryft_age"] as? [String: Any])
+        #expect(age["status"] as? String == "none" && age["note"] == nil)
+        #expect(!file.hasGaps)
+    }
+
+    @Test func olderPlatformMarksTheDiaryUnavailableAndKeepsOtherData() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        s.api.mealExportPage = { _ in throw APIError.http(404, "not found") }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        #expect(file.nutritionDiaryStatus == .unavailable && diary["status"] as? String == "unavailable")
+        #expect(diary["meals"] == nil && raw?["workouts"] != nil && s.profile.exportError == nil)
+    }
+
+    @Test func mealDiaryStopsAtARepeatedCursorInsteadOfSharingAnInvalidArchive() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let cursor = UUID()
+        s.api.mealExportPage = { _ in NutritionMealExportPage(meals: [Self.meal()], nextAfter: cursor) }
+        await s.profile.export()
+        #expect(s.api.count("nutritionMealExport") == 2)
+        #expect(s.profile.exported == nil && s.profile.exportError != nil && exportFiles(in: s.folder).isEmpty)
+    }
+
+    @Test func unboundedMealDiaryIsExportedWithExplicitPartialCoverage() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        s.api.mealExportPage = { _ in NutritionMealExportPage(meals: [Self.meal()], nextAfter: UUID()) }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        let meals = try #require(diary["meals"] as? [[String: Any]])
+        #expect(file.nutritionDiaryStatus == .partial && diary["status"] as? String == "partial")
+        #expect(s.api.count("nutritionMealExport") == 250 && meals.count == 250)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func mealDiaryClearsAnExportWhenTheAccountChangesDuringAPage() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let clock = s.clock
+        s.api.mealExportPage = { _ in
+            try await clock.sleep(for: .seconds(1))
+            return NutritionMealExportPage(meals: [Self.meal()], nextAfter: UUID())
+        }
+        let exporting = Task { await s.profile.export() }
+        #expect(await eventually { clock.pendingSleeps == 1 })
+        let other = UUID()
+        s.client.emit(.signedIn, .preview(id: other))
+        #expect(await eventually { s.auth.accountID == other.uuidString })
+        clock.advance(by: .seconds(1))
+        await exporting.value
+        #expect(s.api.count("nutritionMealExport") == 1)
+        #expect(s.profile.exported == nil && s.profile.exportError == nil && exportFiles(in: s.folder).isEmpty)
+    }
+
+    @Test func savedMealsAreReadableBehindTheInviteGate() {
+        #expect(APIClient.isOpenBehindInviteGate("GET", "/v1/me/nutrition-export?limit=25"))
+        #expect(!APIClient.isOpenBehindInviteGate("POST", "/v1/me/nutrition-export?limit=25"))
     }
 
     @Test(.timeLimit(.minutes(1))) func anArchiveThatFinishesForAnotherAccountIsDropped() async throws {

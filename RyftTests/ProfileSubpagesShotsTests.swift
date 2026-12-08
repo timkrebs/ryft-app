@@ -31,6 +31,7 @@ struct ProfileSubpagesShotsTests {
     nonisolated static let names = [
         "report-empty", "report-filled", "report-included", "report-limited", "report-sending", "report-sent", "report-queued",
         "notifications-allowed", "notifications-quiet-on", "notifications-rollout", "notifications-denied", "notifications-not-asked",
+        "notifications-reminder", "notifications-reminder-rollout", "notifications-reminder-refresh-off",
         "journal", "add-habit", "sign-in-email", "sign-in-both", "licences",
     ]
 }
@@ -58,6 +59,11 @@ enum SubpageShotScreen {
         case "notifications-rollout": return notifications(.authorized, rolledOut: false)
         case "notifications-denied": return notifications(.denied)
         case "notifications-not-asked": return notifications(.notDetermined)
+        // RFT-115: `notifications.reminders` on, the journal reminder and hint H.
+        case "notifications-reminder": return notifications(.authorized, quietHours: true, reminders: true)
+        case "notifications-reminder-rollout": return notifications(.notDetermined, rolledOut: false, reminders: true)
+        case "notifications-reminder-refresh-off":
+            return notifications(.authorized, reminders: true, background: .fixed(refresh: .denied))
         case "journal":
             let state = AppState.preview()
             return pushed(state) { JournalSettingsView(store: journalPreviewStore(state)) }
@@ -77,13 +83,19 @@ enum SubpageShotScreen {
     }
 
     /// `quietHours`: the account has them on, 22:30 to 07:00 (From and Until show).
-    static func notifications(_ status: UNAuthorizationStatus, rolledOut: Bool = true, quietHours: Bool = false) -> AnyView {
+    /// `reminders`: `notifications.reminders` on (the journal reminder at 06:30, inside the quiet hours when they're on).
+    static func notifications(_ status: UNAuthorizationStatus, rolledOut: Bool = true, quietHours: Bool = false,
+                              reminders: Bool = false, background: BackgroundAvailability? = nil) -> AnyView {
         let notifier = MockNotifier()
         notifier.status = status
-        let state = AppState.preview(flags: rolledOut ? [.pushEnabled: true] : [:], notifier: notifier)
-        if quietHours, let user = state.user {
-            state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
-                                                          quietHours: NotificationSettingsViewModel.defaultQuietHours)
+        var flags: [FeatureFlag: Bool] = rolledOut ? [.pushEnabled: true] : [:]
+        if reminders { flags[.notificationsReminders] = true }
+        // The account's page: Demo data never shows the iOS permission (it isn't Demo data's to change; Codex #167 r1).
+        let state = AppState.preview(flags: flags, notifier: notifier, background: background, demo: false)
+        if reminders { state.reminders.journalSettings.set(JournalReminderSettings(on: true, minute: 6 * 60 + 30)) }
+        if quietHours, let api = state.env.api as? MockPlatformAPI {
+            api.prefs = NotificationPrefs(categories: api.prefs.categories, quietHours: NotificationSettingsViewModel.defaultQuietHours)
+            state.user?.notifications = api.prefs
         }
         return pushed(state) { NotificationSettingsView() }
     }

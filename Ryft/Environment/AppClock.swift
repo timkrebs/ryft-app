@@ -47,13 +47,30 @@ final class TestClock: AppClock, @unchecked Sendable {
     /// Waits that haven't ended yet.
     var pendingSleeps: Int { lock.withLock { sleepers.count } }
 
+    /// When the waits that haven't ended yet end: a test that advances past one wait must know that wait registered,
+    /// not just some wait (another one's sleep would count its time from after the advance).
+    var pendingDeadlines: [Date] { lock.withLock { sleepers.values.map(\.deadline) } }
+
     func sleep(for duration: Duration) async throws {
+        try await wait { $0.addingTimeInterval(duration.timeInterval) }
+    }
+
+    /// Waits until the clock reaches `deadline`, which the caller fixed before it suspended. `sleep(for:)` is
+    /// nonisolated, so a caller on the main actor reaches its lock a hop later: a fake that says "uploading" and then
+    /// sleeps for 2 s counts those 2 s from whenever the hop lands, and a test that saw "uploading" may have advanced
+    /// the clock by then, so the wait never ends (`HomeSyncModelTests`, #151's tap test, 2026-11-29).
+    func sleep(until deadline: Date) async throws {
+        try await wait { _ in deadline }
+    }
+
+    /// `deadlineFrom`: the deadline, from the clock's time when the wait registers.
+    private func wait(_ deadlineFrom: (Date) -> Date) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 let resumeNow: Bool = lock.withLock {
                     if Task.isCancelled { return true }
-                    let deadline = current.addingTimeInterval(duration.timeInterval)
+                    let deadline = deadlineFrom(current)
                     if deadline <= current { return true }
                     sleepers[id] = (deadline, c)
                     return false

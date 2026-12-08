@@ -25,6 +25,7 @@ enum ReadModelWrite: Sendable {
     case user(User)
     case sleepRange(SleepRange)
     case workout(WorkoutDetail)
+    case workoutRating(id: UUID, value: Double?, load: Int?)
     /// `day`'s activities as listed, replacing the cached ones, without `route` and `hr_samples` (ADR 0006).
     case activities([SportActivity], day: String)
     /// One answered activity into the list of the day it starts on, out of any other day's. Read, modified and
@@ -34,6 +35,9 @@ enum ReadModelWrite: Sendable {
     case forgetActivity(UUID, strip: [String], hint: String?)
     /// Every cached series refetches the next time it's shown (new scores came in).
     case markTrendsStale
+    /// The confirmed grant changed (design note §3.4): every cached series loses its `status_periods` and refetches the
+    /// next time it's shown. A row that can't be read is removed (it could hold marks, and no read can use it).
+    case forgetTrendStatusMarks
     /// Nightly: days before `dayCutoff`, workouts unopened since `month`, series older than `week`, and the
     /// activities of the days that go. Train's documents are the main context's (`Repository.compact`).
     case compact(dayCutoff: Date, month: Date, week: Date)
@@ -133,6 +137,16 @@ enum ReadModelWrites {
                 context.insert(CachedWorkout(id: id, data: data, fetchedAt: now))
             }
             receipt.kinds.insert(.workouts)
+        case .workoutRating(let id, let value, let load):
+            var d = FetchDescriptor<CachedWorkout>(predicate: #Predicate { $0.id == id })
+            d.fetchLimit = 1
+            guard let row = (try? context.fetch(d))?.first,
+                  var detail = WireCoding.decode(WorkoutDetail.self, row.data) else { return }
+            detail.workout.sessionRpe = value
+            detail.workout.sessionRpeLoad = load
+            guard let data = WireCoding.encode(detail) else { return }
+            row.data = data
+            receipt.kinds.insert(.workouts)
         case .activities(let activities, let day):
             let list = activities.map(\.withoutRouteOrHeartRate).sorted { $0.start < $1.start }
             guard let data = WireCoding.encode(list) else { return }
@@ -159,10 +173,41 @@ enum ReadModelWrites {
             d.fetchLimit = 500
             for row in (try? context.fetch(d)) ?? [] { row.fetchedAt = .distantPast }
             receipt.kinds.insert(.trends)
+        case .forgetTrendStatusMarks:
+            if forgetStatusMarks(in: context) { receipt.kinds.insert(.trends) }
         case .compact(let cutoffDay, let month, let week):
             receipt.removed += compact(before: cutoffDay, month: month, week: week, in: context)
             receipt.kinds.formUnion([.days, .trends, .workouts, .activities])
         }
+    }
+
+    // MARK: trends
+
+    /// `forgetTrendStatusMarks`: rewrites each cached series that holds a status period without them, stale; removes a
+    /// row that can't be read. Whether anything changed.
+    private static func forgetStatusMarks(in context: ModelContext) -> Bool {
+        var d = FetchDescriptor<CachedTrend>()
+        d.fetchLimit = 500
+        var changed = false
+        for row in (try? context.fetch(d)) ?? [] {
+            guard var series = WireCoding.decode(TrendSeries.self, row.data) else {
+                context.delete(row)
+                changed = true
+                continue
+            }
+            // `[]` (none served) holds nothing: the row stays as it is, fresh.
+            guard let marks = series.statusPeriods, !marks.isEmpty else { continue }
+            series.statusPeriods = nil
+            guard let data = WireCoding.encode(series) else {
+                context.delete(row)
+                changed = true
+                continue
+            }
+            row.data = data
+            row.fetchedAt = .distantPast
+            changed = true
+        }
+        return changed
     }
 
     // MARK: days

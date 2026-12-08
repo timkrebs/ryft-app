@@ -32,6 +32,7 @@ enum HealthStream: Hashable, Sendable {
             case .vo2max: return String(localized: "VO₂ max")
             case .activeEnergy: return String(localized: "active energy")
             case .steps: return String(localized: "steps")
+            case .bodyMass: return String(localized: "body mass")
             }
         }
     }
@@ -59,24 +60,70 @@ struct RawNight: Equatable, Sendable {
     /// The source as the tracker catalog matches it (a night carries no device model).
     var ref: SourceRef { SourceRef(name: source, bundleID: bundleID, deviceModel: nil) }
 
-    /// The source that recorded the most sleep: its asleep stages summed, from its first
-    /// segment (in bed included) to its last. `nil` without any sleep.
-    static func from(_ segments: [SleepSegment]) -> RawNight? {
-        let asleep: Set<SleepStage> = [.asleep, .core, .deep, .rem]
-        let nights = Dictionary(grouping: segments, by: \.source).compactMap { source, list -> RawNight? in
-            let minutes = list.filter { asleep.contains($0.stage) }
-                .reduce(0.0) { $0 + $1.end.timeIntervalSince($1.start) } / 60
-            guard minutes >= 1, let bed = list.map(\.start).min(), let wake = list.map(\.end).max() else { return nil }
-            return RawNight(asleepMin: Int(minutes.rounded()), bedtime: bed, wake: wake, source: source,
-                            bundleID: list.min { $0.start < $1.start }?.sourceBundleId)
-        }
-        return nights.max { ($0.asleepMin, $0.source) < ($1.asleepMin, $1.source) }
+    /// Asleep and awake segments less than an hour apart. `start`/`end` are its sleep's (the first asleep start, the last
+    /// asleep end); `reach` is where the block's segments end, awake ones too, for joining the next.
+    private struct Block {
+        var start: Date?
+        var end: Date?
+        var reach: Date
+        var asleep: TimeInterval
     }
 
-    /// Since 18:00 the evening before `now`.
+    /// The main night from the source with the most sleep. SCORING.md:666 keeps earlier dozing
+    /// with the night and treats other blocks ending at or after 10:00 as morning naps. Blocks are built from the
+    /// segments the scorer builds them from, asleep and awake (a recorded awake hour doesn't split the night), and
+    /// their sleep is the union of the asleep intervals (awake time adds none).
+    static func from(_ segments: [SleepSegment], before now: Date? = nil, calendar: Calendar = .current) -> RawNight? {
+        let start = now.map { window(before: $0, calendar: calendar) } ?? .distantPast
+        let end = now.map { windowEnd(before: $0, calendar: calendar) } ?? .distantFuture
+        let asleep: Set<SleepStage> = [.asleep, .core, .deep, .rem]
+        let sources = Dictionary(grouping: segments) { SourceRef(name: $0.source, bundleID: $0.sourceBundleId, deviceModel: nil) }
+        let nights = sources.compactMap { source, list -> RawNight? in
+            var blocks: [Block] = []
+            let blockStages = asleep.union([.awake])
+            for segment in list.filter({ blockStages.contains($0.stage) }).sorted(by: { $0.start < $1.start }) {
+                let lower = max(start, segment.start), upper = min(end, segment.end)
+                guard lower < upper else { continue }
+                let joins = blocks.last.map { lower.timeIntervalSince($0.reach) < 60 * 60 } ?? false
+                var block = joins ? blocks[blocks.count - 1] : Block(start: nil, end: nil, reach: upper, asleep: 0)
+                block.reach = max(block.reach, upper)
+                if asleep.contains(segment.stage) {
+                    // Only the part past the sleep counted so far adds sleep (segments come in start order).
+                    block.asleep += max(0, upper.timeIntervalSince(max(lower, block.end ?? lower)))
+                    block.start = block.start ?? lower
+                    block.end = max(block.end ?? upper, upper)
+                }
+                if joins { blocks[blocks.count - 1] = block } else { blocks.append(block) }
+            }
+            blocks.removeAll { $0.start == nil }
+            guard let main = blocks.max(by: { $0.asleep < $1.asleep }), let mainEnd = main.end else { return nil }
+            let wakeDay = now ?? mainEnd
+            let morning = calendar.date(bySettingHour: 10, minute: 0, second: 0, of: wakeDay) ?? wakeDay
+            let night = blocks.filter { $0.start == main.start || ($0.end ?? morning) < morning }
+            let minutes = night.reduce(0.0) { $0 + $1.asleep } / 60
+            // A block after the main one that ends before 10:00 belongs to the night, so the wake is the night's last end.
+            guard minutes >= 1, let firstSleep = night.first?.start, let lastWake = night.compactMap(\.end).max() else {
+                return nil
+            }
+            let inBed = list.filter { $0.stage == .inBed && $0.start <= firstSleep && firstSleep <= $0.end }
+            let bed = max(start, inBed.map(\.start).min() ?? firstSleep)
+            // The wake mirrors the bedtime: the end of the time in bed around the last sleep, else the sleep's end.
+            let outOfBed = list.filter { $0.stage == .inBed && $0.start <= lastWake && lastWake <= $0.end }
+            let wake = min(end, max(lastWake, outOfBed.map(\.end).max() ?? lastWake))
+            return RawNight(asleepMin: Int(minutes.rounded(Rounding.rule)), bedtime: bed, wake: wake, source: source.name,
+                            bundleID: source.bundleID)
+        }
+        return nights.max { ($0.asleepMin, $0.source, $0.bundleID ?? "") < ($1.asleepMin, $1.source, $1.bundleID ?? "") }
+    }
+
+    /// 20:00 the evening before the wake day.
     static func window(before now: Date, calendar: Calendar = .current) -> Date {
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
-        return calendar.date(bySettingHour: 18, minute: 0, second: 0, of: yesterday) ?? yesterday
+        let yesterday = DayFormat.shift(now, days: -1, calendar: calendar)
+        return calendar.date(bySettingHour: 20, minute: 0, second: 0, of: yesterday) ?? yesterday
+    }
+
+    static func windowEnd(before now: Date, calendar: Calendar) -> Date {
+        min(now, calendar.date(bySettingHour: 13, minute: 0, second: 0, of: now) ?? now)
     }
 }
 
@@ -176,6 +223,8 @@ protocol HealthStore: AnyObject {
     var hasAnchors: Bool { get }
     func requestAuthorization() async throws
     func accessStatus() async -> HealthAccess
+    /// The newest weigh-in in kilograms, when the account shares weigh-ins. Reading never requests authorization.
+    func latestBodyMassKg() async -> Double?
     /// `.immediate` delivery for the observed types; idempotent, called on every launch.
     func enableBackgroundDelivery() async
     /// Registers the observers once (during launch). `onChange` gets the delivery's
@@ -190,8 +239,7 @@ protocol HealthStore: AnyObject {
     func commit(_ page: HealthPage, for stream: HealthStream)
     func migrateLegacyAnchors()
     func resetAnchors()
-    /// Last night's sleep as Apple Health has it (`RawNight.from`), since 18:00 the evening
-    /// before `now`; `nil` without any.
+    /// Last night's sleep as Apple Health has it (`RawNight.from`); `nil` without any.
     func lastNight(before now: Date) async throws -> RawNight?
     /// The newest heart-rate or sleep record per source since `since`, whichever is newer, with its
     /// device: the watches, their apps, and the iPhone's in-bed sleep (`SourceFreshness.isPhone`).
@@ -235,11 +283,26 @@ enum StrengthOverlap {
 extension HealthKitManager: HealthStore {
     var isAvailable: Bool { Self.isAvailable }
 
+    /// Only for an account that shares its weigh-ins with RYFT (`sharesBodyMass`): iOS's read permission is the phone's,
+    /// this switch is the account's, and one turned off (or never on) is not read, whatever iOS allows.
+    func latestBodyMassKg() async -> Double? {
+        guard isAvailable, sharesBodyMass else { return nil }
+        return await withCheckedContinuation { continuation in
+            let newestFirst = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+            store.execute(HKSampleQuery(sampleType: HKQuantityType(.bodyMass), predicate: nil, limit: 1,
+                                        sortDescriptors: [newestFirst]) { _, samples, error in
+                let sample = samples?.first as? HKQuantitySample
+                continuation.resume(returning: error == nil ? sample?.quantity.doubleValue(for: .gramUnit(with: .kilo)) : nil)
+            })
+        }
+    }
+
     /// The night and the overnight vitals first (what the morning's score waits for),
     /// then workouts, then the high-volume day streams.
     var streams: [HealthStream] {
-        [.sleep, .quantity(.hrvSDNN), .quantity(.restingHR), .quantity(.respiratoryRate), .quantity(.spo2),
-         .workouts, .quantity(.heartRate), .quantity(.steps), .quantity(.activeEnergy), .quantity(.vo2max)]
+        let base: [HealthStream] = [.sleep, .quantity(.hrvSDNN), .quantity(.restingHR), .quantity(.respiratoryRate), .quantity(.spo2),
+                                    .workouts, .quantity(.heartRate), .quantity(.steps), .quantity(.activeEnergy), .quantity(.vo2max)]
+        return sharesBodyMass ? base + [.quantity(.bodyMass)] : base
     }
 
     var hasAnchors: Bool {
@@ -261,6 +324,9 @@ extension HealthKitManager: HealthStore {
                       limit: Int) async throws -> HealthPage {
         switch stream {
         case .quantity(let type):
+            guard type != .bodyMass || sharesBodyMass else {
+                return HealthPage(delta: HealthDelta(), anchor: nil, more: false)
+            }
             guard let spec = quantities.first(where: { $0.type == type }) else {
                 return HealthPage(delta: HealthDelta(), anchor: nil, more: false)
             }
@@ -284,7 +350,10 @@ extension HealthKitManager: HealthStore {
     }
 
     func lastNight(before now: Date) async throws -> RawNight? {
-        let predicate = HKQuery.predicateForSamples(withStart: RawNight.window(before: now), end: now, options: [])
+        let calendar = Calendar.current
+        let start = RawNight.window(before: now, calendar: calendar)
+        let end = RawNight.windowEnd(before: now, calendar: calendar)
+        let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         let query = HKSampleQueryDescriptor(predicates: [.categorySample(type: sleepType, predicate: predicate)],
                                             sortDescriptors: [SortDescriptor(\.startDate)])
         let samples = try await query.result(for: store)
@@ -292,7 +361,7 @@ extension HealthKitManager: HealthStore {
             Self.sleepStage(s.value).map {
                 SleepSegment(start: s.startDate, end: s.endDate, stage: $0, source: Self.sourceName(s), sourceBundleId: Self.sourceBundleID(s))
             }
-        })
+        }, before: now, calendar: calendar)
     }
 
     /// Heart rate and sleep per source, the newer of the two: an app that wrote last night's sleep but
@@ -503,6 +572,8 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     private let lock = NSLock()
     var isAvailable = true
     var access: HealthAccess = .asked
+    var bodyMassKg: Double?
+    func latestBodyMassKg() async -> Double? { isAvailable ? bodyMassKg : nil }
     var pageSize = 20_000
     let streams: [HealthStream]
     /// The pages per stream, oldest first; an empty list means "nothing new".
@@ -524,6 +595,9 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     var onCommit: ((HealthStream) -> Void)?
 
     private(set) var authorizationRequests = 0
+    /// `accessStatus()` calls: a probe of iOS's answer, even one that asks nothing.
+    var accessStatusReads: Int { locked { _accessStatusReads } }
+    private var _accessStatusReads = 0
     /// Set off the main actor by `enableBackgroundDelivery()` and read by tests on it: under the lock.
     var backgroundDeliveryEnabled: Bool { locked { _backgroundDeliveryEnabled } }
     private var _backgroundDeliveryEnabled = false
@@ -565,7 +639,10 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     var hasAnchors: Bool { locked { !position.isEmpty } }
 
     func requestAuthorization() async throws { authorizationRequests += 1; access = .asked }
-    func accessStatus() async -> HealthAccess { access }
+    func accessStatus() async -> HealthAccess {
+        locked { _accessStatusReads += 1 }
+        return access
+    }
     func enableBackgroundDelivery() async { locked { _backgroundDeliveryEnabled = true } }
 
     func startObserving(onChange: @escaping @Sendable (_ done: @escaping @Sendable () -> Void) -> Void) {

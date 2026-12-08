@@ -54,7 +54,7 @@ struct AnalyticsPromptTests {
     private func makeRig(answer: Analytics.OptIn? = nil, flag: Bool = true, config: AnalyticsConfig? = AnalyticsFixture.config,
                      demo: Bool = false, canSend: Bool = true) -> AnalyticsRig {
         let defaults = AnalyticsRig.freshDefaults()
-        if let answer { defaults.set(answer.rawValue, forKey: Analytics.optInKey) }
+        if let answer { defaults.set(answer.rawValue, forKey: Analytics.answerKey(SignedInSwitch.account)) }
         let rig = AnalyticsRig(flag: flag, config: config, defaults: defaults)
         rig.demo.on = demo
         rig.sink.canSend = canSend
@@ -98,12 +98,12 @@ struct AnalyticsPromptTests {
         #expect(!rig.analytics.showsPrompt && rig.analytics.optIn == .optedOut)
     }
 
-    @Test func swipeCountsAsDecline() {
-        // The sheet's dismissal calls `setOptIn(false)` while nothing was answered: that is a decline, and final.
+    @Test func notNowCountsAsAnAnswer() {
+        // The onboarding step's "Not now" calls `setOptIn(false)` while nothing was answered: that is a decline, and final.
         let rig = makeRig()
         rig.analytics.setOptIn(false)
         #expect(rig.analytics.optIn == .optedOut)
-        #expect(rig.defaults.string(forKey: Analytics.optInKey) == "out")
+        #expect(rig.defaults.string(forKey: Analytics.answerKey(SignedInSwitch.account)) == "out")
         #expect(rig.sink.starts.isEmpty && rig.sink.captures.isEmpty)
         for event in AnalyticsEvent.everyCase { rig.analytics.track(event) }
         #expect(rig.sink.captures.isEmpty)
@@ -187,11 +187,12 @@ struct AnalyticsPromptTests {
         #expect(sink.starts.count == 1 && sink.captures.map(\.name) == ["health_access_requested"])
     }
 
-    @Test func theTestGraphReadsTheAnswerFromItsOwnDefaults() {
+    @Test func theTestGraphReadsTheAnswerFromItsOwnDefaults() throws {
         let env = AppEnvironment.test()
         #expect(env.analytics.optIn == nil)
         env.analytics.setOptIn(true)
-        #expect(env.defaults.string(forKey: Analytics.optInKey) == "in")
+        let account = try #require(env.auth.accountID)
+        #expect(env.defaults.string(forKey: Analytics.answerKey(account)) == "in")
     }
 
     @Test func liveSinkIsNoopInSimulator() {
@@ -201,9 +202,12 @@ struct AnalyticsPromptTests {
         #endif
     }
 
-    @Test func withoutTheSDKTheLiveSinkIsNoopAndCannotSend() {
-        #if !canImport(PostHog)
+    @Test func inTheSimulatorTheLiveSinkCannotSendEvenWithTheSDKLinked() {
+        // The SDK is linked (phase 2), but the simulator and Debug builds still get the no-op; only a Release device
+        // build gets `PostHogSink`. Without the SDK it is the no-op everywhere.
+        #if targetEnvironment(simulator) || !canImport(PostHog)
         #expect(AnalyticsSinks.live() is NoopAnalyticsSink)
+        #expect(!AnalyticsSinks.live().canSend)
         #expect(!AnalyticsSinks.live(arguments: ["-RyftAnalytics"]).canSend)
         #endif
     }

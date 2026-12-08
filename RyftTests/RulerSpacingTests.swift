@@ -3,10 +3,8 @@ import Testing
 import UIKit
 @testable import Ryft
 
-// VF1: the block under a ruler is measured from the ruler's 36 pt box, not from its labels. On the board the label row
-// starts 2 under the tick row (the ruler's top + 32) and overflows the box; Today's tiles sit at the ruler's top + 58
-// (36 + 22) and Sleep's hypnogram at + 56 (36 + 20). Where the labels grow (large text) the next block keeps 8 pt
-// under them: `max(top + 36 + gap, labels' bottom + 8)`. Pure, drawn, and in a window.
+// VF1: a ruler's following gap starts at its 36 pt box. The labels can overflow it, so the next block keeps
+// 8 pt below them at large text sizes. Sleep's hypnogram starts 56 pt below the ruler's top at default size.
 
 @MainActor
 struct RulerSpacingTests {
@@ -15,10 +13,10 @@ struct RulerSpacingTests {
     @Test func theNextBlockIsMeasuredFromTheBoxUnlessTheLabelsReachIt() {
         #expect(RulerScale.Size.regular.height == 36 && RulerScale.Size.regular.labelTop == 32)
         // A default-size label row (about 15 pt): the box, so the gap starts at 36.
-        #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: TodayLayout.rulerToTiles) == 36)
+        #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: 22) == 36)
         #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: SleepLayout.hypnogramGap) == 36)
         // A card 12 under the box would touch the labels: it keeps 8 under them (32 + 15 + 8 = 55, the ruler 43).
-        #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: TodayLayout.rulerToCards) == 43)
+        #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: 12) == 43)
         // AX: two wrapped lines of 29 under a 22 pt gap: 32 + 58 + 8 − 22.
         #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 58, followingGap: 22) == 76)
         // No labels: the box. No gap given: the ruler encloses its labels.
@@ -27,17 +25,11 @@ struct RulerSpacingTests {
         #expect(RulerScale.layoutHeight(size: .regular, labelsHeight: 15, followingGap: nil) == 47)
     }
 
-    @Test func todaysGapUnderTheRuler() {
-        #expect(TodayLayout.belowRuler(hasAttentionCard: true, showsTiles: true) == TodayLayout.rulerToCards)
-        #expect(TodayLayout.belowRuler(hasAttentionCard: false, showsTiles: true) == TodayLayout.rulerToTiles)
-        #expect(TodayLayout.belowRuler(hasAttentionCard: false, showsTiles: false) == TodayLayout.glowToCards)
-    }
-
     // MARK: drawn
 
     private static let labels = ["0", "low", "moderate", "high", "100"]
 
-    /// Today's ruler over a red block `gap` under it, 350 wide: where the block starts, and the lowest label ink above it.
+    /// A regular ruler over a red block `gap` under it, 350 wide: where the block starts, and the lowest label ink above it.
     private func drawn(_ typeSize: DynamicTypeSize, gap: CGFloat) throws -> (block: Double, labelsBottom: Double) {
         let view = VStack(spacing: 0) {
             RulerScale(range: 0...100, value: 84, zone: 67...100, tickCount: RulerScale.Ticks.today, labels: Self.labels,
@@ -75,21 +67,27 @@ struct RulerSpacingTests {
     }
 }
 
-/// The same on the screens: Today's tiles at the ruler's top + 58 (390 and 402 wide), Sleep's hypnogram at + 56.
+/// Today's tiles follow its orbit label, and Sleep's hypnogram follows its ruler.
 @MainActor
 @Suite(.serialized) struct RulerSpacingHostedTests {
     @Test(arguments: [CGFloat(390), 402])
-    func todaysTilesAre58UnderTheRulersTop(_ width: CGFloat) async throws {
+    func todaysTilesFollowTheOrbitLabel(_ width: CGFloat) async throws {
         let state = AppState.preview(flags: [.todayMyDay: true])
         try await HostedWindow.run(width: width, height: 2600,
                                    TodayView().previewEnvironment(state).environment(\.locale, Locale(identifier: "en_US"))) { w in
             try await w.wait("Today's tiles") { w.nodes().contains { $0.identifier == "today.tile.recovery" } }
             try await w.settle()
-            let ruler = try #require(w.nodes().first { $0.identifier == "today.ruler" }).frame
-            let tile = try #require(w.nodes().first { $0.identifier == "today.tile.recovery" }).frame
-            #expect(abs(tile.minY - ruler.minY - 58) < 0.5, "tiles at the ruler's top + \(tile.minY - ruler.minY)")
-            // The element's frame takes in the labels it overflows into (box 36, labels from 32): 8 or more above the tiles.
-            #expect(ruler.height > 36 && tile.minY - ruler.maxY >= RulerScale.labelClearance - 0.5, "\(ruler) over \(tile)")
+            let nodes = w.nodes()
+            let gauge = try #require(nodes.first { $0.identifier == "today.readinessGauge" }).frame
+            let guide = try #require(nodes.first { $0.identifier == "today.guide.readiness" }).frame
+            let tile = try #require(nodes.first { $0.identifier == "today.tile.recovery" }).frame
+            #expect(!nodes.contains { $0.identifier == "today.ruler" })
+            #expect(guide.midY > gauge.maxY + TodayLayout.gaugeToLabel)
+            // The guide's 44 pt hit box extends below the label. Its centre sits in the label row.
+            let gap = tile.minY - guide.midY
+            #expect(gap >= TodayLayout.heroToTiles && gap < TodayLayout.heroToTiles + guide.height / 2,
+                    "the tiles follow the label row: guide \(guide), tile \(tile)")
+            #expect(tile.minY > guide.maxY, "the guide's hit box clears the tile")
         }
     }
 
@@ -129,7 +127,7 @@ struct RulerSpacingTests {
         var description: String { "\(typeSize)" }
     }
 
-    /// The board's label sets: Today's readiness, Sleep's need, Strain's target.
+    /// Example ruler labels for readiness, Sleep's need and Strain's target.
     static let labelSets = [["0", "low", "moderate", "high", "100"], ["0\u{00A0}h", "need 8:18", "10\u{00A0}h"], ["0", "target 10–14", "21"]]
 
     /// One line of the labels' font at `typeSize`.
@@ -149,7 +147,7 @@ struct RulerSpacingTests {
         let line = lineHeight(c.typeSize)
         for labels in Self.labelSets {
             let frames = TwoUpFrames()
-            // The ruler's width on Today and Sleep: the window less the screen padding.
+            // The ruler's width on Sleep: the window less the screen padding.
             let row = RulerLabels(labels: labels)
                 .font(.ryft(.axis))
                 .reportFrame("row", to: frames)

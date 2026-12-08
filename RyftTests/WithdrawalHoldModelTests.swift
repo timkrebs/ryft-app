@@ -146,6 +146,35 @@ struct WithdrawalHoldModelTests {
         #expect(!g.auth.isSignedIn && !g.profile.loggingOut)
     }
 
+    // MARK: RFT-142 follow-up: no withdrawal while "Export my data first" runs
+
+    @Test("An export still fetching: a withdrawal is refused, so the RYFT Age weeks aren't erased before the file says what it holds",
+          .timeLimit(.minutes(1)))
+    func noWithdrawalWhileExporting() async throws {
+        let g = Graph()
+        await g.onboarding.check()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        g.profile.exportFolder = folder
+        let page = Gate()
+        g.api.mealExportPage = { _ in
+            await page.wait()
+            return NutritionMealExportPage(meals: [], nextAfter: nil)
+        }
+
+        let exporting = Task { await g.profile.export() }
+        #expect(await eventually { g.profile.exporting && g.api.count("nutritionMealExport") == 1 }, "the export is out")
+        await g.profile.withdrawConsent()
+        #expect(g.api.count("revokeConsent") == 0 && !g.onboarding.isWithdrawing, "nothing sent: \(g.api.calls)")
+
+        await page.open()
+        await exporting.value
+        #expect(g.profile.exported != nil && g.api.count("age") == 1, "the weeks were asked for first")
+        await g.profile.withdrawConsent()
+        #expect(g.api.count("revokeConsent") == 1, "once the export is done, the withdrawal goes")
+    }
+
     // MARK: N-3: it ends when the answer is recorded
 
     @Test("The hold ends once the withdrawal is recorded, while its re-check is still out: Log out works, VoiceOver heard it",
@@ -191,9 +220,10 @@ struct WithdrawalHoldModelTests {
         #expect(!g.auth.isSignedIn, "live: Log out logs out")
     }
 
-    static let unanswered = "RYFT didn't answer in time. Your withdrawal may still have arrived; try again to be sure."
+    /// RYFT, asked again in time, still showed the consent: the withdrawal didn't reach it (round 5, option B).
+    static let notReached = "Your withdrawal didn't reach RYFT, so syncing continues. Try again to stop it."
 
-    @Test("No answer within SettingsWrite's deadline: RYFT is asked again; still given, it may have arrived, and Log out is live again",
+    @Test("No answer within SettingsWrite's deadline: RYFT is asked again; still given, it didn't reach RYFT, and Log out is live again",
           .timeLimit(.minutes(1)))
     func noAnswerFailsAtTheDeadline() async throws {
         let g = Graph()
@@ -208,7 +238,7 @@ struct WithdrawalHoldModelTests {
         #expect(await eventually(timeout: .seconds(5)) { !g.profile.withdrawingConsent }, "ended at the deadline, not by an answer")
         // Not "No connection": it went out, and RYFT, asked again, still shows the consent.
         #expect(g.api.count("me") == reads + 1, "asked again: \(g.api.calls)")
-        #expect(g.profile.consentError == Self.unanswered)
+        #expect(g.profile.consentError == Self.notReached)
         #expect(g.state.user?.consent != nil && g.profile.consentText == String(localized: "Given") && g.spoken.lines.isEmpty)
         await g.profile.logOut()
         #expect(!g.auth.isSignedIn, "live: Log out logs out")
@@ -230,7 +260,7 @@ struct WithdrawalHoldModelTests {
 
         await g.profile.withdrawConsent()
         #expect(g.api.count("me") == reads + 1, "asked again: \(g.api.calls)")
-        #expect(g.profile.consentError == Self.unanswered)
+        #expect(g.profile.consentError == Self.notReached)
         #expect(!g.profile.withdrawingConsent && g.state.user?.consent != nil)
     }
 

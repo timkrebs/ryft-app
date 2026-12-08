@@ -10,6 +10,12 @@
             "state" : "translated",
             "value" : "RYFT"
           }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT"
+          }
         }
       }
     },
@@ -21,6 +27,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT"
+          }
+        }
+      }
+    },
+    "NFCReaderUsageDescription" : {
+      "comment" : "Privacy - NFC Reader Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT writes a link to your drink stickers, so a tap logs the drink."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT schreibt einen Link auf deine Getränke-Sticker, damit ein Tippen das Getränk einträgt."
           }
         }
       }
@@ -34,6 +64,29 @@
             "state" : "translated",
             "value" : "RYFT sets the wake-up alarm you choose in Bedtime & wake, so it rings even in Silent mode and Focus."
           }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT stellt den Wecker, den du unter Schlafen und Aufwachen auswählst. Er klingelt auch im Stummmodus und bei aktivem Fokus."
+          }
+        }
+      }
+    },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT uses the camera to scan a food barcode or take a photo of your meal, only when you choose to."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT nutzt die Kamera, um einen Barcode zu scannen oder ein Foto deiner Mahlzeit aufzunehmen, nur wenn du das auswählst."
+          }
         }
       }
     },
@@ -44,7 +97,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. The data is sent to your RYFT account and never used for advertising."
+            "value" : "RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising. If you give RYFT access to water from Apple Health, water other apps record counts toward your daily total and stays on your iPhone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT liest Herzfrequenz, HRV, Ruhepuls, Atemfrequenz, Blutsauerstoff, VO₂max, Schritte, Aktivitätsenergie, Schlaf und Trainings, um deine Werte für Erholung, Belastung und Schlaf zu berechnen. Wenn du sie freigibst, liest RYFT auch Gewichtsmessungen fürs Coaching und Glukosewerte zur Bewertung deiner Mahlzeiten. Die Daten werden an dein RYFT-Konto gesendet und nie für Werbung verwendet. Wenn du Wasser aus Apple Health freigibst, zählt Wasser aus anderen Apps zu deiner täglichen Trinkmenge und bleibt auf deinem iPhone."
           }
         }
       }
@@ -56,7 +115,30 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "RYFT saves your strength workouts to Apple Health, only if you turn it on. It writes nothing else."
+            "value" : "RYFT saves your strength workouts, and the water and caffeine of drinks you log, to Apple Health, each only if you turn it on. It writes nothing else."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT speichert deine Krafttrainings sowie Wasser und Koffein deiner erfassten Getränke in Apple Health, jeweils nur, wenn du es aktivierst. RYFT schreibt keine weiteren Daten."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT connects to the Garmin test API on your Mac when you start a local test."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem lokalen Test verbindet sich RYFT mit der Garmin-Test-API auf deinem Mac."
           }
         }
       }

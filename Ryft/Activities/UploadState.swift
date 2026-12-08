@@ -62,6 +62,41 @@ extension UploadAttempt {
     }
 }
 
+extension UploadAttempt {
+    /// Train's own, not the platform's: an older build's workout that nothing on this phone says is the account's or the
+    /// demo's (`TrainSyncService.isQuarantined`, RFT-124), so it was sent nowhere. No status and no request ID: no request
+    /// was made. A refusal (`isRefusal`), so it shows as failed; Retry leaves it, and only Sync details' confirmed "Send to my
+    /// account" claims it (`TrainSyncService.claimUnownedSessions`). A screen showing it says that, not "Retry". Derived
+    /// each time `TrainSyncService.state(of:)` is asked, never stored. `at`: the session's last change.
+    static func ownerUnknown(at date: Date) -> UploadAttempt {
+        UploadAttempt(at: date, request: .put, status: nil, code: ownerUnknownCode, requestID: nil, kind: .other)
+    }
+
+    /// `ownerUnknown`'s mark in `code`: no platform error code has a dot.
+    static let ownerUnknownCode = "local.owner_unknown"
+
+    /// Made by `ownerUnknown`: nothing was sent, so Details has no request ID to show.
+    var isOwnerUnknown: Bool { code == Self.ownerUnknownCode && status == nil && requestID == nil }
+
+    /// Train's own, not the platform's: recovery on its own (O1b, the demo list's adoption) queued a workout again that uses
+    /// a custom exercise its owner's platform isn't known to have, or has archived (`TrainSyncService.exerciseNeeds`). It
+    /// re-creates one only when known missing: `POST /v1/exercises` upserts by id and un-archives (API_REQUESTS T12), so it
+    /// could bring back one the user archived or edited elsewhere. A claim ("Send to my account") never holds: the user
+    /// asked, and its `POST`s go ahead, as Retry's do. Stored on the session (`LocalSession.lastAttemptData`,
+    /// in the save that queued it); a refusal (`isRefusal`), so its `PUT` and completion wait. Cleared when that account's
+    /// exercise list, read this launch, has the exercise unarchived or lacks it (its `POST` is queued then), or by Retry
+    /// (which may queue the `POST`: the user asked). An edit keeps it. No status and no request ID: no request was made.
+    static func exerciseUnconfirmed(at date: Date) -> UploadAttempt {
+        UploadAttempt(at: date, request: .create, status: nil, code: exerciseUnconfirmedCode, requestID: nil, kind: .other)
+    }
+
+    /// `exerciseUnconfirmed`'s mark in `code`.
+    static let exerciseUnconfirmedCode = "local.exercise_unconfirmed"
+
+    /// Made by `exerciseUnconfirmed`.
+    var isExerciseUnconfirmed: Bool { code == Self.exerciseUnconfirmedCode && status == nil && requestID == nil }
+}
+
 extension APIError {
     /// A `2xx` whose body this build couldn't read (`APIClient.decode`): the platform took the request, so it was
     /// delivered (ADR 0022 §1).

@@ -8,11 +8,8 @@ enum TodayLayout {
 
     /// Row 1: `ScreenHeaderSpec.height`.
     static let header: CGFloat = ScreenHeaderSpec.height
-    static let headerToGreeting: CGFloat = 18
-    /// The greeting's tracking: −0.01 em at 26 pt.
-    static let greetingTracking: CGFloat = -0.26
-    static let greetingToSubLine: CGFloat = 4
-    static let subLineToStatus: CGFloat = 4
+    /// Clears the status line's expanded tap target and the header's button overhang.
+    static let headerToStatus: CGFloat = 18
     /// The import row (after the first score), when there is one.
     static let statusToImportRow: CGFloat = 12
     /// From the status row (or the import row) to the hero.
@@ -21,23 +18,14 @@ enum TodayLayout {
     /// Between "Readiness · High" and "▲ +11 vs 7 d".
     static let labelGap: CGFloat = 10
     static let labelToNote: CGFloat = 8
-    /// From the label row (or the note) to the ruler.
-    static let labelToRuler: CGFloat = 12
-    /// From the ruler to the first attention card (`RawNightCard`, the night hint), and between them.
-    static let rulerToCards: CGFloat = 12
-    static let cardGap: CGFloat = 12
-    /// From the ruler to the tiles, with no attention card between them; with one, `cardGap` below it.
-    static let rulerToTiles: CGFloat = 22
+    /// From the hero to an attention card and between cards.
+    static let cardGap = Theme.Metrics.itemSpacing
+    /// From the last label or note to the tiles when there is no attention card.
+    static let heroToTiles = Theme.Metrics.sectionSpacing
     static let tileGap: CGFloat = 12
     static let tilesToStrain: CGFloat = 12
-    /// Below the glow block: the cards, 12 apart (`Theme.Metrics.sectionSpacing`, derived).
-    static let glowToCards: CGFloat = 24
-
-    /// The gap under the ruler's 36 pt box (its labels overflow it, `RulerScale(followingGap:)`): to the attention
-    /// cards, else the tiles, else the cards below (no tiles). The tiles land at the ruler's top + 58.
-    static func belowRuler(hasAttentionCard: Bool, showsTiles: Bool) -> CGFloat {
-        hasAttentionCard ? rulerToCards : showsTiles ? rulerToTiles : glowToCards
-    }
+    /// From the previous block to the cards below.
+    static let glowToCards = Theme.Metrics.sectionSpacing
 
     // MARK: sizes
 
@@ -80,8 +68,6 @@ enum TodayLayout {
 
     // MARK: data
 
-    /// The readiness ruler's zone starts at the high band (`MetricSpec.scoreBand`: ≥ 67).
-    static let highBand: Double = 67
     /// The tiles' series: the last seven days, the shown day last.
     static let weekDays = 7
 }

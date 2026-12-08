@@ -1,0 +1,27 @@
+{
+  "devicesAndConfigurations": [
+    {
+      "device": {
+        "architecture": "example",
+        "deviceId": "example",
+        "deviceName": "example",
+        "modelName": "example",
+        "osVersion": "example"
+      },
+      "expectedFailures": 1,
+      "failedTests": 1,
+      "passedTests": 3,
+      "skippedTests": 1,
+      "testPlanConfiguration": {"configurationId": "example", "configurationName": "example"}
+    }
+  ],
+  "expectedFailures": 1,
+  "failedTests": 1,
+  "finishTime": 1063.25,
+  "passedTests": 3,
+  "result": "Failed",
+  "skippedTests": 1,
+  "startTime": 1000,
+  "title": "Unit",
+  "totalTestCount": 6
+}

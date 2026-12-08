@@ -436,12 +436,14 @@ final class SessionController: Identifiable {
         switch focus.field {
         case .kg: set.weightKg = Double(buffer)
         case .reps: set.reps = Int(buffer)
-        case .rpe: set.rpe = Double(buffer)
+        case .rpe:
+            guard Self.accepts(buffer, field: .rpe) else { return }
+            set.rpe = Double(buffer.hasSuffix(".") ? String(buffer.dropLast()) : buffer)
         }
         changed(set)
     }
 
-    /// Keeps entries in the platform's clamps: kg ≤ 500 (2 decimals), reps ≤ 100, RPE ≤ 10.
+    /// Keeps entries in the platform's clamps: kg ≤ 500 (2 decimals), reps ≤ 100, RPE 1–10.
     static func accepts(_ text: String, field: SetFocus.Field) -> Bool {
         if text.isEmpty { return true }
         switch field {
@@ -457,7 +459,7 @@ final class SessionController: Identifiable {
             let parts = text.split(separator: ".", omittingEmptySubsequences: false)
             guard parts.count <= 2, (parts.count < 2 || parts[1].count <= 1),
                   let v = Double(text.hasSuffix(".") ? String(text.dropLast()) : text) else { return false }
-            return v <= 10
+            return (1...10).contains(v)
         }
     }
 
@@ -653,11 +655,15 @@ final class SessionController: Identifiable {
         return await sync.finish(session, bodyweightKg: bodyweightKg)
     }
 
-    func discard() {
+    /// Anything but `discarded` (`TrainSyncService.discard`: blocked, or not saved): the workout stays, as it was.
+    @discardableResult
+    func discard() -> TrainSyncService.DiscardOutcome {
+        endUndo()
+        let outcome = sync.discard(session)
+        guard outcome == .discarded else { return outcome }
         machine.enter(.discarded)
         stop()
-        endUndo()
         liveActivity?.end()
-        sync.discard(session)
+        return outcome
     }
 }

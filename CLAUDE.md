@@ -6,8 +6,8 @@ there. Its API contract is `../plattform/docs/API.md` — read it at the start o
 session.
 
 ## What this folder is
-`Ryft.xcodeproj` exists and carries the development team and the supabase-swift package;
-it is the source of truth. Change targets, capabilities and packages in Xcode itself —
+`Ryft.xcodeproj` carries the development team and the app's package references.
+It is the source of truth. Change targets, capabilities and packages in Xcode itself —
 and do not edit the pbxproj by hand. Sources in `Ryft/`:
 `App/` (entry, state, settings), `Auth/` (Supabase), `Design/` (theme, components),
 `Features/<Tab>/`, `Health/` (HealthKit), `Sync/`, `Networking/`, `Preview/` (mock data),
@@ -15,8 +15,12 @@ and do not edit the pbxproj by hand. Sources in `Ryft/`:
 is `../ROADMAP.md`; the user pastes one milestone per session.
 
 ## Rules
-- Swift 5.10, SwiftUI, iOS 18.6+ (ADR 0021), async/await, Swift Charts. Dependencies: only
-  `supabase-swift`. Dark only (ADR 0016); palette and type live in `Design/Theme.swift`.
+- Swift 5.10, SwiftUI, iOS 18.6+ (ADR 0021), async/await, Swift Charts. Three dependencies are allowed.
+  `supabase-swift`, `posthog-ios` (exact version, `Ryft` app target only, behind `AnalyticsSink`, ADR 0026)
+  and `sentry-cocoa` (exactly 9.36.1, `Ryft` app target only, behind `CrashReporting`, ADR 0028).
+  Dark only (ADR 0016). Palette and type live in `Design/Theme.swift`.
+- Analytics: events only through `Analytics.track` with token-only `AnalyticsEvent`s; nothing is
+  sent before the opt-in. Sentry is the only crash SDK. PostHog is the only analytics SDK. Tracking SDKs are prohibited.
 - Wire models in `Networking/Models.swift` mirror `docs/API.md` exactly (snake_case via
   the shared decoder). For every new shape add a fixture-decoding test using the JSON
   example from `API.md`. If you need data the API does not provide, write the request
@@ -30,7 +34,8 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
 - Build must succeed with zero warnings in our code; HealthKit only works on a device,
   so previews and the simulator must work from `Preview/MockData.swift` without a server.
 - Accessibility: dynamic type, VoiceOver labels on rings and charts, reduced motion.
-  Strings go through `Localizable.xcstrings`, in English: RYFT is English only (no German localisation).
+  RYFT is English and German (no other language): every string goes into the appropriate string catalog with
+  its English source and a German translation, and `make lint` checks both are complete.
 - Signing: capabilities are added only through Signing & Capabilities → + Capability,
   never by editing `Ryft.entitlements` by hand, and every key in it must have a matching
   capability (`make check-entitlements`, part of `make lint`). No `associated-domains` key

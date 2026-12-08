@@ -5,7 +5,7 @@ import UIKit
 @testable import Ryft
 
 /// Today in Nocturne (docs/work/2026-11-16-nocturne/design.md §P4-11, tests 1–4, 17–25 and Today's half of 36): the
-/// layout's numbers, the data each row shows (greeting, sub-line, label row, ruler, the tiles' week, the strain band, the
+/// layout's numbers, the data each row shows (orbit label, the tiles' week, the strain band, the
 /// captions), the look per state, and the identifiers the UI tests rely on. Pure first, through `TodayViewModel` on a
 /// test clock; the frames and identifiers hosted in a real window (`HostedWindow`).
 @MainActor
@@ -20,11 +20,18 @@ struct TodayNocturneTests {
     /// `n` scored days before today, oldest first: HRV 50 + offset (so the week has a range), 7:00 asleep of an 8:00 need
     /// (short, 87.5 %), yesterday 76 · 75 % · 7:10 · 0.9.
     private func history(_ n: Int = 30, vitals: Bool = true) -> [DailyScore] {
-        (1...n).reversed().map { offset in
-            DailyScore(day: dayKey(-offset), readiness: offset == 1 ? 76 : 70, recovery: offset == 1 ? 75 : 60,
-                       strain: offset == 1 ? 0.9 : 8, sleepNeedMin: 480, sleepActualMin: offset == 1 ? 430 : 420,
-                       hrvMs: vitals ? Double(50 + offset) : nil, rhr: vitals ? 50 : nil, baselineDays: 30,
-                       computedAt: DayFormat.shift(now, days: -offset))
+        // Typed locals: as one untyped expression, Xcode 26 couldn't type-check it (docs/CI.md → Free runner).
+        (1...n).reversed().map { (offset: Int) -> DailyScore in
+            let yesterday: Bool = offset == 1
+            let readiness: Int = yesterday ? 76 : 70
+            let recovery: Int = yesterday ? 75 : 60
+            let strain: Double = yesterday ? 0.9 : 8
+            let asleep: Int = yesterday ? 430 : 420
+            let hrv: Double? = vitals ? Double(50 + offset) : nil
+            let rhr: Double? = vitals ? 50 : nil
+            return DailyScore(day: dayKey(-offset), readiness: readiness, recovery: recovery, strain: strain, sleepNeedMin: 480,
+                              sleepActualMin: asleep, hrvMs: hrv, rhr: rhr, baselineDays: 30,
+                              computedAt: DayFormat.shift(now, days: -offset))
         }
     }
 
@@ -91,14 +98,14 @@ struct TodayNocturneTests {
     @Test func theLayoutIsTheBoards() {
         typealias L = TodayLayout
         #expect(L.header == 40 && ScreenHeaderSpec.height == 40)
-        #expect(L.headerToGreeting == 18 && L.greetingToSubLine == 4 && L.subLineToStatus == 4)
-        #expect(L.statusToGauge == 14 && L.gaugeToLabel == 8 && L.labelGap == 10 && L.labelToRuler == 12)
-        #expect(L.rulerToTiles == 22 && L.tileGap == 12 && L.tilesToStrain == 12)
+        #expect(L.headerToStatus == 18 && L.statusToImportRow == 12)
+        #expect(L.statusToGauge == 14 && L.gaugeToLabel == 8 && L.labelGap == 10 && L.labelToNote == 8)
+        #expect(L.heroToTiles == 24 && L.cardGap == 12 && L.glowToCards == 24)
+        #expect(L.tileGap == 12 && L.tilesToStrain == 12)
         #expect(L.twoUpHeight == 124 && L.strainHeight == 96 && L.strainRowInset == 16)
         #expect(L.heroDial == 248 && L.heroFrame == 260)
         // The content heights are the tiles' less the glow tile's padding (14 top, 12 bottom).
         #expect(L.twoUpContentHeight == L.twoUpHeight - 26 && L.strainContentHeight == L.strainHeight - 26)
-        #expect(L.greetingTracking == -0.26, "−0.01 em at 26 pt")
     }
 
     // MARK: 2. the pair
@@ -110,12 +117,12 @@ struct TodayNocturneTests {
     }
 
     private func tiles(_ content: TodayTilesContent) -> some View {
-        TodayTiles(content: content) { _ in }
+        TodayTiles(content: content, open: { _ in }, explain: { _ in })
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .frame(maxHeight: .infinity, alignment: .top)
     }
 
-    @Test func thePairIs169By124AndTheStrainTile350By96() async throws {
+    @Test func thePairIs169WideWithMatchingHeightsAndTheStrainTile350By96() async throws {
         let vm = model(today: scored(84), history: history(), status: .scored)
         try await HostedWindow.run(width: 390, height: 600, tiles(TodayTilesContent(vm.content))) { w in
             try await w.settle()
@@ -155,7 +162,11 @@ struct TodayNocturneTests {
         try await HostedWindow.run(width: 390, height: 600, tiles(content)) { w in
             try await w.settle()
             let sleep = try #require(w.nodes().first { $0.identifier == "today.tile.sleep" })
-            #expect(sleep.frame.height == 124, "the pair keeps the board's height: \(sleep.frame)")
+            let recovery = try #require(w.nodes().first { $0.identifier == "today.tile.recovery" })
+            // RFT-194: with the ⓘ the series sits under the label, so a caption above the value makes the pair taller
+            // than the board's 124 (a minimum, never a maximum): by no more than one caption line, and the two alike.
+            #expect((124...144).contains(sleep.frame.height) && sleep.frame.height == recovery.frame.height,
+                    "the pair grows by one caption line at most, alike: \(sleep.frame) \(recovery.frame)")
         }
         let frames = TwoUpFrames()
         let tile = TwoUpCase(name: "calibrating", title: "Sleep", value: "7:11", unit: "h", caption: "calibrating")
@@ -179,7 +190,7 @@ struct TodayNocturneTests {
 
     // MARK: 3. the header
 
-    private func header(myDay: Bool) -> some View {
+    private func header(myDay: Bool, structureV2: Bool = false) -> some View {
         NavigationStack {
             VStack(spacing: 0) {
                 TodayHeader()
@@ -187,36 +198,36 @@ struct TodayNocturneTests {
                 Spacer()
             }
             .padding(.horizontal, Theme.Metrics.screenPadding)
-            .previewEnvironment(.preview(flags: [.todayMyDay: myDay]))
+            .previewEnvironment(.preview(flags: [.todayMyDay: myDay, .structureV2: structureV2]))
         }
     }
 
-    @Test func theHeaderIs40HighWithTheCalendarOnTheInset() async throws {
-        try await HostedWindow.run(width: 390, height: 300, header(myDay: true)) { w in
+    @Test(arguments: [false, true], [false, true])
+    func theHeaderKeepsItsHeightAndTrailingControls(myDay: Bool, structureV2: Bool) async throws {
+        try await HostedWindow.run(width: 390, height: 300, header(myDay: myDay, structureV2: structureV2)) { w in
             try await w.settle()
             let nodes = w.nodes()
-            let calendar = try #require(nodes.first { $0.identifier == "today.header.calendar" })
-            #expect(calendar.label == "Calendar")
-            #expect(calendar.frame.size == CGSize(width: 44, height: 44), "the 44 pt box: \(calendar.frame)")
-            // The 40 pt circle's edge on the 20 pt inset: its box reaches 2 pt past it.
-            #expect(calendar.frame.maxX == 390 - 20 + ScreenHeaderSpec.buttonOverhang)
+            let trailing = try #require(nodes.first { $0.identifier == (structureV2 ? "header.avatar" : "today.header.sync") })
+            let lockUp = try #require(nodes.first { $0.label == "RYFT" })
+            #expect(lockUp.traits.contains(.header), "the lock-up is a heading")
+            // The lock-up's frame hugs what is drawn: the mark's 26 pt box sits on the inset, its outer ring ~1 pt inside the box.
+            let markInset = lockUp.frame.minX - Theme.Metrics.screenPadding
+            #expect(markInset >= -0.01 && markInset <= 1.5, "the lock-up starts at the 20 pt inset, plus the mark's own margin: \(lockUp.frame)")
+            #expect(!nodes.contains { $0.identifier == "today.header.calendar" || $0.label == "Calendar" })
+            #expect(trailing.label == (structureV2 ? "Profile" : "Sync"))
+            #expect(trailing.frame.size == CGSize(width: 44, height: 44), "the 44 pt box: \(trailing.frame)")
+            #expect(trailing.frame.maxX == 390 - Theme.Metrics.screenPadding + ScreenHeaderSpec.buttonOverhang)
+            if structureV2 {
+                let quickLog = try #require(nodes.first { $0.identifier == "header.quickLog" })
+                #expect(quickLog.frame.size == CGSize(width: 44, height: 44), "the 44 pt box: \(quickLog.frame)")
+                #expect(abs(trailing.frame.minX - quickLog.frame.maxX - ScreenHeaderSpec.minGap) < 0.34)
+                #expect(abs(trailing.frame.midY - quickLog.frame.midY) < 0.34)
+                #expect(!nodes.contains { $0.identifier == "today.header.sync" })
+            } else {
+                #expect(!nodes.contains { $0.identifier == "header.quickLog" || $0.identifier == "header.avatar" })
+            }
             let below = try #require(w.node("below", exactly: true))
-            // To one device pixel (1/3 pt): the row's edge is rounded to the screen's grid.
-            #expect(abs(below.frame.minY - calendar.frame.midY - 20) < 0.34, "the row is 40, the button centred in it")
-        }
-    }
-
-    @Test func withoutMyDayTheCalendarIsAbsentAndTheRowKeepsItsHeight() async throws {
-        var withButton: CGFloat = 0
-        try await HostedWindow.run(width: 390, height: 300, header(myDay: true)) { w in
-            try await w.settle()
-            withButton = try #require(w.node("below", exactly: true)).frame.minY
-        }
-        try await HostedWindow.run(width: 390, height: 300, header(myDay: false)) { w in
-            try await w.settle()
-            #expect(!w.nodes().contains { $0.identifier == "today.header.calendar" }, "absent, not disabled")
-            let below = try #require(w.node("below", exactly: true))
-            #expect(below.frame.minY == withButton, "the row stays 40 high")
+            #expect(abs(below.frame.minY - trailing.frame.midY - 20) < 0.34, "the row is 40, the button centred in it")
         }
     }
 
@@ -226,44 +237,6 @@ struct TodayNocturneTests {
         #expect(OrbitGaugeSize.hero.frame == 260 && OrbitGaugeSize.hero.dial == 248)
         #expect(OrbitGaugeSize.hero.frame == TodayLayout.heroFrame && OrbitGaugeSize.hero.dial == TodayLayout.heroDial)
         #expect(TodayLayout.heroHaloRadius > TodayLayout.heroFrame / 2, "the halo (133) reaches past the frame's 130")
-    }
-
-    // MARK: 17. greeting
-
-    @Test func theGreetingFollowsTheHourAndTheFirstName() {
-        func at(_ hour: Int) -> Date { Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: now)! }
-        #expect(ReadinessCopy.greeting(at: at(4), name: "Alex") == String(localized: "Good evening, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(5), name: "Alex") == String(localized: "Good morning, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(11), name: "Alex") == String(localized: "Good morning, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(12), name: "Alex") == String(localized: "Good afternoon, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(17), name: "Alex") == String(localized: "Good afternoon, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(18), name: "Alex") == String(localized: "Good evening, \("Alex")"))
-        #expect(ReadinessCopy.greeting(at: at(7), name: "Alex") == "Good morning, Alex")
-        for hour in [4, 5, 12, 18] {
-            #expect(!ReadinessCopy.greeting(at: at(hour), name: nil).contains(","), "no comma without a name at \(hour)")
-        }
-        #expect(ReadinessCopy.firstName("Alex Doe") == "Alex")
-        #expect(ReadinessCopy.firstName("Anna-Lena  von Berg") == "Anna-Lena")
-        #expect(ReadinessCopy.firstName("") == nil && ReadinessCopy.firstName("  ") == nil && ReadinessCopy.firstName(nil) == nil)
-        // Through the view model: the account's name, or none.
-        #expect(model(today: scored(84), history: history(), status: .scored).greeting == "Good morning, Alex")
-        let nameless = model(today: scored(84), history: history(), status: .scored, name: "")
-        #expect(nameless.firstName == nil && nameless.greeting == "Good morning")
-    }
-
-    // MARK: 18. sub-line
-
-    @Test func theSubLineIsTheDateThenTheSentence() throws {
-        let cases = [model(today: scored(84), history: history(), status: .scored),
-                     model(today: try placeholder(), history: history(), status: .pending),
-                     model(today: nil, history: [], status: nil),
-                     model(today: calibratingRow, history: history(4), status: .scored)]
-        for vm in cases {
-            let content = vm.content
-            #expect(content.subLine(locale: english) == "Sunday, Nov 15 · " + content.sentence)
-        }
-        #expect(TodayContent.subLineDate(now, locale: english) == "Sunday, Nov 15")
-        #expect(TodayContent.spokenDate(now, locale: english) == "Sunday, November 15")
     }
 
     // MARK: 19. label row
@@ -285,38 +258,13 @@ struct TodayNocturneTests {
         // Beside the baselines counter.
         let counter = model(today: calibratingRow, history: history(4), status: .scored)
         #expect(counter.content.readinessLabel == "Baselines" && counter.readinessDelta == nil)
-        // Row A has its delta.
-        #expect(model(today: scored(84), history: history(), status: .scored).readinessDelta != nil)
-    }
-
-    // MARK: 20. ruler
-
-    @Test func theRulerPerState() throws {
-        let a = model(today: scored(84), history: history(), status: .scored).content
-        #expect(a.rulerZone == 67...100 && a.rulerValue == 84)
-        #expect(RulerScale.zoneTickIndices(count: RulerScale.Ticks.today, range: 0...100, zone: a.rulerZone) == Array(41...60))
-        #expect(RulerScale.needleX(value: a.rulerValue, range: 0...100, width: 300) == 252)
-        #expect(a.rulerLabels == ["0", "low", "moderate", "high", "100"])
-        #expect(a.rulerSpoken == "84, high, on a scale from 0 to 100")
-        // Calibrating: no band, so no zone; "0 · 100".
-        let counter = model(today: calibratingRow, history: history(4), status: .scored).content
-        #expect(counter.rulerZone == nil && counter.rulerLabels == ["0", "100"] && counter.rulerValue == nil)
-        // Under a calibration note: the needle, no zone.
-        for vm in notedScores() {
-            let c = vm.content
-            let value = try #require(c.rulerValue)
-            #expect(c.rulerZone == nil && c.rulerLabels == ["0", "100"])
-            #expect(c.rulerSpoken == "\(Int(value.rounded())), on a scale from 0 to 100")
+        // The orbit's 84 against the six earlier points in its window (70…75); today's trend point (76) is not the score.
+        let settled = model(today: scored(84), history: history(), status: .scored).content
+        let delta = MetricDelta(current: 84, reference: 72.5)
+        #expect(settled.readinessLabel == "Readiness · High" && settled.readinessDelta == delta)
+        for (value, label) in [(33, "Low"), (34, "Moderate"), (66, "Moderate"), (67, "High")] {
+            #expect(model(today: scored(value), history: history(), status: .scored).content.readinessLabel == "Readiness · \(label)")
         }
-        // Pending and empty: no needle.
-        let pending = model(today: try placeholder(), history: history(), status: .pending).content
-        #expect(pending.rulerValue == nil && pending.rulerSpoken == "No readiness yet, on a scale from 0 to 100")
-        let empty = model(today: nil, history: [], status: nil).content
-        #expect(empty.rulerValue == nil)
-        #expect(RulerScale.needleX(value: nil, range: 0...100, width: 300) == nil)
-        // The bands as the ruler names them.
-        #expect(TodayContent.band(67) == .high && TodayContent.band(66) == .moderate)
-        #expect(TodayContent.band(34) == .moderate && TodayContent.band(33) == .low)
     }
 
     // MARK: 21. hrvWeek
@@ -415,7 +363,7 @@ struct TodayNocturneTests {
         #expect(c.isEarlierDay && c.recoveryCaption == yesterday && c.caption == yesterday)
         #expect(c.strainLabel == "Strain · \(yesterday)" && c.sleepText == "7:10" && c.recoveryText == "75")
         #expect(c.recoverySpoken.hasPrefix("75\u{00A0}percent, \(yesterday), not today's score"))
-        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(yesterday), not today's score")
+        #expect(c.strainSpoken == "\(Fmt.strain(0.9)), \(MetricSpec.strainBand(0.9).label), \(yesterday), not today's score")
         // Calibrating (a short history): "calibrating" on all three; Recovery's "–" beside the baselines counter.
         let calibrating = String(localized: "today.tile.calibrating", defaultValue: "calibrating")
         let b = TodayTilesContent(model(today: calibratingRow, history: history(4), status: .scored).content)
@@ -429,10 +377,9 @@ struct TodayNocturneTests {
     private struct Look: Equatable, CustomStringConvertible {
         var hero: String
         var tiles: Bool
-        var zone: Bool
-        var needle: Bool
+        var hasReadiness: Bool
 
-        var description: String { "\(hero) tiles \(tiles) zone \(zone) needle \(needle)" }
+        var description: String { "\(hero) tiles \(tiles) readiness \(hasReadiness)" }
     }
 
     private func look(_ vm: TodayViewModel) -> Look {
@@ -444,21 +391,21 @@ struct TodayNocturneTests {
         case .calibrating: hero = "calibrating"
         case .score: hero = "score"
         }
-        return Look(hero: hero, tiles: c.showsTiles, zone: c.rulerZone != nil, needle: c.rulerValue != nil)
+        return Look(hero: hero, tiles: c.showsTiles, hasReadiness: c.readiness != nil)
     }
 
     @Test func everyStateHasItsLook() {
         let expected: [(TodayScenario?, Look)] = [
-            (nil, Look(hero: "score", tiles: true, zone: true, needle: true)),
-            (.pending, Look(hero: "pending", tiles: true, zone: true, needle: false)),
-            (.scoringSlow, Look(hero: "pending", tiles: true, zone: true, needle: false)),
-            (.pendingNoPrevious, Look(hero: "pending", tiles: false, zone: true, needle: false)),
-            (.waitingForSleep, Look(hero: "pending", tiles: true, zone: true, needle: false)),
-            (.calibrating, Look(hero: "calibrating", tiles: true, zone: false, needle: false)),
-            (.needsVitals, Look(hero: "score", tiles: true, zone: true, needle: true)),
-            (.recalculating, Look(hero: "score", tiles: true, zone: true, needle: true)),
-            (.recalculatingYesterday, Look(hero: "score", tiles: true, zone: true, needle: true)),
-            (.importing, Look(hero: "importing", tiles: false, zone: true, needle: false)),
+            (nil, Look(hero: "score", tiles: true, hasReadiness: true)),
+            (.pending, Look(hero: "pending", tiles: true, hasReadiness: false)),
+            (.scoringSlow, Look(hero: "pending", tiles: true, hasReadiness: false)),
+            (.pendingNoPrevious, Look(hero: "pending", tiles: false, hasReadiness: false)),
+            (.waitingForSleep, Look(hero: "pending", tiles: true, hasReadiness: false)),
+            (.calibrating, Look(hero: "calibrating", tiles: true, hasReadiness: false)),
+            (.needsVitals, Look(hero: "score", tiles: true, hasReadiness: true)),
+            (.recalculating, Look(hero: "score", tiles: true, hasReadiness: true)),
+            (.recalculatingYesterday, Look(hero: "score", tiles: true, hasReadiness: true)),
+            (.importing, Look(hero: "importing", tiles: false, hasReadiness: false)),
         ]
         for (scenario, want) in expected {
             let vm = scenario.map { self.scenario($0) } ?? self.scenario(.watch)
@@ -466,7 +413,7 @@ struct TodayNocturneTests {
         }
         // No scores yet (row E after the import): the empty gauge, no tiles.
         let none = model(today: nil, history: [], status: nil)
-        #expect(!none.content.showsTiles && none.content.rulerValue == nil && none.presentation.row == .firstImport)
+        #expect(!none.content.showsTiles && none.content.readiness == nil && none.presentation.row == .firstImport)
     }
 
     /// Offline, stale and demo are the status row's (the gauge and tiles stay as they are): the line says it.
@@ -489,8 +436,8 @@ struct TodayNocturneTests {
                                hrvMs: nil, baselineDays: 30, computedAt: now, scoringState: .scored)
         let vm = model(today: nulls, history: history(vitals: false), status: .scored, name: nil)
         let c = vm.content
-        #expect(c.readiness == nil && c.rulerValue == nil && c.readinessDelta == nil)
-        #expect(c.rulerSpoken == "No readiness yet, on a scale from 0 to 100")
+        #expect(c.readiness == nil && c.readinessDelta == nil)
+        #expect(c.orbit.scoredValues?.isEmpty == true)
         #expect(c.readinessLabel == "Readiness", "no band word without a readiness")
         let tiles = TodayTilesContent(c)
         #expect(tiles.recoveryText == Fmt.placeholder && tiles.sleepText == Fmt.placeholder && tiles.strainText == Fmt.placeholder)
@@ -503,8 +450,6 @@ struct TodayNocturneTests {
         #expect(!tiles.recoverySpoken.contains { $0.isNumber }, "\(tiles.recoverySpoken)")
         #expect(!tiles.strainSpoken.contains { $0.isNumber }, "\(tiles.strainSpoken)")
         #expect(!tiles.sleepSpoken.hasPrefix("0"), "\(tiles.sleepSpoken)")
-        // No name: the greeting is the word alone.
-        #expect(vm.greeting == ReadinessCopy.greeting(at: now, name: nil) && !vm.greeting.contains(","))
     }
 
     // MARK: 36. identifiers (Today's half), hosted
@@ -521,27 +466,28 @@ struct TodayNocturneTests {
 
     @Test func theScoredDayKeepsItsIdentifiersAndAddsTheNewOnes() async throws {
         let ids = try await identifiers(.preview(flags: [.todayMyDay: true], scenario: .watch))
-        for id in ["today.readinessGauge", "today.syncLine.line", "today.header.calendar", "today.ruler", "today.tile.recovery",
+        for id in ["today.readinessGauge", "today.syncLine.line", "myday.title", "today.guide.readiness", "today.tile.recovery",
                    "today.tile.sleep", "today.tile.strain"] {
             #expect(ids.contains(id), "\(id) in \(ids.sorted())")
         }
+        #expect(!ids.contains("today.header.calendar") && !ids.contains("today.ruler"))
         #expect(!ids.contains("today.pendingGauge") && !ids.contains("today.baselineGauge"))
     }
 
     @Test func thePendingNightKeepsItsIdentifiers() async throws {
         let ids = try await identifiers(.preview(scenario: .pending))
-        for id in ["today.pendingGauge", "today.rawNight", "today.ruler", "today.tile.sleep"] {
+        for id in ["today.pendingGauge", "today.rawNight", "today.guide.readiness", "today.tile.sleep"] {
             #expect(ids.contains(id), "\(id) in \(ids.sorted())")
         }
-        #expect(!ids.contains("today.header.calendar"), "My Day is off by default")
+        #expect(!ids.contains("today.header.calendar") && !ids.contains("today.ruler"))
     }
 
     @Test func theBaselinesAndTheImportKeepTheirIdentifiers() async throws {
         let calibrating = try await identifiers(.preview(scenario: .calibrating))
-        #expect(calibrating.contains("today.baselineGauge") && calibrating.contains("today.ruler"), "\(calibrating.sorted())")
+        #expect(calibrating.contains("today.baselineGauge") && !calibrating.contains("today.ruler"), "\(calibrating.sorted())")
         let importing = try await identifiers(.preview(scenario: .importing))
         #expect(importing.contains("today.importCard"), "\(importing.sorted())")
-        #expect(!importing.contains("today.tile.recovery"), "no tiles during the first import")
+        #expect(!importing.contains("today.tile.recovery") && !importing.contains("today.ruler"), "no tiles during the first import")
         let gap = try await identifiers(.preview(scenario: .nightGap))
         // The card is a container (no label of its own, so not a node here); its action carries the card's identifier.
         #expect(gap.contains { $0.hasPrefix("today.nightHint") }, "\(gap.sorted())")

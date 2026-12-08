@@ -12,15 +12,27 @@ final class ScreenModels {
     let strain: StrainViewModel
     let insights: InsightsViewModel
     let profile: ProfileViewModel
+    let plus: PlusStore
+    /// The Plus introduction's entrance: the teaser row's rule and "seen" per account (`plusIntroduction(isPresented:)`).
+    let plusIntroduction: PlusIntroduction
     /// Bedtime & wake: tonight's bedtime, the reminder and the wake alarm.
     let bedtime: BedtimePlanner
     /// Baseline sleep need, maximum heart rate, birth year: onboarding, Sleep and Profile.
     var bodySettings: BodySettingsEditor { profile.bodySettings }
     let trainToday: TrainTodayViewModel
     let coordinator: SyncCoordinator
+    let homeSync: HomeSyncModel
     let push: PushRegistrar
     /// The journal (M5), shared by Today, Profile and Insights.
     let journal: JournalStore
+    let recoveryCheckin: RecoveryCheckinStore
+    let hydration: HydrationStore
+    let hydrationHealth: HealthKitHydrationSync?
+    let hydrationScan: HydrationScanCoordinator
+    /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
+    let coachBrief: CoachBriefModel
+    /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
+    let athleteStatus: AthleteStatusStore
     let router: DeepLinkRouter
     /// Remote flags (`GET /v1/config`); nil when the environment's flags are static (tests, previews).
     let featureFlags: FeatureFlags?
@@ -40,17 +52,26 @@ final class ScreenModels {
     private let widgetSetupWatch: ObservationWatch
     /// Registers with APNs when the invite gate opens (`PushRegistrar.refresh` held it back behind the gate).
     private let inviteGateWatch: ObservationWatch
+    /// Resumes the hydration outbox when an account, flag or upload gate becomes available.
+    private let hydrationSyncWatch: ObservationWatch
     /// Train's outbox (the app's; nil in tests and previews that don't upload sessions).
     private let trainSync: TrainSyncService?
     /// Train's plans and reads (the app's: `TrainLibrary.shared`, RyftApp's `trainLibrary`).
     private let library: TrainLibrary
 
     /// `train`: the live workout's coordinator, which Profile asks what ending the demo would discard (nil in tests
-    /// and previews that don't need it).
+    /// and previews that don't need it). `plusShipped`: the Plus benefits this build ships (previews inject the designed set).
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, store: TrainStore, library: TrainLibrary,
-         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil) {
+         apiStatus: APIStatus? = nil, trainSync: TrainSyncService? = nil, train: TrainCoordinator? = nil,
+         plusShipped: Set<PlusIntroFeature> = PlusIntroFeature.shippedInThisBuild) {
         self.coordinator = coordinator
+        let homeSync = HomeSyncModel(state: state, sync: sync, coordinator: coordinator)
+        self.homeSync = homeSync
         self.state = state
+        let plus = PlusStore(state: state)
+        self.plus = plus
+        state.forgetsAccountState { [weak plus] in plus?.accountChanged() }
+        plusIntroduction = PlusIntroduction(env: state.env, store: plus, shipped: plusShipped)
         self.sync = sync
         self.trainSync = trainSync
         self.library = library
@@ -65,7 +86,9 @@ final class ScreenModels {
             _ = devices.selection?.trackers
         }, changed: { [repository = state.repository] in repository.publishWidget() })
         let apiStatus = apiStatus ?? .shared
-        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices) {
+        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
+        self.push = push
+        onboarding = OnboardingCoordinator(state: state, apiStatus: apiStatus, devices: devices, push: push) {
             await coordinator.run(.userInitiated)
         }
         // Every upload waits for the same rule, per path and kind of write (ADR 0008): consent to the policy in force,
@@ -77,15 +100,23 @@ final class ScreenModels {
             trainSync.gate = { [onboarding] in onboarding.uploadGate(for: .train, write: $0) }
             trainSync.revalidatePolicy = { [consent = state.env.consent] in try await consent.revalidate() }
         }
+        // Train's reads while an account's wipe is owed (RFT-124, Codex round 6): that account's own session sees its
+        // rows, Demo only Demo's, anyone else nothing (`TrainStore.ReadScope`).
+        store.readScope = { [env = state.env] in
+            TrainStore.ReadScope.resolve(owed: env.auth.owedWipe, demo: env.isDemo, account: env.auth.accountID,
+                                         demoSessions: TrainStore.listedDemoSessions())
+        }
         trainImport = TrainImportUploader(env: state.env, library: library, coordinator: coordinator)
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
-        // The launch check's sync status reaches the sync (an operator's re-sync request).
-        onboarding.statusReceived = { [sync] in sync.receive($0) }
+        state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
+        state.env.hydrationGate = { [onboarding] in onboarding.uploadGate(for: .hydration, write: $0) }
+        state.env.mealPhotoGate = { [onboarding] in onboarding.uploadGate(for: .mealPhoto) }
+        // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
+        // sync's ledger counts from then (code review round 2, 9).
+        onboarding.statusReceived = { [sync] in sync.receive($0, requestedAt: $1) }
         // A step's failure, its sentence and request ID (Profile → Privacy shows them), is the side's: it goes with the
         // account-state forgetters, so the Demo data switch takes it both ways (an account change's `switchAccount` does too).
         state.forgetsAccountState { [weak onboarding] in onboarding?.clearError() }
-        let push = PushRegistrar(env: state.env, apiStatus: apiStatus)
-        self.push = push
         // `refresh` holds the registration while the invite gate is closed; an account that redeems its code has none
         // until the next app active otherwise (review code should-fix, round 3).
         inviteGateWatch = ObservationWatch(read: { _ = apiStatus.inviteBlocked }, changed: { [weak push] in
@@ -96,10 +127,79 @@ final class ScreenModels {
         state.forgetsAccountState { [weak push] in push?.forgetAccount() }
         // The journal is the account's: it forgets the previous one's with the other account-state forgetters.
         journal = JournalStore(state: state)
+        recoveryCheckin = RecoveryCheckinStore(state: state, apiStatus: apiStatus)
+        let hydrationHealth = (state.env.health as? any HydrationHealthStore).map {
+            HealthKitHydrationSync(env: state.env, health: $0)
+        }
+        self.hydrationHealth = hydrationHealth
+        let hydration = HydrationStore(env: state.env, storedWeightKg: { [weak state] in state?.user?.weightKg },
+                                       healthSink: hydrationHealth, externalWater: hydrationHealth,
+                                       refreshConsent: { [repository = state.repository] in
+                                           try await repository.readUserBack(since: $0)
+                                       })
+        self.hydration = hydration
+        hydrationHealth?.connect(to: hydration)
+        state.forgetsAccountState { [weak hydration, weak hydrationHealth] in
+            hydrationHealth?.accountChanged()
+            hydration?.accountChanged()
+        }
+        hydrationScan = HydrationScanCoordinator(state: state, store: hydration)
+        let hydrationInputs: @MainActor () -> (account: AccountBinding, leaving: Bool, enabled: Bool,
+                                                dataGate: UploadGate?, erasureGate: UploadGate?) = { [env = state.env] in
+            (account: AccountBinding(env), leaving: env.auth.isLeaving, enabled: env.hydrationEnabled,
+             dataGate: env.hydrationWriteHold(.data), erasureGate: env.hydrationWriteHold(.erasure))
+        }
+        var previousHydrationInputs = hydrationInputs()
+        hydrationSyncWatch = ObservationWatch(read: { _ = hydrationInputs() }, changed: { [weak hydration, weak hydrationHealth] in
+            let current = hydrationInputs()
+            let previous = previousHydrationInputs
+            previousHydrationInputs = current
+            guard current.account.account != nil, !current.account.demo else { return }
+            if previous.leaving != current.leaving, previous.account == current.account {
+                hydrationHealth?.accountChanged()
+            }
+            if previous.dataGate != current.dataGate, current.dataGate == .gate(.consentRequired) {
+                hydrationHealth?.consentGateClosed()
+            }
+            if previous.account != current.account || (!previous.enabled && current.enabled)
+                || (previous.dataGate != nil && current.dataGate == nil)
+                || (previous.erasureGate != nil && current.erasureGate == nil) {
+                hydrationHealth?.retryPending()
+                Task { await hydration?.syncAfterGateChange() }
+            }
+        })
+        // The brief is the account's (or demo data's): it goes with the account-state forgetters, and a read in flight is
+        // dropped when it lands.
+        let coachBrief = CoachBriefModel(state: state)
+        self.coachBrief = coachBrief
+        state.forgetsAccountState { [weak coachBrief] in coachBrief?.forget() }
+        // The status (design note §1): the account's, memory only. A write stored makes the brief read again (it comes back
+        // paused or not), today's scores and the 90 days (`strain_target`, `athlete_status` changed; that moves
+        // `scoresUpdatedAt`, which re-keys Today's brief task too), and every cached trend stale inside its TTL
+        // (`status_periods` changed).
+        let athleteStatus = AthleteStatusStore(state: state)
+        self.athleteStatus = athleteStatus
+        state.forgetsAccountState { [weak athleteStatus] in athleteStatus?.forget() }
+        athleteStatus.written = { [weak coachBrief, weak state] at in
+            guard let state else { return }
+            state.repository.trendsChanged(at: at)
+            coachBrief?.refreshAfterStatusChange(at: at)
+            Task { try? await state.refreshDays([], includeToday: true) }
+        }
+        // A withdrawal takes the check-in's queued answers in its own step (D8), before its DELETE leaves: no view has
+        // to see the gate close, and a replay once consent is back can't come first. Hydration's queued data writes go in
+        // the same step (its erasures stay). The brief's cached copy goes in the same step (one hook, so both: an
+        // agreement again the same day can't show the old copy), and the status's memory.
+        state.env.consent.withdrawalRecorded = { [weak recoveryCheckin, weak hydration, weak coachBrief, weak athleteStatus] in
+            recoveryCheckin?.consentClosed()
+            hydration?.consentClosed()
+            coachBrief?.consentWithdrawn()
+            athleteStatus?.forget()
+        }
         // Its habits and answers decide the journal reminder; a day answered takes it away at once.
         state.reminders.connect(journal: journal)
         today = TodayViewModel(state: state, sync: sync, coordinator: coordinator, push: push,
-                               onboarding: onboarding, devices: devices)
+                               onboarding: onboarding, devices: devices, homeSync: homeSync)
         sleep = SleepViewModel(state: state)
         // Sleep → Bedtime's plan is the account's, or demo data's: the other side's goes with the account-state forgetters.
         // So do Sleep's failed night or range and its request ID.
@@ -121,10 +221,19 @@ final class ScreenModels {
         insights = InsightsViewModel(state: state, journal: journal)
         // So is the range Insights loaded: the next side's cards wait for their own read (outlines).
         state.forgetsAccountState { [weak insights] in insights?.forget() }
-        router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights, onboarding: onboarding)
+        router = DeepLinkRouter(state: state, sleep: sleep, strain: strain, insights: insights,
+                                onboarding: onboarding, hydration: hydrationScan)
         importer = ImportCoordinator(env: state.env, library: library, uploader: trainImport,
-                                     showStrain: { [state] in state.selectedTab = .strain },
+                                     pendingGate: { [onboarding] in onboarding.pendingGate },
+                                     awaitsConfirmation: { [onboarding] in onboarding.awaitsConfirmation },
+                                     // An import started in Profile → Data ends on Fitness: the Profile sheet
+                                     // (`app.structure_v2`) closes, so the plan isn't pushed behind it.
+                                     showStrain: { [state] in
+                                         state.showsProfile = false
+                                         state.selectedTab = .strain
+                                     },
                                      openRoute: { [state, strain] route in
+                                         state.showsProfile = false
                                          strain.requestedRoute = route
                                          state.selectedTab = .strain
                                      })
@@ -140,14 +249,21 @@ final class ScreenModels {
         }
         // Analytics' gate reads the newest config, pending or shown: a kill switch acts now, not on the next screen.
         env.flags.onNewest = { [weak env] in env?.analytics.reevaluate() }
+        // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
+        env.analytics.observeInputs()
+        env.crashReporting.observeInputs()
         profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding,
-                                   devices: devices, train: train)
+                                   devices: devices, train: train, homeSync: homeSync)
         state.onForgetAccountState = { [profile] in profile.forgetExport() }
         trainToday = TrainTodayViewModel(library: library, store: store, clock: state.env.clock)
         // Start workout's last session and plan are the account's, or demo data's: they go with the others.
         state.forgetsAccountState { [weak trainToday] in trainToday?.forget() }
         // Train's reads share the pipeline's budget and per-resource record.
         library.reads = state.env.reads
+        // A gate or the import over the Profile sheet (`app.structure_v2`) keeps it open: a link waits for its Done.
+        router.holdsProfile = { [onboarding, importer] in
+            onboarding.sheetStep != nil || importer.flow != nil || importer.showsUnavailable
+        }
     }
 
     /// A path's data gate changed (RootView forwards each). When it opens, that path's queue goes: the activity
@@ -155,14 +271,16 @@ final class ScreenModels {
     /// an extra HealthKit pass at every launch. In the background there's no view: each run asks the gate (and the
     /// policy) at its own start.
     func gateChanged(_ path: UploadPath, to gate: UploadGate?) {
+        // The check-in keeps nothing behind the consent gate (D8): closed for any reason (a refusal, a new policy), its
+        // queued answers go now. A withdrawal took them already (`ConsentState.withdrawalRecorded`).
+        if path == .recovery, gate == .gate(.consentRequired) { recoveryCheckin.consentClosed() }
         guard gate == nil else { return }
         switch path {
         case .healthKit:
             // Only a held sync, and only when none is running or queued (`agree()` starts its own): that one reads
             // the gate itself, and a rerun after it would be an extra pass.
             guard sync.pausedFor != nil else { return }
-            let coordinator = coordinator
-            Task { await coordinator.runIfIdle(.appActive) }
+            Task { await homeSync.resumeHeldSync() }
         case .activities:
             let uploader = state.env.uploader
             Task { await uploader.flush() }
@@ -172,14 +290,18 @@ final class ScreenModels {
         case .trainImport:
             let uploader = trainImport
             Task { await uploader.resume() }
+        case .recovery:
+            // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
+            let recoveryCheckin = recoveryCheckin
+            Task { await recoveryCheckin.load() }
+        case .hydration, .mealPhoto:
+            break
         }
     }
 
-    /// Pull to refresh on any tab: the upload starts, today and the sync status load at once, the
-    /// rest after the upload (`AppState.pullToRefresh`). Returns within 3 s; the status line
-    /// carries what's still running.
+    /// Pull to refresh on any tab returns at the spinner cap. Scoring continues in the shared run.
     func pullToRefresh() async {
-        await state.pullToRefresh(coordinator: coordinator)
+        await homeSync.sync(trigger: .homescreenPullToRefresh)
     }
 
     /// Profile's Demo data switch, Train's part (RyftApp's `onChange(of: settings.demoMode)` calls it; here, a test sees

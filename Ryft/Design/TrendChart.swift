@@ -22,8 +22,24 @@ struct TrendChart: View {
     var height: CGFloat = 150
     /// The line's colour, and its band's and markers'; `nil` is the metric's (`spec.color`).
     var color: Color?
+    /// Day (`YYYY-MM-DD`) → the status word, for each day the user marked (design-spec §4.2): drawn dotted with no marker,
+    /// never counted in the header's change, the scrub's "vs average" or VoiceOver's average. `[:]` marks nothing.
+    var statusNames: [String: String] = [:]
+    /// The spans the strip under the axis brackets.
+    var statusSpans: [StatusSpanMark] = []
+    /// The legend's sentence under the strip; `nil` draws no legend.
+    var statusLegend: String? = nil
+    /// What VoiceOver adds after the chart's own sentence (the count, then one sentence per span).
+    var statusSpoken: String? = nil
+    /// The legend's accessibility identifier.
+    var statusIdentifier: String? = nil
 
     @State private var selection: Date?
+    /// Where each bracket sits, read from the chart's proxy.
+    @State private var bracketPositions = StatusBracketPositions()
+    /// The brackets whose word didn't fit: the legend names them.
+    @State private var unlabelled: Set<String> = []
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var lineColor: Color { color ?? spec.color }
 
@@ -32,7 +48,19 @@ struct TrendChart: View {
         let value: Double
         /// Consecutive days share a segment; a missing day starts a new one.
         let segment: Int
+        /// A day the user marked with a status.
+        let marked: Bool
         var id: Date { date }
+    }
+
+    /// A point of the line as Charts draws it: one series per stretch of one style, so a stretch touching a status day is
+    /// dotted and the rest solid. The point where two stretches meet is in both.
+    private struct LinePoint: Identifiable {
+        let id: String
+        let date: Date
+        let value: Double
+        let series: Int
+        let dotted: Bool
     }
 
     private var data: [Plotted] {
@@ -42,7 +70,35 @@ struct TrendChart: View {
             guard let v = p.value else { continue }
             let d = p.date
             if let prev = out.last, d.timeIntervalSince(prev.date) > 1.5 * 86_400 { segment += 1 }
-            out.append(Plotted(date: d, value: v, segment: segment))
+            out.append(Plotted(date: d, value: v, segment: segment, marked: statusNames[p.day] != nil))
+        }
+        return out
+    }
+
+    /// The values that count: every one but a status day's (all of them when nothing is marked).
+    private func counted(_ data: [Plotted]) -> [Plotted] { data.filter { !$0.marked } }
+
+    private func line(_ data: [Plotted]) -> [LinePoint] {
+        var out: [LinePoint] = []
+        var series = 0
+        var start = 0
+        while start < data.count {
+            var end = start
+            while end + 1 < data.count, data[end + 1].segment == data[start].segment { end += 1 }
+            let run = Array(data[start...end])
+            if run.count == 1 {
+                out.append(LinePoint(id: "\(series)-0", date: run[0].date, value: run[0].value, series: series, dotted: run[0].marked))
+                series += 1
+            } else {
+                for piece in TrendLine.pieces(Array(run.indices), marked: { run[$0].marked }) {
+                    for k in piece.range {
+                        out.append(LinePoint(id: "\(series)-\(k)", date: run[k].date, value: run[k].value, series: series,
+                                             dotted: piece.dotted))
+                    }
+                    series += 1
+                }
+            }
+            start = end + 1
         }
         return out
     }
@@ -64,7 +120,8 @@ struct TrendChart: View {
         let data = data
         VStack(alignment: .leading, spacing: 10) {
             if showsHeader {
-                ChartHeader(spec: spec, value: data.last?.value, delta: .vsSevenDayMean(points),
+                ChartHeader(spec: spec, value: data.last?.value,
+                            delta: data.last?.marked == true ? nil : .vsSevenDayMean(points, excluding: Set(statusNames.keys)),
                             window: resolvedWindow.title)
             }
             Group {
@@ -81,10 +138,29 @@ struct TrendChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(spec.title))
             .accessibilityValue(Text(accessibilitySummary(data)))
+            // The audio graph lists the counted points only.
             .accessibilityChartDescriptor(SeriesChartDescriptor(title: spec.title, valueName: spec.title,
-                                                                points: data.map { ($0.date, $0.value) },
+                                                                points: counted(data).map { ($0.date, $0.value) },
                                                                 valueText: spec.text))
+            if data.count >= 2, !statusSpans.isEmpty {
+                statusStrip
+            }
         }
+    }
+
+    /// The brackets under the axis (4 pt below its labels), then the legend. From AX1 every name goes to the legend.
+    @ViewBuilder private var statusStrip: some View {
+        let labels = !typeSize.isAccessibilitySize
+        VStack(alignment: .leading, spacing: 4) {
+            StatusBracketStrip(marks: statusSpans, positions: bracketPositions, labels: labels)
+                .onPreferenceChange(StatusBracketUnlabelledKey.self) { unlabelled = $0 }
+            if let statusLegend {
+                StatusBracketLegend(sentence: statusLegend,
+                                    unlabelled: statusSpans.filter { !labels || unlabelled.contains($0.id) }.map(\.legendLabel))
+                    .accessibilityIdentifier(statusIdentifier ?? "trend.status.legend")
+            }
+        }
+        .padding(.top, StatusBracketSpec.topGap - 10)
     }
 
     private func chart(_ data: [Plotted]) -> some View {
@@ -96,8 +172,9 @@ struct TrendChart: View {
         let scale = ChartStyle.scale(for: values, spec: spec)
         let selected = nearest(to: selection, in: data)
         let last = data.last
-        // Min / max markers, unless they are today's point.
-        let extremes = data.count < 3 ? [] : [data.min { $0.value < $1.value }, data.max { $0.value < $1.value }]
+        // Min / max markers from the counted days, unless they are today's point.
+        let counted = counted(data)
+        let extremes = counted.count < 3 ? [] : [counted.min { $0.value < $1.value }, counted.max { $0.value < $1.value }]
             .compactMap { $0 }
             .filter { $0.date != last?.date }
 
@@ -109,12 +186,12 @@ struct TrendChart: View {
             if let baseline {
                 BaselineRule(value: baseline, label: String(localized: "baseline \(spec.text(baseline))"))
             }
-            ForEach(data) { p in
+            ForEach(line(data)) { p in
                 LineMark(x: .value("Day", p.date), y: .value(spec.title, p.value),
-                         series: .value("Segment", p.segment))
+                         series: .value("Segment", p.series))
                     .interpolationMethod(.linear)
                     .foregroundStyle(lineColor)
-                    .lineStyle(ChartStyle.line)
+                    .lineStyle(p.dotted ? ChartStyle.statusLine : ChartStyle.line)
             }
             ForEach(extremes) { p in
                 PointMark(x: .value("Day", p.date), y: .value(spec.title, p.value))
@@ -131,22 +208,26 @@ struct TrendChart: View {
                     .lineStyle(StrokeStyle(lineWidth: 1))
                     .annotation(position: .top, spacing: 4,
                                 overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        // On a status day the readout names the status where the change would go (not counted).
                         ScrubReadout(value: spec.text(s.value),
                                      date: s.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)),
-                                     delta: scrubDelta(s.value, data: data))
+                                     delta: s.marked ? statusName(s.date) : scrubDelta(s.value, data: data))
                     }
                 PointMark(x: .value("Day", s.date), y: .value(spec.title, s.value))
                     .foregroundStyle(lineColor)
                     .symbolSize(ChartStyle.marker)
             } else if let last {
-                PointMark(x: .value("Day", last.date), y: .value(spec.title, last.value))
-                    .foregroundStyle(lineColor)
-                    .symbolSize(ChartStyle.marker)
-                    .annotation(position: .top, spacing: 3) {
-                        Text(spec.number(last.value))
-                            .font(ChartStyle.axisFont)
-                            .foregroundStyle(Theme.textPrimary)
-                    }
+                // Today's marker; hollow on a status day, as the min / max markers.
+                if last.marked {
+                    PointMark(x: .value("Day", last.date), y: .value(spec.title, last.value))
+                        .symbol { hollowMarker }
+                        .annotation(position: .top, spacing: 3) { lastLabel(last.value) }
+                } else {
+                    PointMark(x: .value("Day", last.date), y: .value(spec.title, last.value))
+                        .foregroundStyle(lineColor)
+                        .symbolSize(ChartStyle.marker)
+                        .annotation(position: .top, spacing: 3) { lastLabel(last.value) }
+                }
             }
         }
         .chartXScale(domain: xDomain)
@@ -155,21 +236,69 @@ struct TrendChart: View {
         .chartYAxis { ChartStyle.yAxis(scale.ticks, unit: spec.yAxisUnit, label: spec.axis) }
         .chartXSelection(value: interactive ? $selection : .constant(nil))
         .sensoryFeedback(.selection, trigger: selected?.date)
+        .chartOverlay { proxy in
+            // The brackets' x positions, from the plot itself (design-spec §4.4: never re-derived).
+            GeometryReader { geometry in
+                Color.clear.preference(key: StatusBracketPositionsKey.self,
+                                       value: Self.positions(statusSpans, proxy: proxy, geometry: geometry))
+            }
+        }
+        .onPreferenceChange(StatusBracketPositionsKey.self) { bracketPositions = $0 }
         .frame(height: height)
     }
 
-    /// "+3 ms vs baseline", or against the window's mean without a baseline.
+    private var hollowMarker: some View {
+        Circle()
+            .strokeBorder(lineColor, lineWidth: 1)
+            .background(Circle().fill(Theme.surface))
+            .frame(width: ChartStyle.marker.width, height: ChartStyle.marker.height)
+    }
+
+    private func lastLabel(_ value: Double) -> some View {
+        Text(spec.number(value))
+            .font(ChartStyle.axisFont)
+            .foregroundStyle(Theme.textPrimary)
+    }
+
+    private func statusName(_ date: Date) -> String {
+        statusNames[DayFormat.string(from: date)] ?? ""
+    }
+
+    /// Each span's first and last day on the plot's x axis, in the chart's own coordinates.
+    private static func positions(_ spans: [StatusSpanMark], proxy: ChartProxy, geometry: GeometryProxy) -> StatusBracketPositions {
+        guard !spans.isEmpty else { return StatusBracketPositions() }
+        let plot = proxy.plotFrame.map { geometry[$0] } ?? CGRect(origin: .zero, size: geometry.size)
+        var positions = StatusBracketPositions(plotMaxX: plot.maxX)
+        for span in spans {
+            guard let a = proxy.position(forX: span.first), let b = proxy.position(forX: span.last) else { continue }
+            positions.spans[span.id] = (plot.minX + min(a, b))...(plot.minX + max(a, b))
+        }
+        return positions
+    }
+
+    /// "+3 ms vs baseline", or against the mean of the counted days without a baseline.
     private func scrubDelta(_ value: Double, data: [Plotted]) -> String {
-        let reference = baseline ?? data.map(\.value).reduce(0, +) / Double(max(data.count, 1))
+        let counted = counted(data)
+        let values = (counted.isEmpty ? data : counted).map(\.value)
+        let reference = baseline ?? values.reduce(0, +) / Double(max(values.count, 1))
         let d = value - reference
         let signed = "\(d >= 0 ? "+" : "−")\(spec.deltaMagnitude(abs(d)))"
         return baseline != nil ? String(localized: "\(signed) vs baseline") : String(localized: "\(signed) vs average")
     }
 
+    /// "Latest 66 ms, average 62 ms over 28 days" (the counted days only), then what the status days add.
     private func accessibilitySummary(_ data: [Plotted]) -> String {
         guard let last = data.last else { return String(localized: "No data") }
-        let avg = data.map(\.value).reduce(0, +) / Double(data.count)
-        return String(localized: "Latest \(spec.text(last.value)), average \(spec.text(avg)) over \(data.count)\u{00A0}days")
+        let counted = counted(data)
+        var summary: String
+        if counted.isEmpty {
+            summary = String(localized: "Latest \(spec.text(last.value))", comment: "VoiceOver: a trend chart's newest value when no day counts for an average.")
+        } else {
+            let avg = counted.map(\.value).reduce(0, +) / Double(counted.count)
+            summary = String(localized: "Latest \(spec.text(last.value)), average \(spec.text(avg)) over \(counted.count)\u{00A0}days")
+        }
+        if let statusSpoken { summary += ". " + statusSpoken }
+        return summary
     }
 }
 
@@ -187,4 +316,44 @@ struct TrendChart: View {
                        showsHeader: false, color: Theme.textPrimary)
         }
     }
+}
+
+/// Status days (design-spec §4): two adjacent spans, an open one running past today, and a one-day span at 90 days.
+private struct TrendChartStatusPreview: View {
+    private func marks(_ series: TrendSeries, _ periods: [StatusPeriod], days: Int) -> TrendStatusDays {
+        let end = series.to.flatMap(DayFormat.date(from:)) ?? .now
+        return TrendStatusDays(periods: periods, window: DayFormat.days(endingAt: end, count: days))
+    }
+
+    private func period(_ status: AthleteStatus, _ from: Int, _ until: Int?) -> StatusPeriod {
+        let day = { (shift: Int) in DayFormat.string(from: DayFormat.shift(.now, days: shift)) }
+        return StatusPeriod(status: status, from: day(from), until: until.map(day), updatedAt: .now)
+    }
+
+    private func chart(_ metric: TrendMetric, _ range: TrendRange, _ periods: [StatusPeriod]) -> some View {
+        let series = MockData.trend(metric, range: range)
+        let marks = marks(series, periods, days: range.days)
+        return TrendChart(points: series.points, spec: metric.spec, window: ChartWindow(days: range.days), showsHeader: false,
+                          color: TrendCardStyle(metric).line, statusNames: marks.names(locale: Locale(identifier: "en_GB")),
+                          statusSpans: marks.marks(locale: Locale(identifier: "en_GB")),
+                          statusLegend: TrendStatusDays.legend(locale: Locale(identifier: "en_GB")),
+                          statusSpoken: marks.spoken(locale: Locale(identifier: "en_GB")))
+    }
+
+    var body: some View {
+        VStack(spacing: 28) {
+            chart(.hrv, .month, [period(.travelling, -14, -10), period(.sick, -9, -7)])
+            chart(.readiness, .month, [period(AthleteStatus(rawValue: "parental_leave"), -3, nil)])
+            chart(.rhr, .quarter, [period(.injured, -40, -40)])
+        }
+    }
+}
+
+#Preview("TrendChart · status days", traits: .sizeThatFitsLayout) {
+    DarkPreview { TrendChartStatusPreview() }
+}
+
+#Preview("TrendChart · status days · AX3", traits: .sizeThatFitsLayout) {
+    DarkPreview { TrendChartStatusPreview() }
+        .environment(\.dynamicTypeSize, .accessibility3)
 }

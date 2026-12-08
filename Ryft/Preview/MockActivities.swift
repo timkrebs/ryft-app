@@ -15,7 +15,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
     private let lock = NSLock()
     private var storedByID: [UUID: Stored] = [:]
     private var sleeps: [String: ManualSleepPut] = [:]
-    /// What the platform holds at the start and after `reset()`, for the clock's day (`demo(on:)`).
+    /// What the platform holds at the start and after `reset()`.
     private let initialSeed: (@Sendable (Date) -> [SportActivity])?
     /// Built on first use, not at launch: the live graph creates the demo platform whether or not demo data is on.
     private var seed: (@Sendable (Date) -> [SportActivity])?
@@ -64,9 +64,9 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
         self.seed = seed
     }
 
-    /// Demo data's platform (the live graph's demo and previews): `demo(on:)`, scored 15 s after a `PUT`.
+    /// The seed stays with the tracker workouts when the clock moves to the next day.
     static func demoSource() -> MockActivitiesSource {
-        MockActivitiesSource(scoreDelay: 15, seed: { MockActivitiesSource.demo(on: $0) })
+        MockActivitiesSource(scoreDelay: 15, seed: { _ in MockActivitiesSource.demo() })
     }
 
     /// Back to the seed: everything put, deleted or added since is gone (another account, demo switched).
@@ -215,15 +215,16 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
     /// - yesterday evening, padel typed in, scored from perceived effort;
     /// - two days ago at noon, a ride RYFT recorded, not merged, scored from Apple Health's heart rate.
     /// Times sit beside MockData's workouts, never over them.
-    static func demo(on date: Date = .now) -> [SportActivity] {
+    static func demo(on date: Date = MockData.today) -> [SportActivity] {
+        let calendar = MockData.calendar
         var out: [SportActivity] = []
         if let run = mergedRun(on: date) { out.append(run) }
         func at(_ day: Date, _ hour: Int, _ minute: Int) -> Date {
-            Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+            calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
         func id(_ n: Int) -> UUID { UUID(uuidString: String(format: "00000000-0000-4000-8000-0000000a%04d", n)) ?? UUID() }
-        let yesterday = DayFormat.shift(date, days: -1)
-        let twoDaysAgo = DayFormat.shift(date, days: -2)
+        let yesterday = DayFormat.shift(date, days: -1, calendar: calendar)
+        let twoDaysAgo = DayFormat.shift(date, days: -2, calendar: calendar)
         let mobility = at(date, 6, 0)
         out.append(SportActivity(id: id(2), sport: .mobility, origin: .manual, start: mobility,
                                  end: mobility.addingTimeInterval(20 * 60), movingSec: 20 * 60, perceivedEffort: 3,
@@ -275,7 +276,7 @@ final class MockActivitiesSource: ActivitiesAPI, @unchecked Sendable {
 /// activities and a few local rows (an upload pending, one failed), so every row state of ui.md §1 has a preview.
 @MainActor
 enum MockMyDay {
-    static var today: Date { Calendar.current.startOfDay(for: .now) }
+    static var today: Date { MockData.today }
 
     /// The demo account's local rows today: an indoor run recorded at 08:30, not uploaded yet (R1), and a
     /// HIIT session typed in at 17:00 whose upload the platform refused (R4).

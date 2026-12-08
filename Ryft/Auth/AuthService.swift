@@ -25,6 +25,7 @@ protocol AuthClientProtocol: Sendable {
     /// Refreshes regardless of expiry (after the platform answered 401).
     func refreshSession() async throws -> Session
     func signInWithApple(idToken: String, nonce: String) async throws -> Session
+    func googleAuthorizationURL(linking: Bool) async throws -> URL
     /// Stores the name as `user_metadata.full_name`.
     func setFullName(_ name: String) async throws
     /// `nil` session when the project requires email confirmation first.
@@ -37,7 +38,7 @@ protocol AuthClientProtocol: Sendable {
     func session(from url: URL) async throws -> Session
     /// Removes the local session first, then revokes it on the server.
     func signOut() async throws
-    /// The account's sign-in methods (Supabase identities: `apple`, `email`).
+    /// The account's linked Supabase identities.
     func identities() async throws -> [SignInMethod]
     /// Adds Sign in with Apple to the signed-in account (Supabase "Manual Linking" must be on).
     func linkApple(idToken: String, nonce: String) async throws -> Session
@@ -67,8 +68,10 @@ struct SignInMethod: Hashable, Identifiable, Sendable {
 
 struct SupabaseAuthClient: AuthClientProtocol {
     let client: AuthClient
+    private let authURL: URL
 
     init(config: SupabaseConfig) {
+        authURL = config.authURL
         client = AuthClient(url: config.authURL,
                             headers: ["apikey": config.publishableKey],
                             flowType: .pkce,                      // links come back as ryft://auth/callback?code=…
@@ -84,6 +87,19 @@ struct SupabaseAuthClient: AuthClientProtocol {
 
     func signInWithApple(idToken: String, nonce: String) async throws -> Session {
         try await client.signInWithIdToken(credentials: .init(provider: .apple, idToken: idToken, nonce: nonce))
+    }
+
+    func googleAuthorizationURL(linking: Bool) async throws -> URL {
+        let redirect = SupabaseConfig.oauthRedirectURL
+        let options: [(name: String, value: String?)] = [("prompt", "select_account")]
+        let url: URL
+        if linking {
+            url = try await client.getLinkIdentityURL(provider: .google, redirectTo: redirect, queryParams: options).url
+        } else {
+            url = try client.getOAuthSignInURL(provider: .google, redirectTo: redirect, queryParams: options)
+        }
+        guard GoogleOAuth.acceptsAuthorization(url, authURL: authURL) else { throw URLError(.badServerResponse) }
+        return url
     }
 
     func setFullName(_ name: String) async throws {
@@ -186,12 +202,35 @@ final class AuthService {
         let account: String?
         /// When this wipe was first owed: parked rows carry it as `parkedAt`, so a retry doesn't restart their 30 days.
         var since = Date()
+        /// When the latest session expiry of `account` this wipe carries happened (`WipeLedger.begin`), if it came after
+        /// `since`: a second expiry over a refused wipe is a new one, and the workouts it parks date from it, not from
+        /// the first. Dated `since`, a workout logged in between would lose those days of its 30 (RFT-124, Codex round 9).
+        var expiredAt: Date?
+
+        /// What `TrainStore.wipe` stamps on a workout it parks for the first time. One parked already keeps its date.
+        var workoutsParkedAt: Date { expiredAt ?? since }
         /// The device steps are done: a retry runs only the store step.
         var storeOnly = false
 
         /// Whose activities, manual sleep and privacy zones stay, parked and bound to their account for 30 days:
         /// the leaving account's after a session expiry (it may sign in again), nobody's otherwise.
         var parking: String? { reason == .sessionExpired ? account : nil }
+
+        /// A session expiry ended it, and another account narrowed it since (`narrowed`): its reason is gone, this isn't.
+        var expired = false
+
+        /// Whose unsent workouts stay, parked (`TrainStore.wipe`): the leaving account's after a session expiry, even
+        /// once another account narrowed `parking`: an unsent workout is the only copy, and an expiry is nobody's choice
+        /// (RFT-124, Codex round 3). `StoreReset` never replaces the file while it's set.
+        var trainParking: String? { reason == .sessionExpired || expired ? account : nil }
+
+        /// Another account's arrival: the activities don't park any more (`parking`), the workouts still do.
+        func narrowed() -> Wipe {
+            var wipe = self
+            wipe.expired = trainParking != nil
+            wipe.reason = nil
+            return wipe
+        }
     }
 
     private(set) var session: Session?
@@ -220,9 +259,23 @@ final class AuthService {
     @ObservationIgnored private var endingReason: SignOutReason?
     /// Runs as an in-app account deletion starts, before the platform is asked: the account's uploads stop.
     @ObservationIgnored var onAccountDeletionStart: (@MainActor () -> Void)?
+    /// Runs on every successful `DELETE /v1/me` with the deleted account's ID. Train drops its queued workout erasures.
+    @ObservationIgnored var onAccountDeleted: (@MainActor (String) -> Void)?
+    /// Runs synchronously as a user's sign-out or an in-app deletion starts, before `beforeSignOut` is awaited, with
+    /// `isLeaving` already true: usage analytics closes its gate and drops its queue here, not when the push
+    /// deregistration has answered.
+    @ObservationIgnored var onLeaveStart: (@MainActor () -> Void)?
+    /// User sign-outs and in-app deletions under way (several can overlap).
+    private var leavesPending = 0
+    /// A sign-out or an in-app deletion has started and not ended: what may only happen for an account staying
+    /// (usage analytics) waits. False again once it ended, also when it gave up (another account came meanwhile, a
+    /// deletion failed).
+    var isLeaving: Bool { leavesPending > 0 }
     /// The account `deleteAccount()` is deleting, while it runs. That account's session ending meanwhile (a
     /// concurrent final 401 or refresh failure) ends as the deletion: nothing of it is parked.
     private var deletingAccount: String?
+    // Account-bound requests can suspend before the API client obtains or refreshes their bearer.
+    @TaskLocal private static var requestAccountGeneration: Int?
     /// The signed-in account is being deleted: nothing more is uploaded for it. False for another account that
     /// signed in while an earlier one's deletion still runs.
     var isDeletingAccount: Bool { deletingAccount != nil && deletingAccount == accountID }
@@ -281,14 +334,19 @@ final class AuthService {
     private let postAppleAuthorization: (String) async throws -> Void
     @ObservationIgnored private var observation: Task<Void, Never>?
     private var pendingNonce: String?
+    private var googleOAuthInFlight = false
+    @ObservationIgnored private var exchangingGoogleCode = false
+    @ObservationIgnored private var discardedGoogleAccount: UUID?
+    let authEntry: AuthEntry
 
     init(client: AuthClientProtocol?, settings: Settings = .shared, defaults: UserDefaults = .standard,
          wipeLocalData: @escaping @MainActor (Wipe) -> Bool = AuthService.wipeSharedLocalData,
          launchNotificationStep: @escaping @MainActor (Wipe) -> Void = AuthService.liveNotificationStep,
          deleteRemoteAccount: @escaping () async throws -> AccountDeleted = { try await APIClient.shared.deleteMe() },
          postAppleAuthorization: @escaping (String) async throws -> Void = { try await APIClient.shared.postAppleAuthorization(code: $0) },
-         ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }) {
+         ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }, authEntry: AuthEntry = SupabaseConfig.entry) {
         self.client = client
+        self.authEntry = authEntry
         self.settings = settings
         self.defaults = defaults
         self.wipeLocalData = wipeLocalData
@@ -301,14 +359,16 @@ final class AuthService {
         // Read the Keychain synchronously so a relaunch goes straight to Today; the
         // SDK refreshes an expired token in the background. Without a stored session
         // the splash stays until the SDK's first event (or a short timeout).
+        // The launch table can clear a ledger entry without a wipe. It still makes the legacy answer ineligible.
+        if self.ledger.entry != nil { Analytics.resolveInstallOptIn(defaults: defaults) }
         let (stored, endsStoredSession) = resumeOwedWipe(stored: client?.currentSession)
-        apply(stored)
+        apply(stored, restoring: true)
         guard let client else {
-            machine.enter(.signedOut)
+            endRestoreSignedOut()
             return
         }
         // Not restoring: an interrupted sign-out's session is never published, whatever the SDK reports for it.
-        if endsStoredSession { machine.enter(.signedOut) }
+        if endsStoredSession { endRestoreSignedOut() }
         observation = Task { [weak self] in
             // Before the first event, so that none of them can carry the session this ends.
             if endsStoredSession {
@@ -317,11 +377,16 @@ final class AuthService {
             }
             for await change in client.authStateChanges {
                 guard let self else { return }
+                if let id = change.session?.user.id {
+                    // The Google flow validates the exchange before publishing its SDK session.
+                    if self.exchangingGoogleCode { continue }
+                    if id == self.discardedGoogleAccount, client.currentSession?.user.id != id { continue }
+                }
                 if change.event == .initialSession {
                     // Only ends restoring: the stored session was resolved above, and a late initial event must not
                     // undo a sign-out that happened since. It publishes only what the Keychain didn't answer with then.
-                    if self.isRestoring, let s = change.session { self.apply(s) }
-                    if self.isRestoring { self.machine.enter(.signedOut) }
+                    if self.isRestoring, let s = change.session { self.apply(s, restoring: true) }
+                    if self.isRestoring { self.endRestoreSignedOut() }
                     continue
                 }
                 // The SDK ended a session nobody signed out of: it expired. (A sign-out
@@ -338,7 +403,7 @@ final class AuthService {
         if isRestoring {
             Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
-                if self?.isRestoring == true { self?.machine.enter(.signedOut) }
+                if self?.isRestoring == true { self?.endRestoreSignedOut() }
             }
         }
     }
@@ -360,6 +425,9 @@ final class AuthService {
         if let session { return session.user.id.uuidString }
         return staticBearer == nil ? nil : "apikey"
     }
+
+    /// The wipe still owed, if any (the ledger's entry): Train's reads narrow while it's there (`TrainStore.ReadScope`).
+    var owedWipe: OwedWipe? { ledger.entry }
 
     /// `apple`, `email`, … from the session (`app_metadata.provider`).
     var provider: String? {
@@ -395,6 +463,7 @@ final class AuthService {
 
     /// `SignInWithAppleButton`'s completion hook.
     func complete(_ result: Result<ASAuthorization, Error>) async {
+        guard !googleOAuthInFlight else { return }
         errorMessage = nil
         switch result {
         case .failure(let error):
@@ -459,15 +528,91 @@ final class AuthService {
         return name.isEmpty ? nil : name
     }
 
+    // MARK: Google sign-in and authenticated linking
+
+    @discardableResult
+    func continueWithGoogle(linking: Bool = false, open: @MainActor (URL) async throws -> URL) async -> Bool {
+        guard authEntry.googleEnabled, !isWorking, let client else { return false }
+        let owner = session?.user.id
+        let generation = accountChanges
+        guard linking == (owner != nil), client.currentSession?.user.id == owner else { return false }
+        if linking { linkError = nil } else { errorMessage = nil }
+        googleOAuthInFlight = true
+        otherWork = true
+        defer {
+            exchangingGoogleCode = false
+            googleOAuthInFlight = false
+            otherWork = false
+        }
+        do {
+            let url = try await client.googleAuthorizationURL(linking: linking)
+            try checkGoogleOwner(owner, generation: generation, client: client)
+            let callback = try await open(url)
+            try checkGoogleOwner(owner, generation: generation, client: client)
+            // The Google identity is already another account's: Supabase redirects with that error and no code. Say so;
+            // nothing is exchanged, and this account stays as it is.
+            if linking, GoogleOAuth.isIdentityConflict(callback) {
+                linkError = AuthMessage.googleIdentityConflict
+                return false
+            }
+            guard GoogleOAuth.accepts(callback) else { throw GoogleSignInFailure.invalidCallback }
+            exchangingGoogleCode = true
+            let result = try await client.session(from: callback)
+            // The SDK stores its result before returning. Discard a callback that changed the
+            // account during linking or finished after the original account ended.
+            if (linking && result.user.id != owner) || accountChanges != generation || Task.isCancelled {
+                discardedGoogleAccount = result.user.id
+                if client.currentSession?.user.id == result.user.id { await signOut(reason: .sessionExpired) }
+                throw CancellationError()
+            }
+            try publish(result)
+            exchangingGoogleCode = false
+            if linking { await loadSignInMethods() }
+            return true
+        } catch {
+            if !error.isCancellation, accountChanges == generation {
+                if linking { linkError = AuthMessage.googleLinkText(for: error) }
+                else { errorMessage = AuthMessage.text(for: error, during: .signIn) }
+            }
+            return false
+        }
+    }
+
+    private func checkGoogleOwner(_ owner: UUID?, generation: Int, client: AuthClientProtocol) throws {
+        try Task.checkCancellation()
+        guard accountChanges == generation, session?.user.id == owner, client.currentSession?.user.id == owner else {
+            throw CancellationError()
+        }
+    }
+
+    private enum GoogleSignInFailure: Error { case invalidCallback }
+
     // MARK: sign-in methods (Profile → Account)
 
     /// The account's sign-in methods, once loaded.
     private(set) var signInMethods: [SignInMethod] = []
-    /// Why adding Sign in with Apple failed, in one sentence.
+    /// Why adding a sign-in method failed, in one sentence.
     private(set) var linkError: String?
     private var pendingLinkNonce: String?
 
     var hasAppleSignIn: Bool { signInMethods.contains { $0.provider == "apple" } || provider == "apple" }
+    var hasGoogleSignIn: Bool { signInMethods.contains { $0.provider == "google" } || provider == "google" }
+
+    /// A build that offers only Apple and Google (`AuthEntry.social`) couldn't sign this account in again: it has neither
+    /// (loaded, else the session's provider). Every sign-out a person starts asks first while this holds (RFT-195):
+    /// Profile's Log out, onboarding's "Use another account" and the account hint's "Use the other account".
+    var signInMethodMissing: Bool {
+        isSignedIn && authEntry == .social && !hasAppleSignIn && !hasGoogleSignIn
+    }
+
+    /// Whether a sign-out the person starts has to ask first. An account already known to have Apple or Google keeps it
+    /// (the platform has no unlink), so it loads nothing; otherwise it loads the methods first, and when they can't load,
+    /// an email session counts as having neither (fails safe). Never signs out.
+    func signOutNeedsSignInMethod() async -> Bool {
+        guard signInMethodMissing else { return false }
+        await loadSignInMethods()
+        return signInMethodMissing
+    }
 
     func loadSignInMethods() async {
         guard let client, let account = accountID else { return }
@@ -488,6 +633,7 @@ final class AuthService {
     /// Links the Apple ID to this account, so either sign-in opens the same data.
     @discardableResult
     func completeLink(_ result: Result<ASAuthorization, Error>) async -> Bool {
+        guard !googleOAuthInFlight else { return false }
         linkError = nil
         guard let client else { return false }
         switch result {
@@ -582,6 +728,11 @@ final class AuthService {
 
     @discardableResult
     func updatePassword(_ password: String) async -> Bool {
+        // `social` builds offer no password sign-in, so they set no password either.
+        guard authEntry.emailEnabled else {
+            needsNewPassword = false
+            return false
+        }
         var ok = false
         await run(.newPassword) { client in
             try await client.updatePassword(password)
@@ -597,7 +748,10 @@ final class AuthService {
     /// Returns whether the URL was ours.
     @discardableResult
     func handle(_ url: URL) async -> Bool {
+        if GoogleOAuth.isReturnPath(url) { return true }
         guard SupabaseConfig.isAuthCallback(url) else { return false }
+        // The SDK has a single PKCE verifier. An unrelated link must not consume an active Google flow's verifier.
+        guard !googleOAuthInFlight, authEntry.emailEnabled else { return true }
         await run(.link) { client in
             let session = try await client.session(from: url)
             // Written first: a held link's session is published at a later launch, which `publish` tells by this.
@@ -635,7 +789,16 @@ final class AuthService {
     func signOut(reason: SignOutReason = .user) async {
         // Still authorised: let the app clean up remotely (the push registration).
         // An expired session can't; a deleted account took everything with it.
-        if reason == .user, isSignedIn { await beforeSignOut?() }
+        // `isLeaving` from here until the session is gone (or this gives up), not only until the push deregistration
+        // answered.
+        let userLeaves = reason == .user && isSignedIn
+        if userLeaves { beginLeave() }
+        defer { if userLeaves { endLeave() } }
+        if userLeaves {
+            let generation = accountChanges
+            await beforeSignOut?()
+            guard generation == accountChanges else { return }
+        }
         // Leave `signedIn` first, so the SDK's own `.signedOut` event isn't read as an expiry.
         machine.enter(reason == .sessionExpired ? .expired : .signedOut)
         signOutNotice = reason.notice
@@ -657,26 +820,41 @@ final class AuthService {
         apply(nil, reason: reason)
     }
 
+    /// `isLeaving` turns true, then `onLeaveStart` runs, both before anything is awaited.
+    private func beginLeave() {
+        leavesPending += 1
+        onLeaveStart?()
+    }
+
+    private func endLeave() {
+        leavesPending -= 1
+    }
+
     /// `DELETE /v1/me` (data, then the Supabase user), then the same as log out.
     /// The platform answers 503 when nothing was deleted; APIClient retries
     /// that after `Retry-After`. On failure the account stays signed in.
     @discardableResult
     func deleteAccount() async -> Bool {
+        let account = session?.user.id.uuidString
+        let changesAtStart = accountChanges
         errorMessage = nil
         errorDetails = nil
         otherWork = true
-        await beforeSignOut?()
         defer { otherWork = false }
-        let account = session?.user.id.uuidString
+        beginLeave()
+        defer { endLeave() }
+        await beforeSignOut?()
+        guard accountChanges == changesAtStart else { return false }
         // From here this account's session ending for any reason ends as this deletion (no parking), and its uploads
         // stop.
         deletingAccount = account
         defer { deletingAccount = nil }
-        let changesAtStart = accountChanges
         onAccountDeletionStart?()
         let result: AccountDeleted
         do {
-            result = try await deleteRemoteAccount()
+            result = try await Self.$requestAccountGeneration.withValue(changesAtStart) {
+                try await deleteRemoteAccount()
+            }
         } catch {
             // The account changed meanwhile, or the call was cancelled (a switch cuts its retries short): whoever is
             // here now didn't ask, so no message.
@@ -689,6 +867,15 @@ final class AuthService {
             return false
         }
         let reason = SignOutReason.accountDeleted(background: !result.authUserDeleted)
+        // Both only once `DELETE /v1/me` succeeded, and before the sign-out below: Train purges the deleted account's
+        // queued erasures, and its analytics answer and withdrawal markers go (an expiry during this request can run a
+        // deletion wipe before the platform answered).
+        if let account {
+            onAccountDeleted?(account)
+            defaults.removeObject(forKey: Analytics.answerKey(account))
+            defaults.removeObject(forKey: ConsentState.unresolvedWithdrawalKey(account))
+            defaults.removeObject(forKey: ConsentState.analyticsWithdrawalHoldKey(account))
+        }
         if session == nil {
             // The session ended while the platform deleted (a concurrent final 401), and nothing else happened since:
             // the deletion's notice and wipe. If another account came and went meanwhile, the notice isn't its, and a
@@ -707,6 +894,11 @@ final class AuthService {
     }
 
     // MARK: state
+
+    private func endRestoreSignedOut() {
+        Analytics.resolveInstallOptIn(defaults: defaults)
+        machine.enter(.signedOut)
+    }
 
     /// Runs one Supabase call with the busy flag and calm error copy.
     private func run(_ context: AuthMessage.Context, _ body: (AuthClientProtocol) async throws -> Void) async {
@@ -741,11 +933,12 @@ final class AuthService {
     /// What the SDK reported or the launch restored. A sign-in the user is waiting for goes through `publish`, which
     /// says when it's held. `reason`: why a session that ends here ended. Without one (the SDK ended it on its own) it's
     /// an expiry, which keeps the account's unsent activities parked rather than deleting them.
-    private func apply(_ newSession: Session?, reason: SignOutReason? = nil) {
+    private func apply(_ newSession: Session?, reason: SignOutReason? = nil, restoring: Bool = false) {
         if let newSession {
-            try? publish(newSession)
+            try? publish(newSession, restoring: restoring)
             return
         }
+        if !restoring { Analytics.resolveInstallOptIn(defaults: defaults) }
         // The recovery link's session has gone, so that question has no account to ask any more.
         if client?.currentSession == nil { defaults.removeObject(forKey: Self.recoveringKey) }
         let leaving = session?.user.id.uuidString
@@ -759,13 +952,18 @@ final class AuthService {
     }
 
     /// The one way to `session`. `AccountScope` follows it, so per-account state is always the published account's.
-    private func publish(_ newSession: Session) throws {
+    private func publish(_ newSession: Session, restoring: Bool = false) throws {
+        let account = newSession.user.id.uuidString
+        // The previous owner is still recorded here. A fresh sign-in can't adopt the legacy answer.
+        let ownsLegacyAnswer = restoring && ledger.entry == nil && defaults.string(forKey: Self.lastUserKey) == account
         if newSession.user.id != session?.user.id { try clearTheWay(for: newSession.user.id) }
+        Analytics.resolveInstallOptIn(defaults: defaults, account: ownsLegacyAnswer ? account : nil)
         if session == nil { signOutNotice = nil }
         signInHeld = false
-        defaults.set(newSession.user.id.uuidString, forKey: Self.lastUserKey)
-        if defaults.string(forKey: Self.recoveringKey) == newSession.user.id.uuidString {
-            needsNewPassword = true
+        defaults.set(account, forKey: Self.lastUserKey)
+        if defaults.string(forKey: Self.recoveringKey) == account {
+            // A build without email sign-in (`social`) has no password form: the marker is spent without asking.
+            if authEntry.emailEnabled { needsNewPassword = true }
             defaults.removeObject(forKey: Self.recoveryKey)
         }
         defaults.removeObject(forKey: Self.recoveringKey)
@@ -805,7 +1003,12 @@ final class AuthService {
         guard owed != nil || (owner != nil && owner != incoming) else { return }
         guard !passRefused else { throw hold() }
         let leaving = owner?.uuidString ?? owed?.wipe.account
-        guard wipe(Wipe(reason: nil, account: leaving)) else { throw hold() }
+        var clearing = Wipe(reason: nil, account: leaving)
+        // The last account's session is gone and nothing says why: a sign-out and a deletion write the ledger before
+        // the SDK drops the session, an expiry only after it, so a kill in between leaves exactly this. Its unsent
+        // workouts park as an expiry's would (RFT-124, residual risk 1).
+        if owed == nil, session == nil, owner != nil { clearing.expired = true }
+        guard wipe(clearing) else { throw hold() }
     }
 
     /// The entry's account coming back to its own rows. Its name alone doesn't say that. Another owner's rows are in the
@@ -820,6 +1023,7 @@ final class AuthService {
     /// After a refused pass the next launch lets it in. Otherwise its next SDK event comes back through `publish`.
     @discardableResult
     private func hold() -> SignInHeld {
+        Analytics.resolveInstallOptIn(defaults: defaults)
         signInHeld = true
         needsNewPassword = false
         replaceSession(with: nil, ending: nil)
@@ -861,7 +1065,14 @@ final class AuthService {
         ledger.begin(wipe, at: at)
         // An entry this wipe doesn't park with is another debt, and its date isn't this wipe's.
         var stamped = wipe
+        // A merged wipe keeps the workout parking of the entry it merges (`WipeLedger.merged`): B's sign-in settling
+        // A's owed expiry parks A's unsent workouts as the launch's pass would (RFT-124, Codex round 4).
+        if let merged = ledger.entry?.wipe, merged.account == wipe.account, merged.trainParking != nil {
+            stamped.expired = true
+        }
         stamped.since = ledger.entry.flatMap { $0.wipe.parking == wipe.parking ? $0.since : nil } ?? at
+        // The latest expiry's date, as `begin` wrote it: only ever this account's.
+        stamped.expiredAt = ledger.entry.flatMap { $0.wipe.account == wipe.account ? $0.wipe.expiredAt : nil }
         // Another account's device steps aren't done by these: that account's own state is still there.
         stamped.storeOnly = ledger.entry.map { $0.deviceStepsDone && $0.wipe.account == wipe.account } ?? false
         return settled(stamped)
@@ -901,6 +1112,16 @@ final class AuthService {
 
     @discardableResult
     private func perform(_ wipe: Wipe) -> Bool {
+        // The upload hold ends even when the wipe runs before onboarding. Analytics keeps its hold for this account.
+        if let account = wipe.account { ConsentState.clearUploadWithdrawalOnAccountChange(of: account, defaults: defaults) }
+        // The check-in erasures this iPhone still owes RYFT are kept per account, beside it, through a sign-out and an
+        // expiry: that account sends them when it's back (`RecoveryCheckinStore.deletesKey`). Its deletion erased them.
+        if let account = wipe.account, wipe.reason?.isDeletion == true {
+            defaults.removeObject(forKey: RecoveryCheckinStore.deletesKey(account))
+            defaults.removeObject(forKey: RecoveryCheckinStore.erasuresKey(account))
+            defaults.removeObject(forKey: HydrationStore.deletesKey(account))
+        }
+        Analytics.clearInstallOptIn(defaults: defaults)
         let wiped = wipeLocalData(wipe)
         onWipe?(wipe)
         return wiped
@@ -942,7 +1163,7 @@ final class AuthService {
             if !owed.deviceStepsDone { launchNotificationStep(owed.wipe) }
             return (endSession ? nil : stored, endSession)
         case .wipeNow(let narrow, let endSession):
-            if narrow { ledger.update { $0.wipe.reason = nil } }
+            if narrow { ledger.update { $0.wipe = $0.wipe.narrowed() } }
             ledger.forStoreStep = ledger.entry
             resumedOwedWipe = true
             triedOwedWipe = true
@@ -992,14 +1213,12 @@ final class AuthService {
     /// re-syncs the full backfill) and per-user UserDefaults. False when the store may still hold the data.
     static func wipeSharedLocalData(_ wipe: Wipe) -> Bool {
         steps(of: wipe, before: {
+            HealthKitManager.shared.stopBodyMass()
             HealthKitManager.shared.resetAnchors()
             SyncEngineState.wipe(defaults: .standard)
             Settings.shared.clearPerUserState()
             // The App Attest key is the account's: its Keychain item now, then its token and any renewal (ADR 0023).
             AppAttestor.live.wipe()
-            // The usage analytics answer is the person's: whoever signs in next is asked, with a new id. Here too, not
-            // only in `AppState.wiped`, because a wipe resumed at launch runs before that hook is bound.
-            Analytics.forgetAnswer(defaults: .standard)
             liveNotificationStep(wipe)
             #if canImport(AlarmKit)
             if #available(iOS 26.0, *) { AlarmKitWake.cancelAll() }
@@ -1076,7 +1295,7 @@ final class AuthService {
 
 /// The ledger's file format. `since` has no safe default, and an entry without one is no entry.
 extension AuthService.Wipe: Codable {
-    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly }
+    private enum CodingKeys: String, CodingKey { case reason, account, since, storeOnly, expired, expiredAt }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -1084,6 +1303,9 @@ extension AuthService.Wipe: Codable {
         account = try values.decodeIfPresent(String.self, forKey: .account)
         since = try values.decode(Date.self, forKey: .since)
         storeOnly = try values.decodeIfPresent(Bool.self, forKey: .storeOnly) ?? false
+        expired = try values.decodeIfPresent(Bool.self, forKey: .expired) ?? false
+        // An entry from before it: every workout dates from `since`, as it did.
+        expiredAt = try values.decodeIfPresent(Date.self, forKey: .expiredAt)
     }
 }
 
@@ -1137,6 +1359,18 @@ enum AuthMessage {
         default:
             return String(localized: "Something went wrong. Please try again.")
         }
+    }
+
+    static var googleIdentityConflict: String {
+        String(localized: "This Google account is already linked to a RYFT account. Contact support if you need help keeping your data.")
+    }
+
+    static func googleLinkText(for error: Error) -> String {
+        if case .api(_, .identityAlreadyExists, _, _) = error as? AuthError { return googleIdentityConflict }
+        if case .api(_, .manualLinkingDisabled, _, _) = error as? AuthError {
+            return String(localized: "Adding Google sign-in is unavailable. Try again later.")
+        }
+        return text(for: error, during: .signIn)
     }
 
     enum Context { case signIn, signUp, emailLink, newPassword, link }
@@ -1198,12 +1432,31 @@ extension AuthService: AccessTokenProvider {
         await signOut(reason: .sessionExpired)
     }
 
+    func withBoundAccount<Result>(_ binding: AccountBinding, operation: () async throws -> Result) async throws -> Result {
+        guard !binding.demo, let account = binding.account, account == accountID, binding.changes == accountChanges else {
+            throw CancellationError()
+        }
+        return try await Self.$requestAccountGeneration.withValue(binding.changes) {
+            try await operation()
+        }
+    }
+
     private func token(_ fetch: (AuthClientProtocol) async throws -> Session) async throws -> String {
+        let generation = accountChanges
+        if let requiredGeneration = Self.requestAccountGeneration, requiredGeneration != generation {
+            throw CancellationError()
+        }
         if let staticBearer { return staticBearer }
-        guard let client, session != nil else { throw APIError.signedOut }
+        guard let client, let owner = session?.user.id else { throw APIError.signedOut }
+        // The SDK can store a new session before its event reaches the app.
+        if let storedOwner = client.currentSession?.user.id, storedOwner != owner { throw CancellationError() }
         do {
-            return try await fetch(client).accessToken
+            let fetched = try await fetch(client)
+            guard accountChanges == generation, fetched.user.id == owner else { throw CancellationError() }
+            return fetched.accessToken
         } catch let error as AuthError where error.endsSession {
+            guard accountChanges == generation else { throw CancellationError() }
+            if let storedOwner = client.currentSession?.user.id, storedOwner != owner { throw CancellationError() }
             await signOut(reason: .sessionExpired)
             throw APIError.signedOut
         }

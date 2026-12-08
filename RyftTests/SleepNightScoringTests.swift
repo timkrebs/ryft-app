@@ -208,12 +208,12 @@ struct SleepNightScoringTests {
         if case .pending(let night) = p.gauge { (todayScores, todayWaits) = (!night.waitingForSleep, night.waitingForSleep) }
 
         let vm = model(detail, word: c.word, status: try c.status.map { try status($0) })
-        let said = "\(c): Sleep \(vm.nightScoring); Today \(p.gauge), \(content.sentence)"
+        let said = "\(c): Sleep \(vm.nightScoring); Today \(p.gauge), \(content.pendingTitle)"
         #expect((vm.nightScoring == .scoring) == todayScores, "being scored on both or neither: \(said)")
         #expect((vm.board.clock != nil) == (p.rawNight != nil), "Apple Health's night on both or neither: \(said)")
         if todayWaits { #expect(vm.nightScoring == .awaitingNight, "\(said)") }
         if todayWaits, !c.prior {
-            #expect(content.sentence == waiting && vm.board.caption == waiting, "\(said)")
+            #expect(content.pendingTitle == String(localized: "Waiting for last night's sleep") && vm.board.caption == waiting, "\(said)")
         }
         #expect(vm.nightScoring == c.expected, "\(said)")
     }

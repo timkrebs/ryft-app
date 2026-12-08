@@ -28,7 +28,8 @@ extension TrainLibrary: SessionLibrary {
 
     func editablePlan(containing planExerciseID: UUID) -> Plan? {
         store.plans().first { plan in
-            !plan.isBuiltin && plan.days.contains { day in day.exercises.contains { $0.id == planExerciseID } }
+            serves(plan: plan.id) && !plan.isBuiltin
+                && plan.days.contains { day in day.exercises.contains { $0.id == planExerciseID } }
         }
     }
 

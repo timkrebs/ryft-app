@@ -27,12 +27,15 @@ enum SleepMode: String, CaseIterable, Identifiable {
 @Observable
 final class SleepViewModel {
     private let state: AppState
+    private let dayBoundary: PickerDayBoundary
+    @ObservationIgnored private var dayBoundaryWatch: ObservationWatch?
 
     /// `-RyftSleepMode week` preselects a mode (screenshots).
     var mode: SleepMode = UserDefaults.standard.string(forKey: "RyftSleepMode")
         .flatMap(SleepMode.init(rawValue:)) ?? .day
     /// The night shown in Day mode, identified by the morning it ended.
-    private(set) var date: Date
+    private(set) var selectedDay: String
+    var date: Date { DayFormat.date(from: selectedDay, calendar: calendar) ?? today }
     private(set) var isLoading = false
     /// Why the night couldn't load, with nothing cached: the app's calm sentence and the Details (VN1).
     private(set) var failure: SleepLoadFailure?
@@ -42,14 +45,28 @@ final class SleepViewModel {
     private(set) var staleRanges: Set<SleepRangeKind> = []
     /// Bumped by every load: a load that another one replaced (a mode switch, a step) writes nothing when it ends.
     @ObservationIgnored private var loadGeneration = 0
+    @ObservationIgnored private var pendingStep: String?
+    @ObservationIgnored private var pendingLink: (day: String, account: AccountBinding)?
 
     /// Sleep → Planner, behind `sleep.planner`.
     let planner: SleepPlannerViewModel
 
-    init(state: AppState) {
+    init(state: AppState, dayBoundary: PickerDayBoundary? = nil) {
         self.state = state
-        date = Calendar.current.startOfDay(for: state.env.clock.now())
+        let boundary = dayBoundary ?? state.pickerDayBoundary
+        self.dayBoundary = boundary
+        boundary.refresh()
+        selectedDay = DayFormat.string(from: boundary.today, calendar: boundary.phoneCalendar)
         planner = SleepPlannerViewModel(state: state)
+        dayBoundaryWatch = ObservationWatch(read: { [env = state.env] in
+            _ = boundary.phoneCalendar
+            _ = boundary.lastSelectableDay
+            _ = boundary.hasAccountTimeZone
+            _ = AccountBinding(env)
+        }, changed: { [weak self] in
+            self?.resolvePendingLink()
+            self?.clampSelection()
+        })
     }
 
     /// The picker's modes: the planner only with `sleep.planner`.
@@ -63,12 +80,14 @@ final class SleepViewModel {
         mode = .plan
     }
 
-    private var today: Date { Calendar.current.startOfDay(for: state.env.clock.now()) }
+    private var calendar: Calendar { dayBoundary.phoneCalendar }
+    private var today: Date { dayBoundary.today }
+    private var lastSelectableDay: Date { dayBoundary.lastSelectableDay }
 
-    var isToday: Bool { Calendar.current.isDate(date, inSameDayAs: today) }
+    var isToday: Bool { calendar.isDate(date, inSameDayAs: today) }
 
     /// The night as cached (SwiftData); `load()` revalidates it.
-    var detail: DayDetail? { state.cachedDayDetail(for: date) }
+    var detail: DayDetail? { state.repository.day(selectedDay) }
     var range: SleepRange? { mode.rangeKind.flatMap(state.cachedSleepRange) }
     var sleep: SleepDetail? { detail?.sleep }
     var score: DailyScore? { detail?.score }
@@ -83,7 +102,7 @@ final class SleepViewModel {
     /// day's is its row's. Read in the board, so a new word or status redraws it (both are observed).
     var scoringState: ScoringState? {
         guard isToday else { return row?.scoringState }
-        let key = DayFormat.string(from: date)
+        let key = selectedDay
         return ScoringWord.state(day: key, word: state.repository.scoringLedger()[key], status: state.syncStatus?.today,
                                  row: row)
     }
@@ -96,19 +115,21 @@ final class SleepViewModel {
 
     /// The oldest night Previous reaches (design.md §P4-4 S2): the first cached day with a night, else the 90 days the
     /// history covers.
-    var oldestNight: Date { SleepNights.oldest(in: state.history, today: today, reach: AppState.historyDays) }
+    var oldestNight: Date {
+        SleepNights.oldest(in: state.history, today: today, reach: AppState.historyDays, calendar: calendar)
+    }
 
     /// "Last night · Sun, Nov 15", "Yesterday · Sat, Nov 14", "Wed, Nov 11"; "Last 7 nights" / "Last 30 nights" /
     /// "Tonight".
-    var subtitle: String { SleepHeaderContent.subtitle(mode: mode, night: date, today: today) }
+    var subtitle: String { SleepHeaderContent.subtitle(mode: mode, night: date, today: today, calendar: calendar) }
 
     var canStepBack: Bool { mode == .day && date > oldestNight }
-    var canStepForward: Bool { mode == .day && date < today }
+    var canStepForward: Bool { mode == .day && date < lastSelectableDay }
 
     /// The header row: the night as shown and as spoken, its marker, the night buttons.
     var header: SleepHeaderContent {
         SleepHeaderContent(mode: mode, night: date, today: today, marker: mode == .day ? marker : nil,
-                           canStepBack: canStepBack, canStepForward: canStepForward)
+                           canStepBack: canStepBack, canStepForward: canStepForward, calendar: calendar)
     }
 
     /// Day mode's board for the night shown (design.md §P4-2 rows 3–7, §P4-5).
@@ -126,7 +147,7 @@ final class SleepViewModel {
     /// Apple Health's last night (`AppState.lastNight`, what Today shows) when it is the night shown: it ended this
     /// morning, and the night shown is last night. The board shows it only while the night is being scored.
     var rawNight: RawNight? {
-        guard isToday, let night = state.lastNight, Calendar.current.isDate(night.wake, inSameDayAs: date) else { return nil }
+        guard isToday, let night = state.lastNight, calendar.isDate(night.wake, inSameDayAs: date) else { return nil }
         return night
     }
 
@@ -148,7 +169,8 @@ final class SleepViewModel {
     func bedtimeBoard(_ bedtime: BedtimePlanner, locale: Locale = .autoupdatingCurrent) -> SleepBedtimeBoard {
         SleepBedtimeBoard(plan: planner.plan, wake: planner.wake, goal: bedtime.schedule?.goal, isLoading: planner.isLoading,
                           failure: planner.failure, isOnline: isOnline, asOf: planner.asOf, alarmProblem: bedtime.alarmProblem,
-                          summary: BedtimePlanner.summary(bedtime.schedule, locale: locale), locale: locale)
+                          summary: BedtimePlanner.summary(bedtime.schedule, locale: locale, calendar: planner.calendar),
+                          locale: locale, calendar: planner.calendar)
     }
 
     /// Week, Month and Bedtime show Today's calm card under the picker while reads fail or the data is old (§P5-7 states);
@@ -171,10 +193,21 @@ final class SleepViewModel {
         return "\(header.spokenValue). \(board.numeralLabel ?? board.spokenCaption ?? board.caption)"
     }
 
+    /// Called by the view after the selected night has loaded.
+    func takeStepAnnouncement(for night: String?) -> String? {
+        guard let night, mode == .day, selectedDay == night, pendingStep == night else { return nil }
+        pendingStep = nil
+        return stepAnnouncement
+    }
+
     /// The side that ended (sign-out, another account, the Demo data switch): its failed night or range (the sentence and
     /// its request ID) and the stale marks go, and a load still out for it writes nothing when it ends (`ScreenModels`
     /// registers it with the account-state forgetters, beside the planner's).
     func forget() {
+        dayBoundary.refresh()
+        selectedDay = DayFormat.string(from: today, calendar: calendar)
+        pendingStep = nil
+        pendingLink = nil
         loadGeneration += 1
         failure = nil
         staleRanges = []
@@ -186,31 +219,67 @@ final class SleepViewModel {
         await state.signInAgain()
     }
 
-    /// A deep link: Day mode on that night, clamped to the nights there are (never past today).
+    /// Show the clamped night while the profile loads, then apply the account's bound.
     func show(night: Date) {
+        dayBoundary.refresh()
         mode = .day
-        date = SleepNights.clamp(Calendar.current.startOfDay(for: night), oldest: oldestNight, today: today)
+        pendingStep = nil
+        pendingLink = nil
+        let night = calendar.startOfDay(for: night)
+        let account = AccountBinding(state.env)
+        if night > lastSelectableDay, !dayBoundary.hasAccountTimeZone, account.account != nil {
+            pendingLink = (DayFormat.string(from: night, calendar: calendar), account)
+        }
+        selectedDay = clampedDay(for: night)
     }
 
-    /// The previous or next night, clamped to the oldest night and today; nothing at either end.
-    func step(by days: Int) async {
-        let next = SleepNights.clamp(DayFormat.shift(date, days: days), oldest: oldestNight, today: today)
-        guard next != date else { return }
-        date = next
-        await load()
+    /// The previous or next night, clamped to the selectable nights.
+    func step(by days: Int) {
+        pendingLink = nil
+        let next = clampedDay(for: DayFormat.shift(date, days: days, calendar: calendar))
+        guard next != selectedDay else { return }
+        selectedDay = next
+        pendingStep = next
+    }
+
+    private func resolvePendingLink() {
+        guard let link = pendingLink else { return }
+        guard link.account.isCurrent(in: state.env) else {
+            pendingLink = nil
+            return
+        }
+        guard dayBoundary.hasAccountTimeZone else { return }
+        pendingLink = nil
+        if let night = DayFormat.date(from: link.day, calendar: calendar) {
+            selectedDay = clampedDay(for: night)
+        }
+    }
+
+    private func clampSelection() {
+        if let night = DayFormat.date(from: selectedDay, calendar: calendar), night <= lastSelectableDay { return }
+        selectedDay = clampedDay(for: date)
+        pendingStep = nil
+    }
+
+    private func clampedDay(for night: Date) -> String {
+        let day = SleepNights.clamp(night, oldest: oldestNight, today: lastSelectableDay)
+        return DayFormat.string(from: day, calendar: calendar)
     }
 
     /// Revalidates what the mode shows (no request when cached and fresh). Only the newest load writes when it ends: one
     /// for another mode or night that answers late (or fails) leaves the screen to the load that replaced it.
     /// - Parameter bedtime: Bedtime & wake, which Bedtime's wake time follows (`SleepPlannerViewModel.follow`).
     func load(bedtime: BedtimePlanner? = nil) async {
+        guard !Task.isCancelled else { return }
         loadGeneration += 1
         let generation = loadGeneration
         failure = nil
         isLoading = false
         guard state.hasDataSource else { return }
         if mode == .plan {
-            if let bedtime { planner.follow(bedtime.schedule, tonight: bedtime.plan, tonightAsOf: bedtime.asOf) }
+            if let bedtime {
+                planner.follow(bedtime.schedule, tonight: bedtime.plan, tonightAsOf: bedtime.asOf, tonightFetchedAt: bedtime.planFetchedAt)
+            }
             await planner.load()
             return
         }
@@ -237,6 +306,7 @@ final class SleepViewModel {
             }
             return
         }
+        let night = selectedDay
         isLoading = detail == nil
         defer { if generation == loadGeneration { isLoading = false } }
         do {
@@ -245,7 +315,7 @@ final class SleepViewModel {
             // `.task(id:)` restarted (another day, new data): the next load says what's true.
             return
         } catch {
-            guard generation == loadGeneration, mode == .day else { return }
+            guard generation == loadGeneration, mode == .day, selectedDay == night else { return }
             if detail == nil {
                 failure = SleepLoadFailure(error, isOnline: isOnline, isDemo: state.isDemo, at: state.env.clock.now())
             }
@@ -298,12 +368,13 @@ struct SleepLoadFailure: Equatable {
     }
 }
 
-/// The nights Sleep → Day can show (design.md §P4-4 S2, §P4-11 test 27): from the oldest night to today.
+/// The bounds of the nights Sleep → Day can show (design.md §P4-4 S2, §P4-11 test 27).
 enum SleepNights {
     /// The first day of `history` (oldest first) with a night (`sleepActualMin`); without one, `today − (reach − 1)`.
-    static func oldest(in history: [DailyScore], today: Date, reach: Int) -> Date {
-        guard let first = history.first(where: { $0.sleepActualMin != nil }), let day = DayFormat.date(from: first.day) else {
-            return DayFormat.shift(today, days: -(reach - 1))
+    static func oldest(in history: [DailyScore], today: Date, reach: Int, calendar: Calendar = .current) -> Date {
+        guard let first = history.first(where: { $0.sleepActualMin != nil }),
+              let day = DayFormat.date(from: first.day, calendar: calendar) else {
+            return DayFormat.shift(today, days: -(reach - 1), calendar: calendar)
         }
         return min(day, today)
     }
@@ -639,7 +710,7 @@ struct SleepNightSummary: Equatable {
         self.need = Fmt.duration(minutes: need)
         self.actual = Fmt.duration(minutes: actual)
         actualOfNeed = need.flatMap { n in actual.map { a in
-            String(localized: "\(Int((Double(a) / Double(max(n, 1)) * 100).rounded()))% of need")
+            String(localized: "\(Int((Double(a) / Double(max(n, 1)) * 100).rounded(Rounding.rule)))% of need")
         } }
         nap = score?.napMin.flatMap { $0 > 0 ? String(localized: "Nap · \(Fmt.duration(minutes: $0))") : nil }
         needBreakdown = sleep.needBreakdown(score: score).map(SleepNeedBreakdown.init)
@@ -652,7 +723,7 @@ struct SleepRangeSummary {
     struct Bar: Identifiable, Equatable {
         let day: String
         let date: Date
-        /// `nil`: a night without stages ("Asleep").
+        /// `nil`: unstaged sleep ("Asleep").
         let stage: SleepStageKind?
         let hours: Double
         var id: String { "\(day)-\(stage?.rawValue ?? "asleep")" }
@@ -729,15 +800,19 @@ struct SleepRangeSummary {
         }
     }
 
-    /// A night's stages bottom to top (`stageOrder`: Deep, Light, REM), or its total as "Asleep"; none without sleep.
+    /// A night's stages bottom to top, with any unstaged minutes in the existing Asleep segment.
     static func bars(_ night: SleepNight) -> [Bar] {
-        let staged = stageOrder.compactMap { stage -> Bar? in
+        var namedMinutes = 0
+        var bars = stageOrder.compactMap { stage -> Bar? in
             let minutes = night.minutes(for: stage)
-            return minutes > 0 ? Bar(day: night.day, date: night.date, stage: stage, hours: Double(minutes) / 60) : nil
+            guard minutes > 0 else { return nil }
+            namedMinutes += minutes
+            return Bar(day: night.day, date: night.date, stage: stage, hours: Double(minutes) / 60)
         }
-        if !staged.isEmpty { return staged }
-        guard let total = night.totalMin, total > 0 else { return [] }
-        return [Bar(day: night.day, date: night.date, stage: nil, hours: Double(total) / 60)]
+        if let total = night.totalMin, total > namedMinutes {
+            bars.append(Bar(day: night.day, date: night.date, stage: nil, hours: Double(total - namedMinutes) / 60))
+        }
+        return bars
     }
 
     /// Bands of the platform's 0–100 consistency: ≥ 80 steady, ≥ 60 fair (the

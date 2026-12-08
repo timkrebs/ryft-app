@@ -100,6 +100,14 @@ final class StoreOnDisk {
 
     func allowDeletes() throws { try sql("DROP TRIGGER wipe_refused") }
 
+    /// The same refusal for `event` (`INSERT`, `UPDATE`) on `table`: a save carrying one fails whole.
+    func refuse(_ event: String, on table: WipedTable) throws {
+        try sql("CREATE TRIGGER \(event.lowercased())_refused BEFORE \(event) ON \(table.inFile) BEGIN SELECT abs(-9223372036854775808); END")
+    }
+
+    /// Takes `refuse(event, on:)` back.
+    func allow(_ event: String) throws { try sql("DROP TRIGGER \(event.lowercased())_refused") }
+
     /// A fetch of `table` fails while it's away, and its rows come back with it.
     func hide(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile) RENAME TO \(table.inFile)_HIDDEN") }
     func bringBack(_ table: WipedTable) throws { try sql("ALTER TABLE \(table.inFile)_HIDDEN RENAME TO \(table.inFile)") }
@@ -603,7 +611,8 @@ struct TrainStoreWipeTests {
     }
 
     /// O1 and O2: a custom exercise's `POST` and a refused workout, each kept with its attempt, go with the wipe, and
-    /// nothing of them is sent afterwards.
+    /// nothing of them is sent afterwards. The workout is another account's ("test"), so even an expiry of
+    /// "account-a" doesn't park it (RFT-124, Codex round 3).
     @Test(arguments: WipeValues.parkings)
     func aWipeTakesQueuedExercisesAndRefusals(_ parking: String?) async throws {
         let rig = ReplaceRig()
@@ -631,7 +640,7 @@ struct TrainStoreWipeTests {
         let sessions = try fresh.fetchCount(FetchDescriptor<LocalSession>())
         let ops = try fresh.fetchCount(FetchDescriptor<PendingTrainOp>())
         #expect(sessions == 0 && ops == 0)
-        #expect(rig.store.exercise(id: custom.id) == nil)
+        #expect(rig.store.session(id: id) == nil && rig.store.exercise(id: custom.id) == nil)
         #expect(rig.sync.state(of: id) == .confirmed)
         await rig.sync.flush()
         #expect(rig.api.count("createExercise") == 1 && rig.api.count("putSession") == 1)
@@ -890,7 +899,7 @@ final class WipingAuth {
     private(set) var client: MockAuthClient
     private(set) var auth: AuthService
     private var ledger = WipeLedger(file: nil)
-    var duringDeletion: (@MainActor () async -> Void)?
+    var duringDeletion: (@MainActor () async throws -> Void)?
     /// Runs as the store's wipe starts, with what it was asked for.
     var atTheWipe: (@MainActor (AuthService.Wipe) -> Void)?
     /// Runs once that wipe has opened the store, before the store's own wipe.
@@ -930,7 +939,7 @@ final class WipingAuth {
 
     /// The hooks read `duringDeletion` and `atTheWipe` when they run. A new ledger, as in a new process: nothing of the
     /// old one's memory carries over.
-    private func rewire(_ ledger: WipeLedger? = nil) {
+    private func rewire(_ ledger: WipeLedger? = nil, authEntry: AuthEntry = .legacy) {
         let disk = disk, clock = clock, ledger = ledger ?? WipeLedger(file: ledgerFile)
         self.ledger = ledger
         auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
@@ -953,19 +962,21 @@ final class WipingAuth {
                            },
                            launchNotificationStep: { [weak self] in self?.launchNotificationSteps.append($0) },
                            deleteRemoteAccount: { [weak self] in
-                               await self?.duringDeletion?()
+                               try await self?.duringDeletion?()
                                return AccountDeleted(status: "deleted", authUserDeleted: true)
                            },
                            postAppleAuthorization: { [weak self] in self?.appleCodes.append($0) },
-                           ledger: ledger, now: { clock.now() })
+                           ledger: ledger, now: { clock.now() }, authEntry: authEntry)
     }
 
-    /// As in the app: the service first, whose launch step may open the store, and then the store.
-    func relaunch(signedInAs account: UUID?, onSignOut: (@Sendable () async -> Void)? = nil) {
+    /// As in the app: the service first, whose launch step may open the store, and then the store. `authEntry`: the
+    /// build the relaunch runs (an update from a legacy build to a social one).
+    func relaunch(signedInAs account: UUID?, onSignOut: (@Sendable () async -> Void)? = nil,
+                  authEntry: AuthEntry = .legacy) {
         disk.close()
         client = MockAuthClient(session: account.map { .preview(id: $0) })
         client.onSignOut = onSignOut
-        rewire()
+        rewire(authEntry: authEntry)
         disk.open(ledger: ledger, now: clock.now())
     }
 

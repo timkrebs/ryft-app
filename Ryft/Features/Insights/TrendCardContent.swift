@@ -96,6 +96,19 @@ struct TrendCardContent: Identifiable, Equatable {
     let avg: Double?
     let min: Double?
     let max: Double?
+    /// The days in the window the user marked with a status (`Trend.status_periods`): drawn outlined with a bracket, left out
+    /// of Avg, Min, Max, the usual range and "vs 7 d". `.none` without one (or with the gate off).
+    let statusDays: TrendStatusDays
+    /// The newest value is on a marked day: the change reads "Status day" instead.
+    let latestIsStatusDay: Bool
+    /// Every valued day in the window is marked: no average.
+    let allMarked: Bool
+    /// What the charts draw from `statusDays`, worked out once in `make` and not in each `body` (review A8): one flag per
+    /// entry of `values` (`[]` without status days), the brackets, the scrub readout's words per day, the legend's sentence.
+    let statusMask: [Bool]
+    let statusMarks: [StatusSpanMark]
+    let statusNames: [String: String]
+    let statusLegend: String?
 
     var title: String { metric.title }
     var spec: MetricSpec { metric.spec }
@@ -123,29 +136,54 @@ struct TrendCardContent: Identifiable, Equatable {
     ///   - isLoading: this page's read hasn't answered: a missing series is pending, not "Not loaded".
     ///   - isStale: the page has a refresh issue: the note gives the data's last day instead.
     ///   - today: the window's last day when the series names none.
+    ///   - statusPeriods: the selected series' periods for the chart and statistics, while the gate and grant stand.
+    ///   - monthlyStatusPeriods: the monthly series' periods for the usual range, under the same gate and grant.
     static func make(_ metric: TrendMetric, range: TrendRange, series: TrendSeries?, monthly: TrendSeries?,
-                     isLoading: Bool, isStale: Bool = false, today: Date) -> TrendCardContent {
+                     isLoading: Bool, isStale: Bool = false, today: Date,
+                     statusPeriods: [StatusPeriod] = [], monthlyStatusPeriods: [StatusPeriod] = []) -> TrendCardContent {
         let end = series?.to.flatMap(DayFormat.date(from:)) ?? today
-        let byDay = Dictionary((series?.points ?? []).compactMap { p in p.value.map { (p.day, $0) } },
-                               uniquingKeysWith: { _, new in new })
-        let values: [Double?] = DayFormat.days(endingAt: end, count: range.days).map { byDay[$0] }
-        let latest = (series?.points ?? []).filter { $0.value != nil }.max { $0.day < $1.day }
-        let usual = metric.hasBand ? Self.usualRange(monthly) : .unavailable
+        let points = series?.points ?? []
+        let byDay = Dictionary(points.compactMap { p in p.value.map { (p.day, $0) } }, uniquingKeysWith: { _, new in new })
+        let window = DayFormat.days(endingAt: end, count: range.days)
+        let values: [Double?] = window.map { byDay[$0] }
+        let latest = points.filter { $0.value != nil }.max { $0.day < $1.day }
+        // Status days are drawn and never counted (design note §3.2): one set for the series, one for the 30 days behind
+        // the usual range.
+        let statusDays = TrendStatusDays(periods: statusPeriods, window: window)
+        let marked = Self.marked(points, statusPeriods).union(statusDays.days)
+        let monthlyMarked = Self.marked(monthly?.points ?? [], monthlyStatusPeriods)
+        let latestIsStatusDay = latest.map { marked.contains($0.day) } ?? false
+        let stats = TrendStatusDays.stats(points: points, avg: series?.avg, min: series?.min, max: series?.max, marked: marked)
+        let usual = metric.hasBand ? Self.usualRange(monthly, excluding: monthlyMarked) : .unavailable
         let isPending = series == nil && isLoading
         return TrendCardContent(
             metric: metric, style: TrendCardStyle(metric), days: range.days, values: values, latest: latest?.value,
-            delta: .vsSevenDayMean(series?.points ?? []), band: usual.band, isPending: isPending, isLoaded: series != nil,
-            note: Self.note(metric, series: series, latest: latest, usual: usual, isPending: isPending, isStale: isStale),
-            points: series?.points ?? [], end: end, baseline: metric.hasBaseline ? series?.baseline : nil,
-            avg: series?.avg, min: series?.min, max: series?.max)
+            delta: latestIsStatusDay ? nil : .vsSevenDayMean(points, excluding: marked), band: usual.band,
+            isPending: isPending, isLoaded: series != nil,
+            note: Self.note(metric, series: series, latest: latest, usual: usual, isPending: isPending, isStale: isStale,
+                            stats: stats),
+            points: points, end: end, baseline: metric.hasBaseline ? series?.baseline : nil,
+            avg: stats.avg, min: stats.min, max: stats.max,
+            statusDays: statusDays, latestIsStatusDay: latestIsStatusDay, allMarked: stats.allMarked,
+            statusMask: statusDays.isEmpty ? [] : statusDays.mask,
+            statusMarks: statusDays.isEmpty ? [] : statusDays.marks(),
+            statusNames: statusDays.isEmpty ? [:] : statusDays.names(),
+            statusLegend: statusDays.isEmpty ? nil : TrendStatusDays.legend())
+    }
+
+    /// The days of `points` a status period covers.
+    private static func marked(_ points: [TrendPoint], _ periods: [StatusPeriod]) -> Set<String> {
+        guard !periods.isEmpty else { return [] }
+        return Set(points.map(\.day).filter { TrendStatusDays.covers(periods, $0) })
     }
 
     /// Mean ± 1 SD (the window's own spread) of the 30-day series' values before its newest one, with at least 7 of them;
-    /// the newest value stays out, so it can read above or below its usual range.
-    static func usualRange(_ monthly: TrendSeries?) -> UsualRange {
+    /// the newest value stays out, so it can read above or below its usual range. Days in `excluding` (status days) are
+    /// left out of the values before it, and the 7 count what is left.
+    static func usualRange(_ monthly: TrendSeries?, excluding: Set<String> = []) -> UsualRange {
         guard let monthly else { return .unavailable }
         let valued = monthly.points.filter { $0.value != nil }.sorted { $0.day < $1.day }
-        let before = valued.dropLast().compactMap(\.value)
+        let before = valued.dropLast().filter { !excluding.contains($0.day) }.compactMap(\.value)
         guard before.count >= minimumBandValues else { return .tooShort }
         let mean = before.reduce(0, +) / Double(before.count)
         let sd = (before.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(before.count)).squareRoot()
@@ -153,7 +191,7 @@ struct TrendCardContent: Identifiable, Equatable {
     }
 
     private static func note(_ metric: TrendMetric, series: TrendSeries?, latest: TrendPoint?, usual: UsualRange,
-                             isPending: Bool, isStale: Bool) -> String? {
+                             isPending: Bool, isStale: Bool, stats: TrendStatusDays.Stats) -> String? {
         if isPending { return nil }
         guard let series else {
             return String(localized: "Not loaded", comment: "A trend card's note: the series couldn't be read (offline, or the read failed) and none is saved.")
@@ -164,6 +202,7 @@ struct TrendCardContent: Identifiable, Equatable {
             // The key Sleep's planner uses too ("As of %@"): no comment of its own here.
             return String(localized: "As of \(day.formatted(.dateTime.month(.abbreviated).day()))")
         }
+        if stats.allMarked { return TrendStatusDays.allMarkedNote() }
         if usual == .tooShort {
             return String(localized: "Usual range needs 7\u{00A0}days of data",
                           comment: "A trend card's note: the usual range behind the line needs 7 days of data before the newest value. The 7 is fixed.")
@@ -173,7 +212,7 @@ struct TrendCardContent: Identifiable, Equatable {
             return String(localized: "Shaded: your usual range", comment: "The readiness trend card's note: the shaded area behind the line is the usual range.")
         case .hrv: return String(localized: "SDNN", comment: "The HRV trend card's note: the kind of HRV the number is.")
         default:
-            return series.avg.map { avg in
+            return stats.avg.map { avg in
                 String(localized: "Avg \(Self.valueText(metric, avg))", comment: "A trend card's note: the range's average, e.g. \"Avg 7:31 h\".")
             }
         }
@@ -182,17 +221,17 @@ struct TrendCardContent: Identifiable, Equatable {
     // MARK: value text
 
     /// The number and its unit as the card sets them: "7:48" "h", "66" "ms", "82" "%", "9,412" none.
-    static func valueParts(_ metric: TrendMetric, _ v: Double) -> (number: String, unit: String?) {
+    static func valueParts(_ metric: TrendMetric, _ v: Double,
+                           locale: Locale = .autoupdatingCurrent) -> (number: String, unit: String?) {
         let spec = metric.spec
-        if metric.isDuration { return (Fmt.clock(minutes: Int(v.rounded())), "h") }
-        if spec.unit.isEmpty { return (spec.number(v), nil) }
-        return (spec.number(v), spec.unit)
+        if metric.isDuration { return (Fmt.clock(minutes: Int(v.rounded(Rounding.rule))), "h") }
+        return (spec.number(v, locale: locale), spec.unit.isEmpty ? nil : spec.unit)
     }
 
     /// "7:31 h", "66 ms", "78 %", "12.4"; a no-break space before the unit, so a note never ends a line on "Avg 68" with the
     /// "%" on the next (as `DeltaLabel` holds a number to its unit).
-    static func valueText(_ metric: TrendMetric, _ v: Double) -> String {
-        let parts = valueParts(metric, v)
+    static func valueText(_ metric: TrendMetric, _ v: Double, locale: Locale = .autoupdatingCurrent) -> String {
+        let parts = valueParts(metric, v, locale: locale)
         return parts.unit.map { "\(parts.number)\u{00A0}\($0)" } ?? parts.number
     }
 
@@ -218,11 +257,19 @@ struct TrendCardContent: Identifiable, Equatable {
         if let latest { parts.append(spec.text(latest)) } else if isLoaded { parts.append(String(localized: "No data")) }
         if let delta {
             parts.append(DeltaLabel.spoken(delta, spec: spec, reference: Self.deltaReference))
+        } else if latestIsStatusDay, latest != nil {
+            parts.append(TrendStatusDays.dayNote())
         }
         if let note { parts.append(note) }
         parts.append([chartLabel, chartEnding].compactMap { $0 }.joined(separator: ", "))
-        return parts.joined(separator: ". ")
+        var spoken = parts.joined(separator: ". ")
+        // The collapsed card gains the first sentence only; the open chart names each span.
+        if let marks = statusDays.spoken(spans: false) { spoken += ". " + marks }
+        return spoken
     }
+
+    /// What the open chart's VoiceOver adds after its own sentence: the count, then one sentence per span.
+    var statusSpoken: String? { statusDays.spoken() }
 
     /// After the change: "vs 7 d" (`DeltaLabel.sevenDayReference`).
     @MainActor static var deltaReference: String { DeltaLabel.sevenDayReference }

@@ -109,6 +109,10 @@ final class MockNotifier: Notifier {
     var beforeAdd: (@MainActor (UNNotificationRequest) async -> Void)?
     /// Awaited inside each `delivered()`, before it answers: a test runs something while a pass waits there.
     var beforeDelivered: (@MainActor () async -> Void)?
+    /// Awaited inside `pending()` after the list is taken, before it answers: a test changes iOS while the read is out.
+    var afterPending: (@MainActor () async -> Void)?
+    /// Awaited inside `requestAuthorization`, before the user answers: a test runs a pass while the system alert is up.
+    var beforeAnswer: (@MainActor () async -> Void)?
 
     /// Pending, in the order added.
     private(set) var requests: [UNNotificationRequest] = []
@@ -132,6 +136,7 @@ final class MockNotifier: Notifier {
 
     func requestAuthorization() async throws -> Bool {
         authorizationPrompts += 1
+        if let beforeAnswer { await beforeAnswer() }
         status = grants ? .authorized : .denied
         return grants
     }
@@ -153,7 +158,9 @@ final class MockNotifier: Notifier {
 
     func pending() async -> [UNNotificationRequest] {
         pendingReads += 1
-        return requests
+        let taken = requests
+        if let afterPending { await afterPending() }
+        return taken
     }
 
     func delivered() async -> [String] {
@@ -203,6 +210,7 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case todayRedesign = "today.redesign"
     // TODO(coach.enabled): reserved; no coach feature yet.
     case coachEnabled = "coach.enabled"
+    case plusEnabled = "plus.enabled"
     case pushEnabled = "push.enabled"
     // TODO(physiology.card): reserved; no physiology card yet.
     case physiologyCard = "physiology.card"
@@ -224,6 +232,14 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// Training import from a CSV file (My Plans, Profile → Data, Open in) and its upload. Off, nothing is sent and a
     /// saved import waits (the kill switch). On in the PR that ships the import's "Open in" keys.
     case trainImport = "train.import"
+    /// The full Nutrition pilot, including optional HealthKit inputs and coaching.
+    case nutritionEnabled = "nutrition.enabled"
+    /// The Nutrition diary, catalog and totals without optional health coaching.
+    case nutritionDiaryEnabled = "nutrition.diary_enabled"
+    /// Hydration sticker setup, drink logging and the daily guide value.
+    case hydrationEnabled = "hydration.enabled"
+    /// Meal recognition from a photo (D370). Dark until enabled for the account alongside diary access.
+    case nutritionRecognition = "nutrition.recognition"
     /// The live session one exercise at a time (Focused). Off or absent, every session is List, whatever Profile says.
     /// The layout holds while the session is on screen; reopening picks up the flag, which suits a rollback (plan.md, L5).
     case focusedSession = "train.focused_session"
@@ -234,6 +250,21 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     /// gated): dark until N4's switches ship and the operator opens it (`docs/API_REQUESTS.md`, NT5). Known off removes
     /// what's scheduled; not known yet (no config for the account, a background launch) keeps it (`known`).
     case notificationsReminders = "notifications.reminders"
+    /// Fitness and Nutrition tabs, with Profile and Quick log in the tab headers.
+    case structureV2 = "app.structure_v2"
+
+    /// Morning check-in and session effort for recovery without a watch. Off until opened for the account.
+    case recoveryCheckin = "recovery.checkin"
+
+    /// RYFT Age (`GET /v1/age`, D333–D336): an age in years from the last 91 days. Off until the operator opens it for the
+    /// account; it also needs a consent to a privacy version that names RYFT Age (`403 consent_required` until then). A
+    /// server without the key omits it: the compiled default, off. `404` without a `code` on the route also means off.
+    case ageEnabled = "age.enabled"
+
+    /// The coach's daily brief on Today (`GET /v1/coach/brief`): the brief card and its Why sheet. Dark until the platform
+    /// serves the brief (A2) and the January privacy version names it. A remote off hides the card at once (`newest`);
+    /// `404` without a `code` on the route also hides it.
+    case todayRecommendation = "today.recommendation"
 
     var id: String { rawValue }
 
@@ -243,7 +274,9 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .trainEnabled, .sleepPlanner: return true
         case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
         case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
-        case .analyticsEnabled, .notificationsReminders: return false
+        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
+             .structureV2, .nutritionRecognition, .recoveryCheckin, .ageEnabled, .todayRecommendation, .plusEnabled:
+            return false
         }
     }
 }
@@ -262,6 +295,8 @@ protocol FeatureFlagProvider: AnyObject {
     func newest(_ flag: FeatureFlag) -> Bool
     /// The newest answer's `analytics`, pending or shown.
     var newestAnalytics: AnalyticsConfig? { get }
+    var plusConfig: PlusConfig? { get }
+    var newestPlus: PlusConfig? { get }
     /// `newest`, or nil while nothing is known: no answer for this account (or Demo data) cached or arrived, and nothing
     /// overrides it. For what must tell "off" from "not known yet" (the local reminders: unknown never removes).
     func known(_ flag: FeatureFlag) -> Bool?
@@ -270,7 +305,20 @@ protocol FeatureFlagProvider: AnyObject {
     var onNewest: (@MainActor () -> Void)? { get set }
 }
 
-/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags.
+enum NutritionAccess: Hashable {
+    case unavailable, diary, full
+}
+
+extension FeatureFlagProvider {
+    var nutritionAccess: NutritionAccess {
+        if newest(.nutritionEnabled) { return .full }
+        return newest(.nutritionDiaryEnabled) ? .diary : .unavailable
+    }
+}
+
+/// Compiled defaults plus local overrides: previews, tests, and the fallback before §8's remote flags. Observable as
+/// `FlagStore` is, so what watches the flags (`PlusStore`) sees a test change them.
+@Observable
 final class StaticFlags: FeatureFlagProvider {
     var overrides: [FeatureFlag: Bool] {
         didSet { onNewest?() }
@@ -279,7 +327,10 @@ final class StaticFlags: FeatureFlagProvider {
     var analytics: AnalyticsConfig? {
         didSet { onNewest?() }
     }
-    var onNewest: (@MainActor () -> Void)?
+    var plus: PlusConfig? {
+        didSet { onNewest?() }
+    }
+    @ObservationIgnored var onNewest: (@MainActor () -> Void)?
 
     init(_ overrides: [FeatureFlag: Bool] = [:], analytics: AnalyticsConfig? = nil) {
         self.overrides = overrides
@@ -292,6 +343,8 @@ final class StaticFlags: FeatureFlagProvider {
     /// Previews and tests: the compiled defaults count as an answer.
     func known(_ flag: FeatureFlag) -> Bool? { isOn(flag) }
     var newestAnalytics: AnalyticsConfig? { analytics }
+    var plusConfig: PlusConfig? { plus }
+    var newestPlus: PlusConfig? { plus }
 }
 
 // MARK: - web content (ryftlab.de)

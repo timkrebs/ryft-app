@@ -53,16 +53,16 @@ enum SetColumn: String, CaseIterable, Sendable {
     func estimate(weightKg: Double?, reps: Int?) -> Double? {
         switch self {
         case .e1rm: E1RM.estimate(weightKg: weightKg, reps: reps).map(E1RM.rounded)
-        case .tenRM: E1RM.tenRM(weightKg: weightKg, reps: reps).map(E1RM.rounded)
+        case .tenRM: E1RM.tenRM(weightKg: weightKg, reps: reps).map { ($0 * 2).rounded(Rounding.rule) / 2 }
         case .rpe: nil
         }
     }
 
     /// The cell: a dash where there is no estimate (no load, no reps, a bodyweight set without added load, a set only
     /// assisted), and an empty RPE stays empty, as in `SetRow`'s field.
-    func text(weightKg: Double?, reps: Int?, rpe: Double?) -> String {
-        if self == .rpe { return rpe.map(Fmt.kgNumber) ?? "" }
-        return estimate(weightKg: weightKg, reps: reps).map(Fmt.kgNumber) ?? Fmt.placeholder
+    func text(weightKg: Double?, reps: Int?, rpe: Double?, locale: Locale = .autoupdatingCurrent) -> String {
+        if self == .rpe { return rpe.map { Fmt.kgNumber($0, locale: locale) } ?? "" }
+        return estimate(weightKg: weightKg, reps: reps).map { Fmt.kgNumber($0, locale: locale) } ?? Fmt.placeholder
     }
 
     /// What VoiceOver adds to a set for this column; `nil` with nothing to say.

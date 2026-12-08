@@ -7,9 +7,10 @@ struct AnalyticsOptInRow: View {
 
     var body: some View {
         let analytics = env.analytics
+        let account = AccountBinding(env)
         if analytics.showsToggle {
             AnalyticsOptInToggle(isOn: Binding(get: { analytics.optIn == .optedIn },
-                                               set: { analytics.setOptIn($0) }))
+                                               set: { if account.isCurrent(in: env) { analytics.setOptIn($0) } }))
         }
     }
 }
@@ -20,7 +21,7 @@ struct AnalyticsOptInToggle: View {
 
     var body: some View {
         GroupedRow.toggle(Text("Share usage analytics"),
-                          detail: Text("Screens used and errors shown. No health data. Turning it off stops sending now and resets your random ID."),
+                          detail: Text("Screens used, food search, food logging, syncs and errors shown. No health data. Turning it off stops sending now and resets your random ID."),
                           identifier: ProfileRow.analytics.identifier, isOn: $isOn)
             .accessibilityHint(Text("Uses a random ID, never your account. Turning it off resets it."))
     }
@@ -43,14 +44,12 @@ struct AnalyticsOptInRowCapture: View {
 }
 #endif
 
-/// Profile's Privacy group around the row (Nocturne: consent, Withdraw, then this row), for the previews.
+/// Privacy and data's Analytics card around the row (since P1 it has a card of its own), for the previews.
 private struct PrivacyCardPreview<Row: View>: View {
     @ViewBuilder var row: () -> Row
 
     var body: some View {
-        GroupedCard(ProfileGroup.privacy.title) {
-            GroupedRow.value(Text("Health-data consent"), value: Text(verbatim: "Agreed"))
-            GroupedRow.destructive(Text("Withdraw consent")) {}
+        GroupedCard(ProfilePage.Section(.analytics, [.analytics]).title) {
             row()
         }
         .toggleStyle(.ryft)

@@ -7,18 +7,22 @@ enum SplashSpec {
     /// "Checking your account…" appears once the wait has lasted this long (a restore usually takes under a second; the first
     /// run waits up to the coordinator's `checkTimeout`).
     static let captionDelay: Duration = .seconds(3)
+    static let firstRunCaptionDelay: Duration = .seconds(1.5)
+
+    static func captionDelay(firstRun: Bool) -> Duration { firstRun ? firstRunCaptionDelay : captionDelay }
     /// The caption's top edge 50 below the mark's centre: its first line centres about 58 below it. The mark never moves.
     static let captionTop: CGFloat = 50
 }
 
 /// While the SDK reads the Keychain, and while the first run waits for the platform's answer: the mark on `background`,
-/// like the launch screen. After 3 s a caption says why it is still here ("Checking your account…", 13 pt
+/// like the launch screen. After a short delay a caption says why it is still here ("Checking your account…", 13 pt
 /// `textSecondary`, faded in with `Theme.Motion.quick`, at once under Reduce Motion, and announced). The wait is the
 /// environment's clock, so a test decides when it ends.
 struct SplashView: View {
+    var firstRun = false
     @Environment(\.appEnvironment) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var waiting = false
+    @State var waiting = false
 
     var body: some View {
         RyftMark()
@@ -50,8 +54,10 @@ struct SplashView: View {
                 .allowsHitTesting(false)
             }
             .background(Theme.background.ignoresSafeArea())
-            .task {
-                do { try await env.clock.sleep(for: SplashSpec.captionDelay) } catch { return }
+            .task(id: firstRun) {
+                guard !waiting else { return }
+                do { try await env.clock.sleep(for: SplashSpec.captionDelay(firstRun: firstRun)) } catch { return }
+                guard !Task.isCancelled else { return }
                 withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) { waiting = true }
                 AccessibilityNotification.Announcement(String(localized: "Checking your account…")).post()
             }
@@ -70,4 +76,10 @@ struct SplashView: View {
         .environment(\.appEnvironment, .preview())
         .preferredColorScheme(.dark)
         .dynamicTypeSize(.accessibility3)
+}
+
+#Preview("Splash · first run waiting") {
+    SplashView(firstRun: true, waiting: true)
+        .environment(\.appEnvironment, .preview())
+        .preferredColorScheme(.dark)
 }

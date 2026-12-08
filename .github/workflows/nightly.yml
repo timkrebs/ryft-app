@@ -11,6 +11,11 @@ on:
           What to Test, replacing the commit list (max 4000 characters). It goes to en-US, the app's only language.
         type: string
         default: ""
+      dry_run:
+        description: >-
+          Archive and export a signed IPA, but never upload it: no Distribute, no build tag (docs/CI.md → Dry run).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,11 +34,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - id: check
         env:
           NOTES_INPUT: ${{ inputs.notes }}
-        # Skipped when nothing landed since the last uploaded build (a manual run always builds).
+          MAC_POOL: ${{ vars.MAC_POOL }}
+        # Skipped when nothing landed since the last uploaded build (a manual run always builds), and while the Mac is
+        # off (MAC_POOL=free, docs/CI.md → Free runner): TestFlight builds only there, with Xcode 27.2.
         run: |
+          # Any case, as ios.yml's `==` compares.
+          if [ "$(printf '%s' "$MAC_POOL" | tr '[:upper:]' '[:lower:]')" = free ]; then
+            echo "::notice::MAC_POOL=free: the Mac is off, so no TestFlight build tonight. It builds again once the variable is gone (gh variable delete MAC_POOL)."
+            { echo "changed=false"; echo "notes="; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           last="$(git tag --list 'build/*' --sort=-creatordate | head -n1)"
           range="${last:+$last..}HEAD"
           count="$(git rev-list --count $range)"
@@ -71,4 +85,6 @@ jobs:
       environment: internal-testflight
       group: Internal
       notes: ${{ needs.changes.outputs.notes }}
+      # A schedule has no inputs, so this is false there.
+      dry_run: ${{ inputs.dry_run == true }}
     secrets: inherit

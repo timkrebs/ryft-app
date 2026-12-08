@@ -38,17 +38,35 @@ enum SleepLayout {
 struct SleepView: View {
     @Environment(AppState.self) private var state
     @Environment(ScreenModels.self) private var screens
+    @Environment(\.locale) private var locale
+    /// The coach row's Why sheet, open at Recovery.
+    @State private var whyOpening: CoachWhyOpening?
 
     private var model: SleepViewModel { screens.sleep }
 
+    /// The brief's Recovery slice in Day mode on the account's current day.
+    private var coachRow: CoachRowSlot? {
+        screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
+                               displayedDay: model.selectedDay)
+            .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
+    }
+
     var body: some View {
+        let night = model.mode == .day ? model.selectedDay : nil
+        // Keep the selected night's load running when the phone's today changes.
+        let refreshed = if let night { state.repository.detailFetchedAt(night) } else { state.lastUpdated }
+        let key = TaskKey(mode: model.mode, night: night, refreshed: refreshed, account: AccountBinding(state.env),
+                          schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
+                          plannerOnline: model.mode == .plan ? model.isOnline : nil)
         NavigationStack {
-            SleepPage(header: model.header, mode: Bindable(model).mode, modes: model.modes, step: step) {
+            SleepPage(header: model.header, mode: Bindable(model).mode, modes: model.modes, step: model.step(by:),
+                      structureV2: state.structureV2) {
                 switch model.mode {
                 case .day:
                     SleepDay(board: model.board, sleep: model.sleep, score: model.score, night: model.date,
                              numeralStyle: model.numeralStyle, showsHealthHint: model.hasNoHealthData,
-                             failure: model.failure, retry: { await model.load() }, signIn: { await model.signIn() })
+                             failure: model.failure, retry: { await model.load() }, signIn: { await model.signIn() },
+                             coachRow: coachRow)
                 case .week, .month:
                     SleepRangeSection(board: model.rangeBoard, numeralStyle: model.numeralStyle,
                                       showsHealthHint: model.hasNoHealthData, notice: notice,
@@ -67,10 +85,19 @@ struct SleepView: View {
             }
         }
         // Bedtime follows Bedtime & wake: a new schedule loads again (tonight's bedtime, until the picker moves).
-        .task(id: TaskKey(mode: model.mode, refreshed: state.lastUpdated,
-                          schedule: model.mode == .plan ? screens.bedtime.schedule : nil)) {
+        .task(id: key) {
             await model.load(bedtime: screens.bedtime)
+            guard !Task.isCancelled else { return }
+            if let announcement = model.takeStepAnnouncement(for: key.night) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
         }
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
+        }
+        // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
     }
 
     /// Today's calm card under the picker outside Day, while reads fail or the data is old.
@@ -81,16 +108,23 @@ struct SleepView: View {
 
     private struct TaskKey: Equatable {
         let mode: SleepMode
+        let night: String?
         let refreshed: Date?
+        let account: AccountBinding
         let schedule: SleepSchedule?
+        let plannerOnline: Bool?
     }
+}
 
-    /// A step re-reads the new night once it has loaded (§P4-8).
-    private func step(_ days: Int) {
-        Task {
-            await model.step(by: days)
-            AccessibilityNotification.Announcement(model.stepAnnouncement).post()
-        }
+extension SleepViewModel {
+    var coachScoreGuideDisplay: CoachScoreGuideDisplay {
+        let day = selectedDay
+        guard mode == .day, let sleep else { return CoachScoreGuideDisplay(day: day) }
+        let scored = nightScoring == .scored ? score : nil
+        let need = scored?.sleepNeedMin ?? sleep.need?.total
+        return CoachScoreGuideDisplay(day: day, sleep: .init(minutes: sleep.totalMin,
+                                                            need: need.flatMap { $0 > 0 ? $0 : nil },
+                                                            performance: scored?.sleepPerformance))
     }
 }
 
@@ -101,12 +135,24 @@ struct SleepPage<Content: View>: View {
     @Binding var mode: SleepMode
     let modes: [SleepMode]
     let step: (Int) -> Void
+    var structureV2 = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         ScreenScaffold(showsHeader: false) {
             VStack(spacing: 0) {
-                SleepHeader(content: header, step: step)
+                if structureV2 {
+                    VStack(spacing: 0) {
+                        HeaderActions()
+                            .headerEdgeButton()
+                            .frame(maxWidth: .infinity, minHeight: ScreenHeaderSpec.height, alignment: .trailing)
+                        SleepHeader(content: header, step: step)
+                            .accessibilitySortPriority(1)
+                    }
+                    .accessibilityElement(children: .contain)
+                } else {
+                    SleepHeader(content: header, step: step)
+                }
                 SleepModePicker(selection: $mode, modes: modes)
                     .padding(.top, SleepLayout.pickerGap)
                 content()
@@ -206,6 +252,8 @@ struct SleepDay: View {
     var retry: (() async -> Void)?
     /// A signed-out failure's button instead of Try again.
     var signIn: (() async -> Void)?
+    /// Today's brief, the Recovery slice, on the latest night (`app.structure_v2`); nil hides it, no placeholder kept.
+    var coachRow: CoachRowSlot?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -228,11 +276,18 @@ struct SleepDay: View {
                 HealthAccessHint()
                     .padding(.top, SleepLayout.cardGap)
             }
+            if let coachRow {
+                CoachRow(coachRow.content, action: coachRow.open)
+                    .padding(.top, SleepLayout.cardGap)
+                    .transition(.opacity)
+            }
             if let sleep, board.look == .night {
                 SleepNightCards(sleep: sleep, score: score)
                     .padding(.top, SleepLayout.cardGap)
             }
         }
+        // The coach row comes and goes with 250 ms opacity, the cards below moving with it; a cut under Reduce Motion.
+        .animation(Theme.Motion.respecting(reduceMotion), value: coachRow != nil)
     }
 
     /// The time asleep as the hero numeral, unlit "0:00" without one; a new night or value cross-fades (250 ms, none

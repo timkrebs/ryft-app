@@ -384,6 +384,28 @@ struct InsightsDataTests {
         #expect(card.note == String(localized: "SDNN"))
     }
 
+    @Test(.timeLimit(.minutes(1)))
+    func conflictingTrends_194_4_useEachSeriesOwnStatusPeriods() async throws {
+        let hrv = [0: 56.0, 1: 50, 2: 50, 3: 50, 4: 90, 5: 50, 6: 50, 7: 50, 8: 50]
+        let (vm, state, source) = Self.scripted([.hrv: hrv])
+        var month = try await source.trends(metric: .hrv, range: .month)
+        let markedDay = try #require(month.points.first { $0.value == 90 }?.day)
+        month.statusPeriods = [StatusPeriod(status: .sick, from: markedDay, until: markedDay, updatedAt: state.env.clock.now())]
+        _ = await state.repository.store(trend: month, metric: .hrv, range: .month).committed()
+
+        vm.range = .quarter
+        await vm.load()
+        let quarter = try #require(state.cachedTrend(.hrv, range: .quarter))
+        #expect(quarter.statusPeriods?.isEmpty == true)
+        #expect(state.cachedTrend(.hrv, range: .month)?.statusPeriods == month.statusPeriods, "the monthly copy is still fresh")
+
+        let card = vm.card(.hrv, showsMarks: true)
+        #expect(card.statusMarks.isEmpty && card.statusNames.isEmpty)
+        #expect(card.avg == quarter.avg && card.max == 90)
+        #expect(card.delta == MetricDelta(current: 56, reference: 340.0 / 6))
+        #expect(card.band == 50...50, "the monthly copy still excludes its marked value from the usual range")
+    }
+
     @Test("S3: a read that fails leaves no series: \"Not loaded\" once the load is over, pending before; no band note", .timeLimit(.minutes(1)))
     func failedRead() async throws {
         let hold = RequestHold()
@@ -501,6 +523,7 @@ private final class ScriptedTrends: RyftDataSource, @unchecked Sendable {
     }
     func workout(id: UUID) async throws -> WorkoutDetail { try await MockDataSource.shared.workout(id: id) }
     func insights() async throws -> [Insight] { try await MockDataSource.shared.insights() }
+    func age() async throws -> RyftAge { try await MockDataSource.shared.age() }
     func recompute(from: Date, to: Date) async throws {}
     func deleteMe() async throws -> AccountDeleted { try await MockDataSource.shared.deleteMe() }
 }

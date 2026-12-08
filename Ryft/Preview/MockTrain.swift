@@ -59,6 +59,11 @@ enum MockTrain {
     static let pushUp = ex(27, "push-up", "Push-up", "Liegestütz", .bodyweight, [.chest], [.triceps, .frontDelts], equipment: ["mat"], load: .bodyweight, bw: 0.64)
     static let cableFly = ex(28, "cable-fly", "Cable fly", "Kabelzug-Fliegende", .cable, [.chest])
 
+    static func fixtureVolume(_ sets: [SessionSet]) -> Double {
+        sets.filter { !$0.isWarmup && $0.completedAt != nil }
+            .reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
+    }
+
     static let exercises: [Exercise] = [
         squat, bench, deadlift, ohp, row, pullUp, dip, inclineDB, dbRow, lateral, curl, pushdown, facePull, pulldown,
         legPress, rdl, splitSquat, legCurl, calfRaise, frontSquat, snatch, cleanJerk, swing, plank, erg, hipThrust,
@@ -204,9 +209,11 @@ enum MockTrain {
     // MARK: history
 
     /// Completed sessions over the last 90 days, oldest first.
-    static let history: [TrainSession] = {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: .now)
+    static let history = makeHistory(in: MockData.window)
+
+    static func makeHistory(in window: MockData.Window) -> [TrainSession] {
+        let cal = window.calendar
+        let today = window.lastDay
         let rotation = [upperA, lowerA, upperB, lowerB]
         var out: [TrainSession] = []
         var count = 0
@@ -248,12 +255,12 @@ enum MockTrain {
             let load = MockTrainScoring.load(of: s)
             s.muscularTrimp = load
             s.strain = MockTrainScoring.strain(forTrimp: load)
-            s.volumeKg = Volume.of(exercises.flatMap(\.sets))
+            s.volumeKg = MockTrain.fixtureVolume(exercises.flatMap(\.sets))
             out.append(s)
             count += 1
         }
         return out
-    }()
+    }
 
     /// Typical working weight where the plan prescribes by RPE / %.
     private static func workingWeight(for e: Exercise) -> Double? {
@@ -282,7 +289,7 @@ enum MockTrain {
     }
 
     static func sessions(on day: String) -> [SessionSummary] {
-        history.filter { DayFormat.string(from: $0.startedAt) == day }.map(SessionSummary.init)
+        history.filter { DayFormat.string(from: $0.startedAt, calendar: MockData.calendar) == day }.map(SessionSummary.init)
     }
 
     /// The exercise page's "no trend yet" (`b-15` states): only the latest session with `id`, so one e1RM point; its
@@ -431,12 +438,13 @@ final class MockTrainSource: TrainDataSource, @unchecked Sendable {
         var customExercises: [Exercise] = []
         var myPlans: [Plan] = MockTrain.plans.filter { !$0.isBuiltin }
         var enrollment: Enrollment? = MockTrain.enrollment
-        var sessions: [UUID: TrainSession] = Dictionary(MockTrain.history.map { ($0.id, $0) },
-                                                        uniquingKeysWith: { a, _ in a })
+        private let history: @Sendable () -> [TrainSession]
+        lazy var sessions: [UUID: TrainSession] = Dictionary(history().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
         var allPlans: [Plan] { MockTrain.plans.filter(\.isBuiltin) + myPlans }
 
-        init(_ start: Start) {
+        init(_ start: Start, history: @escaping @Sendable () -> [TrainSession]) {
+            self.history = history
             guard start == .empty else { return }
             myPlans = []
             enrollment = nil
@@ -446,12 +454,14 @@ final class MockTrainSource: TrainDataSource, @unchecked Sendable {
 
     private let lock = NSLock()
     private let start: Start
+    private let history: @Sendable () -> [TrainSession]
     private var state: State
 
     /// `shared` is demo data's; a preview of another state makes its own.
-    init(start: Start = .demo) {
+    init(start: Start = .demo, history: @escaping @Sendable () -> [TrainSession] = { MockTrain.history }) {
         self.start = start
-        state = State(start)
+        self.history = history
+        state = State(start, history: history)
     }
 
     private func locked<T>(_ body: (inout State) throws -> T) rethrows -> T {
@@ -460,7 +470,7 @@ final class MockTrainSource: TrainDataSource, @unchecked Sendable {
 
     /// Back to launch (`AppState.reset`: Demo data switched, the account changed): what the demo logged, saved, created
     /// or enrolled in goes, so a workout the exit discarded doesn't come back with Demo data on again.
-    func reset() { locked { $0 = State(start) } }
+    func reset() { locked { $0 = State(start, history: history) } }
 
     func exercises() async throws -> [Exercise] { locked { MockTrain.exercises + $0.customExercises } }
 
@@ -583,7 +593,7 @@ final class MockTrainSource: TrainDataSource, @unchecked Sendable {
         let load = MockTrainScoring.load(of: s)
         s.muscularTrimp = load
         s.strain = MockTrainScoring.strain(forTrimp: load)
-        s.volumeKg = Volume.of(s.exercises.flatMap(\.sets))
+        s.volumeKg = MockTrain.fixtureVolume(s.exercises.flatMap(\.sets))
         state.sessions[id] = s
         var prs: [PersonalRecord] = []
         for e in s.exercises {

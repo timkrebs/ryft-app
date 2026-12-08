@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 final class ProfileViewModel {
     private let state: AppState
     private let sync: SyncService
-    private let coordinator: SyncCoordinator
+    private let homeSync: HomeSyncModel?
     private let apiStatus: APIStatus
     private let onboarding: OnboardingCoordinator?
     /// The live workout's coordinator: what ending the demo would discard, and the discard (ADR 0019). Nil in previews
@@ -25,17 +25,19 @@ final class ProfileViewModel {
     let devices: DevicesViewModel
 
     init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, onboarding: OnboardingCoordinator? = nil,
-         apiStatus: APIStatus? = nil, devices selection: TrackerSelectionStore? = nil, train: TrainCoordinator? = nil) {
+         apiStatus: APIStatus? = nil, devices selection: TrackerSelectionStore? = nil, train: TrainCoordinator? = nil,
+         homeSync: HomeSyncModel? = nil) {
         self.state = state
         self.sync = sync
-        self.coordinator = coordinator
+        self.homeSync = homeSync
         self.onboarding = onboarding
         self.train = train
         self.apiStatus = apiStatus ?? .shared
-        bodySettings = BodySettingsEditor(state: state)
+        bodySettings = onboarding?.bodySettings ?? BodySettingsEditor(state: state)
         let devices = DevicesViewModel(state: state, selection: selection ?? TrackerSelectionStore(env: state.env))
         self.devices = devices
-        let details = SyncDetailsModel(state: state, sync: sync, coordinator: coordinator, apiStatus: apiStatus)
+        let details = SyncDetailsModel(state: state, sync: sync, coordinator: coordinator, apiStatus: apiStatus,
+                                       onboarding: onboarding)
         syncDetails = details
         // The read pipeline's record and Sync details' state through the report's allow-list (never its
         // support text); the trackers' ids while `devices.setup` is on.
@@ -49,6 +51,9 @@ final class ProfileViewModel {
         // Sync details' "Waiting to send": Train's outbox and the reports kept for later, read as they are.
         details.trainOutbox = train?.sync
         details.reportsWaiting = { [weak report] in report?.waiting ?? 0 }
+        // A Check with RYFT that brought no word is the side's: Demo data switched either way, a sign-out or another account
+        // forgets it with the other account-state forgetters (security review round 4).
+        state.forgetsAccountState { [weak self] in self?.forgetConsentCheck() }
     }
 
     private var env: AppEnvironment { state.env }
@@ -62,6 +67,9 @@ final class ProfileViewModel {
     /// The platform's `User` while it is the account's. In demo mode the store holds the demo's (`MockData.user`), which
     /// never stands in for a signed-in account: its name, email, provider and zone come from the session then.
     private var accountUser: User? { env.isDemo ? nil : state.user }
+
+    /// The account's cached RYFT Plus (nil in Demo data: the demo's person isn't the account).
+    var accountPlus: Plus? { accountUser?.plus }
 
     /// `User.name` → email → "Apple ID".
     var accountTitle: String {
@@ -121,12 +129,12 @@ final class ProfileViewModel {
     /// The status tap's work in flight (tests await it).
     @ObservationIgnored private(set) var statusWork: Task<Void, Never>?
 
-    /// The Email row: only while the name is the title (an email title says it already; "Apple ID" has none).
-    var showsEmailRow: Bool { isSignedIn && identity.source == .name && accountEmail != nil }
+    /// The Account page shows the email whenever the signed-in account has one.
+    var showsEmailRow: Bool { isSignedIn && accountEmail != nil }
 
     /// The platform's `User.provider`, else the session's `app_metadata.provider` (always the session's in demo mode).
     var provider: String? { accountUser?.provider ?? auth.provider }
-    var canChangePassword: Bool { provider == "email" }
+    var canChangePassword: Bool { auth.authEntry.emailEnabled && provider == "email" }
 
     struct Badge: Equatable {
         let title: String
@@ -136,6 +144,7 @@ final class ProfileViewModel {
     var providerBadge: Badge? {
         switch provider {
         case "apple": return Badge(title: String(localized: "Apple"), systemImage: "apple.logo")
+        case "google": return Badge(title: String(localized: "Google"), systemImage: "person.crop.circle")
         case "email": return Badge(title: String(localized: "Email"), systemImage: "envelope.fill")
         default: return nil
         }
@@ -167,6 +176,19 @@ final class ProfileViewModel {
     /// works (`AuthService.beforeSignOut`, on the default session), which can take a while: meanwhile the pill is busy and
     /// a consent withdrawal can't start, because the sign-out would end it unsent (security review round 3, C).
     private(set) var loggingOut = false
+
+    // MARK: a sign-in method before log out (RFT-195)
+
+    /// Whether Log out has to ask about the account's sign-in methods first: only a build that offers Apple and Google and
+    /// no email sign-in (`AuthEntry.social`). Every other build logs out as it always did.
+    var logOutMayNeedSignInMethod: Bool { isSignedIn && auth.authEntry == .social }
+
+    /// This build can't sign the account in again (`AuthService.signInMethodMissing`). Sign-in methods shows "before you
+    /// log out" while this holds.
+    var signInMethodMissing: Bool { auth.signInMethodMissing }
+
+    /// Log out's decision: Sign-in methods first (true) or the usual confirmation (`AuthService.signOutNeedsSignInMethod`).
+    func logOutNeedsSignInMethod() async -> Bool { await auth.signOutNeedsSignInMethod() }
 
     /// Activities and nights on this iPhone the platform hasn't confirmed, recordings not saved: what logging out
     /// would delete. Above 0, the confirmation lists them and offers "Send first" (design.md §8.4).
@@ -218,11 +240,14 @@ final class ProfileViewModel {
         await logOut()
         return .loggedOut
     }
-    func deleteAccount() async {
-        let account = auth.accountID, changes = auth.accountChanges
+    /// The confirmation belongs to the account that opened it, even if its action starts after an account switch.
+    func deleteAccount(confirmedFor confirmation: AccountBinding) async {
+        guard confirmation.isCurrent(in: env) else { return }
+        let account = confirmation.account, changes = confirmation.changes
         let deleted = await auth.deleteAccount()
         // Deleted: this phone forgets the account's tracker steps too (what it wore went with the store).
         if let account, auth.accountID != account { onboarding?.forgetTrackerSteps(of: account) }
+        if deleted, let account { PushRegistrar.forgetAnswers(for: account, in: env.defaults) }
         // Not deleted, and still that account: what the deletion held goes up again (the queue stopped for it).
         if !deleted, account != nil, auth.accountID == account, auth.accountChanges == changes {
             await env.uploader.flush()
@@ -247,20 +272,33 @@ final class ProfileViewModel {
         showsAccountConsent && (state.user?.hasConsented(to: onboarding?.policyVersion) ?? false)
     }
 
-    /// The consent row's value in `warning`: not given, or to an older policy.
-    var consentNeedsAttention: Bool { showsAccountConsent && !consentIsCurrent }
+    /// This phone agreed to the policy in force and RYFT's own word on it is still out (`ConsentState.unsettledAgreement`,
+    /// ADR 0025): the consent is given (RYFT recorded it at the `204`; only this iPhone's uploads wait), whatever the
+    /// account cached says (code review S2; security review round 2, N2). Not "Not given", and nothing to agree to
+    /// again: Privacy asks RYFT again instead, and Withdraw is offered.
+    var consentAwaitsConfirmation: Bool {
+        guard showsAccountConsent, let version = onboarding?.policyVersion else { return false }
+        return env.consent.unsettledAgreement == version
+    }
+
+    /// The consent row's value in `warning`: not given, or to an older policy. Given and not confirmed yet is neutral.
+    var consentNeedsAttention: Bool { showsAccountConsent && !consentIsCurrent && !consentAwaitsConfirmation }
 
     var consentText: String {
         guard showsAccountConsent else {
             return String(localized: "Not shown",
                           comment: "Profile → Privacy → Health-data consent with Demo data on: the account's consent isn't shown.")
         }
+        // Given: RYFT recorded it at the 204; the footer says what this iPhone still waits for.
+        if consentAwaitsConfirmation { return String(localized: "Given") }
         guard state.user?.consent != nil else { return String(localized: "Not given") }
         return consentIsCurrent ? String(localized: "Given") : String(localized: "Policy updated")
     }
 
     /// "Agreed on 20 Oct 2026 · policy 2026-10-20"; with Demo data on, why the account's isn't shown and where it is; while a
-    /// withdrawal is on its way, that it is (D6).
+    /// withdrawal is on its way, that it is and that nothing syncs meanwhile (D6; security review round 2, S-1); given here
+    /// and not confirmed yet, that RYFT recorded it and this iPhone starts syncing once it hears back, offline that it
+    /// asks again once back online (security review round 2, N2; code review round 2, 3).
     var consentDetail: String? {
         guard isSignedIn else { return nil }
         guard !env.isDemo else {
@@ -268,8 +306,16 @@ final class ProfileViewModel {
                           comment: "Footer under Profile → Privacy with Demo data on while signed in.")
         }
         guard !withdrawingConsent else {
-            return String(localized: "Withdrawing your consent. Syncing stops once RYFT confirms.",
-                          comment: "Profile → Privacy footer while the consent withdrawal request is on its way.")
+            return String(localized: "Withdrawing your consent. Nothing syncs while it's on its way.",
+                          comment: "Profile → Privacy footer while the consent withdrawal request is on its way: every upload waits meanwhile.")
+        }
+        if consentAwaitsConfirmation {
+            guard env.connectivity.isOnline else {
+                return String(localized: "RYFT has recorded your consent. This iPhone asks RYFT again once it's back online, then starts syncing.",
+                              comment: "Profile → Privacy footer, offline: consent given here, RYFT's answer to this iPhone still out.")
+            }
+            return String(localized: "RYFT has recorded your consent. This iPhone starts syncing once it hears back.",
+                          comment: "Profile → Privacy footer: consent given here and recorded by RYFT; this iPhone waits for its answer.")
         }
         guard let c = state.user?.consent else {
             return String(localized: "RYFT doesn't sync or score your health data until you agree.")
@@ -282,8 +328,11 @@ final class ProfileViewModel {
     /// or no session), so they are dimmed and say why (`withdrawalHoldReason`). It ends with the answer, as soon as it is
     /// recorded (the consent gone from the account: `storeConsentWithdrawn`), not after the re-check that follows (security
     /// review N-3); or with a failure, or an account change that ended it unsent. A withdrawal starts only from a current
-    /// consent (`ProfileRows`), so the consent is there until it is recorded.
-    var withdrawingConsent: Bool { (onboarding?.isWithdrawing ?? false) && state.user?.consent != nil }
+    /// consent, or one given here and not confirmed yet (`ProfileRows`), so either is there until it is recorded (the
+    /// withdrawal removes the agreement as it records it).
+    var withdrawingConsent: Bool {
+        (onboarding?.isWithdrawing ?? false) && (state.user?.consent != nil || consentAwaitsConfirmation)
+    }
     var consentError: String? { onboarding?.errorMessage }
     /// Status and request ID of `consentError`, behind its Details.
     var consentErrorDetails: String? { onboarding?.errorDetails }
@@ -293,6 +342,12 @@ final class ProfileViewModel {
     static var withdrawalHoldReason: String {
         String(localized: "Waiting for your consent withdrawal to finish.",
                comment: "Profile, a consent withdrawal on its way: why Demo data and Log out are dimmed (either would end it). Their detail, line, hint.")
+    }
+
+    /// The withdrawal confirmation's message. A withdrawal deletes the weekly RYFT Age rows and the heart-zone minutes of
+    /// the days (D336), so it says so; Export my data first carries the RYFT Age history (`DataExport.RyftAgeHistory`).
+    static var withdrawalConsequences: String {
+        String(localized: "RYFT stops syncing and scoring your health data, and deletes your RYFT Age history and heart-zone minutes. Your other scores stay readable, and you can export your data first or delete your account at any time.")
     }
 
     /// What VoiceOver hears when the platform confirmed the withdrawal (a failure announces itself through its message).
@@ -309,13 +364,87 @@ final class ProfileViewModel {
     /// answer recorded, before the re-check: security review N-3); a failure or an account change that ended it unsent
     /// says nothing here.
     func withdrawConsent() async {
-        // Not while Log out runs (`loggingOut`): its sign-out would end the withdrawal unsent. The row is disabled then too.
-        guard !loggingOut else { return }
+        // Not while Log out runs (`loggingOut`): its sign-out would end the withdrawal unsent. Nor while Check with RYFT
+        // asks (code review round 2, 7): its answer, handled after the DELETE, could end the hold early. The row is
+        // disabled then too.
+        guard !loggingOut, !checkingConsent else { return }
+        // Nor while an export runs ("Export my data first"): the DELETE would erase the RYFT Age weeks (D336) before the
+        // export has fetched them or said that it couldn't (Codex review of the RFT-142 follow-up). The row is disabled.
+        guard !exporting else { return }
         await onboarding?.withdrawConsent(onRecorded: { [self] in announce(Self.consentWithdrawnAnnouncement) })
     }
 
     /// The consent screen, again.
     func reviewConsent() { onboarding?.show(.consent) }
+
+    /// "Check with RYFT" is on its way (its row is busy, Withdraw consent is dimmed).
+    private(set) var checkingConsent = false
+
+    /// A Check with RYFT that brought no word: the failure that came back instead, nil when nothing did.
+    private struct ConsentCheckFailure {
+        var error: (any Error)?
+    }
+
+    /// The last Check with RYFT brought no word (`consentCheckMessage`, `consentCheckDetails`).
+    private var consentCheckFailure: ConsentCheckFailure?
+
+    /// An account change (`accountChanged(from:)`) or the Demo data switch (an account-state forgetter, `init`): the previous side's Check
+    /// with RYFT failure, its words and its request ID, never shows under the next one's agreement (security review round 4).
+    func forgetConsentCheck() {
+        consentCheckFailure = nil
+    }
+
+    /// Check with RYFT can ask: online, and no withdrawal on its way. Offline the row is dimmed and the footer says this
+    /// iPhone asks again once it's back online (code review round 2, 3).
+    var canCheckConsent: Bool { consentAwaitsConfirmation && env.connectivity.isOnline && !withdrawingConsent }
+
+    /// Check with RYFT's VoiceOver hint while it's dimmed offline: why (UI validation round 3).
+    var checkConsentHint: String? {
+        guard consentAwaitsConfirmation, !env.connectivity.isOnline else { return nil }
+        return String(localized: "Available when this iPhone is online.",
+                      comment: "VoiceOver hint on Profile → Privacy → Check with RYFT, dimmed while offline.")
+    }
+
+    /// "Check with RYFT", for a consent given here and not confirmed yet: RYFT is asked again, as the person's own read
+    /// (`OnboardingCoordinator.confirmAgreement`: `/v1/me` asked for after the agreement, not held by a `Retry-After`).
+    /// Its answer decides the row: confirmed, "Given" without the line; without the consent, "Not given" and Review and
+    /// agree. No word (no answer within the check's 10 s, a failure): one line says so (`consentCheckMessage`), with the
+    /// failure's status and request ID behind Details (`consentCheckDetails`).
+    func checkConsent() async {
+        guard canCheckConsent, !checkingConsent else { return }
+        checkingConsent = true
+        consentCheckFailure = nil
+        defer { checkingConsent = false }
+        guard case .unconfirmed(let failure)? = await onboarding?.confirmAgreement() else { return }
+        consentCheckFailure = ConsentCheckFailure(error: failure)
+    }
+
+    /// Under Privacy after a Check with RYFT that brought no word, while the consent still waits for it, online only (code
+    /// review round 3, 4: offline the footer says when RYFT is asked again). An answer RYFT sent back is said in its words
+    /// (`APIError`'s own for a `429` or a `503`, code review round 3, S); "RYFT didn't answer" only when nothing came back
+    /// (no answer within the check's wait, a timeout, the connection lost).
+    var consentCheckMessage: String? {
+        guard let consentCheckFailure, consentAwaitsConfirmation, !checkingConsent, env.connectivity.isOnline else {
+            return nil
+        }
+        guard let failure = consentCheckFailure.error, !Self.noResponse(failure) else {
+            return String(localized: "RYFT didn't answer. Try again in a moment.",
+                          comment: "Profile → Privacy, after Check with RYFT: nothing came back from RYFT (no answer in time, the connection lost).")
+        }
+        return OnboardingCoordinator.fallbackMessage(for: failure)
+    }
+
+    /// No response came back at all: a transport failure.
+    private static func noResponse(_ error: any Error) -> Bool {
+        if case .transport? = error as? APIError { return true }
+        return error is URLError
+    }
+
+    /// Status and request ID of the failure behind `consentCheckMessage`, behind its Details (hard rule 6).
+    var consentCheckDetails: String? {
+        guard consentCheckMessage != nil else { return nil }
+        return consentCheckFailure?.error?.diagnosticDetails
+    }
 
     var policyPage: LegalPage { onboarding?.policyPage ?? .privacy }
 
@@ -338,15 +467,15 @@ final class ProfileViewModel {
     func refreshHealthStatus() async { healthStatus = await env.health.accessStatus() }
 
     func requestHealthAccess() async {
-        try? await env.health.requestAuthorization()
+        await HealthBootstrap.requestAccess(in: env, using: env.health)
         await refreshHealthStatus()
     }
 
     // MARK: sync
 
-    var lastSyncText: String { SyncDetailsModel.lastSyncWords(settings.lastSync, now: env.clock.now()) }
+    var lastSyncText: String { SyncDetailsModel.lastSyncWords(state.appleHealthLastSync, now: homeSync?.now ?? env.clock.now()) }
     var deviceIDText: String { String(settings.deviceId.uuidString.prefix(8)) + "…" }
-    var isSyncing: Bool { sync.isSyncing }
+    var isSyncing: Bool { env.isDemo ? state.demoSyncInFlight : sync.isSyncing }
     var syncProgress: String { sync.progress.isEmpty ? String(localized: "Syncing…") : sync.progress }
 
     enum SyncNotice: Equatable {
@@ -360,20 +489,28 @@ final class ProfileViewModel {
         return nil
     }
 
-    var canSync: Bool { !sync.isSyncing && settings.isConfigured && auth.isSignedIn && !env.isDemo }
+    var canSync: Bool { homeSync?.canSync ?? (settings.isConfigured && auth.isSignedIn && !env.isDemo) }
 
-    /// Like pull to refresh: the upload starts, today and the sync status load at once, the rest after.
+    /// The status row's retry and the connection test: the shared sync, untracked, back when the spinner ends.
     func syncNow() async {
-        await state.pullToRefresh(coordinator: coordinator)
+        await homeSync?.syncUntracked()
+    }
+
+    /// Profile's Sync now row: the shared sync as `profile_button` (`sync_triggered`, `sync_completed`).
+    func syncNowFromProfile() async {
+        await homeSync?.sync(trigger: .profileButton)
     }
 
     // MARK: notifications
 
-    /// The preferences belong to a platform account. With `push.enabled` off the
-    /// screen explains the rollout instead.
-    var showsNotifications: Bool { auth.isSignedIn && !env.isDemo }
+    /// Demo data can open Notifications for its local reminder. The account's server preferences require a session.
+    var showsNotifications: Bool {
+        env.isDemo ? env.flags.isOn(.notificationsReminders) : auth.isSignedIn
+    }
     /// Profile → Training (Advance to the next exercise) only where Train is on, like the other Train surfaces.
     var showsTraining: Bool { env.flags.isOn(.trainEnabled) }
+    /// Profile → Training's import rows (`ImportCoordinator.isEnabled`'s flag), with or without Train.
+    var showsImport: Bool { env.flags.isOn(.trainImport) }
     /// Profile → Training → Session layout. With the flag off a session is always List, so there is nothing to choose (L5).
     var showsSessionLayout: Bool { env.flags.isOn(.focusedSession) }
 
@@ -485,22 +622,65 @@ final class ProfileViewModel {
     var exportFolder = FileManager.default.temporaryDirectory
 
     func export() async {
+        guard !exporting else { return }
         exporting = true
         exportError = nil
         defer { exporting = false }
         // The archive takes a while: an account change meanwhile (even A, B, then A again) or the Demo data switch
         // makes it someone else's.
         let owner = AccountBinding(env)
+        let api = env.api
+        @MainActor func fetchMealPage(_ cursor: UUID?) async throws -> NutritionMealExportPage {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let page = try await self.auth.withBoundAccount(owner) {
+                try await api.nutritionMealExport(after: cursor)
+            }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return page
+        }
+        let mealExport: (@MainActor (UUID?) async throws -> NutritionMealExportPage)?
+        if owner.demo {
+            mealExport = nil
+        } else {
+            mealExport = fetchMealPage
+        }
+        // RYFT Age's stored weeks (D336): a withdrawal deletes them, so the export offered before one carries them.
+        @MainActor func fetchAge() async throws -> RyftAge {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let answer = try await self.auth.withBoundAccount(owner) { try await api.age() }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return answer
+        }
+        // Asked whatever this iPhone's flag says: the platform keeps the weeks while `age.enabled` is off, and a 404 or
+        // a failure is said in the file and before sharing (`DataExport.RyftAgeHistory`), never left out silently.
+        let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
+        // The status periods (D332), on the export's own binding-guarded read, never through the status sheet's store.
+        // `GET` is outside the beta gate and answered whatever the flag, so it is asked whatever this iPhone's flag says.
+        @MainActor func fetchStatus() async throws -> StatusState {
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            let answer = try await self.auth.withBoundAccount(owner) { try await api.status() }
+            guard owner.isCurrent(in: self.env) else { throw CancellationError() }
+            return answer
+        }
+        let statusExport: (@MainActor () async throws -> StatusState)? = owner.demo ? nil : fetchStatus
         do {
             // The import job of the binding the export started for (read now; decoded off the main actor).
             let pendingImport = await PendingImportExport.make(persistence: env.persistence,
                                                                account: ImportMappingStore(env: env).account)
-            let archive = try await DataExport.archive(source: state.source, train: env.api,
-                                                       rememberedMatches: ImportMappingStore(env: env).records(),
-                                                       activities: env.api, onPhone: env.activities,
-                                                       pendingImport: pendingImport)
             guard owner.isCurrent(in: env) else { return }
-            exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder))
+            let archive = try await DataExport.archive(source: state.source, train: api,
+                                                       rememberedMatches: ImportMappingStore(env: env).records(),
+                                                       activities: api, onPhone: env.activities,
+                                                       pendingImport: pendingImport, meals: mealExport, age: ageExport,
+                                                       status: statusExport)
+            try Task.checkCancellation()
+            guard owner.isCurrent(in: env) else { return }
+            exported = ExportedFile(url: try DataExport.write(archive, to: exportFolder),
+                                    nutritionDiaryStatus: archive.nutritionDiary?.status,
+                                    ryftAgeStatus: archive.ryftAge?.status)
             env.analytics.track(.featureUsed(.dataExported))
         } catch where error.isCancellation {
             return
@@ -568,16 +748,27 @@ final class SyncDetailsModel {
     private let sync: SyncService
     private let coordinator: SyncCoordinator
     private let apiStatus: APIStatus
+    /// Asked first about a gate's hold (`idleState`), as Today asks it.
+    private let onboarding: OnboardingCoordinator?
 
     private(set) var isRunning = false
     private(set) var hasQueuedRun = false
     private(set) var copied = false
 
-    init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, apiStatus: APIStatus? = nil) {
+    #if DEBUG
+    /// Sync details' body passes on this model: a hosted test pins how many opening the page costs (each pass reads the
+    /// store). Not observed, so counting doesn't render.
+    @ObservationIgnored private(set) var bodyPasses = 0
+    func countBodyPass() { bodyPasses += 1 }
+    #endif
+
+    init(state: AppState, sync: SyncService, coordinator: SyncCoordinator, apiStatus: APIStatus? = nil,
+         onboarding: OnboardingCoordinator? = nil) {
         self.state = state
         self.sync = sync
         self.coordinator = coordinator
         self.apiStatus = apiStatus ?? .shared
+        self.onboarding = onboarding
     }
 
     private var env: AppEnvironment { state.env }
@@ -630,9 +821,10 @@ final class SyncDetailsModel {
         }
     }
 
-    /// Between runs: never "Up to date" after a held, failed or stopped run (`SyncIdleState`).
+    /// Between runs: never "Up to date" after a held, failed or stopped run (`SyncIdleState`). A gate's hold asks
+    /// onboarding first, as Today does: just agreed, with RYFT's word still out, it's "Paused", not "Action needed".
     var idleState: SyncIdleState {
-        SyncIdleState.decide(pausedFor: sync.pausedFor, offline: isOffline,
+        SyncIdleState.decide(pausedFor: sync.pausedFor, pendingGate: onboarding.map { $0.pendingGate }, offline: isOffline,
                              failed: engine.lastError != nil || sync.lastError != nil, backfillDone: engine.backfillDone,
                              backlog: sync.hasBacklog, uploaded: env.isDemo || env.settings.lastSync != nil)
     }
@@ -653,11 +845,13 @@ final class SyncDetailsModel {
 
     /// The last good upload's age in words, for Sync details and Profile's "Last sync" row alike.
     static func lastSyncWords(_ date: Date?, now: Date) -> String {
-        guard let date else { return String(localized: "Never") }
+        guard let date else { return String(localized: "Never", comment: "Last sync time for a source that has never synced.") }
         let formatter = RelativeDateTimeFormatter()
         formatter.dateTimeStyle = .named
         formatter.unitsStyle = .full
-        return formatter.localizedString(for: min(date, now), relativeTo: now)
+        // Both screens show the first minute as “now”, including when switching tabs after a sync.
+        let displayed = now.timeIntervalSince(date) < 60 ? now : date
+        return formatter.localizedString(for: displayed, relativeTo: now)
     }
 
     // MARK: waiting to send
@@ -674,16 +868,68 @@ final class SyncDetailsModel {
     var unsentWorkouts: Int { trainOutbox?.pendingCount ?? 0 }
     var unsentReports: Int { reportsWaiting() }
 
-    /// Why the queued workouts wait, when a gate holds them (Today's words for a gate the user can pass).
+    /// Workouts an earlier version left without an owner, which RYFT sends nowhere (`TrainSyncService.quarantinedCount`).
+    var unownedWorkouts: Int { trainOutbox?.quarantinedCount ?? 0 }
+
+    /// Why those workouts weren't sent, under Workouts; nil when there are none.
+    var unownedWorkoutsText: String? {
+        let count = unownedWorkouts
+        guard count > 0 else { return nil }
+        return String(
+            localized: "\(count) workouts from an earlier version weren't sent: RYFT can't tell whether they were logged with Demo data.",
+            comment: "Sync details → Workouts: an earlier version kept these without an owner, so none was sent. 1: how many.")
+    }
+
+    /// Workouts RYFT queued again that wait until it has confirmed a custom exercise they use is in the account's exercise
+    /// library (`TrainSyncService.exerciseHeldCount`). Nil when there are none.
+    var exerciseHeldWorkoutsText: String? {
+        let count = trainOutbox?.exerciseHeldCount ?? 0
+        guard count > 0 else { return nil }
+        return String(
+            localized: "\(count) workouts wait on this iPhone: RYFT hasn't confirmed yet that a custom exercise they use is in your library.",
+            comment: "Sync details → Workouts: RYFT queued these again, and they wait until it has read your exercise library and found their custom exercise there. 1: how many.")
+    }
+
+    /// "Send to my account"'s confirmation: how many go, all of them.
+    var claimConfirmTitle: String {
+        String(localized: "Send \(unownedWorkouts) workouts to your account?",
+               comment: "Sync details → Send to my account → confirmation title. 1: how many workouts, all of them.")
+    }
+
+    /// "Send to my account" is offered: an account is signed in and Demo data is off (never to demo's platform).
+    var canClaimUnownedWorkouts: Bool { unownedWorkouts > 0 && trainOutbox?.canClaimUnownedSessions == true }
+
+    /// "Send to my account": the user says they're the signed-in account's; they're queued for it and go.
+    func claimUnownedWorkouts() async {
+        await trainOutbox?.claimUnownedSessions()
+    }
+
+    /// Why the queued workouts wait, when a gate holds them: Today's words for a gate the user can pass, asked of
+    /// onboarding first as the State row does (`SyncIdleState.held`). A hold no step answers says what it waits for by
+    /// its cause (code review S2; round 2, 6): RYFT's confirmation only while this phone's agreement is unsettled and no
+    /// withdrawal holds instead (security review round 3, N-a), the policy in force, otherwise only that it's paused.
     var workoutsHeldText: String? {
-        guard unsentWorkouts > 0 else { return nil }
-        switch trainOutbox?.heldAt {
-        case .gate(let code)?: return SyncIdleState.actionNeeded(code == .inviteRequired ? .invite : .consent).text
-        case .policyUnknown?:
+        guard unsentWorkouts > 0, let hold = trainOutbox?.heldAt else { return nil }
+        // Not during a withdrawal, on its way or without an answer: nothing waits for a confirmation then (N-a).
+        let awaits = onboarding?.awaitsConfirmation ?? env.consent.awaitsConfirmation
+        let cause = SyncIdleState.PauseCause.of(hold, agreementUnsettled: awaits)
+        switch SyncIdleState.held(at: hold, pendingGate: onboarding.map { $0.pendingGate }) {
+        case .actionNeeded(let step)?: return SyncIdleState.actionNeeded(step).text
+        case .paused? where cause == .policy:
             return String(localized: "Waiting for the privacy policy",
                           comment: "Sync details → Waiting to send → Workouts: held until RYFT knows the privacy policy in force.")
-        case .demo?, nil: return nil
+        case .paused? where cause == .confirmation:
+            return String(localized: "Waiting for RYFT to confirm your consent",
+                          comment: "Sync details → Waiting to send → Workouts: held, nothing to do, until RYFT confirms the consent given on this iPhone.")
+        case .paused?: return Self.workoutsPausedText
+        default: return nil
         }
+    }
+
+    /// The workouts' pause with no cause named: its own key, not Plans' "Paused" (code review round 3, 5).
+    static var workoutsPausedText: String {
+        String(localized: "syncdetails.workouts.paused", defaultValue: "Paused",
+               comment: "Sync details → Waiting to send → Workouts: held at a gate with nothing to name (a withdrawal, the account not known yet).")
     }
 
     /// A count, or "None".
@@ -801,6 +1047,8 @@ final class SyncDetailsModel {
         return ReadResource.allCases.compactMap { r in
             // My Day's read is listed once My Day shows.
             guard r != .activities || env.flags.isOn(.todayMyDay) else { return nil }
+            // The coach brief and status reads are listed while the coach is enabled.
+            guard (r != .coachBrief && r != .athleteStatus) || env.coachBriefEnabled else { return nil }
             return r.displayName.map { ResourceRow(resource: r, name: $0, state: states[r] ?? ResourceState()) }
         }
     }
@@ -832,6 +1080,8 @@ final class SyncDetailsModel {
         lines += ReadResource.allCases.map { (states[$0] ?? ResourceState()).diagnosticLine($0) }
         lines.append(env.catalogStore.diagnosticLine)
         if let check = TrackerCheckRecord.forReport(env) { lines.append("sync check: " + check.lines.joined(separator: " · ")) }
+        // The last Agree and continue: durations, statuses and counts only (`AgreeTiming`).
+        if let agree = AgreeTiming.forReport(env) { lines.append(agree.line) }
         lines.append("requests (cancelled since launch: \(cancelledRequests)):")
         for r in requests {
             let duration = r.durationMs.map(String.init) ?? "-"
@@ -883,11 +1133,19 @@ final class BodySettingsEditor {
         /// Back to RYFT's value (`sleep_base_manual` / `max_hr_manual: false`).
         case estimate(BodySetting)
         case birthYear(Int)
+        case sex, weight, sexAndWeight
+
+        var isBodyDetails: Bool {
+            switch self {
+            case .sex, .weight, .sexAndWeight: return true
+            default: return false
+            }
+        }
 
         var setting: BodySetting? {
             switch self {
             case .value(let setting, _), .estimate(let setting): return setting
-            case .birthYear: return nil
+            case .birthYear, .sex, .weight, .sexAndWeight: return nil
             }
         }
     }
@@ -931,6 +1189,23 @@ final class BodySettingsEditor {
     @ObservationIgnored private var userWatch: ObservationWatch?
     /// Bumped when the account's state is forgotten: a write begun before leaves the words alone.
     private var generation = 0
+
+    private struct PendingBodyDetails {
+        let owner: Owner
+        let previousConsent: String?
+        var patch: UserPatch
+    }
+
+    private var pendingBodyDetails: PendingBodyDetails?
+    private var localBodyDetails = UserPatch()
+    private var bodyDetailsFailure: String? {
+        didSet { bodyDetailsDetails = nil }
+    }
+    /// Status and request ID of the failure `bodyDetailsMessage` says, for its Details (as birth year's); nil otherwise.
+    private(set) var bodyDetailsDetails: String?
+    @ObservationIgnored private var bodyConsentWatch: ObservationWatch?
+    @ObservationIgnored var offerBodyDetailsConsent: (() -> Void)?
+    @ObservationIgnored var didSetSex: (() -> Void)?
 
     /// A `PATCH` is out.
     var saving: Bool { writing != nil }
@@ -996,6 +1271,9 @@ final class BodySettingsEditor {
         clearWords()
         birthYearError = nil
         birthYearErrorDetails = nil
+        pendingBodyDetails = nil
+        localBodyDetails = UserPatch()
+        bodyDetailsFailure = nil
     }
 
     private func clearWords() {
@@ -1184,6 +1462,177 @@ final class BodySettingsEditor {
         await save(UserPatch(birthYear: year), as: .birthYear(year), refused: Self.notTaken) { $0.birthYear == year }
     }
 
+    // MARK: sex and weight
+
+    var servesBodyFields: Bool { user?.servesBodyFields == true }
+    /// The user's last choice: a change held for consent, then one kept in memory, then the account's (#170, Copilot). So
+    /// Profile shows what will be sent, and its controls (Remove, picking the old value) act on that.
+    private var heldBodyDetails: UserPatch? {
+        pendingBodyDetails.flatMap { owns($0.owner) ? $0.patch : nil }
+    }
+    var sex: Sex? {
+        if let held = heldBodyDetails?.sex { return held }
+        return (localBodyDetails.sex ?? nil) ?? user?.sex
+    }
+    var weightKg: Double? {
+        if let held = heldBodyDetails?.weightKg { return held }
+        return (localBodyDetails.weightKg ?? nil) ?? user?.weightKg
+    }
+    var weightSource: WeightSource? {
+        if let held = heldBodyDetails?.weightKg { return held == nil ? nil : .manual }
+        return (localBodyDetails.weightKg ?? nil) == nil ? user?.weightSource : .manual
+    }
+    var isSavingWeight: Bool { writing == .weight || writing == .sexAndWeight }
+    var isSavingSex: Bool { writing == .sex || writing == .sexAndWeight }
+    var savedWeight: Bool { savedWrite == .weight }
+
+    var needsBodyDetailsConsent: Bool {
+        guard let pendingBodyDetails, owns(pendingBodyDetails.owner), servesBodyFields else { return false }
+        let version = env.consent.latestPolicyVersion
+        guard let version else { return env.consent.unsettledAgreement == nil }
+        // An agreement on its way is waited for; a consent that can't cover them isn't asked again (#170).
+        guard env.consent.unsettledAgreement != version, !env.consent.consentCurrentWithoutBodyDetails(of: user) else {
+            return false
+        }
+        return !env.consent.coversBodyDetails(of: user)
+    }
+
+    private static var bodyDetailsKept: String {
+        String(localized: "Your changes are kept on this device for now.")
+    }
+
+    var bodyDetailsMessage: String? {
+        if let bodyDetailsFailure { return bodyDetailsFailure }
+        if pendingBodyDetails != nil {
+            return String(localized: "Your changes will be sent after you agree to the privacy policy.")
+        }
+        return localBodyDetails.carriesBodyDetails ? Self.bodyDetailsKept : nil
+    }
+
+    func beginBodyDetails() { if !isBusy { bodyDetailsFailure = nil } }
+
+    @discardableResult
+    func setSex(_ sex: Sex?) async -> Bool { await saveBodyDetails(UserPatch(sex: .some(sex))) }
+
+    @discardableResult
+    func setWeight(_ weightKg: Double?) async -> Bool { await saveBodyDetails(UserPatch(weightKg: .some(weightKg))) }
+
+    /// The form can finish once the change is saved, held for consent, or kept in memory.
+    func saveBodyDetails(_ patch: UserPatch) async -> Bool {
+        await saveBodyDetails(patch, replaying: false)
+    }
+
+    /// Something of sex and weight waits on this phone (held for a consent, or kept in memory): not an answer the account
+    /// holds yet.
+    var holdsBodyDetails: Bool { heldBodyDetails != nil || localBodyDetails.carriesBodyDetails }
+
+    private func saveBodyDetails(_ patch: UserPatch, replaying: Bool) async -> Bool {
+        guard servesBodyFields, patch.carriesBodyDetails else { return false }
+        if let weight = patch.weightKg ?? nil, !BodyWeight.isValid(weight) {
+            bodyDetailsFailure = BodyWeight.rangeMessage
+            return false
+        }
+        // A clear cancels a held value even if the request to clear the account fails.
+        if !patch.setsBodyDetails { forgetBodyDetails(in: patch) }
+        // A value (never a clear, D316) leaves only under a consent this phone knows covers it (#170): fresh policy, a
+        // confirmed grant from the list that names them, no withdrawal open. Any doubt holds it; `AppState.patchUser`
+        // enforces the same rule, and the 403 stays the backstop for what the phone can't know.
+        if patch.setsBodyDetails, !state.isDemo, !env.consent.coversBodyDetails(of: user) {
+            let owner = Owner(env, generation: generation)
+            // A stale policy answer is asked again first: staleness alone shouldn't raise the consent screen.
+            if isOnline { try? await env.consent.revalidate() }
+            guard owns(owner) else { return false }
+            if !env.consent.coversBodyDetails(of: user) {
+                holdBodyDetails(patch, owner: owner, replaying: replaying)
+                return true
+            }
+        }
+        let write: Write = patch.sex == nil ? .weight : (patch.weightKg == nil ? .sex : .sexAndWeight)
+        let refused = write == .sex ? Self.notTaken : BodyWeight.rangeMessage
+        return await save(patch, as: write, refused: refused, replayingBodyDetails: replaying) { user in
+            if let sex = patch.sex, user.sex != sex { return false }
+            if let weight = patch.weightKg {
+                if let weight { return user.weightKg == weight && user.weightSource == .manual }
+                return user.weightSource != .manual
+            }
+            return true
+        }
+    }
+
+    private func holdBodyDetails(_ patch: UserPatch, owner: Owner, replaying: Bool) {
+        let previousConsent = user?.consent?.policyVersion
+        // Kept here only when the consent is the current policy's by a fresh answer and that version doesn't name sex
+        // and weight: agreeing again can't cover them. Otherwise held for a consent (a grant from the old list included).
+        let consentCantCover = env.consent.consentCurrentWithoutBodyDetails(of: user)
+        if replaying || env.isDemo || consentCantCover {
+            forgetBodyDetails(in: patch)
+            keepBodyDetails(patch)
+            return
+        }
+
+        var heldPatch = pendingBodyDetails?.patch ?? UserPatch()
+        if let sex = patch.sex { heldPatch.sex = .some(sex) }
+        if let weight = patch.weightKg { heldPatch.weightKg = .some(weight) }
+        pendingBodyDetails = PendingBodyDetails(owner: owner, previousConsent: previousConsent, patch: heldPatch)
+        offerBodyDetailsConsent?()
+        if bodyConsentWatch == nil {
+            bodyConsentWatch = ObservationWatch(read: { [weak self] in
+                guard let self else { return }
+                _ = self.state.user
+                _ = self.env.consent.latestPolicyVersion
+                _ = self.env.auth.accountChanges
+                _ = self.env.consent.withdrawnAt
+                _ = self.env.consent.withdrawalUnresolvedSince
+                _ = self.isOnline
+                _ = self.isBusy
+            }, changed: { [weak self] in
+                Task { await self?.replayBodyDetailsAfterConsent() }
+            })
+        }
+    }
+
+    /// In memory, for this session: not an answer the account holds, so Today's card stays for the next launch.
+    private func keepBodyDetails(_ patch: UserPatch) {
+        if let sex = patch.sex ?? nil { localBodyDetails.sex = .some(sex) }
+        if let weight = patch.weightKg ?? nil { localBodyDetails.weightKg = .some(weight) }
+    }
+
+    /// A saved change supersedes any pending or locally held value for the same field.
+    private func forgetBodyDetails(in patch: UserPatch) {
+        if patch.sex != nil {
+            pendingBodyDetails?.patch.sex = nil
+            localBodyDetails.sex = nil
+        }
+        if patch.weightKg != nil {
+            pendingBodyDetails?.patch.weightKg = nil
+            localBodyDetails.weightKg = nil
+        }
+        if pendingBodyDetails?.patch.carriesBodyDetails == false { pendingBodyDetails = nil }
+    }
+
+    private func replayBodyDetailsAfterConsent() async {
+        guard let pending = pendingBodyDetails else { return }
+        guard owns(pending.owner) else {
+            pendingBodyDetails = nil
+            return
+        }
+        guard servesBodyFields, !isBusy else { return }
+        if env.consent.consentCurrentWithoutBodyDetails(of: user) {
+            // The consent RYFT holds is to the policy in force, and that version doesn't name them: kept here.
+            pendingBodyDetails = nil
+            keepBodyDetails(pending.patch)
+            return
+        }
+        // Sent only under a consent that covers them (#170): the same rule `AppState.patchUser` enforces.
+        guard isOnline, env.consent.coversBodyDetails(of: user) else { return }
+        // Consume before sending. A second refusal keeps the changes here for this session, and so does any other
+        // failure: the values were promised to be sent, never dropped (a later read that holds them clears them).
+        pendingBodyDetails = nil
+        if !(await saveBodyDetails(pending.patch, replaying: true)), owns(pending.owner) {
+            keepBodyDetails(pending.patch)
+        }
+    }
+
     // MARK: rescoring
 
     /// Rescores the last 90 days with the settings as they are (`POST /v1/recompute`), waits for scoring and reloads.
@@ -1258,7 +1707,7 @@ final class BodySettingsEditor {
 
     private func owns(_ owner: Owner) -> Bool { owner.generation == generation && owner.binding.isCurrent(in: env) }
 
-    /// One `PATCH /v1/me`: `true` once the account holds the change.
+    /// One `PATCH /v1/me`: `true` once the account holds the change or the body editor holds it in memory.
     /// - Offline nothing is sent, and it says so at once.
     /// - A refusal (`422`) says `refused`; anything else says in words what happened (`SettingsWriteFailure`).
     /// - No answer within `answerDeadline`, or the network going while it's out, is no answer: the request is cancelled.
@@ -1267,7 +1716,7 @@ final class BodySettingsEditor {
     ///   (`settle()`). Offline, or when the question fails, the cached user is marked so the next refresh asks.
     /// - An answer for an account that's gone (a sign-out, another account, a wipe, the Demo data switch) changes nothing
     ///   here, and the write ends all the same.
-    private func save(_ patch: UserPatch, as write: Write, refused: String,
+    private func save(_ patch: UserPatch, as write: Write, refused: String, replayingBodyDetails: Bool = false,
                       holds: @escaping (User) -> Bool) async -> Bool {
         guard !isBusy else { return false }
         clearSaveWords(for: write)
@@ -1290,12 +1739,35 @@ final class BodySettingsEditor {
                 // No answer in time, or the store dropped it (a change of the user begun meanwhile came first): never
                 // "Saved." on its word; it may have saved, and RYFT is asked what it holds.
                 fail(write, message: SettingsWriteFailure.noAnswer.saveMessage, details: nil)
-                return await reread(write, owner: owner, mine: mine, holds: holds)
+                return await reread(write, patch: patch, owner: owner, mine: mine, holds: holds)
             }
+            if write.isBodyDetails { forgetBodyDetails(in: patch) }
             saved(write)
             return true
         } catch where error.isCancellation {
             return false
+        } catch is AppState.BodyDetailsHeld where write.isBodyDetails {
+            // Nothing was sent: no consent on this phone covers them (#170).
+            guard owns(owner) else { return false }
+            writing = nil
+            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
+            return true
+        } catch let error as APIError where write.isBodyDetails && patch.setsBodyDetails && error.gate == .consentRequired {
+            guard owns(owner) else { return false }
+            // RYFT says the consent doesn't cover them: sex and weight are held for this account first, before any
+            // await, and only fresh evidence of a covering grant ends it (an agreement from then on, confirmed:
+            // `ConsentState.bodyDetailsHeldSince`); the re-read below never does, failed or not (#170, Codex round 2).
+            // What this phone knows of it is read again
+            // before the consent screen is offered (the policy in force and the account's consent), so it's offered
+            // only when it can help.
+            let asked = env.clock.now()
+            env.consent.heldBodyDetails(at: asked)
+            _ = try? await env.consent.fetchConfig()
+            _ = try? await state.repository.readUserBack(since: asked)
+            guard owns(owner) else { return false }
+            writing = nil
+            holdBodyDetails(patch, owner: owner, replaying: replayingBodyDetails)
+            return true
         } catch let e as APIError where e.isFieldError {
             guard owns(owner) else { return false }
             writing = nil
@@ -1307,7 +1779,7 @@ final class BodySettingsEditor {
             let failure = BodySettingsFailure(save: error)
             fail(write, message: failure.message, details: failure.details)
             guard failure.kind.rereads else { return false }
-            return await reread(write, owner: owner, mine: mine, holds: holds)
+            return await reread(write, patch: patch, owner: owner, mine: mine, holds: holds)
         }
     }
 
@@ -1327,8 +1799,8 @@ final class BodySettingsEditor {
     /// `GET /v1/me`, asked now: the page shows what RYFT holds. Holding the change, the words become "Saved.". Offline the
     /// question would wait for the network, and when it fails it has no answer: the cached user is marked instead, so the next
     /// refresh asks (`Repository.userMayDiffer`). Either way a later read of the user that holds it settles it.
-    private func reread(_ write: Write, owner: Owner, mine: Int, holds: @escaping (User) -> Bool) async -> Bool {
-        unsettled = Unsettled(write: write, owner: owner, mine: mine, holds: holds)
+    private func reread(_ write: Write, patch: UserPatch, owner: Owner, mine: Int, holds: @escaping (User) -> Bool) async -> Bool {
+        unsettled = Unsettled(write: write, patch: patch, owner: owner, mine: mine, holds: holds)
         if userWatch == nil {
             userWatch = ObservationWatch(read: { [weak self] in _ = self?.state.user }, changed: { [weak self] in self?.settle() })
         }
@@ -1350,6 +1822,7 @@ final class BodySettingsEditor {
     /// A change that may have saved, and what says it did: the account holding it.
     private struct Unsettled {
         let write: Write
+        let patch: UserPatch
         let owner: Owner
         let mine: Int
         let holds: (User) -> Bool
@@ -1367,13 +1840,16 @@ final class BodySettingsEditor {
         guard let user, change.holds(user) else { return false }
         unsettled = nil
         clearSaveWords(for: change.write)
+        if change.write.isBodyDetails { forgetBodyDetails(in: change.patch) }
         saved(change.write)
         return true
     }
 
     private func clearSaveWords(for write: Write) {
         savedWrite = nil
-        if case .birthYear = write {
+        if write.isBodyDetails {
+            bodyDetailsFailure = nil
+        } else if case .birthYear = write {
             birthYearError = nil
             birthYearErrorDetails = nil
         } else {
@@ -1385,6 +1861,7 @@ final class BodySettingsEditor {
     }
 
     private func saved(_ write: Write) {
+        if (write == .sex || write == .sexAndWeight), user?.sex != nil { didSetSex?() }
         savedWrite = write
         rescoreStatus = nil
         rescoreDetails = nil
@@ -1393,7 +1870,10 @@ final class BodySettingsEditor {
     }
 
     private func fail(_ write: Write, message: String, details: String?) {
-        if case .birthYear = write {
+        if write.isBodyDetails {
+            bodyDetailsFailure = message
+            bodyDetailsDetails = details
+        } else if case .birthYear = write {
             birthYearError = message
             birthYearErrorDetails = details
         } else {
@@ -1502,10 +1982,11 @@ enum TrackerCheckRules {
     /// What the probe asks HealthKit about (stages come with sleep).
     static var streams: [HealthStream] { TrackerSignal.allCases.compactMap(\.stream) }
 
-    /// When last night began: 18:00 the evening before (`RawNight.window`); from midnight until 08:00, the evening
+    /// When last night began: 18:00 the evening before; from midnight until 08:00, the evening
     /// before that, since tonight isn't over yet.
     static func lastNightStart(before now: Date, calendar: Calendar = .current) -> Date {
-        let start = RawNight.window(before: now, calendar: calendar)
+        let yesterday = DayFormat.shift(now, days: -1, calendar: calendar)
+        let start = calendar.date(bySettingHour: 18, minute: 0, second: 0, of: yesterday) ?? yesterday
         guard calendar.component(.hour, from: now) < wakeHour else { return start }
         return calendar.date(byAdding: .day, value: -1, to: start) ?? start
     }
@@ -1652,13 +2133,7 @@ struct TrackerCheckText {
 
     init(locale: Locale = .autoupdatingCurrent) {
         self.locale = locale
-        let language = locale.language.languageCode?.identifier
-        if let language, Bundle.main.preferredLocalizations.first?.hasPrefix(language) != true,
-           let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) {
-            self.bundle = bundle
-        } else {
-            bundle = .main
-        }
+        bundle = .strings(for: locale)
     }
 
     private func s(_ value: String.LocalizationValue) -> String {
@@ -1875,6 +2350,9 @@ final class TrackerCheckModel {
         case idle, running, done
         /// RYFT never asked for Health access (D2 K9).
         case notAsked
+        /// Apple Health was put off with "Not now" (`Settings.healthIntroDeclined`) and this check keeps to it
+        /// (`keepsHealthDecline`): nothing read, nothing asked; Today's Connect Apple Health is the way back (RFT-192 D2).
+        case healthDeferred
         /// No Apple Health on this device.
         case unavailable
         /// The phone is locked (protected data): unlock and check again.
@@ -1896,14 +2374,19 @@ final class TrackerCheckModel {
     @ObservationIgnored private let env: AppEnvironment
     @ObservationIgnored private let health: HealthStore
     @ObservationIgnored private var started = false
+    /// Tracker setup's check (onboarding, and its sheet from Today): after "Not now" on Apple Health it neither probes
+    /// nor asks iOS. Profile's and Today's own Check sync don't: their Allow access is an explicit request (plan D1).
+    @ObservationIgnored private let keepsHealthDecline: Bool
 
     /// `trackers`: catalog ids (`TrackerSelectionStore.trackers` once T2 lands); unknown ids are dropped.
-    init(env: AppEnvironment, health: HealthStore, trackers ids: [String], catalog: TrackerCatalog? = nil) {
+    init(env: AppEnvironment, health: HealthStore, trackers ids: [String], catalog: TrackerCatalog? = nil,
+         keepsHealthDecline: Bool = false) {
         let catalog = catalog ?? env.trackerCatalog
         var seen = Set<String>()
         let chosen = ids.filter { seen.insert($0).inserted }.compactMap(catalog.tracker)
         self.env = env
         self.health = health
+        self.keepsHealthDecline = keepsHealthDecline
         self.catalog = catalog
         selection = chosen
         trackers = chosen
@@ -1912,8 +2395,10 @@ final class TrackerCheckModel {
 
     /// The one place that picks the store: in demo mode the `-RyftSyncCheck` scenario's (Debug), else the
     /// Garmin-like or Apple Watch one, never this iPhone's Health; otherwise `env.health`.
-    static func make(env: AppEnvironment, trackers: [String]) -> TrackerCheckModel {
-        guard env.isDemo else { return TrackerCheckModel(env: env, health: env.health, trackers: trackers) }
+    static func make(env: AppEnvironment, trackers: [String], keepsHealthDecline: Bool = false) -> TrackerCheckModel {
+        guard env.isDemo else {
+            return TrackerCheckModel(env: env, health: env.health, trackers: trackers, keepsHealthDecline: keepsHealthDecline)
+        }
         let requested = SyncCheckScenario.requested
         let scenario = requested ?? (trackers.contains("garmin") ? .garmin : .appleWatch)
         return TrackerCheckModel(env: env, health: scenario.store(now: env.clock.now()),
@@ -1947,6 +2432,8 @@ final class TrackerCheckModel {
         guard phase != .running else { return }
         // Before the first await, so a second tap can't start another run.
         started = true
+        // Before anything touches HealthKit, `accessStatus()` included.
+        guard !healthDeferred else { phase = .healthDeferred; return }
         phase = .running
         let account = env.auth.accountID
         guard health.isAvailable else { phase = .unavailable; return }
@@ -1978,10 +2465,16 @@ final class TrackerCheckModel {
         }
     }
 
-    /// K9's Allow access: the system prompt, then the check.
+    /// K9's Allow access: the system prompt, then the check. Never while this check keeps a "Not now": that request is
+    /// Today's Connect Apple Health.
     func requestAccess() async {
-        try? await health.requestAuthorization()
+        if !healthDeferred { await HealthBootstrap.requestAccess(in: env, using: health) }
         await run()
+    }
+
+    /// "Not now" on Apple Health holds for this check (`keepsHealthDecline`); demo data has no decline.
+    private var healthDeferred: Bool {
+        keepsHealthDecline && !env.isDemo && env.settings.healthIntroDeclined
     }
 
     private static func checking(_ trackers: [Tracker]) -> [TrackerCheck] {
@@ -2113,7 +2606,7 @@ enum FeedbackPayload {
     static let maxRequests = 20
     /// Every key `diagnostics` may carry.
     static let keys: Set<String> = ["requests", "resources", "sync", "gates", "flags", "locale", "report_context", "trackers",
-                                    "sync_check"]
+                                    "sync_check", "agree"]
 
     /// Characters as the platform counts them (Unicode scalars: Go's runes).
     static func length(_ text: String) -> Int { text.unicodeScalars.count }
@@ -2123,7 +2616,7 @@ enum FeedbackPayload {
                      requests: [APIStatus.RequestFailure], resources: [ReadResource: ResourceState] = [:],
                      sync: FeedbackSync, gates: Set<APIErrorCode>,
                      flags: [String: Bool], trackers: [String]? = nil, syncCheck: [String]? = nil,
-                     context: ReportContext?, about: FeedbackAbout) -> FeedbackPost {
+                     agree: String? = nil, context: ReportContext?, about: FeedbackAbout) -> FeedbackPost {
         let text = clipped(message.trimmingCharacters(in: .whitespacesAndNewlines), to: maxMessage)
         // Off: nothing is attached but the message (ui.md §5.2).
         guard includeDiagnostics else { return FeedbackPost(message: text, category: category) }
@@ -2135,7 +2628,7 @@ enum FeedbackPayload {
                             requestIds: requestIDs(context: context, requests: requests, resources: resources),
                             diagnostics: diagnostics(requests: requests, resources: resources, sync: sync,
                                                      gates: gates, flags: flags, trackers: trackers, syncCheck: syncCheck,
-                                                     context: context, locale: about.locale))
+                                                     agree: agree, context: context, locale: about.locale))
     }
 
     /// The context's ID first, then the failed requests' IDs (newest first), then the resources' last errors'
@@ -2189,12 +2682,13 @@ enum FeedbackPayload {
     // swiftlint:disable function_parameter_count
     /// The allow-list: `requests` (newest first), `resources`, `sync`, `gates`, `flags`, `locale`, with
     /// `devices.setup` on `trackers` (catalog ids, "garmin,oura", never a device's name), after a Check sync
-    /// `sync_check` (`TrackerCheckRecord.lines`: tracker ids and result codes) and, from an error's Details,
-    /// `report_context`. Over 32 KiB the oldest requests go first, then resources and sync.
+    /// `sync_check` (`TrackerCheckRecord.lines`: tracker ids and result codes), after an Agree and continue `agree`
+    /// (`AgreeTiming.text`: durations, statuses and counts) and, from an error's Details, `report_context`. Over 32 KiB
+    /// the oldest requests go first, then resources and sync.
     static func diagnostics(requests: [APIStatus.RequestFailure], resources: [ReadResource: ResourceState],
                             sync: FeedbackSync, gates: Set<APIErrorCode>, flags: [String: Bool],
-                            trackers: [String]? = nil, syncCheck: [String]? = nil, context: ReportContext?,
-                            locale: String) -> [String: String] {
+                            trackers: [String]? = nil, syncCheck: [String]? = nil, agree: String? = nil,
+                            context: ReportContext?, locale: String) -> [String: String] {
         // swiftlint:enable function_parameter_count
         var base = [
             "gates": gates.isEmpty ? "-" : gates.map(\.rawValue).sorted().joined(separator: ","),
@@ -2207,6 +2701,7 @@ enum FeedbackPayload {
         }
         if let trackers { base["trackers"] = trackers.isEmpty ? "-" : trackers.joined(separator: ",") }
         if let syncCheck, !syncCheck.isEmpty { base["sync_check"] = syncCheck.joined(separator: "\n") }
+        if let agree { base["agree"] = agree }
         let syncText = syncLines(sync).joined(separator: "\n")
         let resourcesText = resourceLines(resources).joined(separator: "\n")
         func assembled(_ lines: [String]) -> [String: String] {
@@ -2357,7 +2852,7 @@ final class ReportProblemModel {
 
     var message = ""
     var category: FeedbackCategory = .other
-    var includeDiagnostics = true
+    var includeDiagnostics = false
     private(set) var context: ReportContext?
     private(set) var result: Result?
     /// The refusal's status and request ID, for Details.
@@ -2438,7 +2933,7 @@ final class ReportProblemModel {
         staged = false
         message = ""
         category = .other
-        includeDiagnostics = true
+        includeDiagnostics = false
         context = nil
         result = nil
         resultDetails = nil
@@ -2451,7 +2946,8 @@ final class ReportProblemModel {
                              requests: apiStatus.requests, resources: includeDiagnostics ? resources() : [:],
                              sync: includeDiagnostics ? sync() : FeedbackSync(),
                              gates: apiStatus.gates, flags: flagValues, trackers: trackers(),
-                             syncCheck: includeDiagnostics ? syncCheck : nil, context: context, about: .current)
+                             syncCheck: includeDiagnostics ? syncCheck : nil, agree: includeDiagnostics ? agreeLine : nil,
+                             context: context, about: .current)
     }
 
     /// "What's included" lists the trackers only when they go out.
@@ -2460,6 +2956,10 @@ final class ReportProblemModel {
     /// The last Check sync as diagnostics carry it (ids and codes), when there is a recent one: "What's included"
     /// lists it only then.
     var syncCheck: [String]? { TrackerCheckRecord.forReport(env)?.lines }
+
+    /// The last Agree and continue's timings as diagnostics carry them (durations, statuses, counts): "What's included"
+    /// lists them only when there are some.
+    var agreeLine: String? { AgreeTiming.forReport(env)?.text }
 
     private var flagValues: [String: Bool] {
         Dictionary(uniqueKeysWithValues: FeatureFlag.allCases.map { ($0.rawValue, env.flags.isOn($0)) })
@@ -2583,7 +3083,7 @@ final class ReportProblemModel {
         result = outcome
         message = ""
         category = .other
-        includeDiagnostics = true
+        includeDiagnostics = false
     }
 
     private func dequeue(_ item: QueuedFeedback) {
@@ -2624,6 +3124,8 @@ extension ProfileViewModel {
         report.accountChanged()
         // An export's share sheet (and its file) was the previous account's (or demo data's).
         forgetExport()
+        // So is a Check with RYFT that brought no word (and its request ID).
+        forgetConsentCheck()
     }
 }
 
@@ -2768,9 +3270,15 @@ final class TrackerSelectionStore {
     }
 
     /// Saves what was picked: known ids only, de-duplicated, in picker order; "Just my iPhone" alone. Guides of
-    /// trackers no longer worn are forgotten.
-    func set(_ ids: [String]) {
-        let picked = Self.normalized(ids, catalog: env.trackerCatalog)
+    /// trackers no longer worn are forgotten. Wear can keep hidden saved choices and skip writing an unchanged selection.
+    func set(_ ids: [String], preservingHiddenTrackers: Bool = false) {
+        let catalog = env.trackerCatalog
+        var picked = Self.normalized(ids, catalog: catalog)
+        if preservingHiddenTrackers {
+            guard picked != trackers else { return }
+            // "Just my iPhone" stays alone, hidden choices included.
+            if picked != [Self.iPhone] { picked += stored?.trackers.filter { catalog.tracker($0) == nil } ?? [] }
+        }
         staged = nil // a real choice replaces a staged one
         mutate { s in
             s.trackers = picked
@@ -2932,7 +3440,7 @@ final class DevicesViewModel {
     /// `User.sources`: what sent data in the last 30 days, newest first, by RYFT's names.
     var sources: [SourceRow] {
         let catalog = catalog
-        return (state.user?.sources ?? []).map { s in
+        return (state.user?.sources ?? []).filter { $0.origin == .healthkit }.map { s in
             let ref = SourceRef(name: s.name, bundleID: s.bundleId, deviceModel: nil)
             let apple = s.bundleId?.lowercased().hasPrefix("com.apple.") ?? false
             return SourceRow(id: s.bundleId ?? s.name, name: catalog.displayName(ref), kinds: Self.kinds(s.kinds),
@@ -3003,7 +3511,7 @@ final class DevicesViewModel {
     func refreshHealthStatus() async { healthStatus = await env.health.accessStatus() }
 
     func requestHealthAccess() async {
-        try? await env.health.requestAuthorization()
+        await HealthBootstrap.requestAccess(in: env, using: env.health)
         await refreshHealthStatus()
     }
 

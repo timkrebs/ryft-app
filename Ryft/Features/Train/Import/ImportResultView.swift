@@ -140,7 +140,7 @@ struct ImportResultView: View {
             lead(systemImage: "pause")
             progress(job, paused: true)
             retrying(job, at: at)
-        case .gated:
+        case .gated where model.gateAsksForStep:
             lead(systemImage: "pause")
             progress(job, paused: true)
             InlineMessage(message: String(localized: "The upload paused.", comment: "Training import I5."),
@@ -150,6 +150,17 @@ struct ImportResultView: View {
                                           comment: "Training import I8: a consent or invite step holds the upload.")
                               + " " + ImportResultText.keptLimits,
                           identifier: "import.gated", severity: .attention, announces: false)
+        case .gated:
+            // No step to take (just agreed, RYFT's word still out; the policy in force not known yet; the account not
+            // known yet): calm, as Devices & sync says "Paused", and named by its cause.
+            lead(systemImage: "pause")
+            progress(job, paused: true)
+            InlineMessage(message: String(localized: "The upload paused.", comment: "Training import I5."),
+                          systemImage: "pause",
+                          details: job.lastFailure?.details,
+                          caption: [ImportResultText.gatedWaiting(model.gatedPauseCause ?? .other), ImportResultText.keptLimits]
+                              .compactMap { $0 }.joined(separator: " "),
+                          identifier: "import.gatedWaiting", announces: false)
         case .notAvailable:
             // Calm and final for now: no error styling, no Try again. RYFT asks again when the app opens.
             lead(systemImage: "tray.and.arrow.down")
@@ -285,7 +296,7 @@ struct ImportResultView: View {
                 if showsDuplicates {
                     ForEach(job.duplicatesFound) { item in
                         GroupedRow.value(Text(verbatim: item.title),
-                                         value: Text(verbatim: item.date.map(Fmt.date) ?? ""))
+                                         value: Text(verbatim: item.date.map { Fmt.date($0) } ?? ""))
                     }
                 }
             }
@@ -369,7 +380,7 @@ struct ImportResultView: View {
         case .paused(.notAvailable)?:
             ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
             discardJob
-        case .paused(.gated)?:
+        case .paused(.gated)? where model.gateAsksForStep:
             // The gate's sheet lives on the tab bar: close the cover so it can show; the import resumes once it's open.
             ImportStepButton(title: String(localized: "Continue in RYFT",
                                            comment: "Training import I8: close the import so the consent or invite step can show."),
@@ -377,7 +388,7 @@ struct ImportResultView: View {
                 model.finish(.close)
             }
             discardJob
-        case .paused(.offline)?, .paused(.retrying)?, .paused(.held)?, .paused(.needsAttention)?:
+        case .paused(.offline)?, .paused(.retrying)?, .paused(.gated)?, .paused(.held)?, .paused(.needsAttention)?:
             // Nothing to do here: Done closes and the upload goes on by itself (or after Try again above); Discard is
             // there, quieter, and still asks first.
             ImportStepButton(title: String(localized: "Done"), identifier: "import.done", systemImage: PillButton.Icon.confirm) { model.done() }
@@ -472,6 +483,20 @@ enum ImportResultText {
         ([plan.name] + [plan.weeks.map { String(localized: "\($0)\u{00A0}weeks") }].compactMap { $0 }).joined(separator: " · ")
     }
 
+    /// A gate's hold no step answers, by its cause (`SyncIdleState.PauseCause`, as Sync details names it): RYFT's
+    /// confirmation of the consent given here, or the policy in force. Otherwise nothing is named (nil).
+    static func gatedWaiting(_ cause: SyncIdleState.PauseCause) -> String? {
+        switch cause {
+        case .confirmation:
+            return String(localized: "It continues by itself once RYFT confirms your consent. Nothing to do here.",
+                          comment: "Training import: held at a gate with no step to take: consent given here, RYFT's confirmation still out.")
+        case .policy:
+            return String(localized: "It continues by itself once the privacy policy has loaded. Nothing to do here.",
+                          comment: "Training import: held with no step to take until the privacy policy in force is known.")
+        case .other: return nil
+        }
+    }
+
     /// What "kept on this iPhone" means (privacy S2): how long, and what removes it.
     static var keptLimits: String {
         String(localized: "Kept on this iPhone for up to 30\u{00A0}days. Signing out or deleting your account removes it.",
@@ -480,7 +505,7 @@ enum ImportResultText {
 
     /// "67 percent, 8 of 12 workouts".
     static func progressValue(_ job: ImportJobStatus) -> String {
-        let percent = Int((job.progress * 100).rounded())
+        let percent = Int((job.progress * 100).rounded(Rounding.rule))
         let workouts = String(localized: "\(job.sessions.done) of \(job.sessions.total) workouts", comment: "Training import I2: progress.")
         return String(localized: "\(percent)\u{00A0}percent, \(workouts)", comment: "Training import, VoiceOver: the progress value.")
     }
@@ -575,6 +600,23 @@ enum ImportResultText {
     NavigationStack {
         ImportResultView(model: ImportMockData.flow(.result, uploader: ImportMockData.uploader(
             MockTrainImport.status(.paused(.gated(.gate(.consentRequired)))))))
+    }
+    .previewEnvironment()
+}
+
+#Preview("Step 6 · waiting for RYFT's confirmation") {
+    NavigationStack {
+        ImportResultView(model: ImportMockData.flow(.result, uploader: ImportMockData.uploader(
+            MockTrainImport.status(.paused(.gated(.gate(.consentRequired))))), pendingGate: .some(nil),
+                                                    agreementUnsettled: true))
+    }
+    .previewEnvironment()
+}
+
+#Preview("Step 6 · waiting for the privacy policy") {
+    NavigationStack {
+        ImportResultView(model: ImportMockData.flow(.result, uploader: ImportMockData.uploader(
+            MockTrainImport.status(.paused(.gated(.policyUnknown)))), pendingGate: .some(nil)))
     }
     .previewEnvironment()
 }

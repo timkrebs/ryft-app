@@ -127,17 +127,17 @@ struct StrainZones: Equatable {
             if let m {
                 let format = String(localized: "Zone %1$lld, %2$@, %3$@ of heart-rate reserve, %4$lld\u{00A0}minutes",
                                     comment: "VoiceOver on one heart-rate zone row: its number, name, heart-rate-reserve range and minutes.")
-                spoken = String(format: format, zone, Self.spokenName(zone), Self.spokenRange(zone), Int(m.rounded()))
+                spoken = String(format: format, zone, Self.spokenName(zone), Self.spokenRange(zone), Int(m.rounded(Rounding.rule)))
             } else {
                 spoken = label
             }
-            return Row(zone: zone, label: label, minutes: m, value: m.map { String(Int($0.rounded())) } ?? Fmt.placeholder,
+            return Row(zone: zone, label: label, minutes: m, value: m.map { String(Int($0.rounded(Rounding.rule))) } ?? Fmt.placeholder,
                        spoken: spoken)
         }
     }
 
     /// The minutes in all five zones, rounded.
-    var totalMinutes: Int? { minutes.map { Int($0.reduce(0, +).rounded()) } }
+    var totalMinutes: Int? { minutes.map { Int($0.reduce(0, +).rounded(Rounding.rule)) } }
 
     /// The head row's value: "82 min · TRIMP 112", "48 min", "–".
     var head: String {
@@ -154,7 +154,7 @@ struct StrainZones: Equatable {
         let zones = (1...Self.count).reversed().map { zone in
             let format = String(localized: "Zone %1$lld, %2$@, %3$@",
                                 comment: "VoiceOver in the zones tile's sentence: a zone's number, its name and its minutes (\"6 minutes\").")
-            return String(format: format, zone, Self.spokenName(zone), Fmt.spokenDuration(minutes: Int(minutes[zone - 1].rounded())))
+            return String(format: format, zone, Self.spokenName(zone), Fmt.spokenDuration(minutes: Int(minutes[zone - 1].rounded(Rounding.rule))))
         }
         var sentences = [Fmt.spokenDuration(minutes: total), zones.joined(separator: "; ")]
         if let trimp { sentences.append("TRIMP \(trimp)") }
@@ -347,12 +347,12 @@ enum StrainFormat {
         return "\(d.value) \(d.unit)"
     }
 
-    static func minutes(_ seconds: TimeInterval) -> Int { Int((seconds / 60).rounded()) }
+    static func minutes(_ seconds: TimeInterval) -> Int { Int((seconds / 60).rounded(Rounding.rule)) }
 
     /// "7.8 kilometres" (VoiceOver).
     static func spokenDistance(_ meters: Double, locale: Locale) -> String {
         Measurement(value: meters, unit: UnitLength.meters)
-            .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.precision(.fractionLength(1)))
+            .formatted(.measurement(width: .wide, usage: .road, numberFormatStyle: .number.served(digits: 1))
                 .locale(locale))
     }
 }
@@ -377,9 +377,10 @@ enum StrainRows {
             meta.append(Fmt.distance(meters: m))
             spoken.append(StrainFormat.spokenDistance(m, locale: locale))
         } else if let hr = w.avgHr {
-            meta.append(String(localized: "\(Int(hr.rounded()))\u{00A0}bpm"))
-            spoken.append(String(localized: "average heart rate \(Int(hr.rounded()))\u{00A0}bpm",
-                                 comment: "VoiceOver in an activity row: the workout's average heart rate."))
+            let average = Int(hr.rounded(Rounding.rule))
+            meta.append(String(localized: "\(average)\u{00A0}bpm", locale: locale))
+            spoken.append(String(localized: "average heart rate \(average)\u{00A0}bpm",
+                                 locale: locale, comment: "VoiceOver in an activity row: the workout's average heart rate."))
         }
         // A logged session's load replaces the old load chip (a workout that carries one without its session, too).
         let hasLoad = session != nil || w.muscularLoad != nil

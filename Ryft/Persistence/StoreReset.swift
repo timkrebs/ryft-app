@@ -30,7 +30,8 @@ enum WipeResume: Equatable {
 }
 
 /// Removes the store's files before the container opens. It's the only code that deletes a live store, so it runs on
-/// nothing but an entry `AuthService` resolved at this launch, and never over rows that are parked within their limit.
+/// nothing but an entry `AuthService` resolved at this launch, never over rows that are parked within their limit, and
+/// never while the entry parks workouts or parked work remains (`holdsParkedWork`).
 /// A replace doesn't depend on the delete that failed, and takes the WAL, free pages and history with it. The wipe still
 /// runs afterwards: a file that couldn't go, or a copy SwiftData brought back, is caught there.
 enum StoreReset {
@@ -46,9 +47,10 @@ enum StoreReset {
         var leftFiles: Bool { failures > 0 || (orphan?.failures ?? 0) > 0 }
     }
 
-    /// Whether `entry` may take the files.
+    /// Whether `entry` may take the files. Never while it parks workouts (`Wipe.trainParking`): only the object wipe can
+    /// tell an unsent one from the rest, and the file is its only copy, so the wipe parks it instead (RFT-124).
     static func replaces(_ entry: OwedWipe?, now: Date) -> Bool {
-        guard let entry else { return false }
+        guard let entry, entry.wipe.trainParking == nil else { return false }
         return entry.scrubOnly || entry.wipe.parking == nil || WipeResume.isPastParkingLimit(entry, now: now)
     }
 
@@ -58,6 +60,12 @@ enum StoreReset {
     static func run(entry: OwedWipe?, store: URL, orphans: OrphanedStoreCleanup.Locations, now: Date) -> Outcome {
         var outcome = Outcome()
         guard replaces(entry, now: now) else { return outcome }
+        // Never over parked rows, whoever's they are and whatever the entry: the object wipe runs instead and keeps
+        // them (RFT-124, Codex round 4: B's owed sign-out took A's parked workouts with the file).
+        guard !holdsParkedWork(store: store) else {
+            OrphanedStoreCleanup.log.notice("Store reset refused: the store holds parked Train work")
+            return outcome
+        }
         // The name too: only the app's store file, never the `/dev/null` of a store in memory.
         guard store.isFileURL, store.lastPathComponent == "Train.store" else {
             OrphanedStoreCleanup.log.error("Store reset refused: that isn't the store's file")
@@ -83,5 +91,41 @@ enum StoreReset {
         outcome.orphan = OrphanedStoreCleanup.run(live: store, orphanFolder: orphans.orphanFolder,
                                                   groupContainer: orphans.groupContainer)
         return outcome
+    }
+
+    // MARK: parked work
+
+    /// Codex r2 on #197, finding 2. Before saving parked workouts or a discard's erasure, write this beside the store.
+    /// It keeps a reset from taking the only record of that work.
+    /// A file, not the defaults: it's read before the container opens, and before the first unlock too.
+    static func parkedWorkMarker(store: URL) -> URL {
+        store.deletingLastPathComponent().appendingPathComponent("Train.parked")
+    }
+
+    static func holdsParkedWork(store: URL) -> Bool {
+        FileManager.default.fileExists(atPath: parkedWorkMarker(store: store).path)
+    }
+
+    /// False when the marker isn't on disk: the wipe then parks nothing and deletes nothing.
+    static func markParkedWork(store: URL) -> Bool {
+        let marker = parkedWorkMarker(store: store)
+        if FileManager.default.fileExists(atPath: marker.path) { return true }
+        guard FileManager.default.createFile(atPath: marker.path, contents: Data()) else {
+            OrphanedStoreCleanup.log.error("Parked-work marker not written")
+            return false
+        }
+        return true
+    }
+
+    static func clearParkedWork(store: URL) {
+        do {
+            try FileManager.default.removeItem(at: parkedWorkMarker(store: store))
+        } catch where OrphanedStoreCleanup.isMissing(error) {
+            // Nothing was parked.
+        } catch {
+            // Kept, it only refuses a reset the object wipe then does.
+            let e = error as NSError
+            OrphanedStoreCleanup.log.error("Parked-work marker not removed: \(e.domain, privacy: .public) \(e.code, privacy: .public)")
+        }
     }
 }

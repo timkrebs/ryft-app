@@ -1521,3 +1521,119 @@ struct PushRound4Tests {
         #expect(rig.defaults.data(forKey: JournalReminderStore.key(a)) != nil, "the signed-in account's stays")
     }
 }
+
+// MARK: - Codex #167 round 2
+
+@MainActor
+@Suite("Reminders: Codex #167 round 2")
+struct ReminderCodexRound2Tests {
+    private let today = local.startOfDay(for: .now)
+    private func day(_ offset: Int) -> String {
+        reminderDay(local.date(byAdding: .day, value: offset, to: today) ?? today, calendar: local)
+    }
+    private func at(_ hour: Int) -> Date { local.date(bySettingHour: hour, minute: 0, second: 0, of: today) ?? today }
+
+    private func liveRig(at hour: Int) async -> ReminderRig {
+        let rig = ReminderRig(at: at(hour), calendar: local)
+        rig.scheduler.connect(journal: rig.journal)
+        await rig.journal.load()
+        #expect(rig.journal.isLive && !rig.journal.enabledBehaviors.isEmpty)
+        return rig
+    }
+
+    /// (1) Whenever this iPhone arms its "not syncing" fallback, the page has a switch that turns it off: also while
+    /// `push.enabled` is still rolling out.
+    @Test("An armed fallback always has an editable No new data switch", arguments: [true, false], [true, false])
+    func fallbackHasASwitch(reminders: Bool, pushEnabled: Bool) async {
+        let rig = ReminderRig(at: Berlin.at(2026, 11, 22, 14))
+        rig.flags.setOverride(.notificationsReminders, reminders)
+        rig.flags.setOverride(.pushEnabled, pushEnabled)
+        rig.env.settings.lastSync = rig.clock.now()
+        await rig.scheduler.rescheduleNow()
+        let armed = !rig.ids(.syncStale).isEmpty
+        let model = NotificationSettingsViewModel(state: rig.state, push: rig.push)
+        let editable = model.showsSwitches || model.rolloutSwitches.contains(.syncStale)
+        #expect(!armed || editable)
+        if reminders && !pushEnabled {
+            #expect(armed && model.mode == .rollingOut)
+            #expect(model.rolloutSwitches == [.syncStale] && !model.rolloutRows.contains(.syncStale))
+        }
+        // The rows to read are the served categories (`shownCategories`), never the app's own list (PR C).
+        if !reminders { #expect(model.rolloutSwitches.isEmpty && model.rolloutRows == model.prefs.shownCategories) }
+    }
+
+    /// (1) The rollout page's switch saves the category, as the rolled-out page's does.
+    @Test("Rolling out with reminders on: No new data off is saved")
+    func rolloutSwitchSaves() async {
+        let rig = ReminderRig(at: Berlin.at(2026, 11, 22, 14))
+        let model = NotificationSettingsViewModel(state: rig.state, push: rig.push)
+        #expect(model.mode == .rollingOut && model.isOn(.syncStale))
+        await model.set(.syncStale, on: false)
+        #expect(rig.api.count("patchNotifications") == 1)
+        #expect(!model.isOn(.syncStale) && !rig.api.prefs.isOn(.syncStale) && model.failure == nil)
+    }
+
+    /// (2) Off takes the journal's requests away in the same turn: no debounce for an app killed right after.
+    @Test("Off: the journal's requests go at once")
+    func offAtOnce() async {
+        let rig = await liveRig(at: 8)
+        await rig.scheduler.rescheduleNow()
+        #expect(rig.ids(.journal).count == 3)
+        let passes = rig.scheduler.passes
+        rig.scheduler.journalSettings.set(JournalReminderSettings(on: false, minute: 9 * 60))
+        #expect(rig.ids(.journal).isEmpty)
+        #expect(rig.scheduler.passes == passes)
+    }
+
+    /// (2) Early in a process, before any pass read iOS: the requests from the last launch go too.
+    @Test("Off before the first pass: last launch's requests go at once")
+    func offBeforeTheLedger() async throws {
+        let rig = await liveRig(at: 8)
+        let fire = local.dateComponents([.year, .month, .day, .hour, .minute], from: at(9))
+        try await rig.seed([day(-1), day(0), day(1)].map {
+            LocalReminder(id: "journal.\($0)", kind: .journal, fire: fire, title: "t", body: "b",
+                          category: "JOURNAL_REMINDER", route: JournalReminderPlan.route($0), day: $0,
+                          account: accountA.uuidString)
+        }, owner: accountA.uuidString)
+        #expect(rig.scheduler.ledgerIDs == nil && rig.ids(.journal).count == 3)
+        rig.scheduler.journalSettings.set(JournalReminderSettings(on: false, minute: 9 * 60))
+        #expect(rig.ids(.journal).isEmpty)
+    }
+
+    /// (2) Switched off while an add is on its way to iOS: it goes again as it lands, and the rest aren't made.
+    @Test("Off during an add: what lands goes, nothing more is added")
+    func offDuringAnAdd() async {
+        let rig = await liveRig(at: 8)
+        rig.notifier.beforeAdd = { request in
+            guard request.identifier.hasPrefix(ReminderKind.journal.prefix) else { return }
+            rig.notifier.beforeAdd = nil
+            rig.scheduler.journalSettings.set(JournalReminderSettings(on: false, minute: 9 * 60))
+        }
+        await rig.scheduler.rescheduleNow()
+        #expect(rig.ids(.journal).isEmpty)
+        #expect(rig.notifier.adds == 1)
+        #expect(rig.scheduler.ledgerIDs?.contains { $0.hasPrefix(ReminderKind.journal.prefix) } == false)
+        await rig.afterDebounce()
+        #expect(rig.ids(.journal).isEmpty)
+    }
+
+    /// Copilot #167: the first pass's read of iOS was taken before the switch went off and on again; the requests it lists
+    /// are gone, so the pass adds them anew rather than taking them for scheduled.
+    @Test("Off and on again while the first pass reads iOS: the reminder is added anew")
+    func offAndOnDuringTheRead() async throws {
+        let earlier = await liveRig(at: 8)
+        await earlier.scheduler.rescheduleNow()
+        let scheduled = earlier.notifier.requests.compactMap(LocalReminder.init).filter { $0.kind == .journal }
+        #expect(scheduled.count == 3)
+        let rig = await liveRig(at: 8)
+        try await rig.seed(scheduled, owner: accountA.uuidString)
+        rig.notifier.afterPending = {
+            rig.notifier.afterPending = nil
+            rig.scheduler.journalSettings.set(JournalReminderSettings(on: false, minute: 9 * 60))
+            #expect(rig.ids(.journal).isEmpty)
+            rig.scheduler.journalSettings.set(JournalReminderSettings(on: true, minute: 9 * 60))
+        }
+        await rig.scheduler.rescheduleNow()
+        #expect(rig.ids(.journal) == scheduled.map(\.id).sorted())
+    }
+}

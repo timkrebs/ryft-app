@@ -12,19 +12,27 @@ struct StrainView: View {
     @State private var autoOpen = UserDefaults.standard.bool(forKey: "RyftOpenWorkout")
     /// The Add activity sheet for the shown day.
     @State private var adding: AddActivityModel?
+    /// The coach row's Why sheet, open at Training.
+    @State private var whyOpening: CoachWhyOpening?
 
     private var model: StrainViewModel { screens.strain }
 
     var body: some View {
         NavigationStack(path: $path) {
-            StrainPage(content: content, actions: actions)
+            StrainPage(content: content, actions: actions, structureV2: state.structureV2)
                 .navigationDestination(for: Workout.self) { WorkoutDetailView(workout: $0) }
                 .navigationDestination(for: ActivityRoute.self) { ActivityDetailView(route: $0) }
                 .trainDestinations()
         }
-        .sheet(isPresented: Bindable(coordinator).showsStart) { StartWorkoutSheet().presentedRoot() }
         .sheet(item: $adding) { AddActivitySheet(model: $0).presentedRoot() }
-        .task(id: TaskKey(date: model.date, refreshed: state.lastUpdated)) {
+        // The brief behind the coach row: Today's trigger, joining its flight (Fitness first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
+        }
+        .task(id: TaskKey(day: model.selectedDay, refreshed: state.repository.detailFetchedAt(model.selectedDay),
+                          account: AccountBinding(state.env))) {
             await model.load()
             guard !Task.isCancelled else { return }
             if let announcement = model.takeStepAnnouncement() {
@@ -45,17 +53,30 @@ struct StrainView: View {
     }
 
     private struct TaskKey: Equatable {
-        let date: Date
+        let day: String
         let refreshed: Date?
+        let account: AccountBinding
     }
 
     private var content: StrainPageContent {
         // A finished session is in the list at once (the store changes, not the day's detail).
         _ = coordinator.sync.sessionsMark
-        return StrainPageContent(board: model.board, day: model.date, week: model.week, status: model.status,
+        let board = model.board
+        return StrainPageContent(board: board, day: model.date, week: model.week, status: model.status,
                                  showsTrain: model.showsTrainSection, rows: model.rows(locale: locale),
                                  showsHealthHint: model.hasNoHealthData, numeralStyle: model.numeralStyle,
-                                 isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine)
+                                 isDemo: model.isDemo, dayTitle: model.title, dateLine: model.dateLine,
+                                 fitness: StrainViewModel.fitnessSections(detail: model.detail, score: model.fitnessScore,
+                                                                         structureV2: state.structureV2,
+                                                                         look: board.look, locale: locale),
+                                 coachRow: coachRow)
+    }
+
+    /// The brief's Training slice, today only (`CoachBriefModel.row`); its tap opens the Why sheet at Training.
+    private var coachRow: CoachRowSlot? {
+        screens.coachBrief.row(.training, strainSoFar: model.strainSoFar, locale: locale, structureV2: state.structureV2,
+                               displayedDay: model.selectedDay)
+            .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .training) } }
     }
 
     private var actions: StrainActions {
@@ -66,6 +87,12 @@ struct StrainView: View {
                              add: canAdd ? { adding = myDay.addActivityModel(on: day) } : nil,
                              retry: { await model.load() }, signIn: { await model.signIn() },
                              refresh: { await screens.pullToRefresh() })
+    }
+}
+
+extension StrainViewModel {
+    var coachScoreGuideDisplay: CoachScoreGuideDisplay {
+        CoachScoreGuideDisplay(day: selectedDay, strain: board.hero.strain)
     }
 }
 
@@ -87,6 +114,9 @@ struct StrainPageContent {
     var dayTitle: String?
     /// Under the header on another day: "Mon 16 Nov"; nil today.
     var dateLine: String?
+    var fitness: FitnessSections? = nil
+    /// The coach row under the tiles (`app.structure_v2`, today, the brief shown); nil hides it, no placeholder kept.
+    var coachRow: CoachRowSlot? = nil
 
     /// The date line for `day`: nil today, else its short date ("Mon 16 Nov").
     static func dateLine(_ day: Date, today: Date, calendar: Calendar = .current) -> String? {
@@ -112,8 +142,11 @@ struct StrainActions {
 struct StrainPage: View {
     let content: StrainPageContent
     var actions = StrainActions()
+    var structureV2 = false
     /// Previews and tests; nil follows the system.
     var reduceTransparency: Bool?
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScreenScaffold(showsHeader: false) {
@@ -147,6 +180,26 @@ struct StrainPage: View {
                 zones
                 StrainTiles(board: content.board)
                     .padding(.top, StrainLayout.tilesGap)
+                // Today's brief, the Training slice: 12 under the tiles, the sections 24 under it.
+                if structureV2, let coach = content.coachRow {
+                    CoachRow(coach.content, action: coach.open)
+                        .padding(.top, StrainLayout.tilesGap)
+                        .transition(.opacity)
+                }
+                if structureV2, let fitness = content.fitness {
+                    if let load = fitness.load {
+                        FitnessLoadSection(load: load)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                    if let cardio = fitness.cardio {
+                        FitnessCardioSection(cardio: cardio)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                    if let muscles = fitness.muscles {
+                        FitnessMusclesSection(muscles: muscles)
+                            .padding(.top, StrainLayout.sectionGap)
+                    }
+                }
                 if content.showsTrain {
                     TrainSection()
                         .padding(.top, StrainLayout.sectionGap)
@@ -154,20 +207,27 @@ struct StrainPage: View {
                 activities
                     .padding(.top, content.showsTrain ? StrainLayout.sectionGap : StrainLayout.activitiesGap)
             }
+            // The coach row comes and goes with 250 ms opacity, what is below moving with it; a cut under Reduce Motion.
+            .animation(Theme.Motion.respecting(reduceMotion), value: content.coachRow != nil)
         }
     }
 
     private var header: some View {
-        ScreenHeader(title: Text("Strain"), value: content.dayTitle.map { Text(verbatim: $0) }) {
-            CircleButton(systemImage: "plus", iconSize: 14, accessibilityLabel: Text("Add activity")) {
-                actions.add?()
+        ScreenHeader(title: structureV2 ? Text(AppTab.strain.title(structureV2: true)) : Text("Strain"),
+                     value: content.dayTitle.map { Text(verbatim: $0) }) {
+            if structureV2 {
+                HeaderActions()
+            } else {
+                CircleButton(systemImage: "plus", iconSize: 14, accessibilityLabel: Text("Add activity")) {
+                    actions.add?()
+                }
+                .accessibilityHint(Text("Opens the add-activity sheet",
+                                        comment: "VoiceOver hint on Strain's header button: it opens Add activity for the shown day."))
+                .accessibilityIdentifier("strain.header.add")
+                .opacity(actions.add == nil ? 0 : 1)
+                .disabled(actions.add == nil)
+                .accessibilityHidden(actions.add == nil)
             }
-            .accessibilityHint(Text("Opens the add-activity sheet",
-                                    comment: "VoiceOver hint on Strain's header button: it opens Add activity for the shown day."))
-            .accessibilityIdentifier("strain.header.add")
-            .opacity(actions.add == nil ? 0 : 1)
-            .disabled(actions.add == nil)
-            .accessibilityHidden(actions.add == nil)
         }
     }
 
@@ -240,7 +300,7 @@ private struct StrainRowLink: View {
 
 /// The page's states from mock data: today scored, loading, failed, no zones, no workouts, another day.
 enum StrainPreview {
-    static var today: Date { Calendar.current.startOfDay(for: .now) }
+    static var today: Date { MockData.today }
 
     /// A Train coordinator of its own with a session running (the shared preview store stays idle for the others).
     @MainActor static let liveTrain: TrainCoordinator = {
@@ -266,8 +326,8 @@ enum StrainPreview {
     /// The day from `MockData`, or the state asked for.
     static func content(day: Date = today, loading: Bool = false, failure: SleepLoadFailure? = nil,
                         zones: Bool = true, workouts: Bool = true, showsTrain: Bool = true,
-                        status: StrainStatus? = nil, pending: Bool = false) -> StrainPageContent {
-        var detail: DayDetail? = loading || failure != nil ? nil : MockData.detail(for: day)
+                        status: StrainStatus? = nil, pending: Bool = false, mockDetail: DayDetail? = nil) -> StrainPageContent {
+        var detail: DayDetail? = loading || failure != nil ? nil : (mockDetail ?? MockData.detail(for: day))
         if pending {
             // API.md's placeholder while the platform scores the day: no strain, no zones yet.
             detail?.strain = nil
@@ -289,6 +349,13 @@ enum StrainPreview {
                                  showsTrain: showsTrain && isToday, rows: rows, showsHealthHint: false,
                                  dayTitle: Fmt.dayTitle(day, today: today),
                                  dateLine: StrainPageContent.dateLine(day, today: today))
+    }
+
+    @MainActor static func fitnessContent(detail: DayDetail = MockData.todayDetail) -> StrainPageContent {
+        var content = content(day: detail.score.date, mockDetail: detail)
+        content.fitness = StrainViewModel.fitnessSections(detail: detail, structureV2: true, look: content.board.look,
+                                                         locale: .autoupdatingCurrent)
+        return content
     }
 }
 
@@ -348,4 +415,29 @@ enum StrainPreview {
 #Preview("Strain · AX3") {
     StrainView().previewEnvironment()
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Fitness · sections (app.structure_v2)") {
+    NavigationStack { StrainPage(content: StrainPreview.fitnessContent(), structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true]))
+}
+
+/// Fitness with today's brief (steps 3–5 §5): the Training slice after the tiles, before Load.
+@MainActor private func fitnessWithCoachRow(_ scenario: MockCoach.Scenario, locale: Locale = MockCoach.locale) -> some View {
+    var content = StrainPreview.fitnessContent()
+    content.coachRow = CoachRowSlot(content: MockCoach.presentation(scenario, locale: locale).coachRow(.fitness)) {}
+    return NavigationStack { StrainPage(content: content, structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true, .todayRecommendation: true]))
+        .environment(\.locale, locale)
+}
+
+#Preview("Fitness · coach row") { fitnessWithCoachRow(.jonas) }
+#Preview("Fitness · coach row · AX3") {
+    fitnessWithCoachRow(.mara).environment(\.dynamicTypeSize, .accessibility3)
+}
+#Preview("Fitness · coach row · German") { fitnessWithCoachRow(.jonas, locale: Locale(identifier: "de_DE")) }
+
+#Preview("Fitness · new account") {
+    NavigationStack { StrainPage(content: StrainPreview.fitnessContent(detail: MockData.fitnessNewAccount), structureV2: true) }
+        .previewEnvironment(.preview(flags: [.structureV2: true]))
 }

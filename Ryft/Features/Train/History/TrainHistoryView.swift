@@ -84,10 +84,11 @@ struct TrainOfflineNote: View {
     var identifier = "train.offline"
     var now: Date = .now
 
-    static func text(fetchedAt: Date?, offline: Bool = true, now: Date) -> String {
+    static func text(fetchedAt: Date?, offline: Bool = true, now: Date, calendar: Calendar = .current,
+                     locale: Locale = .autoupdatingCurrent) -> String {
         if !offline, let fetchedAt { return SyncLine.stale(since: fetchedAt).text(now: now) }
         guard let fetchedAt else { return String(localized: "Offline") }
-        return String(localized: "Offline · as of \(SyncLine.dataTime(fetchedAt, now: now))",
+        return String(localized: "Offline · as of \(SyncLine.dataTime(fetchedAt, now: now, calendar: calendar, locale: locale))",
                       comment: "Train's History and exercise page: offline, showing the copy fetched at this time (\"14:05\", \"Yesterday 14:05\").")
     }
 
@@ -112,13 +113,13 @@ enum HistorySpeech {
     /// "7,500 kilograms", "93.3 kilograms".
     static func kilograms(_ kg: Double, locale: Locale = .autoupdatingCurrent) -> String {
         Measurement(value: kg, unit: UnitMass.kilograms)
-            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1)))
+            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.servedPrecision(.fractionLength(0...1)))
                 .locale(locale))
     }
 
     /// "85", "84.6": no trailing ".0" to read out.
     static func number(_ v: Double, locale: Locale = .autoupdatingCurrent) -> String {
-        v.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        v.formatted(.number.servedPrecision(.fractionLength(0...1)).locale(locale))
     }
 }
 

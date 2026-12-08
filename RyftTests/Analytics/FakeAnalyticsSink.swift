@@ -32,11 +32,18 @@ final class FakeAnalyticsSink: AnalyticsSink {
     /// What the SDK would still hold: captured since the last `stop()`.
     private(set) var queued: [Capture] = []
     var canSend = true
+    /// What each `start` answers, consumed in order (true once it runs out): false is a start that failed, as a
+    /// purge that couldn't delete a queue makes it. A failed start is still a call, so it is in `starts` and `calls`.
+    var startResults: [Bool] = []
+    /// What every `stop` answers: false is a stop that couldn't delete everything. The queue then stays.
+    var stopResult = true
 
-    func start(_ destination: AnalyticsDestination, newID: Bool) {
+    @discardableResult
+    func start(_ destination: AnalyticsDestination, newID: Bool) -> Bool {
         let start = Start(destination: destination, newID: newID)
         starts.append(start)
         calls.append(.start(start))
+        return startResults.isEmpty ? true : startResults.removeFirst()
     }
 
     func capture(_ name: String, properties: [String: String]) {
@@ -46,10 +53,12 @@ final class FakeAnalyticsSink: AnalyticsSink {
         calls.append(.capture(name))
     }
 
-    func stop() {
+    @discardableResult
+    func stop() -> Bool {
         stops += 1
-        queued.removeAll()
+        if stopResult { queued.removeAll() }
         calls.append(.stop)
+        return stopResult
     }
 
     /// Deletes the id and drops the queue too, also when nothing was ever started.

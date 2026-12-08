@@ -143,7 +143,7 @@ struct SleepTile: Equatable, Identifiable {
 
     /// "95" + "%" from `SleepDetail.efficiencyPercent`; "–" without it.
     static func efficiency(_ percent: Double?, locale: Locale = .autoupdatingCurrent) -> SleepTile {
-        let rounded = percent.map { Int($0.rounded()) }
+        let rounded = percent.map { Int($0.rounded(Rounding.rule)) }
         return SleepTile(kind: .efficiency, value: rounded.map(String.init) ?? Fmt.placeholder, unit: rounded.map { _ in "%" },
                          notes: [], marks: [],
                          spokenValue: rounded.map { String(localized: "\($0)\u{00A0}percent") } ?? String(localized: "No data"))

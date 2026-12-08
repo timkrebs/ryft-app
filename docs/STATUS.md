@@ -1,4 +1,1069 @@
-# Status — 2026-11-22
+# Status — 2026-12-07
+
+## 2026-12-08 · Figma audit 2 and the build slices (docs only)
+
+- Done: `docs/work/2026-12-03-figma-handover/audit-2.md`. All 61 frames compared with `main` at c584ae05 (0 same, 52
+  differ, 9 missing), 93 captures in `shots/r2/` (iPhone 16 simulator, German, Demo data, the 13 flags), per-frame
+  lists in `r2/compare/`, contract answers in `r2/contract.md`. Slices A (muscle map, L), B (photo log, L; B0 a Debug
+  draft mode for the phone, M), C (Today's first screenful, M), D (glass, M), E–J, K (not served).
+- Found on the way: RYFT Age drops the `locked`/`not_enough_data` answers without `progress` and `window` (D339/D351);
+  `DailyScore.strain_target` (D331) isn't decoded; 12-hour times under German on the simulator.
+- Open: the owner's decisions in §4 (R-1 first: what goes in before the 13 Dec stop). Simulator only; nothing on a
+  device.
+
+## 2026-12-08 · TestFlight signs for distribution, no development certificate
+
+- Done: `_testflight.yml` archives unsigned (`CODE_SIGNING_ALLOWED=NO`, no API key), ad-hoc signs the archive with each
+  target's entitlements file (`scripts/adhoc-sign-archive.sh`), and `-exportArchive` re-signs with the cloud-managed
+  distribution certificate. No runner creates an Apple Development certificate any more (run 48015090796 hit the
+  account's limit on an aws runner). A locked login keychain gets a temporary keychain for the export. The dry run
+  now prints and checks each bundle's entitlements (`scripts/check-entitlements-signed.py`, self-tested in `make lint`).
+- Verified on this Mac: the unsigned Release archive builds (Xcode 27.2). Not verified: the ad-hoc re-sign and the
+  cloud-signed export. They run only on a runner with the ASC key, so the post-merge dry run proves them:
+  `gh workflow run nightly.yml -R timkrebs/ryft-app --ref main -f dry_run=true`.
+- Codex r2 fixes: "Restore keychain settings" is its own `always()` step right after the export; it restores and then
+  compares the default keychain and the full ordered search list with the snapshot. "Clean up" no longer stops at a
+  failed `rm`. The snapshot records read success apart from content (an empty list is valid); without a trusted
+  snapshot the export fails before changing any keychain setting. Exercised with a fake-`security` harness (11 cases:
+  empty list, failed read, failed `rm`, reordered list); real `security list-keychains -s` with no arguments is
+  unverified on a runner.
+
+## 2026-12-08 · Hydration B2 (M11, dark behind `hydration.enabled`, stacked on #211)
+
+- Done. CoreNFC sticker writer (`NFCTagWriterService`): one NDEF URI record `https://ryftlab.de/h/{uuid}`, read back
+  and verified; seven outcomes with EN + DE sentences; "Write sticker" in setup, "Write again" in the editor.
+  `HealthKitHydrationSync`: opt-in switch on the Stickers sheet (asks iOS only then); each live log writes water (mL)
+  and caffeine (mg, when > 0); undo/delete/fed tombstone/50 % remove or replace RYFT's samples by UUID; the water UUID
+  goes to the server as a queued `PATCH healthkit_sample_uuid`; other apps' water for the day shows as "from Apple
+  Health" and counts toward the total. Plan: `docs/work/2026-12-08-hydration-b2/plan.md`.
+- Review fixes. A device-local, account-scoped journal records HealthKit operations before they run and retries
+  unfinished work per sample type. Sync identifiers and increasing versions recover interrupted saves,
+  replace portions and let the same account undo a drink after signing back in. The sticker writer reads the tag
+  first and checks its contents again in a new session after an overwrite is confirmed.
+- Codex review r2. Late HealthKit saves are removed while earlier completed versions are kept. Drink changes and HealthKit
+  intents commit together. Drink IDs give both phones the same sample identifiers. NFC confirmation and read-back
+  compare the complete record. One test per fix, each shown to fail with its fix reverted.
+- Residual. Signing out, switching accounts or switching mirroring off cancels in-flight saves, including during a
+  sign-out that is later aborted. Those drinks then stay unmirrored until they are logged again. Without Apple Health
+  on the device, queued deletions stay in the account document (one per drink) because nothing completes them. HealthKit sync-version replacement, source-scoped deletion and the two-session NFC flow need verification
+  on an iPhone. Legacy samples with only an external UUID need the original on-device map. The device-local journal
+  (IDs, kinds, intents and versions only) is never pruned for an erased account, so its pending cleanups wait forever.
+  Decide whether account erasure should run them once or drop the file. Cross-device replacement and deletion
+  have unit-test coverage and need a check on two iPhones with iCloud Health sync enabled.
+- Verified on the simulator only (fakes): 273 tests in 21 hydration, HealthKit and Nutrition suites, iOS 27.2,
+  1 worker; `make lint`. NFC writing and HealthKit write/read/delete are unverified on a device.
+- Blocked on the owner (Xcode): + Capability → Near Field Communication Tag Reading
+  (`com.apple.developer.nfc.readersession.formats` = `TAG`). Until then the writer reports "NFC is unavailable".
+
+## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
+
+- Done. The app side of platform PR #342 at `c9e200ff` (D390–D395, not merged): wire models, the client, the five
+  `409` codes, `HydrationGuide` (formula 1.0.0, all eight vectors), an offline-first `HydrationStore` (per-account
+  mirror and change feed, an ordered queue replayed by `client_log_id`, `hydration_sync_reset`, the conflict table,
+  erasures kept through sign-out), the `/h/{uuid}` link and `HydrationScanCoordinator` (setup, restore, 120 s
+  duplicate sheet, ask 50 %/100 %, haptic and the 4 s banner with Adjust and Undo), the Nutrition card, the sticker
+  sheets and list, and Add water in Quick log. EN + DE. Plan and decisions: `docs/work/2026-12-07-hydration-b1/plan.md`.
+- Codex review r1, all seven fixed with a test each. Queued writes follow their consent grant, a missing edit checks the change
+  feed, ambiguous drinks wait for a decision after a reset, sticker setup uses the server revision, scan success waits
+  for a local save, the 50 % action uses the full serving, and the banner appears and starts its timer on the active surface.
+- Review r2 adds a regression test for each fix. Each drain revalidates consent before sending data writes. A late
+  refusal for a replaced grant leaves the current grant open and resumes draining its writes in the same pass.
+  `Retry-After` schedules an account-bound retry, with a dashboard action for retrying immediately. A bare `404`
+  backs off when the reconciled log or edited sticker is still live.
+- Known residual (F1). A withdrawal and regrant on another device between this phone's `GET /v1/me` and its write can
+  still admit a drink staged under the old grant until the platform checks the expected grant ([API request](API_REQUESTS.md#hydration-the-expected-consent-grant-on-data-writes-open-2026-12-08)).
+- Known residual (F4). A queued sticker restore whose `404` came from a flag flip is dropped while its tombstone still
+  exists. The user can restore it again from Recently deleted. Review r1's test pins that drop, and r2 did not change it.
+- Known residual (F1). When the revalidating `GET /v1/me` sends nothing (`.me` is waiting out a `Retry-After`), data
+  writes stay queued without a scheduled retry. The next log, the card appearing or a reconnect sends them.
+- The r2 change lets the hydration outbox, not `APIClient`, record a data write's `403 consent_required`
+  (`APIClient.deferredConsentGate`, hydration paths only), so it can tell a stale grant's refusal from the current one's.
+- Review r2 was verified on the simulator only (iOS 27.2): 236 tests in the hydration, Nutrition, Quick log, router and
+  `APIClientStatus` suites, each new test revert-checked. The card's new failed state and Try again were not captured
+  as a preview shot.
+- Verified on the simulator only (iOS 27.2) before review r1: unit suites, and the previews as shots (`HydrationShotsTests`, EN/DE,
+  default and AX3). Nothing on a device: a real sticker scan needs the Associated Domains capability and the AASA.
+- A sticker scan waits up to 5 seconds for the account's first config. If it still hasn't arrived, RYFT asks for another scan.
+- Open: B2 (CoreNFC writer, HealthKit water and caffeine, `healthkit_sample_uuid`).
+- Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
+  lists `/h/*` for the app.
+
+## 2026-12-07 · Crash reports (ADR 0028)
+
+- **Opt-in decision.** Crash reporting defaults to off for each account. First-run onboarding and re-consent ask
+  eligible accounts once, and Profile → Privacy and data lets them change the answer. Opting out stops Sentry
+  and purges the queue. The earlier simulator results below cover the SDK and privacy-version gate before this change.
+  The row is hidden in Demo. Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting, consent,
+  onboarding/first-run, Profile/Privacy, analytics prompt and policy-gate and privacy-manifest suites pass (334 tests
+  in 26 suites), and `make lint` passes. Pending: preview captures against the brand board, the question on a device,
+  and a report from a device after opting in.
+- **Done.** Added the privacy-version gate, Profile switch, Sentry adapter, scrubbers, unit suites and dSYM upload step.
+  Simulator (iPhone 18 Pro, iOS 27.2, 1 worker): the crash-reporting suites, the analytics policy gate, the privacy
+  manifest, Profile data, consent withdrawal and the launch suites pass (125 tests). `make lint` passes. The Release
+  build has zero warnings in our code. Nothing was verified on a device.
+- **Done, with the package.** The owner added sentry-cocoa 9.36.1 (`Ryft` target only) in Xcode. Debug and clean
+  Release builds have zero warnings in our code. The adapter's checks on real SDK objects run inside the app
+  (`CrashReportingSelfCheck`, Debug only), because the test target can't import Sentry. 60 tests in 8 suites pass,
+  and `make lint` passes. Simulator end-to-end run through the gate with its Debug override: `Sentry test error
+  1796666930`, captured at 2026-12-07T18:08:50Z; a 2.4 KB request got HTTP 200 0.5 s later.
+- **Open.** Arrival in Sentry is to be confirmed in the `ryft-ios` project. Merge condition: the published privacy
+  2026-12-08 must name Sentry and describe opt-in crash reporting.
+- **PR #208 review round 1.** Disabled HTTP breadcrumbs, removed report URLs, normalized stack and image paths, and
+  closed transport and cache access on confirmed withdrawal, opt-out and account departure. The crash gate reads
+  the confirmed `GET /v1/me` consent and closes in the same turn a confirmed withdrawal is stored. Simulator (RYFT
+  sentry, iOS 27.2, 1 worker): the crash-reporting, Profile/Privacy, consent-withdrawal, analytics-policy and
+  privacy-manifest suites pass (71 tests in 10 suites, then the three Profile subpages suites), with one new regression test per finding. `make lint`
+  passes. End-to-end run through the gate's Debug override: `Sentry test error 1796669628`, captured at
+  2026-12-07T18:53:48Z; a 2.35 KB request got HTTP 200 0.2 s later. **Known residual:** an SDK file write
+  already in progress can recreate files in a retired cache directory after purge. Later starts use a fresh
+  directory and remove retired files.
+- **PR #208 review round 2.** Crash reporting waits for a fresh account read, and TestFlight keeps dSYMs if the pinned
+  CLI (`@sentry/cli` 3.8.3 via `npx`) cannot upload them. Simulator-verified (iOS 27.2): crash-reporting, privacy,
+  analytics-policy and privacy-manifest suites, 72 tests. Open: the next TestFlight run must show its archive's dSYM
+  UUID in Sentry.
+
+## 2026-12-07 · Log a meal from a photo (D3, alpha, dark)
+
+- Done. The app side of platform #334 (D370–D374):
+  - wire models and fixture tests for every contract example, `User.ai_consents`, `AIConsentPost.purpose` and the
+    five new error codes;
+  - on-device photo prep: upright, long edge 1568 px, JPEG, and only allowlisted JPEG segments (no EXIF, GPS, XMP,
+    ICC or thumbnail);
+  - the 45 s request rules, pinned to the account;
+  - the gates: `nutrition.recognition` (compiled off), the diary flag, the Plus feature map, age 19+ by birth year,
+    and the AI consent for `meal_photo`;
+  - the AI consent sheet, the Profile → Privacy and data card, the food-picker entry, Analysing, the editable Review
+    and the outcome messages, in EN and DE;
+  - Photos or Videos in `PrivacyInfo.xcprivacy` and `docs/APP_STORE.md`.
+- Hidden for everyone today: every server serves `ai_consents: null`, and the flag is not seeded.
+- Owner decisions (2026-12-07): the Plus introduction sells photo meals (`shippedInThisBuild = [.photoMeals]`, the
+  Plus feature follows `nutrition.recognition`), so for a user without Plus the entry opens the Plus introduction; the
+  best match stays preselected and Save still needs the tap; at accessibility sizes the Save bar holds only Discard and
+  Save, and the caption moves into the list.
+- Codex review r1, all six fixed with a test each (`docs/work/2026-12-07-meal-photo/review.md`, round 3): the consent
+  revision is read before the camera or library opens and bound to that photo; local gates are rechecked before every
+  POST; an opaque cover hides the flow outside `.active`; Discard counts only after a `204`, and a failed one retries
+  for the same account; the consent copy matches policy #338; the consent read-back decides.
+- Codex review r2 (last round), all four fixed with a test each, and each test was run once with its fix reverted and
+  failed: capture and every image POST need the shared health-data upload gate (`UploadPath.mealPhoto`: consent to
+  the policy in force) and no local withdrawal (recorded, in flight, unresolved) or consent refusal; each explicit
+  Don't allow in Profile submits from a fresh model (only the inline retry reuses the failed one); the image POST
+  uses its own fail-fast session (no `waitsForConnectivity`, 45 s), so a resend after a drop passes the gate hook
+  again; the camera presentation gets the same opaque cover outside `.active`.
+- Known residuals: a pending discard lives in memory only (the server expires the draft after 24 h); the app-switcher
+  cover is verified by test only, **the owner checks it on an iPhone**, including the camera's Use Photo screen
+  (open the app switcher there: RYFT's card must show the dark cover, not the photo).
+- Simulator only (iOS 27.2, 1 worker): meal photo, Nutrition, consent and Plus suites, 492 tests in 36 suites passed
+  after the r2 fixes. `make lint` passed. The camera and a live server are **not** verified: the camera needs a device,
+  and nothing is served until D2.
+- Reviews: code-reviewer, security-privacy-reviewer and ui-validator. Findings and decisions are in
+  `docs/work/2026-12-07-meal-photo/review.md`.
+- Blocked on the owner, lawyer or platform:
+  - the privacy text and `NamesMealPhotoAI`;
+  - the transfer basis for Anthropic (USA);
+  - App Store Connect's App Privacy answers;
+  - the requests MR1–MR3 in `docs/API_REQUESTS.md`.
+
+## PR #206 · Demo day review fixes
+
+- Strain, Sleep, My Day and the activity seed follow the frozen demo day. The account's clock resumes when Demo data is switched off.
+- Demo day detail uses the requested Gregorian day across time zones. Merge fixtures and their test clocks share the frozen mock day.
+- Checked on the iOS 27.2 simulator (1 worker): 298 tests in 47 suites (Strain, Sleep, My Day, activities, Repository,
+  Today, the picker) pass normally and with `RYFT_MOCK_NOW` on the prior day; each new test fails with its fix undone.
+  `make lint` passes. Simulator only.
+- Known residual (demo only, needs a phone time-zone change while the demo is open): demo activity lists still filter
+  by absolute timestamps, so an activity can move to the neighbouring day's list. Day detail keeps its day.
+- Round 2 (Codex r2): the demo day freezes on the first Demo read, not at a signed-in launch. Train's demo history
+  seeds lazily after launch and after reset. My Day keeps the selected day as a Gregorian key in the phone's current
+  calendar. Strain's tests take every date from one read of the test clock. iOS 27.2 simulator, 1 worker: 314 tests in
+  30 suites pass with the normal clock. With `RYFT_MOCK_NOW` on the prior day, all pass except the one below. Each new
+  test fails when its fix is undone. `make lint` passes. Simulator only; no device check of a launch before midnight
+  followed by the first Demo entry after it.
+- Known residual (test only, already on the previous head): `TodayPresentationTests.everyRowHasADemoScenario` fails
+  for `.watch` when the frozen demo day is behind the wall clock (`RYFT_MOCK_NOW` on the prior day, or a run across
+  midnight). The scenario takes Today's facts from the live clock, while the preview state's today comes from the
+  frozen window.
+
+## 2026-12-07 · Figma changes for the beta (Q5, Q11, Q12, Q14, Q41)
+
+The owner accepted the audit's proposals on 2026-12-04 (`docs/work/2026-12-03-figma-handover/audit.md` §6). There are
+three PRs, one per tab.
+- **Today (this PR, Q11 and Q12).**
+  - Done. Today has the compact header: the lock-up and its trailing controls. The greeting, its sub-line and the
+    Calendar button are gone. My Day opens from its card. The sync status line sits small below the header. The
+    readiness ruler is gone, and the orbit's label row carries the band and the seven-day change.
+  - Done. The two empty states that only the sub-line explained get a note under the orbit: no night scored yet, and
+    a scored day without readiness. 24 catalog keys that are no longer used are removed.
+- **Q14.** Already so: the coach brief card is first under the tiles, above My Day (#184). Nothing changed.
+- **Onboarding (Q5).**
+  - Done. Back sits beside the step strip. It re-opens only About you (from Wear) and Wear (from the next screen).
+  - Not done: Back into consent, invite, the analytics opt-in, Apple Health or notifications. Those are gates or
+    system prompts.
+  - So About you, which follows consent, shows no Back in a normal run.
+- **Nutrition (Q41).** Done. The serving preview has a Meal type row. The choice applies on Add to meal.
+- Checked on the iOS 27.2 simulator (1 worker): targeted unit suites for each PR and `NutritionUITests`, plus
+  `make lint` on this PR.
+- Simulator only: no preview captures, and no device run for any of the three.
+- #203's CI failure in `aFailedLoadUsesTheStatusLineAndKeepsCachedReadiness`: the test cached the day after its
+  failure (fetchedAt = now), so the policy rightly showed no card. The test now caches it first, moves past 2 h and
+  fails three loads in a row. Product code unchanged.
+
+## 2026-12-07 · Conditional goal-profile writes (CB12)
+
+- Coach setup and Training goal settings use D381 preconditions for versioned profiles and for creates.
+  Both handle conflicts before another write. Training goal removal also uses the last visible version.
+- Coach setup and Training goal settings compare a fresh GET with the expected profile whenever they have no
+  `version`, including after a `null` read. Creates send `If-None-Match: *`.
+- Training goal removal stays available from Nutrition privacy when the pilot is off. That row now shows for every
+  signed-in account, not only while Nutrition is available. If the profile cannot be read after a DELETE conflict,
+  the removal intent is kept and "Delete your training goal and coaching history anyway?" asks for fresh confirmation
+  under the bound account. An unconditional DELETE surfaces `429` and `503` failures without retrying. A profile read
+  as `null` offers no removal.
+- Before the review fixes, simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition, decoding, APIClient and analytics suites, 187 tests passed. Lint passed and the D381 contract examples
+  decoded with the app's models. Device and live-server checks are pending.
+- Review fixes (round 1), simulator only (iOS 27.2, 1 worker): coach setup, goal-profile seam, Training goal editor,
+  nutrition diary and editor safety, decoding, APIClient, consent and profile-data suites, 251 tests passed.
+  `make lint` passed. Each new regression test failed with its fix reverted.
+- Review fixes (round 2, last), simulator only (iOS 27.2, 1 worker): a goal-profile DELETE without `If-Match` makes
+  one attempt (no resend on `429`/`503`) and the next try needs a new confirmation; with `If-Match` it keeps the normal
+  retry. Training goal settings compare a fresh GET before a versionless or create PUT. Coach setup, Training goal
+  editor, editor safety, goal-profile seam and decoding, and APIClient suites: 133 tests passed; each new test failed
+  with its fix reverted. `make lint` passed. Known residual: against a server that ignores D381 preconditions, a change
+  landing between that GET and the PUT can still be overwritten; only server-enforced preconditions close it.
+
+## 2026-12-07 · Coach Why score guide
+
+- Done. The guide opened from the Why sheet uses Today's resolved scores on every tab. Three tests cover a newer history
+  score, Recovery withheld during calibration, and a morning check-in estimate.
+- Checked (iOS 27.2 simulator, one worker). The Coach and score-guide suites pass: 261 tests in 12 suites. Each new test
+  fails with the old link's content (the cached day detail's score). `make lint` passes. Not checked on a device; the
+  link sits behind `today.recommendation` (off by default).
+- Review round 1. The guide shows only the explainer when the brief and score dates differ. Fitness and Sleep use the
+  same resolved score as Today after a history refresh. The guide restores the morning check-in estimate when it opens.
+  Checked (iOS 27.2 simulator, one worker): the Coach, score-guide, Fitness and Sleep suites pass, 533 tests in 57
+  suites; each new test fails with its fix reverted. `make lint` passes. Not checked on a device.
+- Review round 2 (last). Round 1's change to Fitness and Sleep is reverted: both read what they read before this PR.
+  The Why sheet gets the originating tab's day and the values it shows (Nutrition: none). A guide section keeps its
+  values only when that tab, the brief and Today's resolved score agree on the day and the values; otherwise it opens
+  explanation-only. Today's guide shows Readiness only as the gauge presents it (none beside the baseline counter).
+  Opening the guide restores only the account's cached Recovery status (no request, no outbox pass).
+  Checked (iOS 27.2 simulator, one worker): the Coach, score-guide, Fitness, Sleep and Recovery suites pass, 389 tests
+  in 22 suites. `make lint` passes. Not checked on a device; behind `today.recommendation` (off).
+  Known residuals: from Fitness or Sleep the guide shows only that tab's section (Strain, Sleep); Sleep's section shows
+  values only for a scored night. `main` has moved on (#200, picker day boundary); the branch needs a merge before it
+  lands.
+
+## 2026-12-06 · Analytics consent paths, PR #199
+
+- Done. The matching restored account keeps its earlier analytics answer when no wipe is owed. An unanswered consent
+  withdrawal holds analytics through sign-out, expiry and relaunch. A failed deletion keeps the answer, even when
+  expiry starts a wipe.
+- Checked on the iOS 27.2 simulator (1 worker): `AnalyticsAskTests` and the analytics, consent, withdrawal-hold,
+  auth, wipe, gate-sweep and first-run suites (538 tests); each new test fails with its fix reverted. `make lint`.
+  One AX3 import-card layout check in `NocturneGateSweepHostedTests` fails; this change touches no UI.
+- Simulator only: no device run.
+
+## 2026-12-05 · Analytics ask over the tabs, PR #199
+
+- Done. The buttons and swipe belong to the session that opened the question. An answer stays on this iPhone for
+  that account until deletion. The question waits for tab sheets to close, and a late gate preserves a swipe decline.
+- Open. Build and unit tests, including the hosted Today presentation test, need a run in Xcode.
+
+## 2026-12-06 · #198 Train discard residuals, the last review round
+
+- Done: the three findings of review round 2, each with a test that fails without its fix. (1) A DELETE an older build
+  queued without an account survives a sign-out or expiry. The wipe binds it to the leaving account, and that account
+  sends it when it signs in again. A deletion wipe drops it. With no account known, it's marked and never sent. Until a
+  wipe happens, the signed-in account sends it, as `main` did. (2) An unbound write made on or after 1 Dec 2026 (which
+  `main`'s replay never sent) no longer blocks a discard. (3) A PUT the platform refused outright (a 4xx other than
+  401, 403, 404, 408, 409, 426 or 429) no longer leads to a DELETE. Earlier unanswered attempts still do.
+- Known edges, accepted: a build from before RFT-124 that was still in use after 1 Dec could have sent an unbound
+  write that (2) now ignores. A legacy DELETE kept from a wipe with no known account stays queued, unsent, and keeps the
+  store from being reset.
+- Simulator only (Train suites on iOS 26.1 and 27.2); nothing on a device.
+
+## 2026-12-04 · RFT-194: what each score means, one tap from the score
+
+- Done: an ⓘ after the orbit's label row and after each tile's title (Recovery, Sleep, Strain) pushes "What shapes your
+  scores?" at that score (Readiness stays at the top, under "Readiness and Recovery"). The guide: one sentence each for
+  Readiness and Recovery, then per score what it measures, the scale, what moves it and the values the tiles show (a
+  withheld or estimated Recovery and an earlier day as the tiles show them). `no_hrv` / `no_rhr`: the missing signal,
+  and the app's name only when the catalog says it doesn't share it. Strain from 18 says "all out" in the orbit's and
+  the widget's VoiceOver (one threshold in `Shared/`). Public beta What to Test in en + de (`TESTFLIGHT_NOTES.md`).
+- Visible: the ⓘ takes the room the series had beside a 2-up title, so the sparkline and the dots sit under the title
+  from the default size; the first-week "calibrating" pair grows from 124 to about 136 pt.
+- Open: the readiness sentence comes from the guide's audited footer and the audit's formula test; `SCORING.md` was not
+  readable from this session. The suggested-range line waits for RFT-193. Simulator only, nothing on a device.
+- 2026-12-05, Codex r2 (the last round): every section, Strain without a score too, opens at the top on a 390 × 844
+  phone (room under the last section). Readiness says how the strain adjustment grows (14 to 21, up to 10) and that it
+  stays within 1–100; Recovery its 7 baseline days and bands. `sleep_estimated` (an existing `DailyScore` field) is
+  decoded: an estimated night is labelled in Sleep and left out of Recovery and Readiness. The stacked ⓘ under the
+  orbit reserves its 44 pt, so it no longer covers the words above. The guide's percent values follow the region (a
+  no-break space in German). Simulator only; the routes are checked on hosted pages, not by a finger on a device.
+
+## 2026-12-04 · RFT-144 Plus store and state
+
+- Done (step 1 of 3, dark behind `plus.enabled`): `Ryft/Plus/` — the StoreKit 2 listener from launch, purchase with
+  the account's token, every verified Plus transaction posted to `POST /v1/me/plus/transactions` (finished after `200`
+  and the three `409`s only), restore, Plus read only from `GET /v1/me` and cached with the user, one feature check from
+  the config's map. Wire models and fixtures from API.md (D362–D365, B2's `plus_purchase_not_found`). Design:
+  `docs/work/2026-12-03-plus-storekit/design.md`, ADR 0027; reviews in `review.md` there.
+- Verified on the simulator only: `PlusModelsTests`, `PlusLogicTests`, `PlusStoreTests`, and the real-StoreKit
+  `PlusStoreKitSessionTests` (buy, renew, expire, refund, restore on a fresh install, interrupted purchase, offline,
+  `409 plus_other_account`, account switch). A sandbox purchase, refund and restore on a device are open (owner).
+- Blocked on Apple: the subscription group and products in App Store Connect, the Paid Apps agreement, sandbox testers.
+- Done (step 2): the Plus introduction (`Ryft/Features/Plus/`), its quiet teaser row and the product rows; names, prices
+  and periods only from StoreKit; checked against guideline 3.1.2 (table in the PR). Not wired into Today yet: the brief
+  card (#183/#184) isn't on `main`; the two-line hookup is in `plan.md` → Risks.
+- Done (step 3): the Profile slot and the Plus page (plan, renews/ends, grace, test purchase, stale, Manage subscription,
+  Restore with its outcome); the deletion note on Account and Your data, and the delete alert's paragraph for a renewing
+  subscriber.
+- Verified on the simulator only (dark, AX3, German shots; reviews in `review.md`). Device only: Apple's
+  manage-subscriptions sheet, from the page and after the delete alert.
+- Open: the German "Ask" wording for Ask to Buy, pre-existing English words in German Profile ("Given", "Not set",
+  "Email"), the privacy manifest and App Privacy (Purchase History).
+
+## Contract
+
+- Last API.md changelog entry mirrored: **2026-12-03, the coach's daily brief (D358-D361, RFT-171)**.
+  `GET /v1/coach/brief` and `GET /v1/coach/decisions` are in `Networking/Models+Coach.swift` (decoded tolerantly, as
+  API.md's A4 note asks), with ten fixtures `RyftTests/Fixtures/coach-*.json` copied verbatim from API.md and
+  `CoachBriefDecodingTests`. The brief is read on Today behind `today.recommendation` (below); `GET
+  /v1/coach/decisions` is not read yet. Requests CB1–CB6: `docs/API_REQUESTS.md` -> Coach brief.
+  Run `make check-swift` in `../plattform` to compare the mirror.
+- Also mirrored (older changelog entries, both 2026-11-30; platform PRs #281 and #287): **the status switch (D332)**.
+  `GET`/`PUT`/`DELETE /v1/me/status` (`PlatformAPI.status()`, `putStatus(_:)`, `deleteStatus()`), `StatusState`,
+  `StatusPeriod`, `StatusPut`, `AthleteStatus` (open) and `StatusInput` (closed) in `Networking/Models+Status.swift`;
+  `DailyScore.athleteStatus`/`sleepRegularity`/`socialJetlagMin` and `TrendSeries.statusPeriods` (optional, tolerant);
+  `GET`/`DELETE /v1/me/status` are open behind the invite gate. Fixtures `status-state.json`, `status-put.json`
+  (verbatim), `StatusDecodingTests`, `APIClientStatusSwitchTests`. **Not mirrored yet:** `DailyScore.strain_target`
+  (`StrainTarget`, `FormState`): the coach brief carries the range the app shows. The status is health data:
+  `DailyScore.athleteStatus` is never written to the day cache; `TrendSeries.statusPeriods` is kept in the trend cache
+  (Insights paints from it) and stripped from every cached trend when the confirmed grant changes.
+
+## 2026-12-05 · Coach A4 step 5: guardrail state, "Set up your coach", the two notifications (RFT-171)
+
+**Done (PR `feat/coach-guardrail-setup`, stacked on step 4)**
+- Guardrail: the "Fuel first" panel under Fuel on Today (no new view; calm, no warning colour or icon); the Why sheet's
+  Fuel section names it.
+- "Set up your coach": the card's no-plan Fuel row and the Nutrition row open the steps indicated by `setup.missing`.
+  The sheet confirms adulthood with `PATCH /v1/me` before writing the goal profile, and offers the Nutrition-to-Recovery
+  enrollment for body mass. A fresh goal-profile GET prompts for confirmation or reload after an intervening change.
+- Notifications: `NotificationCategory.coachGuardrail`; the "Plan changes" row only when `GET /v1/me` lists the key;
+  a lock-screen placeholder without a value; `MORNING_SCORE_BODY_BRIEF`, `COACH_GUARDRAIL_TITLE`, `COACH_GUARDRAIL_BODY`
+  in the main table (EN + DE exactly as API.md, `manual`, no argument).
+  After the PR #196 review, the page refreshes `GET /v1/me` on entry and follows later user refreshes while edits are pending.
+
+**The build that carries the push strings:** the first TestFlight build archived from `main` after the whole A4 stack
+(#183, #184, #194, #195 and this PR) is merged. Its number is the UTC archive time `yyyyMMdd.HHmmss` (nightly at
+01:00 UTC, or `release.yml`). Until testers run a build at or above that number, `today.recommendation` stays off for
+them: an older build shows the raw key.
+
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-c/` (local). Push delivery
+needs a device and the APNs key (not tested).
+
+**PR #196 review verification:** simulator only (iOS 27.2, 1 worker): CoachSetupModelTests, PushAndDeepLinkTests,
+ProfileSubpages(Shots/Writes)Tests, NotificationsAccountTests, NotificationsReminderPageTests, FeatureFlagsTests and
+the coach brief/rows suites passed; CoachSetupUITests 7/7; `make lint` green.
+
+**Final PR #196 review:** coaching starts in the account calendar year the user turns 19. The opening profile read skips
+satisfied goal and height steps, and intentional goal changes clear disallowed fields after showing what will be cleared.
+Recovery retries reconcile unanswered saves before a replacement. Done waits for the account's current-day brief.
+Regression coverage is in `CoachSetupModelTests`.
+
+**Open:** CB8 / G10 (document the fields that clear `setup.missing` and the coaching age rule) in `docs/API_REQUESTS.md`.
+
+## 2026-12-05 · Coach A4 step 4: the coach rows in Fitness, Nutrition and Sleep (RFT-171)
+
+**Done (PR `feat/coach-rows`, stacked on step 3):** one `CoachRow` per tab behind `app.structure_v2` and
+`today.recommendation` (Fitness under the strain tiles, Nutrition first, Sleep in Day mode before the night cards),
+kicker "Today's brief · {Stance}", each opening the Why sheet at Training, Fuel or Recovery. One owner
+(`CoachBriefModel`) and one read across tabs (`CoachBriefLoading`). Nutrition keeps the rest-day rule.
+**Verified:** simulator only; shots in `docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-b/` (local).
+
+After the PR #195 review, confirmed Nutrition writes, Nutrition pull-to-refresh and reconnects revalidate the shared brief.
+Fitness and Sleep use the account day for row placement, and a dated Nutrition row omits today's deficit tag.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, CoachRowsTests, NutritionDayLayoutTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, 193 tests passed; `make lint` green.
+
+The final PR #195 review round covers late meal saves, reconciliation after an edit timeout, account time zone changes,
+and the coach brief's account-midnight refresh on a visible tab.
+**Verified:** simulator only (iOS 27.2, 1 worker): CoachBriefModelTests, NutritionDayLayoutTests, CoachRowsTests,
+CoachBriefPresentationTests, AthleteStatusStoreTests, InsightsDataTests, TrendStatusDaysTests, 242 tests passed; each new
+test fails with its fix reverted; `make lint` green.
+**Fixed (2026-12-07):** the Fitness and Sleep pickers can reach the account's day and its coach row when that day is
+ahead of the phone's today (`AccountClock.lastSelectableDay`). Otherwise the pickers end at the phone's today. The default
+selection, the Volt dot and VoiceOver's "Today" stay on the phone's today.
+**Verified:** simulator only (iOS 27.2, 1 worker): DayPickerBoundTests (4 new, each fails with the helper returning the
+phone's today) plus the Strain, Sleep, Coach and My Day suites, 366 tests, 365 passed. The one failure,
+MyDayNocturneTests "Offline with nothing saved…" (Try again frame under 44 pt), is in a view this change doesn't touch.
+`make lint` green.
+
+**PR #200 review:** Fitness and Sleep keep their selected calendar day through phone time-zone changes and keep
+the same-day load running through phone midnight. Sleep applies an account-ahead link once that account's profile arrives.
+Sleep and Fitness now restart a day's load when that day's own detail changes, not when today's does: a past day left
+selected is checked again when the tab reappears, not at every refresh of today.
+**Verified:** simulator only (iOS 27.2, 1 worker): 3 new DayPickerBoundTests, each fails with its fix reverted; the
+Fitness/Strain, Sleep, Coach and Repository suites, 564 tests, all passed. `make lint` green.
+**Open (known residual):** `Repository.refreshDay` can still start separate `.day` and `.today` requests for the same
+day across phone midnight (for example Today's refresh at midnight while Sleep loads that day). A late older response
+can overwrite newer detail and mark it fresh. Coalescing them would mean separating the request's identity from the
+scheduler's priority and from Sync details' records, which every screen shares, so it is left for its own change.
+
+## 2026-12-05 · Coach A4 step 3: the status sheet, the paused brief, status days in trends (RFT-171)
+
+Plan, spec, design note, review: `docs/work/2026-12-04-coach-a4-steps-3-5/`.
+
+**Done (PR `feat/coach-status`, stacked on #184)**
+- `AthleteStatusStore` (memory only, same gate as the brief) and the status sheet from the card's control: five
+  choices, "until I change it" or a last day; a status `403 consent_required` moves no app-wide gate and shows an inline
+  line (no privacy version names the status yet); a `404` hides the control. After a write the brief reads again
+  (paused), Today revalidates and cached trends count as stale.
+- Insights: status days are marked (dotted spans, a labelled bracket, a legend) and left out of Avg, Min, Max, the
+  usual range and "vs 7 d"; served values verbatim when no status day is in the window.
+- The data export adds the periods from `GET /v1/me/status`.
+- A stale brief's Fuel delta line is dated. German stance words: „Leichter“ (ease), „Regenerieren“ (recover).
+- PR #194 review fixes bind status writes to the sheet's account and confirm uncertain writes with a fresh read.
+  Saving refreshes the brief for the account day. Historical pauses show their date, and the card uses today's
+  confirmed status when it is known. The sheet uses the account calendar for the Last day chip and waits for a successful
+  status read before Save. Retry and reconnect preserve the draft.
+
+**Verified:** simulator only (iPhone 18 Pro). Unit and UI tests one class at a time; review shots in
+`docs/work/2026-12-04-coach-a4-steps-3-5/previews/pr-a/` (local, not committed), dark, default and AX3, EN and DE.
+Not compared with the canvas (owner).
+
+The PR #194 review fixes passed on the iOS 27.2 simulator (iPhone 18 Pro, one worker): the status store, brief model,
+brief presentation and Nocturne foundation suites, 151 tests, plus `make lint`. The updated previews are not captured yet.
+
+**Open**
+- Removing past status periods (a Profile → Data "Status history" row with `DELETE /v1/me/status`) before any privacy
+  version names the status (review A5).
+- CB10 (which versions name the status), CB11 (`Trend` averages without status days) in `docs/API_REQUESTS.md`.
+
+## 2026-12-03 · Coach A4 steps 1–2: the brief's components and the brief card on Today (RFT-171)
+
+Plan, spec, design note and review: `docs/work/2026-12-03-coach-a4-brief-card/`.
+
+**Done**
+- **Step 1 (#183):**
+  - the components of plan 13.4 in `Design/`, each with a `#Preview` per state, built from the nine fixtures (Mara = 1, Jonas = 2)
+  - the pure mapper `CoachBriefPresentation`
+  - English and German strings
+- **Step 2 (stacked on #183):**
+  - the brief read, with a per-account cache, wiped on sign-out and deleted on a consent withdrawal
+  - `CoachBriefModel`
+  - Today's card under the three tiles and above My Day, behind `today.recommendation` (compiled off; Demo on in DEBUG only)
+  - the Why sheet "How today was decided"
+  - the status control is hidden until step 3
+
+**Verified:** simulator only (iPhone 17, iOS 26.1).
+- Unit and UI tests, run one class at a time.
+- Previews in `build/previews/step1/` and screenshots in `build/previews/step2/` (local): default, AX3 and German.
+- Not on a device. Nothing here needs one.
+- **Not compared with the "RYFT · Coach" canvas:** this session couldn't open it. The owner compares; the artboards are listed in both PRs.
+
+**Open**
+- Steps 3–5:
+  - the status sheet and control, the paused brief, status days in trends
+  - coach rows in Fitness, Nutrition and Sleep (`app.structure_v2`)
+  - the guardrail state
+  - "Set up your coach"
+  - the morning brief and guardrail notifications (A3's push keys)
+- **Before the January privacy version:** `GET /v1/coach/decisions` in the data export, with the export offered before a consent withdrawal (API.md A4).
+- Not done: an answer that lands after its caller was cancelled is dropped, which costs one extra read when you return to Today.
+- Owner decisions:
+  - German "Ruhiger" for Ease
+  - German "Erholung" is both the Recovery tile and the brief's Recover row
+  - stance "Recover" next to the row "Recover" on a guardrail day
+  - the existing confidence marks (half for estimated, empty for missing)
+
+**Blocked on config:** `today.recommendation` stays off until the platform serves A2 and the January privacy version is in force (D358).
+
+## 2026-12-04 · Figma hand-over, step 1: the audit on a simulator
+
+- Done (docs only, no code): every frame with a counterpart captured in demo mode on an iPhone 16 simulator (393 × 852,
+  German, `app.structure_v2` and the other features on), 66 captures at 1x in `shots/` with `shots/index.md` (how each
+  screen was reached, or why there is none). Codex compared the 61 frames with Figma's screenshots in five batches;
+  ios-lead checked three entries per batch and corrected five (`review.md`). `audit.md` now has the comparison per
+  frame (§5), 60 questions for the owner (§6) and the frames to change in Figma (§7).
+- Found: 40 frames differ from their counterpart, 19 have none (goal and finish steps, status, live cardio, muscle
+  sheets, photo log, weekly review, coach chat, RYFT Plus, the recovery detail), and 2 are in open PRs (`o8` in #182,
+  `t4` in #184). 32 changes fall to the app (rule 6, mostly layout and grouping), 53 to Figma (served figures, privacy,
+  the catalog's words).
+- Open: the owner's answers to §6; `o8` and `t4` after #182 and #184; `p5`'s consent rows on an account. Seen while
+  checking, not yet a bug: the Sleep and workout captures print 12-hour times under `de_DE`; check on a device set to
+  German. Simulator only, nothing on a device.
+
+## 2026-12-03 · Figma hand-over: frame index, tokens, first audit, muscle map spec
+
+- Done (docs only, no code): `docs/work/2026-12-03-figma-handover/` with the 61 frames and their node links, Figma's
+  variables and text styles against `Theme` and `Typography`, a first audit of each frame against the app, the muscle
+  map's spec with its figures as path data (`muscle-map/muscle-map.json`), and the brief for the implementing and the
+  reviewing agent. One question for the platform in `API_REQUESTS.md` → Muscle map.
+- Found: the prototype was drawn without the app's code. Eight topics where the frames move, not the app
+  (`audit.md` §1): first-run steps, the training load's two parts, the 18 muscles and three states of
+  `DayDetail.muscles`, the language, text contrast, hit targets, the tab bar's two forms, served figures only.
+- Open: the audit was made from the source at `8c6eebf`, not on a simulator; step 1 of the brief repeats it with
+  captures. The frames that have to change in Figma.
+- Decided by the owner on 2026-12-03: three muscle states as in the contract, colour strength from `sets_7d`, and the
+  glass look for the whole app (`tokens.md` → Glass, with the contrast, Reduce Transparency and performance checks it
+  needs). The frames were updated to match. Five smaller decisions stay open in `muscle-map/ui.md` §7.
+
+## 2026-12-03 · RFT-195 the Release build signs in with Apple and Google
+
+- Done: Release is `social` (Continue with Apple and Continue with Google only). Create account, Log in and password
+  recovery are not reachable. Debug and the tests stay `legacy`. `AuthEntry.welcomeOptions` drives Welcome, with tests
+  per entry, and a `Welcome · social` preview.
+- Codex r1 fixes:
+  - The committed `Config/Production.xcconfig` sets the entry per configuration, so a stale local `Release.xcconfig`
+    archives `social` too. A compile guard (`ReleaseAuthEntryGuard.swift`) fails any other non-Debug build. `make archive`
+    and CI's TestFlight job check the archived `Info.plist`, and `make lint` runs `check-auth-entry`.
+  - In `social`, Log out on an email-only session opens Sign-in methods first: link now, or log out anyway with a
+    warning.
+  - A held legacy recovery marker is spent without the password form.
+  - Google's identity-conflict redirect shows the conflict message, with no exchange.
+  - The support recovery path for signed-out email accounts is in `docs/AUTH_ROLLOUT.md` (unverified).
+- Codex r2 fixes:
+  - Onboarding's "Use another account" (invite gate) and the account hint's "Use the other account" go through the
+    same check as Log out: an email-only session in `social` gets a warning (add Apple or Google, or sign out anyway)
+    and keeps its session until then. The `social` hint never says to log in with email. Tests in
+    `LogOutSignInMethodTests` (model, hosted invite gate, hint text).
+  - Every archive must be `social`, in any configuration and with `DEBUG` added: the compile guard reads the entry and
+    the build action from `OTHER_SWIFT_FLAGS`. A real Debug `xcodebuild archive` fails in the `Ryft` target now. An
+    optional Run Script phase for the owner is in `docs/AUTH_ROLLOUT.md`.
+  - `check-release-auth-entry.sh` works in a temporary copy of the project and `Config/`, and checks that the
+    developer's `Config/` is unchanged.
+- Verified in the simulator: a Release build, signed out, shows only Apple and Google. Not on a device.
+- Open (owner): the reviewer's way in. Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is
+  drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. Hosted checks: `docs/AUTH_ROLLOUT.md`.
+
+## 2026-12-03 · RFT-192 first run, PR 1 (gaps 1, 2, 3, 8)
+
+- Done: "Not now" on Connect Apple Health defers the request (`health.introDeclined`); bootstrap, the launch observers
+  and the foreground sync stay paused, and Today's Health hint offers Connect Apple Health. Today's and Profile's
+  requests clear the deferral. The Health primer names the next screen and "Turn On All". A step indicator on every
+  first-run screen counts only this account's steps (`FirstRunPlan`). The first run's splash caption shows after 1.5 s.
+- Device only: the Health sheet after Continue, and after Not now → Today's Connect Apple Health.
+
+## 2026-12-03 · RFT-192 first run, PR 2 (gaps 4, 6, 7)
+
+- Done: one notification primer (`NotificationPrimer`, a lock-screen example with no health value in its title) as a
+  first-run step after Apple Health, only while `push.enabled` and iOS hasn't asked; Today's second chance uses the same
+  component (`PushPrePromptCard` and the first import's question are gone). "Not now" never asks iOS and keeps Today's
+  card out of the same run. Tracker setup: Done is the one pill, Check sync a text action, the lead says when the first
+  sync runs. `onboarding_step_result` (step, result), enum-only, tracked but not sent until a privacy version names it.
+- Device only: the notification prompt after Continue.
+
+## 2026-12-02 · Analytics: the fence let no batch through
+
+**Done**
+- Cause, proved by a test that fails on `main`: posthog-ios 3.98.2 builds the batch URL with `URLComponents` and an
+  empty `queryItems` list, so it sends `https://eu.i.posthog.com/batch?`. `PostHogFence.blocks` wanted `query == nil`
+  and cancelled every batch, the lifecycle events included. Debug logging is off, so no log said so. Fix: an empty query
+  counts as none, and any query with something in it is still blocked. `PostHogFenceTests` builds the URL as the SDK
+  does. It also runs the real SDK end to end, with a recorder right behind the fence, so nothing reaches the network.
+- Ruled out: the `.required` read-back (the test passes against the real 3.98.2 config), `beforeSend` and the
+  catalogue (an existing test queues `screen_viewed` through the real SDK), the start trigger (`setOptIn` starts the
+  sink in the same launch), and the flush (the SDK's queue timer doesn't need swizzling).
+- The privacy-version gate is now per event (`AnalyticsCatalog.namingPolicyVersions`). The sync events and Quick log
+  are covered by 2026-11-28 and 2026-12-01. `recovery_checkin` by none: neither §7 names the check-in, so its set is
+  empty and it never leaves (it stays listed, since an unlisted event passes).
+- Codex review r1 (privacy), nothing queued outlives the rules it was captured under. posthog-ios 3.98.2 runs
+  `beforeSend` only at capture, uploads a stored batch as it is, and keeps a batch the fence cancelled for the next
+  flush, so the queue has to go:
+  - The first start of each build drops the SDK's stored queue before the fence opens (`PostHogSink.queueBuildKey`).
+  - The queue goes when eligibility shrinks: opt-out, sign-out, demo, a closed flag, and a policy or consent change
+    that stops naming an event already covered (`Analytics.reevaluate`, stop and start again with the same id). What
+    the queue may hold is kept in `defaults` (`analytics.queueCovers`), so a later launch under narrower rules, or with
+    the gate closed, drops a queue an earlier process left. `observeInputs()` re-runs the gate when sign-in, demo or
+    the consent standing change, not only at the next event; a withdrawal calls it directly.
+  - A withdrawal, unanswered (`withdrawalUnresolvedSince`) or answered (`withdrawnAt`), closes analytics for every
+    event, across relaunches.
+  - A per-build drop that can't delete a queue file starts nothing (fails closed) and tries again at the next start.
+  - Reviews (code-reviewer, security-privacy-reviewer, round 2 on the fix): the persisted coverage, the answered
+    withdrawal, the fail-closed drop, the observation test and the bounded test waits came from them. Accepted as
+    documented: a batch the SDK's timer already read into memory may pass if a restart reopens the fence within those
+    milliseconds, like a batch already on the wire.
+  - Sign-out and in-app deletion close the gate and drop the queue synchronously as they start
+    (`AuthService.onLeaveStart`, `isLeaving`), before the push deregistration is awaited, until they end.
+  - Real-SDK tests (`PostHogFenceTests`): a control shows a stored queue is sent at setup unless dropped; with the
+    drop, an older build's queue, an opt-out, an unresolved withdrawal, a narrowed standing and a stalled sign-out
+    send none of what was queued.
+
+**Open (user):** a device run to see events arrive in PostHog (the PR has the steps). Verified only in the simulator so far.
+
+## 2026-12-02 · Metrics audit fixes A1: one rounding rule, and the numbers shown wrong (RFT-173)
+
+- Done: F-01/F-33 one rule (half away from zero, API.md:2981 / SCORING.md:551) in `App/Rounding.swift`, used by `Fmt`,
+  `MetricSpec` and every display of a served number; `scripts/check-rounding.py` in `make lint`. F-02 volume as SCORING.md
+  (body weight × factor − assistance, unilateral × 2), "–" when unknown; the session PUT's `volume_kg` is unchanged. F-03,
+  F-11 (e1RM 0.1 kg), F-13 (RPE ≥ 1), F-36 (served day). F-04 bedtime strip on wall clock; F-06 fetch time kept, no plan
+  for another wake (F-05's account zone reverted, below). F-07 raw night 20:00–13:00, main block, overlaps once. F-44
+  unstaged minutes in the stack; F-46 missing summary days unknown. F-16 is #176's. Two contract questions in
+  `docs/API_REQUESTS.md` (F-44, F-46). Each finding has a test that fails on the old code (`RyftTests/AuditFixes/`); the
+  AuditD pins that moved: `halfKiloRounding` (tenths), `rawNightWindowStartsAt20…`, the volume tests take the exercise.
+- Simulator only (unit tests). Device open: the bedtime strip and its VoiceOver on both clock-change nights, last
+  night's card with a morning nap or overlapping Watch/iPhone records.
+- Open: the rounding lint does not catch `String(format: "%.1f")` or an explicit `.toNearestOrEven` (review note).
+- **F-05 reverted (owner's decision):** the sleep planner, Tonight, the wind-down reminders and the wake alarms are back
+  on the phone's clock, weekly repeating alarms exactly as on `main` before #178. Removed: the account-zone calendar
+  (`SleepSchedule.calendar(accountTimeZone:)`), the planner's zone tracking, `WakeAlarmPlan` (fixed instants), the zone
+  observers in `RyftApp`, the one-hour grace pass, the `alarmsKnown` reconciliation for instants (`62ae1e7`, `5016b63`)
+  and the fixed zone on bedtime reminders (`7d44d70`; they are floating wall-clock minutes again, like every other
+  reminder). Why: the architect's narrow review found three ways the account-zone alarms leave no alarm ringing: a cold
+  launch during a snooze (the first pass cancels the ringing or snoozed alarm), a zone change shortly before the wake
+  while the plan request runs (the replacement skips that day's wake), and a pass within the hour after the seventh
+  instant (no future alarm left). Kept: review 4's check (a cached plan only for its own wake date and minute, now on the
+  phone's clock) and "as of" = fetch time. Test: a Berlin account on a New York phone gets planner, reminder and alarm
+  on the phone's clock (`SleepFixesTests.plannerAndAlarmShareThePhonesClock`).
+  **Follow-up:** an account-zone planner needs its own design (alarms that survive a snooze, a zone change and a week
+  without a pass) and device tests (iOS 26 AlarmKit and below) before it ships.
+- Architect's review, one fix round (tests in `RyftTests/AuditFixes/`, failing on fe7d1577 first): (1) wake alarms on
+  the account's zone, reverted above. (2) `LocalSession.read`: History,
+  the finish sheet, Strain and My Day show the served volume or SCORING.md's from the session's own body weight, never the
+  PUT estimate or the profile weight. (3) the raw night's blocks take awake segments, as the scorer's. (4) a cached plan
+  only for its own wake date and minute. (5) the import preview: the session's body weight or "–".
+  Open for the owner: (a) whether SCORING.md also bridges a nap through an awake segment (asleep 01:00–09:00, awake
+  09:00–09:20, asleep 10:10–10:40 is now one night ending 10:40); not checked against the platform's doc (outside this
+  session's reach). (b) Strain and My Day look exercises up in the store, History in the library: an exercise only in one
+  shows "–" in one place.
+
+## 2026-12-01 · RYFT Age residuals from #171's review (RFT-142 follow-up)
+
+**Done**
+- VO₂ max: the measured reading and the expected value are checked against separate ranges. The expected value's range
+  comes from the FRIEND formula (RYFT_AGE.md §3) at the answer's or the week's calendar age, over every profile
+  `PATCH /v1/me` accepts (female or male, 25–350 kg). A valid value can be below 5 or below 0. An implausible value
+  becomes nil and its row keeps its years, so the rows still add up to the total. An impossible what-if, a week with an
+  impossible age, or a row with impossible years is left out (`RyftAgeBounds.sanitized`). Only a bad headline (age,
+  calendar age, delta, range, trend, window, progress) hides the screen.
+- Codex round (highs fixed): heart-zone minutes are never written to the day cache, so nothing on the iPhone keeps them
+  past a withdrawal. Withdraw consent waits while an export runs. Review record: `docs/work/2026-12-01-rft142-followup/review.md`.
+- Export: `GET /v1/age` is asked whatever the cached `age.enabled` says. When the weeks can't be included (`404`, `403`,
+  timeout, `5xx`, an answer the app can't read), the file says `ryft_age.status: not_included` with a `reason` and a
+  `note`. The share sheet, which "Export my data first" in the withdrawal confirmation also opens, says the same thing
+  before sharing: the weeks are missing, and withdrawing erases them. `status: none` when RYFT stores none (`unavailable`).
+- Export: every day carries `heart_zone_minutes` and `hr_minutes_awake` (D334, D336), `null` when RYFT holds none,
+  never `0`. This closes #171's open item.
+- Consent: a new point, "What RYFT calculates", names RYFT Age and heart-zone minutes (privacy 2026-12-01, D337),
+  in English and German.
+- Unit tests only (three classes run locally, CI runs the rest). Not captured: the consent screen's new point and the
+  export notice. Both use existing components (`OnboardingPoint`, the meal-diary notice).
+
+**Open**
+- The consent list number (`ConsentState.bodyDetailsList`) is unchanged: no gate depends on the new point.
+- From the review, not fixed: a `200` without `history` is exported as `included`. The consent point doesn't name
+  `hr_minutes_awake`, the double weighting, or that the minutes are kept whether or not RYFT Age is available. The
+  export note has one wording for every reason. `DataExportShareSheet` has no `#Preview`.
+- `POST /v1/recompute` after a grant (#171's open item) is still open.
+
+## 2026-12-01 · CI: pull requests on Avrea again, `main` and releases on the MacBook
+
+- `ios.yml`: PR jobs run on Avrea (`avrea-macos-27-8-vcpu`); pushes to `main`, the nightly and manual runs stay on the
+  Mac (`gh workflow run ios.yml --ref <branch> -f runner=mac|avrea`). TestFlight and CodeQL unchanged on the Mac. Avrea's
+  Xcode Compilation Cache is off (`XCODE_XCCONFIG_FILE` unset; the build fails if it shows up). Forks still refused.
+  Details: `docs/CI.md` → Runners. Verified by this PR's own run on Avrea (see the PR).
+
+## 2026-11-30 · Sex and weight (RFT-142 PR 1)
+
+- Done: sex and weight in About you, Profile → You → Body and baselines, and a once-per-account card on Today; shown
+  only when `GET /v1/me` has the key `goal` (D306). A refused write never closes the sync gate; a stale consent shows
+  the consent step and sends once after it (plan: `docs/work/rft-142/plan.md`).
+- #170 Codex round 1: a sex or weight value leaves only under `ConsentState.coversBodyDetails` (fresh policy, a version in
+  API.md's `NamesProfileBody` list, no withdrawal open, a confirmed grant this phone recorded from the consent list that
+  names sex, weight and the Apple Health body mass), enforced in `AppState.patchUser`; clears always go. A `403` re-reads
+  config and `/v1/me` before offering the consent screen. The write capability is this process's own `GET /v1/me`
+  (`Repository.takesBodyFields`); a legacy answer ends it, the cached user is display only. A grant from an older build's
+  screen asks again (D322). Open: each new privacy version that names them goes into `profileBodyVersions` as API.md lists it.
+- Simulator only: the screens (`-RyftScreen body-details-card`, `body-details-sheet`, `profile-body-set`,
+  `profile-body-unset`, `profile-weight`, `aboutYou`). Device open: the weight prefill from Apple Health, which needs the
+  account's weigh-in sharing (today Nutrition's Apple Health weight).
+- #170 Copilot round (2026-12-01): the Weight page's form is keyed by the account, so with the legacy Profile tab an
+  A→B switch never shows or saves A's draft (`ProfileWeightAccountTests`); Profile shows a change held for consent; a
+  held or in-memory save from Today's card hides it for the session only; sex and weight save errors keep their status
+  and request ID behind Details. Verified in CI only (no local build that day).
+- RYFT Age (PR 2) shipped as #171, below.
+
+## 2026-12-01 · RYFT Age in Insights (RFT-142, PR 2)
+
+**Done**
+- The RYFT Age entry on Insights and the RYFT Age screen, behind `age.enabled`:
+  - the age next to the calendar age, its range, and confidence as a word with `ConfidenceLine`;
+  - the 28-day sentence;
+  - one row per input;
+  - up to three what-ifs;
+  - the last 12 weeks;
+  - "How this is calculated".
+- Also: models and fixtures for every `GET /v1/age` example, previews, `-RyftScreen age-*` captures, and tests.
+- Codex round 1:
+  - `GET /v1/age` reports its `403` like every other request. The version in force (2026-12-01, platform #294)
+    names RYFT Age, so a `consent_required` there closes the upload gate.
+  - A withdrawal (confirmed or on its way), a new consent, a changed confirmed birth year or another account clears
+    the answer and drops one still out (`RyftAgeViewModel.Basis`).
+  - Answers with a number outside the contract's range show nothing (`RyftAgeBounds`). The formatters use checked
+    conversions.
+  - The export carries `ryft_age.history`, and the withdrawal confirmation says that RYFT Age history and heart-zone
+    minutes are deleted (English and German).
+- Verified on the simulator only.
+
+**Open: must be done before RYFT Age is on for anyone**
+- ~~The heart-zone minutes per day that a withdrawal strips are not in the export.~~ Done in the RFT-142 follow-up above.
+- `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age. The app can't tell which version
+  does; see `docs/API_REQUESTS.md`.
+- Device: the screen with the user's own data once the flag and the consent are on for his account.
+
+## 2026-12-01 · #164 on main after #163's merge, and the parking date of a second expiry (Codex r9 on #163)
+
+- **Done:** `origin/main` (#163 squashed, #166, #167) merged into #164. Where they differed, #163's final rules on
+  ownership, parking and `readScope` won: every outbox lookup is `storedSession` (never a parked row), and #164's own
+  fetches (`requeueOrphans`, the exercise-held sessions) skip parked rows too: only `unpark` queues those. Adoption has
+  one path, #164's `adopt` → `recover` → `requeue` (one save through `TrainStore.rewriteQueue`, which covers #163's
+  round-4 one-save rule); #163's inline single-session `adopt` went. #164's evidence rule for custom exercises and its
+  back-off are on top.
+- **Done (Codex r9 on #163):** a second session expiry of the same account over a refused (owed) wipe dates the
+  workouts it parks for the first time from itself, not from the first expiry: `WipeLedger.begin` writes its date on
+  the entry (`Wipe.expiredAt`, in the ledger file, so a retry after a kill dates them the same), and `TrainStore.wipe`
+  stamps `Wipe.workoutsParkedAt`. Rows parked already keep theirs. Test:
+  `TrainResidualRiskTests.aSecondExpiryOverARefusedWipeParksAtItsOwnDate`.
+- **Done (Codex against main, privacy):** Sync details' "held for a custom exercise" count (`exerciseHeldCount`) counts
+  only the binding in use's workouts that the store's `readScope` admits. Before, demo or a signed-out user over a
+  refused wipe saw the former account's count. The count is kept with the owner and scope it was made for and reads 0
+  as soon as either changes, so no frame before the refresh shows the old one (Codex's narrow round). Test:
+  `TrainSyncTests.aHeldWorkoutIsCountedOnlyForItsOwnAccount`.
+- **Done (Codex against main, high 2, confirmed against API.md):** `GET /v1/exercises` lists archived exercises only
+  with `include_archived=true`, and a `POST` of an existing id un-archives it and replaces its fields. The app now
+  asks with `include_archived=true` (`APIClient.exercises`); the library caches only the unarchived ones, as before, so
+  its list doesn't change. In the outbox's evidence (`exerciseNeeds`, the one choke point for recovery, a claim and
+  Retry) an exercise the list has, archived or not, is there: never re-posted, and the workout goes naming it. So an
+  archived exercise no longer holds a workout, and nothing waits for O2's Retry any more. Tests:
+  `TrainSyncTests.anArchivedCustomExerciseIsThereAndNeverPostedAgain` (fails with archived read as absent),
+  `aListWithOneArchivedAndOneMissingPostsOnlyTheMissingOne`, `APIClientStatusTests.theExerciseListAsksForArchivedOnes`.
+- **Open:** activities and manual sleep parked by such a second expiry still date from the first (`Wipe.since`), the
+  same early deletion; not Train, left for the owner.
+- **Open, Codex highs left for the owner (data loss, not fixed here):** (1) a refused explicit sign-out, the same
+  account back, then an expiry: the ledger keeps the sign-out's reason, so a kill before parking lets `StoreReset`
+  erase the newer unsent workouts. (3) A completion the server committed but never acknowledged: recovery's `PUT`
+  reopens it, which the server refuses (422), so later local edits stay unsynced. And the medium: the HTTP client
+  retries 429/503 itself, so a long `Retry-After` can be cut short.
+
+## 2026-11-30 · Train outbox: O1b orphan requeue + O3 per-op backoff (RFT-127, #164), Codex rounds 1 and 2
+
+- **Done:** #163 (RFT-124) merged in; the merged `drain`, `enqueuePut`, `retry`, `refreshCount` keep both rule sets.
+  1. O1b (`requeueOrphans`) only requeues a session whose owner is known (`owner(of:)`: on record, or the demo list) and
+     is the binding in use, for that owner. An ownerless one is #163's legacy path (adopted on evidence, else
+     quarantined); `uploadedTo` no longer filters anything.
+  2. Every recovery (O1b, adoption, claim) and Retry goes through `requeue`: every PUT/complete of the session of any
+     binding (not one in flight) is deleted, then a PUT of the current document and its completion are queued, in ONE
+     save (`TrainStore.rewriteQueue`). A surviving older-build completion never goes without the current PUT ahead.
+  3. Automatic recovery (O1b, the demo list's adoption) re-creates a custom exercise for an account only when it's
+     known missing (`POST /v1/exercises` upserts and un-archives, T12; no create-if-absent call). Evidence: that binding's
+     `GET /v1/exercises` answer this launch (`TrainLibrary.refresh` → `exercisesListed`, in memory, keyed by owner),
+     which lists archived exercises too (round 2, B1). Listed unarchived: no POST. Absent from the list: its POST is
+     queued ahead of the workout, in the same save. No list read yet, or listed archived: the workout is queued but held
+     with a stored local refusal `UploadAttempt.exerciseUnconfirmed` (`local.exercise_unconfirmed`, `state(of:)` →
+     `.failed`), counted in Sync details → Workouts (`exerciseHeldCount`; en/de copy: RYFT hasn't confirmed yet that
+     the custom exercise is in the library, and the workout waits on this iPhone). A later list that has it unarchived,
+     or lacks it (POST queued ahead), releases it; Retry clears it and may queue the POST (the user asked); an edit keeps
+     it. What the user asks for never holds: "Send to my account" (`claimUnownedSessions`) queues the POSTs of the
+     custom exercises the account's list doesn't show unarchived ahead of the claimed workouts, as Retry does. Demo's in-memory platform starts over each launch, so demo recovery still queues the POST; Demo data off and
+     the demo discard drop the demo's list.
+  4. Server-directed waits: a 429 (its backoff) or any `Retry-After` holds the whole binding (`serverHolds`, persisted in
+     `defaults` under `train.serverHolds` as binding id → [set at, until], capped at 24 h). Within a launch the hold
+     runs on `AppClock.uptime()`, so setting the clock back doesn't stretch it (round 2, S1); at launch a hold set in the
+     future or with more than 24 h left is dropped. Edits and Retry don't clear it; a new instance on the same defaults
+     honours what's left. An account change drops the bindings that ended; Demo data off and the demo discard drop
+     demo's.
+  5. A transport failure with the path up (or no monitor) arms a replay on the app clock at `RetrySchedule`'s pace
+     (30 s, 2 min, 10 min, 1 h cap), and the session reads "retrying" meanwhile, not offline (round 2, S2); any answer
+     clears it. With the path down nothing is armed: NWPathMonitor starts the replay when it's back.
+- **Open:** Train's Retry isn't wired in the UI yet, so a workout held for an exercise its account's list shows archived
+  waits until O2 brings "Couldn't sync" + Retry (or a "Send anyway"); Sync details names it. The platform has no
+  create-if-absent for exercises: one would let recovery settle the archived case without the user (API_REQUESTS, not
+  filed here). Device check: none beyond #163's (no HealthKit here).
+
+## 2026-11-30 · Train ops carry their session's owner (RFT-124)
+
+- **Done:** every Train session records its owner when it starts (`LocalSession.owner`: the account's id or "demo"),
+  and each of its ops is queued for that owner and sent only through that owner's binding. An account's workout that
+  goes on while Demo data is on keeps its sets and completion queued for the account; they go once Demo data is off,
+  also after a relaunch. A demo workout's ops never go to the account. Switching Demo data now also starts Train's replay.
+- **Done (Codex round 1, `docs/work/2026-11-30-rft124-codex-r1/plan.md`):** a session's owner comes only from positive
+  evidence: `owner`, else the demo list (`uploadedTo` is only the DELETE target now). An earlier build's session with
+  neither and something to send is adopted when the demo list or the bound account's `train.sessions` cache names it
+  (owner written; its PUT/COMPLETE ops from any binding replaced by a PUT, then a COMPLETE, for that owner; a custom
+  exercise queued only for another binding queued for it, ahead), at launch, at the start of every replay pass, and
+  in `demoModeChanged` / `discardDemoSessions` on the demo list alone. Otherwise it's **quarantined**: sent through no
+  binding (signed out included), its ops kept (Demo data off no longer batch-drops demo-tagged ops of such a session),
+  `state(of:)` is `.failed(.ownerUnknown)`, `quarantinedCount` drives a warning and "Send to my account"
+  (`claimUnownedSessions`, an account binding only) under Sync details → Workouts; Retry doesn't claim one (only that
+  confirmed action does). A
+  completion's answer is merged with the local sets (`SessionMerge`); a newer local set queues a PUT. A custom exercise
+  made in a workout's add or replace sheet is queued for the workout's owner (`queueExercise(_:forSession:)`).
+- **Verified (simulator only):** zero warnings in our code; `TrainOpOwnerTests` (both switch directions, replay after a
+  relaunch from the file store, an older build's ownerless store quarantined then claimed, claims without an account,
+  `uploadedTo == demo` adopted only when listed, PUT before an adopted COMPLETE, a stale completion answer, a custom
+  exercise mid-workout during Demo, Sync details' count) and the Train outbox, consent, demo-exit, wipe,
+  schema-upgrade and side-switch suites.
+- **Done (Codex round 2, 2026-12-01):** (1) the account's `train.sessions` cache is no longer evidence: a build before
+  P1b could upload a demo workout's partial copy to the account and queue its newer writes for demo, so only the demo
+  list adopts; every other ownerless session waits for the claim in Sync details. (2) A session **expiry** keeps the
+  quarantined workouts (the only copy) with their sets, the custom exercises they use and an owed completion's body
+  weight, marked `parkedFor` the leaving account (`TrainStore.wipe`, like §8.4's parked activities): hidden from every
+  Train query, the library and the outbox, never claimable by another account; the same account signing in again
+  (`AppState.accountWillChange` / launch → `TrainStore.unpark`) gets them back quarantined, and nothing goes until it
+  confirms "Send to my account". **Sign-out and account deletion keep today's behaviour** (everything Train goes): the
+  user chose to leave or to delete, nothing on this phone says the workout is that account's, and parking it under the
+  account would keep possibly-demo health data past an explicit sign-out. Another account's sign-out also takes what an
+  expiry parked (as for activities); another account's expiry keeps it, still parked for its own account.
+- **Verified (simulator only, round 2):** `TrainOpOwnerTests` (history match never adopts, listed or not, then claimed;
+  expiry → another account sees, queues and sends nothing → same account back → confirm → exercise, PUT, COMPLETE; sign-out
+  and deletion still wipe).
+- **Done (residual risks, 2026-12-01, `TrainResidualRiskTests`):** (1) a wipe with no recorded reason while the last
+  account's id is still stored and no sign-out or deletion was written down (a kill between the SDK dropping the
+  session and the expiry being recorded) is that account's expiry: its unsent workouts park (`AuthService.clearTheWay`).
+  (2) A discard closes the workout and starts the replay only once its save is accepted; a refused save is rolled back,
+  and the live workout shows "This workout wasn't discarded" with Try again (English and German). (3) Parked workouts
+  carry `parkedAt` (the wipe's first attempt); at launch and in the nightly compaction, those parked over 30 days go
+  (`TrainStore.deleteExpiredParked`, reads first); a refused deletion leaves them parked and hidden, and the next launch
+  tries again. A discard and that deletion save what's pending first, so a refusal rolls back only their own
+  changes. Accepted edge: a sign-out or deletion whose ledger write itself failed (full disk), then a kill after the SDK
+  dropped the session, reads as an expiry, so that account's unsent workouts stay parked for 30 days.
+  `SignInHoldTests.aTruePassAfterARefusalDoesntEndTheDebt` expected a row that round 4's first save now
+  writes before the batch delete takes it; the test, not the hold, was out of date.
+- Device check: let a session expire with an older build's workout quarantined, sign in again.
+- **Open:** a quarantined workout from an earlier version that was a demo one can only be claimed for the account or
+  left; there's no "discard" for it in Sync details yet (History's discard still removes it). Device check: after
+  updating over a build from before RFT-124 with a workout queued, Sync details names it and "Send to my account" sends it.
+
+## 2026-11-27 · Analytics: the PostHog SDK on the typed allow-list (#137 + #150)
+
+- #137 (posthog-ios exact 3.98.2, `PostHogSink`, `PostHogFence`, the onboarding opt-in step, ADR 0026) is merged with
+  `main` (a merge, no force-push), and the "Open (integration with #137)" list below is done:
+  - `beforeSend` (`PostHogSink.sanitized`) has no list of its own: a key `AnalyticsCatalog.isDeniedKey` names drops the
+    whole event; the lifecycle events keep only `sdkPropertyKeys`; our events keep `sdkPropertyKeys` and their own keys,
+    and their own part has to pass `AnalyticsCatalog.check` again; every other event and key is dropped.
+  - `personProfiles = .never`; `configuration(for:)` asserts `AnalyticsSDKSettings(config) == .required`
+    (`AnalyticsSDKSettings.init(_: PostHogConfig)`), and a test pins it.
+  - The opt-in copy (onboarding step, Profile → Privacy) names food search, logging and Sync now, English and German.
+  - `PrivacyInfo.xcprivacy` declares Performance Data (not linked, no tracking, Analytics) for `latency_ms` and
+    `duration_ms`; `docs/APP_STORE.md` lists it for App Store Connect.
+- User decisions (2026-11-27): opt-in, also in the beta; anonymous per-install ID, never `identify`; interactions only;
+  PostHog EU; "Discard client IP data" on; retention 12 months; DPA accepted.
+- Verified: the simulator build has zero warnings in our code. Unit tests: see the PR (CI runs the Unit plan). Nothing
+  has reached PostHog yet: the simulator gets the no-op sink, and `analytics.enabled` is off by default.
+- **Open (user):** a Debug device build launched with `-RyftAnalytics`, the flag on and `analytics` in the config: opt
+  in, watch PostHog's live events (only catalogue events and the three lifecycle events, no `$device_id`/`$locale`),
+  opt out, and check that nothing more arrives. App Store Connect → App Privacy: add Performance Data next to Product
+  Interaction and Other Usage Data (`docs/APP_STORE.md`). The privacy policy names PostHog EU.
+
+## 2026-11-29 · Fitness sections (P4)
+
+- **Done (behind `app.structure_v2`, default off):**
+  - Fitness shows Training load (cardio and muscular), Cardio fitness (VO₂ max and its 7-day change, HR recovery) and
+    Muscles (freshness per muscle, front/back) between the strain tiles and Train.
+  - All three come from the C1 contract (D304): optional decoding with fixtures from API.md. A section shows only
+    with its data, and with fewer than 21 days the load part says "Building your baseline". Day counts decode exactly:
+    a fractional or negative `days_with_data`/`window_days` makes the part unavailable, never rounded into a band.
+  - Codex drafted it and the lead reviewed it. Plan and review: `docs/work/2026-11-29-structure-p4/`.
+- **Verified (simulator only):** zero warnings; 74 unit tests (both Fitness suites, Decoding, MirrorDecoding,
+  Repository); `StructureV2UITests`, including the new Fitness test, with the flag on.
+- **Not verified:** decoding against a real server, because the server serves none of the fields yet (platform
+  #268, #269, #271). Also not checked on a device: the sections at AX5 and with VoiceOver.
+- **Not shown yet:** `active_min` (decoded, no tile in the brief) and the 28-day load chart.
+
+## 2026-11-29 · Nutrition tab layout (P3)
+
+- **Done (behind `app.structure_v2`, default off):** the Nutrition tab's own day: day header (previous, next, Today),
+  intake summary vs targets (energy, protein, carbohydrates, fat; tap → all nutrients), score, meals by type with an
+  add button that opens the editor for that meal and day, Log meal and Scan barcode, a 7-day energy strip from the
+  existing summary call. Only existing routes (`daily`, `meals`, `goals`, `summary`). Flag off: Today's pushed diary
+  unchanged. Plan and review: `docs/work/2026-11-29-structure-p3/`.
+- **Left out:** net energy (C1, not served); Recent/Favourites (no list route in the app; only a favourite toggle).
+- **Verified (simulator only):** see the PR's CI. **Open:** the device checklist in the PR.
+
+## 2026-12-02 · Morning check-in beta
+
+Behind `recovery.checkin`. Plan and review: `docs/work/2026-12-02-checkin-beta/`.
+
+- **Done:** Today shows the check-in estimate in the Recovery arc (dashed) and tile ("Estimated" + source) when there
+  is no wearable recovery for the day. Past check-ins (30 days) can be viewed and deleted with the flag off; answers
+  within 14 days can be edited with the flag on. Nutrition coaching uses `readiness_display`.
+- **Fix round 1 (Codex review of `ddbba71`, `fix-r1.md`; owner decisions 2026-12-02):** no `recovery_checkin`
+  tracking (not measured). A new check-in composes bed and wake on the phone's clock; `{date}` follows the wake and
+  that offset, refused outside the account's 14-day window (`AccountClock` serves only that window and the history
+  range). A draft is stored only with confirmed consent (or a policy not yet re-read) and the flag on; flag off or a
+  consent refusal drops queued drafts. Erasure: the intent is kept per account until RYFT confirms the DELETE (lost
+  answers, flag off, sign-out); stale status reads after it are ignored. Past check-ins for every signed-in account.
+  Today and the widget read the day's newest score (`Repository.latestScore`).
+- **Verified in the simulator only (iOS 27.2):** the check-in unit suites and the Demo UI test (save → Estimated →
+  Past check-ins → delete). The full unit plan locally: 15 layout failures, identical on main's code, because the
+  licensed fonts are missing from this checkout; CI has them. Nothing on a device yet.
+- **Open:** the second occurrence of a DST night's repeated hour (F-56); an answer only in the outbox isn't listed in
+  Past check-ins; the nits in `review.md`. Travel: the Today card and ring stay on the account's day, so an answer
+  saved for the phone's other day shows in Past check-ins (and seeds the sheet), not on the card.
+
+## 2026-11-27 · Recovery without a watch (main merged in 2026-11-29)
+
+Behind `recovery.checkin` (off; contract: platform API.md "Recovery without a watch", platform #260). Plan and review:
+`docs/work/2026-11-27-recovery-checkin-ui/`.
+
+- **Done:** the Today check-in card and sheet (24-h sleep dial in 5-min steps with haptics and two VoiceOver-adjustable
+  handles, sleep quality, how recovered, soreness, Save/Skip), an account-bound outbox (offline, transient, `401`,
+  `404` and `consent_required` keep the answer; `422` shows inline), wearable wins (no check-in on a wearable or
+  superseded night), session RPE on the workout's detail (a prompt without heart rate) and after a Train session with a
+  `workout_id`, the consent copy naming what the user enters, `recovery_checkin` and `feature_used.session_rpe_saved`
+  (tokens only), English and German.
+- **Verified in the simulator only:** unit tests (dial math incl. Berlin DST, Kolkata, LA; store; RPE; decoding) and
+  the Demo UI test with the flag on. Nothing on a device yet.
+- **Review round 2 (2026-11-29, Codex, verified):** recovery writes ask the shared upload gate before every attempt;
+  the outbox commits before the sheet closes; sheets open only on the wake day, seeded with the queued answer; DST
+  endpoints keep their instants; a remote off closes what's open. Details: `review.md`.
+- **Review round 3 (2026-11-29, Codex second pass, all six confirmed and fixed):** the gate is checked again at
+  dispatch, on every attempt (check-in and RPE); there is no PUT without a committed outbox; a replay first reads the
+  server's answer and never overwrites a newer one (`API_REQUESTS.md` RC1 asks for a conditional PUT to close the last
+  window); an open sheet closes, and refuses to save, when its wake day moves on; a gate-open during a load drains the
+  queue; queued answers expire only on the account's day, with a notice. Diagnostics now template recovery days
+  (`/v1/recovery/checkins/{day}`), reversing round 2's C6 after platform #265. Simulator only.
+- **Blocked on the platform/operator:** the flag stays off until a published privacy version names the check-in
+  (#252) and the tester is on the allow-list.
+- **A4 (2026-11-29):** with `app.structure_v2` on, Quick log's Add sleep opens this check-in when `recovery.checkin`
+  is on and the night has no tracker sleep (`offersSheet`, a status read), else the manual Add sleep where My Day
+  offers it. `QuickLogSleepRouteTests` cover the four flag combinations; both flags off is main's behaviour.
+  Simulator only.
+- **Review round 4 (2026-11-29, Codex's last pass, both highs fixed):** the sheet captures RYFT's revision when it opens
+  and carries it through Save and the outbox; an online save from the sheet reads RYFT's answer first and, if it changed
+  elsewhere, keeps the draft open with a notice and sends nothing. The last dispatched body is on disk next to the draft
+  until its outcome is known, so a lost response followed by a correction replays. Simulator only.
+
+## 2026-11-28 · App navigation (P2)
+
+- **Done (behind `app.structure_v2`, default off):** tabs Today · Sleep · Fitness · Nutrition · Insights; + (Quick log)
+  and the avatar (Profile sheet, #151's sync state as a badge, long-press sync menu) on every tab's header; one Quick
+  log sheet with six actions; the analytics tokens. Plan, decisions and review: `docs/work/2026-11-28-structure-p2/`.
+- **Verified (simulator only):** #155's CI is green: Unit plan and UI smoke, i.e. the flag-off smoke unchanged plus
+  `StructureV2UITests` with the flag on. Zero warnings, `make lint` (en + de complete). Code review: flag off == main.
+- **Open:** the device checklist in #155, never run on a device. #153 wires the morning check-in into Add sleep (A4,
+  above).
+- **Needs the platform:** `app.structure_v2` in the config's flag list (off), and the privacy-text line for
+  `quick_log_action` in the next privacy version.
+
+## 2026-11-27 · Profile groups (P1)
+
+- **Done:**
+  - Profile has five groups (You · General · Data · Resources · Legal), one level of sub-pages and Log out at the bottom.
+  - Account deletion takes two taps, in two places (Account; Privacy and data → Your data).
+  - Devices and sync is one page whether or not `devices.setup` is on: status tile, trackers, Apple Health, the
+    strength-to-Health toggle, Sync now on #151's coordinator, and Advanced (rescore, Demo data; catalogue and flags in
+    Debug builds).
+  - Licences credits BLS 4.0. Nutrition settings has three groups: Targets · Scoring · Data.
+  - Codex drafted and ios-lead reviewed: `docs/work/2026-11-27-profile-groups/`.
+- **Verified in the simulator** (iPhone 17 Pro, iOS 27.2):
+  - Build with zero warnings, `make lint` (English and German).
+  - The Profile, consent and body-settings unit suites pass.
+  - UI smoke: see the PR.
+  - `FocusedPolishHostedTests` (Train, not touched here) fails on this Mac's simulator under load.
+- **Open:**
+  - Device check of the new paths (PR checklist). Rate RYFT's prompt only shows on a device, and iOS limits how often.
+  - "How RYFT scores": the app has no "how it works" links yet.
+  - Sex, weight and goal under You wait for C1. The RYFT Plus slot waits for StoreKit.
+
+## 2026-11-27 · Today’s sync indicator
+
+- Today's header has a sync button (syncing, up to date, stale, error; a long press lists each source's last sync). Today's button, pull to refresh, Profile → Sync now and the quiet foreground sync (> 5 min since the last) go through one `HomeSyncModel`. Green only after `freshness` is `current` and today was reloaded (API.md → The sync button, D297).
+- Drafted by Codex, reviewed and fixed by ios-lead (the PR lists what changed and why). Unit tests and the new UI test (`HomeSyncIndicatorUITests`, UISmoke) pass on an iOS 27.2 simulator; 16 AX3/320-pt layout tests in other screens fail there and are left to CI's simulator.
+- **Simulator only:** haptics, the long-press menu with a real Garmin source, HealthKit permission errors, and the server's `sources`/`freshness` (not served yet; absent fields read as an older server). Device check open.
+
+## 2026-11-27 · Analytics: a typed allow-list and the nutrition and sync events
+
+- `AnalyticsCatalog` is the one list of every event, key and value. `Analytics.deliver` checks each event against it
+  before the gate. A deny-listed key, an unknown or missing key, a value off its list, or an email-like or free-text
+  value never reaches the sink, and Debug builds assert.
+- `AnalyticsSDKSettings.required` pins the SDK settings: replay, autocapture, screen views, rage clicks, surveys,
+  flags, push capture, crash autocapture and swizzling are off; person profiles are `.never` and nothing is ever
+  identified; GeoIP is off; lifecycle events are on.
+- `nutrition_food_logged` sends one event per distinct combination per saved meal, never one per food. Per-food events
+  with timestamps would add up to a meal log (privacy review).
+- New events, all as tokens: `nutrition_search_completed`, `nutrition_food_opened`, `nutrition_food_logged`,
+  `nutrition_diary_reopened`, and `sync_triggered` / `sync_completed` for Profile → Sync now. The existing events
+  were checked against the "interactions only" rule, and none changed. See `docs/ANALYTICS.md`.
+- Verified in the simulator only: the build has zero warnings, and 231 tests in 12 suites pass. Nothing has been sent,
+  because the SDK isn't on `main` (#137).
+- **Done in #137 (see above); was open (integration with #137, whichever lands second):**
+  - `beforeSend` runs `AnalyticsCatalog.check` for our events and keeps only `sdkPropertyKeys` on `sdkEventNames`;
+  - `personProfiles = .never`, and `configuration(for:)` asserts `AnalyticsSDKSettings(config) == .required`;
+  - the opt-in copy (the onboarding step and the Profile toggle) names food search and logging and Sync now;
+  - the manifest declares Performance Data (not linked, Analytics) for `latency_ms` and `duration_ms`.
+- **Decided (user, 2026-11-27; legal #252):** retention 12 months, DPA accepted, "Discard client IP data" on in the
+  PostHog project.
+
+## 2026-11-26 · Nutrition meal navigation
+
+- Back clears the destination that opened the meal editor. From food search opened inside a review, Back returns to that review and keeps its items. From Today quick log, cancelling the new meal returns to Today.
+- The final simulator snapshot passed 137 unit and six Nutrition UI tests. It includes cancelling food search with the keyboard open from both Today and the diary, and returning from a reopened meal while retaining its original portion.
+- Device results, from a separately signed offline preview build that is not in this repo:
+  - passed: search, the default 182 g, ½ small = 74.5 g, save and reopen, quick-add and undo;
+  - failed: Back in the meal editor, which this change fixes.
+  - The candidate's notes also say that the offline preview passed search Back with the keyboard open, and Back from a reopened saved meal, on iPhone 16 Pro with synthetic meal records.
+- Landing review (#148): a save or delete that finishes after Back closes only its own editor. The back swipe from Add food keeps a reviewed draft. A definitive 4xx unfreezes Retry save. One six-decimal quantity rule applies everywhere. USDA `carbohydrates_total` counts as carbohydrates. Portions without `sort_order` keep the server's order. All simulator-verified (unit tests and `NutritionUITests` 7/7).
+- **Open (device):** retest on a normal signed build against the live account:
+  - the header Back;
+  - the swipe back from Add food with an unsaved item;
+  - a save still in flight while you go Back and open another meal;
+  - Coaching → suggested food → Back;
+  - the quantity sheet's Back and Apply.
+- **Open (production API):** validation. The contract is ryft-platform#248 (D284). The portions show only once the platform's step-2 feature build is live.
+- In this repo since 2026-11-26: PRs #147 (the open-beta snapshot) and #148 (this work).
+
+## 2026-11-25 · Everyday Nutrition portions
+
+- Live search shows the available catalog amount and calories. Quick add uses the last reusable selection or an explicit catalog default. Undo or edit the quantity before saving. Foods without either selection open their amount controls.
+- German Apple fixture sizes are 149, 182 and 223 g. Choose a household size, tap a multiplier, type a fraction, or use the step controls. Grams and supported milliliters remain available. The editable preview shows energy and macronutrients from the available references. Platform calculates the saved values.
+- The meal editor reopens saved portions with their original amount and label. The detail page shows publisher attribution when the catalog supplies it. Meal writes to the previous API omit the added language field when detail metadata is absent.
+- The local iPhone 17 Pro simulator build passed 137 unit and six Nutrition UI tests on iOS 27.2 using synthetic data. The German amount screen was captured and checked against the RYFT brand board. Production API and signed physical iPhone verification are separate release gates.
+
+## 2026-11-25 · German Nutrition diary candidate
+
+- German app language requests a German food catalog. The market keeps Germany, Austria, or Switzerland when applicable and uses Germany as the default for German elsewhere.
+- Food detail prefers the localized catalog name and offers source-backed portions, grams and supported volumes. Quantity changes update a separate estimate. A saved diary entry still uses Platform's nutrient calculation.
+- Food issue reports use the existing authenticated feedback endpoint and contain only the public catalog record ID in the message.
+- The new `nutrition.diary_enabled` flag opens the diary and totals. The existing `nutrition.enabled` flag retains the full pilot with scores, coaching and optional imports. Signed-in accounts can stop sharing weigh-ins and delete previously uploaded glucose via Profile → Privacy → Nutrition privacy even when both flags are off.
+- German catalogue and Simulator acceptance, English fallbacks outside reviewed surfaces, the signed physical App and production API scope still need release verification. No App release or production change was made.
+
+## 2026-11-25 · RYFT-08 account changes during auth
+
+- Account deletion keeps the account generation that opened the confirmation through the action's task, push cleanup and bearer acquisition.
+- Platform requests accept a Supabase bearer only for the published account, including refresh. Regression tests cover an unpublished SDK session and account switches during deletion preparation.
+- Simulator and physical device validation remain open for the isolated fix.
+
+## 2026-11-25 · Nutrition and wearable release candidate
+
+- The candidate includes the current consent-onboarding update from main. The user’s existing health-data consent and upload gates apply during tracker onboarding.
+- Nutrition meal search and save, direct-provider onboarding and launch dismissal have UI smoke coverage. The simulator fixture holds the launch overlay open for the dismissal test.
+- The Garmin Personal API preview is available in Debug builds. A live Garmin activity list was verified on iPhone over USB. Garmin and Suunto partner sign-in depend on provider availability returned by Platform.
+- Nutrition stays on the existing allow-list. Use the allow-listed account for a TestFlight smoke pass covering search, save, camera barcode access and the opt-in HealthKit inputs.
+
+## 2026-11-24 · Nutrition diary and coaching
+
+- Today opens Nutrition when the signed-in account has `nutrition.enabled`. The diary uses the account time zone and shows partial nutrient coverage, score components, meal glucose windows, and seven days of history.
+- Food search, barcode entry and scanning, private foods, meal edits and deletion, and nutrient targets use the released Platform routes. A pending meal retains its exact create request for a safe retry.
+- **Log meal** opens the editor. If an earlier save is pending, the diary offers **Retry save**. New requests use whole seconds so the local draft and the API request agree on the meal timestamp.
+- Coaching shows the training-day plan, readiness, fueling targets, energy-availability guardrails, recovery factors, and suggested foods. Nutrition settings include the opt-in recovery profile, training goals, session feedback, and reviewed glucose import from CSV or Apple Health. Sharing Apple Health weigh-ins is a separate opt-in.
+- Passed 46 selected simulator unit tests, the score/search/meal-save UI test, 20 focused Nutrition and sync regression checks, and `make lint`. A signed local Debug build was installed and launched on the iPhone 16 Pro.
+- Production remains at 0% rollout with one allow-listed account. Use that account with Demo data off, then open **Today → Nutrition**. Production returned HTTP 200 for food search and food detail, and HTTP 201 for a meal save after the timestamp fix. Camera permissions and Nutrition-specific Apple Health reads need an on-device check. The App stays local.
+
+## 2026-11-24 · Direct wearable connections
+
+- Profile → Devices & sync now shows the Platform's Garmin and Suunto catalog, connection state, data capabilities and latest received data. Account linking uses the system authorization browser and an account-bound Platform confirmation. Disconnect asks before deleting direct data.
+- The production Platform release is deployed. Garmin and Suunto direct connections remain disabled pending partner onboarding. The production `devices.setup` flag is unset. Use the existing Debug launch override for local device testing.
+- The iPhone 18 Pro simulator passed 62 selected unit tests and two UI tests, including the existing tracker setup flow. The direct connection UI also passed on iPhone 17e at Accessibility Medium. The local App lint and entitlement checks passed. The iPhone 16 Pro is paired over USB. The signed Debug build contains the wearable screens, and the RYFT app was observed running on the phone. With Demo data off, Tim confirmed that Garmin and Suunto both show Coming soon, the last status stays visible offline and refreshes after reconnecting, and Check sync finds the expected Apple Health data.
+- The App changes are local. [iPhone installation and testing](DIRECT_CONNECTIONS_TESTING.md)
+
+## 2026-11-24: Nutrition catalog client
+
+- The App can call the Platform's authenticated food search, barcode lookup, food detail and portions endpoints. The `nutrition.enabled` flag defaults off.
+- Catalog fixtures cover German names, barcode leading zeros, pagination, provenance, explicit nutrient zeros and unknown measurements. The App and tests built successfully, and all 38 tests in the catalog and APIClient status suites passed on iOS 27.2. `make lint` passed.
+- The catalog later became the search provider for the diary above. [Local App test and catalog smoke commands](../../plattform/docs/architecture/nutrition/07-implementation-roadmap.md#run-the-app-catalog-tests)
 
 ## 2026-11-22: hotfix, a record the platform refuses no longer stalls the sync
 
@@ -51,9 +1116,14 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
     A wipe resumed after the first frame runs its notification step at launch. The wake notification shows in Demo
     data too when its account matches. A shut gate takes the two kinds' delivered ones. Another account signing in
     drops an expiry's parked journal setting. A pass decides by one read of iOS's answer.
-- **Open (N4/N5):** the Notifications page (the journal row, its time chip, hint H, `BackgroundAvailability`),
-  `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The operator opens `notifications.reminders`
-  once N4 lands (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
+- **N4, RFT-115 (2026-11-30, behind `notifications.reminders`):** Profile → Notifications has the journal reminder
+  (switch, time chip in 1-minute steps like quiet hours, notes for no habits and quiet hours), hint H on the page
+  (`BackgroundAvailability`: refresh off with Open Settings, restricted, Low Power Mode), and permission independent of
+  `push.enabled`. Demo data keeps its own choice (`notifications.journalDemo`, never scheduled), so Profile shows
+  Notifications in Demo data while the flag is on. Simulator-verified (unit + UI test); not yet on a device.
+- **Open (N4/N5):** hint H on Devices & sync and the Today line (ui.md §4.1–4.2), the page's five-group layout and
+  renames (K4, K6, K7 route details), `ACTIVITY_SCORED`'s route and preference (design.md §6), N5's fixtures. The
+  operator opens `notifications.reminders` now that the page has its switch (API_REQUESTS NT5). Every key is in the catalog, round 3's `HIDDEN_PREVIEW_BEDTIME` ("Bedtime
   reminder") included (c45fa70). NT7 (an account's push token after it leaves) is the platform's.
 - **Measured** (Debug, simulator, mock notifier, on the shared CI Mac under load; round 2, review S4): with the journal
   connected (live, habits on, no day cached) and this account's push registration saved, a pass that changes nothing
@@ -78,6 +1148,32 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
     next app active, and B's `POST` goes out. Once it is accepted, A's alerts still don't arrive and B's do. Until the
     platform answers NT7, an alert of A's between B's registration and the accepted `POST` is the known gap.
 
+## 2026-11-22: Agree moves on at the consent's 204 (`fix/consent-agree-lag`, ADR 0025)
+
+- Done: Agree and continue moves on at the `204`; uploads wait for RYFT's own word (`GET /v1/me` asked after it), for
+  a withdrawal on its way, and for one sent without an answer, also after a relaunch, until a `/v1/me` asked later is
+  in; Profile → Privacy says "Given" with Check with RYFT, whose failure says what came back, with Details; pauses
+  name their cause (`docs/work/2026-11-22-consent-agree-lag/`, review rounds 1–6 in `review.md`).
+- Verified: unit tests and the simulator only; the agree line on a device is on the user's list (design.md §6).
+- Open: **the journal's writes and the upload gate**: a scoping decision in ADR 0008, with the platform
+  (ios-architect). `PUT /v1/journal/{day}` and the behaviour writes never ask the gate (ADR 0008 decision 1 leaves
+  them out; the platform gates only `/v1/sync` and `/v1/train/import`), and habits like alcohol may be Art. 9 data
+  (security review round 2; see also P2 follow-ups below).
+- Open: **"a withdrawal RYFT hasn't heard is sent again"** (option A, ADR 0025 follow-ups; needs an ios-architect note first,
+  because it changes decision 3). Keep the hold while RYFT still shows the consent and resend the idempotent `DELETE` on
+  check, reconnect and launch; it ends on a `204`, a `/v1/me` without the consent, a new Agree or an account change.
+  Acceptance cases include the **residual gap accepted in this PR** (design.md §8, ADR 0025 decision 3): a `/v1/me` stored
+  while the `DELETE` is out must not end the hold, and an app killed before the `DELETE` answers must still hold at the
+  next launch. The privacy page should then say that uploads stop on the phone at once.
+- Open (low): **a stored policy `answeredAt` dated after now** (after a clock change) makes `received` drop every
+  `/v1/config` answer until real time passes it (`ConsentState`). That fails closed, but it doesn't resolve on its own.
+  The fix should void it, as the agreement and the withdrawal marker are voided when dated after now. On `main` already.
+- Open (low): `Push/PushRegistrar.swift:165` and `Features/Train/TrainCoordinator.swift:650` (and `:663`) log
+  `error.localizedDescription` as `.public`, which can carry a server's words or a URL; log the status and request ID
+  instead (code review round 3). Their owners: notifications and Train.
+- Open (low): the shared "Given" key needs a comment for translators (it's also the Privacy row's value); add it with
+  the next strings batch (localization-editor).
+
 ## 2026-11-20: App Attest follow-up (#129) and analytics phase 1 (#130)
 
 - **#129, "networking: X-RYFT-App-Build, and the App Attest mode from the config"** (D247; `docs/work/2026-11-20-app-attest-mode/`):
@@ -88,7 +1184,6 @@ Plan and design: `docs/work/2026-11-22-notifications/` (design.md §3–§5, §7
   - What's in it: phase 1 without the SDK, i.e. the gate, the seam, the opt-in sheet and the Profile → Privacy toggle (a Nocturne row after #127), the events, and 99 tests.
   - Decision B: in phase 2 the opt-in becomes an onboarding step before `health`; the post-onboarding sheet can go then.
   - Nobody sees it until phase 2: the no-op sink can't send.
-  - Phase 2 (a follow-up session) needs the package added in Xcode first. Then it writes `PostHogSink`, `PrivacyInfo.xcprivacy`, the ADR for the second dependency, `CLAUDE.md` → Rules, `docs/APP_STORE.md`, and a `LicensesView` entry.
   - Right after phase 2 merges, the platform refreshes `web/config/app-packages.json` (`npm run licenses -- --sync`) with `posthog-ios` 3.98.2. The privacy text has to name PostHog EU as a processor.
 
 ## Domain: ryftlab.de (2026-11-14, `chore/domain-ryftlab`, held until `api.ryftlab.de` and `ingest.ryftlab.de` answer)
@@ -1787,10 +2882,6 @@ contract points are in `docs/API_REQUESTS.md`.
 
 ## Open
 
-- **Before the External beta: bind Train ops to the session's owner** (P1b review F1; was a P2 review follow-up). An
-  account's workout that goes on while Demo data is on has its later sets and its completion queued for "demo": they go
-  to the demo's platform, the account never gets them, the workout's scores come from the demo, and the completion is
-  lost when the demo ends.
 - **The demo's journal and Train library leak into the account's cache** (P1b Q3, a follow-up;
   `docs/work/2026-11-18-ios17-demo-exit/design.md` §3.3 and §12). `JournalStore` and `TrainLibrary` write the demo
   platform's `journal.*` and `train.*` documents, exercises and plans into the account's store. After the demo the
@@ -1820,12 +2911,9 @@ contract points are in `docs/API_REQUESTS.md`.
 
 - **A refused workout still reads "Will sync"** (ADR 0022): it's kept, with its request ID in Console, but Train
   shows "Couldn't sync" with Retry and Details only with O2's UI (wave 4 of `docs/work/2026-11-19-offline-first/`).
-- **Workouts an earlier build dropped aren't sent again yet.** Their ops are gone and the session still reads "Will
-  sync"; the same goes for one an older build installed over this one drops. O1b queues them again at launch.
+  A workout whose upload has failed after three holds also reads "Will sync" until O2's UI.
 - **A custom exercise name over 80 characters** turns the add-exercise sheet's Save grey, with no hint why (nothing
   is saved or queued). The hint comes with O2's UI.
-- **Train's outbox has no backoff for a hold** (a `403`, a `404` on `PUT` or `POST`, `426`, `5xx`): the queue goes
-  again at the next trigger (reconnect, app active, an edit). O3 adds per-op backoff.
 - iOS 17 only: after "try the demo, then sign in", the account's first new rows aren't saved until a relaunch (only
   the newest SwiftData container of a schema takes inserts on iOS 17.0; T0.6). Measured fine on 18.0, 26.0 and 27.2;
   17.1–17.6 unmeasured. A consent withdrawal still holds (kept outside SwiftData). On 17.0 an account's workout

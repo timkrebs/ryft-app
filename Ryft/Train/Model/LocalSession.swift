@@ -27,11 +27,29 @@ final class LocalSession {
     var deletedExerciseIDs: [UUID] = []
     /// Finished offline; `POST …/complete` runs on reconnect ("will sync").
     var pendingCompletion = false
-    /// The server has a copy (a discard then needs a `DELETE`).
+    /// The server confirmed it has a copy. A discard needs a `DELETE` for this or for a possible copy (`putTarget`).
     var uploaded = false
+    /// Whose session it is (an account's ID or `TrainSyncService.demoOwner`), recorded when it starts.
+    /// Nil for sessions from before RFT-124.
+    var owner: String?
+    /// A quarantined workout (no owner on record) a session expiry kept, for the account whose session expired
+    /// (`TrainStore.wipe`): hidden from every query and from the outbox until that account signs in again
+    /// (`TrainStore.unpark`), then quarantined again until the user claims it. Optional: older stores open with nil.
+    var parkedFor: String?
+    /// When it was parked (the wipe's first attempt, `AuthService.Wipe.since`): 30 days later it goes
+    /// (`TrainStore.deleteExpiredParked`), as parked activities do. Optional: older stores open with nil.
+    var parkedAt: Date?
     /// Whose platform has it: the binding its uploads went to (an account's ID, or `TrainSyncService.demoOwner` for
-    /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2: the signed-in account's.
+    /// the in-memory platform). A discard's `DELETE` is bound there. Nil from builds before P2.
     var uploadedTo: String?
+    /// The binding that may have received a `PUT`, saved before sending so a discard can queue erasure before the answer.
+    /// Optional so older stores open with nil.
+    var putTarget: String?
+    /// Copies and unanswered PUTs kept when a different account becomes the latest target.
+    var earlierPutsData: Data?
+    /// Codex r2 on #197, finding 1. Keep evidence of older writes when recovery or parking replaces their ops.
+    /// Optional so older stores open with nil.
+    var legacyWriteEvidenceData: Data?
     /// `[PersonalRecord]` returned by the completion.
     var prsData: Data?
     /// The running rest timer, so it survives the app being killed.
@@ -75,12 +93,78 @@ final class LocalSession {
         set { lastAttemptData = newValue.flatMap { WireCoding.encode($0) } }
     }
 
+    struct EarlierPuts: Codable {
+        var confirmed: Set<String> = []
+        var unresolved: Set<String> = []
+        var targets: Set<String> { confirmed.union(unresolved) }
+    }
+
+    var earlierPuts: EarlierPuts {
+        get { WireCoding.decode(EarlierPuts.self, earlierPutsData) ?? EarlierPuts() }
+        set { earlierPutsData = newValue.targets.isEmpty ? nil : WireCoding.encode(newValue) }
+    }
+
+    func confirmPut(to account: String?) {
+        var earlier = earlierPuts
+        if let uploadedTo, uploadedTo != account { earlier.confirmed.insert(uploadedTo) }
+        if let account { earlier.unresolved.remove(account) }
+        earlierPuts = earlier
+        uploaded = true
+        uploadedTo = account
+        if putTarget == account { putTarget = nil }
+    }
+
+    /// The account of a confirmed copy on this workout's record.
+    var legacyErasureAccount: String? {
+        guard uploaded, let account = uploadedTo ?? owner, account != TrainSyncService.demoOwner else { return nil }
+        return account
+    }
+
+    struct LegacyWriteEvidence: Codable, Equatable {
+        var accounts: Set<String> = []
+        var unbound = false
+    }
+
+    func legacyWriteEvidence(in ops: [PendingTrainOp]) -> LegacyWriteEvidence {
+        var evidence = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        for op in ops where op.sessionId == id && op.writesSession && op.tracksPutTarget == nil {
+            if let account = op.account {
+                if account != TrainSyncService.demoOwner {
+                    evidence.accounts.insert(account)
+                }
+            } else if op.createdAt < TrainSyncService.ownerRequired {
+                // Later unbound writes were already ineligible for replay.
+                evidence.unbound = true
+            }
+        }
+        return evidence
+    }
+
+    /// Save this with the queue change so a rewrite can't erase the only evidence of a possible server copy.
+    func preserveLegacyWrites(in ops: [PendingTrainOp], resolvedBy owner: String? = nil) {
+        var evidence = legacyWriteEvidence(in: ops)
+        if evidence.unbound, let owner {
+            evidence.unbound = false
+            if owner != TrainSyncService.demoOwner { evidence.accounts.insert(owner) }
+        }
+        let previous = WireCoding.decode(LegacyWriteEvidence.self, legacyWriteEvidenceData) ?? LegacyWriteEvidence()
+        if evidence != previous {
+            legacyWriteEvidenceData = evidence == LegacyWriteEvidence() ? nil : WireCoding.encode(evidence)
+        }
+    }
+
     var allSets: [LocalSet] { exercises.flatMap(\.sets) }
 
     var completedSetCount: Int { allSets.filter { $0.completedAt != nil }.count }
 
-    /// Live volume of the checked-off working sets.
-    var liveVolumeKg: Double { Volume.of(allSets.map(\.wire)) }
+    /// What a session finished on the phone sends as `volume_kg` until `…/complete` answers: Σ reps × kg of the
+    /// completed working sets, as before RFT-173. Wire only — the screens show `Volume.of` (SCORING.md) or the served
+    /// volume; the platform scores its own. Kept so this PR doesn't change the PUT body.
+    private var wireVolumeEstimateKg: Double? {
+        guard pendingCompletion else { return nil }
+        return allSets.map(\.wire).filter { !$0.isWarmup && $0.completedAt != nil }
+            .reduce(0) { $0 + Double($1.reps ?? 0) * ($1.weightKg ?? 0) }
+    }
 
     /// The whole document for `PUT /v1/sessions/{id}`. The platform takes
     /// `completed` only for a session it already completed, so one finished
@@ -88,7 +172,7 @@ final class LocalSession {
     var wire: TrainSession {
         TrainSession(id: id, title: title, startedAt: startedAt, endedAt: endedAt, status: wireStatus,
                      planDayId: planDayId, workoutId: workoutId, notes: notes, bodyweightKg: bodyweightKg,
-                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: volumeKg,
+                     muscularTrimp: muscularTrimp, strain: strain, volumeKg: volumeKg ?? wireVolumeEstimateKg,
                      deviceId: Settings.shared.deviceId, exercises: orderedExercises.map(\.wire), prs: prs)
     }
 
@@ -96,7 +180,21 @@ final class LocalSession {
         status == .completed && pendingCompletion ? .inProgress : status
     }
 
-    var summary: SessionSummary { SessionSummary(wire) }
+    /// What the screens read of a session logged here (History's rows and detail, the finish sheet, Strain, My Day): the
+    /// PUT document without its volume estimate. The volume is the platform's `volume_kg` once `…/complete` answered;
+    /// until then SCORING.md's (`Volume.of`) from the logged sets and the session's own body weight (the one the
+    /// platform scores with), nil (a dash) when an input is missing: an exercise `exercise` doesn't know, or a
+    /// body-weight exercise without a body weight. A pending session's stored `volume_kg` is never shown: one finished
+    /// offline before RFT-173 kept the phone's old estimate there.
+    func read(exercise: (UUID) -> Exercise?) -> TrainSession {
+        var doc = wire
+        doc.volumeKg = pendingCompletion ? nil : volumeKg
+        if doc.volumeKg == nil { doc.volumeKg = Volume.of(doc, exercise: exercise) }
+        return doc
+    }
+
+    /// `read`'s summary (History's rows).
+    func summary(exercise: (UUID) -> Exercise?) -> SessionSummary { SessionSummary(read(exercise: exercise)) }
 
     /// Takes a server document into the local copy. Sets and exercises are
     /// upserted by id and never removed: anything logged locally while the

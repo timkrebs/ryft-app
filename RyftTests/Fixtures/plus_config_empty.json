@@ -1,0 +1,11 @@
+{
+  "product_ids": [],
+  "subscription_group_id": null,
+  "features": {
+    "coach.note": true,
+    "coach.weekly_review": true,
+    "coach.proposals": true,
+    "coach.ask": true,
+    "nutrition.photo": true
+  }
+}

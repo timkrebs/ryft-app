@@ -3,9 +3,8 @@ import OSLog
 import SwiftUI
 import UIKit
 
-/// Profile → Data → Export my data: everything the platform holds for the
-/// account as one JSON file (`/v1/me`, `/v1/days`, `/v1/workouts`,
-/// `/v1/sessions`, `/v1/activities`), plus what the app keeps for it: the
+/// Profile → Data → Export my data: the account's profile, scores, workouts,
+/// activities and saved meal diary as one JSON file, plus what the app keeps: the
 /// training import's remembered matches and its job not uploaded yet, and the
 /// activities and nights on this iPhone the platform hasn't confirmed. Shared
 /// through the system share sheet.
@@ -15,7 +14,7 @@ enum DataExport {
         let exportedAt: Date
         let app: String
         let user: User?
-        let days: [DailyScore]
+        let days: [Day]
         let workouts: [Workout]
         let sessions: [SessionSummary]
         /// The training import's remembered exercise matches (`ImportMappingStore.records()`).
@@ -30,6 +29,100 @@ enum DataExport {
         var manualSleep: [ManualNight] = []
         /// The training import's job, while some of it isn't on the platform yet (its done items are in `sessions`).
         var pendingImport: PendingImportExport?
+        /// Scope and availability of the account's persisted meal snapshots.
+        var nutritionDiary: NutritionDiary?
+        /// The account's stored weekly RYFT Ages (`GET /v1/age` → `history`, D336). A withdrawal deletes them, so the
+        /// export offered before one must carry them, or say in the file that it doesn't. Nil only in demo data.
+        var ryftAge: RyftAgeHistory?
+        /// The status periods the account stored (`GET /v1/me/status`, D332): every one, as RYFT sends them, or why they're
+        /// not in the file. Asked whatever this iPhone's `today.recommendation` says. Nil only in demo data.
+        var athleteStatus: AthleteStatusExport?
+    }
+
+    /// The account's status switch (design note §4): today's status, the period that covers today and every stored period,
+    /// or `not_included` with why (`not_served`: `404`, an older server; `failed`: any other failure). Never left out
+    /// silently. A withdrawal doesn't delete the periods (API.md), so no note is needed before sharing.
+    struct AthleteStatusExport: Encodable {
+        enum Status: String, Encodable {
+            case included
+            case notIncluded = "not_included"
+        }
+        enum Reason: String, Encodable {
+            case notServed = "not_served"
+            case failed
+        }
+        let status: Status
+        var reason: Reason? = nil
+        /// Today's status (`normal` without one).
+        var today: AthleteStatus? = nil
+        var current: StatusPeriod? = nil
+        /// Every stored period, newest first; `nil` when not included.
+        var periods: [StatusPeriod]? = nil
+
+        static func included(_ state: StatusState) -> AthleteStatusExport {
+            AthleteStatusExport(status: .included, today: state.status, current: state.current, periods: state.periods)
+        }
+
+        static func notIncluded(_ reason: Reason) -> AthleteStatusExport {
+            AthleteStatusExport(status: .notIncluded, reason: reason)
+        }
+    }
+
+    /// A day as the platform sent it, with the heart-zone day keys (D334, D336) always written: the value, or `null` when
+    /// RYFT holds none (never `0`), so a reader of the file sees the key a withdrawal strips. `DailyScore`'s own encoder
+    /// leaves them out: it writes the day cache, which must not keep them past a withdrawal.
+    struct Day: Encodable {
+        let score: DailyScore
+
+        private enum Keys: String, CodingKey { case heartZoneMinutes, hrMinutesAwake }
+
+        func encode(to encoder: Encoder) throws {
+            try score.encode(to: encoder)
+            var c = encoder.container(keyedBy: Keys.self)
+            try c.encode(score.heartZoneMinutes, forKey: .heartZoneMinutes)
+            try c.encode(score.hrMinutesAwake, forKey: .hrMinutesAwake)
+        }
+    }
+
+    /// Asked whatever this iPhone's `age.enabled` says: the platform keeps the weeks while the flag is off (API.md →
+    /// `age.enabled`), and a flag cached off must not drop them silently (Codex review of #171).
+    struct RyftAgeHistory: Encodable {
+        /// `included`: the weeks RYFT sent (`[]` when it stores none). `none`: RYFT stores none for this account (`status`
+        /// `unavailable`: under 19, nothing computed or stored). `not_included`: RYFT couldn't be asked or didn't answer,
+        /// so weeks it may store are not in this file (`reason`, `note`).
+        enum Status: String, Encodable {
+            case included
+            case noneStored = "none"
+            case notIncluded = "not_included"
+        }
+        /// `not_served`: `404`, RYFT Age is off for the account or the server is older; `refused`: a `403`;
+        /// `failed`: no answer, a server error or an answer this app can't read.
+        enum Reason: String, Encodable {
+            case notServed = "not_served"
+            case refused, failed
+        }
+        let status: Status
+        var reason: Reason? = nil
+        let history: [RyftAgeWeek]?
+        /// What a reader of the file needs to know when weeks may be missing; nil otherwise.
+        var note: String? = nil
+
+        static func notIncluded(_ reason: Reason) -> RyftAgeHistory {
+            RyftAgeHistory(status: .notIncluded, reason: reason, history: nil, note: DataExport.ageHistoryMissing)
+        }
+    }
+
+    /// The file's note and the share sheet's text when the weekly RYFT Ages are not in the export.
+    static var ageHistoryMissing: String {
+        // swiftlint:disable:next line_length
+        String(localized: "Your weekly RYFT Age history isn't in this file: RYFT couldn't provide it right now. If RYFT stores weekly RYFT Ages for you, withdrawing your consent deletes them permanently, and they can't be exported afterwards. Try the export again later, or contact support to receive them.",
+               comment: "Data export: the RYFT Age weekly history could not be fetched. Written into the export file and shown before sharing it (also from the withdrawal confirmation's Export my data first).")
+    }
+
+    struct NutritionDiary: Encodable {
+        enum Status: String, Encodable { case included, unavailable, partial }
+        let status: Status
+        let meals: [NutritionMeal]?
     }
 
     /// One activity the platform hasn't confirmed, as this iPhone would send it.
@@ -54,6 +147,10 @@ enum DataExport {
     /// empty twice in a row (or five years).
     static let chunkDays = 180
     static let maxYears = 5
+    private static let maxMealPages = 250
+    private static let maxMealItems = 20_000
+
+    private enum MealExportError: Error { case invalidPage }
 
     /// `activities`: the platform's activities (asked only once it publishes them,
     /// `ActivitiesAPI.publishesActivities`); `onPhone`: the activities and nights on this iPhone of the account it
@@ -61,7 +158,10 @@ enum DataExport {
     @MainActor
     static func archive(source: RyftDataSource, train: TrainDataSource, rememberedMatches: [ImportMappingRecord] = [],
                         activities: ActivitiesAPI? = nil, onPhone: ActivityStore? = nil,
-                        pendingImport: PendingImportExport? = nil, now: Date = .now) async throws -> Archive {
+                        pendingImport: PendingImportExport? = nil, now: Date = .now,
+                        meals: (@MainActor (UUID?) async throws -> NutritionMealExportPage)? = nil,
+                        age: (@MainActor () async throws -> RyftAge)? = nil,
+                        status: (@MainActor () async throws -> StatusState)? = nil) async throws -> Archive {
         // The rows on this iPhone are the account's the export started for, whoever is signed in when it ends.
         let phoneAccount = onPhone?.account
         let user = try await source.me()
@@ -88,7 +188,7 @@ enum DataExport {
             end = DayFormat.shift(start, days: -1)
         }
         var archive = Archive(exportedAt: now, app: "RYFT \(ProfileView.version)", user: user,
-                              days: days.sorted { $0.day < $1.day },
+                              days: days.sorted { $0.day < $1.day }.map(Day.init(score:)),
                               workouts: Self.unique(workouts.sorted { $0.start < $1.start }),
                               sessions: sessions.sorted { $0.startedAt < $1.startedAt },
                               rememberedMatches: rememberedMatches)
@@ -101,7 +201,77 @@ enum DataExport {
             archive.manualSleep = onPhone.manualSleeps(ofAccount: phoneAccount).map(ManualNight.init)
         }
         archive.pendingImport = pendingImport
+        if let meals { archive.nutritionDiary = try await mealDiary(meals) }
+        if let age { archive.ryftAge = try await ageHistory(age) }
+        if let status { archive.athleteStatus = try await athleteStatus(status) }
         return archive
+    }
+
+    /// Every stored status period, as RYFT sends them. A `404` or any failure is said in the file, never left out silently;
+    /// only a cancellation (another account, the Demo data switch) ends the export.
+    @MainActor
+    private static func athleteStatus(_ fetch: @MainActor () async throws -> StatusState) async throws -> AthleteStatusExport {
+        do {
+            return .included(try await fetch())
+        } catch where error.isCancellation {
+            throw error
+        } catch where error.isEndpointMissing && (error as? APIError)?.code == nil {
+            return .notIncluded(.notServed)
+        } catch {
+            return .notIncluded(.failed)
+        }
+    }
+
+    /// Every stored week, as RYFT sends them (newest first). Weeks it couldn't fetch (`404`, `403`, any other failure)
+    /// never leave the file silently: it says they're not included, and why. Only a cancellation (another account, the
+    /// Demo data switch) ends the export.
+    @MainActor
+    private static func ageHistory(_ fetch: @MainActor () async throws -> RyftAge) async throws -> RyftAgeHistory {
+        do {
+            let answer = try await fetch()
+            guard answer.status != .unavailable else { return RyftAgeHistory(status: .noneStored, history: nil) }
+            return RyftAgeHistory(status: .included, history: answer.history)
+        } catch where error.isCancellation {
+            throw error
+        } catch let error as APIError where error.status == 404 {
+            return .notIncluded(.notServed)
+        } catch let error as APIError where error.status == 403 {
+            return .notIncluded(.refused)
+        } catch {
+            return .notIncluded(.failed)
+        }
+    }
+
+    /// The server owns the cursor and the export advertises when its safety bounds limit coverage.
+    @MainActor
+    private static func mealDiary(
+        _ fetch: @MainActor (UUID?) async throws -> NutritionMealExportPage
+    ) async throws -> NutritionDiary {
+        var cursor: UUID?
+        var cursors = Set<UUID>()
+        var meals: [NutritionMeal] = []
+        var itemCount = 0
+        for _ in 0..<maxMealPages {
+            let page: NutritionMealExportPage
+            do {
+                page = try await fetch(cursor)
+            } catch let error as APIError where error.status == 404 {
+                return cursor == nil
+                    ? NutritionDiary(status: .unavailable, meals: nil)
+                    : NutritionDiary(status: .partial, meals: meals)
+            }
+            guard page.meals.count <= NutritionMealExportPage.pageSize else { throw MealExportError.invalidPage }
+            let pageItems = page.meals.reduce(0) { $0 + $1.items.count }
+            guard pageItems <= maxMealItems - itemCount else {
+                return NutritionDiary(status: .partial, meals: meals)
+            }
+            itemCount += pageItems
+            meals += page.meals
+            guard let next = page.nextAfter else { return NutritionDiary(status: .included, meals: meals) }
+            guard !page.meals.isEmpty, cursors.insert(next).inserted else { throw MealExportError.invalidPage }
+            cursor = next
+        }
+        return NutritionDiary(status: .partial, meals: meals)
     }
 
     private static func unique(_ ws: [Workout]) -> [Workout] {
@@ -187,7 +357,52 @@ struct ShareSheet: UIViewControllerRepresentable {
 /// An exported file waiting for the share sheet.
 struct ExportedFile: Identifiable {
     let url: URL
+    var nutritionDiaryStatus: DataExport.NutritionDiary.Status?
+    var ryftAgeStatus: DataExport.RyftAgeHistory.Status?
     var id: URL { url }
+
+    /// Something the file lacks, said before the share sheet opens.
+    var hasGaps: Bool {
+        (nutritionDiaryStatus.map { $0 != .included } ?? false) || ryftAgeStatus == .notIncluded
+    }
+}
+
+/// An incomplete meal diary, or a RYFT Age history that isn't in the file, is explained before the user shares the rest
+/// of it: Export my data first in the withdrawal confirmation leads here, so the user learns what a withdrawal would erase.
+struct DataExportShareSheet: View {
+    let file: ExportedFile
+    let completion: () -> Void
+    @State private var share = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        if !share, file.hasGaps {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if file.ryftAgeStatus == .notIncluded {
+                        Text("RYFT Age history not included",
+                             comment: "Data export, before sharing: the weekly RYFT Age history could not be fetched.")
+                            .font(.ryft(.headline))
+                            .accessibilityAddTraits(.isHeader)
+                        Text(verbatim: DataExport.ageHistoryMissing)
+                            .accessibilityIdentifier("export.ageHistoryMissing")
+                    }
+                    if file.nutritionDiaryStatus == .unavailable {
+                        Text("Meal diary unavailable").font(.ryft(.headline))
+                        Text("The server could not include your saved meals. You can share the rest of the export or contact support for your meal diary.")
+                    } else if file.nutritionDiaryStatus == .partial {
+                        Text("Meal diary partially included").font(.ryft(.headline))
+                        Text("The export includes only some saved meals. You can share this file or contact support for the complete meal diary.")
+                    }
+                    PillButton(Text("Share export")) { share = true }
+                    PillButton(Text("Cancel"), style: .secondary) { dismiss() }
+                }
+                .padding(Theme.Metrics.screenPadding)
+            }
+        } else {
+            ShareSheet(items: [file.url], completion: completion)
+        }
+    }
 }
 
 extension DataExport.UnconfirmedActivity {

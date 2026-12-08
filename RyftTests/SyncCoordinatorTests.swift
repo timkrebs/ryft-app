@@ -6,7 +6,7 @@ import UIKit
 /// Records every stage with the clock's time; each stage can be slowed down on
 /// the clock or made to fail.
 @MainActor
-private final class FakeSteps: SyncSteps {
+final class FakeSteps: SyncSteps {
     let clock: TestClock
     var touched: [String] = ["2026-10-19"]
     /// Upload failures, one per attempt, before it succeeds.
@@ -25,6 +25,7 @@ private final class FakeSteps: SyncSteps {
     /// `APIClient.runsInBackground` during each upload.
     private(set) var backgroundUploads: [Bool] = []
     private(set) var events: [String] = []
+    private(set) var statusRequestTimes: [Duration] = []
     private var stopRequested = false
     /// Runs inside each upload, before it answers (a test cancels the run there).
     var onUpload: (() async -> Void)?
@@ -35,10 +36,14 @@ private final class FakeSteps: SyncSteps {
         events.append("upload")
         backgroundUploads.append(APIClient.runsInBackground)
         if let onUpload { await onUpload() }
+        // The upload's end is fixed in the same main-actor turn that says it's uploading. `clock.sleep(for:)` reads the
+        // time a hop later, off the main actor; a test that saw `isUploading` and advanced the clock at once could move
+        // it first, and the upload waited for a time that never came (#151's tap test hung to its 60 s limit).
+        let end = clock.now().addingTimeInterval(uploadDuration.timeInterval)
         isUploading = true
         stopRequested = false
         defer { isUploading = false }
-        if uploadDuration > .zero { try await clock.sleep(for: uploadDuration) }
+        if uploadDuration > .zero { try await clock.sleep(until: end) }
         if !uploadFailures.isEmpty { throw uploadFailures.removeFirst() }
         isWaitingForUnlock = locked
         // Stopped after the page in flight: what's left is a backlog.
@@ -70,6 +75,7 @@ private final class FakeSteps: SyncSteps {
     /// `scored` per ask: the touched (or listed) days are pending until one says `true`.
     func syncStatus() async throws -> SyncStatus {
         events.append("poll")
+        statusRequestTimes.append(clock.uptime())
         // As `SyncService.receive`: an ask the cache time after the words answers them.
         if let wordsAt, clock.now().timeIntervalSince(wordsAt) >= ScoringWord.statusCacheTime { awaitedDays = [] }
         if statusFails { throw APIError.transport(URLError(.notConnectedToInternet)) }
@@ -91,6 +97,10 @@ private final class FakeSteps: SyncSteps {
     func refreshTrends() async throws { events.append("trends") }
     func refreshInsights() async throws { events.append("insights") }
     func refreshStale() async { events.append("stale") }
+    /// Today's confirming reload (every foreground refresh tries it; the live steps read only after a `current` status).
+    /// Counted apart from `events`, so the stage-order tests keep their order: `count("home-reload")`.
+    private(set) var homeReloads = 0
+    func reloadTodayAfterCurrent() async { homeReloads += 1 }
     private(set) var phases: [SyncPhase] = []
     func report(_ phase: SyncPhase) {
         phases.append(phase)
@@ -118,8 +128,15 @@ private final class FakeSteps: SyncSteps {
     var lastStatus: (status: SyncStatus, readAt: Date)?
     /// Bumped by an account change or the demo switch.
     var ledgerGeneration = 0
+    /// A status's `consent_required` counts (`scoringGate(of:)`); false: asked within the platform's cache time of this
+    /// phone's consent `204`, so the status door's R2 says there's none (code review N2).
+    var consentGateCounts = true
 
-    func count(_ name: String) -> Int { events.filter { $0 == name }.count }
+    func scoringGate(of status: SyncStatus) -> APIErrorCode? {
+        status.gate == .consentRequired && !consentGateCounts ? nil : status.gate
+    }
+
+    func count(_ name: String) -> Int { name == "home-reload" ? homeReloads : events.filter { $0 == name }.count }
 }
 
 @Suite("Sync coordinator")
@@ -211,6 +228,23 @@ struct SyncCoordinatorTests {
         offline.statusFails = true
         _ = await SyncCoordinator(steps: offline, clock: clock).run(.appActive)
         #expect(offline.events == ["upload", "poll", "stale"])
+    }
+
+    @Test func aConsentGateTheStatusRuleDoesntCountKeepsTheDaysOfARunThatSentNothing() async {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        steps.touched = []
+        steps.listed = ["2026-10-19"]
+        steps.scored = [false, true]
+        steps.gate = .consentRequired
+        steps.consentGateCounts = false // asked within the cache time of this phone's 204: not a gate (code review N2)
+        let c = SyncCoordinator(steps: steps, clock: clock)
+        let run = Task { await c.run(.appActive) }
+        #expect(await eventually(timeout: .seconds(5)) { clock.pendingSleeps == 1 && steps.phases.contains(.awaitingScores) },
+                "it waits for the day: \(steps.events)")
+        clock.advance(by: .seconds(10))
+        let outcome = await run.value
+        #expect(outcome.polls == 1 && outcome.touched == ["2026-10-19"])
     }
 
     @Test func aSilentPushMarksItsDaysScoredBeforeTheRefresh() async {
@@ -1237,6 +1271,22 @@ struct SyncCoordinatorScoringTests {
         #expect(await eventually { clock.pendingSleeps == 1 })
         clock.advance(by: .seconds(10))
         #expect(await eventually { clock.pendingSleeps == 1 })
+        clock.advance(by: .seconds(20))
+        #expect(await run.value.polls == 2)
+    }
+
+    @Test func aConsentGateTheStatusRuleDoesntCountDoesNotEndTheWait() async {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        steps.scored = [false, true]
+        steps.gate = .consentRequired
+        steps.consentGateCounts = false // asked within the cache time of this phone's 204: not a gate (code review N2)
+        let c = SyncCoordinator(steps: steps, clock: clock)
+        let run = Task { await c.run(.appActive) }
+        #expect(await eventually { clock.pendingSleeps == 1 })
+        clock.advance(by: .seconds(10))
+        #expect(await eventually(timeout: .seconds(5)) { clock.pendingSleeps == 1 && steps.count("poll") == 1 },
+                "still waiting after the first answer: \(steps.events)")
         clock.advance(by: .seconds(20))
         #expect(await run.value.polls == 2)
     }

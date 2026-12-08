@@ -5,10 +5,13 @@ import Testing
 @Suite("e1RM and volume")
 struct E1RMTests {
     @Test func epleyMatchesThePlatform() throws {
-        #expect(E1RM.estimate(weightKg: 100, reps: 5) == 100 * (1 + 5.0 / 30))
+        // Typed expectations: Optional == literal arithmetic inside #expect timed out on Xcode 26 (docs/CI.md → Free runner).
+        let fiveAt100: Double = 100 * (1 + 5.0 / 30)
+        #expect(E1RM.estimate(weightKg: 100, reps: 5) == fiveAt100)
         let e = try #require(E1RM.estimate(weightKg: 100, reps: 5))
-        #expect(E1RM.rounded(e) == 116.5) // 116.67 → nearest 0.5 kg
-        #expect(E1RM.estimate(weightKg: 80, reps: 1) == 80 * (1 + 1.0 / 30))
+        #expect(E1RM.rounded(e) == 116.7) // RFT-173 F-11
+        let oneAt80: Double = 80 * (1 + 1.0 / 30)
+        #expect(E1RM.estimate(weightKg: 80, reps: 1) == oneAt80)
     }
 
     @Test func repsAboveTwelveAreCapped() {
@@ -50,10 +53,12 @@ struct E1RMTests {
     }
 
     @Test func bestIgnoresWarmups() {
-        let sets = [SessionSet(setIndex: 0, reps: 12, weightKg: 140, isWarmup: true),
-                    SessionSet(setIndex: 1, reps: 5, weightKg: 100),
-                    SessionSet(setIndex: 2, reps: 8, weightKg: 90)]
-        #expect(E1RM.best(of: sets) == 100 * (1 + 5.0 / 30)) // 116.7 beats 90 × 1.267 = 114
+        let done = Date.now
+        let sets = [SessionSet(setIndex: 0, reps: 12, weightKg: 140, isWarmup: true, completedAt: done),
+                    SessionSet(setIndex: 1, reps: 5, weightKg: 100, completedAt: done), // RFT-173 F-03
+                    SessionSet(setIndex: 2, reps: 8, weightKg: 90, completedAt: done)]
+        let fiveAt100: Double = 100 * (1 + 5.0 / 30) // typed: see epleyMatchesThePlatform
+        #expect(E1RM.best(of: sets) == fiveAt100) // 116.7 beats 90 × 1.267 = 114
     }
 
     @Test func volumeCountsCompletedWorkingSets() {
@@ -62,7 +67,7 @@ struct E1RMTests {
                     SessionSet(setIndex: 1, reps: 5, weightKg: 100, completedAt: done),
                     SessionSet(setIndex: 2, reps: 5, weightKg: 100, completedAt: done),
                     SessionSet(setIndex: 3, reps: 5, weightKg: 100)] // not checked off
-        #expect(Volume.of(sets) == 1000)
+        #expect(Volume.of(sets, exercise: MockTrain.bench) == 1000)
     }
 
     @Test func displayStrings() {

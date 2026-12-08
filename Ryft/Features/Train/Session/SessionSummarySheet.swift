@@ -42,10 +42,12 @@ struct SessionSummaryContent: Equatable {
     let showsWillSync: Bool
 
     /// - Parameters:
-    ///   - session: the platform's answer, else the local document.
+    ///   - session: the platform's answer, else the local session as the screens read it (`LocalSession.read`: its
+    ///     volume SCORING.md's until `…/complete` answers, never the PUT's estimate).
     ///   - answered: `…/complete` answered (the session's scores are the platform's).
     ///   - pendingCompletion: the local session waits for `…/complete` (offline).
-    init(session: TrainSession?, answered: Bool, pendingCompletion: Bool, locale: Locale = .autoupdatingCurrent) {
+    init(session: TrainSession?, answered: Bool, pendingCompletion: Bool, locale: Locale = .autoupdatingCurrent,
+         exercise: (UUID) -> Exercise? = { _ in nil }) {
         let title = session?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.title = title.isEmpty ? String(localized: "Workout") : title
         let date = session.map { $0.endedAt ?? $0.startedAt }
@@ -63,7 +65,7 @@ struct SessionSummaryContent: Equatable {
         let strain = session?.strain
         strainState = strain != nil ? .scored : .pending
         hero = StrainHero(strain: strain, namesStrain: true, missingCaption: Self.missingCaption(strainState), locale: locale)
-        tiles = Self.tiles(session, locale: locale)
+        tiles = Self.tiles(session, locale: locale, exercise: exercise)
         showsWillSync = !answered && pendingCompletion
     }
 
@@ -78,9 +80,9 @@ struct SessionSummaryContent: Equatable {
         }
     }
 
-    /// Duration, Volume, Muscular load, Sets (strain is the hero). Without the platform's answer the volume is the logged
-    /// sets' and the load "–".
-    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent) -> [WorkoutStat] {
+    /// Duration, Volume, Muscular load, Sets (strain is the hero).
+    static func tiles(_ session: TrainSession?, locale: Locale = .autoupdatingCurrent,
+                      exercise: (UUID) -> Exercise? = { _ in nil }) -> [WorkoutStat] {
         let sets = session?.exercises.flatMap(\.sets) ?? []
         var duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: Fmt.placeholder)
         if let session, let end = session.endedAt {
@@ -89,7 +91,7 @@ struct SessionSummaryContent: Equatable {
             duration = WorkoutStat(id: "duration", label: String(localized: "Duration"), value: shown.value, unit: shown.unit,
                                    spoken: Fmt.spokenDuration(minutes: minutes, locale: locale))
         }
-        let volume = volumeParts(session.map { $0.volumeKg ?? Volume.of(sets) }, locale: locale)
+        let volume = volumeParts(session.flatMap { Volume.of($0, exercise: exercise) }, locale: locale)
         let completed = sets.filter { $0.completedAt != nil }.count
         return [
             duration,
@@ -105,7 +107,7 @@ struct SessionSummaryContent: Equatable {
     static func volumeParts(_ kg: Double?, locale: Locale = .autoupdatingCurrent) -> (value: String, unit: String?, spoken: String?) {
         guard let kg else { return (Fmt.placeholder, nil, nil) }
         if kg >= 10_000 {
-            let tonnes = (kg / 1000).formatted(.number.precision(.fractionLength(1)).locale(locale))
+            let tonnes = (kg / 1000).formatted(.number.served(digits: 1).locale(locale))
             return (tonnes,
                     String(localized: "summary.volume.tonnes", defaultValue: "t",
                            comment: "Workout summary, the Volume tile: the unit after a volume of 10 tonnes or more (\"12.4 t\")."),
@@ -113,9 +115,9 @@ struct SessionSummaryContent: Equatable {
                            comment: "VoiceOver, the workout summary's Volume tile from 10 tonnes: \"12.4 tonnes\"."))
         }
         let spoken = Measurement(value: kg, unit: UnitMass.kilograms)
-            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0)))
+            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.served(digits: 0))
                 .locale(locale))
-        return (kg.formatted(.number.precision(.fractionLength(0)).locale(locale)), String(localized: "kg"), spoken)
+        return (kg.formatted(.number.served(digits: 0).locale(locale)), String(localized: "kg"), spoken)
     }
 }
 
@@ -135,6 +137,8 @@ struct SessionSummarySheet: View {
     @State private var appeared = false
     /// Where the strain's heart rate came from (the platform's workout for the session).
     @State private var heartRate: SummaryHeartRate?
+    @State private var sessionRPE: SessionRPEModel?
+    @State private var summaryWorkout: Workout?
     @State private var savingToHealth = false
     @AccessibilityFocusState private var headerFocused: Bool
     private var export: WorkoutHealthExport { .shared }
@@ -152,9 +156,15 @@ struct SessionSummarySheet: View {
         summary.completed ?? sync.lastCompletion.flatMap { $0.id == summary.sessionID ? $0 : nil }
     }
 
+    private var ratingWorkoutID: UUID? {
+        guard state.env.recoveryCheckinEnabled else { return nil }
+        return completed?.workoutId ?? session?.workoutId
+    }
+
     var body: some View {
-        let content = SessionSummaryContent(session: completed ?? session?.wire, answered: completed != nil,
-                                            pendingCompletion: session?.pendingCompletion == true, locale: locale)
+        let content = SessionSummaryContent(session: completed ?? session?.read(exercise: library.exercise(id:)),
+                                            answered: completed != nil, pendingCompletion: session?.pendingCompletion == true,
+                                            locale: locale, exercise: library.exercise(id:))
         let prs = completed?.prs ?? session?.prs ?? []
         ScrollView {
             VStack(spacing: 0) {
@@ -178,6 +188,9 @@ struct SessionSummarySheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("summary.heartRate")
+                    }
+                    if let sessionRPE, sessionRPE.workoutID == ratingWorkoutID {
+                        SessionRPERow(model: sessionRPE)
                     }
                     if export.shouldAsk { saveToHealth }
                     notesCard
@@ -205,6 +218,11 @@ struct SessionSummarySheet: View {
             headerFocused = true
         }
         .task(id: completed?.workoutId) { await loadHeartRate() }
+        .onChange(of: ratingWorkoutID, initial: true) { _, id in
+            sessionRPE = id.map { SessionRPEModel(env: state.env, workoutID: $0,
+                                                  workout: summaryWorkout?.id == $0 ? summaryWorkout : nil,
+                                                  repository: state.repository) }
+        }
         .interactiveDismissDisabled()
     }
 
@@ -298,8 +316,11 @@ struct SessionSummarySheet: View {
     /// next time.
     private func loadHeartRate() async {
         guard let id = completed?.workoutId else { return }
-        guard let detail = try? await state.source.workout(id: id) else { return }
+        let owner = AccountBinding(state.env)
+        guard let detail = try? await state.source.workout(id: id), owner.isCurrent(in: state.env), !Task.isCancelled else { return }
         heartRate = SummaryHeartRate(detail.workout)
+        summaryWorkout = detail.workout
+        sessionRPE?.seed(from: detail.workout)
     }
 
     static func heartRateLine(_ workout: Workout) -> String {
@@ -403,4 +424,10 @@ private enum SummaryPreview {
                         heartRate: SummaryPreview.garmin)
         .previewEnvironment()
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Summary · workout effort") {
+    let state = AppState.preview(flags: [.recoveryCheckin: true])
+    SessionSummarySheet(summary: FinishSummary(sessionID: MockTrain.completed.id, completed: MockTrain.completed))
+        .previewEnvironment(state)
 }

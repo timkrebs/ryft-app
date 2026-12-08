@@ -1,0 +1,274 @@
+import Foundation
+import Observation
+
+/// An answer that can be shown on both Insights and the pushed page.
+struct RyftAgePresentation: Equatable {
+    struct Reading: Equatable {
+        let age: Double
+        let calendarAge: Int
+        let delta: Double
+        let interval: RyftAgeInterval
+        let confidence: RyftAgeConfidence
+        let window: RyftAgeWindow
+    }
+
+    enum Content: Equatable {
+        case reading(Reading)
+        case collecting(RyftAgeProgress)
+        case birthYear
+    }
+
+    static let weeksForPreliminary = 2
+    static let weeksForFull = 5
+
+    let answer: RyftAge
+    let content: Content
+    let updatedAt: Date
+    var isStale = false
+
+    init?(_ served: RyftAge, at updatedAt: Date, isStale: Bool = false) {
+        // A headline number out of its contract range is a bad answer: nothing shows (Codex round 1, 3). A bad component,
+        // option or week costs only itself (RFT-142 follow-up).
+        guard let answer = RyftAgeBounds.sanitized(served) else { return nil }
+        switch answer.status {
+        case .ok, .preliminary:
+            guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
+                  let interval = answer.interval, let confidence = answer.confidence, let window = answer.window else {
+                return nil
+            }
+            content = .reading(.init(age: age, calendarAge: calendarAge, delta: delta,
+                                     interval: interval, confidence: confidence, window: window))
+        case .locked:
+            switch answer.locked?.reason {
+            case .birthYearMissing?: content = .birthYear
+            case .notEnoughData?:
+                if let progress = answer.locked?.progress {
+                    content = .collecting(progress)
+                } else if let window = answer.window {
+                    content = .collecting(.init(validWeeks: window.validWeeks, weeksForPreliminary: Self.weeksForPreliminary,
+                                                weeksForFull: Self.weeksForFull))
+                } else {
+                    return nil
+                }
+            default: return nil
+            }
+        default: return nil
+        }
+        self.answer = answer
+        self.updatedAt = updatedAt
+        self.isStale = isStale
+    }
+
+    var isPreliminary: Bool { answer.status == .preliminary }
+
+    var history: ArraySlice<RyftAgeWeek> {
+        if case .birthYear = content { return [] }
+        return answer.history.prefix(12)
+    }
+
+    static func visibleOptions(_ answer: RyftAge) -> [RyftAgeOption] {
+        guard !answer.floorApplied else { return [] }
+        return answer.options.filter { [.steps, .sleepDuration, .heartZoneMinutes].contains($0.input) }
+    }
+}
+
+/// The ranges a `GET /v1/age` answer's rendered numbers must lie in (API.md → `GET /v1/age`: an age at least 18.0, a
+/// calendar age at least 19, `low <= age <= high`, a gain at least 0.1). Where the contract names no upper end, the bound
+/// is what a person or a week can hold. One rule at one place: `RyftAgePresentation` refuses an answer whose headline
+/// breaks it, and leaves out a component, an option or a week that does (`sanitized`).
+enum RyftAgeBounds {
+    static let age = 18.0...150.0
+    static let calendarAge = 19...150
+    /// Years: `delta`, `trend`, a component's `years`.
+    static let years = -150.0...150.0
+    static let gained = 0.1...150.0
+    static let weeks = 0...53
+
+    /// The value range of each input the app renders; an input it doesn't know is hidden, so only finite is asked.
+    /// VO₂ max is the measured reading; the expected value has its own range (`expectedVO2max`).
+    static func values(_ input: RyftAgeInput) -> ClosedRange<Double> {
+        switch input {
+        case .restingHr: 20...250
+        case .steps: 0...100_000
+        case .sleepDuration, .sleepRegularity: 0...1_440
+        case .heartZoneMinutes: 0...10_080
+        case .vo2max: 5...100
+        default: -Double.greatestFiniteMagnitude...Double.greatestFiniteMagnitude
+        }
+    }
+
+    /// The expected VO₂ max the platform can send at a calendar age (RYFT_AGE.md §3, the FRIEND equation, unclamped):
+    /// `79.9 − 0.39·age − 13.7·female − 0.127·weight_lb`, over every profile `PATCH /v1/me` accepts (`sex` female or male,
+    /// `weight_kg` 25 to 350). The top is a man of 25 kg, the bottom a woman of 350 kg, so a valid value can lie below 5
+    /// and below 0 (a woman of 65 at 130 kg expects 4.5). One unit of slack on each side covers the server's rounding.
+    /// Without a calendar age, every age RYFT Age can hold (`calendarAge`).
+    static func expectedVO2max(calendarAge age: Int?) -> ClosedRange<Double> {
+        let lbPerKg = 2.2046226
+        func friend(age: Int, female: Double, kg: Double) -> Double {
+            79.9 - 0.39 * Double(age) - 13.7 * female - 0.127 * kg * lbPerKg
+        }
+        let youngest = age ?? calendarAge.lowerBound, oldest = age ?? calendarAge.upperBound
+        return (friend(age: oldest, female: 1, kg: 350) - 1)...(friend(age: youngest, female: 0, kg: 25) + 1)
+    }
+
+    /// The answer with every component, option and week that breaks its range left out; nil when the headline (age,
+    /// calendar age, delta, interval, trend, window, progress) does, which nothing can be shown without.
+    static func sanitized(_ answer: RyftAge) -> RyftAge? {
+        if answer.status == .ok || answer.status == .preliminary {
+            guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
+                  reading(age: age, calendarAge: calendarAge, delta: delta, interval: answer.interval) else { return nil }
+        }
+        if let trend = answer.trend, !years.contains(trend) { return nil }
+        if let window = answer.window, !valid(window) { return nil }
+        if let progress = answer.locked?.progress {
+            guard weeks.contains(progress.validWeeks), (1...53).contains(progress.weeksForPreliminary),
+                  (progress.weeksForPreliminary...53).contains(progress.weeksForFull) else { return nil }
+        }
+        var kept = answer
+        // A component keeps its row and its years, so the rows still add up to the total and the confidence words stay
+        // true; only a value or expected value out of range goes. A row goes only when its years are impossible.
+        kept.components = answer.components.compactMap { shown($0, calendarAge: answer.chronologicalAge) }
+        kept.options = answer.options.filter(valid)
+        kept.history = answer.history.filter(valid)
+        return kept
+    }
+
+    /// The component with an out-of-range `value` or `expected` set to nil (the row then reads as no value); nil when its
+    /// `years` are out of range.
+    private static func shown(_ component: RyftAgeComponent, calendarAge: Int?) -> RyftAgeComponent? {
+        guard years.contains(component.years) else { return nil }
+        let range = values(component.input)
+        let expectedRange = component.input == .vo2max ? expectedVO2max(calendarAge: calendarAge) : range
+        let value = component.value.flatMap { range.contains($0) ? $0 : nil }
+        let expected = component.expected.flatMap { expectedRange.contains($0) ? $0 : nil }
+        guard value != component.value || expected != component.expected else { return component }
+        return RyftAgeComponent(input: component.input, value: value, unit: component.unit, years: component.years,
+                                state: component.state, quality: component.quality, source: component.source,
+                                needs: component.needs, expected: expected)
+    }
+
+    /// Every number of the answer lies in its range: nothing would be left out.
+    static func isValid(_ answer: RyftAge) -> Bool {
+        sanitized(answer) == answer
+    }
+
+    private static func reading(age: Double, calendarAge: Int, delta: Double, interval: RyftAgeInterval?) -> Bool {
+        guard Self.age.contains(age), Self.calendarAge.contains(calendarAge), years.contains(delta) else { return false }
+        guard let interval else { return true }
+        return Self.age.contains(interval.low) && Self.age.contains(interval.high)
+            && interval.low <= age && age <= interval.high && (1...99).contains(interval.level)
+    }
+
+    private static func valid(_ window: RyftAgeWindow) -> Bool {
+        (1...366).contains(window.days) && (1...53).contains(window.weeks) && (0...window.weeks).contains(window.validWeeks)
+            && (0...window.days).contains(window.countedDays)
+    }
+
+    private static func valid(_ option: RyftAgeOption) -> Bool {
+        let range = values(option.input)
+        return range.contains(option.current) && range.contains(option.target) && gained.contains(option.yearsGained)
+            && Self.age.contains(option.age)
+    }
+
+    private static func valid(_ week: RyftAgeWeek) -> Bool {
+        reading(age: week.age, calendarAge: week.chronologicalAge, delta: week.delta, interval: week.interval)
+            && weeks.contains(week.validWeeks)
+        // A week row shows its date and age only; its components (values and expected values included) go to the
+        // export as RYFT sent them, so a component never costs the week.
+    }
+}
+
+@MainActor
+@Observable
+final class RyftAgeViewModel {
+    /// What an answer was asked for: the account, and the account's facts the age rests on. A change of any of them
+    /// (another account, a withdrawal confirmed or on its way, consent given again, a changed confirmed birth year) clears
+    /// the answer and drops one still out; nothing shows until a fresh answer for the new basis (Codex round 1, 2).
+    struct Basis: Equatable {
+        let binding: AccountBinding
+        /// `ConsentState.withdrawnAt`, `withdrawalUnresolvedSince`: either one hides RYFT Age and asks nothing.
+        let withdrawnAt: Date?
+        let withdrawalUnresolvedSince: Date?
+        /// The stored `GET /v1/me`'s consent and birth year (RYFT's word, not an edit still on its way).
+        let consent: Consent?
+        let birthYear: Int?
+
+        var isWithdrawn: Bool { withdrawnAt != nil || withdrawalUnresolvedSince != nil }
+    }
+
+    private let env: AppEnvironment
+    /// The stored user (`AppState.user`); nil in tests that don't need it.
+    @ObservationIgnored private let storedUser: @MainActor () -> User?
+    private var lastAnswer: RyftAgePresentation?
+    private var basis: Basis?
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var retryNotBefore: Date?
+
+    init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil }) {
+        self.env = env
+        self.storedUser = storedUser
+    }
+
+    /// The basis now. The screen's load task is keyed on it, so a change reloads (and clears) at once.
+    var currentBasis: Basis {
+        let user = storedUser()
+        return Basis(binding: AccountBinding(env), withdrawnAt: env.consent.withdrawnAt,
+                     withdrawalUnresolvedSince: env.consent.withdrawalUnresolvedSince,
+                     consent: user?.consent, birthYear: user?.birthYear)
+    }
+
+    var presentation: RyftAgePresentation? {
+        guard env.ageEnabled, let basis, basis == currentBasis, !basis.isWithdrawn else { return nil }
+        return lastAnswer
+    }
+
+    func forget() {
+        generation += 1
+        lastAnswer = nil
+        basis = nil
+        retryNotBefore = nil
+    }
+
+    func load() async {
+        guard !Task.isCancelled else { return }
+        let requestBasis = currentBasis
+        guard env.ageEnabled, !requestBasis.isWithdrawn else {
+            forget()
+            return
+        }
+        if basis != requestBasis {
+            forget()
+            basis = requestBasis
+        }
+        generation += 1
+        let request = generation
+        guard env.isDemo || env.connectivity.isOnline else {
+            lastAnswer?.isStale = true
+            return
+        }
+        if let retryNotBefore, env.clock.now() < retryNotBefore { return }
+
+        do {
+            // One attempt: this model handles backoff itself, without the app-wide retry banner.
+            let answer = try await APIClient.$singleAttempt.withValue(true) { try await env.api.age() }
+            guard request == generation, requestBasis == currentBasis, env.ageEnabled, !Task.isCancelled else { return }
+            lastAnswer = RyftAgePresentation(answer, at: env.clock.now())
+            retryNotBefore = nil
+        } catch {
+            guard request == generation, requestBasis == currentBasis, env.ageEnabled,
+                  !Task.isCancelled, FailureKind.of(error) != .cancelled else { return }
+            // No answer, a timeout, 408, 429 or 5xx: keep this session's answer, marked stale. Anything else
+            // (404, every 403, a decode failure…) leaves no trace.
+            guard FailureKind.of(error) == .transient else {
+                lastAnswer = nil
+                retryNotBefore = nil
+                return
+            }
+            if let status = (error as? APIError)?.status, status == 429 || status == 503 {
+                let seconds = RetryPolicy.retryAfter(error) ?? 5
+                retryNotBefore = env.clock.now().addingTimeInterval(TimeInterval(seconds))
+            }
+            lastAnswer?.isStale = true
+        }
+    }
+}

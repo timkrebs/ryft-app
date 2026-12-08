@@ -2,7 +2,7 @@
 
 How the beta gets from Xcode to 5–10 friends on external TestFlight, and past Beta App
 Review. The per-build "What to test" texts are in `docs/TESTFLIGHT_NOTES.md`; CI's
-nightly and weekly uploads are described in `docs/CI.md`.
+nightly upload and approved external distribution are described in `docs/CI.md`.
 
 Before the first external build, the platform must be live:
 - the Beta deploy: consent, invite gate, the demo account and the legal pages
@@ -19,13 +19,13 @@ only go up, and both paths can be mixed freely.
 - **Nightly** (`nightly.yml`, 01:00 UTC): archives `main` and uploads it to **Internal** when
   anything landed since the last build, with the commits as What to Test. The version stays
   whatever `VERSION` says; only the build number moves.
-- **Weekly** (`weekly.yml`, Mondays 07:00 Berlin): hands the newest processed build to
-  **External** with the week's commits, after you approve the `external-testflight`
-  environment. No rebuild.
+- **External** (`weekly.yml`, manual): after physical iPhone tests and explicit approval,
+  select their exact build number. Review the pinned build and source commit before approving
+  the `external-testflight` environment. CI distributes the existing build.
 - **A new version:** `make release BUMP=minor` (or `patch`, `major`, or `VERSION=X.Y.Z`) on a
   clean, up-to-date `main` opens the PR `release: X.Y.Z` (`VERSION` raised, CHANGELOG's
   Unreleased moved under it). Merge it when green; `release.yml` then tags `vX.Y.Z` and
-  uploads that tag to **Internal**. `DRY_RUN=1 make release BUMP=minor` shows what it would do.
+  uploads that merge commit to **Internal**. `DRY_RUN=1 make release BUMP=minor` shows what it would do.
   Details: `docs/CI.md` → Versions and build numbers.
 
 **Option A, Terminal:** `make archive` (Release, version from `VERSION`, build number
@@ -70,8 +70,9 @@ so no question appears.
 ## 3. External group "External"
 
 1. TestFlight → **External Testing** → **+** → group **External** (the name the workflows use).
-2. Add the build. The first build of a version goes to **Beta App Review**, which takes
-   about a day; later builds of the same version usually pass at once.
+2. Add only the exact build from the physical iPhone test record after explicit approval.
+   The first build of a version goes to **Beta App Review**, which takes about a day.
+   Later builds of the same version usually pass at once.
 3. Turn on **Public Link** and send it to friends together with an **invite code**
    (`../plattform` `OPERATIONS.md` → Invite codes; one code per person, or one code with
    `max_uses`). Without a code the app stops at "Invite code". Testers must be **16 or
@@ -91,7 +92,7 @@ so no question appears.
 | Feedback Email | the address you read (e.g. `support@ryftlab.de`) |
 | Marketing URL | `https://ryftlab.de` |
 | Privacy Policy URL | `https://ryftlab.de/privacy` |
-| Sign-in required | **yes**: user name `review@ryftlab.de`, password from Vault (`seed_demo.sh`). Enter it **only here**, never in the repo. Run `seed_demo.sh` before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force (it consents to the current version and sets birth year 1990). Run it again after a new policy version goes live. |
+| Sign-in required | **Pending the owner's answer (RFT-195).** Release builds are `social` (Apple and Google only), so the email account `review@ryftlab.de` can't sign in to them. Draft for proposal (a): **no**: the reviewer signs in with their own Apple ID. The invite code for App Review goes in the Review Notes field only, never in the repo. With (b) instead, this stays **yes** with `review@ryftlab.de` and the password from Vault (`seed_demo.sh`), and `seed_demo.sh` runs before every submission, so the 60 days of data are fresh and the consent matches the privacy policy in force. |
 | Review Notes | see below |
 | What to Test | from `docs/TESTFLIGHT_NOTES.md`, for the build |
 
@@ -106,6 +107,20 @@ so no question appears.
 
 ### Review Notes (en)
 
+**Pending the owner's answer (RFT-195), before the next external submission.** The Release build offers Continue
+with Apple and Continue with Google only (`docs/AUTH_ROLLOUT.md`), and the repo records email sign-in as off in the
+hosted Supabase project. The architect proposes:
+
+- **(a), drafted below:** the reviewer uses Sign in with Apple with their own Apple ID. The notes carry an invite code
+  reserved for App Review, and point to Profile → Devices and sync → Demo data for scores. No shared credentials, nothing in Supabase
+  changes. The code is limited to a few uses, expires, and is revoked once the review is done. Anyone who reads the
+  notes could otherwise join the beta with it. Before submitting: reserve the code (`../plattform` invite tooling, owner), paste it into the notes in App
+  Store Connect only, and on a fresh install of the candidate build follow only these notes on a device.
+- **(b):** email sign-in back on in Supabase, plus a quiet email "Log in" link in the app (a follow-up app PR), with the
+  seeded `review@ryftlab.de` account as before.
+
+Until the owner answers, the notes below are the (a) draft.
+
 > RYFT is a wellness app for people aged 16 and over. It reads heart rate, HRV, resting
 > heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and
 > workouts from Apple Health. It writes to Apple Health only if the user
@@ -115,21 +130,25 @@ so no question appears.
 > Full scores need a watch or ring that writes heart rate and sleep to Apple Health. With
 > an iPhone alone, the app shows steps and explains what is missing.
 >
-> **Demo account:** use the sign-in details above (email). The account already has 60
-> days of data, so Today, Sleep, Strain, Train and Insights all show scores. It has beta
-> access, consent to the current privacy policy and a birth year on file, so the invite
-> code, consent and About you steps do not appear for it. The app may ask "What do you
-> wear?" once; choose any device or tap Skip. Then allow Apple Health access (an empty
-> Health store is fine).
+> **Signing in:** tap Continue with Apple and use your own Apple ID (Hide My Email is
+> fine). RYFT is an invite-only beta: when asked for an invite code, enter
+> [App Review invite code, entered in App Store Connect only]. Then you see consent to
+> health-data processing (it states the minimum age of 16) → About you (birth year, 1920
+> to this year − 16; optional) → What do you wear? (if shown; choose any device or Skip)
+> → Apple Health (an empty Health store is fine).
 >
-> **New accounts** see: invite code → consent to health-data processing (it states the
-> minimum age of 16) → About you (birth year, 1920 to this year − 16; optional) → What do
-> you wear? (if shown) → Apple Health.
+> **Scores without a watch:** a new account has no history, so Today starts as
+> "calibrating". To see every screen with sample data, open Profile → Devices and sync
+> and switch on Demo data (under Advanced). Today, Sleep, Strain, Train and Insights then
+> show scores.
+> Switch it off to return to your own account's data.
 >
-> Sign in with Apple and email/password both work.
+> Sign-in is Sign in with Apple or Continue with Google. There is no email sign-up or
+> password sign-in in this build.
 >
 > **Account deletion:** Profile → Delete account. It erases all data on the platform and
-> the sign-in, and revokes the Apple grant.
+> the sign-in, and revokes the Apple grant. You can delete the account you created for
+> the review this way.
 >
 > **Notifications** are optional and asked for only after the first sync.
 >

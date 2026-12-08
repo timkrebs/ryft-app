@@ -8,6 +8,8 @@ final class TrainStubURLProtocol: URLProtocol {
     enum Reply {
         /// No network.
         case offline
+        /// No answer in time, the path up (`URLError.timedOut`).
+        case timedOut
         case status(Int, Data)
         /// 200 with the request body (the platform answering a PUT with the document).
         case echo
@@ -17,6 +19,8 @@ final class TrainStubURLProtocol: URLProtocol {
         case hold
         /// Like `status`, once `release()` is called.
         case holdThen(Int, Data)
+        /// Like `offline`, once `release()` is called: the path can go down while the request is out.
+        case holdOffline
         /// Like `status`, with response headers (`X-Request-ID` on a `409`, whose body is a session).
         case headed(Int, Data, [String: String])
     }
@@ -57,6 +61,8 @@ final class TrainStubURLProtocol: URLProtocol {
         case .offline:
             client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
+        case .timedOut:
+            client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
         case .status(let code, let data):
             respond(code, data)
         case .echo:
@@ -70,6 +76,9 @@ final class TrainStubURLProtocol: URLProtocol {
         case .holdThen(let code, let data):
             _ = Self.gate.wait(timeout: .now() + 10)
             respond(code, data)
+        case .holdOffline:
+            _ = Self.gate.wait(timeout: .now() + 10)
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         case .headed(let code, let data, let headers):
             respond(code, data, headers: headers)
         }
@@ -112,12 +121,16 @@ struct TrainSyncTests {
         let api = APIClient(session: URLSession(configuration: config), tokens: FakeTokens(), sleep: { _ in },
                             baseURL: URL(string: "https://api.test"))
         self.api = api
-        service = TrainSyncService(store: store, remote: { api }, debounce: .milliseconds(30), monitorsNetwork: false)
+        service = TrainSyncService(store: store, remote: { api }, owner: { TrainSyncTests.account },
+                                   debounce: .milliseconds(30), monitorsNetwork: false)
         service.gate = { _ in nil } // open: these tests are about what happens past it
     }
 
+    /// The suite's binding, and its sessions' owner (RFT-124: a session with no owner goes nowhere).
+    static let account = "acct-alex"
+
     func session(_ title: String) -> LocalSession {
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: Self.account, in: store)
         s.title = title
         SessionFactory.add(MockTrain.bench, to: s, sets: 2, in: store)
         return s
@@ -269,8 +282,8 @@ struct TrainSyncTests {
     /// Code review should-fix: Finish waits for the upload at most its cap, then says "will sync"; the
     /// replay goes on and completes the workout when the network answers.
     @Test func finishWaitsAtMostItsCap() async throws {
-        let quick = TrainSyncService(store: store, remote: { [api] in api }, debounce: .milliseconds(30),
-                                     finishWait: .milliseconds(200), monitorsNetwork: false)
+        let quick = TrainSyncService(store: store, remote: { [api] in api }, owner: { TrainSyncTests.account },
+                                     debounce: .milliseconds(30), finishWait: .milliseconds(200), monitorsNetwork: false)
         quick.gate = { _ in nil } // open: these tests are about what happens past it
         let a = session("A")
         check(a.orderedExercises[0].orderedSets[0], reps: 5, kg: 100)

@@ -42,16 +42,9 @@ import UIKit
         let view = OrbitGauge(mode: mode, size: size, animatesFill: animatesFill, breathes: false)
             .background(Theme.background)
             .environment(\.colorScheme, scheme)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 3
-        guard let cg = renderer.uiImage?.cgImage else { return nil }
-        let (w, h) = (cg.width, cg.height)
-        var bytes = [UInt8](repeating: 0, count: w * h * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let ctx = CGContext(data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
-        return Shot(width: w, height: h, scale: 3, frame: size.frame, dial: size.dial, bytes: bytes)
+        guard let bitmap = RenderedBitmap(view, scale: 3) else { return nil }
+        return Shot(width: bitmap.width, height: bitmap.height, scale: 3, frame: size.frame, dial: size.dial,
+                    bytes: bitmap.bytes)
     }
 
     private func rgb(_ colour: Color, _ style: UIUserInterfaceStyle) -> RGB {

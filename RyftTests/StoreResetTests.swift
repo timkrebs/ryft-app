@@ -186,12 +186,19 @@ struct StoreResetTests {
         #expect(folder.contents == before)
     }
 
-    @Test func parkingPastItsLimitIsReplaced() throws {
-        let folder = try StoreFolder()
-        let outcome = StoreReset.run(entry: owed(.sessionExpired), store: folder.store, orphans: folder.locations,
+    /// An expiry parks unsent workouts, narrowed by another account or not, and past the activities' limit too: only the
+    /// object wipe can tell them from the rest (RFT-124, Codex round 3).
+    @Test(arguments: [false, true])
+    func anExpiryNeverReplaces(_ narrowed: Bool) throws {
+        let folder = try StoreFolder(orphan: true)
+        let before = folder.contents
+        var entry = owed(.sessionExpired)
+        if narrowed { entry.wipe = entry.wipe.narrowed() }
+        #expect(entry.wipe.parking == (narrowed ? nil : "account-a") && entry.wipe.trainParking == "account-a")
+        let outcome = StoreReset.run(entry: entry, store: folder.store, orphans: folder.locations,
                                      now: since.addingTimeInterval(limit + 1))
-        #expect(outcome.replaced)
-        #expect(folder.storeIsGone)
+        #expect(!outcome.replaced)
+        #expect(folder.contents == before)
     }
 
     /// The database, its log and index, and external storage with what's in it; what shares the folder stays.
@@ -206,7 +213,7 @@ struct StoreResetTests {
 
     @Test func aScrubTakesTheFiles() throws {
         let folder = try StoreFolder()
-        let entry = owed(.sessionExpired, scrubOnly: true)
+        let entry = owed(.user, scrubOnly: true)
         #expect(StoreReset.run(entry: entry, store: folder.store, orphans: folder.locations, now: since).replaced)
         #expect(folder.storeIsGone)
     }
@@ -377,8 +384,9 @@ struct OwedWipeLaunchTests {
         #expect(rig.ledgerOnDisk == nil)
     }
 
-    /// Past the limit a parked wipe goes the same way, which is what ends a refusal that parking can't replace.
-    @Test func theReplaceBeatsTheTriggerPastTheLimit() async throws {
+    /// Past the limit an expiry still parks workouts, so no replace ends its refusal: the entry stays, narrowed, until
+    /// the store takes the wipe (RFT-124, Codex round 3).
+    @Test func aRefusedExpiryPastTheLimitStaysOwed() async throws {
         let rig = try WipingAuth(signedInAs: WipeValues.accountA)
         rig.disk.fill()
         try rig.disk.refuseDeletes()
@@ -387,8 +395,8 @@ struct OwedWipeLaunchTests {
 
         rig.relaunch(signedInAs: nil)
 
-        #expect(try rig.disk.inFile.values.allSatisfy { $0 == 0 })
-        #expect(rig.ledgerOnDisk == nil)
+        #expect(rig.ledgerOnDisk?.wipe.parking == nil && rig.ledgerOnDisk?.wipe.trainParking == a)
+        #expect(try rig.disk.inFile[.localSet] == 1)
     }
 
     /// The other side of it: within the limit nothing gets past a refusal, and the entry stays.
@@ -460,7 +468,8 @@ struct OwedWipeLaunchTests {
         #expect(rig.ledgerOnDisk == nil)
     }
 
-    @Test func aParkingResumePastTheLimitIsAReplace() async throws {
+    /// Past the limit the activities go, by the object wipe: no replace while workouts may park.
+    @Test func aParkingResumePastTheLimitTakesTheActivities() async throws {
         let rig = try WipingAuth(signedInAs: WipeValues.accountA)
         unsentRow(rig)
         owe(rig, .sessionExpired)
@@ -469,7 +478,7 @@ struct OwedWipeLaunchTests {
         rig.clock.advance(by: .seconds(limit + 1))
         rig.relaunch(signedInAs: nil)
 
-        #expect(try inode(rig) != file)
+        #expect(try inode(rig) == file)
         #expect(try rig.disk.inFile[.localActivity] == 0)
         #expect(try rig.disk.inFile[.activityTrackChunk] == 0)
         #expect(rig.ledgerOnDisk == nil, "narrowed, and done before anything ran")
@@ -491,19 +500,101 @@ struct OwedWipeLaunchTests {
         #expect(rig.ledgerOnDisk == nil)
     }
 
-    /// Another account's stored session: nothing parks for it, so the rows go and the entry's reason with them.
+    /// Another account's stored session: no activity parks for it, so they go and the entry's reason with them. A's
+    /// unsent workout is parked first, before B is published and with no replace, and B can't look it up (RFT-124,
+    /// Codex round 3, finding 3).
     @Test func anotherAccountsSessionNarrowsAParking() async throws {
         let rig = try WipingAuth(signedInAs: WipeValues.accountA)
         unsentRow(rig)
+        let workout = LocalSession(title: "Upper")
+        workout.owner = a
+        rig.disk.store.insert(workout)
+        rig.disk.store.enqueue(.put, sessionID: workout.id, account: a)
+        let id = workout.id
         owe(rig, .sessionExpired)
         let file = try inode(rig)
 
         rig.relaunch(signedInAs: WipeValues.accountB)
 
-        #expect(rig.wipes.map(\.parking) == [nil])
-        #expect(try inode(rig) != file)
+        #expect(rig.wipes.map(\.parking) == [nil] && rig.wipes.map(\.trainParking) == [a])
+        #expect(try inode(rig) == file, "no replace over an unsent workout")
         #expect(try rig.disk.inFile[.localActivity] == 0)
+        let parked = try ModelContext(rig.disk.store.container).fetch(FetchDescriptor<LocalSession>())
+        #expect(parked.map(\.id) == [id] && parked.map(\.parkedFor) == [a])
+        #expect(rig.disk.store.session(id: id) == nil && rig.disk.store.completedSessions().isEmpty)
+        #expect(rig.disk.store.activeSession() == nil && rig.disk.store.pendingOps().isEmpty)
         #expect(rig.auth.accountID == b)
+    }
+
+    /// A's unsent workout: owned, two logged sets, its PUT queued for A.
+    private func unsentWorkout(_ rig: WipingAuth) -> UUID {
+        let workout = LocalSession(title: "Upper")
+        workout.owner = a
+        rig.disk.store.insert(workout)
+        for set in SessionFactory.add(MockTrain.bench, to: workout, sets: 2, in: rig.disk.store).orderedSets { set.reps = 5 }
+        rig.disk.store.enqueue(.put, sessionID: workout.id, account: a)
+        rig.disk.store.save()
+        return workout.id
+    }
+
+    /// A is back: the workout returns, with its sets and its PUT queued for A.
+    private func expectReturned(_ id: UUID, _ rig: WipingAuth, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        #expect(rig.disk.store.unpark(account: a) == 1, sourceLocation: sourceLocation)
+        let back = try #require(rig.disk.store.session(id: id), sourceLocation: sourceLocation)
+        #expect(back.exercises.flatMap(\.sets).compactMap(\.reps) == [5, 5], sourceLocation: sourceLocation)
+        #expect(rig.disk.store.pendingOps().map(\.kind) == [.put], sourceLocation: sourceLocation)
+        #expect(rig.disk.store.pendingOps().map(\.account) == [a], sourceLocation: sourceLocation)
+    }
+
+    /// Codex round 4, finding 1: A's session expires and parks A's unsent workout; B signs in, then signs out or deletes
+    /// the account, in this process or in a wipe a kill left for the next launch (whose table replaces the files of an
+    /// entry without parking). Neither takes A's workout: A signs in again and finds it.
+    @Test(arguments: [AuthService.SignOutReason.user, .accountDeleted(background: false)], [false, true])
+    func anotherAccountsEndingKeepsAParkedWorkout(_ ending: AuthService.SignOutReason, _ interrupted: Bool) async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        let id = unsentWorkout(rig)
+        await rig.end(.sessionExpired)
+        await rig.signIn(WipeValues.accountB)
+        #expect(rig.auth.accountID == b && rig.disk.store.session(id: id) == nil)
+
+        if interrupted {
+            WipeLedger(file: rig.ledgerFile).begin(Wipe(reason: ending, account: b), at: rig.clock.now())
+            let file = try inode(rig)
+            rig.relaunch(signedInAs: nil)
+            await rig.firstFrame()
+            #expect(try inode(rig) == file, "no replace over a parked workout")
+        } else {
+            await rig.end(ending)
+        }
+        #expect(rig.ledgerOnDisk == nil && rig.auth.accountID == nil)
+
+        await rig.signIn(WipeValues.accountA)
+        #expect(rig.auth.accountID == a)
+        try expectReturned(id, rig)
+    }
+
+    /// Codex round 4, finding 2: a kill left A's expiry owed for after the first frame, and B signs in before it. The
+    /// pass B's sign-in runs parks A's unsent workout, as the launch's would (`.wipeNow(narrow:)`): B never sees it, and
+    /// after B's sign-out A finds it.
+    @Test func anotherAccountsSignInBeforeTheDeferredPassParks() async throws {
+        let rig = try WipingAuth(signedInAs: WipeValues.accountA)
+        let id = unsentWorkout(rig)
+        owe(rig, .sessionExpired)
+        rig.relaunch(signedInAs: nil)
+        #expect(rig.wipes.isEmpty, "the pass waits for the first frame")
+
+        await rig.signIn(WipeValues.accountB)
+        #expect(rig.auth.accountID == b)
+        #expect(rig.wipes.map(\.account) == [a] && rig.wipes.map(\.trainParking) == [a])
+        let parked = try ModelContext(rig.disk.store.container).fetch(FetchDescriptor<LocalSession>())
+        #expect(parked.map(\.id) == [id] && parked.map(\.parkedFor) == [a])
+        #expect(rig.disk.store.session(id: id) == nil && rig.disk.store.pendingOps().isEmpty)
+        await rig.firstFrame()
+        #expect(rig.wipes.count == 1 && rig.ledgerOnDisk == nil, "settled by B's sign-in, not again")
+
+        await rig.end(.user)
+        await rig.signIn(WipeValues.accountA)
+        try expectReturned(id, rig)
     }
 
     // MARK: the app container
@@ -1264,6 +1355,7 @@ struct OwedWipeLaunchTests {
 
         service.accountChanged()
         #expect(reads == 1)
-        #expect(await eventually { reads == 2 })
+        // In the next step: the count, and the re-queue of dropped workouts (O1b) asks for the binding too.
+        #expect(await eventually { reads >= 2 })
     }
 }

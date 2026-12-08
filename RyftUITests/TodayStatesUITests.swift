@@ -49,7 +49,7 @@ final class TodayStatesUITests: XCTestCase {
         let app = launch("import")
         XCTAssertTrue(app.staticTexts["Setting up RYFT"].waitForExistence(timeout: 15), "the import card")
         XCTAssertTrue(app.staticTexts["You can leave the app — RYFT keeps going in the background."].exists)
-        XCTAssertTrue(app.staticTexts["Tell me when my first scores are ready"].exists, "the push question, here")
+        XCTAssertFalse(app.staticTexts["Tell me when my first scores are ready"].exists)
         XCTAssertTrue(app.staticTexts["Uploading 12,400 readings"].exists, "the status line")
         XCTAssertFalse(app.descendants(matching: .any)["today.pendingGauge"].exists)
     }
@@ -63,6 +63,7 @@ final class TodayStatesUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["today.rawNight"].exists, "last night from Apple Health")
         XCTAssertTrue(app.staticTexts["Scoring your night"].exists, "the status line")
         XCTAssertFalse(app.staticTexts["Setting up RYFT"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["today.ruler"].exists)
     }
 
     /// 09:12, Garmin Connect quiet since 23:24 (HealthKit's "Connect"): the night hint names the app, offers
@@ -84,11 +85,13 @@ final class TodayStatesUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Connect app'")).firstMatch.exists,
                        "never HealthKit's bare name")
         XCTAssertFalse(app.descendants(matching: .any)["today.watchHint"].exists, "one hint, never both")
-        XCTAssertFalse(app.staticTexts["Last night hasn't reached RYFT yet."].exists, "the header says what the number is")
-        // The sentence ends the sub-line ("Tuesday, Nov 17 · …"), read with the greeting as one header element.
-        let intro = app.descendants(matching: .any).matching(NSPredicate(
-            format: "label CONTAINS %@", "Yesterday's readiness, until last night is scored.")).firstMatch
-        XCTAssertTrue(intro.exists, "the sentence, in the intro")
+        XCTAssertFalse(app.staticTexts["Last night hasn't reached RYFT yet."].exists, "the hint and orbit describe the night")
+        let gauge = app.descendants(matching: .any)["today.pendingGauge"]
+        let value = gauge.value as? String ?? ""
+        XCTAssertTrue(value.contains("Not scored yet") && value.contains("Waiting for last night's sleep") && value.contains("From "),
+                      "the orbit says that the readiness is from the previous day: \(value)")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(
+            format: "label CONTAINS %@", "Yesterday's readiness, until last night is scored.")).firstMatch.exists)
     }
 
     /// A quiet Garmin Connect (14 h): the catalog's sentence on how it syncs replaces "Open the … app" (design.md §D3.4),

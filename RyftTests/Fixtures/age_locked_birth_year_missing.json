@@ -1,0 +1,4 @@
+{ "status": "locked", "age": null, "chronological_age": null, "delta": null, "interval": null, "confidence": null, "trend": null,
+  "window": null, "floor_applied": false,
+  "locked": { "reason": "birth_year_missing", "progress": null },
+  "components": [], "options": [], "history": [], "model_version": null }

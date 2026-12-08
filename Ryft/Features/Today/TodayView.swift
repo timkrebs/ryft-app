@@ -1,21 +1,23 @@
+import Combine
 import OSLog
 import SwiftUI
+import UIKit
 
-/// Today in Nocturne (docs/work/2026-11-16-nocturne/design.md §P4-1): the header lock-up and the calendar, the greeting
-/// and the sub-line, the sync's status row, the hero gauge with its label row and ruler (or what's true while data is on
-/// its way: the first import, a night being scored, the baselines being learned), the attention cards, the glow tiles
-/// (Recovery and Sleep, then Strain), and the cards below. Layout only: everything shown comes from `TodayViewModel`.
+/// Today: the compact header, sync status, the hero orbit and its label, attention cards, the glow tiles
+/// (Recovery and Sleep, then Strain), and the cards below. `TodayViewModel` decides what each row shows.
 struct TodayView: View {
     /// Previews and tests: the hero numerals and Reduce Transparency; `nil` follows the setting and the system.
     var heroNumerals: HeroNumerals?
     var reduceTransparency: Bool?
 
     @Environment(ScreenModels.self) private var screens
+    @Environment(AppState.self) private var appState
+    @Environment(TrainCoordinator.self) private var train
     @Environment(Settings.self) private var settings
     @Environment(\.appEnvironment) private var env
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
+    @Environment(\.scenePhase) private var scenePhase
     /// The launch sequence covers Today (taps, VoiceOver): its gauge is built without the entrance.
     @Environment(\.launchCoversRoot) private var launchCovers
     /// The launch still reveals Today: covered, or its mark still flying into the header (design.md §P4-7). The gauge's
@@ -26,6 +28,80 @@ struct TodayView: View {
     /// The error card's scroll target (the status line's "Couldn't load today · Details").
     static let issueCardID = "today.refreshIssue"
     @State private var showsJournal = false
+    @State private var showsBodyDetails = false
+    @State private var checkinSheet: CheckinSheetModel?
+    @State private var showsCheckinHistory = false
+    @State private var recoveryClockChanges = 0
+    @State private var guideOpening: ScoreGuideSection?
+    @State private var nutritionOpening: NutritionOpening?
+    @State private var showsQuickLog = false
+    @State private var quickLogSelection: TodayQuickLogAction?
+    @State private var addingActivity: AddActivityModel?
+    /// The coach brief's Why sheet ("How today was decided"), open at a section or the top.
+    @State private var whyOpening: CoachWhyOpening?
+    /// The status sheet, from the brief card's status control (one opening each).
+    @State private var statusSheet: AthleteStatusSheetModel?
+    /// "Set up your coach", from the no-plan Fuel row's "Set up" (one opening each).
+    @State private var setupSheet: CoachSetupModel?
+
+    private enum NutritionOpening: Hashable { case diary, meal }
+
+    private var coachBrief: CoachBriefModel { screens.coachBrief }
+    private var athleteStatus: AthleteStatusStore { screens.athleteStatus }
+
+    private struct RecoveryLoadKey: Equatable {
+        let owner: RecoveryCheckinStore.Owner
+        let enabled: Bool
+        let accountDay: String
+        let clockChanges: Int
+        let lastUpdated: Date?
+    }
+
+    private var recovery: RecoveryCheckinStore { screens.recoveryCheckin }
+
+    private var recoveryLoadKey: RecoveryLoadKey {
+        RecoveryLoadKey(owner: recovery.owner, enabled: recovery.enabled, accountDay: recovery.today,
+                        clockChanges: recoveryClockChanges, lastUpdated: model.lastUpdated)
+    }
+
+    private var structureV2: Bool { env.flags.isOn(.structureV2) }
+
+    private var showsNutritionEntry: Bool {
+        !structureV2 && env.showsNutritionEntry
+    }
+
+    private var quickLogActions: [TodayQuickLogAction] {
+        var actions: [TodayQuickLogAction] = []
+        if showsNutritionEntry { actions.append(.meal) }
+        if screens.myDay.isEnabled && screens.myDay.canAdd(on: screens.myDay.today) { actions.append(.activity) }
+        if model.showsTrain { actions.append(.workout) }
+        return actions
+    }
+
+    private func openQuickLogSelection() {
+        guard let action = quickLogSelection else { return }
+        quickLogSelection = nil
+        guard !structureV2, quickLogActions.contains(action) else { return }
+        switch action {
+        case .meal:
+            nutritionOpening = .meal
+        case .activity:
+            addingActivity = screens.myDay.addActivityModel(on: screens.myDay.today)
+        case .workout:
+            if train.active != nil { train.resume() } else { train.showsStart = true }
+        }
+    }
+
+    private func resetLogging() {
+        checkinSheet = nil
+        statusSheet = nil
+        setupSheet = nil
+        quickLogSelection = nil
+        showsQuickLog = false
+        addingActivity = nil
+        nutritionOpening = nil
+        guideOpening = nil
+    }
     /// The day the journal sheet opens on: nil for yesterday (the card), a reminder's day from its tap.
     @State private var journalDay: String?
     /// Bedtime & wake from Tonight, pushed from here: Today stays when the card leaves (the evening ends, an import starts).
@@ -54,15 +130,16 @@ struct TodayView: View {
 
     var body: some View {
         // The day's facts and decision, read once for the whole body.
-        let day = model.content
+        let day = model.content(recovery: recovery)
+        let actions = structureV2 ? [] : quickLogActions
         NavigationStack {
             ScrollViewReader { proxy in
                 ScreenScaffold(showsHeader: false) {
                     VStack(spacing: 0) {
                         TodayHeader()
-                        intro(day)
-                            .padding(.top, TodayLayout.headerToGreeting)
-                        if model.hasDataSource {
+                        if day.hasDataSource {
+                            syncStatus(day)
+                                .padding(.top, TodayLayout.headerToStatus)
                             if let row = day.importRow {
                                 ImportRow(progress: row)
                                     .padding(.top, TodayLayout.statusToImportRow)
@@ -73,10 +150,9 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency) {
-                                    model.open($0)
-                                }
-                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.rulerToTiles)
+                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+                                           open: { model.open($0) }, explain: { guideOpening = $0 })
+                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
                                 .coachMarkTarget(.physiology)
                                 .id(CoachMarkTarget.physiology)
                             }
@@ -85,7 +161,16 @@ struct TodayView: View {
                         } else {
                             SetupCard { model.open(.profile) }
                                 .padding(.top, TodayLayout.statusToGauge)
+                            if showsNutritionEntry { nutritionCard.padding(.top, TodayLayout.cardGap) }
                         }
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if !actions.isEmpty {
+                        TodayQuickLogButton { showsQuickLog = true }
+                            .padding(.horizontal, Theme.Metrics.screenPadding)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
                 .coachMarks(model.coachMarks, enabled: model.showsCoachMarks)
@@ -99,11 +184,73 @@ struct TodayView: View {
                     if was, !now { landed += 1 }
                 }
                 .sensoryFeedback(.success, trigger: landed)
+                .sheet(isPresented: $showsBodyDetails, onDismiss: { screens.onboarding.isPresentingBodyDetails = false }) {
+                    BodyDetailsSheet(model: screens.onboarding).presentedRoot()
+                }
+                .onChange(of: AccountBinding(env)) { _, _ in showsBodyDetails = false }
                 .sheet(isPresented: $showsJournal) {
                     JournalSheet(model: JournalSheetModel(store: screens.journal, day: journalDay)).presentedRoot()
                 }
+                .sheet(item: $checkinSheet, onDismiss: { recovery.isPresentingSheet = false }) {
+                    CheckinSheet(model: $0).presentedRoot()
+                }
+                .sheet(isPresented: $showsCheckinHistory) {
+                    CheckinHistoryView(store: recovery).presentedRoot()
+                }
+                .onChange(of: recovery.owner) { _, _ in
+                    checkinSheet = nil
+                    showsCheckinHistory = false
+                }
+                .onChange(of: recovery.offersSheet) { _, offered in
+                    if !offered, checkinSheet?.isWorking != true { checkinSheet = nil }
+                }
+                // A sheet edits one wake day: when the eligible day moves on (a fresh status, midnight), it closes,
+                // as Quick log's does (RootTabs). The save path checks it too (`save(interactive:)`).
+                .onChange(of: recovery.sheetStatus?.date) { _, day in
+                    if let sheet = checkinSheet, !sheet.isWorking, sheet.wakeDay != day { checkinSheet = nil }
+                }
+                .task(id: recoveryLoadKey) { await recovery.load() }
+                // The coach brief (`today.recommendation`): nothing is sent while the gate is off. The tabs with a coach
+                // row share this trigger and join its flight (`CoachBriefLoading.swift`).
+                .coachBriefLoad(coachBrief, state: appState)
+                .coachWhySheet($whyOpening, model: coachBrief) {
+                    model.content(recovery: recovery).coachScoreGuideDisplay
+                }
+                .sheet(item: $statusSheet) { AthleteStatusSheet(model: $0).presentedRoot() }
+                // Close keeps what saved; another account or Demo data closes it (`resetLogging`).
+                .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
+                // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
+                // local is dropped by it (the brief stays as it was).
+                .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
+                .onChange(of: athleteStatus.canSetStatus) { _, can in if !can { statusSheet = nil } }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await recovery.load() } }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                    if checkinSheet?.isWorking != true { checkinSheet = nil }
+                    recoveryClockChanges += 1
+                }
                 // The journal reminder's tap (`/journal/<day>`), also one that launched the app.
                 .onChange(of: screens.router.requestedJournalDay, initial: true) { _, day in openRequestedJournal(day) }
+                .navigationDestination(item: $guideOpening) { opening in
+                    RecoveryScoreGuide(content: day.scoreGuide, opening: opening)
+                }
+                .navigationDestination(item: $nutritionOpening) { opening in
+                    NutritionEntryView(closeMealEditor: opening == .meal ? { nutritionOpening = nil } : nil,
+                                       coachBrief: coachBrief)
+                }
+                .onChange(of: showsNutritionEntry) { _, available in if !available { nutritionOpening = nil } }
+                .onChange(of: env.auth.accountID) { _, _ in resetLogging() }
+                .onChange(of: env.isDemo) { _, _ in resetLogging() }
+                .onChange(of: structureV2) { _, enabled in if enabled { resetLogging() } }
+                .sheet(isPresented: $showsQuickLog, onDismiss: openQuickLogSelection) {
+                    TodayQuickLogSheet(actions: actions, workoutInProgress: train.active != nil) { action in
+                        quickLogSelection = action
+                        showsQuickLog = false
+                    }
+                    .presentedRoot()
+                }
+                .sheet(item: $addingActivity) { AddActivitySheet(model: $0).presentedRoot() }
                 .navigationDestination(item: $bedtimeOpening) { SleepScheduleView(planner: screens.bedtime, opening: $0) }
                 // The status line's tap: Sync details over Today, a sheet's page with Close.
                 .sheet(isPresented: Binding(get: { model.showsSyncDetails }, set: { model.showsSyncDetails = $0 })) {
@@ -135,66 +282,30 @@ struct TodayView: View {
         }
     }
 
-    // MARK: rows 2–4: greeting, sub-line, status
-
-    /// "Good evening, Alex", then "Sunday, Nov 15 · Your health is in balance." (one VoiceOver element, a header), then
-    /// the sync's status row, all leading.
-    private func intro(_ day: TodayContent) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: TodayLayout.greetingToSubLine) {
-                Text(verbatim: model.greeting)
-                    .font(.ryft(.title))
-                    .tracking(TodayLayout.greetingTracking)
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                Text(verbatim: day.subLine(locale: locale))
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: Self.spokenIntro(greeting: model.greeting, day: day, locale: locale)))
-            .accessibilityAddTraits(.isHeader)
-            if model.hasDataSource {
-                // While anything is being scored, the line is asked again every 15 s: "Taking longer than usual"
-                // comes with time alone. One read of the line per tick.
-                TimelineView(.periodic(from: .now, by: day.facts.scoringSince != nil ? 15 : 3_600)) { _ in
-                    SyncStatusLineView(line: model.syncLine, action: { model.resolveLine() },
-                                       retry: { await model.refresh() }, alignment: .leading)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, TodayLayout.subLineToStatus)
-            }
+    /// While scoring, read the line every 15 s so slow scoring can show up with time alone.
+    private func syncStatus(_ day: TodayContent) -> some View {
+        TimelineView(.periodic(from: .now, by: day.facts.scoringSince != nil ? 15 : 3_600)) { _ in
+            SyncStatusLineView(line: model.syncLine, action: { model.resolveLine() },
+                               retry: { await model.refresh() }, alignment: .leading)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// "Good evening, Alex. Sunday, November 15. Your health is in balance." (§P4-8 row 3).
-    static func spokenIntro(greeting: String, day: TodayContent, locale: Locale) -> String {
-        let intro = "\(greeting). \(TodayContent.spokenDate(day.facts.now, locale: locale))."
-        let sentence = day.sentence
-        return sentence.isEmpty ? intro : "\(intro) \(sentence)"
-    }
+    // MARK: the hero
 
-    // MARK: rows 6–9: the hero
-
-    /// The gauge with its label row, note and ruler, or what takes their place while data is on its way.
+    /// The gauge with its label and note, or the first-import card.
     @ViewBuilder
     private func hero(_ day: TodayContent) -> some View {
         Group {
             switch day.hero {
             case .importing(let progress):
-                ImportCard(progress: progress, asksForPush: model.showsImportPushPrompt) {
-                    Task { await model.enablePush() }
-                } dismissPush: {
-                    model.dismissPushPrompt()
-                }
-                .accessibilityIdentifier("today.importCard")
+                ImportCard(progress: progress)
+                    .accessibilityIdentifier("today.importCard")
             case .pending:
                 // While scoring, asked again every 15 s, like the line: slow scoring stops the breathing.
                 let ticking = day.facts.scoringSince != nil
                 TimelineView(.periodic(from: .now, by: ticking ? 15 : 3_600)) { _ in
-                    pendingHero(ticking ? model.content : day)
+                    pendingHero(ticking ? model.content(recovery: recovery) : day)
                 }
             case .calibrating:
                 VStack(spacing: 0) {
@@ -208,24 +319,13 @@ struct TodayView: View {
                             .modifier(gaugeEntranceConsumer(day.orbit))
                     }
                     labelRow(day)
-                    // Why the nights don't fill (row B over a long history without HRV), or why only one signal's
-                    // count (F3); read on its own after the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: false)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
-                    ruler(day)
+                    noteBlock(day)
                 }
             case .score:
                 VStack(spacing: 0) {
                     gaugeSlot { readinessGauge(day) }
                     labelRow(day)
-                    // Rows D and B: under the label row, read as part of the gauge.
-                    if let note = day.gaugeNote {
-                        noteBlock(note, readWithGauge: day.gaugeSpokenNote != nil)
-                            .padding(.top, TodayLayout.labelToNote)
-                    }
-                    ruler(day)
+                    noteBlock(day)
                 }
             }
         }
@@ -272,37 +372,22 @@ struct TodayView: View {
     private func readinessGauge(_ day: TodayContent) -> some View {
         OrbitGauge(mode: day.orbit, size: .hero,
                    caption: OrbitGauge.Caption(title: String(localized: "Overall readiness"), delta: day.readinessDelta,
-                                               showsBand: day.showsReadinessBand),
+                                               showsBand: day.showsReadinessBand, speaksReadinessScale: true),
                    showsCaption: false, accessibilityNote: day.gaugeSpokenNote, identifier: "today.readinessGauge",
-                   numeral: numeral, entrance: gaugeEntrance(day.orbit))
+                   numeral: numeral, entrance: gaugeEntrance(day.orbit), recoveryConfidence: day.recoveryConfidence)
             .modifier(gaugeEntranceConsumer(day.orbit))
     }
 
-    /// Row 7: "Readiness · High" and "▲ +11 vs 7 d", 10 apart, centred; stacked at accessibility sizes. Hidden from
-    /// VoiceOver: the gauge says both.
     private func labelRow(_ day: TodayContent) -> some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
-        return layout {
-            Text(verbatim: day.readinessLabel)
-                .font(.ryft(.label))
-                .foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let delta = day.readinessDelta {
-                DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"), font: .ryft(.label),
-                           referenceColor: DeltaLabel.color(delta, spec: .readiness))
-            }
+        TodayOrbitLabelRow(label: day.readinessLabel, delta: day.readinessDelta) {
+            guideOpening = .readiness
         }
-        .frame(maxWidth: .infinity)
-        .padding(.top, TodayLayout.gaugeToLabel)
-        .accessibilityHidden(true)
     }
 
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
-    /// usual; in the label row's place the day it's from, "Scoring your night…" and when to expect it; then the ruler
-    /// without a needle. VoiceOver hears the title and the day in the gauge's value; the detail is read on its own.
+    /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
+    /// expect it. VoiceOver hears the title and the day in the gauge's value, then "About
+    /// Readiness"; the detail is read on its own.
     private func pendingHero(_ day: TodayContent) -> some View {
         VStack(spacing: 0) {
             gaugeSlot {
@@ -318,10 +403,7 @@ struct TodayView: View {
                         .foregroundStyle(Theme.textTertiary)
                         .accessibilityHidden(true)
                 }
-                Text(day.pendingTitle)
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityHidden(true)
+                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
                 // None while a card under the gauge says it (the night hint).
                 if !day.pendingDetail.isEmpty {
                     Text(day.pendingDetail)
@@ -333,38 +415,27 @@ struct TodayView: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
             .padding(.top, TodayLayout.gaugeToLabel)
-            ruler(day)
         }
     }
 
-    /// Row 9: 0–100, the high band marked (not "the current band"), the needle at the readiness. No zone and only the
-    /// ends labelled where the number isn't placed in a band; no needle without a number. The next block is measured
-    /// from its 36 pt box; the labels overflow it (VF1).
-    private func ruler(_ day: TodayContent) -> some View {
-        RulerScale(range: 0...100, value: day.rulerValue, zone: day.rulerZone, zoneStyle: .standard,
-                   tickCount: RulerScale.Ticks.today, labels: day.rulerLabels, size: .regular,
-                   accessibilityLabel: Text("Readiness scale", comment: "VoiceOver label of Today's readiness ruler (0 to 100)."),
-                   accessibilityValue: Text(verbatim: day.rulerSpoken), followingGap: belowRuler(day))
-            .accessibilityIdentifier("today.ruler")
-            .padding(.top, TodayLayout.labelToRuler)
-    }
-
-    /// The note under the label row and, under it, its link when there is one (a blocked baseline with `devices.setup`
-    /// on). `readWithGauge`: VoiceOver hears the note in the gauge's value, so the line itself is hidden; the link stays
-    /// its own button either way.
-    private func noteBlock(_ note: TodayPresentation.Note, readWithGauge: Bool) -> some View {
-        VStack(spacing: 0) {
-            GaugeNote(text: note.text, systemImage: note.systemImage)
-                .transition(.opacity)
-                .accessibilityIdentifier("today.gaugeNote")
-                .accessibilityHidden(readWithGauge)
-            if let link = note.link {
-                GaugeNoteLink(title: link.title) { open(link) }
+    /// The note under the label row. If VoiceOver reads it in the gauge's value, hide the duplicate line.
+    @ViewBuilder
+    private func noteBlock(_ day: TodayContent) -> some View {
+        if let note = day.gaugeNote, let text = day.gaugeNoteText {
+            VStack(spacing: 0) {
+                GaugeNote(text: text, systemImage: note.systemImage)
                     .transition(.opacity)
-                    .accessibilityIdentifier("today.gaugeNote.link")
+                    .accessibilityIdentifier("today.gaugeNote")
+                    .accessibilityHidden(day.gaugeSpokenNote != nil)
+                if let link = note.link {
+                    GaugeNoteLink(title: link.title) { open(link) }
+                        .transition(.opacity)
+                        .accessibilityIdentifier("today.gaugeNote.link")
+                }
             }
+            .frame(maxWidth: .infinity)
+            .padding(.top, TodayLayout.labelToNote)
         }
-        .frame(maxWidth: .infinity)
     }
 
     /// The note's link: Check sync's model is made here, on the tap, for the sheet to keep.
@@ -373,18 +444,13 @@ struct TodayView: View {
         calibrationLink = link
     }
 
-    // MARK: row 10: attention cards
+    // MARK: attention cards
 
     private func hasAttentionCard(_ day: TodayContent) -> Bool {
         day.rawNight != nil || day.watchHint != nil
     }
 
-    /// The gap under the ruler: to the attention cards, else the tiles, else the cards below.
-    private func belowRuler(_ day: TodayContent) -> CGFloat {
-        TodayLayout.belowRuler(hasAttentionCard: hasAttentionCard(day), showsTiles: day.showsTiles)
-    }
-
-    /// Last night from Apple Health and the night hint (pending only), 12 below the ruler and 12 apart.
+    /// Last night from Apple Health and the night hint, below the hero.
     @ViewBuilder
     private func attentionCards(_ day: TodayContent) -> some View {
         if hasAttentionCard(day) {
@@ -392,32 +458,72 @@ struct TodayView: View {
                 if let night = day.rawNight { RawNightCard(night: night, sourceName: day.rawNightSource) }
                 if let hint = day.watchHint { WatchSyncHintCard(hint: hint, showsAction: !model.showsRefreshIssue) }
             }
-            .padding(.top, TodayLayout.rulerToCards)
+            .padding(.top, TodayLayout.cardGap)
         }
     }
 
-    // MARK: row 13: the cards below
+    private var nutritionCard: some View {
+        GroupedCard {
+            GroupedRow.push(Text("Nutrition"), detail: env.flags.nutritionAccess == .full
+                            ? Text("Meal log, scores and coaching") : Text("Meal log and nutrient totals"), icon: "fork.knife",
+                            identifier: "today.nutrition") { nutritionOpening = .diary }
+        }
+    }
+
+    // MARK: cards below
 
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
     private func cardsBelow(_ day: TodayContent) -> some View {
         VStack(spacing: TodayLayout.cardGap) {
-            if model.showsHealthHint { HealthAccessHint() }
+            // The coach's brief: first under the tiles, above My Day (13.2, position A). Hidden, nothing takes its place.
+            coachBriefCard(day)
+            if model.showsHealthHint { HealthAccessHint(offersConnection: true) }
             if model.showsPushPrompt {
-                PushPrePromptCard {
-                    Task { await model.enablePush() }
+                NotificationPrimer(style: .card, push: screens.push)
+                    .transition(.opacity)
+            }
+            if screens.onboarding.showsBodyDetailsPrompt {
+                BodyDetailsPromptCard {
+                    screens.onboarding.isPresentingBodyDetails = true
+                    showsBodyDetails = true
                 } dismiss: {
                     withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) {
-                        model.dismissPushPrompt()
+                        screens.onboarding.dismissBodyDetailsPrompt()
                     }
                 }
-                .transition(.opacity)
+            }
+            if let message = screens.onboarding.todayBodyDetailsMessage {
+                BodyDetailsNotice(message: message, details: screens.onboarding.bodySettings.bodyDetailsDetails)
             }
             if screens.myDay.isEnabled { MyDayCard(model: screens.myDay) }
+            if showsNutritionEntry { nutritionCard }
+            if day.showsTiles {
+                GroupedCard {
+                    NutritionRouteRow(Text("What shapes your scores?"), icon: "info.circle") {
+                        RecoveryScoreGuide(content: day.scoreGuide, opening: nil)
+                    }
+                }
+            }
             if screens.journal.isLive {
                 JournalCard(store: screens.journal) {
                     journalDay = nil
                     showsJournal = true
                 }
+            }
+            if let state = recovery.card {
+                CheckinCard(state: state, showHistory: {
+                    showsCheckinHistory = true
+                }, accountTimeZone: recovery.timeZone) {
+                    guard let status = recovery.sheetStatus else { return }
+                    recovery.isPresentingSheet = true
+                    checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: state == .due)
+                }
+            }
+            if recovery.offersSheet, let date = recovery.rejectedDate {
+                InlineMessage(message: String(localized: "Your check-in for \(DayFormat.date(from: date).map { Fmt.date($0) } ?? date) couldn't be saved.",
+                                              comment: "A queued morning check-in was rejected. The date identifies the check-in."),
+                              systemImage: "exclamationmark.circle", identifier: "checkin.rejected",
+                              action: (String(localized: "Dismiss"), { recovery.dismissRejection() }))
             }
             // From 17:00: when to be in bed tonight (Bedtime & wake).
             if screens.bedtime.isEnabled, screens.bedtime.isEvening(), !day.hero.isImporting {
@@ -431,6 +537,47 @@ struct TodayView: View {
             }
             status
         }
+    }
+
+    /// The brief card (`today.recommendation`): the stance and its line open the Why sheet. Today's strain so far drives the
+    /// Train needle (none on a dated brief). "Check in" when the brief asks for it and a check-in can be opened. The status
+    /// control opens the status sheet while a status can be set (the gate on, no `404` verdict): six elements, five without.
+    /// Without a fuel plan, Fuel's "Set up" opens "Set up your coach", or "Review consent" the consent screen
+    /// (`CoachBriefModel.setupEntry`).
+    @ViewBuilder
+    private func coachBriefCard(_ day: TodayContent) -> some View {
+        let setup = coachBrief.setupEntry
+        if !day.hero.isImporting,
+           let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale,
+                                              statusIsSet: athleteStatus.isSet)?.card(setup: setup) {
+            BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
+                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
+                      onSetup: setup.map { entry in { openSetup(entry) } },
+                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("coach.card")
+        }
+    }
+
+    /// "Set up" opens the setup sheet over Today; "Review consent" the consent screen.
+    private func openSetup(_ entry: CoachSetupEntry) {
+        switch entry {
+        case .consent: screens.onboarding.show(.consent)
+        case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: appState, locale: locale)
+        }
+    }
+
+    /// The status sheet over the card. Its "Review consent" opens the consent screen (offered only when agreeing can help).
+    private func openStatus() {
+        let onboarding = screens.onboarding
+        statusSheet = AthleteStatusSheetModel(store: athleteStatus, locale: locale) { onboarding.show(.consent) }
+    }
+
+    /// The morning check-in on its wake day, as the check-in card opens it.
+    private func openCheckin() {
+        guard let status = recovery.sheetStatus else { return }
+        recovery.isPresentingSheet = true
+        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
     }
 
     private func trends(_ day: TodayContent) -> some View {
@@ -673,10 +820,6 @@ private struct CalibrationLinkSheet: View {
 /// real counts and days of the window (no percent it can't back).
 struct ImportCard: View {
     let progress: ImportProgress
-    var asksForPush = false
-    var enablePush: () -> Void = {}
-    var dismissPush: () -> Void = {}
-
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
@@ -708,17 +851,6 @@ struct ImportCard: View {
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                if asksForPush {
-                    Divider().overlay(Theme.separator)
-                    VStack(alignment: .leading, spacing: 10) {
-                        Label("Tell me when my first scores are ready", systemImage: "bell.badge")
-                            .font(.ryft(.callout))
-                            .foregroundStyle(Theme.textPrimary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        PushAskButtons(identifier: "today.importCard.push", enable: enablePush, dismiss: dismissPush)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
             }
         }
     }
@@ -1041,10 +1173,10 @@ private func offlineAccountState() -> AppState {
     return state
 }
 
-/// The account without a name (Sign in with Apple may deliver none, R-N2): "Good evening", no comma.
+/// The compact header's profile control when the account has no name.
 @MainActor
 private func namelessState() -> AppState {
-    let state = AppState.preview()
+    let state = AppState.preview(flags: [.structureV2: true])
     let user = MockData.user
     state.user = User(id: user.id, name: "", tz: user.tz, maxHr: user.maxHr, sleepBaseMin: user.sleepBaseMin)
     return state
@@ -1094,6 +1226,24 @@ private func namelessState() -> AppState {
 #Preview("Today · Reduce Transparency · AX3") { TodayPreview(reduceTransparency: true, ax3: true) }
 #Preview("Today · My Day") { TodayPreview(state: .preview(flags: [.todayMyDay: true])) }
 #Preview("Today · My Day · AX3") { TodayPreview(state: .preview(flags: [.todayMyDay: true]), ax3: true) }
+
+/// Demo data with `today.recommendation` on, serving `scenario`'s brief (MockCoach, moved to today).
+@MainActor
+private func coachBriefState(_ scenario: MockCoach.Scenario) -> AppState {
+    let state = AppState.preview(flags: [.todayRecommendation: true, .todayMyDay: true])
+    (state.env.api as? MockPlatformAPI)?.coachBriefScenario = scenario
+    return state
+}
+
+#Preview("Today · coach brief (Mara)") { TodayPreview(state: coachBriefState(.mara)) }
+#Preview("Today · coach brief (Jonas)") { TodayPreview(state: coachBriefState(.jonas)) }
+#Preview("Today · coach brief (Jonas) · AX3") { TodayPreview(state: coachBriefState(.jonas), ax3: true) }
+/// A status is set: stance Paused, no range, "Your status is set. Change it" (the status word never on the card, D12).
+#Preview("Today · coach brief (paused)") { TodayPreview(state: coachBriefState(.paused)) }
+#Preview("Today · coach brief (paused) · AX3") { TodayPreview(state: coachBriefState(.paused), ax3: true) }
+#Preview("Today · coach brief (paused) · German") {
+    TodayPreview(state: coachBriefState(.paused)).environment(\.locale, Locale(identifier: "de_DE"))
+}
 
 /// The matched move over the Today layout at one moment (design.md §P4-7): the header's lock-up hidden, the gauge's slot
 /// empty, the background and tagline fading by elapsed time; τ 1 is the landing (the overlay is gone after it). The
@@ -1147,8 +1297,7 @@ private struct TodayHandOffPreview: View {
 #Preview("Import, raw night, hint", traits: .sizeThatFitsLayout) {
     DarkPreview {
         VStack(spacing: 16) {
-            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))),
-                       asksForPush: true)
+            ImportCard(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             ImportRow(progress: TodayStates.progress(TodayScenario.importing.apply(to: TodaySyncFacts(now: .now))))
             RawNightCard(night: RawNight(asleepMin: 437, bedtime: .now.addingTimeInterval(-8 * 3_600),
                                          wake: .now.addingTimeInterval(-40 * 60), source: "Garmin Connect"))

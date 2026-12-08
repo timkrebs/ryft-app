@@ -248,7 +248,9 @@ struct OrbitGaugeBandTests {
         #expect(OrbitGauge.spokenStrain(16.5, band: Self.band) == above)
         #expect(above.hasSuffix("above today's recommended range 8 to 13"))
         #expect(OrbitGauge.spokenValue(.previewBanded(strain: 16.5)).hasSuffix(above))
-        #expect(OrbitGauge.spokenStrain(21, band: Self.band).contains("above today's"))
+        let full = OrbitGauge.spokenStrain(21, band: Self.band)
+        #expect(full.contains("above today's"))
+        #expect(full.hasSuffix(", all out"))
         // Exactly at the upper end, and below or inside it: the plain range sentence.
         for strain in [4.0, 9.6, 13.0] as [Double] {
             let spoken = OrbitGauge.spokenStrain(strain, band: Self.band)
@@ -260,7 +262,7 @@ struct OrbitGaugeBandTests {
     }
 
     @Test func theEndsShowAtMostOneDecimalAndFollowTheClamp() {
-        #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).hasSuffix("range \(upToOne(8.5)) to \(upToOne(12.25))"))
+        #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).hasSuffix("range \(upToOne(8.5)) to \(upToOne(12.3))")) // RFT-173 F-01
         #expect(OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).contains("12") && !OrbitGauge.spokenStrain(9.6, band: 8.5...12.25).contains("12.25"))
         // As drawn: clamped to the scale.
         #expect(OrbitGauge.spokenStrain(9.6, band: -3...30).hasSuffix("range 0 to 21"))

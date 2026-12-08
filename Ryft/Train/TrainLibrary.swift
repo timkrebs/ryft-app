@@ -8,9 +8,52 @@ import Observation
 final class TrainLibrary {
     static let shared = TrainLibrary(outbox: { .shared })
 
-    private(set) var exercises: [Exercise] = []
-    private(set) var catalog: PlansOverview?
-    private(set) var today: PlanToday?
+    /// The library, the plans overview and today's plan day as cached, whoever's they are; screens read them through
+    /// `exercises`, `catalog` and `today`, which keep out what isn't the binding's while a wipe is owed (`servable`).
+    private var cachedExercises: [Exercise] = []
+    private var storedCatalog: PlansOverview?
+    private var storedToday: PlanToday?
+
+    var exercises: [Exercise] {
+        guard let only = servable else { return cachedExercises }
+        return cachedExercises.filter { only.exercises.contains($0.id) }
+    }
+
+    var catalog: PlansOverview? { serves(document: Self.catalogKey) ? storedCatalog : nil }
+    var today: PlanToday? { serves(document: Self.todayKey) ? storedToday : nil }
+
+    /// What this run read or wrote for one binding (`TrainSyncService.Binding`): the exercises, plans and documents
+    /// (`train.plans`, `train.today`, `train.sessions`, an exercise's history) an answer for it carried, or an action of
+    /// its wrote. Another binding starts it over.
+    struct Bound: Equatable {
+        let binding: TrainSyncService.Binding
+        var exercises: Set<UUID> = []
+        var plans: Set<UUID> = []
+        var documents: Set<String> = []
+    }
+
+    private var bound: Bound?
+
+    /// Nil: every cached row may show. While a wipe is owed (`TrainStore.readScope` keeps rows out; RFT-124, Codex round
+    /// 7), only what's `Bound` to the binding in use: the cache is one store for every side, and its rows don't say whose
+    /// they are, so the owed account's exercises, plans, session list and histories show to nobody else, Demo included,
+    /// on first display and after a refresh (whose answers bind only what they carry).
+    private var servable: Bound? {
+        guard store.readScope() != .everything else { return nil }
+        let current = outbox().binding
+        return bound?.binding == current ? bound : Bound(binding: current)
+    }
+
+    func serves(exercise id: UUID) -> Bool { servable?.exercises.contains(id) ?? true }
+    func serves(plan id: UUID) -> Bool { servable?.plans.contains(id) ?? true }
+    func serves(document key: String) -> Bool { servable?.documents.contains(key) ?? true }
+
+    /// Records what `binding` read or wrote (`Bound`).
+    private func bind(_ binding: TrainSyncService.Binding, _ change: (inout Bound) -> Void) {
+        var b = bound.flatMap { $0.binding == binding ? $0 : nil } ?? Bound(binding: binding)
+        change(&b)
+        if b != bound { bound = b }
+    }
     /// A refresh is running. Counted: one that ends for a binding that's over doesn't end the next binding's.
     var isLoading: Bool { refreshes > 0 }
     private var refreshes = 0
@@ -52,9 +95,9 @@ final class TrainLibrary {
         self.outbox = outbox
         self.exerciseWait = exerciseWait
         if restore {
-            exercises = self.store.exercises()
-            catalog = self.store.document(PlansOverview.self, key: Self.catalogKey)
-            today = self.store.document(PlanToday.self, key: Self.todayKey)
+            cachedExercises = self.store.exercises()
+            storedCatalog = self.store.document(PlansOverview.self, key: Self.catalogKey)
+            storedToday = self.store.document(PlanToday.self, key: Self.todayKey)
         }
     }
 
@@ -71,14 +114,15 @@ final class TrainLibrary {
     /// The active plan's name, from the overview (no detail needed).
     var activePlanName: String? {
         guard let id = activeEnrollment?.planId else { return nil }
-        return catalog?.summary(id: id)?.name ?? store.plan(id: id)?.name
+        return catalog?.summary(id: id)?.name ?? plan(id: id)?.name
     }
 
     /// A plan's detail from the offline cache.
-    func plan(id: UUID) -> Plan? { store.plan(id: id) }
+    func plan(id: UUID) -> Plan? { serves(plan: id) ? store.plan(id: id) : nil }
 
     func exercise(id: UUID) -> Exercise? {
-        exercises.first { $0.id == id } ?? store.exercise(id: id)
+        guard serves(exercise: id) else { return nil }
+        return cachedExercises.first { $0.id == id } ?? store.exercise(id: id)
     }
 
     // MARK: refresh
@@ -104,19 +148,26 @@ final class TrainLibrary {
             }
         }
         note(await fetch("exercises", from: client, userInitiated: userInitiated) { try await $0.exercises() }) { list in
-            store.cache(exercises: list)
-            exercises = store.exercises()
+            // The list carries archived exercises (`include_archived=true`); the library caches what it did without them.
+            let shown = list.filter { !$0.archived }
+            store.cache(exercises: shown)
+            bind(client.binding) { $0.exercises.formUnion(shown.map(\.id)) }
+            cachedExercises = store.exercises()
+            // The outbox's evidence of which custom exercises this binding's platform has, archived ones included (its
+            // recovery never re-creates, nor re-posts an archived one).
+            client.outbox.exercisesListed(list, by: client.binding)
         }
         let writes = catalogWrites
         let plans = await fetch("plans", from: client, userInitiated: userInitiated) { try await $0.plans() }
         note(plans) { c in
             guard catalogWrites == writes else { return }
-            catalog = c
+            bind(client.binding) { _ = $0.documents.insert(Self.catalogKey) }
+            storedCatalog = c
             store.saveDocument(c, key: Self.catalogKey)
         }
         note(await fetch("plans/today", from: client, userInitiated: userInitiated) { try await $0.planToday() }) {
             guard catalogWrites == writes else { return }
-            setToday($0)
+            setToday($0, for: client.binding)
         }
         guard client.isCurrent else { return }
         switch plans {
@@ -259,8 +310,10 @@ final class TrainLibrary {
         }
     }
 
-    private func setToday(_ fresh: PlanToday?) {
-        today = fresh
+    /// `binding`: whose it is now (`Bound`); none for a plan day that ends (nothing to show).
+    private func setToday(_ fresh: PlanToday?, for binding: TrainSyncService.Binding? = nil) {
+        if let binding { bind(binding) { _ = $0.documents.insert(Self.todayKey) } }
+        storedToday = fresh
         if let fresh { store.saveDocument(fresh, key: Self.todayKey) } else { store.removeDocument(key: Self.todayKey) }
     }
 
@@ -268,7 +321,7 @@ final class TrainLibrary {
     private func loadToday(from client: Client) async throws {
         let fresh = try await client.source.planToday()
         guard client.isCurrent else { return }
-        setToday(fresh)
+        setToday(fresh, for: client.binding)
     }
 
     /// The cached plan day was fetched on another day (it has no date of its own).
@@ -301,11 +354,12 @@ final class TrainLibrary {
     /// Y's actions block.
     func loadPlan(id: UUID, userInitiated: Bool = false) async -> PlanRead {
         let client = client()
-        if let p = store.plan(id: id), !p.days.isEmpty {
+        if let p = plan(id: id), !p.days.isEmpty {
             // Cached: show it, refresh quietly, for this binding only.
             planRefresh = Task {
                 if case .answer(let fresh) = await fetch("plan/\(id.uuidString)", from: client, { try await $0.plan(id: id) }) {
                     store.cache(plans: [fresh])
+                    bind(client.binding) { _ = $0.plans.insert(fresh.id) }
                 }
             }
             return .plan(p)
@@ -313,6 +367,7 @@ final class TrainLibrary {
         switch await fetch("plan/\(id.uuidString)", from: client, userInitiated: userInitiated, { try await $0.plan(id: id) }) {
         case .answer(let p):
             store.cache(plans: [p])
+            bind(client.binding) { _ = $0.plans.insert(p.id) }
             return .plan(p)
         case .declined(.heldBack(let details)):
             // Online, held back by a `Retry-After`: the failed state, whose Try again goes through (code review N4).
@@ -354,7 +409,18 @@ final class TrainLibrary {
     /// Already-loaded history, for instant paint.
     func cachedHistory(for exerciseID: UUID) -> ExerciseHistory? {
         checkHistories()
-        return histories[exerciseID] ?? store.document(ExerciseHistory.self, key: Self.historyKey(exerciseID))
+        return histories[exerciseID] ?? storedHistory(exerciseID)
+    }
+
+    /// The stored history, if `serves(document:)`.
+    private func storedHistory(_ exerciseID: UUID) -> ExerciseHistory? {
+        let key = Self.historyKey(exerciseID)
+        return serves(document: key) ? store.document(ExerciseHistory.self, key: key) : nil
+    }
+
+    /// The stored session list, if `serves(document:)`.
+    private func storedSessions() -> [SessionSummary] {
+        serves(document: Self.sessionsKey) ? store.document([SessionSummary].self, key: Self.sessionsKey) ?? [] : []
     }
 
     /// History shows new numbers after a session.
@@ -395,8 +461,7 @@ final class TrainLibrary {
 
     /// Sessions already known for instant paint.
     func cachedSessions() -> [SessionSummary] {
-        Self.merged(local: store.completedSessions().map(\.summary),
-                    remote: store.document([SessionSummary].self, key: Self.sessionsKey) ?? [])
+        Self.merged(local: store.completedSessions().map { $0.summary(exercise: exercise(id:)) }, remote: storedSessions())
     }
 
     /// The demo's discard (ADR 0019, `TrainCoordinator.discardDemoWorkouts`): these sessions leave what Train shows
@@ -442,7 +507,9 @@ final class TrainLibrary {
     /// `session(id:)`, saying whether the platform answered and why not (the session detail's failure and its Details).
     /// Nil when the caller was cancelled.
     func sessionRead(id: UUID, userInitiated: Bool = false) async -> TrainRead<TrainSession?>? {
-        if let local = store.session(id: id) { return TrainRead(value: local.wire, fresh: true, fetchedAt: nil) }
+        if let local = store.session(id: id) {
+            return TrainRead(value: local.read(exercise: exercise(id:)), fresh: true, fetchedAt: nil)
+        }
         let fetched = await fetch("session/\(id.uuidString)", from: client(), userInitiated: userInitiated) {
             try await $0.session(id: id)
         }
@@ -469,8 +536,13 @@ final class TrainLibrary {
     /// it, and the answer replaces the cached row (O1); a refusal is kept there, never shown here. Returns the cached
     /// copy at once (the sheet adds it to the workout). Nil, with `error`, for a name the platform would refuse (empty,
     /// or over 80 characters): nothing is cached or queued. A NUL in the names is dropped first (API.md → Text: the
-    /// platform answers `422` to it).
-    func createExercise(_ exercise: Exercise) async -> Exercise? {
+    /// platform answers `422` to it). `sessionID`: the workout it's made for, whose owner its `POST` goes to
+    /// (`TrainSyncService.queueExercise(_:forSession:)`); nil outside a workout. Nil too, with nothing cached or queued,
+    /// when that workout is gone or parked (an expiry ran while the form was open; RFT-124, Codex round 5). `openedAs`:
+    /// outside a workout, the binding the form captured when it opened (`exerciseBinding`); nil too, with nothing cached
+    /// or queued, when the binding moved since, or nobody is signed in (round 6).
+    func createExercise(_ exercise: Exercise, forSession sessionID: UUID? = nil,
+                        openedAs: TrainSyncService.Binding? = nil) async -> Exercise? {
         var e = exercise
         e.name = Self.withoutNUL(e.name)
         e.nameEn = Self.withoutNUL(e.nameEn)
@@ -482,20 +554,23 @@ final class TrainLibrary {
         }
         let outbox = outbox()
         assert(outbox.store === store, "the library and its outbox share one store")
-        store.cache(exercises: [e])
-        exercises = store.exercises()
-        // The outbox caches it too: the row its `POST` sends.
-        let replay = outbox.queueExercise(e)
+        // The outbox decides and caches (the row its `POST` sends): the library caches nothing before it said yes.
+        guard case .kept(let replay) = outbox.queueExercise(e, forSession: sessionID, openedAs: openedAs) else { return nil }
+        bind(outbox.binding) { _ = $0.exercises.insert(e.id) }
+        cachedExercises = store.exercises()
         if let replay {
             // The platform's copy once the replay ends, however it ended.
             Task { [weak self] in
                 await replay.value
                 guard let self else { return }
-                exercises = store.exercises()
+                cachedExercises = store.exercises()
             }
         }
         return e
     }
+
+    /// Whose a custom exercise made now would be: a form outside a workout captures it when it opens (`createExercise`).
+    var exerciseBinding: TrainSyncService.Binding { outbox().binding }
 
     /// Without NUL, trimmed, not empty and at most `maxExerciseName` Unicode scalars, as the platform counts.
     nonisolated static func isValidName(_ name: String) -> Bool {
@@ -527,6 +602,7 @@ final class TrainLibrary {
             let saved = try await src.savePlan(p)
             guard outbox.binding == binding else { return false }
             store.cache(plans: [saved])
+            bind(binding) { _ = $0.plans.insert(saved.id) }
             await reloadCatalog(from: client())
             return true
         } catch where error.isCancellation || outbox.binding != binding {
@@ -622,7 +698,7 @@ final class TrainLibrary {
         catalogWrites += 1
         guard var overview = catalog else { return }
         change(&overview)
-        catalog = overview
+        storedCatalog = overview
         store.saveDocument(overview, key: Self.catalogKey)
     }
 
@@ -646,7 +722,8 @@ final class TrainLibrary {
     private func reloadCatalog(from client: Client) async {
         if let c = try? await client.source.plans(), client.isCurrent {
             catalogWrites += 1
-            catalog = c
+            bind(client.binding) { _ = $0.documents.insert(Self.catalogKey) }
+            storedCatalog = c
             store.saveDocument(c, key: Self.catalogKey)
         }
         guard client.isCurrent else { return }
@@ -660,9 +737,10 @@ final class TrainLibrary {
     }
 
     func wipe() {
-        exercises = []
-        catalog = nil
-        today = nil
+        cachedExercises = []
+        storedCatalog = nil
+        storedToday = nil
+        bound = nil
         // The account's last failure and its request ID aren't the next one's (security review N-A).
         error = nil
         errorDetails = nil
@@ -682,8 +760,9 @@ final class TrainLibrary {
     func demoModeChanged() {
         histories = [:]
         currentMark = nil
-        catalog = nil
-        today = nil
+        storedCatalog = nil
+        storedToday = nil
+        bound = nil
         // Nor are the side's failure and its request ID (security review N-A).
         error = nil
         errorDetails = nil
@@ -693,7 +772,9 @@ final class TrainLibrary {
         }
     }
 
-    private static let sessionsKey = "train.sessions"
+    /// The session list as Train last read it for the binding in use (cleared at the Demo data switch). Never evidence of
+    /// whose an unowned local session is: an older build could put a demo workout's copy there (RFT-124, Codex round 2).
+    nonisolated static let sessionsKey = "train.sessions"
     private static let historyPrefix = "train.history."
     private static func historyKey(_ id: UUID) -> String { historyPrefix + id.uuidString }
     private static let pausedKey = "train.pausedPlanID"
@@ -710,9 +791,9 @@ extension TrainLibrary {
         let lib = TrainLibrary(store: store, remote: { MockTrainSource.shared }, outbox: { outbox }, restore: false)
         store.cache(exercises: MockTrain.exercises)
         store.cache(plans: MockTrain.plans)
-        lib.exercises = store.exercises()
-        lib.catalog = MockTrain.catalog(enrolled: enrolled)
-        lib.today = enrolled ? MockTrain.planToday : nil
+        lib.cachedExercises = store.exercises()
+        lib.storedCatalog = MockTrain.catalog(enrolled: enrolled)
+        lib.storedToday = enrolled ? MockTrain.planToday : nil
         return lib
     }
 }
@@ -750,7 +831,8 @@ extension TrainLibrary {
     /// cached list, always for History's 90 days. Nil when the caller was cancelled.
     func sessionsRead(now: Date = .now, userInitiated: Bool = false) async -> TrainRead<[SessionSummary]>? {
         let from = Self.sessionsWindowStart(now: now)
-        let fetched = await fetch("sessions/\(DayFormat.string(from: from))", from: client(), userInitiated: userInitiated) {
+        let client = client()
+        let fetched = await fetch("sessions/\(DayFormat.string(from: from))", from: client, userInitiated: userInitiated) {
             try await $0.sessions(from: from, to: now)
         }
         let remoteList: [SessionSummary]
@@ -760,13 +842,16 @@ extension TrainLibrary {
         case .answer(let list):
             remoteList = list
             store.saveDocument(list, key: Self.sessionsKey)
+            bind(client.binding) { _ = $0.documents.insert(Self.sessionsKey) }
         case .declined, .failed:
-            remoteList = (store.document([SessionSummary].self, key: Self.sessionsKey) ?? []).filter { $0.startedAt >= from }
+            remoteList = storedSessions().filter { $0.startedAt >= from }
         }
         var fresh = false
         if case .answer = fetched { fresh = true }
-        return TrainRead(value: Self.merged(local: store.completedSessions(from: from).map(\.summary), remote: remoteList),
-                         fresh: fresh, fetchedAt: store.documentFetchedAt(key: Self.sessionsKey),
+        let fetchedAt = serves(document: Self.sessionsKey) ? store.documentFetchedAt(key: Self.sessionsKey) : nil
+        let local = store.completedSessions(from: from).map { $0.summary(exercise: exercise(id:)) }
+        return TrainRead(value: Self.merged(local: local, remote: remoteList),
+                         fresh: fresh, fetchedAt: fetchedAt,
                          failure: fetched.details, offline: fetched.offline, heldBack: fetched.heldBack)
     }
 
@@ -784,7 +869,8 @@ extension TrainLibrary {
         checkHistories()
         if let h = histories[exerciseID] { return TrainRead(value: h, fresh: true, fetchedAt: store.documentFetchedAt(key: key)) }
         let asked = historiesMark()
-        let fetched = await fetch("history/\(exerciseID.uuidString)", from: client(), userInitiated: userInitiated) {
+        let client = client()
+        let fetched = await fetch("history/\(exerciseID.uuidString)", from: client, userInitiated: userInitiated) {
             try await $0.exerciseHistory(id: exerciseID)
         }
         switch fetched {
@@ -792,14 +878,15 @@ extension TrainLibrary {
             return nil
         case .answer(let h):
             store.saveDocument(h, key: key)
+            bind(client.binding) { _ = $0.documents.insert(key) }
             // Kept in memory only if no completion was answered meanwhile: it may be from before that workout.
             checkHistories()
             if currentMark == asked { histories[exerciseID] = h }
             return TrainRead(value: h, fresh: true, fetchedAt: store.documentFetchedAt(key: key))
         case .declined, .failed:
-            return TrainRead(value: store.document(ExerciseHistory.self, key: key), fresh: false,
-                             fetchedAt: store.documentFetchedAt(key: key), failure: fetched.details, offline: fetched.offline,
-                             heldBack: fetched.heldBack)
+            let kept = storedHistory(exerciseID)
+            return TrainRead(value: kept, fresh: false, fetchedAt: kept == nil ? nil : store.documentFetchedAt(key: key),
+                             failure: fetched.details, offline: fetched.offline, heldBack: fetched.heldBack)
         }
     }
 }

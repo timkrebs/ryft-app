@@ -1,4 +1,4 @@
-.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements strings style format archive trackers release focused-shots
+.PHONY: orbit-shots config build test icon mark-svg check-mark-svg fonts screenshots ui-shots lint check-entitlements check-auth-entry check-ci-warnings strings style format archive trackers release focused-shots shard-weights
 
 # Ryft.xcodeproj is the source of truth (CLAUDE.md): change targets, capabilities
 # and packages in Xcode itself.
@@ -69,31 +69,105 @@ ui-shots: config
 strings: build
 	python3 scripts/sync-strings.py --derived-data $(DERIVED)
 
-# String catalogs English only and complete, nothing stale; the bundled tracker catalog current; the GPS
+# String catalogs complete in English and German, nothing stale; the bundled tracker catalog current; the GPS
 # fixture tracks match scripts/make-tracks.py; the built-in exercise snapshot matches the platform's seed (only
 # where ../plattform is checked out); the import's source-key golden file agrees with an independent fold (ADR 0007);
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-entitlements check-mark-svg
+lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings
+	# Catch missing contract model dependencies without the platform checkout.
+	sh scripts/contract/run.sh --typecheck
 	python3 scripts/lint-strings.py
 	python3 scripts/check-shared-types.py
 	python3 scripts/check-accent-use.py --self-test
+	python3 scripts/check-rounding.py --self-test
+	python3 scripts/testflight.py --self-test
+	python3 scripts/ci-test-times.py --self-test
+	python3 scripts/ci-shards.py --self-test
+	python3 scripts/coverage-union.py --self-test
+	sh -n scripts/adhoc-sign-archive.sh
+	sh -n scripts/ci-test.sh
+	sh -n scripts/ci-simulator-cleanup.sh
+	sh scripts/ci-simulator-cleanup.sh --self-test
+	CI_TEST_DRY_RUN=1 UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+		sh scripts/ci-test.sh devices > /dev/null
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=3 UI_MODE=shards \
+		UNIT_DEVICES="u1 u2 u3" UI_DEVICES="i1 i2 i3" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run | grep 'ci-test: | ui-3 | 1 / 1 | passed' > /dev/null; \
+		status=$$?; rm -rf "$$products"; exit $$status
+	# UI_START=after-unit: UI smoke starts only once every unit shard has its result.
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=2 UI_WORKERS=2 UI_MODE=shards \
+		UI_START=after-unit UNIT_DEVICES="u1 u2" UI_DEVICES="i1 i2" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; units=$$(grep -n 'Unit-2.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		start=$$(grep -n 'unit shards done after' "$$products/out.txt" | cut -d: -f1); \
+		uis=$$(grep -n 'UISmoke-1.xcresult' "$$products/out.txt" | cut -d: -f1 | head -1); \
+		if [ $$status -eq 0 ] && [ -n "$$start" ] && [ "$$units" -lt "$$start" ] && [ "$$start" -lt "$$uis" ] && \
+			grep -q 'ci-test: | ui-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	# CI_ONLY (the free pool's job per process): only that process starts, on the one device, and nothing is merged.
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards \
+		CI_ONLY=unit-2 UNIT_DEVICES="m1" UI_DEVICES="m1" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; \
+		if [ $$status -eq 0 ] && grep -q 'Unit-2.xcresult' "$$products/out.txt" && ! grep -qE 'Unit-[13].xcresult|UISmoke|merge' "$$products/out.txt" && \
+			grep -q 'ci-test: | unit-2 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	products=$$(mktemp -d) && touch "$$products/Ryft_Unit_x.xctestrun" "$$products/Ryft_UISmoke_x.xctestrun" && \
+		CI_TEST_DRY_RUN=1 CI_TEST_PRODUCTS="$$products" CI_TEST_OUT="$$products/build" UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards \
+		CI_ONLY=ui-1 UNIT_DEVICES="m1" UI_DEVICES="m1" GITHUB_STEP_SUMMARY= sh scripts/ci-test.sh run > "$$products/out.txt"; \
+		status=$$?; \
+		if [ $$status -eq 0 ] && grep -q 'UISmoke-1.xcresult' "$$products/out.txt" && ! grep -qE 'Unit-[0-9].xcresult|merge' "$$products/out.txt" && \
+			grep -q 'ci-test: | ui-1 | 1 / 1 | passed' "$$products/out.txt"; then status=0; else cat "$$products/out.txt"; status=1; fi; \
+		rm -rf "$$products"; exit $$status
+	out=$$(CI_TEST_DRY_RUN=1 CI_ONLY=unit-2 UNIT_SHARDS=3 UI_WORKERS=1 UI_MODE=shards GITHUB_ENV= GITHUB_RUN_ID= CI_SIM_NAME= \
+		sh scripts/ci-test.sh devices) && echo "$$out" | grep -q 'UNIT_DEVICES=dry-main$$' && echo "$$out" | grep -q 'UI_DEVICES=dry-main$$' && \
+		! echo "$$out" | grep -qE ' (unit|ui)-[0-9]' || { echo "$$out"; echo "CI_ONLY: one device, no shard devices"; exit 1; }
+	python3 scripts/ci-shard-check.py self-test
+	sh -n scripts/ci-fake-xcrun.sh
+	sh -n scripts/ci-lint-cases.sh
+	# ci-test.sh and the simulator cleanup against fakes (no simulator, never the checkout's build/): every assigned
+	# test ran or the shard is red, the shards split the plan exactly once, a retry only for a start without tests and
+	# with its first bundle kept, the cleanup only of the job's own devices and of runs without a live lock.
+	sh scripts/ci-lint-cases.sh
 	python3 scripts/check-accent-use.py
+	python3 scripts/check-rounding.py
 	python3 scripts/trackers.py --self-test
 	python3 scripts/trackers.py --check
 	python3 scripts/make-tracks.py --check
 	python3 scripts/builtin-exercises.py --check
 	python3 scripts/import-fold-check.py
 
+shard-weights:
+	python3 scripts/ci-shards.py --refresh $(TIMES) --out scripts/ci-shard-weights.json
+
 # The tracker catalog's bundled copy: Content/trackers.json into its generated region at the end of
 # Ryft/Health/HealthKitManager+Status.swift (ADR 0002). Run after editing the JSON.
 trackers:
 	python3 scripts/trackers.py --write
 
+# The build log's warning check (ios.yml → Build for testing) against fixtures: StoreKitTest's SDK deprecation alone
+# passes, a deprecation in a repository header fails.
+check-ci-warnings:
+	sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/storekit-sdk-only.log > /dev/null
+	if sh scripts/ci-warnings.sh scripts/fixtures/ci-warnings/repository-deprecation.log > /dev/null; then \
+		echo "ci-warnings.sh passed a log with a repository warning"; exit 1; fi
+
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
 	python3 scripts/check-entitlements.py
+	python3 scripts/check-entitlements-signed.py --self-test
+	python3 scripts/test_check_entitlements_signed.py
+
+# Release resolves to RYFT_AUTH_ENTRY = social even with a stale local Config/Release.xcconfig, and the compile guard
+# fails any other Release build (RFT-195, docs/AUTH_ROLLOUT.md).
+check-auth-entry: config
+	sh scripts/check-release-auth-entry.sh
+
+.PHONY: check-sentry-dsyms
+check-sentry-dsyms:
+	sh scripts/check-sentry-dsyms.sh
 
 # SwiftFormat (check only) and SwiftLint (fails on errors), the pinned versions CI uses.
 style:
@@ -118,6 +192,7 @@ archive: config lint
 	xcodebuild -scheme Ryft -configuration Release -destination 'generic/platform=iOS' \
 		-archivePath $(ARCHIVE) CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) MARKETING_VERSION=$(VERSION) \
 		-allowProvisioningUpdates archive
+	sh scripts/check-release-auth-entry.sh --archive $(ARCHIVE)
 	xcodebuild -exportArchive -archivePath $(ARCHIVE) -exportPath build/export \
 		-exportOptionsPlist scripts/ExportOptions.plist -allowProvisioningUpdates
 	@echo "Upload build/export/Ryft.ipa with Xcode Organizer or: xcrun altool --upload-app -f build/export/Ryft.ipa -t ios"
@@ -148,3 +223,15 @@ focused-shots: config
 	mkdir -p $(FOCUSED_SHOTS)
 	TEST_RUNNER_FOCUSED_SHOTS_DIR=$(FOCUSED_SHOTS) xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,$(FOCUSED_DESTINATION)' \
 		-derivedDataPath $(DERIVED) -parallel-testing-enabled NO -only-testing:RyftTests/FocusedSessionShotsTests test
+
+# "What shapes your scores?" and its entries on Today (RFT-194) from the preview mocks, dark, default and AX3, as PNGs in
+# GUIDE_SHOTS/<lang>/<screen>-<default|ax3>.png. GUIDE_LANG=de for German. Another device: GUIDE_DESTINATION='id=<udid>'
+GUIDE_DESTINATION ?= name=iPhone 18 Pro
+GUIDE_LANG ?= en
+GUIDE_SHOTS ?= $(abspath build/guide-shots)
+.PHONY: test-guide-shots
+test-guide-shots: config
+	mkdir -p $(GUIDE_SHOTS)/$(GUIDE_LANG)
+	TEST_RUNNER_SCORE_GUIDE_SHOTS_DIR=$(GUIDE_SHOTS)/$(GUIDE_LANG) xcodebuild -scheme Ryft -testPlan Unit \
+		-destination 'platform=iOS Simulator,$(GUIDE_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
+		-testLanguage $(GUIDE_LANG) -only-testing:RyftTests/ScoreGuideShotsTests test

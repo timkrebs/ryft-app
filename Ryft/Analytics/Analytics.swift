@@ -28,7 +28,7 @@ struct AnalyticsDestination: Hashable, Sendable, CustomStringConvertible, Custom
         Mirror(self, children: ["host": host.absoluteString, "project_key": "<redacted>"], displayStyle: .struct)
     }
 
-    /// PostHog's EU cloud, the only host the prompt's "Sent to PostHog, in the EU" holds for. A proxy or another
+    /// PostHog's EU cloud, the only host the onboarding step's "Sent to PostHog, in the EU" holds for. A proxy or another
     /// region needs a new build (and new copy), whatever the config says.
     static let allowedHost = "eu.i.posthog.com"
     private static let keyCharacters = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
@@ -44,11 +44,16 @@ struct AnalyticsDestination: Hashable, Sendable, CustomStringConvertible, Custom
 /// Opt-in, anonymous product analytics (design.md "Product analytics, phase 1"): the one owner of the answer, the
 /// running destination and the owed reset. Events are sent only while three facts hold, read from the newest config
 /// (`FeatureFlagProvider.newest`): `analytics.enabled` is on, the config has a valid `analytics`, and the user opted
-/// in; never in demo mode. When any stops holding, the sink stops and drops its queue at once. An event while the
-/// gate is closed is dropped, never kept for later: that would be collecting before consent.
+/// in; never in demo mode, while a sign-out is under way, or while a consent withdrawal holds analytics. When any stops
+/// holding, the sink stops and drops its queue at once. An event while the gate is closed is dropped, never kept for
+/// later: that would be collecting before consent. The events a newer privacy version added
+/// (`AnalyticsCatalog.policyNamedEvents`) also need the consent and the policy in force to name them (`policyCovers`);
+/// otherwise they are dropped and the sink keeps running for the rest, after dropping its queue if it may hold one of
+/// them (`reevaluate`).
 ///
-/// The answer is per install, in `defaults` (`analytics.optIn`: absent, "in" or "out"; `analytics.resetOwed`), never
-/// next to an account id. A sign-out (`accountLeft()`) forgets it, so whoever signs in next is asked.
+/// Each account's answer stays on this install until confirmed deletion. Auth restores an older install-wide answer
+/// only for the same account with no owed wipe. Signing out clears the SDK's queue and random ID. A consent withdrawal
+/// can keep analytics closed for that account across sign-out, expiry and relaunch.
 @MainActor
 @Observable
 final class Analytics {
@@ -57,37 +62,89 @@ final class Analytics {
         case optedOut = "out"
     }
 
+    /// What the privacy-version gate reads (platform D322), besides the flag, the config and the opt-in.
+    struct PolicyStanding: Equatable, Sendable {
+        /// The version the account's current consent is to: the stored `GET /v1/me` → `consent.policy_version`; nil with
+        /// none, signed out, or after a withdrawal on this phone, answered or not (`consentWithdrawn`).
+        var consented: String?
+        /// The version in force as last heard: `GET /v1/config` → `privacy_policy_version` (`ConsentState
+        /// .latestPolicyVersion`), so a server rollback to an older text stops the events at the next config fetch.
+        var inForce: String?
+        /// A withdrawal is in flight, recorded (`ConsentState.withdrawnAt`) or unresolved
+        /// (`analyticsWithdrawalHoldSince`). This closes the gate for every event. The stored holds survive sign-out
+        /// and relaunch until a new agreement or RYFT's word ends them.
+        var consentWithdrawn = false
+
+        static let unknown = PolicyStanding(consented: nil, inForce: nil)
+    }
+
     nonisolated static let optInKey = "analytics.optIn"
     nonisolated static let resetOwedKey = "analytics.resetOwed"
+    /// The policy-named events covered at any point since the SDK's queue was last dropped (sorted names), kept across
+    /// launches; absent once it was dropped. `queueCovers`.
+    nonisolated static let queueCoversKey = "analytics.queueCovers"
 
-    /// nil: not asked (or asked before the last sign-out).
-    private(set) var optIn: OptIn?
+    nonisolated static func answerKey(_ account: String) -> String { "analytics.answer.\(account)" }
+
+    /// Only the signed-in account's answer opens the gate.
+    var optIn: OptIn? {
+        _ = answerRevision
+        guard let account = accountID() else { return nil }
+        return defaults.string(forKey: Self.answerKey(account)).flatMap(OptIn.init(rawValue:))
+    }
+
+    private var answerRevision = 0
     /// Bumped when what the prompt and the toggle read changed where observation can't see it (a pending config).
     private var inputsRevision = 0
     @ObservationIgnored private var lastInputs: Inputs?
-    /// What the sink was started with; nil while stopped.
+    /// What the sink was started with; nil while stopped, and while it refused to start.
     @ObservationIgnored private(set) var running: AnalyticsDestination?
+    /// What the SDK's queue on disk may hold: nil once it was dropped (or never started); else the policy-named events
+    /// the standing covered at any point since. In `defaults`, not in memory: the SDK keeps its queue across launches,
+    /// so a later process that starts under narrower rules, or doesn't start at all, must still know to drop it.
+    private var queueCovers: Set<String>? {
+        get { (defaults.array(forKey: Self.queueCoversKey) as? [String]).map(Set.init) }
+        set {
+            if let newValue {
+                defaults.set(newValue.sorted(), forKey: Self.queueCoversKey)
+            } else {
+                defaults.removeObject(forKey: Self.queueCoversKey)
+            }
+        }
+    }
     /// The next start forgets the anonymous id first (an opt-out or sign-out while not started in this process).
-    @ObservationIgnored private(set) var resetOwed: Bool
+    var resetOwed: Bool { defaults.bool(forKey: Self.resetOwedKey) }
+    /// Tests only: every event a call site asked for, before the catalogue and the gates, so a suite can tell "tracked"
+    /// from "delivered" (an event no published policy names is tracked and never delivered). Nil in the app; not in a
+    /// release build, so nothing can watch events before the opt-in there.
+    #if DEBUG
+    @ObservationIgnored var onTrack: (@MainActor (AnalyticsEvent) -> Void)?
+    #endif
 
     /// Private: this owner is the only door, so nothing skips the gate or the token types.
     private let sink: AnalyticsSink
     private let flags: FeatureFlagProvider
     private let defaults: UserDefaults
     private let isDemo: @MainActor () -> Bool
-    /// Closed while nobody is signed in: an owed wipe at launch (which forgets the last account's answer) runs while
-    /// signed out, so a stale answer never opens the gate before it.
-    private let isSignedIn: @MainActor () -> Bool
+    /// Nil while signed out or leaving, even before the session is cleared.
+    private let accountID: @MainActor () -> String?
+    /// An event `AnalyticsCatalog` refused (a call-site bug, never the user's): Debug stops at it, Release drops the
+    /// event and goes on. Tests count the calls.
+    private let onRefused: @MainActor (AnalyticsCatalog.Refusal) -> Void
+    /// Asked for every `AnalyticsCatalog.policyNamedEvents` event; `.unknown` (the default) drops them all.
+    private let policy: @MainActor () -> PolicyStanding
 
     init(sink: AnalyticsSink, flags: FeatureFlagProvider, defaults: UserDefaults,
-         isDemo: @escaping @MainActor () -> Bool, isSignedIn: @escaping @MainActor () -> Bool = { true }) {
+         isDemo: @escaping @MainActor () -> Bool, accountID: @escaping @MainActor () -> String?,
+         policy: @escaping @MainActor () -> PolicyStanding = { .unknown },
+         onRefused: @escaping @MainActor (AnalyticsCatalog.Refusal) -> Void = { assertionFailure("analytics: \($0)") }) {
         self.sink = sink
         self.flags = flags
         self.defaults = defaults
         self.isDemo = isDemo
-        self.isSignedIn = isSignedIn
-        optIn = defaults.string(forKey: Self.optInKey).flatMap(OptIn.init(rawValue:))
-        resetOwed = defaults.bool(forKey: Self.resetOwedKey)
+        self.accountID = accountID
+        self.policy = policy
+        self.onRefused = onRefused
     }
 
     // MARK: the gate
@@ -99,81 +156,175 @@ final class Analytics {
         return AnalyticsDestination(config)
     }
 
-    private var gate: AnalyticsDestination? {
-        guard isSignedIn() else { return nil }
+    /// The privacy-version gate (platform D322, the same exact match as the server's): an event in
+    /// `AnalyticsCatalog.namingPolicyVersions` goes only while both the account's current consent and the policy in force
+    /// are versions that name that event. A version that doesn't name it (older or newer), or either unknown, drops it.
+    /// Every other event passes.
+    nonisolated static func policyCovers(_ name: String, _ standing: PolicyStanding) -> Bool {
+        guard let named = AnalyticsCatalog.namingPolicyVersions[name] else { return true }
+        guard let consented = standing.consented, named.contains(consented),
+              let inForce = standing.inForce, named.contains(inForce) else { return false }
+        return true
+    }
+
+    /// The policy-named events `standing` covers.
+    nonisolated static func coveredEvents(_ standing: PolicyStanding) -> Set<String> {
+        AnalyticsCatalog.policyNamedEvents.filter { policyCovers($0, standing) }
+    }
+
+    /// Closed while nobody is signed in or a sign-out is under way, and after a withdrawal of consent,
+    /// answered or not.
+    private func gate(_ standing: PolicyStanding) -> AnalyticsDestination? {
+        guard !standing.consentWithdrawn else { return nil }
         return Self.destination(flag: flags.newest(.analyticsEnabled), config: flags.newestAnalytics, optIn: optIn,
                                 demo: isDemo())
     }
 
     // MARK: what call sites see
 
-    /// One event, if the gate is open now (it is asked again first, so an event never rides on a stale answer).
+    /// One event, if the catalogue lists it and the gate is open now (it is asked again first, so an event never rides
+    /// on a stale answer).
     func track(_ event: AnalyticsEvent) {
+        #if DEBUG
+        onTrack?(event)
+        #endif
+        deliver(event.name, properties: event.properties)
+    }
+
+    /// The one path to the sink: `AnalyticsCatalog.check` first, before the gate, so a refused event never reaches the
+    /// sink and is refused whether or not the user opted in (Debug finds the bug without a destination). A refusal
+    /// calls `onRefused` once and drops the event. Internal, not private: the tests send what a typed event can't.
+    func deliver(_ name: String, properties: [String: String]) {
+        if let refusal = AnalyticsCatalog.check(name: name, properties: properties) {
+            onRefused(refusal)
+            return
+        }
         reevaluate()
-        guard running != nil else { return }
-        sink.capture(event.name, properties: event.properties)
+        guard running != nil, Self.policyCovers(name, policy()) else { return }
+        sink.capture(name, properties: properties)
     }
 
     /// The gate again: closed → stop (the queue goes); another destination → stop, then start with it; the same →
-    /// nothing. After every newest-config change (`FeatureFlagProvider.onNewest`) and at launch.
+    /// nothing, unless the standing stopped covering a policy-named event it covered since the queue was last dropped
+    /// (`queueCovers`): then the queue goes (stop, start again with the same id). The SDK runs `beforeSend` only at
+    /// capture and uploads a stored batch as it is (posthog-ios 3.98.2), so dropping the queue is the only way an event
+    /// the rules no longer allow never leaves. The same holds for a queue an earlier process left on disk: dropped before
+    /// a start under narrower rules, and dropped while the gate is closed even if nothing runs in this process (that
+    /// may drop a queue a later start could have sent, the safe side). After every newest-config change
+    /// (`FeatureFlagProvider.onNewest`), every change of what the gate reads (`observeInputs`), a sign-out's start
+    /// (`AuthService.onLeaveStart`), a withdrawal (`ConsentState`), at launch and before every event.
+    ///
+    /// Running only once the sink says it started: a start it refused (a purge that failed, a config that drifted)
+    /// leaves nothing running, so events are dropped, and the queue's coverage and the owed reset as they were, so the
+    /// next reevaluation tries again with the same care.
     func reevaluate() {
         noteInputs()
-        let next = gate
-        guard next != running else { return }
+        let standing = policy()
+        let next = gate(standing)
+        let covered = Self.coveredEvents(standing)
+        var held = queueCovers
+        if let running, next == running, !resetOwed {
+            if let held, !held.isSubset(of: covered) {
+                sink.stop()
+                guard sink.start(running, newID: false) else {
+                    self.running = nil
+                    return
+                }
+            }
+            queueCovers = covered
+            return
+        }
         if running != nil {
             // The old project's queue goes; it never reaches the new one.
-            sink.stop()
-            running = nil
+            stopNow()
+            held = nil
         }
-        guard let next else { return }
-        sink.start(next, newID: resetOwed)
+        guard let next else {
+            if held != nil { stopNow() }
+            return
+        }
+        // A queue an earlier process left, captured under rules that named more: gone before the SDK reads it.
+        if let held, !held.isSubset(of: covered) { sink.stop() }
+        guard sink.start(next, newID: resetOwed) else { return }
         running = next
-        if resetOwed { setResetOwed(false) }
+        queueCovers = covered
+        if resetOwed { defaults.removeObject(forKey: Self.resetOwedKey) }
     }
 
-    /// The prompt's two buttons (a swipe is `false`) and Profile → Privacy's switch. Off: the queue goes now, and the
-    /// next opt-in starts with a new id.
+    /// Runs `reevaluate()` whenever something the gate reads changes and can be observed (the sign-in and a sign-out
+    /// under way, demo data, the consent standing), not only at the next event: a closing gate drops the queue before
+    /// the SDK's next flush. By the live graph (`ScreenModels`); it renews itself, and a second call does nothing.
+    func observeInputs() {
+        guard !observing else { return }
+        observing = true
+        armObservation()
+    }
+
+    @ObservationIgnored private var observing = false
+
+    private func armObservation() {
+        withObservationTracking {
+            _ = accountID()
+            _ = isDemo()
+            _ = policy()
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                self?.reevaluate()
+                self?.armObservation()
+            }
+        }
+    }
+
+    /// Save this account's answer. Off drops the queue and resets the ID.
     func setOptIn(_ on: Bool) {
+        guard let account = accountID() else { return }
+        // Written first, so a kill between the two can't lose the reset.
+        if !on { defaults.set(true, forKey: Self.resetOwedKey) }
+        let answer: OptIn = on ? .optedIn : .optedOut
+        defaults.set(answer.rawValue, forKey: Self.answerKey(account))
+        answerRevision += 1
         if on {
-            optIn = .optedIn
-            defaults.set(OptIn.optedIn.rawValue, forKey: Self.optInKey)
             reevaluate()
         } else {
-            // Written first, so a kill between the two can't lose the reset.
-            setResetOwed(true)
-            optIn = .optedOut
-            defaults.set(OptIn.optedOut.rawValue, forKey: Self.optInKey)
             stopAndForget()
         }
     }
 
-    /// Every wipe (sign-out, deletion, a final 401, another account; `AppState.wiped`): the id resets, the queue goes,
-    /// and the answer is forgotten, so whoever signs in next is asked after their own onboarding.
+    /// Every wipe drops the queue and ID, even when the sink has yet to start.
     func accountLeft() {
-        setResetOwed(true)
+        Self.clearInstallOptIn(defaults: defaults)
         stopAndForget()
-        optIn = nil
-        defaults.removeObject(forKey: Self.optInKey)
     }
 
-    /// What `accountLeft()` leaves in `defaults`, for a wipe that runs without this owner (one resumed at launch,
-    /// `AuthService.wipeSharedLocalData`): the answer gone, the next start with a new id.
-    nonisolated static func forgetAnswer(defaults: UserDefaults) {
-        defaults.removeObject(forKey: optInKey)
+    /// Auth decides ownership before publishing a restored session. Reset the old SDK ID and queue before any start.
+    nonisolated static func resolveInstallOptIn(defaults: UserDefaults, account: String? = nil) {
+        guard let legacy = defaults.object(forKey: optInKey) else { return }
         defaults.set(true, forKey: resetOwedKey)
+        if let account, let value = legacy as? String, OptIn(rawValue: value) != nil,
+           defaults.object(forKey: answerKey(account)) == nil {
+            defaults.set(value, forKey: answerKey(account))
+        }
+        defaults.removeObject(forKey: optInKey)
     }
 
-    /// The prompt (after the onboarding, once): only where an answer means something.
+    /// A wipe can run at launch before the analytics owner exists.
+    nonisolated static func clearInstallOptIn(defaults: UserDefaults) {
+        defaults.set(true, forKey: resetOwedKey)
+        defaults.removeObject(forKey: optInKey)
+    }
+
+    /// The question (the first run's own step before Apple Health, `OnboardingCoordinator.showsAnalyticsStep`, or past it
+    /// once as a sheet over the tabs, `.showsAnalyticsAsk`): only where an answer means something.
     var showsPrompt: Bool {
         let inputs = currentInputs
-        return optIn == nil && inputs.canSend && inputs.available
+        return accountID() != nil && optIn == nil && inputs.canSend && inputs.available
     }
 
     /// Profile → Privacy's switch: where the prompt could show, and always while opted in, so it can be withdrawn
     /// even with the flag off.
     var showsToggle: Bool {
         let inputs = currentInputs
-        return inputs.canSend && (inputs.available || optIn == .optedIn)
+        return accountID() != nil && inputs.canSend && (inputs.available || optIn == .optedIn)
     }
 
     // MARK: private
@@ -204,10 +355,12 @@ final class Analytics {
         inputsRevision += 1
     }
 
-    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process.
+    /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process. A purge that
+    /// failed keeps `queueCovers`, so the next reevaluation with the gate closed tries it again.
     private func stopNow() {
-        sink.stop()
+        let purged = sink.stop()
         running = nil
+        if purged { queueCovers = nil }
     }
 
     /// An opt-out or a sign-out: stopped, and the stored id deleted now, not only at the next start (`resetOwed`
@@ -215,10 +368,5 @@ final class Analytics {
     private func stopAndForget() {
         stopNow()
         sink.forgetID()
-    }
-
-    private func setResetOwed(_ owed: Bool) {
-        resetOwed = owed
-        defaults.set(owed, forKey: Self.resetOwedKey)
     }
 }

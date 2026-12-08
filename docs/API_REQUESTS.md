@@ -3,6 +3,159 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Hydration: the expected consent grant on data writes (open, 2026-12-08)
+
+Follow-up to platform #342.
+
+- **Motivation.** The app revalidates the consent grant with `GET /v1/me` before draining hydration data writes. If
+  another device withdraws and regrants consent between that read and the write, the server can admit a drink staged
+  under the withdrawn grant.
+- **Desired shape.** Add an optional header or field to `POST /v1/hydration/logs`, `PATCH /v1/hydration/logs/{id}`,
+  `PUT /v1/hydration/tags/{id}` and `POST /v1/hydration/tags/{id}/restore`. It carries the grant the app staged the
+  write under, using `policy_version` and `granted_at` as returned by `GET /v1/me`. Compare it with the current grant
+  inside the write transaction and return `403 consent_required` on a mismatch. When the header or field is absent,
+  keep today's behaviour.
+
+## Meal recognition from a photo (D3, 2026-12-07)
+
+From building the app side of platform #334 (D370–D374) against the contract and its fixtures (nothing served yet).
+
+1. **MR1: the server's `market` list (P3).**
+   - **Motivation.** `NutritionRecognitionImagePost.market` must be "an ISO 3166-1 alpha-2 code from the server's
+     list" (else `422`), but the list is neither in API.md nor in `GET /v1/config`. A region the server doesn't list
+     would cost the user a refused photo, so the app sends no `market` (allowed: absent is fine) and loses the
+     `match_basis` `market` hint.
+   - **Desired shape.** `GET /v1/config` → `nutrition.markets: [string]` (or the list written into API.md next to the
+     field). The app sends `Locale.current.region` only when it is listed.
+   - **Screens.** Food picker → Photo (the request only; nothing visible).
+2. **MR2: the AI recipient in the contract's consent text (P2, question).**
+   - **Motivation.** The owner decided on 2026-12-07 that the server calls Anthropic's API directly for now, not Vertex
+     AI. API.md → The AI consent → "What the app does" (purpose `meal_photo`) and D371 still say "Anthropic's Claude
+     through Google Cloud's Vertex AI, EU endpoint". The app's consent sheet names the recipient as "Anthropic (USA)"
+     (one string per language, so it switches back easily).
+   - **Desired.** API.md and the privacy version that `model.NamesMealPhotoAI` will list name the same recipient and
+     the transfer to the USA, so the sheet, the privacy text and the server agree before any `granted` is accepted.
+3. **MR3: the four new codes in the app's `APIErrorCode` (question).** The platform's mirror adds
+   `ai_consent_required`, `recognition_quota`, `image_unsupported` and `recognition_not_open` with D2; the app adds them
+   now (with `consent_changed`), because `APIError` carries the typed code only. Please keep the four strings exactly
+   as in Errors → Meal recognition in D2.
+
+## Coach brief (RFT-171, 2026-12-03)
+
+From mirroring `GET /v1/coach/brief` (API.md 2026-12-03, D358-D361) for the brief card and the Why sheet. The contract
+carries yesterday's effect (`yesterday.effect`, `fuel.delta.reason`), the calibration progress (`calibration`) and the
+two levers; those are not gaps. Strain so far is not a gap either (it comes from today's score read).
+
+1. **CB1: the recovery reason's `usual` (P2).**
+   - **Motivation.** The Why sheet shows, per reason, the value, the account's usual and a small ruler between them
+     (the coach plan's reason rows). In every recovery example (`recovery_high`, `recovery_medium`, `recovery_low`) and
+     in `fuel_low`, `availability_*` and `underfueled_yesterday`, `usual` is `null`; only `load_above_usual` and
+     `load_below_usual` carry one. The recovery row, the first one on the sheet, would have a value and no ruler.
+   - **Desired shape.** `reasons[].usual` for `recovery_*` = the account's recovery baseline in the same `unit`
+     (`score`, 0-100), `null` while the baseline calibrates (`calibration.nights < nights_needed`). The ruler stays
+     out of the contract: the app draws it from `value` and `usual` and never computes a figure.
+   - **Screens.** Today -> the brief's Why sheet, Recovery section. Until it is served, the row shows the value alone.
+2. **CB2: is `usual` for `fuel_low` meant to stay `null`? (question)** API.md says "the mean daily energy balance
+   against the rule-independent plan, negative below it", so zero is the usual. The app will show no ruler for it and
+   needs no change; a line in API.md that `null` is intended would settle it.
+3. **CB3: why a recovery is `estimated` (P3).** `quality` `estimated` has two causes, a morning check-in and a short
+   baseline (`short_history`). The card's "estimated" sentence ("from your check-in" vs "while your baseline builds")
+   needs to know which; the app now guesses from `calibration.nights`, which is wrong on a day that has both.
+   Desired: `reasons[].source` (open: `checkin`, `short_history`, `wearable`), or `null`.
+4. **CB4: the usual as a band (P3).** `usual` is one number, so the reason row's ruler draws the usual as a single
+   tick, not the "usual range" band the design shows. Desired: `usual_low` / `usual_high` next to `usual` (additive).
+5. **CB5: why the fuel pillar is `missing` (P3).** `confidence.fuel` `missing` means either nothing was logged or
+   fewer than 2 credible, complete days of the last 3. The design says "No food logged yesterday" only when that is
+   true. Desired: `fuel_days` / `fuel_days_needed` (like `calibration`), or a reason code per cause.
+6. **CB6: the sleep window's time zone (question).** `recover.bedtime_from/to` and `wake` are local `HH:MM` with no
+   offset. The app formats them as given; confirm they are in the account's time zone and that the app needs no
+   conversion when the phone is in another zone (travel).
+7. **CB7: a grant ID on `GET /v1/me` → `consent` (P2).**
+   - **Motivation.** The brief on disk is bound to the consent grant it was read under, and is dropped when the account's
+     grant changes. A withdrawal and a new agreement to the same policy version can follow within a second. Without an
+     ID, the app tells grants apart by `granted_at` exactly as served (microseconds included, kept as text in the store:
+     `Consent.grant`, Codex r2 on #184). That holds only while the platform writes `granted_at` the same way in every
+     answer.
+   - **Desired shape.** `consent.grant_id` (opaque string, a new value per grant row), additive. The app would compare it
+     in place of `granted_at`.
+   - **Screens.** None directly: Today's brief card and Why sheet, after a withdrawal and a new agreement.
+8. **CB10: which privacy versions name the status (P2).** A non-normal `PUT /v1/me/status` answers `403
+   consent_required` until the account consents to a version that names the status (D332). The app sends the user to
+   the consent screen only when agreeing can help, so it needs the list (like `NamesProfileBody`), or a field in
+   `GET /v1/config` → the policy in force names the status. Until then the sheet shows one inline line and never the
+   consent screen (`ConsentState.statusVersions` is empty). Screens: the status sheet (`coach/status-sheet`).
+9. **CB11: `Trend` `avg`, `min`, `max` without status days (P3).** Plan 13.8 leaves status days out of averages. The
+   served `avg`/`min`/`max` include them, so the app recomputes from the points when a status day is in the window
+   (served values verbatim otherwise). Desired: additive `avg_excl_status`, `min_excl_status`, `max_excl_status` (or the
+   served values already excluding them), so the app and the web agree. Screens: Insights (`coach/trend-with-status`).
+10. **CB8 / G10: which stored field clears each `setup.missing` code (P2).** PR #196 confirmed that `birth_year` comes
+    from `PATCH /v1/me`. The `weight` requirement uses `body_mass_kg` on `PUT /v1/nutrition/n2r/profile`. Account `weight_kg`
+    is independent. The goal profile supplies goal and height. The goal-profile `PUT` requires account-calendar year −
+    birth year ≥ 19. The app checks this before saving the birth year (`AccountClock.establishesAdulthood`).
+    Desired: one line per code in API.md, and the age rule. Screens:
+    `coach/setup-2-body`, Recovery profile in coach setup, `coach/setup-3-done`.
+11. **CB9: a partial goal-profile write (P3).** Answered by D381 (platform PR #333, 2026-12-07). CB12 supersedes
+    the proposed `PATCH`. The supported read-modify-write flow uses full replacement with conditional `PUT`.
+    Screen: `coach/setup-1-goal`.
+12. **G11: `nutrition_access` is undefined (question).** API.md lists it in `setup.missing` but not what grants it. The app
+    offers no setup while it is missing (nothing in the app can fix it) and only names it in the Fuel line. Desired: its
+    meaning, and what the user can do.
+13. **CB12: a conditional goal-profile write (P2).** Answered by D381 (platform PR #333, 2026-12-07). Use the
+    profile's `version` in `If-Match` for replacement `PUT` or `DELETE`, and `If-None-Match: *` to create with
+    `PUT`. A failed condition returns `412 precondition_failed` and includes `current` when read access allows.
+    Screens: `coach/setup-1-goal`, `coach/setup-2-body`, Nutrition settings → Training goal.
+
+Not requested now (phase 2, behind `coach.enabled`, nothing on screen): the weekly review, proposals, `generated_by`.
+
+## RYFT Plus (open, 2026-12-04)
+
+From RFT-144 (B3, the app's StoreKit side). The app follows API.md as it is; two questions:
+
+- **P1. Which environment did a `409 plus_unlinked` come from?** The app marks a sandbox purchase "Test purchase" from
+  `plus.environment`, but a `409` carries no `plus`. Support's "not linked yet" copy then can't tell a TestFlight or
+  sandbox purchase (which never links) from a production one. An `environment` in that error's body, or a documented
+  rule, would let the app say which.
+- **P2. A subscription that outlives a deleted account.** After account deletion (B2's full-erasure rule) the App Store
+  subscription keeps renewing until the user cancels it. On a new RYFT account, the same Apple Account's transactions
+  get `409 plus_unlinked`, and the app can only point to support. Should the platform relink a renewal whose original
+  account was erased, or document that support does? The app warns before deletion either way (step 3).
+
+## Muscle map (open, 2026-12-03)
+
+From the Figma hand-over (`docs/work/2026-12-03-figma-handover/muscle-map/ui.md`). The owner decided on the contract's
+three states and on `sets_7d` for the colour strength, so the map needs no new field. One question:
+
+- **MM1. Is `muscles` served?** API.md says both "served in D309" (under `DayDetail.muscles`) and "Muscle freshness is
+  not served yet" (under Fitness fields). Which is true on production, and from which date.
+
+Not requested here, because each needs a platform design first: the photo food log (frames `n3` to `n11`), "Coach
+fragen" (`c1`), the weekly review (`i5`), an expected VO₂ max band (`f6`), a split of the muscular load by body region
+(`f10`).
+
+## RYFT Age presentation (open, 2026-12-01)
+
+- Return `weeks_for_full` and `weeks_for_preliminary` with a preliminary answer, or document the thresholds as stable. The app uses 5 and 2 from the current contract.
+- Consider a `confidence_reasons` list of input names and `preliminary` so the explanations can follow future model changes. The app uses the current rules and the returned input states.
+- **Which policy version names RYFT Age.** API.md asks the app to send `POST /v1/recompute` for 180 days after a grant to a version that names RYFT Age, but nothing tells the app whether a version does. A flag on `GET /v1/config` (e.g. `privacy_policy_names_age`) or a list of the data a version names would let it. Until then the app sends no recompute for RYFT Age; the operator's one-off rescore after the January version covers it.
+
+## Recovery check-in: a conditional PUT (open, 2026-11-29)
+
+From #153 (morning check-in), Codex's second review. The app queues a check-in offline and replays it later, after a
+relaunch too. If another device (or the web) answered the same night meanwhile, a plain
+`PUT /v1/recovery/checkins/{date}` overwrites the newer answer.
+
+1. **RC1: a precondition on `PUT /v1/recovery/checkins/{date}` (P2).**
+   - **What the app does now (client-only, shipped in #153).** Each queued answer keeps the `updated_at` of the server
+     answer it was edited from (none for a new one). Before a replay, the app reads `GET /v1/recovery/checkins/{date}`.
+     It sends only while the server still has that answer (or none). If the server has a newer one, the app keeps the
+     server's answer, drops the queued one and shows "couldn't be saved". If the server already has exactly the queued
+     answer (the PUT landed before the app quit), the app sends nothing. **What stays open:** a write that lands between
+     that read and the PUT (one request's length) can still be overwritten.
+   - **Proposal.** Accept an optional `If-Unmodified-Since: <updated_at>` header (or a `base_updated_at` body field;
+     absent means "no answer yet") and answer `412 precondition_failed` with the current `RecoveryCheckin` when the
+     stored `updated_at` differs, or when an answer exists and the precondition says none. With that, the app drops
+     its GET-before-replay and keeps the conservative rule: it never replays over a newer server answer.
+
 ## Sync: an invalid record is ignored, not the whole request (open, 2026-11-22)
 
 From the hotfix `fix/sync-invalid-workout`. In production, one account's `POST /v1/sync` was answered `422` 20 times
@@ -33,6 +186,16 @@ with `end == start` (another app's, or a manual entry). Written against API.md a
      reasons, so what older builds still send shows too.
    - **Question.** Can anything else answer a sync page with `422` or `400` because of one record's content? For
      example a time Go can't parse (a year before 0001 or after 9999). The app would mirror it too.
+
+## Consent and the sync status cache (open, 2026-11-22)
+
+1. **`GET /v1/me/sync` → `gate` is always current.**
+   - **The problem:** the answer is cached for 10 s per user (API.md; `syncstatus.go:84-143`). Nothing drops it on `POST` or `DELETE /v1/me/consent`, or on `POST /v1/me/invite`. So a status read right after a consent still says `consent_required`.
+   - **Proposal:**
+     - Cache the rest of the status, but set `gate` from the request's user on every answer (`gateFor(userOf(r))`). The auth middleware has already loaded that row.
+     - Unlike deleting the cache entry on consent, this also holds when several API instances run, each with its own cache.
+     - API.md would read: "Cheap to call (cached 10 s per user); `gate` is always current."
+   - **Until then:** the app ignores `consent_required` and `null` in a status asked within 10 s of its own consent `204`. It relies on `GET /v1/me` and on the uploads' own `403` / `X-RYFT-Gate` instead. See `docs/work/2026-11-22-consent-agree-lag/design.md` §4.4 R2 and ADR 0025.
 
 ## Notifications (open, 2026-11-22)
 
@@ -744,3 +907,14 @@ platform's row is the root of it (`STATUS.md` → Incidents).
 - **"load" on the Today card:** `Session.strain` is "the muscular load alone on
   the strain scale". The card shows that ("Done · load 10.6"). The summary shows
   `muscular_trimp` as *Muscular load* and `strain` as *Strain*.
+
+## Sleep stage totals and unstaged sleep (RFT-173 F-44)
+
+Does the `stages` response omit minutes classified only as `asleep`? API.md:2665 describes named-stage percentages as a
+share of staged sleep. Please document whether named-stage minutes can sum to less than `total_min` and whether unstaged
+minutes are served separately. The app shows any positive remainder as Asleep.
+
+## Days without meals in the nutrition summary (RFT-173 F-46)
+
+For `GET /v1/nutrition/summary`, please document whether days without meals are omitted or returned with complete zero
+totals. The app shows an absent day as unknown and a served complete zero as zero.

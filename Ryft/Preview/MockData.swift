@@ -31,37 +31,86 @@ enum MockData {
                                                 kinds: [.energy, .hr, .hrv, .resp, .sleep, .spo2, .workout],
                                                 lastSeen: .now.addingTimeInterval(-1_800)),
                                      UserSource(name: "Alex's iPhone", bundleId: "com.apple.health.3F0A",
-                                                kinds: [.steps], lastSeen: .now.addingTimeInterval(-600))])
+                                                kinds: [.steps], lastSeen: .now.addingTimeInterval(-600))],
+                           weightKg: 78.2, weightSource: .healthkit,
+                           weightMeasuredAt: .now.addingTimeInterval(-3_600), servesBodyFields: true)
 
     /// Oldest first; the last element is today: the day the process first read the mock.
     static let history: [DailyScore] = nights.map(\.score)
 
+    /// The mock's day: the one its nights were built for, for the life of the process (`MockTrain.history` is frozen the
+    /// same way, and the workout→session links agree only while both are). Every read here, and every preview, demo
+    /// helper or test that pairs with this data, anchors to it, never to `.now`: past midnight `.now` is a day the table
+    /// doesn't have, `detail(for: .now)` comes back empty (CI, 2026-11-23 and 2026-12-06). A relaunch starts a new day.
+    static var today: Date { window.lastDay }
+    static var calendar: Calendar { window.calendar }
     static var todayScore: DailyScore { history[history.count - 1] }
 
-    /// The mock's day is the one its nights were built for, for the life of the process (`MockTrain.history` is frozen the
-    /// same way, and the workout→session links agree only while both are). Every read below anchors to it, never to
-    /// `.now`: past midnight `.now` is a day the table doesn't have, `detail(for: .now)` came back empty and
-    /// `todayDetail.workouts[0]` trapped with "Index out of range" (CI, 2026-11-23 00:00:15). A relaunch starts a new day.
-    static var todayDetail: DayDetail { Window(nights: nights).today }
+    static var todayDetail: DayDetail { window.today }
 
-    static func detail(for date: Date) -> DayDetail { Window(nights: nights).detail(for: date) }
+    static func detail(for date: Date) -> DayDetail { window.detail(for: date) }
+    static func detail(for day: String) -> DayDetail { window.detail(for: day) }
+
+    private static let fitnessLoad = TrainingLoad(
+        cardio: LoadPart(acute7D: 612, chronic28DWeekly: 540, ratio: 1.13, optimalLow: 432, optimalHigh: 702,
+                         state: .optimal, daysWithData: 27, windowDays: 28),
+        muscular: LoadPart(acute7D: 118, chronic28DWeekly: 150, ratio: 0.79, optimalLow: 120, optimalHigh: 195,
+                           state: .below, daysWithData: 28, windowDays: 28)
+    )
+
+    static var fitnessNewAccount: DayDetail {
+        let load = TrainingLoad(
+            cardio: LoadPart(acute7D: 180, chronic28DWeekly: 45, ratio: nil, optimalLow: nil, optimalHigh: nil,
+                             state: nil, daysWithData: 6, windowDays: 28),
+            muscular: LoadPart(acute7D: 0, chronic28DWeekly: 0, ratio: nil, optimalLow: nil, optimalHigh: nil,
+                               state: nil, daysWithData: 0, windowDays: 28)
+        )
+        return DayDetail(score: DailyScore(day: todayScore.day, trainingLoad: load), sleep: nil, workouts: [])
+    }
+
+    private static func fitnessMuscles(on date: Date, calendar: Calendar) -> [MuscleFreshness] {
+        let start = calendar.startOfDay(for: date)
+        let recent = start.addingTimeInterval(-6 * 3_600)
+        let earlier = start.addingTimeInterval(-30 * 3_600)
+        let older = DayFormat.shift(start, days: -8, calendar: calendar)
+        let samples: [(Muscle, Int, Date?, Int)] = [
+            (.chest, 38, recent, 14), (.lats, 64, earlier, 9), (.upperBack, 71, earlier, 9), (.traps, 100, nil, 0),
+            (.frontDelts, 56, recent, 10), (.sideDelts, 83, earlier, 5), (.rearDelts, 72, earlier, 7),
+            (.biceps, 63, earlier, 8), (.triceps, 45, recent, 12), (.forearms, 86, earlier, 4), (.abs, 92, earlier, 4),
+            (.obliques, 91, earlier, 3), (.lowerBack, 84, earlier, 5), (.glutes, 68, earlier, 9),
+            (.quads, 77, earlier, 8), (.hamstrings, 79, earlier, 6), (.adductors, 95, earlier, 3), (.calves, 100, older, 0),
+        ]
+        return samples.map { muscle, freshness, trainedAt, sets in
+            let state: FreshnessState = if freshness < 50 { .fatigued } else if freshness < 80 { .recovering } else { .fresh }
+            return MuscleFreshness(muscle: muscle.rawValue, freshness: freshness, state: state,
+                                   lastTrainedAt: trainedAt, sets7D: sets)
+        }
+    }
 
     /// The nights as a value, so a test can build one at an instant far from the real date and read it.
     struct Window {
+        let calendar: Calendar
+        let lastDay: Date
         let nights: [Night]
 
         /// A window of the 90 nights ending on the day of `instant`.
-        init(endingOn instant: Date) { nights = MockData.makeNights(today: Calendar.current.startOfDay(for: instant)) }
-        init(nights: [Night]) { self.nights = nights }
-
-        /// The last night's day, as a date.
-        var lastDay: Date { nights.last.flatMap { DayFormat.date(from: $0.score.day) } ?? .now }
+        init(endingOn instant: Date, calendar phoneCalendar: Calendar = .current) {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = phoneCalendar.timeZone
+            let lastDay = calendar.startOfDay(for: instant)
+            self.calendar = calendar
+            self.lastDay = lastDay
+            nights = MockData.makeNights(today: lastDay, calendar: calendar)
+        }
 
         /// The window's own last day, whatever the wall clock says.
         var today: DayDetail { detail(for: lastDay) }
 
         func detail(for date: Date) -> DayDetail {
-            let day = DayFormat.string(from: date)
+            detail(for: DayFormat.string(from: date, calendar: calendar))
+        }
+
+        func detail(for day: String) -> DayDetail {
             guard let night = nights.first(where: { $0.score.day == day }) else {
                 return DayDetail(score: .empty(day: day), sleep: nil, workouts: [])
             }
@@ -75,7 +124,20 @@ enum MockData {
                 linked.muscularLoad = sessions.first { $0.id == w.sessionId }?.muscularTrimp
                 return linked
             }
-            return DayDetail(score: night.score, sleep: night.sleep, strain: strain, workouts: workouts)
+            var detail = DayDetail(score: night.score, sleep: night.sleep, strain: strain, workouts: workouts)
+            // Load and cardio come with the night's score (`makeNights`); the muscles are the detail's only.
+            let yesterday = DayFormat.shift(lastDay, days: -1, calendar: calendar)
+            if day == nights.last?.score.day || day == DayFormat.string(from: yesterday, calendar: calendar),
+               let date = DayFormat.date(from: day, calendar: calendar) {
+                detail.muscles = MockData.fitnessMuscles(on: date, calendar: calendar)
+            }
+            return detail
+        }
+
+        func dayKeys(endingAt end: Date, count: Int) -> [String] {
+            (0..<count).reversed().map {
+                DayFormat.string(from: DayFormat.shift(end, days: -$0, calendar: calendar), calendar: calendar)
+            }
         }
     }
 
@@ -122,10 +184,10 @@ enum MockData {
         return WorkoutDetail(workout: w, hr: hr, zoneMin: zones, trimp: trimp.rounded())
     }
 
-    static func sleepRange(_ kind: SleepRangeKind) -> SleepRange {
-        let window = DayFormat.days(endingAt: Window(nights: nights).lastDay, count: kind.days)
-        let days = Set(window)
-        let selected = nights.filter { days.contains($0.score.day) }
+    static func sleepRange(_ kind: SleepRangeKind, in window: Window = Self.window) -> SleepRange {
+        let keys = window.dayKeys(endingAt: window.lastDay, count: kind.days)
+        let days = Set(keys)
+        let selected = window.nights.filter { days.contains($0.score.day) }
         let list = selected.map { n in
             SleepNight(day: n.score.day, totalMin: n.sleep.totalMin, stages: n.sleep.stages,
                        quality: n.sleep.quality, start: n.sleep.start, end: n.sleep.end,
@@ -137,7 +199,7 @@ enum MockData {
         let bedtimes = selected.compactMap { n in
             n.sleep.start.flatMap { bed in n.sleep.end.map { SleepBedtime(day: n.score.day, bed: bed, wake: $0) } }
         }
-        return SleepRange(range: kind.rawValue, from: window.first, to: window.last, days: list,
+        return SleepRange(range: kind.rawValue, from: keys.first, to: keys.last, days: list,
                           avgTotalMin: mean(list.compactMap(\.totalMin)), avgQuality: mean(list.compactMap(\.quality)),
                           avgInBedMin: mean(list.compactMap(\.inBedMin)), avgEfficiency: mean(list.compactMap(\.efficiency)),
                           avgConsistency: mean(list.compactMap(\.consistency)), bedtimes: bedtimes)
@@ -145,9 +207,9 @@ enum MockData {
 
     /// `GET /v1/trends` from the mock history: one point per scored day with a
     /// value (gaps absent, like the platform); `hrv`/`rhr` carry the latest baseline.
-    static func trend(_ metric: TrendMetric, range: TrendRange, today: Date? = nil) -> TrendSeries {
-        let window = Set(DayFormat.days(endingAt: today ?? Window(nights: nights).lastDay, count: range.days))
-        let days = history.filter { window.contains($0.day) }
+    static func trend(_ metric: TrendMetric, range: TrendRange, today: Date? = nil, in window: Window = Self.window) -> TrendSeries {
+        let keys = Set(window.dayKeys(endingAt: today ?? window.lastDay, count: range.days))
+        let days = window.nights.map(\.score).filter { keys.contains($0.day) }
         let points = days.compactMap { d in metric.mockValue(in: d).map { TrendPoint(day: d.day, value: $0) } }
         let values = points.compactMap(\.value)
         let baseline: Double? = switch metric {
@@ -203,11 +265,43 @@ enum MockData {
         let workouts: [Workout]
     }
 
-    private static let nights: [Night] = makeNights(today: Calendar.current.startOfDay(for: .now))
+    /// Builds the fixture window the first time a demo read needs it.
+    final class LazyWindow: @unchecked Sendable {
+        private let lock = NSLock()
+        private let now: @Sendable () -> Date
+        private let calendar: Calendar?
+        private var stored: Window?
 
-    private static func makeNights(today: Date) -> [Night] {
+        init(now: @escaping @Sendable () -> Date, calendar: Calendar? = nil) {
+            self.now = now
+            self.calendar = calendar
+        }
+
+        var value: Window {
+            lock.withLock {
+                if let stored { return stored }
+                let window = Window(endingOn: now(), calendar: calendar ?? .current)
+                stored = window
+                return window
+            }
+        }
+    }
+
+    /// Debug runs can set `RYFT_MOCK_NOW` to replay a midnight rollover.
+    static let fixture = LazyWindow(now: {
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment["RYFT_MOCK_NOW"], let instant = DateParsing.rfc3339(value) {
+            return instant
+        }
+        #endif
+        return .now
+    })
+
+    static var window: Window { fixture.value }
+    private static var nights: [Night] { window.nights }
+
+    private static func makeNights(today: Date, calendar cal: Calendar) -> [Night] {
         var rng = SeededRandom(seed: 42)
-        let cal = Calendar.current
         // Last 7 days of readiness, shaped like the board's trend line.
         let lastWeek = [72, 66, 75, 70, 79, 76, 84]
         var debt = 0.0
@@ -219,7 +313,7 @@ enum MockData {
         for i in 0..<historyDays {
             let offset = historyDays - 1 - i
             let date = cal.date(byAdding: .day, value: -offset, to: today) ?? today
-            let day = DayFormat.string(from: date)
+            let day = DayFormat.string(from: date, calendar: cal)
             let t = Double(i)
             let isToday = offset == 0
 
@@ -291,7 +385,7 @@ enum MockData {
             // A night of the board's week scored without a need: no performance either.
             let hasNeed = week.map { BoardWeek.asleepShare[$0] != nil } ?? true
             let debtShown = isToday ? BoardWeek.debtToday : offset == 1 ? BoardWeek.debtYesterday : Int(debt.rounded())
-            let score = DailyScore(
+            var score = DailyScore(
                 day: day, readiness: readiness, state: state, recovery: recovery, strain: strain,
                 steps: steps, activeKcal: kcal,
                 sleepPerformance: hasNeed ? performance : nil, sleepNeedMin: hasNeed ? need : nil, sleepActualMin: asleep,
@@ -303,6 +397,16 @@ enum MockData {
                 sleepNeedBaseMin: hasNeed ? sleepBase : nil, sleepNeedStrainMin: hasNeed ? needStrain : nil,
                 sleepNeedDebtMin: hasNeed ? needDebt : nil, sleepNeedNapMin: hasNeed ? needNap : nil, napMin: nap,
                 sleepQuality: quality, sleepConsistency: consistency)
+            // Fitness (load, cardio) on the score itself, as `GET /v1/days` sends it: the range refresh and the detail
+            // carry the same values, so whichever is the newest score (`Repository.newestScore`) shows all sections.
+            // Set on the detail alone, a range refresh after it dropped them (#172, `testFitnessSectionsInDemo`).
+            if offset <= 1 {
+                score.trainingLoad = fitnessLoad
+                score.vo2max = 47.5
+                score.vo2maxDelta7D = 0.4
+                score.hrrBpm = 33.5
+                score.activeMin = 74
+            }
             let sleep = SleepDetail(start: start, end: end, totalMin: asleep, inBedMin: inBed,
                                     efficiency: efficiency,
                                     stages: stages, quality: quality,
@@ -315,7 +419,7 @@ enum MockData {
             let dayStrain = DayStrain(trimp: Int((strain * 9).rounded()), hrMin: 900 + Int(rng.next(in: 0...200)),
                                       zoneMin: zones, steps: steps, activeKcal: kcal)
             out.append(Night(score: score, sleep: sleep, strain: dayStrain,
-                             workouts: workouts(on: date, index: i, isToday: isToday, strain: strain, rng: &rng)))
+                             workouts: workouts(on: date, index: i, isToday: isToday, strain: strain, calendar: cal, rng: &rng)))
         }
         return out
     }
@@ -348,10 +452,10 @@ enum MockData {
         return out
     }
 
-    private static func workouts(on date: Date, index: Int, isToday: Bool, strain: Double,
+    private static func workouts(on date: Date, index: Int, isToday: Bool, strain: Double, calendar: Calendar,
                                  rng: inout SeededRandom) -> [Workout] {
         func at(_ h: Int, _ m: Int) -> Date {
-            Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: date) ?? date
+            calendar.date(bySettingHour: h, minute: m, second: 0, of: date) ?? date
         }
         func make(_ n: Int, _ activity: String, _ start: Date, minutes: Int, avg: Double, max: Double,
                   kcal: Double, km: Double?, strain: Double) -> Workout {
@@ -466,7 +570,7 @@ enum DemoDataScenario: String {
     }
 
     /// The day without its night (`missingNight`).
-    static var missingNightDay: String { DayFormat.string(from: DayFormat.shift(.now, days: -3)) }
+    static var missingNightDay: String { DayFormat.string(from: DayFormat.shift(MockData.today, days: -3)) }
 
     func apply(to detail: DayDetail) -> DayDetail {
         switch self {
@@ -483,6 +587,11 @@ enum DemoDataScenario: String {
 /// `RyftDataSource` backed by `MockData`.
 struct MockDataSource: RyftDataSource {
     static let shared = MockDataSource()
+    var ageAnswer = MockRyftAge.ok
+    var dayWindow: MockData.Window?
+    var phoneCalendar: Calendar?
+    var fixture = MockData.fixture
+    var window: MockData.Window { dayWindow ?? fixture.value }
 
     func me() async throws -> User { MockData.user }
 
@@ -495,7 +604,7 @@ struct MockDataSource: RyftDataSource {
     }
 
     /// `p` applied on top of `u` (the mock platform keeps the user between patches).
-    func patchMe(_ p: UserPatch, on u: User) async throws -> User {
+    func patchMe(_ p: UserPatch, on u: User, now: Date = .now) async throws -> User {
         if p.sleepBaseMin != nil, p.sleepBaseManual == false { throw APIError.http(422, "conflicting baseline") }
         if p.maxHr != nil, p.maxHrManual == false { throw APIError.http(422, "conflicting max HR") }
         if let y = p.birthYear, !OnboardingCoordinator.birthYears(now: .now).contains(y) {
@@ -523,27 +632,48 @@ struct MockDataSource: RyftDataSource {
             maxHr = 190
             hrSource = .default
         }
+        var weight = u.weightKg
+        var weightSource = u.weightSource
+        var weighedAt = u.weightMeasuredAt
+        if let edit = p.weightKg {
+            if let edit {
+                guard (25...350).contains(edit) else { throw APIError.http(422, "weight_kg out of range") }
+                weight = (edit * 10).rounded() / 10
+                weightSource = .manual
+                weighedAt = now
+            } else if weightSource == .manual {
+                weight = MockData.user.weightKg
+                weightSource = MockData.user.weightSource
+                weighedAt = MockData.user.weightMeasuredAt
+            }
+        }
         return User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: p.tz ?? u.tz,
                     maxHr: maxHr, sleepBaseMin: base, sleepBaseSource: source,
                     sleepBaseLearnedMin: u.sleepBaseLearnedMin, sleepBaseLearnedAt: u.sleepBaseLearnedAt,
-                    notifications: u.notifications, consent: u.consent, birthYear: birthYear,
-                    maxHrSource: hrSource, sources: u.sources)
+                    notifications: u.notifications, betaAccess: u.betaAccess, consent: u.consent, birthYear: birthYear,
+                    maxHrSource: hrSource, sources: u.sources, accountHint: u.accountHint,
+                    goal: p.goal ?? u.goal, sex: p.sex ?? u.sex, weightKg: weight, weightSource: weightSource,
+                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields)
     }
 
     func days(from: Date, to: Date) async throws -> [DailyScore] {
-        let lo = DayFormat.string(from: from), hi = DayFormat.string(from: to)
-        return MockData.history.filter { $0.day >= lo && $0.day <= hi }
+        let calendar = phoneCalendar ?? .current
+        let lo = DayFormat.string(from: from, calendar: calendar), hi = DayFormat.string(from: to, calendar: calendar)
+        return window.nights.map(\.score).filter { $0.day >= lo && $0.day <= hi }
     }
 
     func day(_ date: Date) async throws -> DayDetail {
+        // The request's civil day survives a phone time-zone change while the window stays frozen.
+        let day = DayFormat.string(from: date, calendar: phoneCalendar ?? .current)
+        let detail = window.detail(for: day)
         #if DEBUG
-        return DemoDataScenario.requested?.apply(to: MockData.detail(for: date)) ?? MockData.detail(for: date)
+        return DemoDataScenario.requested?.apply(to: detail) ?? detail
         #else
-        return MockData.detail(for: date)
+        return detail
         #endif
     }
 
-    func sleep(range: SleepRangeKind) async throws -> SleepRange { MockData.sleepRange(range) }
+    func sleep(range: SleepRangeKind) async throws -> SleepRange { MockData.sleepRange(range, in: window) }
 
     func workouts(from: Date, to: Date) async throws -> [Workout] {
         MockData.allWorkouts.filter { $0.start >= from && $0.start <= to }
@@ -555,10 +685,12 @@ struct MockDataSource: RyftDataSource {
     }
 
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries {
-        MockData.trend(metric, range: range)
+        MockData.trend(metric, range: range, in: window)
     }
 
     func insights() async throws -> [Insight] { MockData.insights }
+
+    func age() async throws -> RyftAge { ageAnswer }
 
     func recompute(from: Date, to: Date) async throws {}
 

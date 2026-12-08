@@ -13,6 +13,7 @@ struct ScreenScaffold<Content: View>: View {
     /// The centred `RyftHeader` above the content. Today and Sleep in Nocturne draw their own `ScreenHeader` as the
     /// content's first row and pass `false` (design.md §P4-1, §P4-2); the content then starts at the safe-area top.
     var showsHeader = true
+    var refresh: (() async -> Void)?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -29,7 +30,9 @@ struct ScreenScaffold<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .background(Theme.background.ignoresSafeArea())
-        .refreshable { await screens.pullToRefresh() }
+        .refreshable {
+            if let refresh { await refresh() } else { await screens.pullToRefresh() }
+        }
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -100,17 +103,24 @@ struct InlineMessage: View {
     var isRetrying = false
     /// "Details" opens something (a sheet) instead of the inline toggle.
     var onDetails: (() -> Void)?
+    /// "Details" as a link in ink, like "Try again", rather than the quiet secondary label (the Plus failure notice).
+    var detailsAsLink = false
     /// Prefix of the buttons' identifiers: "<prefix>.retry", "<prefix>.details", "<prefix>.action".
     var identifier = "inlineMessage"
     /// A plain action, not a retry ("Garmin Connect in the App Store"): a text button in the buttons' row, after "Try
     /// again". Its title is already localized (`String(localized:)`) and shown verbatim.
     var action: (title: String, perform: () -> Void)?
+    var actionIdentifier: String?
+    /// When the action is a link, the hint says where it opens.
+    var actionLinkHint: Text?
     /// The glyph's ink; the sentence carries the words.
     var severity: Severity = .neutral
     /// Announce the sentence when the banner appears and when it changes.
     var announces = true
     /// The glyph, the sentence and the caption as one VoiceOver element.
     var readsAsOne = false
+    /// Overrides the retry title when the caller provides a Text label.
+    var retryLabel: Text?
 
     @State private var retrying = false
     @State private var showDetails = false
@@ -210,7 +220,9 @@ struct InlineMessage: View {
                     if isBusy {
                         Text(retryingTitle ?? "Trying again…").foregroundStyle(Theme.textSecondary)
                     } else {
-                        Text(retryTitle).foregroundStyle(Theme.textPrimary).modifier(InlineMessageLink())
+                        (retryLabel ?? Text(retryTitle))
+                            .foregroundStyle(Theme.textPrimary)
+                            .modifier(InlineMessageLink())
                     }
                 }
                 .font(.ryft(.button))
@@ -227,7 +239,10 @@ struct InlineMessage: View {
                     .modifier(InlineMessageLink())
             }
             .modifier(TextButtonFrame(stacked: stacked))
-            .accessibilityIdentifier("\(identifier).action")
+            .accessibilityHint(actionLinkHint ?? Text(verbatim: ""))
+            .accessibilityRemoveTraits(actionLinkHint == nil ? [] : .isButton)
+            .accessibilityAddTraits(actionLinkHint == nil ? [] : .isLink)
+            .accessibilityIdentifier(actionIdentifier ?? "\(identifier).action")
         }
         if let onDetails {
             Button(action: onDetails) {
@@ -237,7 +252,12 @@ struct InlineMessage: View {
             .accessibilityIdentifier("\(identifier).details")
         } else if details != nil {
             Button { showDetails.toggle() } label: {
-                Text(showDetails ? "Hide details" : "Details").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                if detailsAsLink {
+                    Text(showDetails ? "Hide details" : "Details").font(.ryft(.button)).foregroundStyle(Theme.textPrimary)
+                        .modifier(InlineMessageLink())
+                } else {
+                    Text(showDetails ? "Hide details" : "Details").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                }
             }
             .modifier(TextButtonFrame(stacked: stacked))
         }
@@ -306,7 +326,7 @@ struct UpdatedLabel: View {
     }
 }
 
-/// Today's one status line under the greeting: what the sync is doing, or how fresh the
+/// Today's one status line under the header: what the sync is doing, or how fresh the
 /// numbers are. Never a modal. Tapping it opens what's needed (a gate) or Sync details; a stale
 /// line ("Showing data from 14:05") has its own "Try again" unless the error card shows one.
 struct SyncStatusLineView: View {
@@ -990,6 +1010,7 @@ struct TrackerSetupCard: View {
     var later: (() -> Void)?
     /// Just my iPhone: "Add a tracker".
     var addTracker: (() -> Void)?
+    var checkSync: (() -> Void)?
 
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -1021,7 +1042,18 @@ struct TrackerSetupCard: View {
                 }
                 if isOpen {
                     Self.hairline
-                    content
+                    if let checkSync {
+                        VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
+                            VStack(alignment: .leading, spacing: 18) { content }
+                            Button(action: checkSync) {
+                                Text("Check sync").fixedSize(horizontal: false, vertical: true)
+                            }
+                            .ryftLink()
+                            .accessibilityIdentifier("trackerSetup.checkSync")
+                        }
+                    } else {
+                        content
+                    }
                 }
             }
         }

@@ -1,0 +1,38 @@
+{
+  "tags": [
+    {
+      "tag_id": "0b4a1f48-07a1-464f-a274-8ce9b4dcdc3a",
+      "name": null,
+      "volume_ml": null,
+      "drink_type": null,
+      "default_mode": null,
+      "caffeine_mg": null,
+      "revision": 2,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": "2026-12-07T12:30:00Z"
+    }
+  ],
+  "logs": [
+    {
+      "client_log_id": "c42f2a67-434b-44ed-9499-80b9df95036b",
+      "tag_id": null,
+      "volume_ml": null,
+      "drink_type": null,
+      "caffeine_mg": null,
+      "effective_hydration_ml": null,
+      "factor_version": null,
+      "logged_at": null,
+      "timezone": null,
+      "local_date": null,
+      "source": null,
+      "healthkit_sample_uuid": null,
+      "revision": 2,
+      "created_at": null,
+      "updated_at": null,
+      "deleted_at": "2026-12-07T12:31:00Z"
+    }
+  ],
+  "next_cursor": "AgAAAAAAAEAAgAAAAAAAAAEAAAAAAAAABw",
+  "has_more": false
+}

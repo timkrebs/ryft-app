@@ -45,6 +45,7 @@ final class FlagStore: FeatureFlagProvider {
     private(set) var remote: [String: Bool] = [:]
     /// The shown config's `analytics`, kept beside `remote` (`newestAnalytics`).
     private(set) var analytics: AnalyticsConfig?
+    private(set) var plusConfig: PlusConfig?
     private(set) var evaluatedAt: Date?
     private(set) var fetchedAt: Date?
     private(set) var ttl: TimeInterval = FlagStore.defaultTTL
@@ -53,6 +54,9 @@ final class FlagStore: FeatureFlagProvider {
     private(set) var launchFlags: Set<FeatureFlag> = []
     /// Arrived while screens were showing; applied on the next appearance.
     @ObservationIgnored private(set) var pending: Cached?
+    /// Bumped as a pending answer arrives. `newest` reads it, so what a kill switch hides (the check-in's sheet, a
+    /// workout's effort row) re-renders and closes at once, while screens reading `isOn` wait for their next appearance.
+    private(set) var newestRevision = 0
     /// Told the newest answer's App Attest mode (AA2): this store owns the per-account cache. Nil: nobody (tests).
     @ObservationIgnored private let appAttest: AppAttestor?
     /// The shown answer's `app_attest` (set in `show`, nil in `clear`).
@@ -96,6 +100,7 @@ final class FlagStore: FeatureFlagProvider {
 
     /// Like `isOn`, but a pending answer counts at once: a kill switch mustn't wait for the next screen.
     func newest(_ flag: FeatureFlag) -> Bool {
+        _ = newestRevision
         if launchFlags.contains(flag) { return true }
         return overrides[flag] ?? (pending?.config.flags ?? remote)[flag.rawValue] ?? flag.compiledDefault
     }
@@ -113,6 +118,12 @@ final class FlagStore: FeatureFlagProvider {
     var newestAnalytics: AnalyticsConfig? {
         if let pending { return pending.config.analytics }
         return analytics
+    }
+
+    var newestPlus: PlusConfig? {
+        _ = newestRevision
+        if let pending { return pending.config.plus }
+        return plusConfig
     }
 
     // MARK: remote
@@ -140,6 +151,7 @@ final class FlagStore: FeatureFlagProvider {
             pending = nil
         } else {
             pending = cached
+            newestRevision += 1
         }
         // The mode isn't on screen: a pending answer's counts at once.
         publishAppAttest()
@@ -187,6 +199,7 @@ final class FlagStore: FeatureFlagProvider {
     private func clear() {
         remote = [:]
         analytics = nil
+        plusConfig = nil
         evaluatedAt = nil
         fetchedAt = nil
         ttl = Self.defaultTTL
@@ -197,6 +210,7 @@ final class FlagStore: FeatureFlagProvider {
     private func show(_ cached: Cached) {
         remote = cached.config.flags
         analytics = cached.config.analytics
+        plusConfig = cached.config.plus
         evaluatedAt = cached.config.evaluatedAt
         fetchedAt = cached.fetchedAt
         ttl = Self.ttl(of: cached.config)

@@ -1,0 +1,23 @@
+{
+  "day": "2027-01-18",
+  "as_of": "2027-01-18T06:35:50Z",
+  "stale": false,
+  "setup": { "state": "ready", "missing": [] },
+  "stance": "paused",
+  "train": { "strain_target": null, "shift": [] },
+  "fuel": { "energy_kcal": 2190, "protein_g": 130, "carb_g": 260, "fat_g": 70,
+            "deficit": "paused", "deficit_reason": "protective", "deficit_signals": [],
+            "session_class": "REST", "session_class_source": "none",
+            "delta": { "energy_kcal": 180, "protein_g": 0, "carb_g": 45, "fat_g": 0, "reason": "deficit_paused" } },
+  "recover": { "bedtime_from": "21:00", "bedtime_to": "21:30", "wake": "06:30", "need_min": 510 },
+  "reasons": [
+    { "code": "recovery_low", "pillar": "recovery", "value": 31, "usual": null, "unit": "score", "days": null, "quality": "measured" },
+    { "code": "status_sick", "pillar": null, "value": null, "usual": null, "unit": null, "days": null, "quality": "measured" }
+  ],
+  "confidence": { "overall": "medium", "training": "measured", "recovery": "measured", "fuel": "missing" },
+  "calibration": null,
+  "guardrails": [],
+  "yesterday": { "strain": 8.4, "strain_target": { "min": 10.2, "max": 14.2 }, "energy_kcal": 1960, "energy_target_kcal": 2010,
+                 "stance": "hold", "effect": [] },
+  "levers": []
+}

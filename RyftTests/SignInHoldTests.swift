@@ -188,6 +188,24 @@ struct SignInHoldTests {
         #expect(rig.auth.needsNewPassword)
     }
 
+    /// An update to a social build (RFT-195) while a legacy recovery link is held: the launch that publishes its account
+    /// spends the marker without asking, since that build has no password form, and accepts no password update.
+    @Test func aHeldRecoveryLinkIsSpentWithoutAskingInASocialBuild() async throws {
+        let rig = try await refused()
+        rig.client.signInSession = .preview(id: accountB)
+        #expect(await rig.auth.handle(try #require(URL(string: "ryft://auth/callback?code=synthetic&type=recovery"))))
+        #expect(rig.auth.needsNewPassword == false)
+
+        rig.relaunch(signedInAs: accountB, authEntry: .social)
+        #expect(rig.auth.accountID == b, "the session restores")
+        #expect(rig.auth.needsNewPassword == false)
+        #expect(await rig.auth.updatePassword("synthetic-0123456789") == false)
+
+        // Spent, not parked: going back to a build with email doesn't ask either.
+        rig.relaunch(signedInAs: accountB)
+        #expect(rig.auth.needsNewPassword == false)
+    }
+
     /// The link was for the account that's held: another one coming in isn't asked, and the link's turn is over.
     @Test func aHeldRecoveryLinkIsntAnotherAccounts() async throws {
         let rig = try await refused()
@@ -325,8 +343,9 @@ struct SignInHoldTests {
         try rig.disk.expectNothingLeft()
     }
 
-    /// Why: the refused save leaves an inserted row in the context, the next pass's batch delete doesn't see it, and that
-    /// pass's save answers true and writes it. The debt has to outlive that answer.
+    /// A process that saw a refusal can't vouch for a later pass, so the debt outlives its true answer. (Before Codex
+    /// round 4 a row only inserted survived the next pass's batch delete and was written by its save; the wipe's first
+    /// save, `markParked`, now writes it before that batch delete takes it, so this pass leaves none.)
     @Test func aTruePassAfterARefusalDoesntEndTheDebt() async throws {
         let rig = try WipingAuth(signedInAs: WipeValues.accountA)
         rig.disk.session(checked: true)
@@ -340,7 +359,7 @@ struct SignInHoldTests {
         #expect(await logIn(rig, as: WipeValues.accountA))
 
         #expect(rig.answers == [false, true])
-        #expect(try rig.disk.inFile[.cachedDay] == 1, "the row a true wipe left")
+        #expect(try rig.disk.inFile[.cachedDay] == 0, "the first save wrote it, the batch delete took it")
         #expect(rig.ledgerOnDisk != nil)
 
         await rig.end(.user)

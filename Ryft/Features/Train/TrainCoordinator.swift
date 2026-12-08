@@ -128,12 +128,11 @@ final class TrainCoordinator {
 
     // MARK: starting
 
-    /// Every session starts with this id (quick starts, plans, empty, repeat). In the demo it goes on the demo's list
-    /// before the factory saves the row, so ending the demo discards it (ADR 0019).
-    private func newSessionID() -> UUID {
+    /// Capture the owner with the new id. In the demo the id goes on the list before the factory saves the row
+    /// (ADR 0019).
+    private func newSessionIdentity() -> (UUID, String?) {
         let id = UUID()
-        sync.sessionStarting(id)
-        return id
+        return (id, sync.sessionStarting(id))
     }
 
     private func start(_ s: LocalSession) {
@@ -144,24 +143,25 @@ final class TrainCoordinator {
 
     func startFromToday() {
         guard let today = library.today else { return }
-        let id = newSessionID()
-        start(SessionFactory.fromPlan(day: today.day, today: today, library: library.exercises, id: id, in: store))
+        let (id, owner) = newSessionIdentity()
+        start(SessionFactory.fromPlan(day: today.day, today: today, library: library.exercises, id: id, owner: owner,
+                                      in: store))
     }
 
     func start(day: PlanDay) {
         let today = library.today?.day.id == day.id ? library.today : nil
-        let id = newSessionID()
-        start(SessionFactory.fromPlan(day: day, today: today, library: library.exercises, id: id, in: store))
+        let (id, owner) = newSessionIdentity()
+        start(SessionFactory.fromPlan(day: day, today: today, library: library.exercises, id: id, owner: owner, in: store))
     }
 
     func startEmpty() {
-        let id = newSessionID()
-        start(SessionFactory.empty(id: id, in: store))
+        let (id, owner) = newSessionIdentity()
+        start(SessionFactory.empty(id: id, owner: owner, in: store))
     }
 
     func repeatSession(_ last: TrainSession) {
-        let id = newSessionID()
-        start(SessionFactory.repeating(last, library: library.exercises, id: id, in: store))
+        let (id, owner) = newSessionIdentity()
+        start(SessionFactory.repeating(last, library: library.exercises, id: id, owner: owner, in: store))
     }
 
     // MARK: presenting
@@ -300,6 +300,7 @@ final class TrainCoordinator {
     func demoAtLaunch(demoMode: Bool, signedIn: Bool, protectedDataAvailable: Bool) {
         sync.seedDemoSessions(signedIn: signedIn, protectedDataAvailable: protectedDataAvailable)
         if !demoMode { discardDemoWorkouts() }
+        sync.requeueOrphans()
     }
 
     // MARK: ending
@@ -328,10 +329,15 @@ final class TrainCoordinator {
         live = nil
     }
 
-    func discard(_ controller: SessionController) {
-        controller.discard()
+    /// Anything but `discarded` (`TrainSyncService.discard`: blocked, or not saved): the workout stays open, and the
+    /// screen says why.
+    @discardableResult
+    func discard(_ controller: SessionController) -> TrainSyncService.DiscardOutcome {
+        let outcome = controller.discard()
+        guard outcome == .discarded else { return outcome }
         live = nil
         active = nil
+        return outcome
     }
 }
 

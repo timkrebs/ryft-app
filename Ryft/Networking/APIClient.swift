@@ -19,6 +19,7 @@
 // Every request but the three App Attest routes carries `X-RYFT-App-Token` once `AppAttestor` has one; a
 // `403 app_attest_required` gets one new token and one more try, next to the 401's (ADR 0023).
 import Foundation
+import os
 import zlib
 
 enum APIError: LocalizedError {
@@ -253,6 +254,8 @@ protocol RyftDataSource {
     func workout(id: UUID) async throws -> WorkoutDetail
     func trends(metric: TrendMetric, range: TrendRange) async throws -> TrendSeries
     func insights() async throws -> [Insight]
+    /// `GET /v1/age` (RYFT Age, D336, behind `age.enabled`). A `403` reports its gate like every other request.
+    func age() async throws -> RyftAge
     func recompute(from: Date, to: Date) async throws
     /// Erases the account (data, then the Supabase user).
     func deleteMe() async throws -> AccountDeleted
@@ -264,6 +267,7 @@ final class APIClient: RyftDataSource {
     private let settings: Settings
     private let session: URLSession
     private let backgroundSession: URLSession
+    let mealRecognitionImageSession: URLSession
     private let tokens: AccessTokenProvider?
     private let sleep: @Sendable (Int) async throws -> Void
     /// Replaces the configured API URL (tests).
@@ -281,6 +285,11 @@ final class APIClient: RyftDataSource {
     static let maxUnavailableRetries = 3
     static let maxUnavailableWait = 30
     static let maxRateLimitWait = 60
+
+    /// Instruments (docs/work/2026-11-22-consent-agree-lag/design.md §6.4): an event `attempt` per round trip (method,
+    /// the route, status or transport, duration) and the interval `retry-wait` while a `503` is waited out. The route is
+    /// public, as a template: no query, no IDs, no days (`signpostRoute`, security review S-1).
+    static let signposter = OSSignposter(subsystem: "dev.timkrebs.ryft", category: "api")
 
     static let defaultConfiguration: URLSessionConfiguration = {
         let c = URLSessionConfiguration.default
@@ -313,14 +322,31 @@ final class APIClient: RyftDataSource {
     /// `SettingsWrite`, so a settings page hears within its deadline and a `429` or `503` is said at
     /// once (the user tries again). The `401` refresh-once stays: that's auth.
     @TaskLocal static var singleAttempt = false
+    @TaskLocal static var plusAttemptCheck: (@Sendable () async throws -> Void)?
+
+    /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
+    @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Hydration checks the account and its write or read gate again immediately before dispatch.
+    @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// The hydration outbox checks which grant a data write's refusal belongs to.
+    @TaskLocal static var deferredConsentGate = false
+
+    /// A `PATCH /v1/me` that sets sex or weight (#170, Codex round 2): asked right before each attempt leaves, after the
+    /// bearer and App Attest awaits and every retry's wait, since consent or the capability can change meanwhile. It
+    /// throws to stop the request (`AppState.BodyDetailsHeld`). Set by `AppState.patchUser`; other routes never ask it.
+    @TaskLocal static var bodyDetailsCheck: (@MainActor @Sendable () throws -> Void)? = nil
+
+    static func isBodyDetailsRoute(_ method: String, _ path: String) -> Bool {
+        method == "PATCH" && route(path) == "/v1/me"
+    }
 
     /// `tokens` defaults to `AuthService.shared`, resolved per request on the
     /// main actor. `sleep` waits out `Retry-After` (tests skip the wait).
-    /// `session` (tests: a stubbed one) serves background runs too unless `backgroundSession` is given.
+    /// An injected `session` also serves background runs and image POSTs by default. Each can inject its own session.
     /// `settings` (tests: their own) supplies the hosts `baseURL` / `ingestURL` don't replace, and the device ID.
     /// `appAttest` supplies `X-RYFT-App-Token` (nil: none, as in every test that doesn't give one).
     /// `build` is the raw `CFBundleVersion` (tests: their own); one that fails `AppInfo.headerBuild` is never sent.
-    init(session: URLSession? = nil, backgroundSession: URLSession? = nil,
+    init(session: URLSession? = nil, backgroundSession: URLSession? = nil, mealRecognitionImageSession: URLSession? = nil,
          tokens: AccessTokenProvider? = nil,
          sleep: @escaping @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
@@ -328,6 +354,8 @@ final class APIClient: RyftDataSource {
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
         self.backgroundSession = backgroundSession ?? session
             ?? URLSession(configuration: APIClient.backgroundConfiguration)
+        self.mealRecognitionImageSession = mealRecognitionImageSession ?? session
+            ?? URLSession(configuration: APIClient.mealRecognitionImageConfiguration)
         self.baseURL = baseURL
         self.ingestURL = ingestURL
         self.settings = settings ?? .shared
@@ -342,12 +370,15 @@ final class APIClient: RyftDataSource {
     /// are outside the beta gate (an invite-gated client needs a token to send its code under `on`).
     static let openBehindInviteGate: Set<String> = [
         "GET /v1/me", "GET /v1/me/sync", "GET /v1/config", "GET /v1/model", "POST /v1/me/invite",
+        "GET /v1/me/nutrition-export",
+        // The status switch (D332): reading and erasing it stay open; `PUT` is behind the gate.
+        "GET /v1/me/status", "DELETE /v1/me/status",
         "POST /v1/me/consent", "DELETE /v1/me/consent", "POST /v1/feedback", "DELETE /v1/me",
         "POST /v1/app-attest/challenge", "POST /v1/app-attest/keys", "POST /v1/app-attest/token",
     ]
 
     static func isOpenBehindInviteGate(_ method: String, _ path: String) -> Bool {
-        openBehindInviteGate.contains("\(method) \(route(path))")
+        openBehindInviteGate.contains("\(method) \(route(path))") || isDirectConnectionDelete(method, path)
     }
 
     /// The host a request goes to: `POST /v1/sync` to `ingest` (`nil` when there's none: never the API
@@ -397,9 +428,13 @@ final class APIClient: RyftDataSource {
     // MARK: endpoints
 
     /// `POST /v1/sync` with a body `SyncEngine` encoded off the main actor (and gzipped,
-    /// `contentEncoding: "gzip"`, when the platform takes it).
-    func sync(encoded body: Data, contentEncoding: String?) async throws -> SyncResponse {
-        let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding)
+    /// `contentEncoding: "gzip"`, when the platform takes it). `declined` (Not now on Apple Health) is asked right before
+    /// every attempt leaves: the first, after the bearer and App Attest awaits, and each retry, after its wait. Declined:
+    /// `SyncEngine.HealthDeclined` is thrown and the page is never sent, so its anchor stays (Codex r3 on #181).
+    func sync(encoded body: Data, contentEncoding: String?,
+              declined: @escaping @Sendable () async -> Bool = { false }) async throws -> SyncResponse {
+        let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding,
+                                        beforeAttempt: { if await declined() { throw SyncEngine.HealthDeclined() } })
         return try Self.decode(SyncResponse.self, from: answer)
     }
 
@@ -408,7 +443,8 @@ final class APIClient: RyftDataSource {
     }
 
     func patchMe(_ p: UserPatch) async throws -> User {
-        try await send("PATCH", path: "/v1/me", body: p)
+        let answer = try await exchange("PATCH", path: "/v1/me", body: p, reportsGates: !p.carriesBodyDetails)
+        return try Self.decode(User.self, from: answer)
     }
 
     func deleteMe() async throws -> AccountDeleted {
@@ -449,6 +485,13 @@ final class APIClient: RyftDataSource {
         try await send("GET", path: "/v1/insights", body: Optional<Int>.none)
     }
 
+    /// `GET /v1/age` (RYFT Age, D336). Its `403 consent_required` is the same gate as on every other route (the privacy
+    /// version in force names RYFT Age, and the gate is an exact match), so it is reported like any other. A `404`
+    /// without a `code` means the flag is off or the server is older: hide RYFT Age.
+    func age() async throws -> RyftAge {
+        try await send("GET", path: "/v1/age", body: Optional<Int>.none)
+    }
+
     /// 202 Accepted; the body (if any) is ignored.
     func recompute(from: Date, to: Date) async throws {
         _ = try await data("POST", path: "/v1/recompute",
@@ -482,18 +525,27 @@ final class APIClient: RyftDataSource {
     /// Like `data`, but statuses in `accepting` are returned instead of thrown —
     /// e.g. `409` on `PUT /v1/sessions/{id}`, whose body is the server's copy.
     func exchange<B: Encodable>(_ method: String, path: String, body: B?, base: URL? = nil,
+                                headers: [String: String] = [:],
                                 accepting: Set<Int> = [],
-                                unavailableRetries: Int = APIClient.maxUnavailableRetries) async throws -> Answer {
+                                unavailableRetries: Int = APIClient.maxUnavailableRetries,
+                                reportsGates: Bool = true) async throws -> Answer {
         try await exchange(method, path: path, encodedBody: body.map { try Self.jsonEncoder.encode($0) }, base: base,
-                           accepting: accepting, unavailableRetries: unavailableRetries)
+                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
     }
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
     /// `base` when a caller gives one; without a host it throws `notConfigured` before anything is sent.
+    /// `beforeAttempt` runs right before every attempt leaves (the first and each retry); a throw stops the request
+    /// unsent.
+    /// `allowedBehindInviteGate` is for operations the server serves outside the invite gate, including consent declines.
     func exchange(_ method: String, path: String, encodedBody: Data?, contentEncoding: String? = nil, base: URL? = nil,
+                  headers: [String: String] = [:],
                   accepting: Set<Int> = [],
                   unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                  retriesRateLimit: Bool = true) async throws -> Answer {
+                  retriesRateLimit: Bool = true, reportsGates: Bool = true,
+                  allowedBehindInviteGate: Bool = false,
+                  sessionOverride: URLSession? = nil,
+                  beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         let host = base ?? Self.root(method: method, path: path, api: baseURL ?? settings.apiURL,
                                      ingest: ingestURL ?? settings.ingestURL)
         guard let root = host, root.host != nil,
@@ -503,12 +555,13 @@ final class APIClient: RyftDataSource {
         let status = await statusSink()
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
-        // One gate, not twenty failed requests: behind the invite gate only onboarding goes out.
-        if await status.inviteBlocked, !Self.isOpenBehindInviteGate(method, path) {
+        // Behind the invite gate only operations the server leaves open go out.
+        if !allowedBehindInviteGate, await status.inviteBlocked, !Self.isOpenBehindInviteGate(method, path) {
             throw APIError.http(403, "invite required", code: .inviteRequired)
         }
         var req = URLRequest(url: url)
         req.httpMethod = method
+        for (field, value) in headers { req.setValue(value, forHTTPHeaderField: field) }
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         // Exercise names follow it (`de…` → German).
         req.setValue(Self.acceptLanguage, forHTTPHeaderField: "Accept-Language")
@@ -555,10 +608,35 @@ final class APIClient: RyftDataSource {
             }
         }
         while true {
+            if !reportsGates, await status.epoch != epoch { throw CancellationError() }
+            if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
+                throw CancellationError()
+            }
+            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
+                throw CancellationError()
+            }
+            if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
+                do {
+                    try await check()
+                } catch {
+                    if unavailable > 0 { await status.finishedWaiting() }
+                    throw error
+                }
+            }
+            // The caller's last word before this attempt leaves (the sync's Not now on Apple Health): nothing awaits
+            // between it and the round trip.
+            if let beforeAttempt {
+                do {
+                    try await beforeAttempt()
+                } catch {
+                    if unavailable > 0 { await status.finishedWaiting() }
+                    throw error
+                }
+            }
             let started = Date()
             let data: Data, response: HTTPURLResponse?
             do {
-                (data, response) = try await perform(req, bearer: bearer, appToken: appToken)
+                (data, response) = try await perform(req, bearer: bearer, appToken: appToken, sessionOverride: sessionOverride)
             } catch {
                 // No response: recorded with its duration and URLError name (status 0), so Sync
                 // details and Copy diagnostics show timeouts too. A cancellation isn't a failure.
@@ -566,6 +644,7 @@ final class APIClient: RyftDataSource {
                     if case .transport(let inner) = e { return (inner as? URLError)?.code.name ?? "transport" }
                     return nil
                 } ?? "cancelled"
+                Self.signposter.emitEvent("attempt", "\(method, privacy: .public) \(signpostRoute(path), privacy: .public) 0 \(transport, privacy: .public)")
                 if error is CancellationError {
                     await status.cancelled(epoch: epoch)
                 } else {
@@ -578,10 +657,14 @@ final class APIClient: RyftDataSource {
             }
             let durationMs = Self.milliseconds(since: started)
             let code = response?.statusCode ?? 0
+            Self.signposter.emitEvent("attempt", """
+                \(method, privacy: .public) \(signpostRoute(path), privacy: .public) \(code, privacy: .public) \
+                \(durationMs, privacy: .public) ms
+                """)
             if (200..<300).contains(code) || accepting.contains(code) {
                 if unavailable > 0 { await status.finishedWaiting() }
                 // Served, but a gate in warn mode would have refused it: prompt for what's missing.
-                if let warned = response.map(Self.gates), !warned.isEmpty {
+                if reportsGates, let warned = response.map(Self.gates), !warned.isEmpty {
                     await status.observe(warned, enforced: false, epoch: epoch)
                 }
                 let requestID = response?.value(forHTTPHeaderField: "X-Request-ID")
@@ -610,7 +693,7 @@ final class APIClient: RyftDataSource {
             case 429 where retriesRateLimit && !rateLimited && !single:
                 rateLimited = true
                 let wait = min(retryAfter ?? 1, Self.maxRateLimitWait)
-                APIStatus.log.notice("429 on \(method, privacy: .public) \(redactedPath(path), privacy: .public); retrying in \(wait) s")
+                APIStatus.log.notice("429 on \(method, privacy: .public) \(signpostRoute(path), privacy: .public); retrying in \(wait) s")
                 try await retryStep { try await sleep(wait) }
                 continue
             case 503 where unavailable < unavailableRetries && !single:
@@ -618,6 +701,9 @@ final class APIClient: RyftDataSource {
                 unavailable += 1
                 let wait = min(retryAfter ?? 5, Self.maxUnavailableWait)
                 await status.waiting(seconds: wait)
+                let waited = Self.signposter.beginInterval("retry-wait", id: Self.signposter.makeSignpostID(),
+                                                           "503 \(wait, privacy: .public) s")
+                defer { Self.signposter.endInterval("retry-wait", waited) }
                 try await retryStep { try await sleep(wait) }
                 continue
             default:
@@ -629,10 +715,22 @@ final class APIClient: RyftDataSource {
                 ?? String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let requestID = response?.value(forHTTPHeaderField: "X-Request-ID") ?? body?.requestId
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
-            APIStatus.log.error("\(code) \(body?.code?.rawValue ?? "", privacy: .public) on \(method, privacy: .public) \(redactedPath(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
-            if let gate = error.gate { await status.observe([gate], enforced: true, epoch: epoch) }
+            APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
+            if reportsGates, let gate = error.gate,
+               !(Self.deferredConsentGate && path.hasPrefix("/v1/hydration/") && gate == .consentRequired) {
+                await status.observe([gate], enforced: true, epoch: epoch)
+            }
             await status.record(.init(date: .now, method: method, path: path, status: code,
-                                      code: body?.code?.rawValue, requestID: requestID, durationMs: durationMs), epoch: epoch)
+                                      code: body?.rawCode, requestID: requestID, durationMs: durationMs), epoch: epoch)
+            if code == 412, body?.code == .preconditionFailed,
+               path == Self.goalProfilePath, method == "PUT" || method == "DELETE",
+               let conflict = try? Self.jsonDecoder.decode(GoalProfilePreconditionFailed.self, from: data) {
+                throw conflict
+            }
+            if code == 404, body?.rawCode != nil, body?.code == nil,
+               path == Self.plusTokenPath || path == Self.plusTransactionsPath {
+                throw CodedPlusNotFound(requestID: requestID)
+            }
             throw error
         }
     }
@@ -652,13 +750,15 @@ final class APIClient: RyftDataSource {
     /// run: 20 s, and no waiting for a network that isn't there (the scheduler retries). A cancelled
     /// task's `URLError.cancelled` comes back as `CancellationError`: cancelling isn't failing.
     /// `appToken`: `X-RYFT-App-Token`, set on each attempt (the 403 retry sends a new one).
-    private func perform(_ request: URLRequest, bearer: String, appToken: String?) async throws -> (Data, HTTPURLResponse?) {
+    private func perform(_ request: URLRequest, bearer: String, appToken: String?,
+                         sessionOverride: URLSession?) async throws -> (Data, HTTPURLResponse?) {
         var req = request
         req.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization")
         req.setValue(appToken, forHTTPHeaderField: "X-RYFT-App-Token")
         let failFast = Self.runsInBackground || Self.singleAttempt
+        let requestSession = sessionOverride ?? (failFast ? backgroundSession : session)
         do {
-            let (data, resp) = try await (failFast ? backgroundSession : session).data(for: req)
+            let (data, resp) = try await requestSession.data(for: req)
             return (data, resp as? HTTPURLResponse)
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
@@ -674,13 +774,18 @@ final class APIClient: RyftDataSource {
         return await AuthService.shared
     }
 
-    private func statusSink() async -> APIStatus {
-        if let status { return status }
-        return await APIStatus.shared
+    @MainActor func statusSink() -> APIStatus {
+        status ?? .shared
     }
 
-    /// The app is English only, so names and summaries come in English whatever the device's languages are.
-    static let acceptLanguage = "en"
+    /// Match translated Platform names to the app language. Unsupported languages fall back to English.
+    static var acceptLanguage: String {
+        languageCode(Bundle.main.preferredLocalizations.first ?? Locale.current.identifier)
+    }
+
+    static func languageCode(_ identifier: String) -> String {
+        Locale(identifier: identifier).language.languageCode?.identifier == "de" ? "de" : "en"
+    }
 
     static func dayString(_ d: Date) -> String {
         DayFormat.string(from: d)

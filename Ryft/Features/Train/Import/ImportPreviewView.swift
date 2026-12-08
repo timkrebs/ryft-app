@@ -336,7 +336,7 @@ enum ImportPreviewSummary {
             parts.append(String(localized: "\(totals.sessions) workouts", comment: "Training import: a count of workouts."))
             parts.append(String(localized: "\(totals.sets)\u{00A0}sets", comment: "Training import: a count of sets."))
         }
-        if totals.volumeKg > 0 { parts.append(Fmt.volume(totals.volumeKg)) }
+        if totals.sessions > 0, totals.volumeKg == nil || (totals.volumeKg ?? 0) > 0 { parts.append(Fmt.volume(totals.volumeKg)) }
         return parts.joined(separator: " · ")
     }
 

@@ -18,7 +18,9 @@ import SwiftUI
 ///   sheet over the tabs afterwards (never a reset to Welcome).
 /// - **Nothing uploads before consent to the policy in force** (`uploadGate(for:write:)`,
 ///   the pure `gate(_:path:write:)`, asked by `SyncService`, `ActivityUploader` and
-///   `TrainSyncService`; ADR 0008); after agreeing, the first sync starts at once.
+///   `TrainSyncService`; ADR 0008). Agreeing moves the flow on at the consent's `204` (this phone's agreement,
+///   `ConsentState`); the gate opens, and the first sync starts, once a `GET /v1/me` asked for after it shows the consent
+///   (ADR 0025).
 @MainActor
 @Observable
 final class OnboardingCoordinator {
@@ -44,10 +46,14 @@ final class OnboardingCoordinator {
         var userKnown = false
         var betaAccess = true
         var consentVersion: String?
+        /// This phone's consent `204` to this version, RYFT's own word on it still out (`ConsentState.unsettledAgreement`):
+        /// the flow's consent step counts it (`missing`); the upload gate holds while it's there (`gate`; ADR 0025).
+        var agreedVersion: String?
         /// `GET /v1/config` → `privacy_policy_version`, the latest heard of, whatever its age (`ConsentState`);
         /// `nil` when unknown.
         var policyVersion: String?
-        /// `GET /v1/me/sync` → `gate`.
+        /// `GET /v1/me/sync` → `gate`, without a `consent_required` from a status that can't speak for consent (asked within
+        /// the platform's cache time of this phone's consent `204`, `ConsentState.statusSpeaksForConsent`).
         var serverGate: APIErrorCode?
         /// Refusals and warn-mode headers since (`APIStatus.gates`), the gates `ConsentState` keeps the
         /// platform's refusal of, and this phone's withdrawal of consent (`ConsentState.withdrawnAt`).
@@ -68,17 +74,24 @@ final class OnboardingCoordinator {
         var policyFresh = false
         /// The consent record could be read (`ConsentState.isRecordReadable`; false before the first unlock).
         var recordReadable = true
+        /// Profile's Withdraw consent is on its way (`isWithdrawing`): data waits, whatever RYFT's word meanwhile (security
+        /// review round 2, S-1). So it does after one sent with no answer, until RYFT is heard from after it
+        /// (`ConsentState.withdrawalUnresolvedSince`, round 3, S-2). A local fact that only closes (ADR 0008); the flow's
+        /// steps don't count it.
+        var withdrawing = false
     }
 
     /// The missing steps, in order. Invite only when the platform says its gate applies
     /// (with the gate off, `beta_access: false` is normal); consent whenever the account
-    /// hasn't agreed to the policy in force; "about you" until answered or skipped once; "what do you wear"
+    /// hasn't agreed to the policy in force (the stored user's consent, or this phone's agreement while RYFT's word on it
+    /// is out), or the platform refused at it; "about you" until answered or skipped once; "what do you wear"
     /// likewise, while `devices.setup` is on.
     nonisolated static func missing(_ f: Facts) -> [Step] {
         var out: [Step] = []
         let inviteSignal = f.serverGate == .inviteRequired || f.reported.contains(.inviteRequired)
         if inviteSignal, !(f.userKnown && f.betaAccess) { out.append(.invite) }
-        let consented = f.policyVersion.map { f.consentVersion == $0 } ?? (f.consentVersion != nil)
+        let given = { (version: String?) in f.policyVersion.map { version == $0 } ?? (version != nil) }
+        let consented = given(f.consentVersion) || given(f.agreedVersion)
         let consentSignal = f.serverGate == .consentRequired || f.reported.contains(.consentRequired)
         if (f.userKnown && !consented) || consentSignal { out.append(.consent) }
         if f.userKnown, !f.aboutYouDone, f.birthYear == nil || f.aboutYouSaved { out.append(.aboutYou) }
@@ -95,13 +108,22 @@ final class OnboardingCoordinator {
     ///   hold it (Art. 17).
     /// - Data waits for the account, then the consent step (`missing`: a known mismatch, or the platform's refusal),
     ///   then a fresh policy (`policyUnknown`). Only a fresh policy the consent matches opens it: staleness can only
-    ///   hold.
+    ///   hold. The consent is the stored user's, the platform's own word: never this phone's agreement, which only moves
+    ///   the flow (ADR 0025).
+    /// - While this phone's agreement waits for RYFT's word (`agreedVersion`), data waits too, whatever the stored user
+    ///   says: a consent cached from before may be one the `204` didn't renew (a refusal it cleared, code review S3).
+    ///   Only a `GET /v1/me` asked for after the `204` and stored opens it (ADR 0025, decision 3).
+    /// - While a withdrawal is on its way (`withdrawing`), data waits too: an answer heard meanwhile (Check with RYFT, a
+    ///   reconnect, Agree's re-read) may settle the agreement, and the withdrawal is the last word (security review round
+    ///   2, S-1). So it does after one sent with no answer, until RYFT is heard from after it: RYFT may have recorded it
+    ///   (round 3, S-2). Only closing: once it ends, the rest decides.
     nonisolated static func gate(_ f: Facts, path: UploadPath, write: UploadWrite) -> UploadGate? {
         if f.demo { return path == .healthKit ? .demo : nil }
         guard f.recordReadable else { return .policyUnknown }
         if f.inviteBlocked { return .gate(.inviteRequired) }
         if write == .erasure { return nil }
-        guard f.userKnown else { return .gate(.consentRequired) }
+        if f.withdrawing { return .gate(.consentRequired) }
+        guard f.userKnown, f.agreedVersion == nil else { return .gate(.consentRequired) }
         if missing(f).contains(.consent) { return .gate(.consentRequired) }
         guard f.policyFresh else { return .policyUnknown }
         return nil
@@ -114,13 +136,15 @@ final class OnboardingCoordinator {
 
     private(set) var phase: Phase = .idle
     private(set) var syncStatus: SyncStatus?
+    /// When `syncStatus`'s flight was asked for: whether its `consent_required` counts (`serverGate`, R2).
+    private var syncStatusAskedAt: Date?
     /// "Not now" this session; asked again on the next app start.
     private(set) var deferred: Set<Step> = []
     /// The invite field; a `ryft://invite/<code>` link fills it in.
     var inviteCode = ""
     private(set) var isWorking = false
     /// Profile's Withdraw consent, from the confirmation until the platform answered, a wait for a step's request
-    /// included (`withdrawConsent()`).
+    /// included (`withdrawConsent()`). Every data upload waits meanwhile (`Facts.withdrawing`).
     private(set) var isWithdrawing = false
     /// One sentence for the step on screen, and its status and request ID.
     private(set) var errorMessage: String?
@@ -130,17 +154,22 @@ final class OnboardingCoordinator {
     private let apiStatus: APIStatus
     /// Starts a sync (after consent).
     private let startSync: @MainActor () async -> Void
-    /// The launch's `GET /v1/me/sync` answer, for the sync (an operator's re-sync request).
-    @ObservationIgnored var statusReceived: (@MainActor (SyncStatus) -> Void)?
+    /// The launch's `GET /v1/me/sync` answer, for the sync (an operator's re-sync request), with when its flight was asked
+    /// for (nil: not known): the scoring wait and the sync's ledger count from then (code review round 2, 9).
+    @ObservationIgnored var statusReceived: (@MainActor (SyncStatus, Date?) -> Void)?
     private var account: String?
     /// Bumped by every `switchAccount`: a step's request still out then is the previous account's (`Flight`).
     private var turn = 0
     /// Withdrawals waiting for the step's request in flight (`perform(waitsForTurn:)`).
     @ObservationIgnored private var waiting: [CheckedContinuation<Void, Never>] = []
+    /// The Agree being timed for the agree line (`AgreeTiming`), until the next one or another account.
+    @ObservationIgnored private var agreeTimer: AgreeTimer?
     private var lastCheck: Date?
     private var aboutYouDone = false
     /// The birth year is saved; "about you" shows the estimate until Continue.
     private(set) var aboutYouSaved = false
+    /// The birth year may already be stored while the second patch is still out.
+    private var savingAboutYou = false
     private var hintSeen = false
     /// "What do you wear?" answered or skipped, and the setup screen after Apple Health left (per account).
     private(set) var wearAsked = false
@@ -149,17 +178,43 @@ final class OnboardingCoordinator {
     /// This account reached the tabs on this phone once (`reachedTabs()`); per account, so
     /// another account on a phone that already allowed Apple Health still gets its steps.
     private var firstRunDone = false
+    /// The first run's screens shown or answered so far, in that order: their slots in the count (`firstRunPlan`). In
+    /// memory: a relaunch counts again from what is still due.
+    private(set) var firstRunShown: [FirstRunStep] = []
+    /// The screen Back left first, then each revisit in reverse order of forward navigation.
+    private(set) var firstRunReturnPath: [FirstRunStep] = []
+    private var wearDraft: (owner: AccountBinding, trackers: [String])?
+    private let push: PushRegistrar?
+    /// This account's first run read iOS's notification status (`runCheck`); a switch reads it again.
+    @ObservationIgnored private var pushStatusRead = false
+    private var bodyDetailsPromptDone = false
+    private var showsBodyDetailsNotice = false
+    @ObservationIgnored private var bodyDetailsWatch: ObservationWatch?
+    var isPresentingBodyDetails = false
 
-    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil,
+    init(state: AppState, apiStatus: APIStatus, devices: TrackerSelectionStore? = nil, push: PushRegistrar? = nil,
          startSync: @escaping @MainActor () async -> Void) {
         self.state = state
         self.apiStatus = apiStatus
         self.startSync = startSync
+        self.push = push
         bodySettings = BodySettingsEditor(state: state)
         self.devices = devices ?? TrackerSelectionStore(env: state.env)
+        bodySettings.offerBodyDetailsConsent = { [weak self] in self?.show(.consent) }
+        bodySettings.didSetSex = { [weak self] in self?.dismissBodyDetailsPrompt() }
+        bodyDetailsWatch = ObservationWatch(read: { [weak self] in
+            _ = self?.user?.sex
+            _ = self?.account
+        }, changed: { [weak self] in self?.recordBodyDetailsAnswer() })
+        state.forgetsAccountState { [weak self] in
+            self?.showsBodyDetailsNotice = false
+            self?.isPresentingBodyDetails = false
+        }
         // The platform's consent gate, wherever it's reported (a 403, X-RYFT-Gate, GET /v1/me/sync), is kept for the
         // account; its end too (ADR 0008).
         state.env.consent.listen(to: apiStatus)
+        // RYFT's word on this phone's agreement was heard: the agree line's `confirmed`.
+        state.env.consent.agreementSettled = { [weak self] in self?.agreeTimer?.heard() }
     }
 
     /// What the user wears: "What do you wear?" saves it, the setup screen after Apple Health reads it.
@@ -183,16 +238,40 @@ final class OnboardingCoordinator {
         // A withdrawal on this phone, whatever the store kept of it (a refused save, a background launch).
         if consent.withdrawnAt != nil { reported.insert(.consentRequired) }
         return Facts(userKnown: u != nil, betaAccess: u?.betaAccess ?? true, consentVersion: u?.consent?.policyVersion,
-                     policyVersion: consent.latestPolicyVersion, serverGate: syncStatus?.gate,
+                     agreedVersion: consent.unsettledAgreement, policyVersion: consent.latestPolicyVersion,
+                     serverGate: serverGate,
                      reported: reported, birthYear: u?.birthYear, aboutYouDone: aboutYouDone,
-                     aboutYouSaved: aboutYouSaved, wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
+                     aboutYouSaved: aboutYouSaved || savingAboutYou, wearAsked: wearAsked, devicesSetup: env.flags.isOn(.devicesSetup),
                      demo: env.isDemo, inviteBlocked: apiStatus.inviteBlocked || refusals.contains(.inviteRequired),
-                     policyFresh: consent.isPolicyFresh(at: env.clock.now()), recordReadable: consent.isRecordReadable)
+                     policyFresh: consent.isPolicyFresh(at: env.clock.now()), recordReadable: consent.isRecordReadable,
+                     withdrawing: withdrawalHolds)
+    }
+
+    /// A withdrawal is on its way (`isWithdrawing`), or went without an answer and RYFT hasn't been heard from since
+    /// (`ConsentState.withdrawalUnresolvedSince`): every data upload waits for it (`Facts.withdrawing`).
+    var withdrawalHolds: Bool { isWithdrawing || consent.withdrawalUnresolvedSince != nil }
+
+    /// A pause waits for RYFT's confirmation of this phone's agreement, not for a withdrawal on its way or without an
+    /// answer (security review round 3, N-a): Sync details' and the import's words (`SyncIdleState.PauseCause`).
+    var awaitsConfirmation: Bool { consent.awaitsConfirmation && !isWithdrawing }
+
+    /// `GET /v1/me/sync` → `gate`; a `consent_required` only from a status that speaks for consent (R2: not one asked
+    /// within the platform's cache time of this phone's consent `204`).
+    private var serverGate: APIErrorCode? {
+        guard let gate = syncStatus?.gate else { return nil }
+        if gate == .consentRequired, let asked = syncStatusAskedAt, !consent.statusSpeaksForConsent(askedAt: asked) {
+            return nil
+        }
+        return gate
     }
 
     var missing: [Step] {
         guard !env.isDemo, env.auth.isSignedIn else { return [] }
-        return Self.missing(facts)
+        var steps = Self.missing(facts)
+        if bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
+            steps.insert(.consent, at: steps.first == .invite ? 1 : 0)
+        }
+        return steps
     }
 
     /// The account's first run on this phone: it hasn't reached the tabs yet.
@@ -200,22 +279,213 @@ final class OnboardingCoordinator {
 
     /// RootView showed the tabs: from now on a gate is a sheet over them.
     func reachedTabs() {
-        guard !firstRunDone, let account = env.auth.accountID else { return }
+        guard !env.isDemo, !firstRunDone, let account = env.auth.accountID else { return }
         firstRunDone = true
+        firstRunReturnPath = []
+        wearDraft = nil
         defaults.set(true, forKey: Self.key("firstRunDone", account))
         env.analytics.track(.onboardingStep(.done))
+    }
+
+    var showsBodyDetailsPrompt: Bool {
+        guard let account = env.auth.accountID, account == self.account else { return false }
+        return !env.isDemo && !isFirstRun && user?.servesBodyFields == true && user?.sex == nil && !bodyDetailsPromptDone
+    }
+
+    var aboutYouBodyDetailsMessage: String? {
+        aboutYouSaved && showsBodyDetailsNotice ? bodySettings.bodyDetailsMessage : nil
+    }
+
+    var todayBodyDetailsMessage: String? {
+        !aboutYouSaved && showsBodyDetailsNotice ? bodySettings.bodyDetailsMessage : nil
+    }
+
+    func bodyDetailsPrefillWeight() async -> Double? {
+        guard user?.servesBodyFields == true else { return nil }
+        if let weight = bodySettings.weightKg { return weight }
+        // After "Not now" on Connect Apple Health nothing is read from it.
+        guard !env.isDemo, !env.settings.healthIntroDeclined else { return nil }
+        let sent = flight
+        let weight = await env.health.latestBodyMassKg()
+        guard sent == flight else { return nil }
+        return bodySettings.weightKg ?? weight
+    }
+
+    func dismissBodyDetailsPrompt() {
+        guard !env.isDemo, let account = env.auth.accountID, account == self.account else { return }
+        bodyDetailsPromptDone = true
+        defaults.set(true, forKey: Self.key("bodyDetailsPromptDone", account))
+    }
+
+    private func recordBodyDetailsAnswer() {
+        if user?.sex != nil { dismissBodyDetailsPrompt() }
+    }
+
+    func saveBodyDetailsPrompt(sex: Sex?, weightKg: Double?) async -> Bool {
+        let sent = flight
+        guard showsBodyDetailsPrompt else { return false }
+        let saved = await bodySettings.saveBodyDetails(UserPatch(sex: sex.map { .some($0) },
+                                                                 weightKg: weightKg.map { .some($0) }))
+        guard sent == flight, saved else { return false }
+        if bodySettings.holdsBodyDetails {
+            // Held for a consent or kept in memory: not an answer the account holds. The card goes for this session only
+            // and is back next launch, as `keepBodyDetails` promises; a replay that saves the sex ends it for good.
+            bodyDetailsPromptDone = true
+        } else {
+            dismissBodyDetailsPrompt()
+        }
+        showsBodyDetailsNotice = true
+        return true
     }
 
     /// The first run waits for the platform's answer before showing anything (no flash of tabs).
     var holdsFirstRun: Bool { isFirstRun && phase != .ready && !env.isDemo && env.auth.isSignedIn }
 
-    /// The gate still waiting, deferred or not: Today's "Action needed" line.
-    var pendingGate: Step? { missing.first { $0.isGate } }
+    /// The sync gate still waiting, deferred or not: Today's "Action needed" line.
+    var pendingGate: Step? {
+        guard !env.isDemo, env.auth.isSignedIn else { return nil }
+        return Self.missing(facts).first { $0.isGate }
+    }
 
     /// Full screen, before the tabs (first run only).
     var flowStep: Step? {
-        guard phase == .ready, isFirstRun else { return nil }
-        return missing.first { !deferred.contains($0) }
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        let next = missing.first { !deferred.contains($0) && mayRoute(FirstRunStep($0)) }
+        // A newly due gate can interrupt a revisit. The gate Back left still has its turn on return.
+        if let next, next.isGate, FirstRunStep(next) != firstRunReturnPath.first { return next }
+        if let returningTo = firstRunReturnScreen { return returningTo.flowStep }
+        return next
+    }
+
+    private var firstRunReturnScreen: FirstRunStep? {
+        guard let step = firstRunReturnPath.last else { return nil }
+        if firstRunReturnPath.count > 1 { return step }
+        if let flow = step.flowStep, deferred.contains(flow) { return nil }
+        return isDue(step) ? step : nil
+    }
+
+    var aboutYouBaseline: AboutYouBaseline? {
+        guard firstRunReturnScreen == .aboutYou else { return nil }
+        return AboutYouBaseline(birthYear: user?.birthYear, sex: bodySettings.sex, weightSource: bodySettings.weightSource)
+    }
+
+    private func firstRunBackTarget(from step: FirstRunStep) -> FirstRunStep? {
+        guard firstRunScreen == step, firstRunPlan != nil else { return nil }
+        let shown = firstRunShown.contains(step) ? firstRunShown : firstRunShown + [step]
+        return FirstRunPlan.backTarget(shown: shown, from: step)
+    }
+
+    func firstRunBackAction(from step: FirstRunStep) -> (() -> Void)? {
+        guard firstRunBackTarget(from: step) != nil else { return nil }
+        let started = turn
+        return { [weak self] in
+            guard let self, self.turn == started else { return }
+            self.goBackInFirstRun(from: step)
+        }
+    }
+
+    private func goBackInFirstRun(from step: FirstRunStep) {
+        guard !isWorking, let previous = firstRunBackTarget(from: step) else { return }
+        recordFirstRunStep(step)
+        clearError()
+        if firstRunReturnPath.last != step { firstRunReturnPath = [step] }
+        firstRunReturnPath.append(previous)
+    }
+
+    /// The counted screen on show and not answered yet: the last one shown, while it is still pending (due, and not put
+    /// off). A step that becomes due after it waits behind it (`mayRoute`).
+    private var activeFirstRunScreen: FirstRunStep? {
+        guard isFirstRun else { return nil }
+        if let returningTo = firstRunReturnScreen { return returningTo }
+        guard let last = firstRunShown.last else { return nil }
+        if let step = last.flowStep { return missing.contains(step) && !deferred.contains(step) ? last : nil }
+        return isDue(last) ? last : nil
+    }
+
+    /// Whether `step` may take the screen now: no other counted screen is on show unanswered, or `step` is a gate the
+    /// platform enforces. A step that becomes due late (a `devices.setup` turned on while Apple Health's intro shows) is
+    /// queued behind the active screen, in the plan's order: routing and the count agree, and no number goes back (Codex
+    /// r3 on #182).
+    private func mayRoute(_ step: FirstRunStep) -> Bool {
+        guard let active = activeFirstRunScreen, active != step else { return true }
+        return step.flowStep?.isGate == true
+    }
+
+    func progress(for step: FirstRunStep) -> FirstRunProgress? {
+        firstRunPlan?.progress(at: step)
+    }
+
+    /// The run's count, from the screens already shown and the routing's own `isDue`: nil outside a first run, in demo
+    /// data, and without /me (a cached or timed-out check cannot tell whether About you and Wear are due).
+    var firstRunPlan: FirstRunPlan? {
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn, facts.userKnown else { return nil }
+        return FirstRunPlan.make(shown: firstRunShown, due: isDue)
+    }
+
+    /// One predicate per counted step: whether this account still gets the screen, not whether it's its turn.
+    /// A new step is one case here and one line in `firstRunScreen`.
+    func isDue(_ step: FirstRunStep) -> Bool {
+        switch step {
+        case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
+        case .analytics: return env.analytics.showsPrompt
+        case .crashReports: return env.crashReporting.showsPrompt
+        case .health: return HealthBootstrap.needsIntro(in: env)
+        // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
+        case .notifications: return push?.showsPrimer == true
+        case .trackerSetup: return trackerSetupDue
+        }
+    }
+
+    /// The counted screen RootView shows now, in its order; nil on the splash, the tabs, a sheet and outside a first run.
+    var firstRunScreen: FirstRunStep? {
+        guard phase == .ready, isFirstRun, !env.isDemo, env.auth.isSignedIn else { return nil }
+        if let flowStep { return FirstRunStep(flowStep) }
+        if let returningTo = firstRunReturnScreen { return returningTo }
+        if showsAnalyticsStep { return .analytics }
+        if showsCrashReportsStep { return .crashReports }
+        if isDue(.health) { return .health }
+        if showsNotificationsStep { return .notifications }
+        if showsTrackerSetup { return .trackerSetup }
+        return nil
+    }
+
+    /// RootView changed screens. Keep each step's slot and count every gate presentation.
+    func firstRunScreenShown(_ step: FirstRunStep?) {
+        if firstRunReturnPath.count == 1, firstRunReturnScreen == nil { firstRunReturnPath = [] }
+        guard let step, isFirstRun, !env.isDemo else { return }
+        let isFirstPresentation = recordFirstRunStep(step)
+        guard isFirstPresentation || step.flowStep?.isGate == true,
+              let name = OnboardingStepName(firstRunStep: step) else { return }
+        env.analytics.track(.onboardingStep(name))
+    }
+
+    @discardableResult
+    private func recordFirstRunStep(_ step: FirstRunStep) -> Bool {
+        guard isFirstRun, !env.isDemo, !firstRunShown.contains(step) else { return false }
+        firstRunShown.append(step)
+        return true
+    }
+
+    /// The usage analytics question, full screen, on the first run only (decision B, analytics-sdk plan.md): after the
+    /// steps above (`flowStep` nil), while `Analytics.showsPrompt` (not answered, a sink that can send, the flag on, a
+    /// valid destination). RootView puts it before Apple Health. Not tied to `Settings.healthIntroDone`: that is per
+    /// install and turns true by itself when iOS already asked (another account's first run on this phone), which would
+    /// skip the question for an account that never saw it. Its own step, never part of the consent; an answer either way
+    /// ends it. An account past its first run is asked once over the tabs instead (`showsAnalyticsAsk`). Observable
+    /// through what it reads.
+    var showsAnalyticsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !env.isDemo && env.auth.isSignedIn && isDue(.analytics)
+            && mayRoute(.analytics)
+    }
+
+    var showsCrashReportsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && isDue(.crashReports)
+            && mayRoute(.crashReports)
+    }
+
+    var showsNotificationsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && !showsCrashReportsStep
+            && !isDue(.health) && isDue(.notifications) && mayRoute(.notifications)
     }
 
     /// Over the tabs: a gate that appeared after the first run.
@@ -228,6 +498,25 @@ final class OnboardingCoordinator {
             // Swiped away: "not now" for this session (the invite gate can't be, see `canDefer`).
             if newValue == nil, let shown = sheetStep, canDefer(shown) { deferred.insert(shown) }
         }
+    }
+
+    /// The usage analytics question for an account past its first run that never answered it (accounts onboarded before
+    /// `analytics.enabled` went on; owner decision 2026-12-02): once, as a sheet over the tabs, after the account hint and
+    /// any gate sheet (`sheetStep`) have had their turn. RootView also holds it while another sheet or cover is up.
+    var showsAnalyticsAsk: Bool {
+        phase == .ready && !isFirstRun && !env.isDemo && env.auth.isSignedIn && !env.auth.isLeaving
+            && accountHint == nil && sheetStep == nil && isDue(.analytics)
+    }
+
+    func answerAnalytics(_ share: Bool, for account: AccountBinding) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving,
+              env.analytics.optIn == nil else { return }
+        env.analytics.setOptIn(share)
+    }
+
+    func answerCrashReports(_ answer: CrashReporting.OptIn, for account: AccountBinding) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving else { return }
+        env.crashReporting.setAnswer(answer)
     }
 
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a
@@ -253,6 +542,10 @@ final class OnboardingCoordinator {
 
     /// Agree has a version to record: the one on screen (while it runs, the pill shows busy).
     var canAgree: Bool { policyVersion != nil }
+
+    func canAgree(healthConsent: Bool, showsCrashReportsPrompt: Bool) -> Bool {
+        canAgree && healthConsent && (!showsCrashReportsPrompt || env.crashReporting.answer != nil)
+    }
 
     /// The consent step opened with no policy version: one `GET /v1/config` (joined with any read in flight), so the
     /// version agreed to is always one the screen showed. A failure leaves Agree off and the step offers Try again.
@@ -280,6 +573,12 @@ final class OnboardingCoordinator {
         return consent
     }
 
+    var showsCrashReportsOnReconsent: Bool {
+        guard earlierConsent != nil, let policyVersion,
+              CrashReportingPolicy.namingPolicyVersions.contains(policyVersion) else { return false }
+        return env.crashReporting.showsPrompt
+    }
+
     /// The gate is only a warning (the platform serves the account), or it's consent,
     /// which the user may decline for now (nothing syncs meanwhile).
     func canDefer(_ step: Step) -> Bool {
@@ -293,19 +592,46 @@ final class OnboardingCoordinator {
         guard canDefer(step) else { return }
         clearError()
         switch step {
-        case .aboutYou: finishAboutYou()
+        case .aboutYou:
+            finishAboutYou(result: .skipped)
         // Skip saves nothing: the step is answered for this account, and Profile can choose later.
-        case .wear: finishWear()
-        case .invite, .consent: deferred.insert(step)
+        case .wear:
+            finishWear(result: .skipped)
+        case .invite, .consent:
+            recordFirstRunStep(FirstRunStep(step))
+            deferred.insert(step)
+            trackFirstRunResult(OnboardingStepName(step), .skipped)
         }
     }
 
     /// "About you" is answered (or skipped) for good on this phone; Profile can change it later.
-    func finishAboutYou() {
+    func finishAboutYou(result: OnboardingStepResult = .continued) {
+        let answersNow = !aboutYouDone
+        recordFirstRunStep(.aboutYou)
         clearError()
+        if aboutYouSaved { showsBodyDetailsNotice = false }
         aboutYouSaved = false
-        aboutYouDone = true
-        defaults.set(true, forKey: key("aboutYouDone"))
+        if answersNow {
+            aboutYouDone = true
+            defaults.set(true, forKey: key("aboutYouDone"))
+            trackFirstRunResult(.aboutYou, result)
+        }
+        if firstRunReturnPath.last == .aboutYou { firstRunReturnPath.removeLast() }
+    }
+
+    /// Apple Health's intro answered (Continue or Not now), from its view model: on a first run the screen keeps its
+    /// slot and the answer is a step result. An account past its first run sees the intro again after a sign-out (the
+    /// install's flags go, iOS never asked): its answer is neither (Codex r1, finding 4).
+    func healthIntroAnswered(_ result: OnboardingStepResult) {
+        recordFirstRunStep(.health)
+        trackFirstRunResult(.health, result)
+    }
+
+    /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
+    /// invite) isn't part of the new-account funnel (review round 1).
+    private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
+        guard isFirstRun, !env.isDemo else { return }
+        env.analytics.track(.onboardingStepResult(step, result))
     }
 
     /// Shows a gate again that was put off ("Action needed" on Today, Profile → Privacy).
@@ -326,9 +652,44 @@ final class OnboardingCoordinator {
         defaults.set(true, forKey: key("hintSeen"))
     }
 
-    /// Signs out, so the person can sign in the way they did before.
+    /// "Use the other account": signs out, so the person can sign in the way they did before (after the warning, when
+    /// this account couldn't sign in again).
     func useOtherAccount() async {
-        keepThisAccount()
+        await requestAccountSwitch(.hint)
+    }
+
+    // MARK: another account (RFT-195)
+
+    /// Onboarding's own sign-outs: the invite gate's "Use another account" and the account hint's "Use the other account".
+    enum AccountSwitch: Hashable { case invite, hint }
+
+    /// The sign-out waits for an answer: this account has no sign-in this build offers (`AuthService.signInMethodMissing`).
+    /// The view it came from shows the warning (add Apple or Google, or use another account anyway); nil once answered.
+    var switchWarning: AccountSwitch?
+    /// From the tap until the account's sign-in methods are known: that button is busy.
+    private(set) var checkingSwitch: AccountSwitch?
+
+    /// Onboarding's sign-out tap. In a build without email sign-in, an account that couldn't sign in again gets the warning
+    /// first and keeps its session; every other account signs out at once, as before. Profile's Log out asks the same.
+    func requestAccountSwitch(_ origin: AccountSwitch) async {
+        guard checkingSwitch == nil else { return }
+        checkingSwitch = origin
+        let needsMethod = await env.auth.signOutNeedsSignInMethod()
+        checkingSwitch = nil
+        // The session ended meanwhile (an expiry, another sign-out): nothing to sign out of.
+        guard env.auth.isSignedIn else { return }
+        if needsMethod {
+            switchWarning = origin
+        } else {
+            await confirmAccountSwitch(origin)
+        }
+    }
+
+    /// Signs out: at once, or after the warning's "Use another account anyway". The hint is answered then, not before, so
+    /// a cancelled warning leaves it up.
+    func confirmAccountSwitch(_ origin: AccountSwitch) async {
+        switchWarning = nil
+        if origin == .hint { keepThisAccount() }
         await env.auth.signOut()
     }
 
@@ -336,53 +697,96 @@ final class OnboardingCoordinator {
 
     /// Asks the platform what's missing: at launch (restored session) and after every
     /// sign-in, when a gate is reported, and after each step. `changedSince`: the account's answer must have been
-    /// asked for after then (a withdrawal's re-check), never one already in flight.
-    func check(force: Bool = false, changedSince: Date? = nil) async {
+    /// asked for after then (a withdrawal's re-check), never one already in flight. While this phone's agreement waits
+    /// for RYFT's word (its re-read failed), or a withdrawal had no answer (S-2), every check asks: never answered from
+    /// the last one, and `/v1/me` asked for after the agreement or the withdrawal. `userInitiated` (Profile's Check with
+    /// RYFT): its reads don't wait out a `Retry-After`.
+    func check(force: Bool = false, changedSince: Date? = nil, userInitiated: Bool = false) async {
+        _ = await runCheck(force: force, changedSince: changedSince, userInitiated: userInitiated)
+    }
+
+    /// `check`, with the `/v1/me` read's failure when one came back (Check with RYFT's words and Details, code review round
+    /// 3, S). Nil: it answered, nothing was asked, or no answer came within `checkTimeout`.
+    private func runCheck(force: Bool = false, changedSince: Date? = nil, userInitiated: Bool = false) async -> (any Error)? {
         guard !env.isDemo, env.auth.isSignedIn else {
             phase = .ready
-            return
+            return nil
         }
         let account = env.auth.accountID
         if account != self.account { switchAccount(account) }
-        if !force, phase == .ready, let lastCheck,
-           env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return }
+        let unsettled = consent.pendingAgreement
+        // A withdrawal without an answer the same way: every check asks, `/v1/me` asked for after it (security review
+        // round 3, S-2).
+        let unresolved = [consent.withdrawalUnresolvedSince, consent.analyticsWithdrawalHoldSince].compactMap { $0 }.max()
+        if !force, phase == .ready, let lastCheck, unsettled == nil, unresolved == nil,
+           env.clock.now().timeIntervalSince(lastCheck) < Self.recheckInterval { return nil }
+        let binding = AccountBinding(env)
+        // An earlier installation may already have answered Apple's prompt. Resolve it before counting the intro.
+        if HealthBootstrap.needsIntro(in: env) {
+            let access = await env.health.accessStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            if access == .asked, !env.settings.healthIntroDeclined {
+                env.settings.healthIntroDone = true
+            }
+        }
+        // iOS's notification status, once per account's first run and before the run is ready: the notification step's
+        // `isDue` needs it, the count with it. Not on every check (`firstRunPlan` is computed now, so "no plan yet" would
+        // read again whenever /me isn't known).
+        if isFirstRun, !pushStatusRead, let push {
+            await push.readAuthorizationStatus()
+            guard binding.isCurrent(in: env), !Task.isCancelled else { return nil }
+            pushStatusRead = true
+        }
         // Offline: the cached account decides; the next start (or a gate) asks again.
         guard env.connectivity.isOnline else {
             phase = .ready
-            return
+            return nil
         }
         if phase != .ready { phase = .checking }
-        let answer = await fetchWithTimeout(changedSince: changedSince)
+        let since = changedSince ?? [unsettled?.at, unresolved].compactMap { $0 }.max()
+        let answer = await fetchWithTimeout(changedSince: since, userInitiated: userInitiated)
         // Signed out or another account meanwhile: that answer isn't theirs.
-        guard env.auth.accountID == account else { return }
+        guard binding.isCurrent(in: env) else { return nil }
         // Written through inside its read (and the time zone's PATCH): the gates below decide from it in this step
         // (ADR 0008, 0018). The Repository's, not the answer: one asked for before this phone changed the user (a
         // withdrawal) was dropped there, and its consent mustn't clear a gate here either.
         let user = answer.user == nil ? nil : state.repository.user()
         // The config was recorded inside its read (`ConsentState.fetchConfig`).
+        var refusesConsent = false
         if let status = answer.status {
             syncStatus = status
-            state.syncStatus = status
-            statusReceived?(status)
+            syncStatusAskedAt = answer.statusAskedAt
+            state.setSyncStatus(status, askedAt: answer.statusAskedAt)
+            statusReceived?(status, answer.statusAskedAt)
+            // R2: asked within the platform's cache time of this phone's consent `204`, it may be from before it, so it
+            // says nothing about consent either way. Its other fields count, the invite's gate too.
+            let speaks = answer.statusAskedAt.map(consent.statusSpeaksForConsent(askedAt:)) ?? true
             // The platform no longer reports a gate this phone still remembers: it's passed.
             // Kept for the account (`ConsentState`): `consent_required` here as anywhere. `invite_required` here
             // can't tell warn from enforced, so it's never kept (a warn-mode invite doesn't hold uploads).
             switch status.gate {
             case nil:
                 apiStatus.resolved(.inviteRequired)
-                apiStatus.resolved(.consentRequired)
+                if speaks { apiStatus.resolved(.consentRequired) }
             case .consentRequired?:
                 apiStatus.resolved(.inviteRequired)
-                consent.refused(.consentRequired, at: env.clock.now())
+                if speaks {
+                    consent.refused(.consentRequired, at: env.clock.now())
+                    refusesConsent = true
+                }
             // The App Attest codes are never a `gate` (API.md → Errors → App Attest).
             case .inviteRequired?, .importInProgress?, .importNotEnabled?, .appAttestRequired?,
-                 .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?:
+                 .appAttestChallengeInvalid?, .appAttestInvalid?, .appAttestKeyUnknown?,
+                 .unknownProvider?, .connectionLimit?, .connectTicketInvalid?, .connectExpired?,
+                 .plusRequired?, .plusOtherAccount?, .plusUnlinked?, .plusPurchaseNotFound?, .preconditionFailed?,
+                 .consentChanged?, .aiConsentRequired?, .recognitionQuota?, .imageUnsupported?, .recognitionNotOpen?,
+                 .hydrationTagLimit?, .hydrationTagDeleted?, .hydrationSyncReset?, .hydrationConflict?, .revisionConflict?:
                 break
             }
         }
         // This same check's answers show a gate kept from before is passed, and its status didn't name it: the
         // account's consent matches the policy it heard, or the account has beta access.
-        if let user, answer.status?.gate != .consentRequired,
+        if let user, !refusesConsent,
            let version = answer.config?.privacyPolicyVersion, user.consent?.policyVersion == version {
             consent.cleared(.consentRequired)
         }
@@ -391,34 +795,57 @@ final class OnboardingCoordinator {
         }
         lastCheck = env.clock.now()
         phase = .ready
+        return answer.meFailure
     }
 
     private struct Answer: Sendable {
         var user: User?
         var config: RemoteConfig?
         var status: SyncStatus?
+        /// When the status's flight was asked for (a joined flight's start).
+        var statusAskedAt: Date?
+        /// The `/v1/me` read's failure, when one came back (a `429`, a `503`, a `500`): Check with RYFT's words and
+        /// Details (code review round 3, S). Nil when it answered, or nothing came back within `checkTimeout`.
+        var meFailure: (any Error)?
+    }
+
+    /// A read's value, or the failure that came back instead (a cancellation is neither).
+    private nonisolated static func outcome<Value: Sendable>(
+        _ read: () async throws -> Value?) async -> (value: Value?, failure: (any Error)?) {
+        do {
+            return (try await read(), nil)
+        } catch {
+            return (nil, error.isCancellation ? nil : error)
+        }
     }
 
     /// The three reads at once, through the read pipeline (joined with the launch's own reads of
     /// the same resources). Failures leave a part unknown (the cache decides); the first run gives
     /// up waiting after `checkTimeout`.
-    private func fetchWithTimeout(changedSince: Date?) async -> Answer {
+    private func fetchWithTimeout(changedSince: Date?, userInitiated: Bool) async -> Answer {
         let api = api, clock = env.clock, reads = env.reads, state = state, consent = consent
         let tz = TimeZone.current.identifier
         let meMode: ReadMode = changedSince.map { .changed(since: $0) } ?? .latest
         return await withTaskGroup(of: Answer?.self) { group in
             group.addTask {
                 // The user is stored inside the read, so it lands even when the timeout wins.
-                async let me = try? reads.run(ReadKey(.me), mode: meMode, storeAsked: { (user: User, asked: Date) in
-                    await state.repository.store(fetchedUser: user, askedAt: asked).committed()
-                }) {
-                    try await api.me()
+                async let me = Self.outcome {
+                    try await reads.run(ReadKey(.me), mode: meMode, userInitiated: userInitiated,
+                                        storeAsked: { (user: User, asked: Date) in
+                        await state.repository.store(fetchedUser: user, askedAt: asked).committed()
+                    }) {
+                        try await api.me()
+                    }
                 }
                 // The one door for the config: recorded inside the read, so it lands even when the timeout wins.
-                async let config = try? consent.fetchConfig()
-                // The same mode: after a withdrawal, a status asked for before it would say no gate.
-                async let status = try? reads.run(ReadKey(.syncStatus), mode: meMode) { try await api.syncStatus() }
-                var user = await me
+                async let config = try? consent.fetchConfig(userInitiated: userInitiated)
+                // The same mode: after a withdrawal, a status asked for before it would say no gate. With when its flight
+                // was asked for, without taking over its store (the sync's poll may have started it): R2 decides by it.
+                async let status = try? reads.runAsked(ReadKey(.syncStatus), mode: meMode, userInitiated: userInitiated) {
+                    try await api.syncStatus()
+                }
+                let read = await me
+                var user = read.value
                 // New users start in Europe/Berlin, which defines every day boundary.
                 if let u = user, u.tz != tz {
                     let change = await state.repository.userChange()
@@ -427,7 +854,9 @@ final class OnboardingCoordinator {
                         user = patched
                     }
                 }
-                return Answer(user: user, config: await config, status: await status)
+                let answered = await status
+                return Answer(user: user, config: await config, status: answered?.value, statusAskedAt: answered?.asked,
+                              meFailure: read.failure)
             }
             group.addTask {
                 try? await clock.sleep(for: Self.checkTimeout)
@@ -448,7 +877,10 @@ final class OnboardingCoordinator {
     /// From no account (the launch's first check, a sign-in) it stays: a link opened at launch is the launch account's,
     /// and one that arrived signed out waits in `DeepLinkRouter.pending` until after this switch.
     func switchAccount(_ account: String?) {
+        // The previous account's upload hold ends when it leaves. The launch's first check keeps its account's hold.
+        if let old = self.account, old != account { consent.endUploadWithdrawal(of: old) }
         if self.account != nil {
+            if self.account != account { bodySettings.forgetAccount() }
             apiStatus.resetGates()
             turn += 1
             isWorking = false
@@ -457,15 +889,25 @@ final class OnboardingCoordinator {
             resumeWaiting()
         }
         self.account = account
+        firstRunShown = []
+        firstRunReturnPath = []
+        wearDraft = nil
+        pushStatusRead = false
         syncStatus = nil
+        syncStatusAskedAt = nil
+        agreeTimer = nil
         deferred = []
         lastCheck = nil
         clearError()
         phase = .idle
         aboutYouSaved = false
+        savingAboutYou = false
         readPolicyVersion = nil
         policyRead = .idle
         firstRunDone = account.map { defaults.bool(forKey: Self.key("firstRunDone", $0)) } ?? false
+        bodyDetailsPromptDone = account.map { defaults.bool(forKey: Self.key("bodyDetailsPromptDone", $0)) } ?? false
+        showsBodyDetailsNotice = false
+        isPresentingBodyDetails = false
         aboutYouDone = account.map { defaults.bool(forKey: Self.key("aboutYouDone", $0)) } ?? false
         hintSeen = account.map { defaults.bool(forKey: Self.key("hintSeen", $0)) } ?? false
         wearAsked = account.map { defaults.bool(forKey: Self.key("wearAsked", $0)) } ?? false
@@ -484,6 +926,7 @@ final class OnboardingCoordinator {
             try self.answered(sent)
             self.apiStatus.resolved(.inviteRequired)
             self.inviteCode = ""
+            self.trackFirstRunResult(.invite, .continued)
             await self.check(force: true)
         } message: { error in
             switch (error as? APIError)?.status {
@@ -505,11 +948,37 @@ final class OnboardingCoordinator {
     /// `POST /v1/me/consent` for the policy version on screen (`shown`: the one the step drew; nil takes the current
     /// one), then the first sync. Nothing without a version, or when `shown` isn't the current one any more; a stale
     /// version is checked first, and a newer policy is shown, not agreed to.
+    ///
+    /// The `204` is this phone's agreement (`ConsentState.consented`): the next step shows in that step, and `isWorking`
+    /// ends with it. RYFT's own word follows outside `perform`: one `GET /v1/me` asked for at or after the `204`
+    /// (`Repository.readUserBack`), stored through, settles it, and its consent opens the upload gate (ADR 0025). Only
+    /// then, still for this account (`Flight`), does the first sync start. A re-read that fails leaves the next step on
+    /// screen, without a word, and the gate closed; every later `check()` asks again, and so does coming back online
+    /// (`reconnected()`). True once that's done, for this account.
+    ///
+    /// The POST fails fast, as the withdrawal does (`failingFast`): offline nothing is sent and it says so at once; a
+    /// `503` or `429` is said in `APIError`'s words. Sent with no answer (`Unanswered`), RYFT is asked what it holds
+    /// (`/v1/me` only): consent to this version there is the `204` that didn't come, recorded settled; otherwise
+    /// `consentUnansweredMessage` (trying again is safe: a repeat keeps the first `granted_at`).
     @discardableResult
     func agree(shown: String? = nil) async -> Bool {
         guard let version = policyVersion, shown == nil || shown == version else { return false }
+        // A step's request is out, or this version's agreement is being confirmed with the step gone (the re-read below
+        // doesn't hold `isWorking`): this tap sends nothing, and the agree line counts it.
+        if isWorking || (consent.unsettledAgreement == version && !missing.contains(.consent)) {
+            agreeTimer?.busyTap()
+            return false
+        }
+        let timer = startAgreeTimer(session: .failFast)
+        let going = flight
+        // For the failure's sentence: the step it belongs to, at the tap (`tieErrorToConsentStep(wasMissing:)`).
+        let consentWasMissing = missing.contains(.consent)
+        var agreedAt: Date?
+        // RYFT's word was heard inside `perform`: the POST had no answer, and the re-read showed the consent.
+        var heardInside = false
         let ok = await perform { sent in
             if !self.consent.isPolicyFresh(at: self.env.clock.now()) {
+                timer?.readsPolicy()
                 // Nil: nothing was sent (offline, a Retry-After window).
                 guard let fresh = try await self.consent.fetchConfig(userInitiated: true) else {
                     throw URLError(.notConnectedToInternet)
@@ -520,14 +989,46 @@ final class OnboardingCoordinator {
                     throw PolicyChangedOnScreen()
                 }
             }
-            try await self.api.consent(policyVersion: version, appVersion: AppInfo.version)
+            timer?.sent()
+            let sentAt = self.env.clock.now()
+            do {
+                try await self.failingFast { try await self.api.consent(policyVersion: version, appVersion: AppInfo.version) }
+                timer?.answered(204, requests: self.apiStatus.requests)
+            } catch is Unanswered {
+                timer?.answered(0, requests: self.apiStatus.requests)
+                // A cancelled or unanswered request isn't an unsent one: RYFT may have recorded it. Asked what it holds,
+                // `/v1/me` only, still inside `perform` (the failure path only): the step stays busy meanwhile.
+                try self.answered(sent)
+                timer?.confirming()
+                let read = await self.askAgain(since: sentAt)
+                try self.answered(sent)
+                guard read, self.state.repository.user()?.consent?.policyVersion == version else {
+                    timer?.committed(read ? "no_consent" : "none")
+                    throw Unanswered()
+                }
+                // It arrived: the 204 that didn't come, with RYFT's word already heard.
+                timer?.heard()
+                heardInside = true
+            } catch {
+                timer?.answered(AgreeTiming.status(of: error), requests: self.apiStatus.requests)
+                throw error
+            }
             try self.answered(sent)
-            // In force now (the platform answers 422 otherwise): an answer, good for the usual ttl.
-            self.consent.consented(to: version, at: self.env.clock.now())
+            // In force now (the platform answers 422 otherwise): an answer, good for the usual ttl, and this phone's
+            // agreement. The flow moves on here; nothing is awaited after it, so `isWorking` ends in the same step.
+            let at = self.env.clock.now()
+            // Given on `ConsentView`, whose list names sex, weight and the Apple Health body mass (#170).
+            // Heard inside: the grant that re-read showed is the one the list counts for (#170, Codex round 2).
+            let grant = heardInside ? self.state.repository.user()?.consent?.grantedAt : nil
+            self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList,
+                                   grant: grant)
             self.apiStatus.resolved(.consentRequired)
             self.deferred.remove(.consent)
-            await self.check(force: true)
+            timer?.stepRecorded()
+            self.trackFirstRunResult(.consent, .continued)
+            agreedAt = at
         } message: { error in
+            if error is Unanswered { return Self.consentUnansweredMessage }
             let updated = String(localized: "The privacy policy was just updated. Read the new version, then agree again.")
             if error is PolicyChangedOnScreen { return updated }
             guard (error as? APIError)?.status == 422 else { return nil }
@@ -538,39 +1039,170 @@ final class OnboardingCoordinator {
             }
             return updated
         }
-        if ok { await startSync() }
-        return ok
+        guard ok, let agreedAt, going == flight else {
+            // The path ended for this account: its line, and its sentence stays with the consent step.
+            if going == flight {
+                timer?.save(in: env)
+                tieErrorToConsentStep(wasMissing: consentWasMissing)
+            }
+            return false
+        }
+        // RYFT's own word: `/v1/me` only, neither the config nor the status. Not again when the no-answer path heard it.
+        let word: String, read: Bool
+        if heardInside {
+            read = true
+            word = confirmation(of: version, read: true)
+        } else {
+            timer?.confirming()
+            do {
+                read = try await state.repository.readUserBack(since: agreedAt)
+                word = confirmation(of: version, read: read)
+            } catch {
+                read = false
+                word = error.isCancellation ? "dropped" : "failed \(AgreeTiming.status(of: error))"
+            }
+        }
+        // Signed out, another account or Demo data meanwhile: nothing of this one goes on, no line and no sync.
+        guard going == flight else { return false }
+        timer?.committed(word)
+        // The path ended for this account: its line, before the sync it starts.
+        timer?.save(in: env)
+        // Not while a withdrawal is on its way (security review N-1): RYFT's word may have come before the DELETE's
+        // answer, and the withdrawal is the last word.
+        if read, !isWithdrawing, uploadGate(for: .healthKit) == nil { await startSync() }
+        return true
     }
 
-    /// `PATCH /v1/me {birth_year}`: the platform answers with its max-HR estimate, which
-    /// the step shows before `finishAboutYou()`.
+    /// The agree line's `confirmed` after the re-read: RYFT's word as stored (`ok`, `no_consent`), nothing sent (`none`), or
+    /// a re-read that settled nothing (`dropped`: the store didn't take it after a withdrawal or a profile write meanwhile,
+    /// the agreement went with a withdrawal, or the clock was set back since the agreement).
+    private func confirmation(of version: String, read: Bool) -> String {
+        guard read else { return "none" }
+        guard let agreement = consent.agreement, agreement.version == version, agreement.settled else { return "dropped" }
+        return state.repository.user()?.consent?.policyVersion == version ? "ok" : "no_consent"
+    }
+
+    /// Back online: an agreement RYFT hasn't confirmed yet (its re-read failed), or a withdrawal without an answer
+    /// (security review round 3, S-2), is asked about again (RyftApp). Nothing else: the launch, a foreground return and a
+    /// gate ask on their own.
+    func reconnected() async {
+        guard consent.unsettledAgreement != nil || consent.withdrawalUnresolvedSince != nil else { return }
+        await check()
+    }
+
+    /// What Check with RYFT brought (`confirmAgreement()`).
+    enum AgreementCheck {
+        /// RYFT's word on the agreement is in, or nothing waits for it.
+        case confirmed
+        /// It didn't come. `failure`: the `/v1/me` read's, when one came back (a `429`, a `503`, a `500`; code review round
+        /// 3, S); nil when nothing did within `checkTimeout`.
+        case unconfirmed(failure: (any Error)?)
+    }
+
+    /// Profile's Check with RYFT: as coming back online asks (`reconnected()`), asked for by the person, so a `Retry-After`
+    /// window doesn't hold it (code review round 2, 3).
     @discardableResult
-    func saveAboutYou(birthYear: Int) async -> Bool {
-        await perform { sent in
-            // Stored only for the account it was asked for (a sign-out while it's out drops it).
-            let change = self.state.repository.userChange()
-            let patched = try await self.api.patchMe(UserPatch(birthYear: birthYear))
-            try self.answered(sent)
-            await self.state.repository.store(user: patched, asOf: change).committed()
-            try self.answered(sent)
-            self.aboutYouSaved = true
+    func confirmAgreement() async -> AgreementCheck {
+        guard consent.unsettledAgreement != nil else { return .confirmed }
+        let failure = await runCheck(userInitiated: true)
+        return consent.unsettledAgreement == nil ? .confirmed : .unconfirmed(failure: failure)
+    }
+
+    /// A new Agree is timed from here (nothing signed out or in demo mode).
+    private func startAgreeTimer(session: AgreeTiming.Session) -> AgreeTimer? {
+        guard !env.isDemo, let account = env.auth.accountID else { return nil }
+        let timer = AgreeTimer(env: env, account: account, session: session)
+        agreeTimer = timer
+        return timer
+    }
+
+    /// RootView: the onboarding step on screen changed (`flowStep ?? sheetStep`). After an Agree, the next one (or none:
+    /// the sheet went) is the agree line's `shown` (`Signposts.onboarding` `step-shown`).
+    func stepShown(_ step: Step?) {
+        guard step != .consent, let timer = agreeTimer, timer.shown() else { return }
+        // The path ended before the step showed: its line again, now with `shown`.
+        if timer.isSaved { timer.save(in: env) }
+    }
+
+    struct AboutYouBaseline {
+        let birthYear: Int?
+        let sex: Sex?
+        var weightKg: Double?
+        var weightSource: WeightSource?
+    }
+
+    /// The birth year keeps its own write and estimate. Sex and weight can also complete the step on their own.
+    @discardableResult
+    func saveAboutYou(birthYear: Int?, sex: Sex? = nil, weightKg: Double? = nil, baseline: AboutYouBaseline? = nil) async -> Bool {
+        let changedYear = birthYear == baseline?.birthYear ? nil : birthYear
+        let changedSex = sex == baseline?.sex ? nil : sex
+        let validWeight = weightKg.flatMap { BodyWeight.isValid($0) ? $0 : nil }
+        let changedWeight = validWeight == baseline?.weightKg ? nil : validWeight
+        let patch = UserPatch(sex: changedSex.map { .some($0) }, weightKg: changedWeight.map { .some($0) })
+        let clears = UserPatch(sex: sex == nil && baseline?.sex != nil ? .some(nil) : nil,
+                               weightKg: weightKg == nil && baseline?.weightKg != nil && baseline?.weightSource == .manual
+                                   ? .some(nil) : nil)
+        let hasClears = user?.servesBodyFields == true && clears.carriesBodyDetails
+        let hasBodyDetails = user?.servesBodyFields == true && patch.carriesBodyDetails
+        guard changedYear != nil || hasBodyDetails || hasClears else {
+            guard baseline != nil, flowStep == .aboutYou, !isWorking else { return false }
+            finishAboutYou()
+            return true
+        }
+        var cleared = true
+        let saved = await perform { sent in
+            self.savingAboutYou = true
+            defer { if sent == self.flight { self.savingAboutYou = false } }
+            // Nulls can be sent while a new value would still need consent.
+            if hasClears {
+                cleared = await self.bodySettings.saveBodyDetails(clears)
+                try self.answered(sent)
+                guard cleared else {
+                    self.errorMessage = self.bodySettings.bodyDetailsMessage ?? SettingsWriteFailure.noAnswer.saveMessage
+                    self.errorDetails = self.bodySettings.bodyDetailsDetails
+                    return
+                }
+            }
+            if let changedYear {
+                let change = self.state.repository.userChange()
+                let patched = try await self.api.patchMe(UserPatch(birthYear: changedYear))
+                try self.answered(sent)
+                await self.state.repository.store(user: patched, asOf: change).committed()
+                try self.answered(sent)
+            }
+            if hasBodyDetails {
+                _ = await self.bodySettings.saveBodyDetails(patch)
+                try self.answered(sent)
+                self.showsBodyDetailsNotice = true
+            }
+            if changedYear != nil {
+                self.aboutYouSaved = true
+            } else {
+                self.finishAboutYou()
+            }
         } message: { error in
             (error as? APIError)?.isFieldError == true
                 ? String(localized: "Choose a year between 1920 and \(Self.latestBirthYear(now: self.env.clock.now())).")
                 : nil
         }
+        return saved && cleared
     }
 
     /// Profile → Privacy: `DELETE /v1/me/consent`. Syncing stops; nothing is deleted. Never dropped for a step's request
-    /// still out (an Agree's re-check, an invite, About you): it waits for that one's answer and then goes, so it's the
+    /// still out (an Agree's POST, an invite, About you): it waits for that one's answer and then goes, so it's the
     /// last word on the platform and on this phone, and Profile shows its failure (security review N-B). A sign-out or
     /// another account meanwhile ends it unsent: A's withdrawal never goes out with B's session. A second one while
-    /// this one is on its way sends nothing (Profile's row is busy). It fails fast (`revokeFailingFast`): Profile holds
+    /// this one is on its way sends nothing (Profile's row is busy). An Agree's re-read holds no turn: the withdrawal goes at
+    /// once, removes the agreement (`ConsentState.withdrew`), and the re-read's late answer is dropped (the Repository
+    /// takes no `/v1/me` asked before this phone's change of the user). It fails fast (`failingFast`): Profile holds
     /// Demo data and Log out meanwhile, for seconds, not for a request's 5 minutes. `onRecorded` runs once the platform's
     /// answer is recorded on this phone, before the re-check (Profile's hold ends then, and VoiceOver hears it, security
     /// review N-3); true is returned only after the re-check. Sent with no answer (`Unanswered`), RYFT is asked what it
     /// holds: without the consent, the withdrawal arrived and is recorded as an answered one; with it, Profile says it may
-    /// still have arrived (`withdrawalUnansweredMessage`).
+    /// still have arrived (`withdrawalUnansweredMessage`), or, when that answer came in time and ended the hold, that it
+    /// didn't reach RYFT and syncing continues (`withdrawalNotReachedMessage`, round 4). Without an answer, data waits until RYFT
+    /// is heard from after the attempt ended (`ConsentState.withdrawalUnresolvedSince`, security review round 3, S-2); the
+    /// hold is written before the `DELETE` leaves, so a kill meanwhile holds too (round 4). A `502` or `504` is no answer.
     @discardableResult
     func withdrawConsent(onRecorded: @MainActor () -> Void = {}) async -> Bool {
         guard !isWithdrawing else { return false }
@@ -579,27 +1211,66 @@ final class OnboardingCoordinator {
         defer { if started == turn { isWithdrawing = false } }
         return await perform(waitsForTurn: true) { sent in
             let change = self.state.repository.userChange()
-            let sentAt = self.env.clock.now()
             var reread = false
+            // Written before the DELETE leaves, so an app killed while it's out holds every upload after a relaunch and in a
+            // background launch (security review round 4). A 204 records the withdrawal and removes it (`withdrew`), a refusal
+            // that left the consent as it was removes it below, and no answer moves it to when the attempt ended.
+            let earlier = self.consent.withdrawalUnresolvedSince
+            let earlierAnalytics = self.consent.analyticsWithdrawalHoldSince
+            self.consent.withdrawalUnresolved(since: self.env.clock.now())
+            // Usage analytics counts the attempt as a withdrawal until its outcome is recorded on this phone, whatever a
+            // `GET /v1/me` stored meanwhile shows (it may end the hold above). Ended at each outcome below, once recorded,
+            // and on every other way out (a cancellation, another account) by the `defer`.
+            var requestOut = true
+            self.consent.withdrawalRequestStarted()
+            defer { if requestOut { self.consent.withdrawalRequestEnded() } }
             do {
-                try await self.revokeFailingFast()
+                try await self.failingFast(gatewayIsNoAnswer: true) { try await self.api.revokeConsent() }
             } catch is Unanswered {
-                // A cancelled or unanswered request isn't an unsent one: RYFT may have recorded it. Asked what it holds,
-                // so Privacy shows that (security review round 3, A). The consent sheet waits meanwhile: a withdrawal
-                // that arrived is never asked about again on its own, as below.
+                // A cancelled or unanswered request isn't an unsent one: RYFT may have recorded it. Asked what it holds
+                // (`/v1/me` only, as Agree asks), so Privacy shows that (security review round 3, A). The consent sheet
+                // waits meanwhile: a withdrawal that arrived is never asked about again on its own, as below.
                 try self.answered(sent)
-                let wasDeferred = self.deferred.contains(.consent)
+                // RYFT may have recorded it: every data upload waits until RYFT is heard from after the attempt ended,
+                // here, after a relaunch and in a background launch (security review round 3, S-2). Set before
+                // `isWithdrawing` ends, so the hold never lapses in between.
+                let cancelledAt = self.env.clock.now()
+                self.consent.withdrawalUnresolved(since: cancelledAt)
+                // Recorded: the hold above keeps analytics closed until RYFT is heard from after it.
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
+                // The consent sheet waits, and stays deferred however the re-read ends (code review round 3, 3).
                 self.deferred.insert(.consent)
-                await self.check(force: true, changedSince: sentAt)
+                // Asked for after the attempt ended: one asked earlier may be from before RYFT recorded the DELETE. Its
+                // answer settles no agreement (security review round 2, S-1): RYFT may record the DELETE after it.
+                let read = await self.askAgain(since: cancelledAt, settles: false)
                 try self.answered(sent)
+                let user = read ? self.state.repository.user() : nil
                 // The consent still there, or not read: it may still arrive, and trying again makes sure (a withdrawal
                 // is idempotent).
-                guard let user = self.state.repository.user(), user.consent == nil else {
-                    if !wasDeferred { self.deferred.remove(.consent) }
+                // Either way the sheet doesn't ask on its own: not read in time, the late answer may show the withdrawal
+                // arrived (code review round 2, 1); read with the consent, RYFT may record the DELETE after it (round 3,
+                // 3). Today's action and Privacy's Review and agree still offer the step.
+                guard let user, user.consent == nil else {
+                    // RYFT answered, with the consent: that answer ended the hold, and the withdrawal isn't sent again. Said
+                    // plainly (round 4, option B), but only when it stopped nothing: an agreement still unsettled, or a
+                    // withdrawal the answer itself recorded (a consent to an older policy than the latest, `heard`) closes the
+                    // gate, so "syncing continues" would be wrong (round 5, finding 2). A read that didn't answer, or didn't
+                    // end the hold, may still be recorded.
+                    if user != nil, self.consent.withdrawalUnresolvedSince == nil, self.consent.unsettledAgreement == nil,
+                       self.consent.withdrawnAt == nil { throw NotReached() }
                     throw Unanswered()
                 }
                 // Gone: it arrived. Recorded as an answered one, with the re-read already done.
                 reread = true
+            } catch where !error.isCancellation {
+                // RYFT answered no, or nothing left this iPhone: the consent is as it was, and this attempt's hold goes. An
+                // earlier withdrawal's, still without an answer, stays. A late refusal leaves the hold for a fresh read.
+                try self.answered(sent)
+                self.consent.setWithdrawalHolds(upload: earlier, analytics: earlierAnalytics)
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
+                throw error
             }
             // A's withdrawal answered after a sign-out: never recorded as B's.
             try self.answered(sent)
@@ -607,6 +1278,11 @@ final class OnboardingCoordinator {
             // Withdrawn now, whatever the re-check below manages: sync stops at once. Kept outside the store too, so a
             // save the store refuses, or a launch that never checks, can't open the gate again (`ConsentState`).
             self.consent.withdrew(at: revokedAt)
+            // Recorded (a re-read that showed the consent gone ended the flight already, at the hold).
+            if requestOut {
+                requestOut = false
+                self.consent.withdrawalRequestEnded()
+            }
             // Written through: every upload gate is closed from this step on, before the commit (ADR 0008, 0018), and a
             // `/v1/me` or `PATCH /v1/me` begun before now can't bring the consent back.
             self.state.repository.storeConsentWithdrawn(asOf: change)
@@ -615,11 +1291,53 @@ final class OnboardingCoordinator {
             self.deferred.insert(.consent)
             onRecorded()
             if !reread { await self.check(force: true, changedSince: revokedAt) }
-        } message: { $0 is Unanswered ? Self.withdrawalUnansweredMessage : nil }
+        } message: {
+            if $0 is NotReached { return Self.withdrawalNotReachedMessage }
+            return $0 is Unanswered ? Self.withdrawalUnansweredMessage : nil
+        }
     }
 
-    /// A withdrawal sent, with no answer in time, and RYFT still showing the consent when asked again (or not asked).
+    /// A consent or a withdrawal sent, with no answer in time (`failingFast`), and RYFT, asked again, not showing it
+    /// arrived (or not reached).
     private struct Unanswered: Error {}
+
+    /// A withdrawal sent with no answer, and RYFT, asked again in time, still showing the consent: it didn't reach RYFT
+    /// (`withdrawalNotReachedMessage`).
+    private struct NotReached: Error {}
+
+    /// RYFT asked what it holds after a consent or a withdrawal went out with no answer (`Unanswered`): one `GET /v1/me`
+    /// asked for at or after `since` (`Repository.readUserBack`), waited for at most `checkTimeout`, as the first run
+    /// waits (code review S1: on its own, the read's three attempts could keep the step busy for over a minute). True
+    /// when that read answered in time. Only the wait ends: the read goes on in the read pipeline, which stores its
+    /// answer inside the flight, so a late one still lands and the next check sees it. `settles`: whether that answer
+    /// may settle this phone's agreement (a withdrawal's doesn't).
+    private func askAgain(since: Date, settles: Bool = true) async -> Bool {
+        let repository = state.repository, clock = env.clock
+        return await withTaskGroup(of: Bool?.self) { group in
+            group.addTask { (try? await repository.readUserBack(since: since, settles: settles)) ?? false }
+            group.addTask {
+                try? await clock.sleep(for: Self.checkTimeout)
+                return nil
+            }
+            let first = await group.next()
+            group.cancelAll()
+            return first.flatMap { $0 } ?? false
+        }
+    }
+
+    /// Under Agree and continue when `POST /v1/me/consent` went out but no answer came in time: RYFT may have it.
+    nonisolated static var consentUnansweredMessage: String {
+        String(localized: "RYFT didn't answer in time. Your consent may still have arrived; try again to be sure.",
+               comment: "Onboarding → Consent, under Agree and continue: sent, no answer in time, and RYFT, asked again, didn't show the consent.")
+    }
+
+    /// Under Withdraw consent when `DELETE /v1/me/consent` went out, no answer came, and RYFT, asked again, still showed the
+    /// consent: the withdrawal didn't reach RYFT, syncing goes on, and trying again is what stops it (security review round 4,
+    /// option B; resending it on its own is the follow-up).
+    nonisolated static var withdrawalNotReachedMessage: String {
+        String(localized: "Your withdrawal didn't reach RYFT, so syncing continues. Try again to stop it.",
+               comment: "Profile → Privacy, under Withdraw consent: the request went out with no answer, and RYFT, asked again in time, still showed the consent. The withdrawal isn't recorded, uploads go on, and the person can try again.")
+    }
 
     /// Under Withdraw consent when `DELETE /v1/me/consent` went out but no answer came in time: RYFT may have it.
     nonisolated static var withdrawalUnansweredMessage: String {
@@ -627,19 +1345,31 @@ final class OnboardingCoordinator {
                comment: "Profile → Privacy, under Withdraw consent: the request went out but no answer came in time (a timeout, the connection lost meanwhile), and RYFT still showed the consent when asked again.")
     }
 
-    /// `DELETE /v1/me/consent` as a settings write sends it (`SettingsWrite`, security review S-2). Offline, nothing is
-    /// sent and it fails at once ("No connection…"). Online, it is one attempt on the fail-fast session (no waiting for a
-    /// network, no `429` or `503` loop; the `401` refresh stays), with an answer within `SettingsWrite.deadline` or none.
-    /// Whatever may have reached RYFT without an answer (`SettingsWriteFailure.noAnswer`: no answer in time, the
-    /// session's own timeout, the network gone while it was out) is `Unanswered`, never "No connection": the caller asks
-    /// RYFT again. Before, it went on the default session, which waits up to 5 minutes for a network.
-    private func revokeFailingFast() async throws {
+    /// `send` (`POST` or `DELETE /v1/me/consent`) as a settings write sends it (`SettingsWrite`, security review S-2).
+    /// Offline, nothing is sent and it fails at once ("No connection…"). Online, it is one attempt on the fail-fast
+    /// session (no waiting for a network, no `429` or `503` loop; the `401` refresh and the App Attest retry stay), with
+    /// an answer within `SettingsWrite.deadline` or none. Whatever may have reached RYFT without an answer
+    /// (`SettingsWriteFailure.noAnswer`: no answer in time, the session's own timeout, the network gone while it was out)
+    /// is `Unanswered`, never "No connection": the caller asks RYFT again. Before, both went on the default session,
+    /// which waits up to 5 minutes for a network.
+    ///
+    /// `gatewayIsNoAnswer` (the withdrawal): a `502` or `504` is no answer either. A gateway may give up on a request
+    /// the platform went on to record, so it isn't "back as it was" (security review round 4, nit 3).
+    private func failingFast(gatewayIsNoAnswer: Bool = false,
+                             _ send: @escaping @MainActor () async throws -> Void) async throws {
         guard env.connectivity.isOnline else { throw APIError.transport(URLError(.notConnectedToInternet)) }
         do {
-            try await SettingsWrite.answer(in: env) { try await self.api.revokeConsent() }
-        } catch where !error.isCancellation && SettingsWriteFailure(error) == .noAnswer {
+            try await SettingsWrite.answer(in: env, send)
+        } catch where !error.isCancellation && (SettingsWriteFailure(error) == .noAnswer
+                                                || (gatewayIsNoAnswer && Self.isGatewayFailure(error))) {
             throw Unanswered()
         }
+    }
+
+    /// RYFT's gateway answered `502` or `504`: the platform behind it may have gone on with the request.
+    private nonisolated static func isGatewayFailure(_ error: Error) -> Bool {
+        if case .http(let status, _, _, _, _)? = error as? APIError { return status == 502 || status == 504 }
+        return false
     }
 
     /// RYFT's minimum age (Art. 8 GDPR, Germany). The platform checks `birth_year ≤ this year − 16`.
@@ -661,6 +1391,23 @@ final class OnboardingCoordinator {
     func clearError() {
         errorMessage = nil
         errorDetails = nil
+        consentErrorWatch = nil
+    }
+
+    /// Watches the consent step while Agree's failure is on screen (`tieErrorToConsentStep(wasMissing:)`).
+    @ObservationIgnored private var consentErrorWatch: ObservationWatch?
+
+    /// Agree's failure belongs to the consent step: once `.consent` leaves `missing` (RYFT's late answer showed the
+    /// consent, or it was given elsewhere), its sentence goes too, and doesn't stay on About you or Privacy (code review
+    /// round 2, 2). `wasMissing`: the step was missing at the tap. Gone by the failure, it left during the flight: the
+    /// sentence goes at once. A step `missing` never counted (no account known yet) keeps it: nothing left.
+    private func tieErrorToConsentStep(wasMissing: Bool) {
+        guard errorMessage != nil, wasMissing else { return }
+        guard missing.contains(.consent) else { return clearError() }
+        consentErrorWatch = ObservationWatch(read: { [weak self] in _ = self?.missing }, changed: { [weak self] in
+            guard let self, !missing.contains(.consent) else { return }
+            clearError()
+        })
     }
 
     /// The banner's words for a failure the step has none of its own for (PR 6 A §A-7): not reaching the platform says
@@ -759,16 +1506,35 @@ extension AccountHint: Identifiable {
 // MARK: - what do you wear (devices.setup)
 
 extension OnboardingCoordinator {
+    /// The in-progress picker selection for this first run, seeded from the saved trackers.
+    var wearSelection: [String] {
+        get {
+            if let wearDraft, wearDraft.owner.isCurrent(in: env) { return wearDraft.trackers }
+            return devices.trackers
+        }
+        set {
+            guard !env.isDemo, let account, account == env.auth.accountID else { return }
+            wearDraft = (AccountBinding(env), newValue)
+        }
+    }
+
     /// Continue on "What do you wear?": the choice, saved for this account (Skip is `later(.wear)`).
     func answerWear(_ ids: [String]) {
-        devices.set(ids)
+        devices.set(ids, preservingHiddenTrackers: true)
         finishWear()
     }
 
     /// "What do you wear?" is answered or skipped for good on this phone; Profile → Devices & sync changes it.
-    func finishWear() {
-        wearAsked = true
-        defaults.set(true, forKey: key("wearAsked"))
+    private func finishWear(result: OnboardingStepResult = .continued) {
+        wearDraft = nil
+        let answersNow = !wearAsked
+        recordFirstRunStep(.wear)
+        if answersNow {
+            wearAsked = true
+            defaults.set(true, forKey: key("wearAsked"))
+            trackFirstRunResult(.wear, result)
+        }
+        if firstRunReturnPath.last == .wear { firstRunReturnPath.removeLast() }
     }
 
     /// The chosen trackers that need setting up in an app of their own (not the Apple Watch, not the iPhone).
@@ -779,8 +1545,23 @@ extension OnboardingCoordinator {
 
     /// After Apple Health access, once per account (design.md §8): the cards of the trackers to set up.
     var showsTrackerSetup: Bool {
-        phase == .ready && env.flags.isOn(.devicesSetup) && isFirstRun && !trackerSetupDone && !env.isDemo
-            && env.auth.isSignedIn && !setupTrackers.isEmpty
+        phase == .ready && isFirstRun && !env.isDemo && env.auth.isSignedIn && isDue(.trackerSetup)
+    }
+
+    private var trackerSetupDue: Bool {
+        env.flags.isOn(.devicesSetup) && !trackerSetupDone && !setupTrackers.isEmpty
+    }
+
+    var canStartFirstSync: Bool {
+        isFirstRun && env.auth.isSignedIn && env.connectivity.isOnline && HealthBootstrap.isEligible(in: env)
+            && uploadGate(for: .healthKit) == nil
+    }
+
+    /// The setup screen's Check sync, on the chosen trackers: made once, on its tap. After "Not now" on Apple Health it
+    /// reads and asks nothing and points to Today's Connect Apple Health (Codex r1, finding 2): Profile's Check sync is
+    /// where an explicit Allow access lives.
+    func setupCheck() -> TrackerCheckModel {
+        .make(env: env, trackers: devices.trackers, keepsHealthDecline: true)
     }
 
     /// A deleted account's answers to "What do you wear?" and the setup screen leave this phone too.
@@ -792,6 +1573,7 @@ extension OnboardingCoordinator {
     /// Done (the guides count as set up, but those put off) or "Show me again later" (all of them, for
     /// Profile → Devices & sync); then the tabs.
     func finishTrackerSetup(later: Bool) {
+        recordFirstRunStep(.trackerSetup)
         for tracker in setupTrackers {
             if later {
                 devices.markLater(tracker.id)
@@ -799,6 +1581,7 @@ extension OnboardingCoordinator {
                 devices.markSetUp(tracker.id)
             }
         }
+        if !trackerSetupDone { trackFirstRunResult(.trackerSetup, later ? .skipped : .continued) }
         trackerSetupDone = true
         defaults.set(true, forKey: key("trackerSetupDone"))
     }

@@ -10,7 +10,48 @@ Store "What's New".
 
 ## [Unreleased]
 
+### Security
+- Meal photo logging checks health-data consent and access before capture and each upload, covers the camera and photo review in the app switcher, and retries failed suggestion deletions when you reconnect.
+- An account deletion stops if the signed-in account changes while the request is being prepared.
+- Workouts from an earlier version that can't be matched to your account or to Demo data stay on your iPhone and are not uploaded. Sync details shows how many there are, and you can send them to your account from there. If you are signed out because your session expired, they stay on your iPhone, hidden, until you log in to the same account again, for up to 30 days.
+- A workout you discard while your iPhone can't save the change stays open, with a message to try again.
+- A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
+
 ### Added
+- With Hydration enabled, write a drink link to a sticker during setup or from its editor. RYFT asks before overwriting a sticker that holds a different drink link or other content.
+- With Hydration enabled, save logged drinks' water and caffeine to Apple Health if you turn it on, and see water other apps saved there counted in today's total.
+- With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
+- Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
+- In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
+- The Plus introduction shows meal photos when they’re available with Plus.
+- Choose the meal type on the serving preview when adding a food to a new or existing meal.
+- Behind the coach's brief (not on for anyone yet): "Set up your coach" from the brief's Fuel row on Today or Nutrition asks only what is missing (your goal, height, weight or birth year) and shows the fuel plan once it is ready; "How today was decided" names "Fuel first" when the plan puts fuel first; and Profile → Notifications lists "Plan changes" for the push sent when today's plan changes because of your fuel.
+- Coach setup confirms your birth year before saving your training goal and uses the Recovery profile to enroll with your body mass. It asks you to review any training goal profile changes made on another device. Notifications refreshes the available switches when you open it.
+- Coaching is available from the calendar year you turn 19. Setup checks your saved training goal and shows only the current day's fuel plan. A recovery save that lost its response checks for newer settings before sending another save.
+- Behind the coach's brief and the new tab layout (not on for anyone yet): Fitness, Nutrition and Sleep each show today's slice of the brief, the suggested strain range with your strain so far, the fuel plan with its macros and why it changed, and tonight's sleep window. Tapping one opens "How today was decided" at that part.
+- Behind the coach's brief (not on for anyone yet): set a status (sick, injured, travelling, on a break) from Today's brief, with an optional end date. While it is set, today's training range is paused, and Insights marks those days and leaves them out of the average, minimum and maximum. The status is in your data export.
+- The coach status sheet shows when it is reading your current status, retries after reconnecting, and displays the last day in your account's time zone.
+- If you've finished setup and haven't answered the usage analytics question, RYFT asks once for your account on this iPhone when usage analytics is available and other sheets have closed. Your answer survives signing out and carries over when the update restores the same account.
+- Tap the ⓘ next to Readiness, Recovery, Sleep or Strain on Today to jump to that score’s section in “What shapes your scores?”, which also says when a night’s sleep was only estimated from time in bed and so left out of Recovery and Readiness.
+- First-run setup shows the current step and explains what iOS asks when you connect Apple Health.
+- During setup, Back lets you revisit About you or What do you wear when it was the previous step.
+- When notifications are enabled for your account, setup shows an example of a RYFT notification before iOS asks.
+- Morning check-in (behind `recovery.checkin`): on a day without a wearable night, Today's Recovery shows an estimate from your check-in, marked "Estimated". Past check-ins, on Today or under Profile → Privacy and data, shows the last 30 days to edit (within 14 days) or delete; deleting works even with the feature off, offline, and after signing out and back in. A new check-in's wake times follow the phone's clock. An answer is kept on the iPhone only with your consent and the feature on, and the check-in is not measured in analytics.
+- Optional sex and weight in About you and Profile → You → Body and baselines. Existing accounts can add them from a card on Today.
+- The coach's daily brief on Today (behind `today.recommendation`): under the three scores, a stance for the day with a suggested strain range, fuel targets and tonight's sleep window, and "How today was decided" with the reasons for each, what yesterday changed and what could change it. Offline it shows the last brief (yesterday's is dated). A consent withdrawal removes the copy kept on the iPhone.
+- RYFT Age on Insights (behind `age.enabled`, adults only): an age in years next to the calendar age, its range and confidence, the years each habit is worth, up to three what-ifs, and the last 12 weeks.
+- Profile → Notifications (behind `notifications.reminders`): the journal reminder with its time, a note when Background App Refresh is off or restricted or Low Power Mode is on, and Allow notifications while server notifications are still rolling out.
+- Morning check-in on Today and a workout effort rating for accounts with no-watch recovery enabled. With the new navigation, Quick log's Add sleep opens the check-in when no tracker recorded the night.
+- Fitness (behind `app.structure_v2`): training load, cardio fitness and muscle freshness sections, shown once the platform serves them.
+- With the new navigation enabled, Fitness and Nutrition have tabs. The tab headers open Quick log and Profile, and the Profile avatar shows sync status.
+- With the new navigation enabled, the Nutrition tab shows your day: intake against your targets, meals by breakfast, lunch, dinner and snacks with an add button each, Log meal and Scan barcode, and the last seven days' energy.
+- Today shows your sync status in the header. Tap to sync Apple Health or long press to see when each source last synced.
+- Nutrition search shows reusable portions and calories when the catalog supplies them. Tap plus to add a portion, or open the amount picker to choose a size, fraction or metric amount.
+- German Nutrition logging, with household portions and a preview of the selected amount. The diary rollout can leave coaching and optional health imports off.
+- Nutrition diary with food search and barcode lookup, meal editing, nutrient totals, and score details.
+- Nutrition coaching with fueling targets, recovery guidance, training goals, and optional Apple Health imports.
+- Devices & sync shows Garmin and Suunto direct connection availability from RYFT and gives
+  connected accounts a way to refresh status, reconnect and disconnect.
 - Today, Sleep, Strain and Insights from your watch or ring through Apple Health:
   readiness, recovery, strain and sleep against your own baseline.
 - Sleep need broken down (baseline, strain, debt, nap credit), sleep quality and
@@ -70,9 +111,22 @@ Store "What's New".
   plan too), and edit its sets, reps, weight, rest and notes for this workout; swipe a set row to delete it.
 - RYFT proves to its servers that requests come from the genuine app on your iPhone (Apple's App Attest). Nothing
   changes until the servers start checking; a workout or sync they refuse for it stays queued and goes again.
-- Optional usage analytics, off unless you opt in, never with health data (not active yet).
+- Optional usage analytics, off unless you opt in, never with health data. The onboarding asks once, right before
+  Apple Health ("Share usage analytics" or "Not now"); Profile → Privacy changes it. Sent to PostHog in the EU, with a
+  random ID for the install, never your account (not switched on yet). What it covers: screens and features, food
+  search and logging, syncs (how each started and ended), onboarding progress and errors, as fixed categories and
+  ranges, never what you searched or ate.
 
 ### Changed
+- Today has a compact header with sync freshness just below it. The readiness orbit shows the score and its seven-day
+  change, and the My Day card opens your day.
+- TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.
+- Profile groups body settings, app preferences, data, resources and legal links. Account and Privacy and data both offer
+  account deletion. Nutrition settings groups targets, scoring and data.
+- Agree and continue moves on as soon as RYFT has your consent. Your data starts syncing once this iPhone hears back
+  from RYFT; until then Devices & sync and a training import say Paused, and Profile → Privacy says your consent is
+  given, with Check with RYFT and Withdraw consent. While a withdrawal is on its way, nothing syncs, and if RYFT
+  doesn't answer it, nothing syncs until RYFT says where your consent stands, also after a relaunch.
 - RYFT's website, privacy policy, terms and support moved to ryftlab.de.
 - RYFT now needs iOS 18.6 or later.
 - A new look begins: RYFT is dark only (Profile → Appearance is gone), with new colours for recovery, sleep and strain,
@@ -166,6 +220,35 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.
+- Strain, Sleep and My Day keep showing the demo's day after midnight, including its workouts and activities. Changing the phone's time zone keeps demo day details on the selected date.
+- Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.
+- Nutrition privacy lets you remove your training goal and coaching history when the Nutrition pilot is off.
+- If RYFT is busy when removing a training goal it couldn't verify, it shows the error and asks you to confirm again when you retry.
+- “How RYFT scores” in the coach’s Why sheet shows personal values where the tab and guide agree on the brief’s day.
+  The guide can restore a saved morning check-in estimate when it opens.
+- The coach's brief refreshes after saving a Nutrition change, pulling to refresh in Nutrition, or reconnecting.
+  Fitness and Sleep show the row on the account's current day. A dated Nutrition row leaves out today's deficit tag.
+- The coach's brief refreshes at account midnight on an open tab and after an account time zone change. A late Nutrition
+  save preserves a newer draft, and loading a meal after an edit times out refreshes the diary and brief if the edit saved.
+- Fitness and Sleep let you select the account's day when it is ahead of the phone's today.
+  The pickers update at midnight in either time zone and reset to the phone's today when you switch accounts.
+  Opening a link to a night in Sleep loads that night even if Sleep is already open.
+- Opening Sync details from Profile no longer keeps redrawing the page, which could freeze the app and drain the battery.
+- Not now defers the Apple Health request. You can connect it later from Today.
+- If you opted in to anonymous usage analytics, the app now actually sends them. Before, every event was blocked on your iPhone. Sync and Quick log events go under the current privacy policy; morning check-in events stay off, since no version of the policy names them. Turning analytics off, withdrawing your consent, signing out or switching on Demo data deletes what the app has not sent yet. Withdrawing your consent also stops analytics until you agree again, and nothing queued by an earlier version of the app is sent.
+- A number that ends in .5 now rounds the same way on every screen, as RYFT's servers round it (half away from zero). Heart rate, HRV, recovery averages and changes no longer show one whole number in one place and another elsewhere.
+- Workout volume before RYFT scores a session counts body weight and both sides of one-arm or one-leg exercises; when RYFT can't know it yet, it shows "–" instead of a wrong number, in History and the import preview too. Recent Sets' best counts only the sets you ticked off, the live estimated 1RM shows tenths of a kilo like History, a set's RPE can't be set below 1, and each set shows the day of its workout.
+- Sleep: the bedtime chart places nights on clock-change weekends at the right hour; the bedtime planner never shows a plan for another wake time or yesterday's as tonight's, and "As of" shows when that plan was fetched; last night's sleep before scoring leaves out a late-morning nap, keeps a night with a long awake stretch together and counts overlapping records once; the week and month stack includes sleep without stages.
+- Nutrition's week no longer shows a day RYFT has no summary for as 0 kcal.
+- RYFT Age still shows when one VO₂ max value, what-if or past week is out of range; only that part is left out. A low expected VO₂ max is no longer treated as a bad value.
+- Export my data says so, in the file and before you share it, when your RYFT Age history couldn't be included, and that withdrawing your consent erases it. Every day in the export carries its heart-zone minutes, empty when RYFT has none.
+- The consent screen names RYFT Age and heart-zone minutes in what RYFT calculates.
+- Train sends workouts that an older version left unsent. It sends them only to the account or Demo data they belong to, and re-creates a custom exercise for them only when your exercise library doesn't have it. Until RYFT has read your library and found the exercise there, the workout waits on your iPhone, and Sync details says so.
+- Train waits longer after each failed upload before trying again. When the server asks it to wait, an edit, restarting the app or changing the clock no longer sends sooner.
+- After an upload times out, Train tries again by itself; it no longer waits for the network to change.
+- Sets and the completion of a workout that continues while Demo data is switched on or off now reach the account they belong to.
+- Back exits a new or reopened Nutrition meal, including while food search has the keyboard open.
 - A workout without a duration in Apple Health (from another app, or entered by hand) no longer stops syncing. RYFT
   now leaves such a record out, like a sleep stage or reading that ends before it starts, and syncs everything else.
 - Below iOS 26, the wake-up notification from Bedtime & wake now shows and sounds while RYFT is open, with Demo data on

@@ -21,6 +21,8 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
     var requiresEmailConfirmation = false
     /// The account's sign-in methods; linking Apple adds one.
     var methods = [SignInMethod(provider: "email", email: "alex@example.com", addedAt: nil)]
+    /// Loading the sign-in methods fails (offline, a 5xx).
+    var identitiesError: Error?
     /// Linking failures (`identity_already_exists`, `manual_linking_disabled`).
     var linkError: Error?
     /// Runs inside `signOut()`, before the session is dropped; a test can hold the call here.
@@ -37,6 +39,7 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
     private(set) var resentEmails: [String] = []
     private(set) var updatedPasswords: [String] = []
     private(set) var openedLinks: [URL] = []
+    private(set) var googleLinkRequests: [Bool] = []
 
     init(session: Session? = nil, signInSession: Session = .preview()) {
         stored = session
@@ -90,6 +93,14 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
         let s = locked { stored = signInSession; return signInSession }
         emit(.signedIn, s)
         return s
+    }
+
+    func googleAuthorizationURL(linking: Bool) async throws -> URL {
+        try locked {
+            googleLinkRequests.append(linking)
+            if let linkError { throw linkError }
+            return URL(string: "https://auth.example.invalid/authorize")!
+        }
     }
 
     func setFullName(_ name: String) async throws {
@@ -148,7 +159,12 @@ final class MockAuthClient: AuthClientProtocol, @unchecked Sendable {
         if !locked({ onSignOutLeavesTheSession }) { emit(.signedOut, nil) }
     }
 
-    func identities() async throws -> [SignInMethod] { locked { methods } }
+    func identities() async throws -> [SignInMethod] {
+        try locked {
+            if let identitiesError { throw identitiesError }
+            return methods
+        }
+    }
 
     func linkApple(idToken: String, nonce: String) async throws -> Session {
         try locked {
@@ -181,13 +197,14 @@ extension Session {
 }
 
 extension AuthService {
-    /// Signed in with a fake session (or signed out, for onboarding previews).
-    static func preview(signedIn: Bool = true, provider: String = "apple") -> AuthService {
+    /// Signed in with a fake session (or signed out, for onboarding previews). `authEntry` defaults to the build's.
+    static func preview(signedIn: Bool = true, provider: String = "apple",
+                        authEntry: AuthEntry = SupabaseConfig.entry) -> AuthService {
         AuthService(client: MockAuthClient(session: signedIn ? .preview(provider: provider) : nil),
                     defaults: UserDefaults(suiteName: "ryft.preview.auth") ?? .standard,
                     wipeLocalData: { _ in true },
                     deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
-                    postAppleAuthorization: { _ in })
+                    postAppleAuthorization: { _ in }, authEntry: authEntry)
     }
 
     /// A sign-in held over an owed wipe (design.md §4, At sign-in), reached the way a launch reaches it: another

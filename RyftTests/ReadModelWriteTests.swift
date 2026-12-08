@@ -52,6 +52,7 @@ final class HeldDayAnswers: RyftDataSource {
         try await MockDataSource.shared.trends(metric: metric, range: range)
     }
     func insights() async throws -> [Insight] { try await MockDataSource.shared.insights() }
+    func age() async throws -> RyftAge { try await MockDataSource.shared.age() }
     func recompute(from: Date, to: Date) async throws {}
     func deleteMe() async throws -> AccountDeleted { try await MockDataSource.shared.deleteMe() }
 }
@@ -186,6 +187,8 @@ final class WipeHarness {
                              demoOverride: demo ? nil : false)
         env.reads.random = { $0.lowerBound }
         env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)
+        // The recovery writes' gate open, as `.test`'s (ScreenModels wires the real one).
+        env.recoveryGate = { _ in nil }
         state = AppState(env: env)
         // Without an override the Repository would publish to the app group's widget file.
         state.repository.widgetFile = nil

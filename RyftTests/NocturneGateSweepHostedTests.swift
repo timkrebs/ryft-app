@@ -5,8 +5,8 @@ import UIKit
 
 /// The Nocturne gate's sweep (G1, docs/work/2026-11-20-nocturne-gate/design.md §5.1) in real windows, read from the accessibility
 /// tree and the pixels (`HostedWindow`, `WindowPixels`): nothing teal on Today's setup and import cards, the push card, the coach
-/// marks and the analytics prompt (default and AX3); the import's current step as the inverse chip; the old teal buttons as
-/// pills; the prompt's equal outline pills, its reading order, pinned below AX1 and inline from AX1; the insight tile's legend
+/// marks and the analytics step (default and AX3); the import's current step as the inverse chip; the old teal buttons as
+/// pills; the step's equal outline pills, its reading order, pinned below AX1 and inline from AX1; the insight tile's legend
 /// colour (D1); the 22 pt card corner (D8). Synthetic data only.
 @MainActor
 @Suite("Nocturne gate G1: the swept screens, hosted", .serialized)
@@ -122,23 +122,19 @@ struct NocturneGateSweepHostedTests {
 
     // MARK: Today: the first import's card
 
-    @Test("Today importing: the import card and its push question draw no teal; Allow is the primary pill, Not now the quiet action",
+    @Test("Today importing: the progress card draws no teal and has no notification question",
           arguments: [standard, ax3])
     func importCard(_ s: SizeCase) async throws {
         let today = TodayView().previewEnvironment(.preview(scenario: .importing)).environment(\.locale, Self.english)
         try await run(s, height: 2_600, today) { w in
-            try await w.wait("the import card") { w.nodes().contains { $0.identifier == "today.importCard.push.allow" } }
+            try await w.wait("the import card") { w.node("Setting up RYFT") != nil }
             try await w.settle()
             let header = try node(w, prefix: "Setting up RYFT")
-            let allow = try node(w, id: "today.importCard.push.allow")
-            let later = try node(w, id: "today.importCard.push.notNow")
-            #expect(allow.label == "Allow" && later.label == "Not now", "\(allow.label) / \(later.label)")
-            #expect(later.frame.minY >= allow.frame.maxY && later.frame.height >= Theme.Metrics.minHitTarget, "\(later.frame)")
+            let footnote = try node(w, prefix: "You can leave the app")
             let top = header.frame.minY - 40
-            let card = CGRect(x: 0, y: top, width: Self.width, height: later.frame.maxY + 24 - top)
+            let card = CGRect(x: 0, y: top, width: Self.width, height: footnote.frame.maxY + 24 - top)
             #expect(try tealPixels(w, in: card) == 0, "teal in the import card")
-            let column = Self.width - 2 * Theme.Metrics.screenPadding - 2 * CardSpec.padding
-            try expectPrimaryPill(w, allow, width: column, "Allow")
+            #expect(!w.nodes().contains { $0.identifier?.hasPrefix("today.importCard.push") == true })
         }
     }
 
@@ -292,22 +288,24 @@ struct NocturneGateSweepHostedTests {
 
     // MARK: the push card
 
-    @Test("The push card draws no teal; Allow is the primary pill across the card, Not now the quiet action under it",
+    @Test("The notification card draws no teal; Continue is the primary pill, with Not now underneath",
           arguments: [standard, ax3])
     func pushCard(_ s: SizeCase) async throws {
-        let card = PushPrePromptCard(enable: {}, dismiss: {})
+        let env = AppEnvironment.test(flags: [.pushEnabled: true])
+        let card = NotificationPrimer(style: .card, push: PushRegistrar(env: env))
+            .environment(\.appEnvironment, env)
             .padding(Theme.Metrics.screenPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(Theme.background)
         try await run(s, height: 1_000, card) { w in
-            try await w.wait("the card") { w.nodes().contains { $0.identifier == "push.allow" } }
+            try await w.wait("the card") { w.nodes().contains { $0.identifier == "push.continue" } }
             try await w.settle()
             #expect(try tealPixels(w) == 0, "teal on the push card")
-            let allow = try node(w, id: "push.allow"), later = try node(w, id: "push.notNow")
-            #expect(allow.label == "Allow" && later.label == "Not now")
+            let allow = try node(w, id: "push.continue"), later = try node(w, id: "push.notNow")
+            #expect(allow.label == "Continue" && later.label == "Not now")
             #expect(later.frame.minY >= allow.frame.maxY && later.frame.height >= Theme.Metrics.minHitTarget, "\(later.frame)")
             let column = Self.width - 2 * Theme.Metrics.screenPadding - 2 * CardSpec.padding
-            try expectPrimaryPill(w, allow, width: column, "Allow")
+            try expectPrimaryPill(w, allow, width: column, "Continue")
         }
     }
 
@@ -385,16 +383,19 @@ struct NocturneGateSweepHostedTests {
         }
     }
 
-    // MARK: the analytics prompt (D2)
+    // MARK: the analytics step (D2; decision B)
 
-    @Test("D2: the analytics prompt, presented as its sheet, draws no teal (default and AX3)", arguments: [standard, ax3])
+    /// The usage analytics step as RootView shows it (full screen, decision B), on a test graph: an answer goes nowhere.
+    private static func analyticsStep() -> some View {
+        AnalyticsOptInStepView().environment(\.appEnvironment, AppEnvironment.test())
+    }
+
+    @Test("D2: the analytics step, full screen with its lock-up, draws no teal (default and AX3)", arguments: [standard, ax3])
     func promptDrawsNoTeal(_ s: SizeCase) async throws {
-        let presenter = Theme.background.ignoresSafeArea()
-            .sheet(isPresented: .constant(true)) { AnalyticsOptInSheet { _ in }.presentedRoot() }
-        try await run(s, presenter) { w in
-            try await w.wait("the sheet") { (w.presentedNodes() ?? []).contains { $0.label == "Share usage analytics?" } }
+        try await run(s, Self.analyticsStep()) { w in
+            try await w.wait("the step") { w.nodes().contains { $0.label == "Share usage analytics?" } }
             try await w.settle()
-            let nodes = w.presentedNodes() ?? []
+            let nodes = w.nodes()
             #expect(nodes.contains { $0.identifier == "analytics.share" } && nodes.contains { $0.identifier == "analytics.decline" },
                     "\(nodes.compactMap(\.identifier))")
             #expect(try tealPixels(w) == 0, "teal on the prompt")
@@ -403,11 +404,11 @@ struct NocturneGateSweepHostedTests {
 
     @Test("D2: the prompt's two answers are the same outline pill, the same size, and keep their identifiers")
     func promptAnswersAreEqualOutlines() async throws {
-        try await run(Self.standard, AnalyticsOptInSheet { _ in }) { w in
+        try await run(Self.standard, Self.analyticsStep()) { w in
             try await w.wait("the answers") { w.nodes().contains { $0.identifier == "analytics.decline" } }
             try await w.settle()
             let share = try node(w, id: "analytics.share"), decline = try node(w, id: "analytics.decline")
-            #expect(share.label == "Share usage analytics" && decline.label == "Don't share")
+            #expect(share.label == "Share usage analytics" && decline.label == "Not now")
             #expect(abs(share.frame.width - decline.frame.width) < 0.5 && abs(share.frame.height - decline.frame.height) < 0.5,
                     "\(share.frame.size) vs \(decline.frame.size)")
             #expect(share.frame.height >= PillButton.minHeight - 0.5)
@@ -423,9 +424,9 @@ struct NocturneGateSweepHostedTests {
         }
     }
 
-    @Test("D2: VoiceOver reads the title (a header), the lead, the four points, the footnote, Share, Don't share")
+    @Test("D2: VoiceOver reads the title (a header), the lead, the four points, the footnote, Share, Not now")
     func promptReadingOrder() async throws {
-        try await run(Self.standard, AnalyticsOptInSheet { _ in }) { w in
+        try await run(Self.standard, Self.analyticsStep()) { w in
             try await w.wait("the answers") { w.nodes().contains { $0.identifier == "analytics.decline" } }
             try await w.settle()
             let nodes = w.nodes()
@@ -441,7 +442,7 @@ struct NocturneGateSweepHostedTests {
             }
             let footnote = try index({ $0.label == "Change this any time in Profile → Privacy." }, "the footnote")
             let share = try index({ $0.identifier == "analytics.share" }, "Share")
-            let decline = try index({ $0.identifier == "analytics.decline" }, "Don't share")
+            let decline = try index({ $0.identifier == "analytics.decline" }, "Not now")
             let order = [title, lead] + points + [footnote, share, decline]
             #expect(order == order.sorted() && Set(order).count == order.count, "\(order)")
             #expect(points.last.map { $0 - points[0] } == 3, "one element per point: \(points)")
@@ -452,7 +453,7 @@ struct NocturneGateSweepHostedTests {
     @Test("D2: below AX1 the answers are pinned under the page, both on screen; from AX1 they end the page, reached by scrolling",
           arguments: [standard, ax3])
     func promptAnswersPinnedOrInline(_ s: SizeCase) async throws {
-        try await run(s, AnalyticsOptInSheet { _ in }) { w in
+        try await run(s, Self.analyticsStep()) { w in
             try await w.wait("the answers") { w.nodes().contains { $0.identifier == "analytics.decline" } }
             try await w.settle()
             let limit = Self.height - Self.bottomInset
@@ -491,7 +492,8 @@ struct NocturneGateSweepHostedTests {
 
     private struct ResizablePrompt: View {
         let box: TypeSizeBox
-        var body: some View { AnalyticsOptInSheet { _ in }.dynamicTypeSize(box.size) }
+        @State private var env = AppEnvironment.test()
+        var body: some View { AnalyticsOptInStepView().environment(\.appEnvironment, env).dynamicTypeSize(box.size) }
     }
 
     @Test("D2 (part 1 review nit 5): across AX1 the prompt keeps its page, the same scroll view still scrolled; the answers leave the bar")

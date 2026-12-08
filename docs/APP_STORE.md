@@ -34,25 +34,49 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Requirement (guideline) | Status | Evidence |
 | --- | --- | --- |
 | Privacy manifest in the app target. `NSPrivacyTracking = false`, no tracking domains (5.1.2) | ok (fixed) | `Ryft/PrivacyInfo.xcprivacy` |
-| Collected data types, each linked to the user, not used for tracking, purpose App Functionality (5.1.1): Health, Fitness, Email Address, Name, User ID, **Device ID** (the per-install `device_id` sent with every sync), **Other User Content** (workout notes, journal answers, feedback text), **Other Diagnostic Data** (Report a problem → "Include diagnostics"; with tracker setup on, also the tracker ids chosen, never device names). No crash or diagnostics SDK | ok (fixed) | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes` |
-| Required-reason APIs. App code uses only `UserDefaults` (`CA92.1`). No file timestamps, boot time, disk space or keyboards | ok (fixed) | grep of `Ryft/`, `RyftWidgets/` |
-| Packages. swift-crypto ships its own manifests. supabase-swift, swift-http-types, swift-clocks, swift-concurrency-extras, xctest-dynamic-overlay and swift-asn1 call no required-reason API, so they need none. The session is in the Keychain, not `UserDefaults`. Apple frameworks (SwiftData, HealthKit) are exempt | ok | grep of `SourcePackages/checkouts/*/Sources` |
+| Collected data types, each linked to the user, not used for tracking, purpose App Functionality (5.1.1): Health (with the sex and body weight a user enters in About you or Profile, RFT-142), Fitness, Email Address, Name, User ID, **Device ID** (the per-install `device_id` sent with every sync), **Other User Content** (workout notes, journal answers, feedback text), **Photos or Videos** (a meal photo the user takes or chooses, downscaled and without metadata, sent for an AI food suggestion and not kept by RYFT; alpha, behind `nutrition.recognition` and the AI consent for `meal_photo`), **Other Diagnostic Data** (Report a problem → "Include diagnostics"; with tracker setup on, also the tracker ids chosen, never device names). Only after the analytics opt-in: **Product Interaction**, **Other Usage Data** and **Performance Data** (food search and sync timings, as ranges), *not* linked, not used for tracking, purpose Analytics; and the Analytics purpose added to **Device ID** (the analytics SDK's own random install id) and **Other Diagnostic Data** (`error_shown`), which stay linked because of their App Functionality use (ADR 0026). Only after the crash-reports opt-in and consent to a privacy version that names Sentry: **Crash Data**, **Performance Data** and **Other Diagnostic Data** from Sentry, *not* linked, not used for tracking, purpose App Functionality; Other Diagnostic Data stays linked in the declaration because the support flow links it (ADR 0028). Sentry is the only crash SDK: posthog-ios vendors PLCrashReporter, and its crash autocapture stays off | update App Store Connect before shipping Sentry | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes`; `PostHogSink.configuration`; `SentryCrashReportingSDK` |
+| Required-reason APIs. App code uses only `UserDefaults` (`CA92.1`). No file timestamps, boot time, disk space or keyboards in app code (the manifest's `C617.1` and `35F9.1` cover the cleanup and the PostHog SDK; next row) | ok (fixed) | grep of `Ryft/`, `RyftWidgets/` |
+| Packages. swift-crypto ships its own manifests, and so do posthog-ios (Product Interaction, Other Usage Data; `CA92.1`, `35F9.1`, `C617.1`, merged into the app's) and its vendored PLCrashReporter. supabase-swift, swift-http-types, swift-clocks, swift-concurrency-extras, xctest-dynamic-overlay and swift-asn1 call no required-reason API, so they need none. The session is in the Keychain, not `UserDefaults`. Apple frameworks (SwiftData, HealthKit) are exempt | ok | grep of `SourcePackages/checkouts/*/Sources` |
 | Xcode **Generate Privacy Report** on an archive lists exactly the declared types | user | Organizer → Archives → Generate Privacy Report (needs the signed archive) |
 | `NSHealthShareUsageDescription` names the data and the purpose, and says no advertising (5.1.1(ii), 5.1.3(i)) | ok (fixed) | `Info.plist`, `InfoPlist.xcstrings` (en, de) |
 | `NSHealthUpdateUsageDescription` only if the app writes: it doesn't, so removed | ok (fixed) | `Info.plist`; `requestAuthorization(toShare: [])` |
 | No health data in iCloud, no `NSUbiquitous*`, no iCloud entitlement (5.1.3(ii)) | ok | `Ryft.entitlements`. The SwiftData store is local; ResponseCache is in Caches/ |
-| HealthKit data never used for ads or marketing, never sold, only sent to the user's own RYFT account (5.1.2(vi), 5.1.3(i)) | ok | No ad or analytics SDK; `APIClient` talks only to `api.ryftlab.de` |
+| HealthKit data never used for ads or marketing, never sold, only sent to the user's own RYFT account (5.1.2(vi), 5.1.3(i)) | ok | No ad SDK. Analytics events are closed tokens (`AnalyticsEvent`), never a health value, sent to PostHog EU only after the opt-in; `APIClient` talks only to the RYFT hosts |
 | Health permission requested in context. An explanation screen comes first, after sign-in, never on cold launch (5.1.1(iv), HIG HealthKit) | ok (fixed) | `Features/Onboarding/HealthPermissionView.swift`; `RyftApp.bootstrap` |
 | App fully usable when Health access is denied. Calm empty state with a way to the Health permissions (5.1.1(iv)) | ok (fixed) | `HealthAccessHint` on Today, Sleep and Strain |
-| Processors for the privacy policy: health data is processed by RYFT's own servers on AWS (eu-central-1) and by Supabase (EU) for authentication | user | privacy policy text (below) |
-| Privacy policy linked in the app (5.1.1(i)): Profile → About, Welcome, Create account | ok (fixed) | `ProfileView.about`, `WelcomeView`, `CreateAccountView` (in-app Safari) |
-| Terms of Use in Profile → About | ok (fixed) | same |
+| Processors for the privacy policy. RYFT hosts health data on AWS (eu-central-1), Supabase (EU) handles authentication, PostHog (EU) receives opt-in usage analytics, and Sentry (EU) receives opt-in crash and performance data. | user | privacy policy text (below) |
+| Analytics only with consent (GDPR Art. 6(1)(a)): its own onboarding step before Apple Health, two equal buttons, a switch in Profile → Privacy and data. Off stops sending at once and deletes the queue and the anonymous id. Nothing is sent in the simulator, demo mode or before the opt-in | ok | `AnalyticsOptInStepView`, `AnalyticsOptInRow` (`ProfileRows` `.analytics`), `Analytics`, `PostHogSink`, `PostHogFence`; ADR 0026 |
+| Privacy policy linked in the app (5.1.1(i)): Profile → Legal, Welcome, Create account | ok (fixed) | `ProfileRows` (`.legal`), `WelcomeView`, `CreateAccountView` (in-app Safari) |
+| Terms of Use in Profile → Legal | ok (fixed) | same |
 | Account deletion in the app, without contacting support (5.1.1(v)). Profile tab → **Delete account** → confirm (2 taps). Calls `DELETE /v1/me`; the platform revokes Apple with the code from `POST /v1/me/apple-authorization` | ok | `ProfileView.account`, `AuthService.deleteAccount`, `sendAppleAuthorization` |
 | Export my data (GDPR art. 20; not an Apple rule): JSON of `/v1/me`, `/v1/days`, `/v1/workouts`, `/v1/sessions` via the share sheet | ok (fixed) | `Features/Profile/DataExport.swift` |
-| Sign in with Apple wherever email sign-in is offered (4.8: an equivalent privacy-preserving login) | ok | `WelcomeView` |
+| Sign in with Apple wherever another login is offered (4.8: an equivalent privacy-preserving login). Release (`social`, RFT-195) offers Apple and Google; Debug (`legacy`) Apple and email | ok | `WelcomeView`, `AuthEntry.welcomeOptions`, `Config/Production.xcconfig`, `ReleaseAuthEntryGuard.swift`, `scripts/check-release-auth-entry.sh` |
 | Hide My Email relay addresses work: the email is shown, never required to be real. The name is taken only on the first authorisation. Only `.fullName, .email` are requested | ok | `AuthService.prepare`, `signInWithApple` |
-| Email accounts: password reset, no lock-in | ok | `ForgotPasswordView`, `SetNewPasswordView` |
-| No tracking, no ATT, no `NSUserTrackingUsageDescription`, no fingerprinting SDK | ok | `Info.plist`, package list |
+| Email accounts and password reset | unavailable in Release | `ForgotPasswordView` and `SetNewPasswordView` support the legacy email flow. |
+| No tracking, no ATT, no `NSUserTrackingUsageDescription`, no tracking domains, no fingerprinting SDK. PostHog's manifest declares no tracking and no tracking domains; its id is random per install and never linked to an account (no `identify`) | ok | `Info.plist`, package list, ADR 0026 |
+
+### App Store Connect steps for the user (analytics, ADR 0026)
+
+1. App Privacy → Data Types: add **Product Interaction**, **Other Usage Data** and **Performance Data** (food search
+   `latency_ms` and the sync `duration_ms`, as ranges; a sync button, pull to refresh or the sync on opening the app). For each: collected, *not*
+   linked to the user, *not* used for tracking, purpose **Analytics**. On the existing **Device ID** and
+   **Other Diagnostic Data**: add the purpose **Analytics** next to App Functionality (they stay linked, not used for
+   tracking).
+2. Leave "Do you or your third-party partners use data for tracking?" at **No**.
+3. Privacy policy: name PostHog Inc. (EU cloud) as a processor for opt-in usage analytics; the legal basis is
+   consent, Art. 6(1)(a) GDPR, withdrawable in Profile → Privacy; say what is sent (screens opened, features used,
+   error kinds, app version and OS), what never is (health data, scores, anything typed, the account), and the
+   retention period.
+4. In PostHog's project settings: "Discard client IP data" on, GeoIP enrichment off, retention set to the period the
+   policy names.
+
+### App Store Connect steps for crash reporting (ADR 0028)
+
+1. Add **Crash Data** for **App Functionality**, unlinked and unused for tracking. Add **App Functionality** to
+   **Performance Data**, which is also unlinked and unused for tracking. **Other Diagnostic Data** already lists
+   **App Functionality** and remains linked in the declaration because of support reports.
+2. The privacy policy must name Sentry as the EU crash and performance processor and describe the separate opt-in,
+   the accepted-version gate, withdrawal in Profile → Privacy and data, what the reports include, and the retention period.
 
 ## 2. Health claims and content
 
@@ -64,7 +88,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Future "Healthspan / RYFT Age": the same wording review before it ships. No age-equivalent claim without a published methodology (1.4.1) | user | roadmap note |
 | SpO₂ is shown from Apple Health (written by Garmin), not measured by the phone's sensors (1.4.1 example) | ok | `SampleType.spo2` |
 | No placeholder, lorem ipsum, "beta", "coming soon" or broken features in Release (2.1(a)) | ok | grep. Every Train endpoint is served (`API.md` → Train) |
-| Demo data toggle in Release: labelled "Demo data", shows a realistic sample history, never mixed with an account's data | open (before submission) | Profile → Data. Today, Sleep, Strain, Insights, the journal and Train's lists, histories and plans switch sides (`TrainLibrary.demoModeChanged()`). Still shared, same person only: Train's exercise library, custom plans' details, the paused plan and workouts logged with the account (ADR 0019 follow-up: a demo Train store) |
+| Demo data toggle in Release: labelled "Demo data", shows a realistic sample history, never mixed with an account's data | open (before submission) | Profile → Devices and sync → Advanced. Today, Sleep, Strain, Insights, the journal and Train's lists, histories and plans switch sides (`TrainLibrary.demoModeChanged()`). Still shared, same person only: Train's exercise library, custom plans' details, the paused plan and workouts logged with the account (ADR 0019 follow-up: a demo Train store) |
 
 ## 3. Build and project hygiene
 
@@ -121,11 +145,11 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Requirement (guideline) | Status | Evidence |
 | --- | --- | --- |
 | Usable with zero HealthKit samples: calibrating copy, empty states, no spinners that never stop, no error on first launch (2.1) | ok (fixed) | `HealthAccessHint`; `ReadinessCopy` calibrating; the unscored-day fixture |
-| Reviewer demo account with 30 days of synthetic data. Credentials only in the App Review notes | user | `make smoke-supabase` seeding in `../plattform` |
+| Reviewer demo account with 30 days of synthetic data. Sign-in details only in the App Review notes | **open: owner decides** | Proposal (a), the reviewer's own Apple ID plus an invite code and Demo data, is drafted in `docs/TESTFLIGHT.md` → Review Notes, pending the owner's answer. See §10. `make smoke-supabase` seeds the demo data in `../plattform`. |
 | Network failure, 503 and offline: no crash | ok | `APIClient` status tests, `ConnectivityMonitor` |
 | Sign-out during a sync doesn't crash: `token()` throws `.signedOut` and the sync stops with a message | ok | `SyncService.run`, `AuthService.token` |
 | Memory: 90-day first sync, pages ≤ 20 000 samples. Record the Instruments peak | user | `HealthKitManager.pageSize = 20_000`; needs a device |
-| Pre-submission UI smoke: Welcome → Log in (demo account) → each tab → Profile → Delete account → Cancel | ok (fixed) / user | `RyftUITests/StoreSmokeUITests.swift`. `testDemoTabsWalkthrough` passes (simulator, demo data). `testReviewerWalkthroughCancelsDeletion` skips until the demo account exists: run it with `TEST_RUNNER_RYFT_DEMO_EMAIL` / `TEST_RUNNER_RYFT_DEMO_PASSWORD` (user) |
+| Pre-submission UI smoke for Release: Welcome → reviewer sign-in → each tab → Profile → Account → Delete account → Cancel (also Profile → Privacy and data → Delete account) | Reviewer sign-in is **open: owner decides** | `RyftUITests/StoreSmokeUITests.swift`. `testDemoTabsWalkthrough` passes (simulator, demo data). The existing email walkthrough, `testReviewerWalkthroughCancelsDeletion`, runs in Debug with `TEST_RUNNER_RYFT_DEMO_EMAIL` / `TEST_RUNNER_RYFT_DEMO_PASSWORD` and skips without them. |
 | Network Link Conditioner run (3G, 100 % loss) | user | device |
 
 ## 6. App Store Connect, TestFlight, submission (user)
@@ -144,16 +168,23 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
    build lists. No address bar, no search, no links typed in. No user-generated content shared
    with others. **Made for Kids: No.**
 4. **App Privacy.** Answer exactly as `PrivacyInfo.xcprivacy`:
-   - Health, Fitness, Email Address, Name, User ID, Device ID, Other User Content, Other Diagnostic Data
-   - all *linked to the user*, *not used for tracking*, purpose *App Functionality*
-   - no third-party advertising, no analytics
+   - Health, Fitness, Email Address, Name, User ID, Device ID, Other User Content, Other Diagnostic Data:
+     all *linked to the user*, *not used for tracking*, purpose *App Functionality*; Device ID and Other Diagnostic
+     Data also *Analytics*
+   - Product Interaction and Other Usage Data are unlinked and unused for tracking, with purpose *Analytics*.
+   - Performance Data is unlinked and unused for tracking, with purposes *Analytics* and *App Functionality*.
+     Crash Data is unlinked and unused for tracking, with purpose *App Functionality*.
+   - no third-party advertising, no tracking
 5. **URLs.**
    - Privacy Policy `https://ryftlab.de/privacy`
    - Support `https://ryftlab.de/support`, with a contact email
    - Marketing `https://ryftlab.de`
 6. **Privacy policy contents.** It must cover:
    - what is collected (the types above, and what comes from Apple Health) and why
-   - processors: AWS eu-central-1 hosts the RYFT platform; Supabase (EU) handles sign-in
+   - processors: AWS eu-central-1 hosts the RYFT platform; Supabase (EU) handles sign-in; PostHog (EU)
+     receives usage analytics only from users who opt in (consent, Art. 6(1)(a)). Sentry (EU) receives crash reports
+     only after the user separately opts in and agrees to a privacy version that names Sentry. The reports are unlinked
+     and unused for tracking.
    - retention, and deletion: in the app via Delete account, which also revokes Sign in
      with Apple
    - GDPR rights (access, export via Export my data, rectification, erasure,
@@ -172,7 +203,11 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
    account (`scripts/screenshots.sh`). Show the app in use, not the login (2.3.3).
    Promotional text, keywords, description: say that it integrates with Apple Health (2.5.1).
 10. **App Review notes.**
-    - the demo account email and password
+    - Release offers Continue with Apple and Continue with Google. Email sign-in, Create
+      account and password reset are unavailable.
+    - the demo account's sign-in details. **Open (owner, RFT-195):** the demo account signs
+      in by email, which the Release build doesn't offer. Options and next step:
+      `docs/TESTFLIGHT.md` → Review Notes.
     - "RYFT reads heart rate, HRV, resting HR, respiratory rate, SpO₂, VO₂ max, active
       energy, steps, sleep and workouts from Apple Health (written there by Garmin
       Connect). It computes recovery, strain and sleep scores in the user's RYFT account.
@@ -192,6 +227,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 14. **Accessibility Nutrition Labels.** Enter the answers from §4.
 15. **Before submitting.**
     - archive with `make archive`
-    - Organizer → Generate Privacy Report: must list exactly the §1 types
+    - Organizer → Generate Privacy Report must list the §1 types, including Crash Data for Sentry. PostHog's
+      bundled PLCrashReporter still has crash autocapture disabled.
     - run the `StoreSmokeUITests` with the demo account
     - one run on an iPad (compatibility mode)

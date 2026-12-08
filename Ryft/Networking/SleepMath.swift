@@ -44,7 +44,7 @@ enum SleepMath {
     /// Short hint for the Week/Month view.
     static func consistencyHint(deviation: Double?) -> String {
         guard let deviation else { return String(localized: "Not enough nights yet to judge consistency.") }
-        let m = Int(deviation.rounded())
+        let m = Int(deviation.rounded(Rounding.rule))
         switch deviation {
         case ..<30: return String(localized: "Very consistent — bedtime varies by about \(m)\u{00A0}min.")
         case ..<60: return String(localized: "Fairly consistent — bedtime varies by about \(m)\u{00A0}min.")

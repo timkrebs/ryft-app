@@ -3,26 +3,32 @@ import Observation
 
 /// Strain for the selected day (Nocturne, design.md §P5-3): the week strip, the board (numeral, ruler, zones, tiles) with
 /// its 7-day comparison, and the day's activities (workouts merged with logged sessions, or My Day's rows behind
-/// `today.my_day`). "Today" comes from the environment's clock. What the screen shows is decided here and in `StrainBoard`,
-/// so the view only lays it out.
+/// `today.my_day`). `PickerDayBoundary` supplies today for the account or demo. The view lays out what this model and
+/// `StrainBoard` decide.
 @MainActor
 @Observable
 final class StrainViewModel {
     private let state: AppState
     private let store: TrainStore
+    private let dayBoundary: PickerDayBoundary
+    @ObservationIgnored private var dayBoundaryWatch: ObservationWatch?
 
-    var date: Date
+    private(set) var selectedDay: String
+    var date: Date {
+        get { DayFormat.date(from: selectedDay, calendar: calendar) ?? today }
+        set { selectedDay = DayFormat.string(from: newValue, calendar: calendar) }
+    }
     /// A deep link's Train screen; the view pushes it and clears it.
     var requestedRoute: TrainRoute?
     private(set) var isLoading = false
     /// The shown day couldn't load and nothing is cached: the app's calm sentence, its Details and its button (never the
     /// system's error text, R3-N3). Another day's failure is not shown.
-    var failure: SleepLoadFailure? { failed?.day == date ? failed?.failure : nil }
-    private var failed: (day: Date, failure: SleepLoadFailure)?
+    var failure: SleepLoadFailure? { failed?.day == selectedDay ? failed?.failure : nil }
+    private var failed: (day: String, failure: SleepLoadFailure)?
     /// The failure's sentence, nil without one.
     var error: String? { failure?.message }
     /// The day whose load finished (with or without data): before it, an uncached day shows its outlines, not "no strain".
-    private var loadedDay: Date?
+    private var loadedDay: String?
     /// Counts `load()` calls. SwiftUI starts the next `.task(id:)` before the cancelled one has finished, so a load writes
     /// `isLoading`, `failed` and `loadedDay` only while it is the latest: an older day's late answer changes nothing.
     private var generation = 0
@@ -32,19 +38,27 @@ final class StrainViewModel {
     /// One day of the week strip (`DateStrip`, shared with My Day).
     typealias StripDay = DateStrip.Day
 
-    init(state: AppState, store: TrainStore) {
+    init(state: AppState, store: TrainStore, dayBoundary: PickerDayBoundary? = nil) {
         self.state = state
         self.store = store
-        date = Calendar.current.startOfDay(for: state.env.clock.now())
+        let boundary = dayBoundary ?? state.pickerDayBoundary
+        self.dayBoundary = boundary
+        boundary.refresh()
+        selectedDay = DayFormat.string(from: boundary.today, calendar: boundary.phoneCalendar)
+        dayBoundaryWatch = ObservationWatch(read: {
+            _ = boundary.phoneCalendar
+            _ = boundary.lastSelectableDay
+        }, changed: { [weak self] in
+            self?.clampSelection()
+        })
     }
 
-    private var calendar: Calendar { .current }
-    private var today: Date { calendar.startOfDay(for: state.env.clock.now()) }
-    /// The strip's first day: today and the six before it.
-    private var oldestDay: Date { DayFormat.shift(today, days: -(DateStrip.length - 1)) }
+    private var calendar: Calendar { dayBoundary.phoneCalendar }
+    private var today: Date { dayBoundary.today }
+    private var lastSelectableDay: Date { dayBoundary.lastSelectableDay }
 
     /// The selected day as cached (SwiftData); `load()` revalidates it.
-    var detail: DayDetail? { state.cachedDayDetail(for: date) }
+    var detail: DayDetail? { state.repository.day(selectedDay) }
 
     var isToday: Bool { calendar.isDate(date, inSameDayAs: today) }
     /// Strength training behind `train.enabled`.
@@ -52,7 +66,7 @@ final class StrainViewModel {
     /// The Train section: today only (§P5-3.7 "Another day").
     var showsTrainSection: Bool { isToday && showsTrain }
     /// "Today", "Yesterday", "Mon, 16 Nov": the header's spoken day and the step announcement.
-    var title: String { Fmt.dayTitle(date, today: today) }
+    var title: String { Fmt.dayTitle(date, today: today, calendar: calendar) }
     var hasNoHealthData: Bool { state.hasNoHealthData }
     var isDemo: Bool { state.isDemo }
     /// The hero numeral's style (Profile's "Hero numbers": Dots or Thin).
@@ -70,10 +84,10 @@ final class StrainViewModel {
     }
 
     /// "vs 7 d": Today's rule (`StrainHero.delta`), so Insights' strain card says the same for the same day.
-    var strainDelta: MetricDelta? { StrainHero.delta(strain, day: DayFormat.string(from: date), prior: priorStrains) }
+    var strainDelta: MetricDelta? { StrainHero.delta(strain, day: selectedDay, prior: priorStrains) }
 
     var week: [StripDay] {
-        DateStrip.week(endingAt: today, selected: date) { state.score(for: $0) }
+        DateStrip.week(endingAt: lastSelectableDay, selected: date, today: today, calendar: calendar) { state.score(for: $0) }
     }
 
     /// "Cardio 9.2 · Strength 4.1": the day's strain split in proportion to the
@@ -84,9 +98,9 @@ final class StrainViewModel {
         guard let strain, let d = detail?.strain, let muscular = d.muscularTrimp, muscular > 0 else { return nil }
         let total = Double(d.trimp + muscular)
         guard total > 0 else { return nil }
-        let strength = (strain * Double(muscular) / total * 10).rounded() / 10
+        let strength = (strain * Double(muscular) / total * 10).rounded(Rounding.rule) / 10
         // The two parts add up to the shown strain (one decimal).
-        return (((strain - strength) * 10).rounded() / 10, strength)
+        return (((strain - strength) * 10).rounded(Rounding.rule) / 10, strength)
     }
 
     var strainSplitText: String? {
@@ -97,7 +111,7 @@ final class StrainViewModel {
 
     /// Nothing cached for the day and its load hasn't answered yet (running, or not started: the first frame).
     private var awaitsDay: Bool {
-        detail == nil && state.hasDataSource && (isLoading || loadedDay != date)
+        detail == nil && state.hasDataSource && (isLoading || loadedDay != selectedDay)
     }
 
     /// The day's scoring state. Today's is Today's and Sleep's (`ScoringWord.state`: this phone's word since its last
@@ -105,7 +119,7 @@ final class StrainViewModel {
     /// word or status redraws it.
     var scoringState: ScoringState? {
         guard isToday else { return score?.scoringState }
-        let key = DayFormat.string(from: date)
+        let key = selectedDay
         return ScoringWord.state(day: key, word: state.repository.scoringLedger()[key], status: state.syncStatus?.today,
                                  row: score)
     }
@@ -114,6 +128,24 @@ final class StrainViewModel {
     var board: StrainBoard {
         StrainBoard(detail: detail, score: score, prior: priorStrains, split: strainSplitText, isLoading: awaitsDay,
                     failure: failure, scoring: StrainBoard.DayScoring(scoringState, isToday: isToday))
+    }
+
+    /// The coach row's strain so far (steps 3–5 design note §5): the score the hero shows (the detail's, else the day's
+    /// cached one) and its `day`, as Today's tiles give it. `CoachBriefModel` says "so far" only against a brief of that
+    /// same day.
+    var strainSoFar: CoachBriefModel.DayStrain? {
+        guard let score, let strain = score.strain else { return nil }
+        return CoachBriefModel.DayStrain(day: score.day, value: strain)
+    }
+
+    /// The Fitness sections' score: the day's newest (a range refresh can be newer than the cached detail).
+    var fitnessScore: DailyScore? { state.newestScore(for: date) }
+
+    static func fitnessSections(detail: @autoclosure () -> DayDetail?, score: @autoclosure () -> DailyScore? = nil,
+                                structureV2: Bool, look: StrainBoard.Look, locale: Locale) -> FitnessSections? {
+        guard structureV2, look == .loaded else { return nil }
+        let sections = FitnessSections(detail: detail(), score: score(), locale: locale)
+        return sections.isEmpty ? nil : sections
     }
 
     /// The refresh card or the one-line status under the strip (§P5-3.7).
@@ -145,7 +177,7 @@ final class StrainViewModel {
     var activities: [ActivityItem] {
         let start = calendar.startOfDay(for: date)
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
-        let local = store.completedSessions(from: start, to: end).map(\.summary)
+        let local = store.completedSessions(from: start, to: end).map { $0.summary(exercise: store.exercise(id:)) }
         let sessions = TrainLibrary.merged(local: local, remote: detail?.strain?.sessions ?? [])
         var linked = Set<UUID>()
         var items: [ActivityItem] = (detail?.workouts ?? []).map { w in
@@ -171,21 +203,30 @@ final class StrainViewModel {
 
     // MARK: selection
 
-    /// A deep link's day: shows it, never past today; an older day than the strip's opens too (no strip cell is selected,
-    /// the date line under the header names it). Announced once it has loaded.
+    /// A deep link's day, clamped to the last selectable day. An older day than the strip's opens too (the date line
+    /// names it). Announced once it has loaded.
     func select(_ day: Date) {
-        show(min(calendar.startOfDay(for: day), today))
+        dayBoundary.refresh()
+        show(min(calendar.startOfDay(for: day), lastSelectableDay))
     }
 
-    /// A strip tap: the day, kept within the strip's week (today and the six days before); announced once it has loaded.
+    /// A strip tap: the day, kept within the strip's week and announced once it has loaded.
     func step(to day: Date) {
-        show(min(max(calendar.startOfDay(for: day), oldestDay), today))
+        let lastDay = lastSelectableDay
+        let oldestDay = DayFormat.shift(lastDay, days: -(DateStrip.length - 1), calendar: calendar)
+        show(min(max(calendar.startOfDay(for: day), oldestDay), lastDay))
     }
 
     private func show(_ day: Date) {
         guard day != date else { return }
         date = day
         announcesStep = true
+    }
+
+    private func clampSelection() {
+        if let day = DayFormat.date(from: selectedDay, calendar: calendar), day <= lastSelectableDay { return }
+        date = min(date, lastSelectableDay)
+        announcesStep = false
     }
 
     /// Under the header on another day than today: "Mon 16 Nov" (the header's title stays "Strain"); nil today.
@@ -209,7 +250,7 @@ final class StrainViewModel {
 
     private func refreshActivities() async {
         guard showsMyDayList else { return }
-        _ = try? await state.repository.refreshActivities(DayFormat.string(from: date))
+        _ = try? await state.repository.refreshActivities(selectedDay)
     }
 
     /// My Day's list has workouts to name: the catalog's first parse off the main actor, then names by it.
@@ -231,6 +272,7 @@ final class StrainViewModel {
             return
         }
         let day = date
+        let dayKey = selectedDay
         isLoading = detail == nil
         defer { if mine == generation { isLoading = false } }
         // My Day's list needs the day's activities as well, side by side (cached and fresh: nothing is sent).
@@ -240,16 +282,16 @@ final class StrainViewModel {
             await activities
             await nameTrackers()
             guard mine == generation else { return }
-            loadedDay = day
+            loadedDay = dayKey
         } catch where error.isCancellation {
             // `.task(id:)` restarted (another day, new data): the next load says what's true.
             return
         } catch {
             guard mine == generation else { return }
-            loadedDay = day
-            if state.cachedDayDetail(for: day) == nil {
-                failed = (day, SleepLoadFailure(error, isOnline: state.isDemo || state.env.connectivity.isOnline,
-                                                isDemo: state.isDemo, at: state.env.clock.now()))
+            loadedDay = dayKey
+            if state.repository.day(dayKey) == nil {
+                failed = (dayKey, SleepLoadFailure(error, isOnline: state.isDemo || state.env.connectivity.isOnline,
+                                                   isDemo: state.isDemo, at: state.env.clock.now()))
             }
         }
     }
@@ -258,6 +300,9 @@ final class StrainViewModel {
     /// day's failure (its sentence, status and request ID), the day loaded and a deep link's Train page were the side's that
     /// ended; a load still out writes none of them. This model lives as long as the app.
     func forget() {
+        dayBoundary.refresh()
+        date = today
+        announcesStep = false
         generation += 1
         failed = nil
         loadedDay = nil

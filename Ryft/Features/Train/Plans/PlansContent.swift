@@ -115,7 +115,7 @@ enum PlanSpeech {
     static func target(_ e: PlanExercise, locale: Locale = .autoupdatingCurrent) -> String? {
         guard let v = e.targetValue else { return e.targetKind == .bodyweight ? TargetKind.bodyweight.title : nil }
         let kg = Measurement(value: v, unit: UnitMass.kilograms)
-            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
+            .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.servedPrecision(.fractionLength(0...1))).locale(locale))
         switch e.targetKind {
         case .kg:
             return String(localized: "at \(kg)", comment: "VoiceOver, a plan exercise's target weight (\"at 100 kilograms\").")

@@ -23,6 +23,8 @@ struct OrbitGauge: View {
         var delta: MetricDelta?
         /// Off where a calibration note takes the band word's line (S2, N1). Speech follows what is shown.
         var showsBand = true
+        /// Today includes the 0–100 scale when it speaks a readiness number.
+        var speaksReadinessScale = false
     }
 
     let mode: OrbitGaugeMode
@@ -33,6 +35,7 @@ struct OrbitGauge: View {
     var showsCaption = true
     /// Read after the value, e.g. a `GaugeNote` shown under the gauge ("Recalculating your baselines").
     var accessibilityNote: String?
+    var recoveryConfidence: RecoveryConfidence?
     /// Today uses `today.readinessGauge`.
     var identifier: String = "orbitGauge"
     /// Calibrating: the segments fill one after another (60 ms each) when the gauge appears and when `nights` grows.
@@ -79,12 +82,14 @@ struct OrbitGauge: View {
     /// real mode (design.md section 10). `frozenAt` is for previews and tests only.
     init(mode: OrbitGaugeMode, size: Size = .large, caption: Caption? = nil, showsCaption: Bool = true,
          accessibilityNote: String? = nil, identifier: String = "orbitGauge", animatesFill: Bool = true,
-         breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil) {
+         breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil,
+         recoveryConfidence: RecoveryConfidence? = nil) {
         self.mode = mode
         self.size = size
         self.caption = caption
         self.showsCaption = showsCaption
         self.accessibilityNote = accessibilityNote
+        self.recoveryConfidence = recoveryConfidence
         self.identifier = identifier
         self.animatesFill = animatesFill
         self.breathes = breathes
@@ -395,7 +400,9 @@ struct OrbitGauge: View {
         let spoken: String
         switch mode {
         case .scored(let v, _):
-            spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta)
+            spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta,
+                                      recoveryConfidence: recoveryConfidence,
+                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false)
         case .calibrating(let calibration):
             spoken = Self.spokenValue(calibration)
         case .pending(let previous):
@@ -431,19 +438,37 @@ struct OrbitGauge: View {
     }
 
     /// The readiness part ("71, High, Up 4 vs 7 d"), then the three scores.
-    static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil) -> String {
+    static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil,
+                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false) -> String {
         if v.isEmpty { return String(localized: "No data") }
         let noData = { (title: String) in String(localized: "\(title), not scored") }
         var scores: [String] = []
-        scores.append(v.recoveryFraction.map { String(localized: "Recovery \(Self.percent($0))\u{00A0}percent") }
-                      ?? noData(String(localized: "Recovery")))
+        let recovery = v.recoveryFraction.map { fraction in
+            if v.recoveryEstimated {
+                return RecoveryRing.spokenEstimate(Int((fraction * 100).rounded()), confidence: recoveryConfidence ?? .low)
+            }
+            return String(localized: "Recovery \(Self.percent(fraction))\u{00A0}percent")
+        }
+        scores.append(recovery ?? noData(String(localized: "Recovery")))
         scores.append(v.sleepFraction.map { String(localized: "Sleep \(Self.percent($0))\u{00A0}percent") }
                       ?? noData(String(localized: "Sleep")))
         scores.append(v.strain.map { spokenStrain($0, band: v.strainBand) } ?? noData(String(localized: "Strain")))
         let readiness: String
         if let r = v.readiness {
-            var parts = [String(r)]
-            if showsBand { parts.append(MetricSpec.scoreBand(Double(r)).label) }
+            let band = showsBand ? MetricSpec.scoreBand(Double(r)).label : nil
+            var parts: [String]
+            if speaksReadinessScale {
+                if let band {
+                    parts = [String(localized: "\(r), \(band), on a scale from 0 to 100",
+                                    comment: "VoiceOver's readiness score, band and scale on Today.")]
+                } else {
+                    parts = [String(localized: "\(r), on a scale from 0 to 100",
+                                    comment: "VoiceOver's readiness score and scale on Today, when the band is hidden.")]
+                }
+            } else {
+                parts = [String(r)]
+                if let band { parts.append(band) }
+            }
             if let delta { parts.append(DeltaLabel.spoken(delta, spec: .readiness, reference: Self.deltaReference)) }
             readiness = parts.joined(separator: ", ")
         } else {
@@ -455,26 +480,32 @@ struct OrbitGauge: View {
     /// "Strain 9.6 of 21", and with a usable band "Strain 9.6 of 21, today's recommended range 8 to 13" (the band as drawn: clamped to
     /// 0 to 21; an empty one is not mentioned). Unreachable until the platform serves the band.
     static func spokenStrain(_ strain: Double, band: ClosedRange<Double>?) -> String {
-        guard let band = OrbitGaugeGeometry.clampedBand(band) else {
-            return String(localized: "Strain \(strainText(strain)) of 21")
+        let description: String
+        if let band = OrbitGaugeGeometry.clampedBand(band) {
+            // Above the band the sentence says so: the arc's colour is never the only carrier.
+            if OrbitGaugeGeometry.strainPastBandDegrees(strain: strain, band: band) != nil {
+                description = String(localized: "Strain \(strainText(strain)) of 21, above today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+            } else {
+                description = String(localized: "Strain \(strainText(strain)) of 21, today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+            }
+        } else {
+            description = String(localized: "Strain \(strainText(strain)) of 21")
         }
-        // Above the band the sentence says so: the arc's colour is never the only carrier.
-        if OrbitGaugeGeometry.strainPastBandDegrees(strain: strain, band: band) != nil {
-            return String(localized: "Strain \(strainText(strain)) of 21, above today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
-        }
-        return String(localized: "Strain \(strainText(strain)) of 21, today's recommended range \(bandText(band.lowerBound)) to \(bandText(band.upperBound))")
+        guard strain >= OrbitGaugeValues.strainAllOutFrom else { return description }
+        return String(localized: "\(description), all out",
+                      comment: "Orbit VoiceOver when strain is 18 or higher. Appends the band to the complete strain description, which may include the recommended range.")
     }
 
     private static func bandText(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(0...1)))
+        v.formatted(.number.servedPrecision(.fractionLength(0...1)))
     }
 
     private static func percent(_ fraction: Double) -> String {
-        Int((fraction * 100).rounded()).formatted()
+        Int((fraction * 100).rounded(Rounding.rule)).formatted()
     }
 
     private static func strainText(_ v: Double) -> String {
-        v.formatted(.number.precision(.fractionLength(1)))
+        v.formatted(.number.served(digits: 1))
     }
 }
 
@@ -542,6 +573,11 @@ struct OrbitGaugePreviewBoard: View {
     var parts: [Part] = Part.allCases
 
     private let columns = [GridItem(.adaptive(minimum: OrbitGauge.Size.large.frame), spacing: 6, alignment: .top)]
+
+    /// Explicit: Swift 6.2 (Xcode 26) makes the memberwise init private because of `columns` (docs/CI.md → Free runner).
+    init(parts: [Part] = Part.allCases) {
+        self.parts = parts
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -659,3 +695,18 @@ struct OrbitGaugePreviewBoard: View {
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 #endif
+
+#Preview("Recovery sources") {
+    let medium = TodayPresentation.Tiles(recoveryRing: .estimated(77, .medium))
+    let low = TodayPresentation.Tiles(recoveryRing: .estimated(77, .low))
+    ScrollView {
+        VStack {
+            OrbitGauge(mode: .scored(OrbitGaugeValues(medium, readiness: nil)), recoveryConfidence: .medium)
+            OrbitGauge(mode: .scored(OrbitGaugeValues(low, readiness: nil)), recoveryConfidence: .low)
+            OrbitGauge(mode: .scored(OrbitGaugeValues.previewScored))
+            OrbitGauge(mode: .scored(.empty))
+        }
+    }
+    .background(Theme.background)
+    .preferredColorScheme(.dark)
+}

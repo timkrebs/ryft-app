@@ -130,9 +130,9 @@ struct StateMachineIntegrationTests {
 
     @Test func finishingCompletesOnce() async throws {
         let store = TrainStore(inMemory: true)
-        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, monitorsNetwork: false)
+        let trainSync = TrainSyncService(store: store, remote: { MockPlatformAPI() }, owner: { "acct-a" }, monitorsNetwork: false)
         trainSync.gate = { _ in nil } // open: these tests are about what happens past it
-        let s = SessionFactory.empty(in: store)
+        let s = SessionFactory.empty(owner: "acct-a", in: store)
         SessionFactory.add(MockTrain.bench, to: s, sets: 1, in: store)
         let c = SessionController(session: s, sync: trainSync, liveActivity: nil)
         let ex = try #require(c.exercises.first)
@@ -150,7 +150,7 @@ struct StateMachineIntegrationTests {
         health.access = .notAsked
         let env = AppEnvironment.test(health: health)
         env.settings.healthIntroDone = false
-        let vm = HealthOnboardingViewModel(env: env)
+        let vm = HealthOnboardingViewModel(env: env, answered: { _ in })
         #expect(vm.phase == .explain)
         await vm.connect()
         #expect(vm.phase == .firstSync)
@@ -161,7 +161,7 @@ struct StateMachineIntegrationTests {
     @Test func notNowIsDenied() {
         let env = AppEnvironment.test()
         env.settings.healthIntroDone = false
-        let vm = HealthOnboardingViewModel(env: env)
+        let vm = HealthOnboardingViewModel(env: env, answered: { _ in })
         vm.notNow()
         #expect(vm.phase == .denied && env.settings.healthIntroDone)
     }

@@ -858,6 +858,8 @@ struct ConsentSyncTests {
         let h = ConsentHarness(health: health)
         try await h.cachedUser()
         h.consent.isProtectedDataAvailable = { false }
+        // Forget what the harness read while unlocked (its `reachedTabs` runs analytics' gate, which reads the policy).
+        h.consent.reload()
         let sync = h.sync()
         #expect(try await sync.upload() == [])
         #expect(sync.pausedFor == .policyUnknown && h.api.count("config") == 0 && health.pageReads == 0)
@@ -1186,7 +1188,7 @@ struct ConsentReleaseTests {
                                          debounce: .seconds(3_600), monitorsNetwork: false)
         let (screens, _) = screens(h, steps: CountingSteps(), trainSync: trainSync) // wires its gate
         h.consent.refused(.consentRequired, at: h.clock.now())
-        trainSync.sessionChanged(SessionFactory.empty(in: store))
+        trainSync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
         await trainSync.flush()
         #expect(h.api.count("putSession") == 0 && trainSync.pendingCount == 1)
         h.consent.cleared(.consentRequired)
@@ -1220,7 +1222,7 @@ struct ConsentTrainTests {
         let (sync, store) = outbox(api)
         let consent = Switch(false)
         sync.gate = { write in consent.on || write == .erasure ? nil : .gate(.consentRequired) }
-        await sync.finish(SessionFactory.empty(in: store)) // a put and a complete
+        await sync.finish(SessionFactory.empty(owner: "A", in: store)) // a put and a complete
         #expect(api.count("putSession") == 0 && api.count("completeSession") == 0)
         #expect(sync.pendingCount == 2 && sync.heldAt == .gate(.consentRequired))
         consent.on = true
@@ -1233,9 +1235,9 @@ struct ConsentTrainTests {
         let api = Self.platform()
         let (sync, store) = outbox(api)
         sync.gate = { $0 == .erasure ? nil : .gate(.consentRequired) }
-        let other = SessionFactory.empty(in: store)
+        let other = SessionFactory.empty(owner: "A", in: store)
         sync.sessionChanged(other) // another session's put, held, ahead of the delete
-        let gone = SessionFactory.empty(in: store)
+        let gone = SessionFactory.empty(owner: "A", in: store)
         gone.uploaded = true
         sync.sessionChanged(gone) // its own put, held
         sync.discard(gone)
@@ -1253,20 +1255,22 @@ struct ConsentTrainTests {
             guard write == .data else { return nil }
             return dataAnswers.isEmpty ? nil : dataAnswers.removeFirst()
         }
-        let first = SessionFactory.empty(in: store), second = SessionFactory.empty(in: store)
+        let first = SessionFactory.empty(owner: "A", in: store), second = SessionFactory.empty(owner: "A", in: store)
         sync.sessionChanged(first)
         sync.sessionChanged(second)
         await sync.flush()
         #expect(api.count("putSession") == 0) // the second op never overtakes the first
-        #expect(store.pendingOps().map(\.sessionId) == [first.id, second.id])
+        let queuedIDs: [UUID] = store.pendingOps().map(\.sessionId) // typed: slow to infer on Xcode 26
+        let expectedIDs: [UUID] = [first.id, second.id]
+        #expect(queuedIDs == expectedIDs)
     }
 
     @Test func aWithdrawalMidQueueHoldsTheNextOp() async {
         let api = Self.platform()
         let (sync, store) = outbox(api)
         sync.gate = { _ in api.count("putSession") >= 1 ? .gate(.consentRequired) : nil }
-        sync.sessionChanged(SessionFactory.empty(in: store))
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
+        sync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
         await sync.flush()
         #expect(api.count("putSession") == 1 && sync.pendingCount == 1) // the second stays queued, never dropped
     }
@@ -1277,8 +1281,8 @@ struct ConsentTrainTests {
         var asked = 0
         sync.gate = { _ in .policyUnknown }
         sync.revalidatePolicy = { asked += 1 }
-        sync.sessionChanged(SessionFactory.empty(in: store))
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
+        sync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
         await sync.flush()
         #expect(asked == 1 && api.count("putSession") == 0 && sync.heldAt == .policyUnknown)
     }
@@ -1286,9 +1290,9 @@ struct ConsentTrainTests {
     @Test func closedUntilTheAppConnectsIt() async {
         let api = Self.platform()
         let (sync, store) = outbox(api)
-        let uploaded = SessionFactory.empty(in: store)
+        let uploaded = SessionFactory.empty(owner: "A", in: store)
         uploaded.uploaded = true
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(SessionFactory.empty(owner: "A", in: store))
         sync.discard(uploaded)
         await sync.flush()
         #expect(api.calls.isEmpty && sync.pendingCount == 2)
@@ -1310,15 +1314,20 @@ struct ConsentTrainTests {
         let store = TrainStore(inMemory: true)
         let sync = TrainSyncService(store: store, remote: { demo.on ? mock : live },
                                     owner: { demo.on ? TrainSyncService.demoOwner : "A" },
-                                    debounce: .seconds(3_600), monitorsNetwork: false)
+                                    debounce: .seconds(3_600), monitorsNetwork: false, defaults: .isolated())
         sync.gate = { _ in nil }
         return (sync, store)
+    }
+
+    private func startSession(in sync: TrainSyncService) -> LocalSession {
+        let id = UUID()
+        return SessionFactory.empty(id: id, owner: sync.sessionStarting(id), in: sync.store)
     }
 
     @Test func aDemoOpNeverGoesLive() async {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = false
         await sync.flush()
         // Kept (unless demo's switch-off drops it: `demoModeChanged`), never shown as the account's.
@@ -1331,7 +1340,7 @@ struct ConsentTrainTests {
     @Test func anAccountOpNeverGoesToTheMock() async {
         let demo = Switch(false), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = true
         await sync.flush()
         #expect(mock.calls.isEmpty && live.calls.isEmpty && store.pendingOps().count == 1 && sync.pendingCount == 0)
@@ -1340,7 +1349,9 @@ struct ConsentTrainTests {
         #expect(live.count("putSession") == 1 && mock.calls.isEmpty)
     }
 
-    @Test func anOpFromBeforeBindingIsTheAccountsAndWaitsWhileDemoIsOn() async {
+    /// An earlier build's op for a session with no owner on record: whose it is can't be told, so it goes through neither
+    /// binding (RFT-124); it waits, kept, until the account claims it.
+    @Test func anOpFromBeforeBindingWithNoOwnerGoesNowhereUntilClaimed() async {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
         let s = SessionFactory.empty(in: store)
@@ -1348,18 +1359,22 @@ struct ConsentTrainTests {
         await sync.flush()
         #expect(mock.calls.isEmpty && live.calls.isEmpty)
         demo.on = false
+        sync.demoModeChanged(false)
         await sync.flush()
-        #expect(live.count("putSession") == 1 && mock.calls.isEmpty)
+        #expect(mock.calls.isEmpty && live.calls.isEmpty && store.pendingOps().count == 1)
+        #expect(sync.pendingCount == 0 && sync.quarantinedCount == 1)
+        await sync.claimUnownedSessions()
+        #expect(live.count("putSession") == 1 && mock.calls.isEmpty && s.owner == "A")
     }
 
     @Test func theCountIsTheBindingsAndDemosOpsGoWhenItsOff() async {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store)) // demo's
+        sync.sessionChanged(startSession(in: sync)) // demo's
         demo.on = false
         sync.demoModeChanged(false)
         #expect(sync.pendingCount == 0 && store.pendingOps().isEmpty) // gone: only the mock could take it
-        sync.sessionChanged(SessionFactory.empty(in: store)) // the account's
+        sync.sessionChanged(startSession(in: sync)) // the account's
         demo.on = true
         sync.demoModeChanged(true)
         #expect(sync.pendingCount == 0 && store.pendingOps().count == 1) // waiting, but not demo's to show
@@ -1368,21 +1383,21 @@ struct ConsentTrainTests {
         #expect(sync.pendingCount == 1)
     }
 
-    @Test func aPutIsCoalescedOnlyIntoItsOwnBindings() {
+    @Test func aPutStaysCoalescedWhenTheBindingChanges() {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        let session = SessionFactory.empty(in: store)
+        let session = startSession(in: sync)
         sync.sessionChanged(session)
-        sync.sessionChanged(session) // coalesced: the same binding's
+        sync.sessionChanged(session)
         demo.on = false
         sync.sessionChanged(session)
-        #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner, "A"])
+        #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner])
     }
 
     @Test func aDeleteGoesWhereTheUploadsWent() async {
         let demo = Switch(false), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        let session = SessionFactory.empty(in: store)
+        let session = SessionFactory.empty(owner: "A", in: store)
         sync.sessionChanged(session)
         await sync.flush()
         #expect(live.count("putSession") == 1 && session.uploadedTo == "A")
@@ -1398,9 +1413,9 @@ struct ConsentTrainTests {
     @Test func eachOpRecordsItsOwner() {
         let demo = Switch(true), live = Self.platform(), mock = Self.platform()
         let (sync, store) = boundOutbox(demo: demo, live: live, mock: mock)
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         demo.on = false
-        sync.sessionChanged(SessionFactory.empty(in: store))
+        sync.sessionChanged(startSession(in: sync))
         #expect(store.pendingOps().map(\.account) == [TrainSyncService.demoOwner, "A"])
     }
 }

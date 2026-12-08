@@ -234,7 +234,7 @@ struct SleepSteppingTests {
         #expect(SleepNights.clamp(date("2026-10-01"), oldest: oldest, today: today) == date("2026-10-01"))
     }
 
-    @Test func theModelStopsAtBothEnds() async {
+    @Test func theModelStopsAtBothEnds() {
         let clock = TestClock()
         let state = AppState(env: .test(clock: clock))
         let vm = SleepViewModel(state: state)
@@ -248,10 +248,10 @@ struct SleepSteppingTests {
         vm.show(night: DayFormat.shift(today, days: -400))
         #expect(vm.date == vm.oldestNight)
         #expect(!vm.canStepBack && vm.canStepForward)
-        await vm.step(by: -1)
+        vm.step(by: -1)
         #expect(vm.date == vm.oldestNight)
 
-        await vm.step(by: 1)
+        vm.step(by: 1)
         #expect(vm.date == DayFormat.shift(vm.oldestNight, days: 1) || vm.oldestNight == today)
         vm.mode = .week
         #expect(!vm.canStepBack && !vm.canStepForward && !vm.header.showsNightButtons)

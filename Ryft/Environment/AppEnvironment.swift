@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(Sentry) && !DEBUG
+import StoreKit
+#endif
 
 /// Every external dependency, in one place, injected into services and view
 /// models instead of reached through singletons. Three graphs:
@@ -17,16 +20,20 @@ final class AppEnvironment {
     let health: HealthStore
     /// The platform, and the in-memory one served in demo mode. `api` picks per call.
     let liveAPI: PlatformAPI
+    let storeKit: StoreKitClient
     let demoAPI: PlatformAPI
     let auth: AuthService
     let persistence: Persistence
     let clock: AppClock
     let notifier: Notifier
+    let background: BackgroundAvailability
     let flags: FeatureFlagProvider
     /// Small per-install preferences (dismissed insights, UI state). Tests get their own suite.
     let defaults: UserDefaults
+    let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
+    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
     let content: ContentSource
@@ -53,17 +60,107 @@ final class AppEnvironment {
     /// Opt-in usage analytics: the answer, the gate and the only door to the sink (analytics design.md).
     lazy var analytics = Analytics(sink: analyticsSink, flags: flags, defaults: defaults,
                                    isDemo: { [weak self] in self?.isDemo ?? false },
-                                   isSignedIn: { [weak self] in self?.auth.isSignedIn ?? false })
-    /// Fixed for previews (on) and tests (off); live follows the Demo data switch.
+                                   accountID: { [weak self] in
+                                       guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                       return auth.session?.user.id.uuidString
+                                   },
+                                   policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    private let crashReportingSDK: CrashReportingSDK
+    private let initialCrashReportingConfiguration: CrashReportingConfiguration?
+    private let crashReportingCacheDirectory: URL?
+    lazy var crashReporting = CrashReporting(sdk: crashReportingSDK, defaults: defaults,
+                                             configuration: initialCrashReportingConfiguration,
+                                             cacheDirectory: crashReportingCacheDirectory,
+                                             accountID: { [weak self] in
+                                                 guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                                 return auth.session?.user.id.uuidString
+                                             },
+                                             isDemo: { [weak self] in self?.isDemo ?? true },
+                                             isRestoringAccount: { [weak self] in self?.auth.isRestoring ?? false },
+                                             confirmedConsent: { [weak self] in
+                                                 guard let self, !isDemo else { return nil }
+                                                 return confirmedConsent()
+                                             },
+                                             consentWithdrawn: { [weak self] in self?.consentWithdrawn ?? true })
+    /// The latest `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included;
+    /// `Repository.confirmedConsent`, never a `PATCH` answer's): set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then. Observable through the Repository's user revision, so a watch on it sees a new answer.
+    var confirmedConsent: @MainActor () -> Consent? = { nil }
+    /// The stored `GET /v1/me` → `consent.policy_version`: set by `AppState`, which owns the `Repository`. Nil (none
+    /// known) until then, which drops the policy-named events.
+    var consentedPolicyVersion: @MainActor () -> String? = { nil }
+
+    /// Analytics' privacy-version gate (platform D322): the account's current consent, void after a withdrawal on this
+    /// phone, and the policy in force as last heard. A withdrawal, answered or not yet, closes analytics altogether, and
+    /// so does one whose `DELETE` is still out, whatever a `GET /v1/me` stored meanwhile shows.
+    var analyticsPolicy: Analytics.PolicyStanding {
+        let withdrawn = consentWithdrawn
+        return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
+                     consentWithdrawn: withdrawn)
+    }
+
+    private var consentWithdrawn: Bool {
+        consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil || consent.withdrawalInFlight
+    }
+    /// Previews and tests pin Demo data by default; live follows the switch.
     private let demoOverride: Bool?
 
     /// Demo mode serves the realistic sample history instead of the account.
     var isDemo: Bool { demoOverride ?? settings.demoMode }
+
+    /// Day selection follows the demo's history even when the phone has moved to another day.
+    func daySelectionNow(in calendar: Calendar, liveNow: Date? = nil) -> Date {
+        guard isDemo else { return liveNow ?? clock.now() }
+        let window = (demoAPI as? MockPlatformAPI)?.demoWindow ?? MockData.window
+        let day = DayFormat.string(from: window.lastDay, calendar: window.calendar)
+        return DayFormat.date(from: day, calendar: calendar) ?? window.lastDay
+    }
+
+    var showsNutritionEntry: Bool {
+        !isDemo && auth.accountID != nil && flags.nutritionAccess != .unavailable
+    }
     /// The live graph (previews and tests pin demo mode): only it writes what the widget reads.
     var sharesWithWidget: Bool { demoOverride == nil }
     /// `.live` itself, not a graph built like it (tests of the demo switch): previews' and tests' shortcuts check it.
     private(set) var isLive = false
     var api: PlatformAPI { isDemo ? demoAPI : liveAPI }
+    /// Recovery follows the shown flags and honors a newer remote off value immediately.
+    var recoveryCheckinEnabled: Bool {
+        flags.isOn(.recoveryCheckin) && flags.newest(.recoveryCheckin) && (isDemo || auth.isSignedIn)
+    }
+    var hydrationEnabled: Bool {
+        flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+    }
+    var ageEnabled: Bool {
+        flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
+    }
+    /// The coach brief on Today (`today.recommendation`): the shown flag, so it appears on the next appearance and never
+    /// mid-scroll, and the newest answer, so a remote off hides it at once (the kill switch). Off, nothing is requested.
+    var coachBriefEnabled: Bool {
+        flags.isOn(.todayRecommendation) && flags.newest(.todayRecommendation) && (isDemo || auth.isSignedIn)
+    }
+    /// What a recovery write (a check-in, a session effort) waits for: the shared upload gate (ADR 0008,
+    /// `OnboardingCoordinator.uploadGate(for: .recovery)`), wired by `ScreenModels`, so a `204` to Agree opens it only
+    /// once RYFT's word is stored, like every other upload. Closed until wired.
+    var recoveryGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
+    /// The shared gate for hydration writes and erasures. Closed until `ScreenModels` wires it.
+    var hydrationGate: @MainActor (UploadWrite) -> UploadGate? = { _ in .gate(.consentRequired) }
+
+    func hydrationWriteHold(_ write: UploadWrite) -> UploadGate? {
+        let gate = hydrationGate(write)
+        if write == .data, (gate == nil || gate == .policyUnknown), consent.refusals.contains(.consentRequired) {
+            return .gate(.consentRequired)
+        }
+        return gate
+    }
+
+    var hydrationDataGrant: Consent? {
+        guard hydrationWriteHold(.data) == nil else { return nil }
+        return confirmedConsent()
+    }
+
+    /// The shared health-data upload gate for meal photos. Closed until `ScreenModels` wires it.
+    var mealPhotoGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
     /// store, or `nil` with Demo data on, whose documents live in that feature's memory only. Demo data never reads the
     /// account's documents and never writes any (`docs/APP_STORE.md`: never mixed with an account's data); `Repository`
@@ -74,33 +171,54 @@ final class AppEnvironment {
          persistence: Persistence, clock: AppClock, notifier: Notifier, flags: FeatureFlagProvider,
          connectivity: ConnectivityMonitor, defaults: UserDefaults = .standard, demoOverride: Bool? = nil,
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
-         analyticsSink: AnalyticsSink = NoopAnalyticsSink()) {
+         analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil,
+         storeKit: StoreKitClient = MockStoreKitClient(), crashReportingSDK: CrashReportingSDK = NoopCrashReportingSDK(),
+         crashReportingConfiguration: CrashReportingConfiguration? = .current(), crashReportingCacheDirectory: URL? = nil) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
+        self.crashReportingSDK = crashReportingSDK
+        initialCrashReportingConfiguration = crashReportingConfiguration
+        self.crashReportingCacheDirectory = crashReportingCacheDirectory
         self.content = content
         self.contentDirectory = contentDirectory ?? Self.temporaryContentDirectory()
         self.defaults = defaults
         self.settings = settings
         self.health = health
         self.liveAPI = liveAPI
+        self.storeKit = storeKit
         self.demoAPI = demoAPI
         self.auth = auth
         self.persistence = persistence
         self.clock = clock
         self.notifier = notifier
+        self.background = background ?? .fixed()
         self.flags = flags
         self.connectivityMonitor = connectivity
     }
 
     /// The app's graph, built once at launch.
     static let live: AppEnvironment = {
+        #if canImport(Sentry)
+        let crashSDK = SentryCrashReportingSDK()
+        #else
+        let crashSDK = NoopCrashReportingSDK()
+        #endif
+        #if canImport(Sentry) && !DEBUG
+        let crashConfiguration: CrashReportingConfiguration? = nil
+        #else
+        let crashConfiguration = CrashReportingConfiguration.current()
+        #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
-            demoAPI: MockPlatformAPI(activities: .demoSource()),
+            demoAPI: MockPlatformAPI(activities: .demoSource(), showsCheckinDemo: {
+                FlagStore.shared.isOn(.recoveryCheckin) && FlagStore.shared.newest(.recoveryCheckin)
+            }),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
-            analyticsSink: AnalyticsSinks.live())
+            analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient(),
+            crashReportingSDK: crashSDK, crashReportingConfiguration: crashConfiguration,
+            crashReportingCacheDirectory: URL.cachesDirectory.appendingPathComponent("ryft-crash-reporting", isDirectory: true))
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true
@@ -108,27 +226,45 @@ final class AppEnvironment {
         return env
     }()
 
+    #if canImport(Sentry) && !DEBUG
+    func resolveCrashReportingConfiguration() async {
+        let result = try? await AppTransaction.shared
+        let isTestFlight: Bool
+        if case .some(.verified(let transaction)) = result {
+            isTestFlight = transaction.environment == .sandbox
+        } else {
+            isTestFlight = false
+        }
+        guard !Task.isCancelled else { return }
+        crashReporting.setConfiguration(.current(isTestFlight: isTestFlight))
+    }
+    #endif
+
     /// Previews and tests: a directory of their own that nothing else reads.
     private static func temporaryContentDirectory() -> URL {
         FileManager.default.temporaryDirectory.appendingPathComponent("ryft-content-\(UUID().uuidString)", isDirectory: true)
     }
 
-    /// Previews: signed in, mock data, nothing leaves the process.
+    /// Previews: signed in, mock data, nothing leaves the process. `demo` (on by default) pins Demo data; off, the same
+    /// mock graph reads as the signed-in account, for pages that differ there (Notifications' iOS permission).
     static func preview(online: Bool = true, auth: AuthService? = nil,
                         flags: [FeatureFlag: Bool] = [:], coachMarks: Bool = false,
-                        notifier: MockNotifier? = nil) -> AppEnvironment {
+                        notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
+                        defaults: UserDefaults? = nil, demo: Bool = true) -> AppEnvironment {
         let api = MockPlatformAPI(activities: .demoSource())
-        let defaults = UserDefaults(suiteName: "ryft.preview") ?? .standard
+        let defaults = defaults ?? UserDefaults(suiteName: "ryft.preview") ?? .standard
         // Coach marks only in the preview that asks for them.
         defaults.set(!coachMarks, forKey: CoachMarks.doneKey)
         let env = AppEnvironment(
             settings: .shared, health: MockHealthStore(), liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
             persistence: TrainStore(inMemory: true), clock: SystemClock(), notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: true)
+            defaults: defaults, demoOverride: demo, background: background)
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
+        env.recoveryGate = { _ in nil }
+        env.hydrationGate = { _ in nil }
         return env
     }
 
@@ -137,17 +273,23 @@ final class AppEnvironment {
                      clock: TestClock = TestClock(), notifier: MockNotifier? = nil,
                      auth: AuthService? = nil, flags: [FeatureFlag: Bool] = [:],
                      online: Bool = true, content: MockContentSource = MockContentSource(),
-                     analyticsSink: AnalyticsSink = NoopAnalyticsSink()) -> AppEnvironment {
+                     analyticsSink: AnalyticsSink = NoopAnalyticsSink(),
+                     persistence: Persistence? = nil, background: BackgroundAvailability? = nil,
+                     defaults: UserDefaults? = nil, storeKit: StoreKitClient = MockStoreKitClient(),
+                     demo: Bool? = false) -> AppEnvironment {
         api.now = { clock.now() }
         // Settings of its own: `Settings.shared` is process-wide, and parallel suites (every sync,
-        // every sign-out) write `lastSync` and `healthIntroDone` there.
-        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        // every sign-out) write `lastSync` and `healthIntroDone` there. A test of a relaunch passes the first graph's.
+        let defaults = defaults ?? UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         let env = AppEnvironment(
             settings: Settings(defaults: defaults), health: health, liveAPI: api, demoAPI: api, auth: auth ?? .preview(),
-            persistence: TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
+            persistence: persistence ?? TrainStore(inMemory: true), clock: clock, notifier: notifier ?? MockNotifier(),
             flags: StaticFlags(flags), connectivity: .preview(online: online),
-            defaults: defaults, demoOverride: false,
-            content: content, analyticsSink: analyticsSink)
+            defaults: defaults, demoOverride: demo,
+            content: content, analyticsSink: analyticsSink, background: background, storeKit: storeKit)
+        // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
+        env.recoveryGate = { _ in nil }
+        env.hydrationGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second
         // window doesn't hold back reads issued at one instant. Suites about retry timing and the
         // budget set their own (`reads.random`, `reads.budget`).

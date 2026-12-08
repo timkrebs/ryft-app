@@ -179,7 +179,7 @@ struct NocturneGateComponentsTests {
         #expect(Tokens.ratio(Tokens.resolve(ValueChipRole.field.ink), on: surface) >= 4.5)
     }
 
-    @Test("Notifications and Bedtime & wake pass .row; every other caller keeps the default")
+    @Test("Only Notifications, Bedtime & wake and the status sheet's Last day pass .row")
     func valueChipRowCallers() throws {
         var rows: [String] = [], fields: [String] = []
         for (path, code) in try Self.sources("Ryft") where path != "Design/FormField.swift" {
@@ -190,8 +190,11 @@ struct NocturneGateComponentsTests {
                 #expect(!code[call].contains("role: .field"), "\(path): the default is not spelled out")
             }
         }
-        #expect(rows.sorted() == ["Features/Profile/NotificationSettingsView.swift", "Features/Profile/NotificationSettingsView.swift",
-                                  "Features/Sleep/SleepPlannerView.swift"], "\(rows)")
+        // The status sheet's Last day, Bedtime & wake, and Notifications' From, Until and Remind me at (RFT-115).
+        #expect(rows.sorted() == ["Features/Coach/AthleteStatusSheet.swift",
+                                  "Features/Profile/NotificationSettingsView.swift", "Features/Profile/NotificationSettingsView.swift",
+                                  "Features/Profile/NotificationSettingsView.swift", "Features/Sleep/SleepPlannerView.swift"],
+                "\(rows)")
         #expect(Set(fields) == ["Features/Activities/AddActivitySheet.swift", "Features/Activities/AddSleepSheet.swift",
                                 "Features/Journal/JournalViews.swift", "Features/Profile/NocturneFoundationCatalog.swift"],
                 "\(fields)")

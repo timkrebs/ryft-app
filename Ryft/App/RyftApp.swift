@@ -86,6 +86,7 @@ struct RyftApp: App {
         // Activities: another account's rows go and the upload stops inside the sign-in, sign-out or wipe itself,
         // before anything reads (design.md §8.4).
         state.bindAccountHooks(.shared)
+        screens.plus.start(launchedInBackground: launchedInBackground)
         // A build without its platform values stops here (Debug) or shows only the
         // misconfigured-build screen (Release, RootView). Never a fallback host.
         PlatformConfig.checkAtLaunch()
@@ -112,13 +113,17 @@ struct RyftApp: App {
                                     await repository.compact()
                                     // A background-only run reaches an owed wipe here.
                                     await env.auth.finishOwedWipe(train: train, bedtime: bedtime)
-                                    // Rows a session expiry parked more than 30 days ago.
+                                    // Rows and workouts a session expiry parked more than 30 days ago.
                                     env.activities.deleteExpiredParked()
+                                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                                 })
         // HealthKit wakes the app for deliveries, possibly in a background launch where the
         // scene's tasks don't run: the observers exist before launch finishes. Only for an
         // account that has seen the Health explanation (bootstrap covers the first time).
-        if AuthService.shared.isSignedIn, Settings.shared.healthIntroDone, HealthKitManager.isAvailable {
+        if AuthService.shared.isSignedIn,
+           HealthBootstrap.shouldRequest(introDone: Settings.shared.healthIntroDone,
+                                         declined: Settings.shared.healthIntroDeclined,
+                                         available: HealthKitManager.isAvailable) {
             Self.observeHealthKit(HealthKitManager.shared, coordinator: coordinator)
         }
         // A sync that found HealthKit locked runs again once the phone is unlocked.
@@ -136,19 +141,6 @@ struct RyftApp: App {
         TrainCoordinator.shared.demoAtLaunch(demoMode: Settings.shared.demoMode,
                                              signedIn: AuthService.shared.isSignedIn || AccountScope.current() != nil,
                                              protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
-        let workoutActive = TrainCoordinator.shared.active != nil
-        WorkoutLauncher.updateShortcutItems(resume: workoutActive)
-        // The launch sequence: decided now from a few reads, armed (the launch screen's colour) until the scene's
-        // first `.active`; nothing waits for it. Links, notifications and quick actions at connect end it
-        // (`QuickActionSceneDelegate`).
-        let launch = LaunchSequenceModel(
-            decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
-                                                   workoutActive: workoutActive)),
-            clock: AppEnvironment.live.clock)
-        _launch = State(initialValue: launch)
-        LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
-        // "Open in" never interrupts a workout: the file waits (ui.md E7).
-        screens.importer.isWorkoutActive = { TrainCoordinator.shared.active != nil }
         #if DEBUG
         // UI tests: `-RyftResetTrain YES` starts without sessions or a queue.
         // The coordinator already holds the last run's session: it lets go of it, or a banner reads a deleted row.
@@ -158,6 +150,26 @@ struct RyftApp: App {
             Settings.shared.setColumn = nil
             Settings.shared.sessionLayout = .focused
         }
+        #endif
+        let workoutActive = TrainCoordinator.shared.active != nil
+        WorkoutLauncher.updateShortcutItems(resume: workoutActive)
+        // The launch sequence: decided now from a few reads, armed (the launch screen's colour) until the scene's
+        // first `.active`; nothing waits for it. Links, notifications and quick actions at connect end it
+        // (`QuickActionSceneDelegate`).
+        #if DEBUG && targetEnvironment(simulator)
+        let holdForTapTest = ProcessInfo.processInfo.arguments.contains("-RyftHoldLaunchForTap")
+        #else
+        let holdForTapTest = false
+        #endif
+        let launch = LaunchSequenceModel(
+            decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
+                                                   workoutActive: workoutActive)),
+            clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest)
+        _launch = State(initialValue: launch)
+        LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
+        // "Open in" never interrupts a workout: the file waits (ui.md E7).
+        screens.importer.isWorkoutActive = { TrainCoordinator.shared.active != nil }
+        #if DEBUG
         // UI tests: `-importUploadsUnavailable YES`, the import before the platform's contract (V5).
         ImportDemoFiles.applyLaunchArguments(to: env)
         #endif
@@ -165,8 +177,9 @@ struct RyftApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // The launch sequence over the root, never instead of it (ADR 0017).
-            LaunchHost(model: launch) { RootView() }
+            // The launch sequence over the root, never instead of it (ADR 0017). Two statements, not one chain: Swift 6.2
+            // (Xcode 26) gave up type-checking the whole chain in reasonable time (docs/CI.md → Free runner).
+            let root = LaunchHost(model: launch) { RootView() }
                 .environment(\.appEnvironment, env)
                 .environment(screens)
                 .environment(settings)
@@ -213,7 +226,12 @@ struct RyftApp: App {
                     // Flags are per account: that account's cached answer, then a fresh one.
                     (env.flags as? FlagStore)?.switchAccount(new)
                     guard new != nil else { return }
-                    Task { await screens.featureFlags?.refresh(force: true) }
+                    let binding = AccountBinding(env)
+                    Task {
+                        await screens.featureFlags?.refresh(force: true)
+                        guard binding.isCurrent(in: env) else { return }
+                        await screens.plus.sweepUnfinished()
+                    }
                     // This account's activities and nights waiting on this iPhone (a sign-in after an expiry).
                     Task { await env.uploader.flush() }
                     // And an import it saved here.
@@ -274,9 +292,14 @@ struct RyftApp: App {
                 .onChange(of: screens.onboarding.uploadGate(for: .trainImport)) { _, gate in
                     screens.gateChanged(.trainImport, to: gate)
                 }
+                .onChange(of: screens.onboarding.uploadGate(for: .recovery)) { _, gate in
+                    screens.gateChanged(.recovery, to: gate)
+                }
                 // A flag flip that arrived meanwhile takes effect as the next screen appears.
                 .onChange(of: state.selectedTab) { _, _ in (env.flags as? FlagStore)?.applyPending() }
-                .onChange(of: state.selectedTab) { _, tab in env.analytics.track(.screenViewed(AnalyticsScreen(tab))) }
+                .onChange(of: state.selectedTab) { _, tab in
+                    if tab == state.selectedTab { env.analytics.track(.screenViewed(AnalyticsScreen(tab))) }
+                }
                 // The first successful sync unlocks the push pre-prompt on Today.
                 .onChange(of: sync.phase) { _, phase in
                     if phase == .done, !screens.push.hasSynced { env.analytics.track(.firstSyncCompleted) }
@@ -287,20 +310,25 @@ struct RyftApp: App {
                 .onChange(of: state.lastUpdated) { _, _ in
                     Task(priority: .utility) { await screens.bedtime.refresh() }
                 }
+            root
                 // GET /v1/config after the first frame, then whenever its ttl_sec (6 h) has
                 // passed; below the work the user waits for.
                 .task(priority: .utility) {
                     await LaunchSignpost.afterFirstFrame()
                     await auth.finishOwedWipe(train: trainCoordinator, bedtime: screens.bedtime)
-                    // Usage analytics from the cached config (its sink starts only if the user opted in), after an
-                    // owed wipe has forgotten the last account's answer.
+                    // Reapply the signed-in account's answer after any owed wipe.
                     env.analytics.reevaluate()
-                    // Activities a session expiry parked more than 30 days ago go (design.md §8.4).
+                    env.crashReporting.reevaluate()
+                    // Activities and workouts a session expiry parked more than 30 days ago go (design.md §8.4).
                     env.activities.deleteExpiredParked()
+                    (env.persistence as? TrainStore)?.deleteExpiredParked()
                     // The tracker catalog: decoded off the main actor, its cached download re-validated.
                     await env.catalogStore.load()
                     await screens.featureFlags?.run()
                 }
+                #if canImport(Sentry) && !DEBUG
+                .task(priority: .utility) { await env.resolveCrashReportingConfiguration() }
+                #endif
                 .task {
                     appDelegate.handlers = PushHandlers(registrar: screens.push, router: screens.router,
                                                         coordinator: coordinator, reads: state.env.reads,
@@ -313,12 +341,17 @@ struct RyftApp: App {
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }
                     Task { await coordinator.run(.reconnect) }
+                    Task { await screens.recoveryCheckin.load() }
+                    Task { await screens.hydration.sync() }
+                    // An agreement RYFT hasn't confirmed yet (its re-read failed offline): asked about again.
+                    Task { await screens.onboarding.reconnected() }
                     Task { await refreshTrain() }
                     // Reports saved offline (Profile → Report a problem).
                     Task(priority: .utility) { await screens.profile.report.flush() }
                 }
                 // Runs at launch (restored session) and again after each sign-in.
                 .task(id: BootstrapKey(account: auth.accountID, healthIntroDone: settings.healthIntroDone,
+                                       healthIntroDeclined: settings.healthIntroDeclined,
                                        inviteBlocked: APIStatus.shared.inviteBlocked)) {
                     await bootstrap()
                 }
@@ -330,6 +363,8 @@ struct RyftApp: App {
                         Task { await screens.importer.open([url]) }
                         return
                     }
+                    // The active system authentication session owns provider completions.
+                    if Self.ownedByAuthSession(url) { return }
                     if trainCoordinator.handle(url) { return }
                     Task {
                         if await screens.router.open(url) { return }
@@ -342,9 +377,13 @@ struct RyftApp: App {
                 // Writes paused at a background completion go on: iOS doesn't suspend the app in the foreground.
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
+                Task { await screens.hydration.sync() }
+                screens.hydrationHealth?.retryPending()
+                Task { await screens.plus.revalidateIfStale() }
                 Task {
-                    await coordinator.enterForeground()
-                    await coordinator.run(.appActive)
+                    // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after
+                    // "Not now": the sync's Apple Health part is skipped in `SyncService`, the rest runs.
+                    await screens.homeSync.enterForeground(eligible: settings.healthIntroDone)
                 }
                 // After the first frame (at launch), concurrently and below the sync: Today
                 // shows the cache meanwhile. The sync and bootstrap's gate check don't wait.
@@ -420,6 +459,15 @@ struct RyftApp: App {
         }
     }
 
+    /// A provider completion (Google, or `ryft://connect`): the active system authentication session owns it. A function
+    /// of its own: inline in `.onOpenURL`, Swift 6.2 (Xcode 26) timed out type-checking it (docs/CI.md → Free runner).
+    private static func ownedByAuthSession(_ url: URL) -> Bool {
+        if GoogleOAuth.isReturnPath(url) { return true }
+        let scheme: String? = url.scheme
+        let host: String? = url.host
+        return scheme == "ryft" && host == "connect"
+    }
+
     /// Queued sessions go up first (waited for 3 s at most: a slow upload goes on); then the
     /// library, plans and today's plan.
     private func refreshTrain() async {
@@ -438,22 +486,27 @@ struct RyftApp: App {
         guard auth.isSignedIn else { return }
         // Every start and sign-in: what the account still needs (invite, consent, about you).
         // This also creates the platform user and sets its timezone before anything syncs.
+        let checkedSince = env.clock.now()
         await screens.onboarding.check()
         // Behind an enforced invite gate nothing but onboarding answers; this reruns once
         // it's passed (`BootstrapKey.inviteBlocked`). A warning blocks nothing.
         guard !APIStatus.shared.inviteBlocked else { return }
-        guard env.health.isAvailable else {
-            await state.refresh()
-            return
-        }
         // Health access only after the explanation screen (RootView); reruns when it's answered.
-        guard settings.healthIntroDone else {
+        guard env.health.isAvailable, settings.healthIntroDone else {
             await state.refresh()
             return
         }
-        try? await env.health.requestAuthorization()
-        Self.observeHealthKit(env.health, coordinator: coordinator)
-        await coordinator.run(.appActive)
+        // "Not now" (`healthIntroDeclined`): no request and no observers; the foreground sync below still runs, and
+        // `SyncService` skips its Apple Health part. Clearing the flag reruns this (`BootstrapKey`).
+        if HealthBootstrap.isEligible(in: env) {
+            let binding = AccountBinding(env)
+            await HealthBootstrap.requestIfNeeded(in: env)
+            guard !Task.isCancelled, binding.isCurrent(in: env), !APIStatus.shared.inviteBlocked else { return }
+            if HealthBootstrap.isEligible(in: env) { Self.observeHealthKit(env.health, coordinator: coordinator) }
+        }
+        if scenePhase != .background {
+            await screens.homeSync.enterForeground(checkedSince: checkedSince)
+        }
     }
 
     /// The observers (once; launch or bootstrap, whichever comes first) and `.immediate`
@@ -471,12 +524,13 @@ struct RyftApp: App {
     private struct BootstrapKey: Equatable {
         let account: String?
         let healthIntroDone: Bool
+        let healthIntroDeclined: Bool
         let inviteBlocked: Bool
     }
 }
 
 /// Welcome until there's a session (or demo data); then what onboarding still needs
-/// (invite, consent, about you, Apple Health), then the tabs.
+/// (invite, consent, about you, what you wear, usage analytics, Apple Health, tracker setup), then the tabs.
 struct RootView: View {
     @Environment(\.appEnvironment) private var env
     @Environment(ScreenModels.self) private var screens
@@ -487,8 +541,6 @@ struct RootView: View {
     @Environment(\.launchInterrupt) private var launchInterrupt
     /// The root's cross-fades (splash, Welcome, the steps, the tabs) are `Theme.Motion.quick`, none under Reduce Motion.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The tabs are on screen: the only place the analytics prompt presents from.
-    @State private var tabsShown = false
 
     var body: some View {
         Group {
@@ -504,6 +556,7 @@ struct RootView: View {
             content
             #endif
         }
+        .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
         .environment(\.reportProblemDestination, reportProblem)
         // A sheet or cover never slides over the launch sequence: it skips it, or hands off at once (ADR 0017).
@@ -514,21 +567,27 @@ struct RootView: View {
 
     /// Everything RootView presents. A new root sheet or cover joins this list (ADR 0017).
     private var presentsSomething: Bool {
-        presentsBesidesAnalytics || (tabsShown && env.analytics.showsPrompt)
+        presentsOtherRoot || env.tabPresentations.isOccupied || (allowsAnalyticsAsk && onboarding.showsAnalyticsAsk)
     }
 
-    /// The other root presentations: the analytics prompt waits for them (`analyticsOptInPrompt(blocked:)`).
-    private var presentsBesidesAnalytics: Bool {
+    /// Every root sheet or cover but the analytics question.
+    private var presentsOtherRoot: Bool {
         onboarding.accountHint != nil || train.live != nil || auth.needsNewPassword || onboarding.sheetStep != nil
-            || screens.importer.flow != nil || screens.importer.showsUnavailable
+            || screens.importer.flow != nil || screens.importer.showsUnavailable || screens.recoveryCheckin.isPresentingSheet
+            || state.showsProfile || state.showsQuickLog || state.quickLogDestination != nil
     }
 
-    /// The onboarding screen on show, for `onboarding_step`; nil on the tabs, Welcome and in demo mode.
-    private var analyticsStep: OnboardingStepName? {
-        guard !settings.demoMode, auth.state == .signedIn, !onboarding.holdsFirstRun else { return nil }
-        if let step = onboarding.flowStep ?? onboarding.sheetStep { return OnboardingStepName(step) }
-        if needsHealthIntro { return .health }
-        return onboarding.showsTrackerSetup ? .trackerSetup : nil
+    /// Also wait for root requests that are still opening.
+    private var allowsAnalyticsAsk: Bool {
+        PlatformConfig.isComplete && auth.state == .signedIn && !needsHealthIntro
+            && !presentsOtherRoot && !onboarding.isPresentingBodyDetails && !train.showsStart && train.summary == nil
+    }
+
+    /// The gate sheet or Apple Health primer on a phone that already reached the tabs.
+    private var afterFirstRunAnalyticsStep: OnboardingStepName? {
+        guard !settings.demoMode, auth.state == .signedIn, !onboarding.isFirstRun else { return nil }
+        if let step = onboardingSheetStep { return OnboardingStepName(step) }
+        return needsHealthIntro ? .health : nil
     }
 
     /// Report a problem, pre-filled with what failed, pushed onto the Details sheet's stack.
@@ -556,15 +615,41 @@ struct RootView: View {
                         .safeAreaInset(edge: .top) { importSignInNote }
                         .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 // The account's first run waits for the platform's answer: no flash of the tabs.
-                case .signedIn where onboarding.holdsFirstRun: SplashView().transition(.opacity)
+                case .signedIn where onboarding.holdsFirstRun: SplashView(firstRun: true).transition(.opacity)
                 case .signedIn where onboarding.flowStep != nil:
                     OnboardingFlowView(model: onboarding).transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
-                case .signedIn where needsHealthIntro:
-                    HealthPermissionView().transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
-                // After Apple Health, once: the chosen trackers' setup (`devices.setup`). The first sync runs.
-                case .signedIn where onboarding.showsTrackerSetup:
-                    TrackerSetupStepView(model: onboarding).transition(.opacity)
+                // The first run's usage analytics question, on its own, before Apple Health (decision B).
+                case .signedIn where onboarding.firstRunScreen == .analytics:
+                    let account = AccountBinding(env)
+                    AnalyticsOptInStepView(progress: onboarding.progress(for: .analytics),
+                                           back: onboarding.firstRunBackAction(from: .analytics), answer: { share in
+                        guard onboarding.showsAnalyticsStep else { return }
+                        onboarding.answerAnalytics(share, for: account)
+                    })
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                case .signedIn where onboarding.firstRunScreen == .crashReports:
+                    let account = AccountBinding(env)
+                    CrashReportsOptInStepView(progress: onboarding.progress(for: .crashReports),
+                                              back: onboarding.firstRunBackAction(from: .crashReports)) { answer in
+                        guard onboarding.showsCrashReportsStep else { return }
+                        onboarding.answerCrashReports(answer, for: account)
+                    }
+                    .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                case .signedIn where onboarding.firstRunScreen == .health || (!onboarding.isFirstRun && needsHealthIntro):
+                    HealthPermissionView(progress: onboarding.progress(for: .health),
+                                         back: onboarding.firstRunBackAction(from: .health),
+                                         answered: { onboarding.healthIntroAnswered($0) })
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                case .signedIn where onboarding.firstRunScreen == .notifications:
+                    NotificationPrimer(style: .screen, push: screens.push, progress: onboarding.progress(for: .notifications),
+                                       back: onboarding.firstRunBackAction(from: .notifications))
+                        .transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
+                // After the permission primers, once: the chosen trackers' setup (`devices.setup`).
+                case .signedIn where onboarding.firstRunScreen == .trackerSetup:
+                    TrackerSetupStepView(model: onboarding, progress: onboarding.progress(for: .trackerSetup),
+                                         back: onboarding.firstRunBackAction(from: .trackerSetup))
+                        .transition(.opacity)
                         .onAppear(perform: LaunchSignpost.screenAppeared)
                 case .signedIn: tabs.transition(.opacity).onAppear(perform: LaunchSignpost.screenAppeared)
                 }
@@ -572,49 +657,56 @@ struct RootView: View {
         }
         .animation(rootFade, value: settings.demoMode ? .signedIn : auth.state)
         .animation(rootFade, value: needsHealthIntro)
-        .animation(rootFade, value: onboarding.flowStep)
-        .animation(rootFade, value: onboarding.showsTrackerSetup)
-        .onChange(of: analyticsStep, initial: true) { _, step in if let step { env.analytics.track(.onboardingStep(step)) } }
+        .animation(rootFade, value: onboarding.firstRunScreen)
+        .onChange(of: afterFirstRunAnalyticsStep, initial: true) { _, step in
+            if let step { env.analytics.track(.onboardingStep(step)) }
+        }
+        // The step on screen, full screen or as the sheet: after Agree and continue, the agree line's `shown`.
+        .onChange(of: onboarding.flowStep ?? onboardingSheetStep) { _, step in onboarding.stepShown(step) }
+        // The first run's counted screen keeps its slot on show.
+        .onChange(of: onboarding.firstRunScreen, initial: true) { _, step in onboarding.firstRunScreenShown(step) }
         // "This is a new RYFT account": once, before the steps.
         .sheet(item: Binding(get: { onboarding.accountHint }, set: { if $0 == nil { onboarding.keepThisAccount() } })) { hint in
-            AccountHintSheet(hint: hint, keep: { onboarding.keepThisAccount() },
-                             useOther: { await onboarding.useOtherAccount() })
+            AccountHintSheet(hint: hint, emailSignIn: auth.authEntry.emailEnabled, busy: onboarding.checkingSwitch == .hint,
+                             keep: { onboarding.keepThisAccount() }, useOther: { await onboarding.useOtherAccount() })
+                // An email-only account in a build without email sign-in: the warning first (RFT-195).
+                .accountSwitchWarning(onboarding, origin: .hint)
+                .hydrationScanSurface()
                 .presentedRoot()
         }
-        // Someone who already answered the system prompt (an earlier version) skips the intro.
-        .task(id: auth.accountID) {
-            guard needsHealthIntro else { return }
-            if await env.health.accessStatus() == .asked { settings.healthIntroDone = true }
-        }
-        // The live workout, from Today, Strain or the Live Activity.
-        .fullScreenCover(item: Bindable(train).live) { SessionView(controller: $0).presentedRoot() }
+        // The live workout, from Today, Strain or the Live Activity. While the Profile sheet is up (`app.structure_v2`)
+        // the sheet presents it: a Live Activity's or Siri's resume would otherwise set `live` under the sheet, unseen.
+        .liveSessionCover(train, active: !state.showsProfile)
         // A password-reset link signed the user in; ask for the new password now.
         .sheet(isPresented: Bindable(auth).needsNewPassword) {
-            SetNewPasswordView(mode: .recovery).presentedRoot()
+            SetNewPasswordView(mode: .recovery).hydrationScanSurface().presentedRoot()
         }
+        .environment(\.hydrationScan, screens.hydrationScan)
     }
 
     /// One screen of the root replacing another (PR 6 A G10): `quick`, or none under Reduce Motion.
     private var rootFade: Animation? { Theme.Motion.respecting(reduceMotion, Theme.Motion.quick) }
 
-    /// After sign-in, once per account: explain Apple Health before iOS asks.
+    /// After sign-in, explain Apple Health before iOS asks. The first run's count reads the same predicate.
     private var needsHealthIntro: Bool {
-        env.health.isAvailable && !settings.healthIntroDone
+        onboarding.isDue(.health)
     }
 
     private var onboarding: OnboardingCoordinator { screens.onboarding }
+
+    /// Give a check-in or a finishing workout room to close before presenting the existing consent sheet.
+    private var onboardingSheetStep: OnboardingCoordinator.Step? {
+        guard !onboarding.isPresentingBodyDetails, !screens.recoveryCheckin.isPresentingSheet,
+              !env.recoveryCheckinEnabled || train.summary == nil else { return nil }
+        return onboarding.sheetStep
+    }
 
     /// The tabs: a workout asked for from the home screen, Siri or the control starts here.
     private var tabs: some View {
         tabBar
             .onAppear { Task { await WorkoutLauncher.tabsAppeared() } }
             .onDisappear { WorkoutLauncher.tabsDisappeared() }
-            .onAppear {
-                tabsShown = true
-                env.analytics.track(.screenViewed(AnalyticsScreen(state.selectedTab)))
-            }
-            .onDisappear { tabsShown = false }
-            .analyticsOptInPrompt(blocked: presentsBesidesAnalytics)
+            .onAppear { env.analytics.track(.screenViewed(AnalyticsScreen(state.selectedTab))) }
     }
 
     /// E6: a file opened while signed out waits in memory for the sign-in.
@@ -630,17 +722,37 @@ struct RootView: View {
 
     private var tabBar: some View {
         RootTabs()
-            // The training import: one cover for My Plans, Profile → Data and "Open in" (ui.md §2).
-            .importPresentations(screens.importer)
+            // The training import: one cover for My Plans, Profile → Data and "Open in" (ui.md §2). While the Profile
+            // sheet is up (`app.structure_v2`) it presents them itself: a presenter under a sheet can't.
+            .importPresentations(screens.importer, active: !state.showsProfile)
             // From now on this account's gates are sheets, not the full-screen flow.
             .onAppear { onboarding.reachedTabs() }
-            // A gate after the first run (policy updated, consent withdrawn): over the
-            // current screen, never a reset to Welcome.
-            .sheet(item: Bindable(onboarding).sheetStep) { step in
-                OnboardingStepView(step: step, model: onboarding)
-                    .interactiveDismissDisabled(!onboarding.canDefer(step))
-                    .presentedRoot()
-            }
+            .afterFirstRunSheet(onboarding: onboarding, env: env,
+                                gate: { state.showsProfile ? nil : onboardingSheetStep },
+                                allowsAsk: { allowsAnalyticsAsk })
+    }
+}
+
+extension View {
+    /// The live workout's cover. `active` false: this presenter steps aside (the root's while the Profile sheet is up,
+    /// which presents it itself); `live` stays, so the other presenter shows it.
+    func liveSessionCover(_ train: TrainCoordinator, active: Bool = true) -> some View {
+        fullScreenCover(item: Binding(get: { active ? train.live : nil }, set: { if active { train.live = $0 } })) {
+            SessionView(controller: $0).hydrationScanSurface().presentedRoot()
+        }
+    }
+}
+
+private extension View {
+    /// Profile can present gates while its own sheet is up.
+    func onboardingGateSheet(_ onboarding: OnboardingCoordinator) -> some View {
+        sheet(item: Binding(get: { onboarding.sheetStep },
+                            set: { if $0 == nil { onboarding.sheetStep = nil } })) { step in
+            OnboardingStepView(step: step, model: onboarding)
+                .interactiveDismissDisabled(!onboarding.canDefer(step))
+                .hydrationScanSurface()
+                .presentedRoot()
+        }
     }
 }
 
@@ -650,18 +762,81 @@ struct RootView: View {
 /// view so the hosted tests and shots draw the same host as the app.
 struct RootTabs: View {
     @Environment(AppState.self) private var state
+    @Environment(ScreenModels.self) private var screens
+    @Environment(TrainCoordinator.self) private var train
+    @Environment(\.appEnvironment) private var env
+    @State private var quickLogSelection: (action: QuickLogRoute, account: AccountBinding)?
+    @State private var nutritionMealEditor: NutritionMealEditorRoute?
+    /// `profile_sheet` was sent for the sheet on screen.
+    @State private var profileSheetTracked = false
 
     var body: some View {
+        let structureV2 = state.structureV2
         TabView(selection: Bindable(state).selectedTab) {
             tab(.today) { TodayView() }
             tab(.sleep) { SleepView() }
             tab(.strain) { StrainView() }
+            if structureV2 { tab(.nutrition) { NutritionTab(mealEditor: $nutritionMealEditor) } }
             tab(.insights) { InsightsView() }
-            tab(.profile) { ProfileView() }
+            if !structureV2 { tab(.profile) { ProfileView() } }
         }
-        .ryftTabBar(RyftTabBar(items: RyftTabBar.appTabs, selection: state.selectedTab.rawValue,
+        .ryftTabBar(RyftTabBar(items: RyftTabBar.appTabs(structureV2: structureV2), selection: state.selectedTab.rawValue,
                                select: { state.selectedTab = AppTab(rawValue: $0) ?? state.selectedTab },
                                reselect: { if let tab = AppTab(rawValue: $0) { state.reselect(tab) } }))
+        .sheet(isPresented: Bindable(train).showsStart) { StartWorkoutSheet().hydrationScanSurface().presentedRoot() }
+        .sheet(isPresented: Bindable(state).showsProfile, onDismiss: {
+            profileSheetTracked = false
+            screens.router.profileDismissed()
+        }) {
+            ProfileView(onDone: { state.showsProfile = false })
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.background)
+                .hydrationScanSurface()
+                // What starts over the tabs from Profile's rows (Review consent, a gate's step, Profile → Data →
+                // Import) or meanwhile (a Live Activity's resume) shows over the sheet; the root's presenters step aside.
+                .importPresentations(screens.importer)
+                .onboardingGateSheet(screens.onboarding)
+                .liveSessionCover(train)
+                .presentedRoot()
+                .onAppear {
+                    screens.router.profileAppeared()
+                    // Once per presentation: `onAppear` runs again when a cover over the sheet closes.
+                    guard !profileSheetTracked else { return }
+                    profileSheetTracked = true
+                    env.analytics.track(.screenViewed(.profileSheet))
+                }
+        }
+        .sheet(isPresented: Bindable(state).showsQuickLog, onDismiss: openQuickLogSelection) {
+            QuickLogSheet(actions: quickLogActions, workoutInProgress: train.active != nil, select: selectQuickLogAction)
+                .hydrationScanSurface()
+                .presentedRoot()
+                .onAppear { env.analytics.track(.screenViewed(.quickLog)) }
+                .task {
+                    if screens.journal.availability == .unknown { await screens.journal.load() }
+                }
+        }
+        .sheet(item: Bindable(state).quickLogDestination, onDismiss: { screens.recoveryCheckin.isPresentingSheet = false }) {
+            quickLogSheet(for: $0).hydrationScanSurface().presentedRoot()
+        }
+        // As Today's card: a check-in no longer offered (a tracker night arrived, the flag went off, a new day) closes.
+        .onChange(of: screens.recoveryCheckin.sheetStatus?.date) { _, _ in
+            if case .checkin(let model)? = state.quickLogDestination, !model.isWorking { state.quickLogDestination = nil }
+        }
+        .onChange(of: structureV2, initial: true) { _, enabled in
+            state.normalizeTabSelection()
+            if !enabled {
+                state.showsProfile = false
+                resetQuickLog()
+            }
+            #if DEBUG
+            state.openDebugProfileSheet()
+            #endif
+        }
+        .onChange(of: AccountBinding(env)) { _, _ in resetQuickLog() }
+        .onChange(of: env.showsNutritionEntry) { _, available in if !available { nutritionMealEditor = nil } }
+        .hydrationScanSurface()
+        .environment(\.hydrationScan, screens.hydrationScan)
     }
 
     private func tab<Content: View>(_ tab: AppTab, @ViewBuilder _ content: () -> Content) -> some View {
@@ -670,12 +845,92 @@ struct RootTabs: View {
             .ryftTab()
             .tag(tab)
     }
+
+    private var activityDay: Date {
+        QuickLogRoute.activityDay(selectedTab: state.selectedTab, fitnessDay: screens.strain.date, today: screens.myDay.today)
+    }
+
+    private var quickLogActions: [QuickLogRoute] {
+        let myDay = screens.myDay
+        return QuickLogRoute.available(nutrition: env.showsNutritionEntry, train: screens.today.showsTrain,
+                                       myDay: myDay.isEnabled, canAddActivity: myDay.canAdd(on: activityDay),
+                                       journal: screens.journal.isLive, sleep: sleepRoute)
+    }
+
+    /// A4: the morning check-in when it's offered for the night (no tracker sleep), else the manual Add sleep.
+    private var sleepRoute: QuickLogSleepRoute? {
+        let myDay = screens.myDay
+        let recovery = screens.recoveryCheckin
+        let offersAddSleep = myDay.isEnabled && myDay.addsManually && myDay.offersAddSleep(on: myDay.today, content: myDay.card)
+        return QuickLogSleepRoute.resolve(structureV2: state.structureV2, checkinEnabled: recovery.enabled,
+                                          checkinOffered: recovery.sheetStatus != nil,
+                                          manualOffered: offersAddSleep)
+    }
+
+    private func selectQuickLogAction(_ action: QuickLogRoute) {
+        guard state.structureV2 else { return }
+        env.analytics.track(.quickLogAction(action.analytics))
+        quickLogSelection = (action, AccountBinding(env))
+        state.showsQuickLog = false
+    }
+
+    private func openQuickLogSelection() {
+        guard let selection = quickLogSelection else { return }
+        quickLogSelection = nil
+        guard state.structureV2, selection.account.isCurrent(in: env), quickLogActions.contains(selection.action) else { return }
+        switch selection.action {
+        case .meal, .barcode:
+            // Never `reselect`: that rebuilds the stack and drops a meal being edited. The diary opens the editor only
+            // when none is open and no draft waits (`NutritionView`).
+            state.selectedTab = .nutrition
+            nutritionMealEditor = NutritionMealEditorRoute(startsWithBarcode: selection.action == .barcode)
+        case .workout:
+            if train.active != nil { train.resume() } else { train.showsStart = true }
+        case .activity:
+            state.quickLogDestination = .activity(screens.myDay.addActivityModel(on: activityDay))
+        case .journal:
+            state.quickLogDestination = .journal(JournalSheetModel(store: screens.journal))
+        case .sleep:
+            let recovery = screens.recoveryCheckin
+            switch sleepRoute {
+            case .checkin?:
+                guard let status = recovery.sheetStatus else { return }
+                recovery.isPresentingSheet = true
+                state.quickLogDestination = .checkin(CheckinSheetModel(store: recovery, status: status,
+                                                                       canSkip: recovery.card == .due))
+            case .manual?:
+                state.quickLogDestination = .sleep(screens.myDay.addSleepModel(on: screens.myDay.today))
+            case nil:
+                return
+            }
+        }
+    }
+
+    private func resetQuickLog() {
+        quickLogSelection = nil
+        state.showsQuickLog = false
+        state.quickLogDestination = nil
+        nutritionMealEditor = nil
+    }
+
+    @ViewBuilder private func quickLogSheet(for destination: QuickLogDestination) -> some View {
+        switch destination {
+        case .activity(let model): AddActivitySheet(model: model)
+        case .journal(let model): JournalSheet(model: model)
+        case .sleep(let model): AddSleepSheet(model: model)
+        case .checkin(let model): CheckinSheet(model: model)
+        }
+    }
 }
 
 extension RyftTabBar {
-    /// The app's five tabs, in `AppTab` order, identified `tab.<rawValue>`.
-    static var appTabs: [Item] {
-        AppTab.allCases.map { Item(tab: $0.rawValue, title: $0.title, identifier: $0.identifier) }
+    static var appTabs: [Item] { appTabs(structureV2: false) }
+
+    /// The app's visible tabs, identified `tab.<rawValue>`.
+    static func appTabs(structureV2: Bool) -> [Item] {
+        AppTab.tabs(structureV2: structureV2).map { tab in
+            Item(tab: tab.rawValue, title: tab.title(structureV2: structureV2), identifier: tab.identifier)
+        }
     }
 }
 
@@ -702,8 +957,19 @@ enum DebugScreen: String {
     case syncCheck = "sync-check"
     /// Welcome after a session expiry, with a parked run and night on a preview store (`activities.manual` off).
     case welcomeParked = "welcome-parked"
-    /// The usage analytics prompt, and Profile → Privacy's switch (phase 1 shows neither to anyone).
-    case analyticsPrompt = "analytics-prompt", analyticsRow = "analytics-row"
+    /// The usage analytics step, its sheet over the tabs, and Profile → Privacy's switch.
+    case analyticsPrompt = "analytics-prompt", analyticsAsk = "analytics-ask", analyticsRow = "analytics-row"
+    /// Sex and weight (RFT-142): Today's once-per-account card and its sheet, Profile's Body and baselines with both set
+    /// and not set, and the weight's page.
+    case bodyDetailsCard = "body-details-card", bodyDetailsSheet = "body-details-sheet"
+    case profileBodySet = "profile-body-set", profileBodyUnset = "profile-body-unset", profileWeight = "profile-weight"
+    case ageOK = "age-ok", agePreliminary = "age-preliminary", ageCheckIn = "age-checkin"
+    case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
+    case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
+    case ageCards = "age-cards"
+    #if targetEnvironment(simulator)
+    case nutrition
+    #endif
 
     static var requested: DebugScreen? {
         UserDefaults.standard.string(forKey: "RyftScreen").flatMap(DebugScreen.init(rawValue:))
@@ -740,8 +1006,27 @@ enum DebugScreen: String {
             DebugSyncCheck()
         case .welcomeParked:
             DebugWelcomeParked()
-        case .analyticsPrompt: AnalyticsOptInSheet { _ in }
+        case .analyticsPrompt: AnalyticsStepPreview()
+        case .analyticsAsk: AnalyticsAskPreview()
         case .analyticsRow: AnalyticsOptInRowCapture()
+        case .bodyDetailsCard: DarkPreview { BodyDetailsPromptCard(add: {}, dismiss: {}) }
+        case .bodyDetailsSheet:
+            BodyDetailsSheet(model: OnboardingCoordinator(state: AppState.preview(), apiStatus: APIStatus()) {})
+        case .profileBodySet: ProfilePreview.page(.bodyDetailsSet, route: .body)
+        case .profileBodyUnset: ProfilePreview.page(.bodyDetailsUnset, route: .body)
+        case .profileWeight: ProfilePreview.page(.bodyDetailsSet, route: .weight)
+        case .ageOK: RyftAgePreview.screen(MockRyftAge.ok)
+        case .agePreliminary: RyftAgePreview.screen(MockRyftAge.preliminary)
+        case .ageCheckIn: RyftAgePreview.screen(MockRyftAge.checkInOnly)
+        case .ageNoSexWeight: RyftAgePreview.screen(MockRyftAge.noSexOrWeight)
+        case .ageLimited: RyftAgePreview.screen(MockRyftAge.limitedHeartZones)
+        case .ageLockedData: RyftAgePreview.screen(MockRyftAge.lockedNotEnoughData)
+        case .ageLockedBirthYear: RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing)
+        case .ageCard: InsightsAgePreview()
+        case .ageCards: AgeCardStatesCapture()
+        #if targetEnvironment(simulator)
+        case .nutrition: NutritionSimulatorView()
+        #endif
         }
     }
 
@@ -859,7 +1144,7 @@ private struct DebugDevices: View {
             Theme.background.ignoresSafeArea()
             if ready {
                 switch screen {
-                case .wear: TrackerPickerView(model: screens.onboarding)
+                case .wear: TrackerPickerView(model: screens.onboarding, picked: [])
                 case .trackerSetup: TrackerSetupStepView(model: screens.onboarding)
                 case .trackerCard:
                     NavigationStack {
@@ -989,4 +1274,8 @@ private final class NextFrame: NSObject {
 
 #Preview("Tabs · Today · AX3") {
     RootTabs().previewEnvironment().environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Tabs · Fitness and Nutrition") {
+    RootTabs().previewEnvironment(.preview(flags: [.structureV2: true]))
 }
