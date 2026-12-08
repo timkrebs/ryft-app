@@ -283,6 +283,20 @@ enum OrbitGaugeGeometry {
             bandRadius: 109.5 * k, bandStroke: max(3 * k, minStroke))
     }
 
+    static func compactMetrics(forSide side: CGFloat) -> Metrics {
+        let scale = side / 236
+        var metrics = metrics(forSide: side)
+        metrics.outerRadius = 108 * scale
+        metrics.innerRadius = 84 * scale
+        metrics.centreRadius = 60 * scale
+        metrics.arcStroke = 4 * scale
+        metrics.dotRadius = 6 * scale
+        metrics.dotAir = 0
+        metrics.tier = .solid
+        metrics.showsHalo = false
+        return metrics
+    }
+
     // MARK: strain band (PR 4)
 
     /// Below this dial the band's rail is not drawn (S 102): it would crowd the outer ring. The arc's shift past the band

@@ -10168,6 +10168,24 @@
         }
       }
     },
+    "coach.recover.compact.a11y" : {
+      "comment" : "VoiceOver on the compact Today's bedtime row. The arguments are the window's start and end times.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bedtime between %1$@ and %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafenszeit zwischen %1$@ und %2$@"
+          }
+        }
+      }
+    },
     "coach.recover.label" : {
       "comment" : "Coach card: the Recover row's label.",
       "extractionState" : "extracted_with_value",
@@ -11313,6 +11331,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ bisher · unter dem Bereich"
+          }
+        }
+      }
+    },
+    "coach.train.compact.label" : {
+      "comment" : "Coach card on the compact Today: the Train row's label above the strain target ruler.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Train · Strain target"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training · Zielbelastung"
           }
         }
       }
@@ -19307,6 +19343,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffnet den Plan"
+          }
+        }
+      }
+    },
+    "Opens your morning check-in" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your morning check-in"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet deinen Morgen-Check-in"
           }
         }
       }

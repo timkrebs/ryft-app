@@ -1,7 +1,7 @@
 // Today's measurements in Nocturne (docs/work/2026-11-16-nocturne/design.md §P4-1; plan.md "Measurements from the Today
 // board"): every gap is from the bottom of the element above to the top of the next, so the content is one
 // `VStack(spacing: 0)` with these between its rows. Plain values, so the layout tests assert numbers, not pixels.
-import CoreGraphics
+import SwiftUI
 
 enum TodayLayout {
     // MARK: rows, top to bottom (§P4-1)
@@ -70,4 +70,22 @@ enum TodayLayout {
 
     /// The tiles' series: the last seven days, the shown day last.
     static let weekDays = 7
+
+    enum Compact {
+        static let heroDial: CGFloat = 236
+        static let heroToTiles: CGFloat = 16
+        static let tileHeight: CGFloat = 92
+        static let tileGap: CGFloat = 12
+        static let tilesToBrief: CGFloat = 16
+        static let briefToStatus: CGFloat = 4
+        static let tileCount = 3
+
+        static func tileWidth(contentWidth: CGFloat) -> CGFloat {
+            max(0, (contentWidth - CGFloat(tileCount - 1) * tileGap) / CGFloat(tileCount))
+        }
+
+        static func stacksTiles(at typeSize: DynamicTypeSize) -> Bool {
+            typeSize.isAccessibilitySize
+        }
+    }
 }

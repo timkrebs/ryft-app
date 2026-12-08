@@ -30,17 +30,23 @@ struct PillarConfidenceLine: View {
     nonisolated static let itemSpacing: CGFloat = 16, progressGap: CGFloat = 8
 
     private let content: PillarConfidenceContent
+    private let wraps: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Mark to words: 4 at the default size, growing with the caption so the marks never touch their text at AX sizes.
     @ScaledMetric(relativeTo: .caption) private var markGap: CGFloat = 4
 
-    init(_ content: PillarConfidenceContent) { self.content = content }
+    init(_ content: PillarConfidenceContent, wraps: Bool = false) {
+        self.content = content
+        self.wraps = wraps
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.progressGap) {
             if typeSize.isAccessibilitySize {
                 stacked
+            } else if wraps {
+                FlowLayout(spacing: 14, lineSpacing: 14) { items }
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Self.itemSpacing) { items }

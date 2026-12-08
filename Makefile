@@ -236,3 +236,17 @@ test-guide-shots: config
 	TEST_RUNNER_SCORE_GUIDE_SHOTS_DIR=$(GUIDE_SHOTS)/$(GUIDE_LANG) xcodebuild -scheme Ryft -testPlan Unit \
 		-destination 'platform=iOS Simulator,$(GUIDE_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
 		-testLanguage $(GUIDE_LANG) -only-testing:RyftTests/ScoreGuideShotsTests test
+
+# Today's compact first screenful behind `today.redesign` (Figma t1, C1–C5) from the preview mocks: dark and light,
+# default and AX3, plus a check-in due, as PNGs in TODAY_SHOTS/today-<lang>-<scheme>-<size>.png. TODAY_LANG=de for German.
+# Another device: TODAY_DESTINATION='id=<udid>'
+TODAY_DESTINATION ?= name=iPhone 18 Pro
+TODAY_LANG ?= en
+TODAY_REGION ?= US
+TODAY_SHOTS ?= $(abspath build/today-shots)
+.PHONY: today-shots
+today-shots: config
+	mkdir -p $(TODAY_SHOTS)
+	TEST_RUNNER_TODAY_COMPACT_SHOTS_DIR=$(TODAY_SHOTS) xcodebuild -scheme Ryft -testPlan Unit \
+		-destination 'platform=iOS Simulator,$(TODAY_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
+		-testLanguage $(TODAY_LANG) -testRegion $(TODAY_REGION) -only-testing:RyftTests/TodayCompactShotsTests test

@@ -65,6 +65,7 @@ struct TodayView: View {
     }
 
     private var structureV2: Bool { env.flags.isOn(.structureV2) }
+    private var todayRedesign: Bool { env.flags.isOn(.todayRedesign) }
 
     private var showsNutritionEntry: Bool {
         !structureV2 && env.showsNutritionEntry
@@ -132,6 +133,7 @@ struct TodayView: View {
         // The day's facts and decision, read once for the whole body.
         let day = model.content(recovery: recovery)
         let actions = structureV2 ? [] : quickLogActions
+        let hasCompactBrief = todayRedesign && !day.hero.isImporting && coachBrief.isShown
         NavigationStack {
             ScrollViewReader { proxy in
                 ScreenScaffold(showsHeader: false) {
@@ -150,14 +152,14 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
-                                           open: { model.open($0) }, explain: { guideOpening = $0 })
-                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
-                                .coachMarkTarget(.physiology)
-                                .id(CoachMarkTarget.physiology)
+                                tiles(day)
+                                    .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap
+                                             : (todayRedesign ? TodayLayout.Compact.heroToTiles : TodayLayout.heroToTiles))
+                                    .coachMarkTarget(.physiology)
+                                    .id(CoachMarkTarget.physiology)
                             }
                             cardsBelow(day)
-                                .padding(.top, TodayLayout.glowToCards)
+                                .padding(.top, hasCompactBrief ? TodayLayout.Compact.tilesToBrief : TodayLayout.glowToCards)
                         } else {
                             SetupCard { model.open(.profile) }
                                 .padding(.top, TodayLayout.statusToGauge)
@@ -305,9 +307,10 @@ struct TodayView: View {
                 // While scoring, asked again every 15 s, like the line: slow scoring stops the breathing.
                 let ticking = day.facts.scoringSince != nil
                 TimelineView(.periodic(from: .now, by: ticking ? 15 : 3_600)) { _ in
-                    pendingHero(ticking ? model.content(recovery: recovery) : day)
+                    let current = ticking ? model.content(recovery: recovery) : day
+                    if todayRedesign { compactHero(current) } else { pendingHero(current) }
                 }
-            case .calibrating:
+            case .calibrating where !todayRedesign:
                 VStack(spacing: 0) {
                     // The outer orbit fills night by night. What it counts comes from the mapping (`OrbitGaugeMode
                     // +Today`): the heart-rate nights over a long history without HRV, the one signal that fills
@@ -321,12 +324,14 @@ struct TodayView: View {
                     labelRow(day)
                     noteBlock(day)
                 }
-            case .score:
+            case .score where !todayRedesign:
                 VStack(spacing: 0) {
                     gaugeSlot { readinessGauge(day) }
                     labelRow(day)
                     noteBlock(day)
                 }
+            case .calibrating, .score:
+                compactHero(day)
             }
         }
         .transition(.opacity)
@@ -340,8 +345,9 @@ struct TodayView: View {
     @ViewBuilder
     private func gaugeSlot(@ViewBuilder _ gauge: () -> some View) -> some View {
         if Self.gaugeSlotIsEmpty(covers: launchCovers, reveals: launchReveals) {
+            let frame = todayRedesign ? OrbitGaugeSize.compactHero.frame : TodayLayout.heroFrame
             Color.clear
-                .frame(width: TodayLayout.heroFrame, height: TodayLayout.heroFrame)
+                .frame(width: frame, height: frame)
                 .accessibilityHidden(true)
         } else {
             gauge()
@@ -384,6 +390,40 @@ struct TodayView: View {
         }
     }
 
+    private func compactHero(_ day: TodayContent) -> some View {
+        let pending = day.hero.isPending
+        let inputs = TodayCompactHeroContent.checkinInputs(note: day.gaugeNote, ringDay: recovery.ringDay,
+                                                           scoreDay: day.facts.scores.day, card: recovery.card,
+                                                           status: recovery.sheetStatus)
+        let content = TodayCompactHeroContent(mode: day.orbit, showsBand: day.showsReadinessBand,
+                                             showsMissingReadinessNote: inputs.showsMissingReadinessNote,
+                                             checkin: inputs.checkin)
+        let mode = content.mode
+        let identifier = pending ? "today.pendingGauge" : (mode.calibratingValue == nil ? "today.readinessGauge" : "today.baselineGauge")
+        return VStack(spacing: 0) {
+            gaugeSlot {
+                OrbitGauge(mode: mode, size: .compactHero, caption: content.caption,
+                           showsCaption: false, accessibilityNote: content.showsCheckIn ? nil
+                                : (pending ? day.pendingSpokenNote : day.gaugeSpokenNote),
+                           identifier: identifier, breathes: !day.pendingIsStatic, entrance: gaugeEntrance(mode),
+                           recoveryConfidence: day.recoveryConfidence, compactCentreIsAction: content.showsCheckIn)
+                    .modifier(gaugeEntranceConsumer(mode))
+                    .overlay {
+                        if content.showsCheckIn { TodayOrbitCheckinButton(action: openCheckin) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .overlay(alignment: .bottomTrailing) {
+                        ScoreGuideButton(section: .readiness) { guideOpening = .readiness }
+                    }
+            }
+            if pending {
+                pendingCopy(day)
+            } else if !content.showsCheckIn {
+                noteBlock(day)
+            }
+        }
+    }
+
     /// A night not scored yet (§P4-5): the latest scored day's orbit, dimmed, breathing until scoring takes longer than
     /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
     /// expect it. VoiceOver hears the title and the day in the gauge's value, then "About
@@ -396,25 +436,47 @@ struct TodayView: View {
                            entrance: gaugeEntrance(day.orbit))
                     .modifier(gaugeEntranceConsumer(day.orbit))
             }
-            VStack(spacing: TodayLayout.pendingLineGap) {
-                if let scored = day.pendingScoredDay {
-                    Text(scored)
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textTertiary)
-                        .accessibilityHidden(true)
-                }
-                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
-                // None while a card under the gauge says it (the night hint).
-                if !day.pendingDetail.isEmpty {
-                    Text(day.pendingDetail)
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textSecondary)
-                }
+            pendingCopy(day)
+        }
+    }
+
+    private func pendingCopy(_ day: TodayContent) -> some View {
+        VStack(spacing: TodayLayout.pendingLineGap) {
+            if let scored = day.pendingScoredDay {
+                Text(scored)
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityHidden(true)
             }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity)
-            .padding(.top, TodayLayout.gaugeToLabel)
+            if todayRedesign {
+                Text(verbatim: day.pendingTitle)
+                    .font(.ryft(.label))
+                    .foregroundStyle(Theme.textPrimary)
+                    .accessibilityHidden(true)
+            } else {
+                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
+            }
+            // None while a card under the gauge says it (the night hint).
+            if !day.pendingDetail.isEmpty {
+                Text(day.pendingDetail)
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.top, TodayLayout.gaugeToLabel)
+    }
+
+    @ViewBuilder
+    private func tiles(_ day: TodayContent) -> some View {
+        if todayRedesign {
+            TodayCompactTiles(content: TodayTilesContent(day), sleep: day.compactSleep, reduceTransparency: reduceTransparency,
+                              open: { model.open($0) }, explain: { guideOpening = $0 })
+        } else {
+            TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+                       open: { model.open($0) }, explain: { guideOpening = $0 })
         }
     }
 
@@ -549,13 +611,23 @@ struct TodayView: View {
         let setup = coachBrief.setupEntry
         if !day.hero.isImporting,
            let card = coachBrief.presentation(strainSoFar: day.strainSoFar, locale: locale,
-                                              statusIsSet: athleteStatus.isSet)?.card(setup: setup) {
-            BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
-                      onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
-                      onSetup: setup.map { entry in { openSetup(entry) } },
-                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
+                                              statusIsSet: athleteStatus.isSet)?
+            .card(setup: setup, style: todayRedesign ? .compact : .standard) {
+            let brief = BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
+                                  onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
+                                  onSetup: setup.map { entry in { openSetup(entry) } },
+                                  onStatus: !todayRedesign && athleteStatus.canSetStatus ? { openStatus() } : nil)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("coach.card")
+            if todayRedesign && athleteStatus.canSetStatus {
+                VStack(spacing: TodayLayout.Compact.briefToStatus) {
+                    brief
+                    BriefStatusControl(card.status, centered: true, action: openStatus)
+                        .accessibilityIdentifier("coach.status")
+                }
+            } else {
+                brief
+            }
         }
     }
 

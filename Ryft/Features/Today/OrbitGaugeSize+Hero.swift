@@ -7,4 +7,5 @@ extension OrbitGaugeSize {
     /// Dial 248, frame 260. The halo reaches 3 pt past the frame (133 from the centre against the frame's 130), so the
     /// gauge's container never clips it.
     static let hero = OrbitGaugeSize.custom(dial: TodayLayout.heroDial)
+    static let compactHero = OrbitGaugeSize.compact(dial: TodayLayout.Compact.heroDial)
 }

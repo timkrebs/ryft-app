@@ -23,6 +23,7 @@ enum OrbitGaugeSize: Hashable, Sendable {
     /// An exact dial, for the widget's other families, the Today board's 260 (`.custom(dial: 248)`) and checks.
     /// Screens use the three above.
     case custom(dial: CGFloat)
+    case compact(dial: CGFloat)
 
     /// The drawing's diameter.
     var dial: CGFloat {
@@ -30,14 +31,19 @@ enum OrbitGaugeSize: Hashable, Sendable {
         case .small: return 72
         case .medium: return 112
         case .large: return 160
-        case .custom(let dial): return dial
+        case .custom(let dial), .compact(let dial): return dial
         }
+    }
+
+    var isCompact: Bool {
+        if case .compact = self { return true }
+        return false
     }
 
     /// The frame, S in the geometry: the dial plus 6 pt kept free on every side for the ticks. The
     /// outer ticks and the strain dot's ring stay inside it; only a halo can reach 3 pt past it (at 260), so nothing
     /// around the gauge may clip it.
-    var frame: CGFloat { dial + 12 }
+    var frame: CGFloat { isCompact ? dial : dial + 12 }
 }
 
 /// The whole drawing: tracks, then the marks, then the caller's centre content framed inside the readiness ring.
@@ -110,6 +116,7 @@ struct OrbitGaugeScene {
 
     let mode: OrbitGaugeMode?
     let dial: CGFloat
+    let isCompact: Bool
     let metrics: OrbitGaugeGeometry.Metrics
     /// How much of each track is drawn, 0...1: the outer ring (ticks, solid ring or segments) and the inner ring
     /// clockwise from the top, the middle ring both ways from the top.
@@ -127,12 +134,16 @@ struct OrbitGaugeScene {
     init(mode: OrbitGaugeMode?, size: OrbitGaugeSize) {
         self.mode = mode
         dial = size.dial
-        let m = OrbitGaugeGeometry.metrics(forSide: size.frame)
+        isCompact = size.isCompact
+        let m = size.isCompact ? OrbitGaugeGeometry.compactMetrics(forSide: size.frame)
+            : OrbitGaugeGeometry.metrics(forSide: size.frame)
         metrics = m
         let values = mode?.drawnValues
         func settled(_ orbit: OrbitGaugeGeometry.Orbit) -> Dot {
-            Dot(radius: m.radius(of: orbit), start: orbit.startDegrees,
-                sweep: orbit.sweep(for: values.flatMap { orbit.fraction(of: $0) } ?? 0))
+            let fraction = values.flatMap { orbit.fraction(of: $0) } ?? 0
+            let start = size.isCompact ? 0 : orbit.startDegrees
+            let radius = size.isCompact && orbit == .sleep ? m.centreRadius : m.radius(of: orbit)
+            return Dot(radius: radius, start: start, sweep: Self.sweep(orbit, fraction: fraction, compact: size.isCompact))
         }
         strainDot = settled(.strain)
         recoveryDot = settled(.recovery)
@@ -177,14 +188,23 @@ struct OrbitGaugeScene {
         values.flatMap { orbit.fraction(of: $0) }
     }
 
+    func sweep(_ orbit: OrbitGaugeGeometry.Orbit, fraction: Double) -> Double {
+        Self.sweep(orbit, fraction: fraction, compact: isCompact)
+    }
+
+    private static func sweep(_ orbit: OrbitGaugeGeometry.Orbit, fraction: Double, compact: Bool) -> Double {
+        let track = compact ? OrbitGaugeGeometry.Orbit.strain : orbit
+        return track.sweep(for: fraction)
+    }
+
     /// The radial line where the strain arc may turn toward alert, for a usable band.
     var strainSplit: Double? {
-        values.flatMap { OrbitGaugeGeometry.strainSplitDegrees(band: $0.strainBand) }
+        isCompact ? nil : values.flatMap { OrbitGaugeGeometry.strainSplitDegrees(band: $0.strainBand) }
     }
 
     /// The readiness as drawn, 0...1 of the inner ring; nil without one (no lit tick, no Volt dot).
     var readiness: Double? {
-        guard drawsDots else { return nil }
+        guard !isCompact, drawsDots else { return nil }
         return OrbitGaugeGeometry.readinessFraction(values?.readiness).map { $0 * progress }
     }
 
@@ -210,8 +230,39 @@ struct OrbitGaugeTracks: View {
     }
 
     var body: some View {
+        if scene.isCompact {
+            compactTracks
+        } else {
+            standardTracks
+        }
+    }
+
+    private var compactTracks: some View {
         let m = scene.metrics
-        ZStack {
+        return ZStack {
+            if scene.calibration != nil {
+                outerRing(m)
+            } else {
+                compactTrack(.strain, trim: scene.outerTrack)
+            }
+            compactTrack(.recovery, trim: scene.middleTrack)
+            compactTrack(.sleep, trim: scene.innerTrack)
+        }
+    }
+
+    private func compactTrack(_ orbit: OrbitGaugeGeometry.Orbit, trim: Double) -> some View {
+        let radius = orbit == .sleep ? scene.metrics.centreRadius : scene.metrics.radius(of: orbit)
+        return ZStack {
+            OrbitArc(radius: radius, start: 0, sweep: scene.sweep(orbit, fraction: trim))
+                .stroke(palette.outerTrack, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+            if scene.fraction(orbit) == nil { cut(scene.dot(orbit), scene.metrics.dotCut) }
+        }
+        .compositingGroup()
+    }
+
+    private var standardTracks: some View {
+        let m = scene.metrics
+        return ZStack {
             outerRing(m)
             ZStack {
                 OrbitRing(radius: m.innerRadius, fraction: scene.middleTrack)
@@ -322,7 +373,7 @@ struct OrbitGaugeMarks: View {
                     if scene.fraction(orbit) != nil { halo(orbit, split: split, m) }
                 }
             }
-            if scene.drawsDots {
+            if scene.drawsDots && !scene.isCompact {
                 ForEach(OrbitGaugeGeometry.Orbit.allCases, id: \.self) { orbit in cutting(scene.dot(orbit), m.dotCut) }
             }
             if scene.showsVolt { cutting(scene.voltDot, m.voltCut) }
@@ -350,7 +401,7 @@ struct OrbitGaugeMarks: View {
     /// dot's cut clears it around the dot. Nothing without a usable band, a dial with room, or values.
     @ViewBuilder
     private func rail(_ m: OrbitGaugeGeometry.Metrics) -> some View {
-        if let band = scene.values?.strainBand, OrbitGaugeGeometry.drawsBandRail(band, dial: scene.dial),
+        if !scene.isCompact, let band = scene.values?.strainBand, OrbitGaugeGeometry.drawsBandRail(band, dial: scene.dial),
            let rail = OrbitGaugeGeometry.bandRail(for: band) {
             OrbitArc(radius: m.bandRadius, start: rail.start, sweep: rail.sweep)
                 .stroke(palette.strain.opacity(OrbitGaugeGeometry.bandRailOpacity),
@@ -373,7 +424,7 @@ struct OrbitGaugeMarks: View {
     @ViewBuilder
     private func arc(_ orbit: OrbitGaugeGeometry.Orbit, fraction: Double, split: Double?,
                      _ m: OrbitGaugeGeometry.Metrics) -> some View {
-        let sweep = orbit.sweep(for: fraction) * scene.progress
+        let sweep = scene.sweep(orbit, fraction: fraction) * scene.progress
         if orbit == .strain, let split {
             // A usable band: one structure whatever the strain is, so a change that crosses the band's end moves the
             // arc's colour with it (`OrbitStrainArc`).
@@ -381,7 +432,8 @@ struct OrbitGaugeMarks: View {
                            plain: palette.strain, past: palette.strainPastBand)
         } else {
             let dashed = orbit == .recovery && scene.values?.recoveryEstimated == true
-            OrbitArc(radius: m.radius(of: orbit), start: orbit.startDegrees, sweep: sweep)
+            let radius = scene.isCompact && orbit == .sleep ? m.centreRadius : m.radius(of: orbit)
+            OrbitArc(radius: radius, start: scene.isCompact ? 0 : orbit.startDegrees, sweep: sweep)
                 .stroke(palette.colour(of: orbit), style: StrokeStyle(lineWidth: m.arcStroke, lineCap: .round,
                                                                     dash: dashed ? [m.arcStroke, m.arcStroke * 1.5] : []))
         }

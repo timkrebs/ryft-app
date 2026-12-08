@@ -456,6 +456,7 @@ struct TodayContent {
     }
     /// "7:48" (`Fmt.clock`), the unit "h" beside it; "–" without a night.
     var sleepText: String { Fmt.clock(minutes: sleepMinutes) }
+    var compactSleep: TodayCompactSleep { TodayCompactSleep(score: tiles.source) }
     /// Not beside the baselines counter (`Tiles.withholdsRecovery`): "—" there.
     var recovery: Int? { tiles.recovery }
     var recoveryConfidence: RecoveryConfidence? { tiles.estimateConfidence }

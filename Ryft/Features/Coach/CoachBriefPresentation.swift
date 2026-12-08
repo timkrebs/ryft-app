@@ -49,11 +49,13 @@ struct CoachBriefPresentation: Sendable {
 
     /// The card with the no-plan Fuel row's link for `setup` (`CoachBrief.setupEntry`): "Set up" or "Review consent"
     /// (design-spec §7.1); the card draws it only with an action.
-    func card(setup: CoachSetupEntry?) -> BriefCardContent {
+    func card(setup: CoachSetupEntry?, style: BriefCardStyle = .standard) -> BriefCardContent {
         BriefCardContent(kicker: kicker, why: whyTitle, stance: stanceWord, line: line,
                          headerAccessibilityLabel: headerAccessibilityLabel, headerAccessibilityHint: whyHint,
-                         train: trainRow, fuel: fuelRow(setup: setup), recover: recoverRow, guardrail: guardrail,
-                         confidence: confidence, status: status)
+                         train: trainRow(style: style), fuel: fuelRow(setup: setup),
+                         recover: style == .compact ? compactBedtimeRow : recoverRow, guardrail: guardrail,
+                         confidence: confidence, status: status, style: style,
+                         showsKicker: style == .standard || (brief.stale && dayDate != nil))
     }
 
     /// The stance to show: the served one when known, else `hold`.
@@ -240,16 +242,23 @@ struct CoachBriefPresentation: Sendable {
 
     // MARK: - Train (design-spec §4.1)
 
-    var trainRow: BriefRowContent {
-        let label = String(localized: "coach.train.label", defaultValue: "Train", bundle: bundle, locale: locale,
+    var trainRow: BriefRowContent { trainRow(style: .standard) }
+
+    private func trainRow(style: BriefCardStyle) -> BriefRowContent {
+        let compact = style == .compact
+        let train = String(localized: "coach.train.label", defaultValue: "Train", bundle: bundle, locale: locale,
                            comment: "Coach card: the Train row's label.")
+        let label = compact
+            ? String(localized: "coach.train.compact.label", defaultValue: "Train · Strain target", bundle: bundle, locale: locale,
+                     comment: "Coach card on the compact Today: the Train row's label above the strain target ruler.")
+            : train
         guard let range = brief.train.strainTarget, let zone = RulerScale.zone(lo: range.min, hi: range.max) else {
             let (caption, offersCheckIn) = noRangeCaption
             let checkIn = offersCheckIn ? checkInActionTitle : nil
             return BriefRowContent(pillar: .train, label: label, value: Fmt.placeholder, unit: nil,
-                                   ruler: strainRuler(zone: nil, needle: nil), macros: [], tag: nil, delta: nil,
+                                   ruler: cardStrainRuler(zone: nil, needle: nil, compact: compact), macros: [], tag: nil, delta: nil,
                                    captions: [caption], actionTitle: checkIn,
-                                   accessibilityLabel: Self.sentences([label, caption]))
+                                   accessibilityLabel: Self.sentences([train, caption]))
         }
         let lo = strain(range.min), hi = strain(range.max)
         let spokenRange = String(localized: "coach.train.a11y.range", defaultValue: "Strain target \(lo) to \(hi) of 21",
@@ -276,9 +285,17 @@ struct CoachBriefPresentation: Sendable {
             caption = notScoredCaption
             spoken = [spokenRange, caption]
         }
-        return BriefRowContent(pillar: .train, label: label, value: "\(lo)–\(hi)", unit: strainUnit,
-                               ruler: strainRuler(zone: zone, needle: needle), macros: [], tag: nil, delta: nil,
-                               captions: [caption], actionTitle: nil, accessibilityLabel: Self.sentences([label] + spoken))
+        return BriefRowContent(pillar: .train, label: label, value: "\(lo)–\(hi)", unit: compact ? nil : strainUnit,
+                               ruler: cardStrainRuler(zone: zone, needle: needle, compact: compact), macros: [], tag: nil, delta: nil,
+                               captions: compact && needle != nil ? [] : [caption],
+                               actionTitle: nil, accessibilityLabel: Self.sentences([train] + spoken))
+    }
+
+    private func cardStrainRuler(zone: ClosedRange<Double>?, needle: Double?, compact: Bool) -> BriefRulerContent {
+        guard compact else { return strainRuler(zone: zone, needle: needle) }
+        return BriefRulerContent(range: 0...Self.strainScaleMax, zone: zone, needle: needle,
+                                 tickCount: RulerScale.Ticks.strain, labels: [0, 7, 14, 21].map { Fmt.integer($0, locale: locale) },
+                                 tint: .strain, compact: false)
     }
 
     /// Today's strain so far against the served range, as the Train row and the Fitness coach row say it: the caption
@@ -520,6 +537,26 @@ struct CoachBriefPresentation: Sendable {
         return BriefRowContent(pillar: .recover, label: label, value: "\(window.from)–\(window.to)", unit: nil,
                                ruler: sleepRuler(window), macros: [], tag: nil, delta: nil, captions: [window.caption],
                                actionTitle: nil, accessibilityLabel: Self.sentences([label, spoken]))
+    }
+
+    private var compactBedtimeRow: BriefRowContent {
+        let label = String(localized: "Bedtime", bundle: bundle, locale: locale)
+        let value: String
+        let captions: [String]
+        let spoken: String
+        if let window = sleepWindow {
+            value = "\(window.from)–\(window.to)"
+            captions = []
+            spoken = String(localized: "coach.recover.compact.a11y", defaultValue: "Bedtime between \(window.from) and \(window.to)",
+                            bundle: bundle, locale: locale,
+                            comment: "VoiceOver on the compact Today's bedtime row. The arguments are the window's start and end times.")
+        } else {
+            value = Fmt.placeholder
+            captions = noWindowLines
+            spoken = Self.sentences([label] + captions)
+        }
+        return BriefRowContent(pillar: .recover, label: label, value: value, unit: nil, ruler: nil, macros: [],
+                               tag: nil, delta: nil, captions: captions, actionTitle: nil, accessibilityLabel: spoken)
     }
 
     var noWindowLines: [String] {

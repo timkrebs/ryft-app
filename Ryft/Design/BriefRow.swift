@@ -73,19 +73,21 @@ struct BriefRowContent: Equatable, Sendable {
 /// Label leading and value trailing on one baseline (from AX1 the label above the value), 6 under it the graphic, 8 under
 /// that the caption lines. `action` draws `actionTitle` as a link (a 44 pt target, text height in layout) and offers it to VoiceOver as a custom action.
 struct BriefRow: View {
-    nonisolated static let graphicGap: CGFloat = 6, captionGap: CGFloat = 8
+    nonisolated static let graphicGap: CGFloat = 6, compactGraphicGap: CGFloat = 8, captionGap: CGFloat = 8
 
     private let content: BriefRowContent
+    private let compact: Bool
     private let action: (() -> Void)?
 
-    init(_ content: BriefRowContent, action: (() -> Void)? = nil) {
+    init(_ content: BriefRowContent, compact: Bool = false, action: (() -> Void)? = nil) {
         self.content = content
+        self.compact = compact
         self.action = action
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            BriefValueHeader(label: content.label, value: content.value, unit: content.unit)
+            BriefValueHeader(label: content.label, value: content.value, unit: content.unit, compact: compact)
             graphic
             footer
         }
@@ -101,11 +103,16 @@ struct BriefRow: View {
     @ViewBuilder private var graphic: some View {
         if let ruler = content.ruler {
             BriefRuler(content: ruler, followingGap: hasFooter ? Self.captionGap : nil)
-                .padding(.top, Self.graphicGap)
+                .padding(.top, compact ? Self.compactGraphicGap : Self.graphicGap)
         }
         if !content.macros.isEmpty {
-            MacroCells(macros: content.macros)
-                .padding(.top, Self.graphicGap)
+            if compact {
+                InlineBriefMacros(macros: content.macros)
+                    .padding(.top, Self.compactGraphicGap)
+            } else {
+                MacroCells(macros: content.macros)
+                    .padding(.top, Self.graphicGap)
+            }
         }
     }
 
@@ -134,6 +141,32 @@ struct BriefRow: View {
     }
 }
 
+private struct InlineBriefMacros: View {
+    let macros: [MacroContent]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(FlowLayout(spacing: 14, lineSpacing: 14))
+        layout {
+            ForEach(macros, id: \.kind) { macro in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    MacroMark(macro.kind).alignmentGuide(.firstTextBaseline) { $0[.bottom] }
+                    Text(verbatim: macro.name).ryftLabelStyle()
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: "\(macro.value) \(macro.unit)")
+                        .font(.ryft(.label))
+                        .foregroundStyle(Theme.textPrimary)
+                        .fixedSize()
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// `.ryftLink()`'s look (callout, `textPrimary`, underlined at 50 %, pressed 60 %) at the text's own height: the 44 pt
 /// target is the hit shape around it, not layout, so "Check in" adds no visible height under the captions.
 private struct CompactLinkStyle: ButtonStyle {
@@ -153,6 +186,7 @@ struct BriefValueHeader: View {
     let label: String
     let value: String
     let unit: String?
+    var compact = false
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = NeutralTile.valueSize
@@ -182,15 +216,15 @@ struct BriefValueHeader: View {
     private var valueLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: NeutralTile.unitGap) {
             Text(verbatim: value)
-                .font(.ryftNumber(size: valueSize, weight: .light))
+                .font(compact ? .ryft(.callout) : .ryftNumber(size: valueSize, weight: .light))
                 .foregroundStyle(Theme.textPrimary)
                 .lineLimit(1)
                 // A number is never cut: in a narrow column at a large size it gets smaller instead.
                 .minimumScaleFactor(0.6)
             if let unit {
                 Text(verbatim: unit)
-                    .font(.ryft(.caption))
-                    .foregroundStyle(Theme.textTertiary)
+                    .font(.ryft(compact ? .callout : .caption))
+                    .foregroundStyle(compact ? Theme.textPrimary : Theme.textTertiary)
                     .fixedSize()
             }
         }

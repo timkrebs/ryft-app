@@ -48,11 +48,13 @@ struct OrbitGauge: View {
     /// The numeral: the dot grid where it fits (`.dots`), or Light digits always (`.light`, Today's thin-digit switch,
     /// brief §1). Additive (plan.md L7).
     var numeral: DotNumeral.Style = .dots
+    private let compactCentreIsAction: Bool
 
     /// Below this dial the gauge is the mark only (VoiceOver still has the value); the widget uses the same.
     static let minDialForNumber = OrbitGaugeGeometry.minDialForNumber
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     /// The Light numeral grows with Dynamic Type as `DotNumeral`'s Light digits do (relative to the large title), never
     /// below its size at the default text size; the slot's minimum scale keeps it inside the ring.
     @ScaledMetric(relativeTo: .largeTitle) private var numeralScale: CGFloat = 1
@@ -83,7 +85,7 @@ struct OrbitGauge: View {
     init(mode: OrbitGaugeMode, size: Size = .large, caption: Caption? = nil, showsCaption: Bool = true,
          accessibilityNote: String? = nil, identifier: String = "orbitGauge", animatesFill: Bool = true,
          breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil,
-         recoveryConfidence: RecoveryConfidence? = nil) {
+         recoveryConfidence: RecoveryConfidence? = nil, compactCentreIsAction: Bool = false) {
         self.mode = mode
         self.size = size
         self.caption = caption
@@ -94,6 +96,7 @@ struct OrbitGauge: View {
         self.animatesFill = animatesFill
         self.breathes = breathes
         self.numeral = numeral
+        self.compactCentreIsAction = compactCentreIsAction
         let plays = entrance.plays
         self.frozenAt = plays ? frozenAt : nil
         _staged = State(initialValue: plays)
@@ -260,7 +263,9 @@ struct OrbitGauge: View {
 
     @ViewBuilder
     private var centre: some View {
-        if size.dial >= Self.minDialForNumber {
+        if size.isCompact {
+            if !compactCentreIsAction { compactCentre }
+        } else if size.dial >= Self.minDialForNumber {
             switch mode {
             case .scored(let values, _):
                 numeralView(values.readiness.map { String($0) }, pending: false)
@@ -273,6 +278,37 @@ struct OrbitGauge: View {
                     .minimumScaleFactor(0.5)
             }
         }
+    }
+
+    private var compactCentre: some View {
+        VStack(spacing: 2) {
+            switch mode {
+            case .calibrating(let calibration):
+                calibrationCount(calibration, pointSize: 44)
+            case .scored(let values, _):
+                compactNumeral(values.readiness, pending: false)
+            case .pending(let previous):
+                compactNumeral(previous?.readiness, pending: true)
+            }
+            Group {
+                if mode.calibratingValue == nil { Text("Readiness") } else { Text("Baselines") }
+            }
+            .font(.ryft(.label))
+            .foregroundStyle(Theme.textSecondary)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        // The ring doesn't grow with the text: past xxLarge the label reaches the inner ring's chord (AX3 capture). The
+        // tiles and the brief carry the large text; VoiceOver reads the gauge's value.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(maxWidth: 84)
+    }
+
+    private func compactNumeral(_ value: Int?, pending: Bool) -> some View {
+        Text(verbatim: value.map { Fmt.integer(Double($0), locale: locale) } ?? Fmt.placeholder)
+            .font(.ryft(.display))
+            .foregroundStyle(value == nil || pending ? Theme.textTertiary : Theme.textPrimary)
+            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(value ?? 0)))
     }
 
     /// How the centre draws a numeral (design.md §P3-1, "Centre").
@@ -327,8 +363,8 @@ struct OrbitGauge: View {
     /// "3 / 7" at the Light numeral's size, the "/ 7" smaller and tertiary; from a 100 pt dial up. Below it ("small")
     /// only the count: the seven segments around it already say "of 7". The count is the one the segments draw
     /// (`counted`, never past the requirement), not the stepping.
-    private func calibrationCount(_ calibration: OrbitGaugeCalibration) -> Text {
-        let pointSize = Self.lightNumeralSize(side: size.frame, scale: numeralScale)
+    private func calibrationCount(_ calibration: OrbitGaugeCalibration, pointSize: CGFloat? = nil) -> Text {
+        let pointSize = pointSize ?? Self.lightNumeralSize(side: size.frame, scale: numeralScale)
         let count = Text(verbatim: String(calibration.counted))
             .font(.ryftNumber(size: pointSize)).monospacedDigit().foregroundStyle(Theme.textPrimary)
         guard size.dial >= 100 else { return count }

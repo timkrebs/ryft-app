@@ -1,5 +1,26 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Compact Today (C1–C5)
+
+- Done (Figma slice C, `t1`), all behind `today.redesign`, which is compiled off:
+  - C1: the compact orbit, with no 7-day change;
+  - C2: one row of three tiles, with Schlaf showing the served share of need, and a column from AX1;
+  - C3: the compact brief;
+  - C4: the status link below the brief;
+  - C5: "Check in" inside the ring when one is due.
+  - C6 (the landing) is out, by decision C-3. With the flag off, Today is unchanged.
+- Verified on the simulator only (iOS 27.2):
+  - 440 tests in the Today, orbit, coach-brief and flag suites;
+  - six captures (EN/DE: default, AX3, check-in due) in the
+    [capture index](work/2026-12-08-today-t1/shots/index.md).
+  - Three existing tests (`TodayTwoUpTileTests` ×2, Nocturne AX3 tile width) fail on clean `main` on this Mac too, so
+    they aren't caused by this slice. The likely cause is that the brand fonts aren't installed locally.
+- Open:
+  - the owner checks it on his phone with the Debug flag override;
+  - the glass (slice D) changes `Card` and `GlowTile` underneath;
+  - #216 touches the same Today files, so whichever PR merges second merges `origin/main`;
+  - a later PR turns the flag on.
+
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 
 - Done: `docs/work/2026-12-03-figma-handover/audit-2.md`. All 61 frames compared with `main` at c584ae05 (0 same, 52

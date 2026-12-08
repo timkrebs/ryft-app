@@ -13,6 +13,10 @@ struct BriefStatusContent: Equatable, Sendable {
     let accessibilityLabel: String
 }
 
+enum BriefCardStyle: Equatable, Sendable {
+    case standard, compact
+}
+
 struct BriefCardContent: Equatable, Sendable {
     /// "Today's brief", or stale "From yesterday · Sun 17 Jan".
     let kicker: String
@@ -32,6 +36,10 @@ struct BriefCardContent: Equatable, Sendable {
     let guardrail: GuardrailPanelContent?
     let confidence: PillarConfidenceContent
     let status: BriefStatusContent
+    let style: BriefCardStyle
+    let showsKicker: Bool
+
+    var statusInCard: BriefStatusContent? { style == .standard ? status : nil }
 }
 
 /// `onWhy` makes the header a button (and shows "Why ›"); `onCheckIn` draws Train's "Check in" when the brief offers it;
@@ -60,13 +68,14 @@ struct BriefCard<Note: View>: View {
     }
 
     var body: some View {
+        let compact = content.style == .compact
         Card {
             VStack(alignment: .leading, spacing: 0) {
                 header
-                BriefRule().padding(.top, Self.ruleTop).padding(.bottom, Self.blockGap)
-                BriefRow(content.train, action: onCheckIn)
+                BriefRule().padding(.top, compact ? 10 : Self.ruleTop).padding(.bottom, Self.blockGap)
+                BriefRow(content.train, compact: compact, action: onCheckIn)
                 rule
-                BriefRow(content.fuel, action: onSetup)
+                BriefRow(content.fuel, compact: compact, action: onSetup)
                     .accessibilityIdentifier("coach.fuel")
                 if let guardrail = content.guardrail {
                     GuardrailPanel(guardrail)
@@ -74,15 +83,16 @@ struct BriefCard<Note: View>: View {
                         .accessibilityIdentifier("coach.guardrail")
                 }
                 rule
-                BriefRow(content.recover)
-                rule
-                PillarConfidenceLine(content.confidence)
+                BriefRow(content.recover, compact: compact)
+                if !compact { rule }
+                PillarConfidenceLine(content.confidence, wraps: compact)
+                    .padding(.top, compact ? Self.blockGap : 0)
                 if Note.self != EmptyView.self {
                     note.padding(.top, Self.blockGap)
                 }
-                if let onStatus {
+                if let onStatus, let status = content.statusInCard {
                     BriefRule().padding(.top, Self.blockGap)
-                    BriefStatusControl(content.status, action: onStatus)
+                    BriefStatusControl(status, action: onStatus)
                         .accessibilityIdentifier("coach.status")
                 }
             }
@@ -94,7 +104,9 @@ struct BriefCard<Note: View>: View {
     }
 
     @ViewBuilder private var header: some View {
-        if let onWhy {
+        if content.style == .compact {
+            CompactBriefCardHeader(content: content, onWhy: onWhy)
+        } else if let onWhy {
             Button(action: onWhy) { BriefCardHeader(content: content, showsWhy: true) }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityElement(children: .ignore)
@@ -106,6 +118,64 @@ struct BriefCard<Note: View>: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: content.headerAccessibilityLabel))
         }
+    }
+}
+
+private struct CompactBriefCardHeader: View {
+    let content: BriefCardContent
+    let onWhy: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: BriefCard<EmptyView>.headerGap) {
+            if let onWhy {
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Metrics.itemSpacing) {
+                        stance.fixedSize()
+                        Spacer(minLength: 0)
+                        whyButton(onWhy)
+                    }
+                    VStack(alignment: .leading, spacing: BriefCard<EmptyView>.headerGap) {
+                        stance
+                        whyButton(onWhy)
+                    }
+                }
+            } else {
+                stance
+            }
+            if content.showsKicker {
+                Text(verbatim: content.kicker)
+                    .ryftLabelStyle()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !content.line.isEmpty {
+                Text(verbatim: content.line)
+                    .ryftLabelStyle()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var stance: some View {
+        Text(verbatim: content.stance)
+            .font(.ryft(.headline))
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func whyButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Text(verbatim: content.why)
+                Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true)
+            }
+            .font(.ryft(.label))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize()
+            .contentShape(MinimumTargetShape())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityHint(Text(verbatim: content.headerAccessibilityHint))
     }
 }
 
@@ -175,12 +245,14 @@ struct BriefRule: View {
 /// (`InlineLink`), at least 44 tall, wrapping at large sizes with padding that grows with the text (`GaugeNoteLink`).
 struct BriefStatusControl: View {
     private let content: BriefStatusContent
+    private let centered: Bool
     private let action: () -> Void
 
     @ScaledMetric(relativeTo: .callout) private var inset: CGFloat = 6
 
-    init(_ content: BriefStatusContent, action: @escaping () -> Void) {
+    init(_ content: BriefStatusContent, centered: Bool = false, action: @escaping () -> Void) {
         self.content = content
+        self.centered = centered
         self.action = action
     }
 
@@ -191,11 +263,11 @@ struct BriefStatusControl: View {
                 + Text(verbatim: content.action)
                     .foregroundStyle(InlineLink.ink)
                     .underline(true, pattern: .solid, color: InlineLink.ink.opacity(InlineLink.underlineOpacity)))
-                .font(.ryft(.callout))
-                .multilineTextAlignment(.leading)
+                .font(.ryft(centered ? .label : .callout))
+                .multilineTextAlignment(centered ? .center : .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, inset)
-                .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: centered ? .center : .leading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())

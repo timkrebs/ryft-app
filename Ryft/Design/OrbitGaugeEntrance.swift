@@ -81,13 +81,14 @@ struct OrbitEntranceFrame: Equatable {
     /// Where a dot is: degrees clockwise from the top and the radius. It flies in to its orbit's start and turns
     /// `turnDegrees` along the orbit; the glide then takes it from there to the head of its arc (`sweep`, 0 for a
     /// missing score, which glides back to the start), so it is at the head exactly when the glide ends.
-    func dot(_ orbit: OrbitGaugeGeometry.Orbit, sweep: Double, orbitRadius: CGFloat, farRadius: CGFloat)
+    func dot(_ orbit: OrbitGaugeGeometry.Orbit, sweep: Double, orbitRadius: CGFloat, farRadius: CGFloat, compact: Bool = false)
         -> (degrees: Double, radius: CGFloat) {
         let f = flight(orbit)
-        let direction: Double = orbit.trackSweep < 0 ? -1 : 1
+        let direction: Double = !compact && orbit.trackSweep < 0 ? -1 : 1
+        let start = compact ? 0 : orbit.startDegrees
         let turned = direction * Self.turnDegrees * f
         let g = glide
-        return (orbit.startDegrees + turned * (1 - g) + sweep * g, farRadius + (orbitRadius - farRadius) * CGFloat(f))
+        return (start + turned * (1 - g) + sweep * g, farRadius + (orbitRadius - farRadius) * CGFloat(f))
     }
 }
 
@@ -156,7 +157,7 @@ extension OrbitGaugeScene {
         let far = size.frame * 0.62
         for orbit in OrbitGaugeGeometry.Orbit.allCases {
             let settled = dot(orbit)
-            let at = frame.dot(orbit, sweep: settled.sweep, orbitRadius: settled.radius, farRadius: far)
+            let at = frame.dot(orbit, sweep: settled.sweep, orbitRadius: settled.radius, farRadius: far, compact: size.isCompact)
             // The dot is at `at`; its sweep is the arc's so far, so the strain dot turns alert when the arc's head passes
             // the band (not at the dot's flight angle, which includes the 40 deg turn).
             let sweep = settled.sweep * frame.glide

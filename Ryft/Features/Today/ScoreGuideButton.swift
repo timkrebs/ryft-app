@@ -10,6 +10,7 @@ import SwiftUI
 /// "About Recovery".
 struct ScoreGuideButton: View {
     let section: ScoreGuideSection
+    var alignment: Alignment = .leading
     let action: () -> Void
 
     static let targetSize: CGFloat = 44
@@ -25,7 +26,7 @@ struct ScoreGuideButton: View {
         Button(action: action) {
             Self.glyph
                 // At least 44: from AX3 the glyph itself is about as wide.
-                .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: .leading)
+                .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: alignment)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
