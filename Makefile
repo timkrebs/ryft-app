@@ -86,7 +86,6 @@ lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg chec
 	python3 scripts/ci-test-times.py --self-test
 	python3 scripts/ci-shards.py --self-test
 	python3 scripts/coverage-union.py --self-test
-	python3 scripts/check-entitlements-signed.py --self-test
 	sh -n scripts/adhoc-sign-archive.sh
 	sh -n scripts/ci-test.sh
 	sh -n scripts/ci-simulator-cleanup.sh
@@ -158,6 +157,8 @@ check-ci-warnings:
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
 	python3 scripts/check-entitlements.py
+	python3 scripts/check-entitlements-signed.py --self-test
+	python3 scripts/test_check_entitlements_signed.py
 
 # Release resolves to RYFT_AUTH_ENTRY = social even with a stale local Config/Release.xcconfig, and the compile guard
 # fails any other Release build (RFT-195, docs/AUTH_ROLLOUT.md).

@@ -31,8 +31,8 @@ on:
         default: ""
       dry_run:
         description: >-
-          Archive and export a signed IPA with destination export (scripts/ExportOptions.plist) instead of upload;
-          skip Distribute and the build tag. Proves signing on a runner without touching App Store Connect builds.
+          Archive, export and check the signed IPA exactly as a real run does, but skip the upload, Distribute and the
+          build tag. Proves signing on a runner without touching App Store Connect builds.
         type: boolean
         default: false
     outputs:
@@ -93,9 +93,11 @@ jobs:
         # What the Mac had before this run: the export (-allowProvisioningUpdates) downloads profiles into the
         # user's Xcode folders. The archive no longer signs with a team identity, so no Apple Development identity
         # should appear; if one does, "Clean up" deletes it. It removes only what is new, so the user's own profiles
-        # and certificates stay. Also the keychain setup, which "Clean up" restores if the export step changed it.
+        # and certificates stay. Also the keychain setup, which "Clean up" restores if the export step changed it, and
+        # the one path of the export's temporary keychain ($EXPORT_KEYCHAIN), which both steps use.
         run: |
           mkdir -p "$RUNNER_TEMP/signing"
+          echo "EXPORT_KEYCHAIN=$RUNNER_TEMP/signing/ci-export.keychain-db" >> "$GITHUB_ENV"
           for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
                    "$HOME/Library/MobileDevice/Provisioning Profiles"; do
             [ -d "$d" ] && ls "$d" | sed "s|^|$d/|"
@@ -117,15 +119,14 @@ jobs:
             security show-keychain-info "$kc" 2>&1 | sed 's/^/keychain info: /' || true
           fi
           echo "code-signing identities before this run: $(wc -l < "$RUNNER_TEMP/signing/identities.before" | tr -d ' ')"
-      - name: Archive and ${{ inputs.dry_run && 'export (dry run, no upload)' || 'upload' }}
-        env:
-          # Dry run: the same method and signing (app-store-connect, automatic, cloud signing), destination export.
-          EXPORT_OPTIONS: ${{ inputs.dry_run && 'scripts/ExportOptions.plist' || 'scripts/ExportOptions-upload.plist' }}
+      - name: Archive and export
         # Signing (docs/CI.md → Signing): the archive is built unsigned, so it needs no identity, no profile and no
         # App Store Connect call. Archiving with automatic signing made Xcode create an Apple Development
         # certificate on every runner without one, until the account hit Apple's limit (run 48015090796). The
         # archive is then ad-hoc signed with each target's entitlements file, and -exportArchive re-signs it for
         # distribution with Apple's cloud-managed certificate through the API key: no certificate is created or kept.
+        # Real runs and dry runs both export to a file (scripts/ExportOptions.plist, destination export): "Check the
+        # signed IPA" checks it and "Upload" sends that same file, so nothing unchecked reaches App Store Connect.
         run: |
           set -o pipefail
           make lint
@@ -140,50 +141,76 @@ jobs:
           python3 scripts/check-entitlements-signed.py archive build/Ryft.xcarchive/Products/Applications/Ryft.app
 
           # A locked login keychain (the aws runners) can't take anything Xcode stores while exporting, so use a
-          # temporary one there: random password that lives only in this step, no secret, no imported certificate.
-          # "Clean up" restores the default keychain and search list and deletes it. Unlocked keychain (the
-          # MacBook): nothing changes.
+          # temporary one there ($EXPORT_KEYCHAIN, recorded in "Signing snapshot"): random password that lives only in
+          # this step, no secret, no imported certificate. "Clean up" restores the saved default keychain and search
+          # list, then deletes it. Unlocked keychain (the MacBook): nothing changes.
           login_kc="$(cat "$RUNNER_TEMP/signing/keychain.default")"
           if ! security show-keychain-info "$login_kc" >/dev/null 2>&1; then
-            kc="$RUNNER_TEMP/signing/ci-export.keychain-db"
             pw="$(openssl rand -hex 24)"
             echo "::add-mask::$pw"
-            security create-keychain -p "$pw" "$kc"
-            security set-keychain-settings -lut 5400 "$kc"
-            security unlock-keychain -p "$pw" "$kc"
-            list=("$kc")
+            security create-keychain -p "$pw" "$EXPORT_KEYCHAIN"
+            security set-keychain-settings -lut 5400 "$EXPORT_KEYCHAIN"
+            security unlock-keychain -p "$pw" "$EXPORT_KEYCHAIN"
+            list=("$EXPORT_KEYCHAIN")
             while IFS= read -r k; do [ -n "$k" ] && list+=("$k"); done < "$RUNNER_TEMP/signing/keychain.list"
             security list-keychains -d user -s "${list[@]}"
-            security default-keychain -d user -s "$kc"
-            echo "Login keychain locked: exporting with the temporary keychain $kc."
+            security default-keychain -d user -s "$EXPORT_KEYCHAIN"
+            echo "Login keychain locked: exporting with the temporary keychain $EXPORT_KEYCHAIN."
           fi
 
           auth=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH"
                 -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           xcodebuild -exportArchive -archivePath build/Ryft.xcarchive -exportPath build/export \
-            -exportOptionsPlist "$EXPORT_OPTIONS" "${auth[@]}"
-      - name: Dry run, the signed export
-        # What a real run would have uploaded: the IPA, its signing authority and team, and each bundle's entitlements
-        # (every key of its entitlements file, plus the profile's, aps-environment production, no get-task-allow;
-        # fails otherwise). No upload, no artifact (a signed IPA stays on the runner until "Clean up").
-        if: ${{ inputs.dry_run }}
+            -exportOptionsPlist scripts/ExportOptions.plist "${auth[@]}"
+      - name: Check the signed IPA
+        # Every run, before anything is uploaded: the IPA's signing authority and team, and each bundle's entitlements.
+        # Both the app and the widget must be there (by bundle ID), with exactly the expected distribution values (App
+        # Group, HealthKit, team, application identifier = team + bundle ID, aps-environment production, no
+        # get-task-allow) and a profile for the same identifier (scripts/check-entitlements-signed.py). Records the
+        # IPA and its SHA-256, so "Upload" sends this file and nothing else. No artifact (the IPA stays on the runner
+        # until "Clean up").
         run: |
-          ipa="$(ls build/export/*.ipa 2>/dev/null | head -n1)"
-          if [ -z "$ipa" ]; then
-            echo "::error::Dry run: no IPA in build/export."; ls -la build/export || true; exit 1
+          shopt -s nullglob
+          ipas=(build/export/*.ipa)
+          if [ "${#ipas[@]}" -ne 1 ]; then
+            echo "::error::Expected one IPA in build/export, found ${#ipas[@]}."; ls -la build/export || true; exit 1
           fi
-          ls -l "$ipa"
-          mkdir -p "$RUNNER_TEMP/ipa" && ditto -x -k "$ipa" "$RUNNER_TEMP/ipa"
-          app="$(ls -d "$RUNNER_TEMP"/ipa/Payload/*.app | head -n1)"
+          ipa="${ipas[0]}"
+          sha="$(shasum -a 256 "$ipa" | awk '{print $1}')"
+          ls -l "$ipa"; echo "SHA-256 $sha"
+          rm -rf "$RUNNER_TEMP/ipa" && mkdir -p "$RUNNER_TEMP/ipa" && ditto -x -k "$ipa" "$RUNNER_TEMP/ipa"
+          apps=("$RUNNER_TEMP"/ipa/Payload/*.app)
+          if [ "${#apps[@]}" -ne 1 ]; then
+            echo "::error::Expected one app in the IPA's Payload, found ${#apps[@]}."; exit 1
+          fi
+          app="${apps[0]}"
           for bundle in "$app" "$app"/PlugIns/*.appex; do
-            [ -d "$bundle" ] || continue
             echo "== $(basename "$bundle")"
             codesign -dvv "$bundle" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier)='
             codesign --verify --strict "$bundle"
           done
           python3 scripts/check-entitlements-signed.py export "$app"
           rm -rf "$RUNNER_TEMP/ipa"
-          echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build ${{ steps.version.outputs.build }}); nothing uploaded, no tag."
+          echo "CHECKED_IPA=$ipa" >> "$GITHUB_ENV"
+          echo "CHECKED_IPA_SHA256=$sha" >> "$GITHUB_ENV"
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build ${{ steps.version.outputs.build }}); nothing uploaded, no tag."
+          fi
+      - name: Upload
+        if: ${{ !inputs.dry_run }}
+        # The IPA "Check the signed IPA" passed, unchanged (same SHA-256), to App Store Connect with the API key. altool
+        # finds AuthKey_<id>.p8 in API_PRIVATE_KEYS_DIR. The symbols are in the IPA (uploadSymbols in the export plist).
+        env:
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}/asc
+        run: |
+          if [ -z "${CHECKED_IPA:-}" ] || [ ! -f "$CHECKED_IPA" ]; then
+            echo "::error::No checked IPA to upload."; exit 1
+          fi
+          sha="$(shasum -a 256 "$CHECKED_IPA" | awk '{print $1}')"
+          if [ "$sha" != "$CHECKED_IPA_SHA256" ]; then
+            echo "::error::$CHECKED_IPA changed after the check ($sha, checked $CHECKED_IPA_SHA256)."; exit 1
+          fi
+          xcrun altool --upload-app -f "$CHECKED_IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
       - name: Upload Sentry debug symbols
         id: sentry-dsyms
         continue-on-error: true
@@ -261,7 +288,7 @@ jobs:
         # unsigned) is reported and deleted, before the temporary keychain goes, so one stored there is seen too.
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" build/Ryft.xcarchive build/export build/dsyms
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" "$RUNNER_TEMP/ipa" build/Ryft.xcarchive build/export build/dsyms
           snap="$RUNNER_TEMP/signing"
           if [ -f "$snap/profiles.before" ]; then
             for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
@@ -280,19 +307,36 @@ jobs:
               security delete-identity -Z "$id" || echo "::warning::Could not delete identity $id"
             done
           fi
-          # The export's temporary keychain: back to the default from the snapshot (the login keychain if there was
-          # none), the current search list without it, then delete it.
-          tmp_kc="$snap/ci-export.keychain-db"
-          if [ -e "$tmp_kc" ]; then
-            default="$(cat "$snap/keychain.default" 2>/dev/null || true)"
-            [ -n "$default" ] || default="$HOME/Library/Keychains/login.keychain-db"
-            security default-keychain -d user -s "$default" || echo "::warning::Could not restore the default keychain"
-            list=()
-            while IFS= read -r k; do
-              case "$k" in ""|*/ci-export.keychain-db) ;; *) list+=("$k") ;; esac
-            done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"(.*)"$/\1/')
-            [ "${#list[@]}" -gt 0 ] || list=("$default")
-            security list-keychains -d user -s "${list[@]}" || echo "::warning::Could not restore the keychain search list"
-            security delete-keychain "$tmp_kc" || echo "::warning::Could not delete the temporary keychain"
+          # The export's temporary keychain, at the one path "Signing snapshot" recorded ($EXPORT_KEYCHAIN). Whenever
+          # it exists or the user's keychain settings still name it: first restore the saved default keychain and
+          # search list (the login keychain if none was saved) and check they took, then delete it. Fails the job if
+          # restoring or deleting fails, so a runner left pointing at a deleted keychain doesn't go unnoticed.
+          status=0
+          kc="${EXPORT_KEYCHAIN:-}"
+          if [ -n "$kc" ]; then
+            current() { security "$1" -d user 2>/dev/null | sed -E 's/^[[:space:]]*"(.*)"$/\1/'; }
+            if [ -e "$kc" ] || current default-keychain | grep -qxF "$kc" || current list-keychains | grep -qxF "$kc"; then
+              default="$(cat "$snap/keychain.default" 2>/dev/null || true)"
+              [ -n "$default" ] || default="$HOME/Library/Keychains/login.keychain-db"
+              list=()
+              if [ -f "$snap/keychain.list" ]; then
+                while IFS= read -r k; do
+                  if [ -n "$k" ] && [ "$k" != "$kc" ]; then list+=("$k"); fi
+                done < "$snap/keychain.list"
+              fi
+              [ "${#list[@]}" -gt 0 ] || list=("$default")
+              security default-keychain -d user -s "$default" || status=1
+              security list-keychains -d user -s "${list[@]}" || status=1
+              if [ "$(current default-keychain)" != "$default" ] || current list-keychains | grep -qxF "$kc"; then
+                status=1
+              fi
+              if [ "$status" -ne 0 ]; then
+                echo "::error::Could not restore the default keychain ($default) and search list. Default now: $(current default-keychain); search list: $(current list-keychains | tr '\n' ' ')"
+              fi
+              if [ -e "$kc" ]; then
+                security delete-keychain "$kc" || { echo "::error::Could not delete the temporary keychain $kc"; status=1; }
+              fi
+            fi
           fi
           rm -rf "$snap"
+          exit "$status"

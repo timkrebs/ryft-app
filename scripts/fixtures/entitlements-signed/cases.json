@@ -1,0 +1,74 @@
+{
+  "_about": "Each case changes export-ok.json (the signed entitlements of a good App Store export, by bundle ID) and lists the errors check-entitlements-signed.py must report. `set` overrides keys (null deletes one), `drop` removes whole bundles. Read by scripts/test_check_entitlements_signed.py.",
+  "cases": [
+    {
+      "name": "wrong App Group in the widget",
+      "set": {"dev.timkrebs.ryft.RyftWidgets": {"com.apple.security.application-groups": ["group.dev.timkrebs.other"]}},
+      "expect": ["dev.timkrebs.ryft.RyftWidgets: com.apple.security.application-groups is ['group.dev.timkrebs.other'], want ['group.dev.timkrebs.ryft']"]
+    },
+    {
+      "name": "no App Group in the app",
+      "set": {"dev.timkrebs.ryft": {"com.apple.security.application-groups": null}},
+      "expect": ["dev.timkrebs.ryft: missing com.apple.security.application-groups"]
+    },
+    {
+      "name": "HealthKit off",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.healthkit": false}},
+      "expect": ["dev.timkrebs.ryft: com.apple.developer.healthkit is False, want True"]
+    },
+    {
+      "name": "no HealthKit background delivery",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.healthkit.background-delivery": null}},
+      "expect": ["dev.timkrebs.ryft: missing com.apple.developer.healthkit.background-delivery"]
+    },
+    {
+      "name": "wrong team",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.team-identifier": "AAAAAAAAAA",
+                                    "application-identifier": "AAAAAAAAAA.dev.timkrebs.ryft",
+                                    "keychain-access-groups": ["AAAAAAAAAA.dev.timkrebs.ryft"]}},
+      "expect": ["dev.timkrebs.ryft: application-identifier is 'AAAAAAAAAA.dev.timkrebs.ryft', want 'M77SKHKG63.dev.timkrebs.ryft'",
+                 "dev.timkrebs.ryft: com.apple.developer.team-identifier is 'AAAAAAAAAA', want 'M77SKHKG63'",
+                 "dev.timkrebs.ryft: keychain-access-groups ['AAAAAAAAAA.dev.timkrebs.ryft'] outside team M77SKHKG63"]
+    },
+    {
+      "name": "widget signed with the app's application identifier",
+      "set": {"dev.timkrebs.ryft.RyftWidgets": {"application-identifier": "M77SKHKG63.dev.timkrebs.ryft"}},
+      "expect": ["dev.timkrebs.ryft.RyftWidgets: application-identifier is 'M77SKHKG63.dev.timkrebs.ryft', want 'M77SKHKG63.dev.timkrebs.ryft.RyftWidgets'"]
+    },
+    {
+      "name": "no application identifier",
+      "set": {"dev.timkrebs.ryft": {"application-identifier": null}},
+      "expect": ["dev.timkrebs.ryft: missing application-identifier"]
+    },
+    {
+      "name": "no widget",
+      "drop": ["dev.timkrebs.ryft.RyftWidgets"],
+      "expect": ["missing bundle dev.timkrebs.ryft.RyftWidgets"]
+    },
+    {
+      "name": "no app",
+      "drop": ["dev.timkrebs.ryft"],
+      "expect": ["missing bundle dev.timkrebs.ryft"]
+    },
+    {
+      "name": "development push",
+      "set": {"dev.timkrebs.ryft": {"aps-environment": "development"}},
+      "expect": ["dev.timkrebs.ryft: aps-environment is 'development', want 'production'"]
+    },
+    {
+      "name": "debuggable",
+      "set": {"dev.timkrebs.ryft": {"get-task-allow": true}},
+      "expect": ["dev.timkrebs.ryft: get-task-allow is True, not a distribution signature"]
+    },
+    {
+      "name": "Associated Domains that the entitlements file doesn't have (an empty array once stopped iOS launching the app)",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.associated-domains": []}},
+      "expect": ["dev.timkrebs.ryft: unexpected com.apple.developer.associated-domains = [] (not in Ryft/Ryft.entitlements)"]
+    },
+    {
+      "name": "NFC formats that the entitlements file doesn't have",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.nfc.readersession.formats": ["NDEF", "TAG"]}},
+      "expect": ["dev.timkrebs.ryft: unexpected com.apple.developer.nfc.readersession.formats = ['NDEF', 'TAG'] (not in Ryft/Ryft.entitlements)"]
+    }
+  ]
+}

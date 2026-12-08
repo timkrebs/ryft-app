@@ -1,0 +1,24 @@
+{
+  "dev.timkrebs.ryft": {
+    "application-identifier": "M77SKHKG63.dev.timkrebs.ryft",
+    "aps-environment": "production",
+    "beta-reports-active": true,
+    "com.apple.developer.applesignin": ["Default"],
+    "com.apple.developer.devicecheck.appattest-environment": "production",
+    "com.apple.developer.healthkit": true,
+    "com.apple.developer.healthkit.access": [],
+    "com.apple.developer.healthkit.background-delivery": true,
+    "com.apple.developer.team-identifier": "M77SKHKG63",
+    "com.apple.security.application-groups": ["group.dev.timkrebs.ryft"],
+    "get-task-allow": false,
+    "keychain-access-groups": ["M77SKHKG63.dev.timkrebs.ryft"]
+  },
+  "dev.timkrebs.ryft.RyftWidgets": {
+    "application-identifier": "M77SKHKG63.dev.timkrebs.ryft.RyftWidgets",
+    "beta-reports-active": true,
+    "com.apple.developer.team-identifier": "M77SKHKG63",
+    "com.apple.security.application-groups": ["group.dev.timkrebs.ryft"],
+    "get-task-allow": false,
+    "keychain-access-groups": ["M77SKHKG63.dev.timkrebs.ryft.RyftWidgets"]
+  }
+}
