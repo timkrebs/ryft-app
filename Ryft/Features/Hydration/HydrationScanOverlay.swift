@@ -34,7 +34,7 @@ struct HydrationScanOverlay: ViewModifier {
                         .frame(maxWidth: SubpageSpec.maxContentWidth)
                     }
                 }
-                .animation(Theme.Motion.standard, value: coordinator.banner?.logID)
+                .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.standard), value: coordinator.banner?.logID)
             }
             .onAppear { coordinator.surfaceAppeared(surfaceID) }
             .onDisappear { coordinator.surfaceDisappeared(surfaceID) }
@@ -42,7 +42,7 @@ struct HydrationScanOverlay: ViewModifier {
             .sheet(item: Binding(get: { isActive ? coordinator.presented : nil },
                                  set: { if isActive, $0 == nil { coordinator.dismissPresentation() } }),
                    onDismiss: { showsScanSheet = false }) {
-                sheet($0).presentedRoot().onAppear { showsScanSheet = true }
+                scanContent($0).presentedRoot().onAppear { showsScanSheet = true }
             }
             .onChange(of: store.scanAvailable) { _, available in
                 if !available {
@@ -75,7 +75,8 @@ struct HydrationScanOverlay: ViewModifier {
         .accessibilityAction(.escape) { coordinator.dismissNotice() }
     }
 
-    @ViewBuilder private func sheet(_ presentation: HydrationScanCoordinator.Presentation) -> some View {
+    /// Not named `sheet(_:)`: `PresentedRootTests`' scan would read a call to it as a presentation.
+    @ViewBuilder private func scanContent(_ presentation: HydrationScanCoordinator.Presentation) -> some View {
         switch presentation {
         case .setup(let id, let revision):
             NFCTagSetupSheet(store: store, tagID: id, mode: revision.map { .restore($0) } ?? .setup,
