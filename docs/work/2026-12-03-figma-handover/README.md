@@ -10,7 +10,7 @@ where the app already differs, and the one new piece, the muscle map.
 - **Light mode (2026-12-08):** the program, the token table for both modes and the frame index of both pages are in
   [`../2026-12-08-light-mode/`](../2026-12-08-light-mode/plan.md); the decisions are ADR 0030. Where this folder and
   Figma disagree on the look (tokens, type, sizes, radii, components, layout), Figma wins. Figma still doesn't win over
-  the contract (`docs/API.md`; sample numbers stay sample data), the contrast floor, the string catalog, or an owner
+  the contract (`../plattform/docs/API.md`; sample numbers stay sample data), the contrast floor, the string catalog, or an owner
   decision that departs from a frame on purpose (for example A-4: strain before the muscle figure on `f1`).
 - Start with [`brief.md`](brief.md). It gives the order of work and the rules.
 

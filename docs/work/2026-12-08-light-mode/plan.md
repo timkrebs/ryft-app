@@ -234,7 +234,8 @@ can be turned back off without a release. Once it has held, this PR:
 
 ## Every PR
 
-The owner's "per PR" list and the green-before-push gate (`docs/work/ci-quality/`) apply. Previews in dark and light
+The owner's "per PR" list and the green-before-push gate apply (as each session's brief quotes them, with the traps and
+review classes; `make prepush` once RFT-211 lands). Previews in dark and light
 for every touched view. Dynamic Type to AX3, VoiceOver, contrast in both modes. `codex review` until it reports
 nothing. A CHANGELOG line and STATUS.
 
