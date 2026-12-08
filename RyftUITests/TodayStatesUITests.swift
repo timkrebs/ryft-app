@@ -25,15 +25,14 @@ final class TodayStatesUITests: XCTestCase {
     @MainActor
     func testReadinessIsOnScreenSoonAfterLaunch() throws {
         let budget: TimeInterval = 3
-        let started = Date()
+        let started = ProcessInfo.processInfo.systemUptime
         let app = launchDemo()
-        let launched = Date()
+        let launched = ProcessInfo.processInfo.systemUptime
         let gauge = app.descendants(matching: .any)["today.readinessGauge"]
         let appeared = gauge.waitForExistence(timeout: budget)
-        let found = Date()
+        let found = ProcessInfo.processInfo.systemUptime
         let timing = String(format: "launch() %.2f s, then the gauge %.2f s (%.2f s in all)",
-                            launched.timeIntervalSince(started), found.timeIntervalSince(launched),
-                            found.timeIntervalSince(started))
+                            launched - started, found - launched, found - started)
         let attachment = XCTAttachment(string: timing)
         attachment.name = "Today readiness after launch"
         attachment.lifetime = .keepAlways

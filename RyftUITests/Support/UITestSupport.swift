@@ -31,6 +31,30 @@ extension XCTestCase {
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: element)
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: timeout), .completed, message)
     }
+
+    @MainActor
+    func openProfileSheet(in app: XCUIApplication, timeout: TimeInterval) {
+        let avatar = app.buttons["header.avatar"]
+        for _ in 0..<12 where !avatar.isHittable { app.swipeDown() }
+        XCTAssertTrue(avatar.waitForExistence(timeout: timeout), "Profile in the tab header")
+        XCTAssertTrue(avatar.isHittable, "the avatar is in view")
+        avatar.tap()
+        XCTAssertTrue(app.buttons["profile.done"].waitForExistence(timeout: timeout), "the Profile sheet")
+    }
+
+    @MainActor
+    func closeProfileSheet(fromSubpageIn app: XCUIApplication, timeout: TimeInterval) {
+        let back = app.buttons["subpage.back"]
+        for _ in 0..<15 where !back.isHittable { app.swipeDown() }
+        XCTAssertTrue(back.isHittable, "Back to Profile")
+        back.tap()
+        let done = app.buttons["profile.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: timeout), "the Profile sheet")
+        for _ in 0..<10 where !done.isHittable { app.swipeDown() }
+        XCTAssertTrue(done.isHittable, "Done on Profile")
+        done.tap()
+        waitForAbsence(of: done, timeout: timeout, "Profile closes")
+    }
 }
 
 extension XCUIApplication {
@@ -44,10 +68,10 @@ extension XCUIApplication {
         buttons["tab.\(title.lowercased())"]
     }
 
-    /// Scrolls until `element` can be tapped.
-    func reveal(_ element: XCUIElement) {
+    /// Scrolls until `element` can be tapped, checking its frame if a bar or the window edge may cover it.
+    func reveal(_ element: XCUIElement, above bottom: CGFloat? = nil, maxSwipes: Int = 10) {
         var tries = 0
-        while !element.isHittable && tries < 10 {
+        while tries < maxSwipes && (!element.isHittable || bottom.map { element.frame.maxY >= $0 } == true) {
             swipeUp()
             tries += 1
         }

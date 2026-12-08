@@ -253,15 +253,13 @@ final class CoachSetupUITests: XCTestCase {
 
     /// Profile → Notifications in demo (`push.enabled` not on: the categories as a list): "Plan changes" among them, as the
     /// account's `GET /v1/me` serves it while `today.recommendation` is on.
+    @MainActor
     private func shootTheNotifications(_ setting: ShotSetting) {
-        // Profile as a tab (without `app.structure_v2`), as `NotificationsReminderUITests` reaches it; Demo lists
-        // Notifications only with `notifications.reminders`.
-        let app = launchForShots(setting, scenario: "mara", flags: "today.recommendation,notifications.reminders",
-                                 extra: ["-RyftTab", "profile"])
-        XCTAssertTrue(app.tabBar.waitForExistence(timeout: wait))
+        let app = launchForShots(setting, scenario: "mara", flags: "app.structure_v2,today.recommendation,notifications.reminders")
+        openProfileSheet(in: app, timeout: wait)
         let notifications = app.buttons["profile.notifications"]
         XCTAssertTrue(notifications.waitForExistence(timeout: wait), "Profile's Notifications row")
-        for _ in 0..<12 where !notifications.isHittable { app.swipeUp() }
+        app.reveal(notifications, above: app.frame.maxY, maxSwipes: 12)
         notifications.tap()
         let planChanges = app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == %@", "Plan changes",
                                                                "Planänderungen")).firstMatch

@@ -185,10 +185,15 @@ extension APIClient: PlatformAPI {
 /// recorded. Tests script failures with `failure` (thrown by every call until
 /// cleared) or `failNext`.
 final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
+    /// The demo account has a scored wearable night by default. A debug launch can show the check-in flow instead.
+    enum RecoveryDemo {
+        case wearable, checkin
+    }
+
     private let lock = NSLock()
     private let screens: RyftDataSource
     private let train: TrainDataSource
-    private let showsCheckinDemo: @MainActor @Sendable () -> Bool
+    private let recoveryDemo: RecoveryDemo?
 
     var failure: Error?
     /// Thrown once by the next call.
@@ -333,9 +338,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     init(screens: RyftDataSource = MockDataSource.shared, train: TrainDataSource = MockTrainSource.shared,
          activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil,
-         showsCheckinDemo: @escaping @MainActor @Sendable () -> Bool = { false }) {
+         recoveryDemo: RecoveryDemo? = nil) {
         self.screens = screens
-        self.showsCheckinDemo = showsCheckinDemo
+        self.recoveryDemo = recoveryDemo
         self.train = train
         activitySource = activities
         trainImportSource = trainImport ?? MockTrainImportSource()
@@ -851,7 +856,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func days(from: Date, to: Date) async throws -> [DailyScore] {
         try enter("days")
         let days = try await screens.days(from: from, to: to)
-        guard await showsCheckinDemo() else { return days }
+        guard recoveryDemo == .checkin else { return days }
         let today = recoveryClock.day(at: now())
         return days.map { $0.day == today ? withoutWearableRecovery($0) : $0 }
     }
@@ -859,7 +864,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func day(_ date: Date) async throws -> DayDetail {
         try enter("day")
         var detail = try await screens.day(date)
-        if await showsCheckinDemo(), detail.score.day == recoveryClock.day(at: now()) {
+        if recoveryDemo == .checkin, detail.score.day == recoveryClock.day(at: now()) {
             detail.score = withoutWearableRecovery(detail.score)
         }
         return detail
@@ -987,8 +992,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         if let hold = beforeRecoveryStatus { await hold() }
         #endif
         if let recoveryStatusOverride { return recoveryStatusOverride }
-        let now = now()
-        let date = recoveryClock.day(at: now)
+        let date = recoveryClock.day(at: now())
+        if recoveryDemo == .wearable, let score = demoWindow.nights.last(where: { $0.score.day == date })?.score.recovery {
+            return RecoveryStatus(date: date, source: .wearable, confidence: .high, recoveryScore: score,
+                                  needsCheckin: false, checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil,
+                                  suggestionBasis: nil)
+        }
         let checkin = lock.withLock { checkins[date] }
         return RecoveryStatus(date: date, source: checkin == nil ? .none : .checkin, confidence: checkin?.confidence,
                               recoveryScore: checkin?.recoveryScore, needsCheckin: checkin == nil, checkin: checkin,
