@@ -12859,6 +12859,28 @@
         }
       }
     },
+    "Delete my corrections" : {
+      "comment" : "Profile privacy action to erase remembered meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Korrekturen löschen"
+          }
+        }
+      }
+    },
+    "Delete my corrections?" : {
+      "comment" : "Title of the confirmation before erasing remembered meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Korrekturen löschen?"
+          }
+        }
+      }
+    },
     "Delete sticker?" : {
       "localizations" : {
         "en" : {
@@ -17046,6 +17068,17 @@
         }
       }
     },
+    "Learn from my corrections" : {
+      "comment" : "Profile privacy switch for remembering the foods chosen in meal photo reviews.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus meinen Korrekturen lernen"
+          }
+        }
+      }
+    },
     "learned %@" : {
       "comment" : "Baseline sleep need, after \"Set by you\": the baseline RYFT learned from the nights (\"learned 7h 52m\").",
       "localizations" : {
@@ -17053,6 +17086,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ermittelt am %@"
+          }
+        }
+      }
+    },
+    "Learning is inactive until you allow meal photos." : {
+      "comment" : "Note under the learning switch when the account lacks current meal photo permission.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lernen wird erst wirksam, wenn du Mahlzeitenfotos erlaubst."
           }
         }
       }
@@ -21154,6 +21198,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT Plus wiederhergestellt."
+          }
+        }
+      }
+    },
+    "RYFT will erase what it learned from your corrections." : {
+      "comment" : "Confirmation message for either erasing meal photo corrections or turning off learning.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT löscht, was es aus deinen Korrekturen gelernt hat."
           }
         }
       }
@@ -27022,6 +27077,17 @@
         }
       }
     },
+    "RYFT remembers your food choices from photos for 12 months after last use." : {
+      "comment" : "Profile privacy switch description with the retention period for remembered meal photo choices.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT merkt sich deine Lebensmittelauswahl aus Fotos für 12 Monate ab der letzten Nutzung."
+          }
+        }
+      }
+    },
     "RYFT sent an answer this version of the app can't read." : {
       "comment" : "Error when the platform's answer can't be decoded (status 200 and request ID are kept in Details).",
       "localizations" : {
@@ -30546,6 +30612,17 @@
         }
       }
     },
+    "Turn off learning?" : {
+      "comment" : "Title of the confirmation before turning off learning from meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lernen deaktivieren?"
+          }
+        }
+      }
+    },
     "Turn off recovery scoring" : {
       "localizations" : {
         "de" : {
@@ -33141,6 +33218,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Tracker"
+          }
+        }
+      }
+    },
+    "Your usual" : {
+      "comment" : "Meal photo match badge and VoiceOver label for a remembered food choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie sonst"
           }
         }
       }

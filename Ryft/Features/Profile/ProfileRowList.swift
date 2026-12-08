@@ -194,6 +194,8 @@ struct ProfileRowList: View {
             GroupedRow.push(Text("Nutrition privacy"), identifier: id, route: ProfileRoute.nutritionPrivacy)
         case .mealPhotoAllow, .mealPhotoDeny:
             EmptyView() // The two rows are presented together by MealPhotoPrivacyCard.
+        case .recognitionMemory, .deleteRecognitionMemory:
+            EmptyView() // RecognitionMemoryCard presents the two rows together.
         case .analytics:
             AnalyticsOptInRow()
         case .crashReports:

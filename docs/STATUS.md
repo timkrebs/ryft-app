@@ -1,5 +1,17 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Meal photo recognition memory (M12)
+
+- Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and
+  data shows the server's learning switch and offers erasure. The nutrition archive includes remembered choices and
+  open-week correction contributions when supplied. English and German.
+  Shown only while `GET /v1/me` carries `recognition_memory` (platform #344, `nutrition.recognition_memory` off);
+  without it nothing changes. Demo data serves the setting.
+- Verified on the iOS 27.2 simulator only: the nutrition, meal photo, Profile, export and decoding suites (496 tests,
+  1 worker), `make lint`, and dark captures of Privacy and data and the review with "Your usual" (EN/DE, default and
+  AX3/AX5; `RecognitionMemorySettingTests.writePrivacyShots`, `MealPhotoShotsTests` `review-personal`).
+- Open. A device pass with VoiceOver once the flag is on for a test account.
+
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 
 - Done: `docs/work/2026-12-03-figma-handover/audit-2.md`. All 61 frames compared with `main` at c584ae05 (0 same, 52

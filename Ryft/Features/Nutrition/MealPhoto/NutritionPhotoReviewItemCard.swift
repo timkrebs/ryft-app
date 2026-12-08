@@ -147,21 +147,25 @@ struct NutritionPhotoReviewItemCard: View {
         let spoken = [candidate.brand, kcalDetail(portion, spoken: true) ?? ""].filter { !$0.isEmpty }
         let detail = details.isEmpty ? nil : Text(verbatim: details.joined(separator: " · "))
         let selected = row.chosenCandidate?.id == candidate.id
-        if candidate.needsCheck {
+        let personalBadge = candidate.isPersonal ? word("Your usual") : nil
+        if candidate.needsCheck || personalBadge != nil {
             Button { choose(candidate) } label: {
                 VStack(alignment: .leading, spacing: 0) {
                     GroupedRowLabel(Text(verbatim: candidate.name), detail: detail,
                                     accessory: .checkmark(selected))
                         .environment(\.groupedRowDetailParts, details)
-                    OutlineTag(word("Check this"))
-                        .padding(.horizontal, GroupedListSpec.rowInset)
-                        .padding(.bottom, GroupedListSpec.textPadding)
+                    FlowLayout(spacing: GroupedListSpec.titleGap) {
+                        if let personalBadge { OutlineTag(personalBadge) }
+                        if candidate.needsCheck { OutlineTag(word("Check this")) }
+                    }
+                    .padding(.horizontal, GroupedListSpec.rowInset)
+                    .padding(.bottom, GroupedListSpec.textPadding)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: candidate.name))
-            .accessibilityValue(Text(verbatim: (spoken + [word("Check this")]).joined(separator: ", ")))
+            .accessibilityLabel(Text(verbatim: ([candidate.name] + [personalBadge].compactMap { $0 }).joined(separator: ", ")))
+            .accessibilityValue(Text(verbatim: (spoken + (candidate.needsCheck ? [word("Check this")] : [])).joined(separator: ", ")))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .groupedRowHairline()
         } else {

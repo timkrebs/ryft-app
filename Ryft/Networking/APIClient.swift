@@ -371,6 +371,7 @@ final class APIClient: RyftDataSource {
     static let openBehindInviteGate: Set<String> = [
         "GET /v1/me", "GET /v1/me/sync", "GET /v1/config", "GET /v1/model", "POST /v1/me/invite",
         "GET /v1/me/nutrition-export",
+        "DELETE \(recognitionMemoryPath)",
         // The status switch (D332): reading and erasing it stay open; `PUT` is behind the gate.
         "GET /v1/me/status", "DELETE /v1/me/status",
         "POST /v1/me/consent", "DELETE /v1/me/consent", "POST /v1/feedback", "DELETE /v1/me",

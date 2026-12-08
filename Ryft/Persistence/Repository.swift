@@ -934,6 +934,7 @@ final class Repository {
         var user = user
         let cached = self.user()
         user.servesBodyFields = cached?.servesBodyFields == true
+        if cached?.recognitionMemory == nil { user.recognitionMemory = nil }
         user.plus = user.plus ?? cached?.plus
         noteUserChange()
         userOutdated.remove(change.store)

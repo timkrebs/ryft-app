@@ -10,6 +10,11 @@
 import Foundation
 
 enum MockData {
+    static let rememberedFood = RecognitionMemoryRow(
+        label: "apfel", language: "de-DE", foodId: UUID(uuidString: "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01")!,
+        quantity: 140, unit: "g", portionId: nil, timesChosen: 2,
+        lastChosenAt: Date(timeIntervalSince1970: 1_796_755_440), createdAt: Date(timeIntervalSince1970: 1_796_717_580)
+    )
     static let historyDays = 90
     static let maxHR = 190
     static let restingHR = 50.0
@@ -605,6 +610,10 @@ struct MockDataSource: RyftDataSource {
 
     /// `p` applied on top of `u` (the mock platform keeps the user between patches).
     func patchMe(_ p: UserPatch, on u: User, now: Date = .now) async throws -> User {
+        try applying(p, to: u, now: now)
+    }
+
+    func applying(_ p: UserPatch, to u: User, now: Date) throws -> User {
         if p.sleepBaseMin != nil, p.sleepBaseManual == false { throw APIError.http(422, "conflicting baseline") }
         if p.maxHr != nil, p.maxHrManual == false { throw APIError.http(422, "conflicting max HR") }
         if let y = p.birthYear, !OnboardingCoordinator.birthYears(now: .now).contains(y) {
@@ -647,13 +656,18 @@ struct MockDataSource: RyftDataSource {
                 weighedAt = MockData.user.weightMeasuredAt
             }
         }
+        var recognitionMemory = u.recognitionMemory
+        if let patch = p.recognitionMemory {
+            guard let setting = recognitionMemory else { throw APIError.http(422, "recognition memory unavailable") }
+            recognitionMemory = .init(enabled: patch.enabled, applies: setting.applies)
+        }
         return User(id: u.id, name: u.name, email: u.email, provider: u.provider, tz: p.tz ?? u.tz,
                     maxHr: maxHr, sleepBaseMin: base, sleepBaseSource: source,
                     sleepBaseLearnedMin: u.sleepBaseLearnedMin, sleepBaseLearnedAt: u.sleepBaseLearnedAt,
                     notifications: u.notifications, betaAccess: u.betaAccess, consent: u.consent, birthYear: birthYear,
                     maxHrSource: hrSource, sources: u.sources, accountHint: u.accountHint,
                     goal: p.goal ?? u.goal, sex: p.sex ?? u.sex, weightKg: weight, weightSource: weightSource,
-                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields)
+                    weightMeasuredAt: weighedAt, servesBodyFields: u.servesBodyFields, recognitionMemory: recognitionMemory)
     }
 
     func days(from: Date, to: Date) async throws -> [DailyScore] {
