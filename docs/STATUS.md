@@ -16,6 +16,7 @@
   account-scoped state (`AppState`): Privacy shows "deleted" after a `204`, and a refused or unconfirmed erasure with
   Try again when the user comes back. Regressions in `RepositoryTests` and `RecognitionMemorySettingTests`; the profile,
   privacy and repository suites pass on the iOS 27.2 simulator (1 worker), and `make lint` passes. Simulator only.
+  Readback confirms only an accepted GET, and Privacy shows the erasure outcome even when the server omits the setting.
 
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 

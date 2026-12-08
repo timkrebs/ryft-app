@@ -13,6 +13,7 @@ struct ProfilePageView: View {
                                     showsAnalytics: env.analytics.showsToggle)
         facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && state?.user?.mealPhotoConsent?.choice != nil
         facts.showsRecognitionMemory = state?.user?.recognitionMemory != nil
+        facts.hasRecognitionMemoryErasure = state?.recognitionMemoryErasure(for: AccountBinding(env)) != nil
         facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
         return facts
     }

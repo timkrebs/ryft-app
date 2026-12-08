@@ -207,6 +207,55 @@ struct RecognitionMemorySettingTests {
         #expect(reopened.enabled)
     }
 
+    @Test(arguments: [false, true])
+    func reopenedPrivacyKeepsFailedErasureWhenLearningIsUnavailable(_ timedOut: Bool) async throws {
+        let s = try await Setup(.init(enabled: true, applies: true))
+        let gate = Gate()
+        defer { Task { await gate.open() } }
+        s.api.beforeDeleteRecognitionMemory = {
+            await gate.wait()
+            if timedOut { throw APIError.transport(URLError(.timedOut)) }
+            throw APIError.http(403, "")
+        }
+        s.model.askToDelete()
+        let write = try #require(s.model.confirm())
+        try #require(await eventually { s.api.count("deleteRecognitionMemory") == 1 })
+
+        var rollback = try #require(s.state.user)
+        rollback.recognitionMemory = nil
+        s.api.meAnswer = rollback
+        try await s.state.repository.refreshUser(mode: .latest)
+        #expect(s.model.setting == nil && s.model.erasure == .erasing)
+        await gate.open()
+        await write.value
+        s.api.beforeDeleteRecognitionMemory = nil
+
+        let reopened = RecognitionMemorySettings(state: s.state)
+        #expect(reopened.setting == nil && !reopened.isWriting)
+        #expect(reopened.erasure == .failed(timedOut ? .noAnswer : .refused, details: timedOut ? nil : "HTTP 403"))
+        await reopened.retryErasure()
+        #expect(s.api.count("deleteRecognitionMemory") == 1)
+
+        let page = NavigationStack {
+            ProfilePageView(page: .privacyAndData)
+                .environment(ProfilePrompts())
+        }
+        .previewEnvironment(s.state)
+        .toggleStyle(.ryft)
+        .environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 390, height: 1_600, typeSize: .accessibility3, category: .accessibilityExtraLarge, page) { w in
+            let message = timedOut ? "RYFT couldn't confirm whether your saved corrections were deleted."
+                : "RYFT couldn't delete your saved corrections."
+            try await w.wait("the erasure failure") { w.node(message, exactly: true) != nil }
+            let reason = "You can try again when learning from corrections is available on your account."
+            #expect(w.node(reason, exactly: true) != nil)
+            let identifiers = w.nodes().map(\.identifier)
+            #expect(!identifiers.contains("profile.recognitionMemoryErasure.retry"))
+            #expect(!identifiers.contains(ProfileRow.recognitionMemory.identifier))
+            #expect(!identifiers.contains(ProfileRow.deleteRecognitionMemory.identifier))
+        }
+    }
+
     @Test func erasureOutcomeDoesNotFollowTheNextAccount() async throws {
         let client = MockAuthClient(session: .preview(id: MockData.user.id))
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard

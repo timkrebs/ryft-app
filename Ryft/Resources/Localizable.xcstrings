@@ -32321,6 +32321,17 @@
         }
       }
     },
+    "You can try again when learning from corrections is available on your account." : {
+      "comment" : "Profile privacy: retrying erasure is unavailable while the server omits the learning setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es erneut versuchen, sobald das Lernen aus Korrekturen für dein Konto verfügbar ist."
+          }
+        }
+      }
+    },
     "You have %lld stickers. Delete one to set up another." : {
       "localizations" : {
         "en" : {

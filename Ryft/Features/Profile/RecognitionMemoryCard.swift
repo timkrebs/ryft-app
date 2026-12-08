@@ -60,7 +60,7 @@ final class RecognitionMemorySettings {
     }
 
     func retryErasure() async {
-        guard !isWriting, confirmation == nil, case .failed = erasure else { return }
+        guard !isWriting, confirmation == nil, setting != nil, case .failed = erasure else { return }
         await state.eraseRecognitionMemory(confirmedFor: owner)
     }
 
@@ -100,7 +100,7 @@ final class RecognitionMemorySettings {
             failureDetails = error.diagnosticDetails
             if failure.rereads {
                 let read = try? await state.repository.readUserBack(since: env.clock.now())
-                guard isCurrent else { return }
+                guard isCurrent, state.repository.isCurrent(change) else { return }
                 if read != true {
                     state.repository.userMayDiffer()
                 } else if setting?.enabled == enabled {
@@ -164,6 +164,8 @@ struct RecognitionMemoryCard: View {
             } message: { _ in
                 erasureMessage
             }
+        } else if model.erasure != nil {
+            erasureFeedback
         }
     }
 
@@ -177,8 +179,13 @@ struct RecognitionMemoryCard: View {
             let message = failure.rereads
                 ? String(localized: "RYFT couldn't confirm whether your saved corrections were deleted.")
                 : String(localized: "RYFT couldn't delete your saved corrections.")
+            let retryUnavailable = model.setting == nil
             InlineMessage(message: message, systemImage: "exclamationmark.circle", details: details,
-                          retry: { await model.retryErasure() }, identifier: "profile.recognitionMemoryErasure")
+                          retry: retryUnavailable ? nil : { await model.retryErasure() },
+                          caption: retryUnavailable
+                              ? String(localized: "You can try again when learning from corrections is available on your account.")
+                              : nil,
+                          identifier: "profile.recognitionMemoryErasure")
         case nil:
             EmptyView()
         }
@@ -187,7 +194,7 @@ struct RecognitionMemoryCard: View {
 
 #if DEBUG
 @MainActor
-private func recognitionMemoryPreview(enabled: Bool = true, applies: Bool = true) -> some View {
+private func recognitionMemoryPreview(enabled: Bool = true, applies: Bool = true, erasureFailed: Bool = false) -> some View {
     let setting = RecognitionMemorySetting(enabled: enabled, applies: applies)
     let api = MockPlatformAPI(recognitionMemory: setting)
     let state = AppState(env: .test(api: api, demo: true))
@@ -196,11 +203,18 @@ private func recognitionMemoryPreview(enabled: Bool = true, applies: Bool = true
     state.user = user
     return DarkPreview { RecognitionMemoryCard(state: state).toggleStyle(.ryft) }
         .preferredColorScheme(.dark)
+        .task {
+            guard erasureFailed, state.user?.recognitionMemory != nil else { return }
+            api.beforeDeleteRecognitionMemory = { throw APIError.http(403, "") }
+            await state.eraseRecognitionMemory(confirmedFor: AccountBinding(state.env))
+            state.user?.recognitionMemory = nil
+        }
 }
 
 #Preview("Privacy · recognition memory on") { recognitionMemoryPreview() }
 #Preview("Privacy · recognition memory inactive") { recognitionMemoryPreview(applies: false) }
 #Preview("Privacy · recognition memory off") { recognitionMemoryPreview(enabled: false) }
+#Preview("Privacy · erasure failed, learning unavailable") { recognitionMemoryPreview(erasureFailed: true) }
 #Preview("Privacy · recognition memory · AX3") {
     recognitionMemoryPreview(applies: false).dynamicTypeSize(.accessibility3)
 }

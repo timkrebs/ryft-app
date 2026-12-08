@@ -75,6 +75,7 @@ struct ProfileRowFacts: Equatable, Sendable {
     var showsAnalytics = false
     var showsMealPhotoConsent = false
     var showsRecognitionMemory = false
+    var hasRecognitionMemoryErasure = false
     /// Demo data is on: the account's consent is neither known nor reachable (every consent call goes to the demo's
     /// platform), so Privacy says so instead of acting.
     var isDemo = false
@@ -176,7 +177,7 @@ enum ProfilePage: CaseIterable, Hashable, Sendable {
                 .init(.nutritionPrivacy, f.isSignedIn && !f.isDemo ? [.nutritionPrivacy] : []),
                 .init(.yourData, (f.showsCheckinHistory ? [.checkinHistory] : []) + (f.canExport ? [.export] : [])
                     + (f.isSignedIn ? [.deleteAccount] : [])),
-            ].filter { !$0.rows.isEmpty }
+            ].filter { !$0.rows.isEmpty || ($0.id == .recognitionMemory && f.hasRecognitionMemoryErasure) }
         case .whatsNew:
             return [.init(.version, [.version])]
         }

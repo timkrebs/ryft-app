@@ -650,7 +650,7 @@ final class AppState {
     /// `PATCH /v1/me`; a failure is the caller's to show (the setting's form, inline). An answer that arrives after a
     /// sign-out (another account, the Demo data switch) is dropped unwritten, as is one a change of the user begun
     /// meanwhile may have overtaken. Returns `false` in those cases or when a learning change needs a fresh read and
-    /// none comes back.
+    /// the cache accepts none.
     @discardableResult
     func patchUser(_ patch: UserPatch) async throws -> Bool {
         try await patchUser(patch, begun: repository.userChange(), via: source)

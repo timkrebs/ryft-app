@@ -26,6 +26,15 @@ private func json<T: Encodable>(_ value: T) throws -> Data {
 @Suite("Repository: recognition memory")
 @MainActor
 struct RepositoryRecognitionMemoryTests {
+    private func signedInForPlus(clock: TestClock) -> AuthService {
+        let client = MockAuthClient(session: .preview(id: MockData.user.id))
+        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        return AuthService(client: client, defaults: defaults, wipeLocalData: { _ in true },
+                           launchNotificationStep: { _ in },
+                           deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                           postAppleAuthorization: { _ in }, now: { clock.now() })
+    }
+
     @Test func delayedBodyPatchKeepsTheRecognitionMemoryFromTheNewerGet() async throws {
         let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
         let state = AppState(env: .test(api: api))
@@ -84,6 +93,115 @@ struct RepositoryRecognitionMemoryTests {
         #expect(api.count("me") == 3)
         #expect(state.user?.recognitionMemory == fresh.recognitionMemory)
         #expect(!model.isWriting && !model.enabled && model.failure == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func userReadbackConfirmsOnlyAnAcceptedGetAcrossPlusWrites(_ replacementFails: Bool) async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let env = AppEnvironment.test(api: api, clock: clock, auth: signedInForPlus(clock: clock))
+        let repo = Repository(env: env)
+        let plus = try Fixture.decode(Plus.self, "plus_grant")
+        let inactivePlus = try Fixture.decode(Plus.self, "plus_inactive")
+        try await repo.refreshUser()
+
+        // Plus lands first, then the readback starts and stores its own GET.
+        try #require(!(await repo.store(plus: inactivePlus, asOf: repo.userChange()).committed()).dropped)
+        var afterPlus = try #require(repo.user())
+        afterPlus.birthYear = 1985
+        api.meAnswer = afterPlus
+        #expect(try await repo.readUserBack(since: clock.now()))
+        #expect(repo.user()?.birthYear == 1985 && api.count("me") == 2)
+
+        // In the opposite order, the response held at the gate cannot settle the readback.
+        var superseded = afterPlus
+        superseded.birthYear = 1990
+        api.meAnswer = superseded
+        let gate = Gate(), replacementGate = Gate()
+        defer {
+            Task {
+                await gate.open()
+                await replacementGate.open()
+            }
+        }
+        let answering = DoneFlag(), finished = DoneFlag()
+        api.beforeMe = {
+            await MainActor.run { answering.on = true }
+            await gate.wait()
+        }
+        let readback = Task {
+            defer { finished.on = true }
+            return try await repo.readUserBack(since: clock.now())
+        }
+        try #require(await eventually { answering.on })
+        try #require(!(await repo.store(plus: plus, asOf: repo.userChange()).committed()).dropped)
+
+        api.beforeMe = { await replacementGate.wait() }
+        var replacement = afterPlus
+        replacement.birthYear = 1995
+        replacement.plus = plus
+        api.meAnswer = replacement
+        if replacementFails { api.failNext = APIError.http(429, "", retryAfter: 120) }
+        await gate.open()
+        if replacementFails {
+            #expect((try? await readback.value) != true)
+            #expect(repo.user()?.birthYear == 1985)
+        } else {
+            try #require(await eventually { finished.on || env.reads.joiners(for: ReadKey(.me)) > 0 })
+            #expect(!finished.on)
+            await replacementGate.open()
+            #expect(try await readback.value)
+            #expect(repo.user()?.birthYear == 1995 && repo.user()?.plus == plus)
+        }
+        #expect(api.count("me") == 4)
+    }
+
+    @Test func supersededLearningReadbackWithFailedReplacementLeavesTheSwitchUnconfirmedAndStale() async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
+        let clock = TestClock()
+        let state = AppState(env: .test(api: api, clock: clock, auth: signedInForPlus(clock: clock)))
+        let repo = state.repository
+        let model = RecognitionMemorySettings(state: state)
+        let plus = try Fixture.decode(Plus.self, "plus_grant")
+        try await repo.refreshUser()
+        let patchGate = Gate(), readGate = Gate()
+        defer {
+            Task {
+                await patchGate.open()
+                await readGate.open()
+            }
+        }
+        let patchAnswering = DoneFlag(), readAnswering = DoneFlag()
+        api.beforePatchMe = {
+            await MainActor.run { patchAnswering.on = true }
+            await patchGate.wait()
+        }
+        let patch = Task { await model.setEnabled(true) }
+        try #require(await eventually { patchAnswering.on })
+
+        // A GET stored while the PATCH was out means the switch needs a readback after the PATCH.
+        api.meAnswer = state.user
+        try await repo.refreshUser(mode: .latest)
+        api.meAnswer = nil
+        api.beforeMe = {
+            await MainActor.run { readAnswering.on = true }
+            await readGate.wait()
+        }
+        await patchGate.open()
+        try #require(await eventually { readAnswering.on })
+        try #require(!(await repo.store(plus: plus, asOf: repo.userChange()).committed()).dropped)
+
+        api.beforeMe = nil
+        api.failNext = APIError.http(429, "", retryAfter: 120)
+        await readGate.open()
+        await patch.value
+        #expect(model.failure == .noAnswer && !model.isWriting && !model.enabled)
+        #expect(api.count("me") == 4)
+
+        // The retry-after has elapsed, but the cached user is still within its normal TTL.
+        clock.advance(by: .seconds(121))
+        try await repo.refreshUser(mode: .ifStale)
+        #expect(api.count("me") == 5 && model.enabled)
     }
 }
 
