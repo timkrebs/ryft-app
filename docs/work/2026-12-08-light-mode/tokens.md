@@ -11,7 +11,7 @@ New appearances use Hell for Any and Dark for Dark. The three app-only colours k
 | `surfaceRaised` | `bg/raised` | `#1C201F` (Figma, current app `#2F312F`) | `#E7E6E0` (Schalter/Aus track sample) | `SurfaceRaised` | new value + new appearance |
 | `textPrimary` | `text/primary` | `#F2F1EC` | `#0A0C0B` | `TextPrimary` | new appearance |
 | `textSecondary` | `text/secondary` | `#F2F1EC` @ 66% (Figma, current app `#F2F1EC` @ 62%) | `#0A0C0B` @ 66% | `TextSecondary` | new value + new appearance |
-| `textTertiary` | `text/tertiary` | `#F2F1EC` @ `0x8A/255` (Figma, current app `#F2F1EC` @ 48%) | `#0A0C0B` @ `0x9E/255` | `TextTertiary` | new value + new appearance |
+| `textTertiary` | `text/tertiary` | `#F2F1EC` @ `0x8A/255` ≈ 54 % (Figma returned `#F2F1EC8A`; current app `#F2F1EC` @ 48%) | `#0A0C0B` @ `0x9E/255` ≈ 62 % (Figma returned `#0A0C0B9E`; the exact byte is the value) | `TextTertiary` | new value + new appearance |
 | `separator` | `line/separator` | `#F2F1EC` @ 8% | `#0A0C0B` @ 10% | `Separator` | new appearance |
 | `ring` | `line/ring` | `#F2F1EC` @ 18% | `#0A0C0B` @ 16% | `Ring` | new set |
 | `textInverse` | `text/inverse` | `#0A0C0B` | `#F2F1EC` | `TextInverse` | new set |

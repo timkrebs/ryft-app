@@ -11,7 +11,8 @@ Frames: [`f1`](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4/?node-id=46-4
 
 ## 0. What the owner decided
 
-1. A flat muscle chart, front and back side by side, at the top of the Fitness tab, so the state is visible at once.
+1. A flat muscle chart, front and back side by side, near the top of the Fitness tab, so the state is visible at once.
+   Since A-4 (2026-12-08) it comes right after the day's strain, not before it (section 7).
 2. One body per sex, a strong build, drawn as a single continuous outline with a soft white glowing edge.
 3. The muscles use the three tile colours (recovery, sleep, strain), not amber and coral.
 4. A muscle's fill is full colour at its edge and fades dark towards its centre, like the "Belastung heute" tile.

@@ -106,7 +106,7 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
     changes the script and its self-test together, with a case for each kind.
 - Tests pinned to today's dark values change with them:
   - `WidgetNocturneTests` compares the app's ink opacities with the widget's fixed 62 % and 48 % (`Shared/WidgetLook.swift`,
-    `WidgetInk`). Figma's Dark values apply to the dark widget too, so `WidgetInk` moves to 66 % and 54 % and the test
+    `WidgetInk`). Figma's Dark values apply to the dark widget too, so `WidgetInk` moves to Figma's exact alphas, 0xA8/255 (66 %) and 0x8A/255 (≈ 54 %), as the app tokens do, and the test
     stays an equality.
   - `OrbitGaugeContrastTests` equates the orbit's outer track (`#2F312F`, the 16 % track over `background`) with
     `SurfaceRaised`, which becomes `#1C201F`. The gauge draws its outer track from `textPrimary.opacity(0.16)` like the
