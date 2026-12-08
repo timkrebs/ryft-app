@@ -133,6 +133,16 @@ struct LostAnswerCase: Sendable, CustomTestStringConvertible {
 @Suite("Athlete status store")
 @MainActor
 struct AthleteStatusStoreTests {
+    @Test func aConfirmedStatusWriteTracksTheActionWithoutTheStatusOrDates() async {
+        let rig = StatusRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.env.analytics.onTrack = { tracked.append($0) }
+
+        #expect(await rig.store.set(.sick, until: rig.day(1)) == .saved)
+        #expect(tracked == [.coachAction(.statusSet)])
+        #expect(tracked.first?.properties == ["action": "status_set"])
+    }
+
     // MARK: the gate
 
     @Test func gateOffSendsNothing() async {

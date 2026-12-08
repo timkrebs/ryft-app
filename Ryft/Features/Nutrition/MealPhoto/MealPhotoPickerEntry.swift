@@ -83,13 +83,14 @@ final class MealPhotoPickerPresentation {
         }
         guard let session = MealPhotoSession(env: env), let transport = env.mealPhotoTransport else { return }
         let needsConsent = destination == .route(.aiConsent)
+        flow?.cancel()
         binding = AccountBinding(env)
         let id = UUID()
         flowID = id
         let upload = MealPhotoUpload(transport: transport, clock: env.clock)
         flow = MealPhotoFlowModel(session: session, connectivity: env.connectivityMonitor, consumedAt: context.diary.date,
                                   timezone: context.diary.timezone, mealType: (context.mealType ?? .other).rawValue,
-                                  catalogLocale: context.locale, pendingDeletion: env.mealPhotoPendingDeletion,
+                                  catalogLocale: context.locale, pendingDeletion: env.mealPhotoPendingDeletion, analytics: env.analytics,
                                   canSend: { MealPhotoAvailability.allowsCapture(env: env, user: currentUser()) },
                                   upload: { [weak self] body, canSend in
             let outcome = await upload.run(body: body, canSend: canSend)
@@ -109,7 +110,13 @@ final class MealPhotoPickerPresentation {
         })
         if needsConsent { showConsent(env: env) }
         else if case .askConsent = availability { showConsent(env: env) }
-        else { source = true }
+        else { openSourcePicker() }
+    }
+
+    private func openSourcePicker() {
+        guard !source else { return }
+        flow?.sourcePickerOpened()
+        source = true
     }
 
     func clearNotice() {
@@ -121,8 +128,11 @@ final class MealPhotoPickerPresentation {
         guard let flow else { return nil }
         let source = await flow.authorizeSource()
         guard binding?.isCurrent(in: env) == true, self.flow === flow else { return nil }
-        if case .message(let message) = flow.state, source == nil { notice = message }
-        if case .route(.aiConsent) = flow.state { showConsent(env: env) }
+        if source == nil {
+            if case .message(let message) = flow.state { notice = message }
+            if case .route(.aiConsent) = flow.state { showConsent(env: env) }
+            if !consent { flow.trackAbandonment() }
+        }
         return source
     }
 
@@ -173,12 +183,15 @@ final class MealPhotoPickerPresentation {
         switch destination {
         case .route(.sourceChoice), .route(.sourceChoiceAfterConsentChange):
             if case .route(let route) = flow?.state { sourceNotice = route.message }
-            source = true
+            openSourcePicker()
         case .route(.aiConsent):
             if env.flags.newest(.nutritionRecognition), env.flags.nutritionAccess != .unavailable { showConsent(env: env) }
+            if !consent { flow?.trackAbandonment() }
         case .route(.plus):
+            flow?.trackAbandonment()
             plus = true
         case .route(.featureOff):
+            flow?.trackAbandonment()
             hideEntry()
         case .decline:
             if case .message(let message) = flow?.state { notice = message }
@@ -198,13 +211,20 @@ final class MealPhotoPickerPresentation {
     func consentDismissed(env: AppEnvironment, repository: Repository?) {
         consentModel = nil
         defer { consentOutcome = nil }
-        guard let consentOutcome, binding?.isCurrent(in: env) == true else { return }
+        guard binding?.isCurrent(in: env) == true else { return }
+        guard let consentOutcome else {
+            flow?.trackAbandonment()
+            return
+        }
         flow?.consentFinished(consentOutcome)
         switch consentOutcome {
-        case .choice(.granted): source = true
+        case .choice(.granted): openSourcePicker()
         case .choice(.declined), .noUsableGrant, .notAvailableYet:
+            flow?.trackAbandonment()
             if case .message(let message) = flow?.state { notice = message }
-        case .featureOff: hideEntry()
+        case .featureOff:
+            flow?.trackAbandonment()
+            hideEntry()
         }
         if let repository {
             let since = env.clock.now()
@@ -305,7 +325,9 @@ struct MealPhotoPickerPresenter: ViewModifier {
             .modifier(MealPhotoSourcePresenter(isPresented: $presentation.source,
                                                authorize: { await presentation.authorizeSource(env: env) },
                                                selected: { presentation.receive($0, source: $1, env: env) },
-                                               cameraRefused: { onCameraFailure(MealPhotoSourcePresenter.cameraFailure) }))
+                                               cameraRefused: { onCameraFailure(MealPhotoSourcePresenter.cameraFailure) },
+                                               abandoned: { presentation.flow?.trackAbandonment() },
+                                               libraryFinished: { presentation.flow?.libraryPickerFinished(hasSelection: $0) }))
             .fullScreenCover(isPresented: $presentation.cover, onDismiss: coverDismissed) {
                 if let flow = presentation.flow {
                     NutritionPhotoFlowView(flow: flow, portions: presentation.portions,

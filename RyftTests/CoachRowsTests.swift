@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -8,6 +9,26 @@ import Testing
 @Suite("Coach rows")
 struct CoachRowsTests {
     typealias Support = CoachBriefTestSupport
+
+    @Test @MainActor func showingTheBriefTracksEachAppearanceAndOneViewPerDay() async throws {
+        let env = AppEnvironment.test()
+        let model = CoachBriefModel(env: env)
+        var tracked: [AnalyticsEvent] = []
+        env.analytics.onTrack = { tracked.append($0) }
+        let first = MockCoach.presentation(.mara).card
+        let next = Support.presentation(try Support.edited("coach-brief-mara-build") { $0["day"] = "2027-01-19" }).card
+        #expect(first.day != next.day)
+
+        for (index, card) in [first, first, next].enumerated() {
+            let brief = BriefCard(card, onViewed: model.trackBriefViewed).environment(\.appEnvironment, env)
+            try await HostedWindow.run(width: 390, height: 844, brief) { window in
+                try await window.wait("brief appearance") {
+                    tracked.filter { $0 == .screenViewed(.coachBrief) }.count == index + 1
+                }
+                #expect(tracked.filter { $0 == .coachAction(.briefViewed) }.count == (index == 2 ? 2 : 1))
+            }
+        }
+    }
 
     private static let slices: [CoachRowContent.Slice] = [.fitness, .nutrition, .sleep]
 

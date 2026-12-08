@@ -76,6 +76,7 @@ final class CoachBriefModel {
     @ObservationIgnored private var invalidatedAt: Date?
     /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
     @ObservationIgnored private var memo: (key: PresentationKey, value: CoachBriefPresentation)?
+    @ObservationIgnored private var viewedBrief: (binding: AccountBinding, day: String)?
     /// Once the status changes, all reads for that account day use the same explicit date.
     @ObservationIgnored private var statusRefresh: StatusRefresh?
 
@@ -111,6 +112,13 @@ final class CoachBriefModel {
 
     var owner: Owner { Owner(binding: AccountBinding(env), generation: generation) }
     func owns(_ owner: Owner) -> Bool { owner == self.owner }
+
+    func trackBriefViewed(day: String) {
+        let binding = AccountBinding(env)
+        guard viewedBrief?.binding != binding || viewedBrief?.day != day else { return }
+        viewedBrief = (binding, day)
+        env.analytics.track(.coachAction(.briefViewed))
+    }
 
     /// `today.recommendation`, the newest answer too (the kill switch), signed in or Demo (`AppEnvironment`).
     var enabled: Bool { env.coachBriefEnabled }

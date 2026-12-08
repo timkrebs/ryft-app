@@ -332,6 +332,7 @@ struct RyftApp: App {
                 .task {
                     appDelegate.handlers = PushHandlers(registrar: screens.push, router: screens.router,
                                                         coordinator: coordinator, reads: state.env.reads,
+                                                        analytics: env.analytics,
                                                         settled: { [repository = state.repository] in
                                                             await repository.settledBeforeCompletion()
                                                         },

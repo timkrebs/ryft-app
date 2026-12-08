@@ -2,11 +2,7 @@ import Foundation
 import Testing
 @testable import Ryft
 
-/// The privacy-version gate (platform D322): the sync events and the Quick log action go only while the account's
-/// current consent and the policy in force are versions that name that event (privacy 2026-11-28, 2026-12-01 and
-/// 2026-12-08 §7 name them), on top of the flag, the config and the opt-in. The check-in is named by no version. A
-/// version that doesn't name an event, or an unknown one, drops it before the sink; every other event is untouched.
-/// When the standing stops naming an event it named, the queue goes.
+/// A policy-named event reaches the sink only when both the consent and the policy in force name it.
 @Suite("Analytics: the privacy-version gate")
 @MainActor
 struct AnalyticsPolicyGateTests {
@@ -15,34 +11,47 @@ struct AnalyticsPolicyGateTests {
     /// The privacy version in force since 2026-12-01.
     nonisolated private static let current = "2026-12-01"
     nonisolated private static let december8 = "2026-12-08"
+    nonisolated private static let december17 = "2026-12-17"
 
-    /// One of each policy-named event.
-    private let gated: [AnalyticsEvent] = [
+    private let earlier: [AnalyticsEvent] = [
         .syncTriggered(.homescreenTopRight, previousState: .stale),
         .syncCompleted(.profileButton, status: .success, duration: .under1000, connectedProviders: .none),
         .quickLogAction(.logMeal),
+    ]
+
+    private let beta: [AnalyticsEvent] = [
+        .mealPhoto(.saved(.library, items: .twoToThree, edits: .one)),
+        .hydrationAction(.manualAdded, source: .card),
+        .coachAction(.statusSet),
+        .notificationOpened(.wake),
         .recoveryCheckin(.opened),
         .plus(.offerViewed),
         .onboardingStepResult(.notifications, .allowed),
     ]
 
+    /// One of each policy-named event.
+    private var gated: [AnalyticsEvent] { earlier + beta }
+
     /// An event every version in force names.
-    private let ungated = AnalyticsEvent.screenViewed(.today)
+    private let ungated = AnalyticsEvent.screenViewed(.coachBrief)
 
     @Test func thePolicyNamedEventsMatchTheCatalog() {
         #expect(AnalyticsCatalog.policyNamedEvents == Set(gated.map(\.name)))
         #expect(AnalyticsCatalog.policyNamedEvents.isSubset(of: AnalyticsCatalog.eventNames))
     }
 
-    /// The published §7 names the sync events and the Quick log action. The morning check-in has no naming version.
     @Test func eachEventHasItsOwnNamingVersions() {
         #expect(AnalyticsCatalog.namingPolicyVersions == [
             "sync_triggered": [Self.named, Self.current, Self.december8],
             "sync_completed": [Self.named, Self.current, Self.december8],
             "quick_log_action": [Self.named, Self.current, Self.december8],
-            "recovery_checkin": [],
-            "plus": [],
-            "onboarding_step_result": [],
+            "meal_photo": [Self.december17],
+            "hydration_action": [Self.december17],
+            "coach_action": [Self.december17],
+            "notification_opened": [Self.december17],
+            "recovery_checkin": [Self.december17],
+            "plus": [Self.december17],
+            "onboarding_step_result": [Self.december17],
         ])
     }
 
@@ -50,23 +59,22 @@ struct AnalyticsPolicyGateTests {
         gated.filter { AnalyticsCatalog.namingPolicyVersions[$0.name]?.contains(Self.current) == true }
     }
 
-    /// Every version there is or was, a later one, and odd values: the check-in goes under none of them.
-    @Test(arguments: [nil, "2026-11-20", "2026-11-26", named, current, "2026-12-15", "2027-01-01", "", " 2026-11-28"])
-    func checkinAndStepResultsAreDroppedUnderEveryVersion(version: String?) {
-        for inForce in [nil, "2026-11-26", Self.named, Self.current, version] {
-            #expect(!Analytics.policyCovers("recovery_checkin", .init(consented: version, inForce: inForce)))
-            #expect(!Analytics.policyCovers("onboarding_step_result", .init(consented: version, inForce: inForce)))
-        }
+    @Test(arguments: [
+        Analytics.PolicyStanding(consented: december17, inForce: december17),
+        Analytics.PolicyStanding(consented: december8, inForce: december8),
+        Analytics.PolicyStanding(consented: december8, inForce: december17),
+        Analytics.PolicyStanding(consented: december17, inForce: december8),
+        Analytics.PolicyStanding(consented: "2027-01-01", inForce: "2027-01-01"),
+        Analytics.PolicyStanding.unknown,
+    ])
+    func betaEventsRequireConsentAndPolicyInForceOnDecember17(standing: Analytics.PolicyStanding) {
         let rig = AnalyticsRig()
-        rig.policy.standing = .init(consented: version, inForce: version)
+        rig.policy.standing = standing
         rig.optIn()
-        rig.analytics.track(.recoveryCheckin(.opened))
-        rig.analytics.track(.recoveryCheckin(.saved))
-        rig.analytics.track(.recoveryCheckin(.skipped))
-        rig.analytics.track(.onboardingStepResult(.health, .skipped))
-        rig.analytics.track(.onboardingStepResult(.notifications, .notAllowed))
-        rig.analytics.track(ungated)
-        #expect(rig.sink.captures.map(\.name) == [ungated.name])
+        for event in beta + [ungated] { rig.analytics.track(event) }
+        let version = Self.december17
+        let expected = standing == .init(consented: version, inForce: version) ? beta + [ungated] : [ungated]
+        #expect(rig.sink.captures == expected.map { .init(name: $0.name, properties: $0.properties) })
         #expect(rig.refusals.isEmpty)
     }
 

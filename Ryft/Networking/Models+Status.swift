@@ -2,8 +2,9 @@
 // `flags["today.recommendation"]` (platform PR #287). Decoded with the shared decoder (`APIClient.jsonDecoder`: snake_case
 // keys, RFC3339 dates).
 //
-// A status says something about the user's health. Nothing here is ever logged or sent to analytics. `DailyScore` never
-// writes it back (see `DailyScore.athleteStatus`); `TrendSeries` does, because Insights paints from its cache, and
+// A status says something about the user's health. Which one the user chose is never logged or sent to analytics;
+// analytics records only that a status was set (`coach_action` with `status_set`). `DailyScore` never writes it back
+// (see `DailyScore.athleteStatus`); `TrendSeries` does, because Insights paints from its cache, and
 // `Repository.forgetStatusMarks()` strips the cached marks when the confirmed grant changes (design note K2, §3.4).
 //
 // Responses are OPEN (`AthleteStatus` keeps whatever arrived, like `CoachOpenCode`; an unknown value shows like

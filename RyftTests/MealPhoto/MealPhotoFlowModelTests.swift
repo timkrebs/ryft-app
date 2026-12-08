@@ -7,6 +7,140 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct MealPhotoFlowModelTests {
+    @Test func aSavedPhotoTracksOnlyItsSourceAndDistinctItemEditBuckets() async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        rig.api.confirmResults = [.success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))]
+
+        rig.model.sourcePickerOpened()
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        let first = try #require(review.rows.first)
+        review.removeRow(first.id)
+        let selectedName = "Papaya and ginger"
+        let food = NutritionFoodMatch(id: UUID(), name: selectedName, brand: "", type: "generic", quality: "generic")
+        let added = try #require(review.addFood(food))
+        review.setAmount(.init(foodId: food.id, quantity: 237, unit: "g"), for: added)
+        review.setAmount(.init(foodId: food.id, quantity: 319, unit: "g"), for: added)
+        await review.save()
+        await review.leave()
+        rig.model.cancel()
+
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
+            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .twoToThree)),
+        ])
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(!value.contains(selectedName) && !value.contains("237") && !value.contains("319"))
+            }
+        }
+    }
+
+    @Test func cancellingThePickerWithoutAPhotoTracksOneDiscardWithoutASource() {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.model.sourcePickerOpened()
+        rig.model.cancel()
+        rig.model.cancel()
+        #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.discarded(nil))])
+    }
+
+    @Test(arguments: [false, true])
+    func libraryDismissalSettlesBeforeTheSelectedPhotoIsLoaded(hasSelection: Bool) async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.model.sourcePickerOpened()
+        let source = try #require(await rig.model.authorizeSource())
+        rig.model.libraryPickerFinished(hasSelection: hasSelection)
+
+        if hasSelection {
+            #expect(tracked == [.mealPhoto(.pickerOpened)])
+            let jpeg = try MealPhotoPreparer.prepare(Self.solidImage(), orientation: .up).jpeg
+            await rig.model.photoChosen(jpeg, source: source)
+            #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.library))])
+        } else {
+            rig.model.cancel()
+            #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.discarded(nil))])
+        }
+    }
+
+    @Test func leavingDuringASaveTracksSavedWhenTheDraftWasConfirmed() async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        rig.api.confirmResults = [.failure(.http(503, ""))]
+        rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed"))
+        rig.api.mealResult = .success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))
+
+        rig.model.sourcePickerOpened()
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        rig.api.onConfirm = { [weak review] in
+            #expect(review?.state == .saving)
+            await review?.leave()
+        }
+        await review.save()
+        await review.leave()
+
+        #expect(review.state == .saved)
+        #expect(rig.api.calls == ["me", "confirm", "draft", "meal"])
+        #expect(rig.api.discardedIDs.isEmpty)
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
+            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .zero)),
+        ])
+    }
+
+    @Test(arguments: AnalyticsMealPhotoOutcome.allCases)
+    func libraryAnalysisMapsTheResultAndTracksOneDiscard(expected: AnalyticsMealPhotoOutcome) async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        let outcome: MealPhotoUploadOutcome
+        switch expected {
+        case .recognized: outcome = .draft(MockMealPhoto.ready)
+        case .nothingRecognized: outcome = .draft(MockMealPhoto.noFood)
+        case .failed: outcome = .draft(MockMealPhoto.failed)
+        case .quotaReached: outcome = .quotaUsedUp(retryAfter: 500, requestID: "quota-request")
+        case .offline: outcome = .offline
+        }
+        rig.outcomes = [outcome]
+        let jpeg = try MealPhotoPreparer.prepare(Self.solidImage(), orientation: .up).jpeg
+        rig.model.sourcePickerOpened()
+        let source = try #require(await rig.model.authorizeSource())
+        await rig.model.photoChosen(jpeg, source: source)
+        if case .review(let review) = rig.model.state { await review.discard() }
+        rig.model.cancel()
+        rig.model.cancel()
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.library)),
+            .mealPhoto(.analysisFinished(.library, expected)), .mealPhoto(.discarded(.library)),
+        ])
+    }
+
     typealias Message = MealPhotoFlowModel.Message
     typealias Route = MealPhotoFlowModel.Route
 
@@ -261,6 +395,10 @@ struct MealPhotoFlowModelTests {
     @Test(arguments: [MealPhotoUploadOutcome.Gate.healthConsent, .plus, .invite])
     func routesPlatformGates(gate: MealPhotoUploadOutcome.Gate) async throws {
         let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
         rig.outcomes = [.gate(gate, requestID: "sample-gate")]
         try await rig.takePhoto()
 
@@ -270,6 +408,7 @@ struct MealPhotoFlowModelTests {
         default: rig.expectIdle()
         }
         #expect(rig.model.photo == nil)
+        #expect(tracked == [.mealPhoto(.photoTaken(.camera))])
     }
 
     @Test(arguments: [nil, .declined, .granted] as [AIConsentChoice?])
@@ -433,11 +572,13 @@ struct MealPhotoFlowModelTests {
         var transport: FakeMealPhotoTransport?
         var session: MealPhotoSession?
         var pendingDeletion: MealPhotoPendingDeletion?
+        var analytics: Analytics?
         lazy var model = MealPhotoFlowModel(
             session: session ?? MealPhotoSession(api: api), connectivity: connectivity,
             consumedAt: Date(timeIntervalSince1970: 1_796_668_200), timezone: "Europe/Berlin", mealType: "dinner",
             catalogLocale: NutritionCatalogLocale(locale: Locale(identifier: "en_US"), appLanguage: "de-DE"),
             pendingDeletion: pendingDeletion,
+            analytics: analytics,
             canSend: canSend,
             upload: { [unowned self] body, canSend in
                 if let transport { return await MealPhotoUpload(transport: transport, clock: clock).run(body: body, canSend: canSend) }

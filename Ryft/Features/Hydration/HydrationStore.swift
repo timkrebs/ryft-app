@@ -322,14 +322,15 @@ final class HydrationStore {
          caffeineMg.map { ($0 / 2).rounded(Rounding.rule) })
     }
 
-    func undo(_ logID: UUID) {
-        guard prepareAccount(), state.visibleLogs[logID] != nil else { return }
+    @discardableResult
+    func undo(_ logID: UUID) -> Bool {
+        guard prepareAccount(), state.visibleLogs[logID] != nil else { return false }
         state.stageHealthChange(.delete, for: logID)
         if let index = unattemptedCreate(logID) {
             state.queue.remove(at: index)
-            staged()
+            return staged()
         } else {
-            enqueue(.deleteLog(logID))
+            return enqueue(.deleteLog(logID)).durable
         }
     }
 

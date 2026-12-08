@@ -52,11 +52,13 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     func setWritesEnabled(_ on: Bool) async {
         guard let owner = prepareAccount(), isAvailable else { return }
         guard on else {
+            let wasEnabled = settings.writesEnabled
             cancelSaves()
             settings.writesEnabled = false
             settings.writeSession = nil
             denied = false
             persist()
+            if wasEnabled { env.analytics.track(.hydrationAction(.healthWriteOff, source: .settings)) }
             retryPending()
             return
         }
@@ -76,10 +78,12 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
                 sync.settings.requestedAccess = true
             }
             let allowed = sync.health.canWrite(.water)
-            if allowed, !sync.settings.writesEnabled { sync.settings.writeSession = UUID() }
+            let enabled = allowed && !sync.settings.writesEnabled
+            if enabled { sync.settings.writeSession = UUID() }
             sync.settings.writesEnabled = allowed
             sync.denied = !sync.settings.writesEnabled
             sync.persist()
+            if enabled { sync.env.analytics.track(.hydrationAction(.healthWriteOn, source: .settings)) }
             await sync.reconcilePending(as: owner)
         }.value
     }

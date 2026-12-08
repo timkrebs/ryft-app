@@ -46,6 +46,7 @@ struct CoachRow: View {
     private let action: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.appEnvironment) private var env
 
     init(_ content: CoachRowContent, action: @escaping () -> Void) {
         self.content = content
@@ -53,7 +54,10 @@ struct CoachRow: View {
     }
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if content.opens == .why { env.analytics.track(.coachAction(.recommendationOpened)) }
+            action()
+        } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(verbatim: content.kicker)

@@ -157,10 +157,14 @@ final class MealPhotoReviewModel {
     private let pendingDeletion: MealPhotoPendingDeletion?
     private let onDiscardStarted: () -> Void
     private let onSaved: (NutritionMeal) -> Void
+    private let onSavedCounts: (AnalyticsSmallCount, AnalyticsSmallCount) -> Void
+    private let onDiscarded: () -> Void
     private var originalContext: (consumedAt: Date?, timezone: String?, mealType: String?)
     @ObservationIgnored private var unitChoices: [UUID: UnitChoices] = [:]
     private var replayBody: Data?
     @ObservationIgnored private var leaveRequested = false
+    @ObservationIgnored private var editedRows: Set<UUID> = []
+    @ObservationIgnored private var submittedCounts: (items: AnalyticsSmallCount, edits: AnalyticsSmallCount)?
     let draftID: UUID
     private(set) var language: String?
     private(set) var discardRequestID: String?
@@ -174,12 +178,16 @@ final class MealPhotoReviewModel {
 
     init(draft: NutritionRecognitionDraft, session: MealPhotoSession, connectivity: ConnectivityMonitor,
          pendingDeletion: MealPhotoPendingDeletion? = nil, onDiscardStarted: @escaping () -> Void = {},
-         onSaved: @escaping (NutritionMeal) -> Void = { _ in }, initialState: State = .editing) {
+         onSaved: @escaping (NutritionMeal) -> Void = { _ in },
+         onSavedCounts: @escaping (AnalyticsSmallCount, AnalyticsSmallCount) -> Void = { _, _ in },
+         onDiscarded: @escaping () -> Void = {}, initialState: State = .editing) {
         self.session = session
         self.connectivity = connectivity
         self.pendingDeletion = pendingDeletion
         self.onDiscardStarted = onDiscardStarted
         self.onSaved = onSaved
+        self.onSavedCounts = onSavedCounts
+        self.onDiscarded = onDiscarded
         draftID = draft.id
         language = draft.language
         originalContext = (draft.consumedAt, draft.timezone, draft.mealType)
@@ -236,7 +244,7 @@ final class MealPhotoReviewModel {
               let candidate = rows[index].candidates.first(where: { $0.foodID == foodID }),
               rows[index].chosenCandidate?.foodID != foodID else { return }
         rows[index].choose(candidate)
-        hasEdits = true
+        markEdited(rowID)
     }
 
     func setAmount(_ amount: NutritionMealSelection?, for rowID: UUID) {
@@ -247,19 +255,19 @@ final class MealPhotoReviewModel {
         }
         guard rows[index].amount != selection else { return }
         rows[index].amount = selection
-        hasEdits = true
+        markEdited(rowID)
     }
 
     func removeRow(_ rowID: UUID) {
         guard canEdit, let index = rowIndex(rowID) else { return }
         rows.remove(at: index)
-        hasEdits = true
+        markEdited(rowID)
     }
 
     func replaceFood(for rowID: UUID, with food: NutritionFoodMatch) {
         guard canEdit, let index = rowIndex(rowID) else { return }
         rows[index].replace(with: food)
-        hasEdits = true
+        markEdited(rowID)
     }
 
     @discardableResult
@@ -267,7 +275,7 @@ final class MealPhotoReviewModel {
         guard canEdit, rows.count < 50 else { return nil }
         let row = Row(food: food)
         rows.append(row)
-        hasEdits = true
+        markEdited(row.id)
         return row.id
     }
 
@@ -308,8 +316,12 @@ final class MealPhotoReviewModel {
                 body = try await Self.encode(confirm())
             }
             attemptedBody = body
+            let edits = AnalyticsSmallCount(editedRows.count)
+            submittedCounts = (AnalyticsSmallCount(rows.count), edits)
             let meal = try await session.perform { try await $0.confirmMealRecognition(id: draftID, encodedBody: body) }
             state = .saved
+            submittedCounts = nil
+            onSavedCounts(AnalyticsSmallCount(meal.items.count), edits)
             clearSuggestion()
             onSaved(meal)
         } catch {
@@ -329,6 +341,8 @@ final class MealPhotoReviewModel {
         default: break
         }
         let checkForSavedMeal = leaveRequested || replayBody != nil
+        let counts = submittedCounts
+        submittedCounts = nil
         state = .discarding
         clearSuggestion()
         onDiscardStarted()
@@ -340,9 +354,13 @@ final class MealPhotoReviewModel {
                draft.state == .confirmed, let mealID = draft.mealId {
                 let meal = try? await session.perform { try await $0.nutritionMeal(mealID) }
                 state = .saved
+                if let counts {
+                    onSavedCounts(meal.map { AnalyticsSmallCount($0.items.count) } ?? counts.items, counts.edits)
+                }
                 if let meal { onSaved(meal) }
                 return
             }
+            onDiscarded()
             do {
                 guard connectivity.isOnline else { throw URLError(.notConnectedToInternet) }
                 try await session.perform { try await $0.discardMealRecognition(id: id) }
@@ -406,6 +424,11 @@ final class MealPhotoReviewModel {
 
     private func rowIndex(_ rowID: UUID) -> Int? { rows.firstIndex { $0.id == rowID } }
 
+    private func markEdited(_ rowID: UUID) {
+        editedRows.insert(rowID)
+        hasEdits = true
+    }
+
     private func clearSuggestion() {
         rows = []
         clarifications = []
@@ -414,6 +437,7 @@ final class MealPhotoReviewModel {
         originalContext = (nil, nil, nil)
         replayBody = nil
         unitChoices = [:]
+        editedRows = []
     }
 
     @concurrent

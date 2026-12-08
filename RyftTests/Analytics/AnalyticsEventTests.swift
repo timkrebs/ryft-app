@@ -62,6 +62,10 @@ struct AnalyticsNameRow: Sendable, CustomTestStringConvertible {
         AnalyticsNameRow(event: .quickLogAction(.logMeal), name: "quick_log_action"),
         AnalyticsNameRow(event: .featureUsed(.dataExported), name: "feature_used"),
         AnalyticsNameRow(event: .recoveryCheckin(.opened), name: "recovery_checkin"),
+        AnalyticsNameRow(event: .mealPhoto(.pickerOpened), name: "meal_photo"),
+        AnalyticsNameRow(event: .hydrationAction(.manualAdded, source: .card), name: "hydration_action"),
+        AnalyticsNameRow(event: .coachAction(.briefViewed), name: "coach_action"),
+        AnalyticsNameRow(event: .notificationOpened(.morningScore), name: "notification_opened"),
         AnalyticsNameRow(event: .plus(.offerViewed), name: "plus"),
         AnalyticsNameRow(event: .errorShown(.s500, .none), name: "error_shown"),
         AnalyticsNameRow(event: AnalyticsEventFixture.searchCompleted, name: "nutrition_search_completed"),
@@ -92,6 +96,7 @@ struct AnalyticsEventTests {
             "onboarding_step", "health_access_requested", "first_sync_completed", "screen_viewed", "feature_used", "error_shown",
             "nutrition_search_completed", "nutrition_food_opened", "nutrition_food_logged", "nutrition_diary_reopened",
             "sync_triggered", "sync_completed", "recovery_checkin", "quick_log_action", "plus", "onboarding_step_result",
+            "meal_photo", "hydration_action", "coach_action", "notification_opened",
         ])
     }
 
@@ -102,6 +107,7 @@ struct AnalyticsEventTests {
             "today", "sleep", "strain", "insights", "profile", "my_day", "sleep_schedule", "workout_detail", "activity_detail",
             "train_session", "train_history", "train_plans", "plan_builder", "train_import", "journal", "notification_settings",
             "devices_and_sync", "sync_details", "report_problem", "nutrition", "quick_log", "profile_sheet",
+            "hydration", "stickers", "meal_photo", "coach_brief",
         ])
         #expect(raw(AnalyticsFeature.self) == [
             "train_session_started", "activity_added", "sleep_added", "journal_saved", "sleep_schedule_saved",
@@ -169,8 +175,12 @@ struct AnalyticsEventTests {
             .union(raw(AnalyticsSyncDuration.self))
             .union(raw(AnalyticsQuickLogAction.self))
             .union(raw(AnalyticsPlusAction.Kind.self)).union(raw(AnalyticsPlusFailure.self))
+            .union(raw(AnalyticsMealPhotoStep.Kind.self)).union(raw(AnalyticsMealPhotoSource.self))
+            .union(raw(AnalyticsMealPhotoOutcome.self)).union(raw(AnalyticsSmallCount.self))
+            .union(raw(AnalyticsHydrationAction.self)).union(raw(AnalyticsHydrationSource.self))
+            .union(raw(AnalyticsCoachAction.self)).union(raw(AnalyticsNotificationCategory.self))
         for value in all {
-            #expect(value.range(of: "^[a-z0-9_+]{1,40}$", options: .regularExpression) != nil, "\(value)")
+            #expect(value.range(of: "^[a-z0-9_+-]{1,40}$", options: .regularExpression) != nil, "\(value)")
             #expect(!AnalyticsCatalog.isUnsafeValue(value), "\(value)")
         }
     }
@@ -184,6 +194,10 @@ struct AnalyticsEventTests {
         let logs = AnalyticsNutritionEntryPoint.allCases.count * AnalyticsUnitMode.allCases.count * bools
         let syncs = AnalyticsSyncTrigger.allCases.count * (AnalyticsSyncPreviousState.allCases.count
             + AnalyticsSyncStatus.allCases.count * AnalyticsSyncDuration.allCases.count * AnalyticsConnectedProviders.allCases.count)
+        // The picker and a discard without a photo, then pickup, discard, analysis and save shapes per source.
+        let buckets = AnalyticsSmallCount.allCases.count
+        let photos = 2 + AnalyticsMealPhotoSource.allCases.count * (2 + AnalyticsMealPhotoOutcome.allCases.count + buckets * buckets)
+        let hydration = AnalyticsHydrationAction.allCases.count * AnalyticsHydrationSource.allCases.count
         let expected = OnboardingStepName.allCases.count + 2 + AnalyticsScreen.allCases.count + AnalyticsFeature.allCases.count
             + AnalyticsErrorStatus.allCases.count * AnalyticsErrorCode.allCases.count
             + searches + opens + logs + bools + syncs + AnalyticsRecoveryCheckinAction.allCases.count
@@ -191,6 +205,7 @@ struct AnalyticsEventTests {
             + AnalyticsQuickLogAction.allCases.count + 16
             // Plus: seven actions, and a failed activation per failure (`none` is no failure).
             + 7 + AnalyticsPlusFailure.allCases.count - 1
+            + photos + hydration + AnalyticsCoachAction.allCases.count + AnalyticsNotificationCategory.allCases.count
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -210,6 +225,25 @@ struct AnalyticsEventTests {
         case .quickLogAction: return ["action": raw(AnalyticsQuickLogAction.self)]
         case .featureUsed: return ["feature": raw(AnalyticsFeature.self)]
         case .recoveryCheckin: return ["action": raw(AnalyticsRecoveryCheckinAction.self)]
+        case .mealPhoto(let step):
+            var keys = ["step": raw(AnalyticsMealPhotoStep.Kind.self)]
+            switch step {
+            case .pickerOpened, .discarded(nil): break
+            case .photoTaken, .discarded(.some):
+                keys["source"] = raw(AnalyticsMealPhotoSource.self)
+            case .analysisFinished:
+                keys["source"] = raw(AnalyticsMealPhotoSource.self)
+                keys["outcome"] = raw(AnalyticsMealPhotoOutcome.self)
+            case .saved:
+                keys["source"] = raw(AnalyticsMealPhotoSource.self)
+                keys["items"] = raw(AnalyticsSmallCount.self)
+                keys["edits"] = raw(AnalyticsSmallCount.self)
+            }
+            return keys
+        case .hydrationAction:
+            return ["action": raw(AnalyticsHydrationAction.self), "source": raw(AnalyticsHydrationSource.self)]
+        case .coachAction: return ["action": raw(AnalyticsCoachAction.self)]
+        case .notificationOpened: return ["category": raw(AnalyticsNotificationCategory.self)]
         case .plus(.activationFailed): return ["action": ["activation_failed"], "failure": raw(AnalyticsPlusFailure.self)]
         case .plus:
             return ["action": raw(AnalyticsPlusAction.Kind.self).subtracting(["activation_failed"]), "failure": ["none"]]
@@ -266,7 +300,8 @@ struct AnalyticsEventTests {
     /// (`.plus(.activationFailed(…))`).
     private func leaves(_ value: Any) -> [Any] {
         let mirror = Mirror(reflecting: value)
-        guard mirror.displayStyle == .tuple || (mirror.displayStyle == .enum && !(value is any AnalyticsToken)) else {
+        guard mirror.displayStyle == .tuple || mirror.displayStyle == .optional
+                || (mirror.displayStyle == .enum && !(value is any AnalyticsToken)) else {
             return [value]
         }
         return mirror.children.flatMap { leaves($0.value) }

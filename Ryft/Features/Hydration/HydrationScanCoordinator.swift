@@ -23,6 +23,7 @@ final class HydrationScanCoordinator {
         let goalMl: Int
         let shownAt: Date
         let serving: HydrationStore.Serving
+        let source: AnalyticsHydrationSource
     }
 
     enum Notice: Equatable {
@@ -31,6 +32,7 @@ final class HydrationScanCoordinator {
 
     let store: HydrationStore
     private let clock: any AppClock
+    private let analytics: Analytics
     private let isVoiceOverRunning: @MainActor () -> Bool
     private var currentPresentation: Presentation?
     private var currentBanner: Banner?
@@ -53,6 +55,7 @@ final class HydrationScanCoordinator {
          isVoiceOverRunning: @escaping @MainActor () -> Bool = { UIAccessibility.isVoiceOverRunning }) {
         self.store = store
         self.clock = state.env.clock
+        self.analytics = state.env.analytics
         self.isVoiceOverRunning = isVoiceOverRunning
         state.forgetsAccountState { [weak self] in self?.clearScan() }
     }
@@ -82,6 +85,7 @@ final class HydrationScanCoordinator {
         guard generation == scanGeneration, store.scanAvailable, !Task.isCancelled else { return }
         guard let tag else {
             currentPresentation = .setup(tagID: id, restoreRevision: store.tombstoneRevision(id))
+            analytics.track(.hydrationAction(.tagScanUnknown, source: .nfc))
             return
         }
         if let last = store.recentLog(forTag: id, within: 120) {
@@ -112,6 +116,7 @@ final class HydrationScanCoordinator {
     func choose(half: Bool) {
         guard case .askPortion(let tag) = presented else { return }
         dismissPresentation()
+        analytics.track(.hydrationAction(.halfAnswered, source: .nfc))
         log(tag, half: half)
     }
 
@@ -135,13 +140,13 @@ final class HydrationScanCoordinator {
     func deleteLast() {
         guard case .duplicate(_, let id) = presented else { return }
         dismissPresentation()
-        store.undo(id)
+        if store.undo(id) { analytics.track(.hydrationAction(.undone, source: .nfc)) }
     }
 
-    func quickAdd(volumeMl: Int) {
+    func quickAdd(volumeMl: Int, source: AnalyticsHydrationSource = .quickLog) {
         guard store.scanAvailable, Self.quickAddVolumeRange.contains(volumeMl) else { return }
         clearScan()
-        log(tag: nil, volumeMl: volumeMl, drinkType: "water", caffeineMg: nil, source: .quickAdd)
+        log(tag: nil, volumeMl: volumeMl, drinkType: "water", caffeineMg: nil, source: source)
     }
 
     func adjustToHalf() {
@@ -153,7 +158,7 @@ final class HydrationScanCoordinator {
     func undo() {
         guard let banner else { return }
         dismissBanner()
-        store.undo(banner.logID)
+        if store.undo(banner.logID) { analytics.track(.hydrationAction(.undone, source: banner.source)) }
     }
 
     func dismissPresentation() { currentPresentation = nil }
@@ -180,7 +185,7 @@ final class HydrationScanCoordinator {
     func retrySave() {
         guard store.scanAvailable, let unsavedBanner, store.retryDrinkSave(unsavedBanner.logID) else { return }
         self.unsavedBanner = nil
-        show(unsavedBanner)
+        showLogged(unsavedBanner)
     }
 
     private func clearScan() {
@@ -197,21 +202,23 @@ final class HydrationScanCoordinator {
         log(tag: tag, volumeMl: portion.volumeMl, drinkType: drinkType, caffeineMg: portion.caffeineMg, source: .nfc)
     }
 
-    private func log(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?, source: HydrationLogSource) {
-        let staged = store.logDrink(tag: tag, volumeMl: volumeMl, drinkType: drinkType, caffeineMg: caffeineMg, source: source)
+    private func log(tag: HydrationTag?, volumeMl: Int, drinkType: String, caffeineMg: Double?, source: AnalyticsHydrationSource) {
+        let staged = store.logDrink(tag: tag, volumeMl: volumeMl, drinkType: drinkType, caffeineMg: caffeineMg,
+                                    source: tag == nil ? .quickAdd : .nfc)
         let serving = HydrationStore.Serving(volumeMl: tag?.volumeMl ?? volumeMl, caffeineMg: tag?.caffeineMg)
         let banner = Banner(logID: staged.id, tagName: tag?.name, volumeMl: volumeMl, todayTotalMl: store.todayTotalMl,
-                            goalMl: store.goal(for: store.today).goalMl, shownAt: clock.now(), serving: serving)
+                            goalMl: store.goal(for: store.today).goalMl, shownAt: clock.now(), serving: serving, source: source)
         if staged.durable {
-            show(banner)
+            showLogged(banner)
         } else {
             unsavedBanner = banner
         }
     }
 
-    private func show(_ banner: Banner) {
+    private func showLogged(_ banner: Banner) {
         currentBanner = banner
         hapticTrigger += 1
+        analytics.track(.hydrationAction(banner.source == .nfc ? .tagScanLogged : .manualAdded, source: banner.source))
     }
 
     func bannerAppeared() {

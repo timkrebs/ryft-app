@@ -73,11 +73,14 @@ final class MealPhotoFlowModel {
     private let canSend: SendGate
     private let upload: (Data, @escaping SendGate) async -> MealPhotoUploadOutcome
     private let pendingDeletion: MealPhotoPendingDeletion?
+    private let analytics: Analytics?
     private let onDiscardStarted: () -> Void
     private let onSaved: (NutritionMeal) -> Void
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var operationID: UUID?
     @ObservationIgnored private var sourceAuthorization: (id: UUID, revision: String)?
+    @ObservationIgnored private var tracksPhotoFlow = false
+    @ObservationIgnored private var analyticsSource: AnalyticsMealPhotoSource?
     private var captured: CapturedPhoto?
     private(set) var state: State
     private(set) var hidesEntry = false
@@ -95,6 +98,7 @@ final class MealPhotoFlowModel {
 
     init(session: MealPhotoSession, connectivity: ConnectivityMonitor, consumedAt: Date, timezone: String,
          mealType: String, catalogLocale: NutritionCatalogLocale, pendingDeletion: MealPhotoPendingDeletion? = nil,
+         analytics: Analytics? = nil,
          canSend: @escaping SendGate = { true }, upload: @escaping (Data, @escaping SendGate) async -> MealPhotoUploadOutcome,
          onDiscardStarted: @escaping () -> Void = {},
          onSaved: @escaping (NutritionMeal) -> Void = { _ in }, initialState: State = .idle) {
@@ -105,12 +109,31 @@ final class MealPhotoFlowModel {
         self.mealType = mealType
         language = catalogLocale.language
         self.pendingDeletion = pendingDeletion
+        self.analytics = analytics
         self.canSend = canSend
         self.upload = upload
         self.onDiscardStarted = onDiscardStarted
         self.onSaved = onSaved
         state = initialState
         if case .route(.featureOff) = initialState { hidesEntry = true }
+    }
+
+    func sourcePickerOpened() {
+        tracksPhotoFlow = true
+        track(.pickerOpened)
+    }
+
+    /// Records a departure while the picker or analysis still owns the terminal event.
+    func trackAbandonment() {
+        guard tracksPhotoFlow else { return }
+        tracksPhotoFlow = false
+        let source = analyticsSource
+        analyticsSource = nil
+        track(.discarded(source))
+    }
+
+    func libraryPickerFinished(hasSelection: Bool) {
+        if !hasSelection { trackAbandonment() }
     }
 
     /// One source presentation, with the revision read before the camera or library opens.
@@ -185,7 +208,11 @@ final class MealPhotoFlowModel {
         operation?.cancel()
         operation = nil
         operationID = nil
-        if case .review(let review) = state { Task { await review.leave() } }
+        if case .review(let review) = state {
+            Task { await review.leave() }
+        } else {
+            trackAbandonment()
+        }
         close()
     }
 
@@ -200,6 +227,12 @@ final class MealPhotoFlowModel {
         let authorization = sourceAuthorization
         dropPhoto()
         guard canSend(), session.isCurrent else { close(); return }
+        if let authorization, authorization.id == source {
+            let photoSource = AnalyticsMealPhotoSource(method)
+            tracksPhotoFlow = true
+            analyticsSource = photoSource
+            track(.photoTaken(photoSource))
+        }
         state = .preparing
         await run {
             do {
@@ -212,6 +245,9 @@ final class MealPhotoFlowModel {
                 self.captured = CapturedPhoto(photo: photo, method: method, revision: authorization.revision)
             } catch {
                 guard !Task.isCancelled else { return }
+                if let authorization, authorization.id == source {
+                    self.track(.analysisFinished(AnalyticsMealPhotoSource(method), .failed))
+                }
                 self.show(.imageUnsupported, next: .tryAnotherPhoto)
                 return
             }
@@ -238,15 +274,53 @@ final class MealPhotoFlowModel {
     private func sendPreparedPhoto() async {
         guard !Task.isCancelled else { return }
         guard canSend(), session.isCurrent else { close(); return }
-        guard connectivity.isOnline else { show(.offline, next: .tryAgain); return }
-        guard captured != nil else { show(.freshPhotoRequired, next: .tryAnotherPhoto); return }
+        guard let captured else { show(.freshPhotoRequired, next: .tryAnotherPhoto); return }
+        let source = AnalyticsMealPhotoSource(captured.method)
+        guard connectivity.isOnline else {
+            track(.analysisFinished(source, .offline))
+            show(.offline, next: .tryAgain)
+            return
+        }
         do {
             let outcome = try await uploadCapturedPhoto()
             try Task.checkCancellation()
-            await show(outcome)
+            if let result = analyticsOutcome(outcome) { track(.analysisFinished(source, result)) }
+            await show(outcome, source: source)
         } catch {
+            if !Task.isCancelled, !error.isCancellation {
+                track(.analysisFinished(source, analysisFailure(error)))
+            }
             handleReadFailure(error)
         }
+    }
+
+    private func analyticsOutcome(_ outcome: MealPhotoUploadOutcome) -> AnalyticsMealPhotoOutcome? {
+        switch outcome {
+        case .draft(let draft):
+            switch draft.state {
+            case .ready: return draft.items.isEmpty ? .nothingRecognized : .recognized
+            case .noFood: return .nothingRecognized
+            default: return .failed
+            }
+        case .quotaUsedUp: return .quotaReached
+        case .offline: return .offline
+        case .unavailable(.abandoned, _) where !connectivity.isOnline: return .offline
+        case .failed(let error): return analysisFailure(error)
+        case .gate, .featureOff, .signedOut, .cancelled: return nil
+        default: return .failed
+        }
+    }
+
+    private func analysisFailure(_ error: Error) -> AnalyticsMealPhotoOutcome {
+        if case APIError.transport(let inner) = error { return analysisFailure(inner) }
+        if (error as? APIError)?.code == .recognitionQuota { return .quotaReached }
+        if (error as? URLError)?.code == .notConnectedToInternet || !connectivity.isOnline { return .offline }
+        return .failed
+    }
+
+    private func track(_ step: AnalyticsMealPhotoStep) {
+        guard session.isCurrent else { return }
+        analytics?.track(.mealPhoto(step))
     }
 
     private func uploadCapturedPhoto() async throws -> MealPhotoUploadOutcome {
@@ -262,16 +336,23 @@ final class MealPhotoFlowModel {
         }
     }
 
-    private func show(_ outcome: MealPhotoUploadOutcome) async {
+    private func show(_ outcome: MealPhotoUploadOutcome, source: AnalyticsMealPhotoSource) async {
         switch outcome {
         case .draft(let draft):
             switch draft.state {
             case .ready:
+                // Review owns the terminal event, including when a save finishes after the cover closes.
+                tracksPhotoFlow = false
+                analyticsSource = nil
                 state = .review(MealPhotoReviewModel(draft: draft, session: session, connectivity: connectivity,
                                                     pendingDeletion: pendingDeletion, onDiscardStarted: { [weak self] in
                     self?.dropPhoto()
                     self?.onDiscardStarted()
-                }, onSaved: onSaved))
+                }, onSaved: onSaved, onSavedCounts: { [analytics, session] items, edits in
+                    if session.isCurrent { analytics?.track(.mealPhoto(.saved(source, items: items, edits: edits))) }
+                }, onDiscarded: { [analytics, session] in
+                    if session.isCurrent { analytics?.track(.mealPhoto(.discarded(source))) }
+                }))
             case .noFood: show(.noFood, next: .tryAnotherPhoto)
             case .failed:
                 if draft.failureReason == .unclear || draft.failureReason == .invalidAnswer {

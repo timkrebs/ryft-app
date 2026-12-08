@@ -71,7 +71,7 @@ struct QuickLogSheet: View {
         }
         guard let waterVolume, waterAccount?.isCurrent(in: env) == true, showsWaterAction else { return }
         dismiss()
-        screens?.hydrationScan.quickAdd(volumeMl: waterVolume)
+        screens?.hydrationScan.quickAdd(volumeMl: waterVolume, source: .quickLog)
     }
 
     private func title(_ action: QuickLogRoute) -> Text {

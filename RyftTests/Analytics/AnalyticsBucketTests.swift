@@ -12,6 +12,8 @@ struct AnalyticsIntBucketRow: Sendable, CustomTestStringConvertible {
         pairs.map { AnalyticsIntBucketRow(input: $0.0, expected: $0.1) }
     }
 
+    static let smallCount = rows([(-1, "0"), (0, "0"), (1, "1"), (2, "2-3"), (3, "2-3"), (4, "4+"), (Int.max, "4+")])
+
     static let queryLength = rows([
         (Int.min, "1_2"), (-1, "1_2"), (0, "1_2"), (1, "1_2"), (2, "1_2"), (3, "3_5"), (5, "3_5"), (6, "6_10"), (10, "6_10"),
         (11, "11_20"), (20, "11_20"), (21, "21+"), (100, "21+"), (Int.max, "21+"),
@@ -66,6 +68,11 @@ struct AnalyticsBoolRow: Sendable, CustomTestStringConvertible {
 @MainActor
 struct AnalyticsBucketTests {
     // MARK: A4: boundaries (each init is total, so every row has an answer)
+
+    @Test(arguments: AnalyticsIntBucketRow.smallCount)
+    func smallCountBuckets(_ row: AnalyticsIntBucketRow) {
+        #expect(AnalyticsSmallCount(row.input).rawValue == row.expected)
+    }
 
     @Test(arguments: AnalyticsIntBucketRow.queryLength)
     func queryLengthBuckets(_ row: AnalyticsIntBucketRow) {

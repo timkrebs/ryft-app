@@ -33,6 +33,45 @@ struct PushCategoryPlaceholderTests {
 }
 
 struct PushPresentationTests {
+    @Test @MainActor func onlyDefaultTapsWithAKnownCategoryAreTracked() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        let unknown = "A personal category"
+        AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                          categoryIdentifier: unknown, matches: true, analytics: rig.analytics)
+        AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDismissActionIdentifier,
+                                          categoryIdentifier: PushCategories.bedtime, matches: true, analytics: rig.analytics)
+        AppDelegate.trackNotificationOpen(actionIdentifier: "CUSTOM_ACTION",
+                                          categoryIdentifier: PushCategories.bedtime, matches: true, analytics: rig.analytics)
+        #expect(tracked.isEmpty)
+        #expect(AnalyticsNotificationCategory(categoryIdentifier: unknown) == nil)
+
+        for id in PushCategories.ids {
+            AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                              categoryIdentifier: id, matches: true, analytics: rig.analytics)
+        }
+        #expect(tracked.map(\.properties) == PushCategories.ids.map { ["category": $0.lowercased()] })
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(!value.contains(unknown))
+            }
+        }
+    }
+
+    @Test @MainActor func tappingAnotherAccountsNotificationDoesNotTrackAnOpen() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        let category = PushCategories.bedtime
+        let matches = PushPresentation.accountMatches(category: category, isLocal: true, account: "acct-a",
+                                                      currentAccount: "acct-b", isDemo: false)
+        AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                          categoryIdentifier: category, matches: matches, analytics: rig.analytics)
+        #expect(tracked.isEmpty)
+    }
+
     private let all: UNNotificationPresentationOptions = [.banner, .list, .sound]
     private let quiet: UNNotificationPresentationOptions = [.banner, .list]
 
