@@ -135,13 +135,20 @@ contributions in points) are not served and are placeholders.
 | Unknown muscle | a name outside the enum | Ignored (`MuscleFreshness.known`). |
 | Building load | `training_load.muscular.state == nil` | The load value with "building, N of 21 days", no band. |
 
-## 7. Open decisions
+## 7. Decisions (were open; the owner answered audit 2 on 2026-12-08)
 
-1. Which figure for `Sex.unspecified`.
-2. Split the shoulder shape into three, or show the lowest freshness of the three.
-3. Keep Nacken and Schienbein as grey shapes or remove them.
-4. Does the Fitness tab's first screenful really start with the figure, above the day's strain.
-5. A floor for the strength of a fatigued muscle (section 4).
+1. `Sex.unspecified` or no sex: the male figure (A-1).
+2. Shoulders: one shape per side, coloured with the lowest freshness of the three shoulder muscles (A-2).
+3. Nacken and Schienbein stay as grey shapes that can't be tapped (A-3).
+4. Fitness shows the day's strain first, then the figure (A-4).
+5. A fatigued muscle has a strength of at least 0.5 (A-5).
+6. Load mode lists all 18 muscles, sorted by sets (A-6).
+7. `f10` has no "Letzte 7 Tage" chart (A-7).
+
+**Light mode (2026-12-08, ADR 0030 §5).** The frames `f1`, `f7`–`f11` and `f13` exist on the page `Hell · App` too
+(node IDs in `../../2026-12-08-light-mode/frames.md`). In dark the body is glass as in section 1. In light it is a
+grey body with a white outline, and the muscle fills fade to white instead of dark. The `muscle/*` colours are the
+same in both modes. The light frames are read in the muscle map PR (plan PR 5).
 
 ## 8. Accessibility
 

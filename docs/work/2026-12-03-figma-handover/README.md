@@ -4,7 +4,12 @@ The prototype is a Figma file with 61 German screens and their click-through lin
 to bring the app and the prototype together: where each frame is, how its colours and type map to the app's tokens,
 where the app already differs, and the one new piece, the muscle map.
 
-- File: [RYFT · App (Prototyp)](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4), page `Prototyp`.
+- File: [RYFT · App (Prototyp)](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4), page `Prototyp` (dark) and,
+  since the light mode program of 2026-12-08, page `Hell · App` (light, the same 61 frames). The variable collection
+  `Nocturne` has the modes `Dark` and `Hell`. Ignore the pages `Hell · Glow`, `Hell · Varianten`, `Website` and `_build`.
+- **Light mode (2026-12-08):** the program, the token table for both modes and the frame index of both pages are in
+  [`../2026-12-08-light-mode/`](../2026-12-08-light-mode/plan.md); the decisions are ADR 0030. Where this folder and
+  Figma disagree, Figma wins.
 - Start with [`brief.md`](brief.md). It gives the order of work and the rules.
 
 | File | What it holds |
@@ -49,7 +54,9 @@ The page `_build` holds the scripts the frames were generated with (`lib`, `lib3
 
 ## Frames
 
-Keys are stable: a frame is named `<key> · <title>`. All frames are 393 wide; a taller one scrolls.
+Keys are stable: a frame is named `<key> · <title>`. All frames are 393 wide; a taller one scrolls. There is no
+`f12`; `f7b` makes the 61. The node IDs below are the dark page's; the light page's are in
+[`../2026-12-08-light-mode/frames.md`](../2026-12-08-light-mode/frames.md).
 
 | Key | Title | Area | Size | Node |
 | --- | --- | --- | --- | --- |
@@ -120,5 +127,6 @@ Flow starting points: "Erster Start · Onboarding" (`o1`), "App · Heute" (`t1`)
 ## Components in the file
 
 `Button/Primär`, `Button/Sekundär`, `Chip/Standard`, `Chip/Ausgewählt`, `Schalter/An`, `Schalter/Aus`,
-`Tabs/Heute|Schlaf|Fitness|Ernährung|Insights`, `Kopf/Tab`, `Kopf/Marke`, `Zeile/Lebensmittel`. Their app
-counterparts are in `tokens.md`.
+`Tabs/Heute|Schlaf|Fitness|Ernährung|Insights`, `Kopf/Tab`, `Kopf/Marke`, `Zeile/Lebensmittel`, all on the frame
+`Komponenten` (`3:30`, page `Prototyp`; the light page has no such frame). Their app counterparts are in `tokens.md`;
+their specs in both modes are in [`../2026-12-08-light-mode/komponenten.md`](../2026-12-08-light-mode/komponenten.md).

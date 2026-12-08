@@ -88,6 +88,24 @@
 - Blocked on the owner: Signing & Capabilities → + Associated Domains → `applinks:ryftlab.de`, once ryftlab.de's AASA
   lists `/h/*` for the app.
 
+## 2026-12-08 · Light mode program, PR 1: ADR 0030, the handover update, tokens for both modes (docs only)
+
+- Done: ADR 0030 (light mode, following the system appearance) supersedes ADR 0016. `CLAUDE.md` and the handover
+  (`docs/work/2026-12-03-figma-handover/`: `tokens.md`, `README.md`, `muscle-map/ui.md`) are updated, and Figma wins
+  where they differed. `docs/work/2026-12-08-light-mode/` holds the Figma reads (Nocturne in Dark and Hell, the
+  Komponenten specs, the frame index of both pages), the token table with measured contrast, and the plan for PRs 2–5.
+  20 Figma calls.
+- Decided (no owner question, per the instruction): ADR 0030 instead of 0029, which the glass PR #219 already uses.
+  New tokens `textInverse` and `ring`, and `onSignal` stays `#0A0C0B` in both modes. Light `surface` is `#FFFFFF`
+  (the light card's fill) and light `surfaceRaised` is `#E7E6E0` (the light off-switch), because Figma didn't return
+  the variables. PR 2 reads them, and Figma wins. The widget, the Live Activities and the control stay dark, because
+  no frame draws them. The flag is `app.light_mode`: config keys are open, so there is no contract change. Brand
+  colours under 3:1 on the light ground keep their value: their information is always in ink text too, and a mark
+  that carries a state alone gets the ink outline.
+- Open: PR 2 (Theme and Typography, the flag), PR 3 (components, after #219), PR 4a–4f (tabs; 4a after #220), PR 5
+  (muscle map). The Figma file has no `f12`: `f7b` is the 61st frame. The Hell page has no Komponenten frame.
+- Blocked on the owner: nothing.
+
 ## 2026-12-07 · Crash reports (ADR 0028)
 
 - **Opt-in decision.** Crash reporting defaults to off for each account. First-run onboarding and re-consent ask
