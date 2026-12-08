@@ -36,8 +36,10 @@ follow the system, after the operator has had the flag on.
 
 - There is no in-app switch, because none is designed. Profile gets no Appearance row, and no launch argument comes
   back. A stored `appearance` value from before ADR 0016 stays inert.
-- With the flag on, nothing forces a scheme: the `UIUserInterfaceStyle` key leaves `Info.plist`, and the root's
-  `.preferredColorScheme(.dark)` and the windows' `overrideUserInterfaceStyle` are applied only while the flag is off.
+- With the flag on, the app's root and its UIKit windows force no scheme: the `UIUserInterfaceStyle` key leaves
+  `Info.plist`, and the root's `.preferredColorScheme(.dark)` and the windows' `overrideUserInterfaceStyle` are
+  applied only while the flag is off. Individual screens may still force dark: the camera screens on purpose (§6), and
+  the views that force it today until the PR that owns them removes the override (plan PR 2 lists them).
 - The launch screen stays dark until the flag is removed, so that a flag-off user in system light mode never sees a
   light frame before a dark app. PR 2's design note decides how: its own one-value colour set is the proposal. ADR
   0017 §3 holds: the launch overlay's first frame uses the same colour as the system launch screen, and fades into the

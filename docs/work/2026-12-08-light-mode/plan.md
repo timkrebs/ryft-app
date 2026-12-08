@@ -70,7 +70,9 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   `Theme.background`, so its first frame matches in both modes. With the flag on in system light mode, the overlay then
   fades from dark into the light app. PR 6 puts both back on `Background`, which then match in each mode. A test pins
   that the two names are equal.
-- The launch stage's inks (the rings, the wordmark, the tagline) are resolved from `Theme.textPrimary` to RGB in
+- The launch stage's colours are resolved to RGB in `LaunchOverlay`: the ink (tracks, inner ring, wordmark, tagline)
+  from `Theme.textPrimary`, and the orbit's arcs and dots from the three metric tokens, which are the same in both
+  modes. The ink is resolved from `Theme.textPrimary` to RGB in
   `LaunchOverlay` (`LaunchHost.swift`), before `LaunchStage` draws them. While the ground is the fixed dark
   `LaunchBackground`, that resolution happens in the dark appearance: `LaunchOverlay` resolves the palette against a
   dark trait (or reads its own fixed dark ink), not the app's environment, so the ink stays `#F2F1EC` on `#0A0C0B`. An
@@ -115,7 +117,9 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   and the shared auth scaffold (`AuthComponents.swift`) keep the signed-out flow dark whatever the root says. With
   the flag on, the root follows the system, but those screens stay dark until the PR that owns them (4f: sign-in and
   first run) removes their override. PR 2 lists every non-preview `.preferredColorScheme` and
-  `.environment(\.colorScheme, …)` with its owning PR. The camera screens `n4`–`n6` keep theirs on purpose.
+  `.environment(\.colorScheme, …)` with its owning PR. The camera screens `n4`–`n6` must stay dark, but today only
+  their previews force it (the production camera presenter and the analysing view have no override), so PR 4d adds
+  a dark override to the production screens, with a test that they render dark under a light trait.
 - Previews: about 45 files set `.preferredColorScheme`, mostly previews. Every file a PR touches gets its light
   preview in that PR (`CLAUDE.md`), so PR 2 adds light previews to the files it changes, for example
   `LaunchHost.swift`. Files PR 2 doesn't touch get theirs in the PR that does.
@@ -185,7 +189,8 @@ Known fixes from `tokens.md` → Call-site audit:
   through a condition or a computed style.
 - A mark on the ground: `ImportResultView`'s attention glyph is `Theme.warning` on the import page's background,
   1.53:1 in light. Same fix as the next one.
-- A mark on a card: `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
+- Marks on a card: `ImportWarningsList` and the failed-file `ImportFileRow` draw `Theme.warning` glyphs on card
+  surfaces (1.73:1 in light); same fix. `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
   (`ImportChooseView`), so on the light card `surface` it is 1.73:1; its text is already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
 
 Each fix lands in the PR in the table above.

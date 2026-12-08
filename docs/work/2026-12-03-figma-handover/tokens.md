@@ -49,6 +49,8 @@ The owner chose the three tile colours over amber and coral, and the contract's 
 
 Figma's text styles are Inter; the app's are Satoshi through `Font.ryft(_:)`. The face stays Satoshi. Size, line
 height and letter spacing follow Figma (2026-12-08: the app moves; on 2026-12-03 this table said "Figma moves").
+Every role also takes Figma's line height in PR 2 instead of the font's own; the last column names what changes
+besides that.
 
 | Figma style | Figma (2026-12-08 read) | App style | App today | Change in PR 2 |
 | --- | --- | --- | --- | --- |
@@ -58,10 +60,10 @@ height and letter spacing follow Figma (2026-12-08: the app moves; on 2026-12-03
 | `Nocturne/metric` | Light 26, line 110 %, −1.5 % | `.metric` | Light 26 | the tracking |
 | `Nocturne/headline` | Medium 17, line 130 %, −0.6 % | `.headline` | Medium 17 | the tracking |
 | `Nocturne/body` | Regular 15, line 145 % | `.body` | Regular 16 | the app moves to 15 |
-| `Nocturne/callout` | Regular 15, line 130 % | `.callout` | Regular 15 | same |
+| `Nocturne/callout` | Regular 15, line 130 % | `.callout` | Regular 15 | the line height only |
 | `Nocturne/button` | Medium 15, line 120 % | `.button` | Medium 16 | the app moves to 15 |
-| `Nocturne/label` | Regular 13, line 135 % | `.label` | Regular 13 | same |
-| `Nocturne/caption` | Regular 12, line 140 % | `.caption` | Regular 12 | same |
+| `Nocturne/label` | Regular 13, line 135 % | `.label` | Regular 13 | the line height only |
+| `Nocturne/caption` | Regular 12, line 140 % | `.caption` | Regular 12 | the line height only |
 | `Nocturne/micro` | Regular 11, line 130 %, +1 % | `.axis`, `.tab` | Regular 11 | the tracking; pick the role by use |
 | none | — | `.wordmark` | Light 15 | The frames set the wordmark in `callout` with 4.8 pt tracking (0.32 em), as the app does. |
 
