@@ -363,7 +363,7 @@ made Xcode create an Apple Development certificate on each runner without one, u
 2. `scripts/adhoc-sign-archive.sh` signs the archived bundles ad hoc (`-`, no keychain), inside out, each app and
    extension with the entitlements file its target names in `CODE_SIGN_ENTITLEMENTS`. A new extension fails here
    until it's added to the script (and to `scripts/check-entitlements-signed.py`).
-   `check-entitlements-signed.py archive` checks each signature carries its file's entitlements exactly.
+   `check-entitlements-signed.py archive` checks each signature carries every key of its file, with the same value.
 3. `xcodebuild -exportArchive` with `-allowProvisioningUpdates`, `-authenticationKeyPath`, `-authenticationKeyID` and
    `-authenticationKeyIssuerID` re-signs with Apple's cloud-managed distribution certificate and App Store profiles,
    keeping the archived entitlements. The archive names no team, so both export plists set `teamID`.

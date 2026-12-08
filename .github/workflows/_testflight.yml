@@ -257,21 +257,12 @@ jobs:
       - name: Clean up
         # Always, also after a failure or a cancel: the key, the notes, the signed archive and IPA, and whatever
         # signing state this run added to the Mac (see "Signing snapshot"), and the export's temporary keychain if
-        # there was one (default keychain and search list restored first). No certificate is imported; an identity
-        # that appears anyway (it shouldn't, the archive is unsigned) is deleted here.
+        # there was one. No certificate is imported; an identity that appears anyway (it shouldn't, the archive is
+        # unsigned) is reported and deleted, before the temporary keychain goes, so one stored there is seen too.
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" build/Ryft.xcarchive build/export build/dsyms
           snap="$RUNNER_TEMP/signing"
-          if [ -e "$snap/ci-export.keychain-db" ]; then
-            if [ -s "$snap/keychain.default" ]; then
-              security default-keychain -d user -s "$(cat "$snap/keychain.default")" || echo "::warning::Could not restore the default keychain"
-            fi
-            list=()
-            while IFS= read -r k; do [ -n "$k" ] && list+=("$k"); done < "$snap/keychain.list"
-            [ "${#list[@]}" -gt 0 ] && { security list-keychains -d user -s "${list[@]}" || echo "::warning::Could not restore the keychain search list"; }
-            security delete-keychain "$snap/ci-export.keychain-db" || echo "::warning::Could not delete the temporary keychain"
-          fi
           if [ -f "$snap/profiles.before" ]; then
             for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
                      "$HOME/Library/MobileDevice/Provisioning Profiles"; do
@@ -285,8 +276,23 @@ jobs:
           if [ -f "$snap/identities.before" ]; then
             for id in $(security find-identity -v -p codesigning | awk '/\)/ {print $2}'); do
               grep -qxF "$id" "$snap/identities.before" && continue
-              echo "::warning::This run created signing identity $id (cloud signing); deleting it from the keychain. Revoke the certificate at developer.apple.com if unused."
+              echo "::warning::This run created signing identity $id (automatic signing); deleting it from the keychain. Revoke the certificate at developer.apple.com: it counts against the account's limit."
               security delete-identity -Z "$id" || echo "::warning::Could not delete identity $id"
             done
+          fi
+          # The export's temporary keychain: back to the default from the snapshot (the login keychain if there was
+          # none), the current search list without it, then delete it.
+          tmp_kc="$snap/ci-export.keychain-db"
+          if [ -e "$tmp_kc" ]; then
+            default="$(cat "$snap/keychain.default" 2>/dev/null || true)"
+            [ -n "$default" ] || default="$HOME/Library/Keychains/login.keychain-db"
+            security default-keychain -d user -s "$default" || echo "::warning::Could not restore the default keychain"
+            list=()
+            while IFS= read -r k; do
+              case "$k" in ""|*/ci-export.keychain-db) ;; *) list+=("$k") ;; esac
+            done < <(security list-keychains -d user | sed -E 's/^[[:space:]]*"(.*)"$/\1/')
+            [ "${#list[@]}" -gt 0 ] || list=("$default")
+            security list-keychains -d user -s "${list[@]}" || echo "::warning::Could not restore the keychain search list"
+            security delete-keychain "$tmp_kc" || echo "::warning::Could not delete the temporary keychain"
           fi
           rm -rf "$snap"
