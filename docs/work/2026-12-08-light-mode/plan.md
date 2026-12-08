@@ -63,7 +63,12 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   `.preferredColorScheme(.dark)` and the UIKit windows use `overrideUserInterfaceStyle = .dark`. On: neither, so the
   app follows the system. `UIUserInterfaceStyle` leaves `Info.plist`. The launch screen gets its own one-value
   `LaunchBackground` set (`#0A0C0B`), so that a dark-flag user in system light mode doesn't see a light flash. It
-  follows the system once the flag is removed.
+  follows the system once the flag is removed (PR 6).
+- ADR 0017 §3 holds: the system launch screen and the first frame of `LaunchOverlay` (`LaunchHost.swift`) match. While
+  the launch screen is the fixed dark `LaunchBackground`, the overlay's ground is `LaunchBackground` too, not
+  `Theme.background`, so its first frame matches in both modes. With the flag on in system light mode, the overlay then
+  fades from dark into the light app. PR 6 puts both back on `Background`, which then match in each mode. A test pins
+  that the two names are equal.
 - Tests: `NocturneTokenTests` pins both modes. Its `noTokenDependsOnTheAppearance` is split into "brand sets have one
   value" and "neutral sets have the Hell and Dark values in `tokens.md`". A contrast test covers every text/ground
   pair in both modes. Search the tests for flag counts (trap 7).
@@ -78,8 +83,9 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
     two-appearance `Contents.json` in both catalogs. The widget keeps forcing `.dark` in code, so it resolves the Dark
     entry.
   - `check-shared-types.py` keeps comparing the two catalogs file by file. Where it compares a fixed widget value with
-    an app set (`Brand`, and `WidgetBackground` against `Background`), it reads the app set's **Dark** entry, not the
-    "Any" (Hell) one. PR 2 changes the script and its self-test together.
+    an app set (`Brand`, and `WidgetBackground` against `Background`), it reads the app set's **Dark** entry if the set
+    has appearances, and its universal entry if the set has one value (`Signal`, the metric sets, `Alert`). PR 2
+    changes the script and its self-test together, with a case for each kind.
 - Tests pinned to today's dark values change with them:
   - `WidgetNocturneTests` compares the app's ink opacities with the widget's fixed 62 % and 48 % (`Shared/WidgetLook.swift`,
     `WidgetInk`). Figma's Dark values apply to the dark widget too, so `WidgetInk` moves to 66 % and 54 % and the test

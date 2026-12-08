@@ -125,8 +125,9 @@ goes.
 The muscular load with its optimal band and the words "optimal", "below", "above", and the sentence that the band
 is a training guide and says nothing about injury risk. Of its two lower cards, "Verteilung" (a split by body region)
 is not served and is left out. "Größte Beiträge" is served for strength sessions only, from
-`SessionSummary.muscular_trimp` (audit 2, ticket A5): it lists the window's strength sessions and their muscular
-load, and runs and rides are not in it. There is no "Letzte 7 Tage" chart (A-7).
+`SessionSummary.muscular_trimp` (audit 2, ticket A5): it ranks the window's completed strength sessions that have a
+served `muscular_trimp`, by that value. A session without the value (not completed, or not served) is left out, and
+runs and rides are not in it. There is no "Letzte 7 Tage" chart (A-7).
 
 ## 6. States the frames do not draw
 
@@ -155,9 +156,10 @@ grey body with a white outline, and the muscle fills fade to white instead of da
 same in both modes. The light frames are read in the muscle map PR (plan PR 5).
 
 Contrast in light: a light muscle fill (state colour fading to white) is under 3:1 on the light ground, and the
-figure follows Figma anyway. The figure is exempt from ADR 0030 §7's rule that a data series reaches 3:1 by itself,
-because it never carries a state alone: every muscle's state is a word in the legend, the filter chips, the list and
-the sheet (section 3), and the figure has one VoiceOver summary per pose (section 8). The legend and list dots are
+figure follows Figma anyway. The figure is exempt from ADR 0030 §7's rule that a data series reaches 3:1 by itself.
+In Muskelgruppen every muscle's state is a word in the list and the sheet (section 3). On the Fitness card (`f1`) the
+figure is a summary: the strip gives the counts, "Details" opens the per-muscle list, and each pose's VoiceOver
+summary (section 8) names every muscle that is not fresh, with its state. The legend and list dots are
 small marks that carry a state, so in light they get the 1 pt ink outline (ADR 0030 §7) and reach 3:1.
 
 ## 8. Accessibility

@@ -37,7 +37,9 @@ follow the system, after the operator has had the flag on.
 - With the flag on, nothing forces a scheme: the `UIUserInterfaceStyle` key leaves `Info.plist`, and the root's
   `.preferredColorScheme(.dark)` and the windows' `overrideUserInterfaceStyle` are applied only while the flag is off.
 - The launch screen stays dark until the flag is removed, so that a flag-off user in system light mode never sees a
-  light frame before a dark app. PR 2's design note decides how: its own one-value colour set is the proposal.
+  light frame before a dark app. PR 2's design note decides how: its own one-value colour set is the proposal. ADR
+  0017 §3 holds: the launch overlay's first frame uses the same colour as the system launch screen, and fades into the
+  app in whichever mode it is in.
 
 ### 3. Brand colours are the same in both modes; only the neutrals swap (owner decision 3)
 
@@ -70,6 +72,7 @@ These come from the owner's instruction. The values are from the light frames (`
 | **A card on a card** | no shadow | no shadow |
 | **Colour tiles and glow cards** | The metric colour plus a radial fade from the centre toward `#0A0C0B`. | The metric colour plus a radial fade from the centre toward white (white at 66 %, 61 %, 34 % and 5 % at 0, 40, 75 and 100 % of the radius). All text on them is `textPrimary`. |
 | **Volt shapes** | no outline | a 1 pt ink (`#0A0C0B`) outline |
+| **Where volt may appear** | ADR 0016 §2.2's five marks (the ruler's needle, the readiness marker, the today dot, the active tab's mark, the Insights hint dot), plus the active step marker in first run (`o8` light `92:1116`, 18 × 3, radius 2). Never text. `scripts/check-accent-use.py` learns the new mark in the PR that builds it. | same |
 | **Background light** (the glows behind the content) | yes (#219) | none |
 | **Controls that are outlined in dark** (a `line/ring` stroke, no fill: secondary button, chip, round icon button) | outlined | filled: white on the ground, `background` on a card. No stroke. |
 | **Muscle figure** | a glass body | a grey body with a white outline; muscle fills fade to white |
@@ -113,9 +116,12 @@ These come from the owner's instruction. The values are from the light frames (`
     chart picks one of the two against the light frame and pins 3:1 in a test.
   - A small mark that carries a state on its own (a legend dot, the today dot, a status dot, a volt shape) gets the 1 pt
     ink outline in light, as volt does.
-  - The muscle figure is exempt from the data-series rule and follows Figma (light fills fading to white). It never
-    carries a state alone: each muscle's state is a word in the legend, the chips, the list and the sheet, and each
-    pose has a VoiceOver summary (`muscle-map/ui.md` §3, §7).
+  - The muscle figure is exempt from the data-series rule and follows Figma (light fills fading to white). In
+    Muskelgruppen (`f7`, `f7b`, `f8`, `f11`) every muscle's state is a word in the list and the sheet. On the Fitness
+    card (`f1`) the figure is a summary: its strip gives the counts in words, the per-muscle states are one tap away
+    ("Details" opens the list), and each pose's VoiceOver summary names every muscle that is not fresh, with its state.
+    Someone who can't tell the fills apart therefore reads per-muscle states in the list, not on the card. The owner's
+    rule for the figure (Figma's look) is kept at that cost.
 - In dark, text on a colour tile sits on the tile's dark core: the base colour alone is 1.63–2.92:1 with `textPrimary`,
   and the dark fade has to reach at least 60 % under the text (4.53:1 or better for all three colours).
 - `NocturneTokenTests` pins both modes. A test that reads a colour "as it resolves" names the appearance it resolves
