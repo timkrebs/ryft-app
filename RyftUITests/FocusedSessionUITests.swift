@@ -138,7 +138,8 @@ final class FocusedSessionUITests: XCTestCase {
 
     @MainActor
     func testWithTheFlagOffTheSessionIsTheList() throws {
-        let app = launch()
+        // The flag now defaults on (#216): off has to be explicit.
+        let app = launch(extra: ["-flags.overrides", "<dict><key>train.focused_session</key><false/></dict>"])
         startTodaysPlan(in: app)
         requireExists(element(app, "set.0.1"), "List's first set row")
         XCTAssertFalse(element(app, "session.strip.0").exists, "no strip with the flag off")

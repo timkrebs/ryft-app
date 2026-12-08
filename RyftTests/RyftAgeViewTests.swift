@@ -68,7 +68,10 @@ struct RyftAgeViewTests {
         api.failNext = APIError.http(status, "", code: code)
         await age.load()
 
-        #expect(api.calls == ["age", "age"])
+        // Age's own consent refusal rechecks the account (config, then /v1/me through the injected reader, a no-op here)
+        // instead of raising the account-wide gate (#216 r1, finding 1).
+        let recheck = code == .consentRequired ? ["config"] : []
+        #expect(api.calls == ["age", "age"] + recheck)
         #expect(age.presentation == nil)
     }
 
