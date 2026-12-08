@@ -107,7 +107,8 @@ Dynamic Type: every app style scales except `.display` and `.numberLarge`. The f
 ## Glass (decided 2026-12-03: it goes into the app)
 
 **Dark only** (2026-12-08, ADR 0030 §5). In light, a card is solid `surface` with two soft shadows and no stroke,
-colour tiles fade toward white, and there is no background light. The glass itself is built in #219 (ADR 0029).
+colour tiles carry a white radial overlay strongest at the centre (the edge keeps the metric colour), and there is no
+background light. The glass itself is built in #219 (ADR 0029).
 
 Every dark frame uses it. Three parts:
 

@@ -75,6 +75,12 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   dark trait (or reads its own fixed dark ink), not the app's environment, so the ink stays `#F2F1EC` on `#0A0C0B`. An
   environment override on `LaunchStage` alone would come too late. Without that, flag on and system
   light would put `#0A0C0B` on `#0A0C0B`. A test renders the stage under a light trait and checks the ink.
+- The hand-off: today the backdrop fades out in 0.25 s while the wordmark makes its 0.5 s matched move into the
+  header (`LaunchSequence`). With a dark stage over a light app, the light-ink wordmark would vanish on the light
+  Today once the backdrop is gone. So while the stage is dark and the app is light, the overlay skips the matched move
+  and fades out whole (stage and backdrop together); the matched move stays for dark. The light-trait test covers the
+  hand-off too, not only the stage on its backdrop. PR 6 brings the matched move back in light, with the stage's ink
+  following the app.
 - At the cutover (PR 6) the stage follows the system. The tagline is ink at 55 % (`LaunchFrame.taglineInk`), which is
   5.67:1 in dark but 4.22:1 on the light ground. PR 6 raises it in light to at least `textSecondary`'s 66 % (6.13:1),
   or to whatever value passes in both modes.
@@ -114,7 +120,7 @@ Owner: ui-designer (spec check against `komponenten.md`), ios-developer, test-en
 | Component | Figma | Change |
 | --- | --- | --- |
 | `Card`, `NeutralTile`, `GroupedCard` | Karte `92:1124`, Brief `92:522` | Light: solid `surface`, no stroke, the two shadows. Dark: glass (#219). A card on a card has no shadow. |
-| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour plus a radial fade from the centre: toward `#0A0C0B` in dark, toward white in light (stops in `komponenten.md`). In light all text is `textPrimary`. |
+| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour with a radial overlay strongest at the centre: `#0A0C0B` in dark, white in light (66 % at the centre down to 5 % at the edge, stops in `komponenten.md`), so the edge keeps the metric colour. In light all text is `textPrimary`. |
 | `PillButton` | Button/Primär `3:31`, Sekundär `3:37`, light `92:1154` | Primary: `textPrimary` fill, `textInverse` label, arrow circle `background`. Secondary: outlined in dark, filled in light. |
 | chips | Chip/Standard `3:39`, Ausgewählt `3:41` | 36 high with a hit area of at least 44. Standard: outlined in dark, filled in light (white on the ground, `background` on a card). |
 | `RyftToggleStyle` | Schalter/An `3:43`, Aus `3:45`, light `92:1133`/`92:1152` | 46 × 28, thumb 22. |
@@ -164,8 +170,13 @@ Known fixes from `tokens.md` → Call-site audit:
 - Coloured text: the training import's discard action uses `Theme.alert` as text (2.85:1 on the light ground), and
   `warning` is text in `SyncDetailsView` (4 sites) and `HealthAccessHint` (1). Each gets an ink label with an alert or
   warning mark.
-- A mark: `DateRangeControl`'s inline exclamation glyph is `Theme.warning` (1.53:1 on the light ground); its text is
-  already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
+- Conditional coloured text: `Theme.warning` is also picked conditionally as a text colour, for example the sync
+  engine's state (`SyncDetailsView`), Apple Health's status (`DevicesAndSyncView`) and the character counter in
+  `ReportProblemView`. The direct counts above don't include them. The same rule applies, in PR 4f. That PR searches
+  for every `Theme.warning`, `Theme.alert` and `Theme.accentSecondary` that reaches a `Text` through a condition or a
+  computed style.
+- A mark: `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
+  (`ImportChooseView`), so on the light card `surface` it is 1.73:1; its text is already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
 
 Each fix lands in the PR in the table above.
 

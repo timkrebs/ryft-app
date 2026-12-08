@@ -125,7 +125,7 @@ The scan covers Swift in `Ryft/`, including previews. It counts lexical matches 
 - `Ryft/Features/Train/Import/DateRangeControl.swift` — 1 `warning` (inline glyph).
 - `Ryft/Features/Train/Import/ImportFlowView.swift` — 1 `alert` (Text label wrapper).
 
-Direct `Text` or `Label` modifier counts include the inline glyph above. `recovery` 0, `metricSleep` 0, `metricStrain` 0, `accentSecondary` 0, `warning` 6, `alert` 0, `signal` 0.
+Direct `Text` or `Label` modifier counts include the inline glyph above. They count unconditional uses only: a colour picked through a condition (for example `Theme.warning` for the sync engine's state in `SyncDetailsView`, Apple Health's status in `DevicesAndSyncView`, the character counter in `ReportProblemView`) or a computed style is not counted, and the owning PR searches for those (plan → Screens without a Figma frame). `recovery` 0, `metricSleep` 0, `metricStrain` 0, `accentSecondary` 0, `warning` 6, `alert` 0, `signal` 0.
 
 `Theme.surfaceRaised` 24, `Theme.onSignal` 0, `Theme.ring` 0, white/black literals 10 (2 `Color`-qualified and 8 shorthand, including Apple button styles), `.preferredColorScheme` 91 across 45 files, `colorScheme` reads 0 and environment writes 9.
 
