@@ -38,8 +38,8 @@ enum TodayCompactPreviewScenario {
     TodayCompactPreviewScenario.scored.view()
 }
 
-#Preview("Compact Today · DE · light · AX3") {
-    TodayCompactPreviewScenario.scored.view(locale: Locale(identifier: "de_DE"), scheme: .light)
+#Preview("Compact Today · DE · dark · AX3") {
+    TodayCompactPreviewScenario.scored.view(locale: Locale(identifier: "de_DE"))
         .dynamicTypeSize(.accessibility3)
 }
 
@@ -82,9 +82,9 @@ private struct TodayCompactComponentPreview: View {
         .preferredColorScheme(.dark)
 }
 
-#Preview("Compact Today components · DE · light · AX3") {
+#Preview("Compact Today components · DE · dark · AX3") {
     TodayCompactComponentPreview()
         .environment(\.locale, Locale(identifier: "de_DE"))
-        .preferredColorScheme(.light)
+        .preferredColorScheme(.dark)
         .dynamicTypeSize(.accessibility3)
 }

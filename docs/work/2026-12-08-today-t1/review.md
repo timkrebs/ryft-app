@@ -16,7 +16,7 @@ does on `origin/main`. That covers:
 | 4 | Two new keys have no `comment:` | Fixed in code and in the catalog |
 | 5 | Some strings use `String(localized:)` without `bundle:`/`locale:` | Kept: matches the existing Today code. On a device the process language is the app's |
 | 6 | The check-in button in the ring shrinks to half at AX5 | Fixed: capped at AX1, with a minimum frame instead of a fixed one |
-| 7 | Light previews and captures in a dark-only app | Light captures dropped (they were byte-identical); the light preview stays, as the brief asks |
+| 7 | Light previews and captures in a dark-only app | Light captures dropped (they were byte-identical). The light previews went dark in fix round 1: CI's Nocturne gate (`NocturneGateTests`) refuses light previews |
 
 Found in the captures (lead): at AX3, "Tagesform" reached the inner ring. Fixed by capping the centre at xxLarge.
 
