@@ -11,6 +11,11 @@ on:
           What to Test, replacing the commit list (max 4000 characters). It goes to en-US, the app's only language.
         type: string
         default: ""
+      dry_run:
+        description: >-
+          Archive and export a signed IPA, but never upload it: no Distribute, no build tag (docs/CI.md → Dry run).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,4 +85,6 @@ jobs:
       environment: internal-testflight
       group: Internal
       notes: ${{ needs.changes.outputs.notes }}
+      # A schedule has no inputs, so this is false there.
+      dry_run: ${{ inputs.dry_run == true }}
     secrets: inherit
