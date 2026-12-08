@@ -1,5 +1,16 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Figma audit 2 and the build slices (docs only)
+
+- Done: `docs/work/2026-12-03-figma-handover/audit-2.md`. All 61 frames compared with `main` at c584ae05 (0 same, 52
+  differ, 9 missing), 93 captures in `shots/r2/` (iPhone 16 simulator, German, Demo data, the 13 flags), per-frame
+  lists in `r2/compare/`, contract answers in `r2/contract.md`. Slices A (muscle map, L), B (photo log, L; B0 a Debug
+  draft mode for the phone, M), C (Today's first screenful, M), D (glass, M), E–J, K (not served).
+- Found on the way: RYFT Age drops the `locked`/`not_enough_data` answers without `progress` and `window` (D339/D351);
+  `DailyScore.strain_target` (D331) isn't decoded; 12-hour times under German on the simulator.
+- Open: the owner's decisions in §4 (R-1 first: what goes in before the 13 Dec stop). Simulator only; nothing on a
+  device.
+
 ## 2026-12-08 · Hydration B2 (M11, dark behind `hydration.enabled`, stacked on #211)
 
 - Done. CoreNFC sticker writer (`NFCTagWriterService`): one NDEF URI record `https://ryftlab.de/h/{uuid}`, read back
