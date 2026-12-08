@@ -34,7 +34,8 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   dark-only previews get the light one when they are touched).
   **Before committing UI, capture the screen in both modes and compare it with its Figma frame** (page "Prototyp" for
   dark, "Hell · App" for light; index in `docs/work/2026-12-08-light-mode/frames.md`): spacing, sizes, radii, type,
-  colours. Fix what differs, then commit. Text contrast is at least 4.5:1 in both modes.
+  colours. A screen without a frame is captured in both modes and checked against the tokens, the components and
+  ADR 0030's rules. Fix what differs, then commit. Text contrast is at least 4.5:1 in both modes.
 - Build must succeed with zero warnings in our code; HealthKit only works on a device,
   so previews and the simulator must work from `Preview/MockData.swift` without a server.
 - Accessibility: dynamic type, VoiceOver labels on rings and charts, reduced motion.

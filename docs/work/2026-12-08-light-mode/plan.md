@@ -160,7 +160,7 @@ captures each changed screen in both modes and compares it with the frames.
 | 4c | `fitness: light mode and the Figma layout` | `f1` (without the muscle card), `f2`–`f6` | Slice F. `f3` live cardio isn't served: its reason goes into STATUS. |
 | 4d | `nutrition: light mode and the Figma layout` | `n1`–`n14` | The macro rows (Protein, Kohlenhydrate, Fett) on one line. `n4`, `n5` and `n6` stay dark in both modes. Slice B's layout parts. |
 | 4e | `insights: light mode and the Figma layout` | `i1`–`i6`, `c1` | `c1` (chat) and `i5` (weekly review) aren't served: their reason goes into STATUS. |
-| 4f | `profile: light mode for Profile, first run and sheets` | `p1`–`p7`, `o1`–`o9`, the shared sheet frame | Slices H and J. |
+| 4f | `profile: light mode for Profile, first run and sheets` | `p1`–`p7`, `o1`–`o9`; the shared `SheetFrame`/`SheetHeader` against the sheet frames that draw them (`p1`, and `t5` from 4a) | Slices H and J. |
 
 ### Screens without a Figma frame
 
