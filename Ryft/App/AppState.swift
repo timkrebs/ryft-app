@@ -79,6 +79,7 @@ final class AppState {
     private(set) var demoSyncAt: Date?
     private(set) var demoSyncInFlight = false
     @ObservationIgnored var activeNutritionBriefing: (id: UUID, reload: @MainActor () async -> Bool)?
+    private var recognitionMemoryErasure: (owner: AccountBinding, id: UUID, outcome: RecognitionMemoryErasure)?
     /// When `syncStatus`'s flight was asked for, when the one who stored it said (`setSyncStatus(_:askedAt:)`): the
     /// scoring wait reads its gate by then (R2, `LiveSyncSteps.scoringGate`; code review round 2, 9). Nil otherwise.
     private(set) var syncStatusAskedAt: Date?
@@ -517,6 +518,7 @@ final class AppState {
     /// record goes. Sign-out wipes the account's store; demo data's starts over here, empty at once.
     func reset() {
         env.mealPhotoPendingDeletion.forget()
+        recognitionMemoryErasure = nil
         pullNow?.cancel()
         pullPhases?.cancel()
         env.reads.reset()
@@ -626,6 +628,7 @@ final class AppState {
     /// the previous account's export goes.
     private func forgetActivityState() {
         env.mealPhotoPendingDeletion.forget()
+        recognitionMemoryErasure = nil
         env.uploader.accountChanged()
         repository.invalidate()
         // What the widget takes from the account besides the store: its sync status and tonight's bedtime. After the
@@ -646,7 +649,8 @@ final class AppState {
 
     /// `PATCH /v1/me`; a failure is the caller's to show (the setting's form, inline). An answer that arrives after a
     /// sign-out (another account, the Demo data switch) is dropped unwritten, as is one a change of the user begun
-    /// meanwhile may have overtaken: `false` then, and the caller doesn't say it saved.
+    /// meanwhile may have overtaken. Returns `false` in those cases or when a learning change needs a fresh read and
+    /// none comes back.
     @discardableResult
     func patchUser(_ patch: UserPatch) async throws -> Bool {
         try await patchUser(patch, begun: repository.userChange(), via: source)
@@ -696,7 +700,43 @@ final class AppState {
         } else {
             patched = try await source.patchMe(patch)
         }
-        return !(await repository.store(user: patched, asOf: change).committed()).dropped
+        return await repository.storePatchedUser(patched, asOf: change, changesRecognitionMemory: patch.recognitionMemory != nil)
+    }
+
+    enum RecognitionMemoryErasure: Equatable {
+        case erasing, erased, failed(SettingsWriteFailure, details: String?)
+    }
+
+    /// Privacy can be reopened while the erasure is out or after its answer.
+    func recognitionMemoryErasure(for owner: AccountBinding) -> RecognitionMemoryErasure? {
+        guard owner.isCurrent(in: env), recognitionMemoryErasure?.owner == owner,
+              !auth.isLeaving, !auth.isDeletingAccount else { return nil }
+        return recognitionMemoryErasure?.outcome
+    }
+
+    func eraseRecognitionMemory(confirmedFor owner: AccountBinding) async {
+        guard (owner.demo || owner.account != nil), owner.isCurrent(in: env), !auth.isLeaving, !auth.isDeletingAccount,
+              user?.recognitionMemory != nil, recognitionMemoryErasure(for: owner) != .erasing else { return }
+        let id = UUID()
+        guard owner.demo || env.connectivity.isOnline else {
+            recognitionMemoryErasure = (owner, id, .failed(.offline, details: nil))
+            return
+        }
+        let source = self.source
+        recognitionMemoryErasure = (owner, id, .erasing)
+        func isCurrent() -> Bool { owner.isCurrent(in: env) && recognitionMemoryErasure?.id == id }
+        do {
+            try await SettingsWrite.answer(in: env) {
+                guard isCurrent(), !self.auth.isLeaving, !self.auth.isDeletingAccount else { throw CancellationError() }
+                if owner.demo { try await source.deleteRecognitionMemory() }
+                else { try await self.auth.withBoundAccount(owner) { try await source.deleteRecognitionMemory() } }
+            }
+            guard isCurrent() else { return }
+            recognitionMemoryErasure?.outcome = .erased
+        } catch {
+            guard isCurrent() else { return }
+            recognitionMemoryErasure?.outcome = .failed(SettingsWriteFailure(error), details: error.diagnosticDetails)
+        }
     }
 
     // MARK: per-screen data (cache-first, revalidated)

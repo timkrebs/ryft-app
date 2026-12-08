@@ -397,8 +397,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
                                        recognitionCorrectionContributions: memory.map { _ in [] })
     }
 
+    /// Runs after the erasure request arrives, before it takes effect or answers.
+    var beforeDeleteRecognitionMemory: (@Sendable () async throws -> Void)?
+
     func deleteRecognitionMemory() async throws {
         try enter("deleteRecognitionMemory")
+        try await beforeDeleteRecognitionMemory?()
         lock.withLock { eraseRecognitionMemory() }
     }
 

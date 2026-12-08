@@ -13000,6 +13000,17 @@
         }
       }
     },
+    "Deleting your saved corrections…" : {
+      "comment" : "Profile privacy: shown while the erasure of remembered corrections is in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine gespeicherten Korrekturen werden gelöscht …"
+          }
+        }
+      }
+    },
     "Deletions kept" : {
       "localizations" : {
         "de" : {
@@ -20894,6 +20905,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT kann dein Plus gerade nicht bestätigen. Bei der letzten Prüfung war es bis %@ aktiv. Plus bleibt aus, bis RYFT es bestätigen kann."
+          }
+        }
+      }
+    },
+    "RYFT couldn't confirm whether your saved corrections were deleted." : {
+      "comment" : "Profile privacy: the erasure may have happened, but the result is uncertain.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte nicht bestätigen, ob deine gespeicherten Korrekturen gelöscht wurden."
+          }
+        }
+      }
+    },
+    "RYFT couldn't delete your saved corrections." : {
+      "comment" : "Profile privacy: the erasure was refused or could not be sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte deine gespeicherten Korrekturen nicht löschen."
           }
         }
       }
@@ -33155,6 +33188,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Erholung lag unter deinem üblichen Bereich."
+          }
+        }
+      }
+    },
+    "Your saved corrections were deleted." : {
+      "comment" : "Profile privacy: the server confirmed the erasure of remembered corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine gespeicherten Korrekturen wurden gelöscht."
           }
         }
       }

@@ -913,6 +913,20 @@ final class Repository {
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
 
+    /// A learning change that overlaps a stored GET needs a read after the PATCH answered. The GET in flight may
+    /// already have read the user, even when it started in the same tick of the clock.
+    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool) async -> Bool {
+        let readsBack = changesRecognitionMemory && change.fetched != fetchedUsers
+            && isCurrent(change) && change.began == userChanges
+        let ticket = store(user: user, asOf: change)
+        let since = now
+        if readsBack { env.reads.supersede(ReadKey(.me)) }
+        guard !(await ticket.committed()).dropped else { return false }
+        guard readsBack else { return true }
+        guard isCurrent(change) else { return false }
+        return (try? await readUserBack(since: since)) == true && isCurrent(change)
+    }
+
     /// The platform's answer to this phone's change of the user, begun at `change`: written through as `store(user:)`
     /// writes it, and newer than any `GET /v1/me` asked for before now (`store(fetchedUser:askedAt:)`). Dropped, unwritten:
     /// - when the account, demo data or the store's contents changed since `change` (`isCurrent`): a sign-out (another
@@ -934,7 +948,10 @@ final class Repository {
         var user = user
         let cached = self.user()
         user.servesBodyFields = cached?.servesBodyFields == true
-        if cached?.recognitionMemory == nil { user.recognitionMemory = nil }
+        // The last GET decides availability, and its setting wins over a PATCH that was already out.
+        if cached?.recognitionMemory == nil || change.fetched != fetchedUsers {
+            user.recognitionMemory = cached?.recognitionMemory
+        }
         user.plus = user.plus ?? cached?.plus
         noteUserChange()
         userOutdated.remove(change.store)

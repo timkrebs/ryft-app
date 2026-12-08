@@ -11,6 +11,11 @@
   1 worker), `make lint`, and dark captures of Privacy and data and the review with "Your usual" (EN/DE, default and
   AX3/AX5; `RecognitionMemorySettingTests.writePrivacyShots`, `MealPhotoShotsTests` `review-personal`).
 - Open. A device pass with VoiceOver once the flag is on for a test account.
+- PR #217 review round 1. A profile update that answers after a newer `GET /v1/me` keeps that GET's learning setting.
+  A learning change that overlaps a GET is settled by a fresh GET. The erasure's progress and outcome live in
+  account-scoped state (`AppState`): Privacy shows "deleted" after a `204`, and a refused or unconfirmed erasure with
+  Try again when the user comes back. Regressions in `RepositoryTests` and `RecognitionMemorySettingTests`; the profile,
+  privacy and repository suites pass on the iOS 27.2 simulator (1 worker), and `make lint` passes. Simulator only.
 
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 

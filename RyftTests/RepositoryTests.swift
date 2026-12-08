@@ -23,6 +23,70 @@ private func json<T: Encodable>(_ value: T) throws -> Data {
     return try e.encode(value)
 }
 
+@Suite("Repository: recognition memory")
+@MainActor
+struct RepositoryRecognitionMemoryTests {
+    @Test func delayedBodyPatchKeepsTheRecognitionMemoryFromTheNewerGet() async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
+        let state = AppState(env: .test(api: api))
+        let repository = state.repository
+        try await repository.refreshUser()
+        #expect(state.user?.recognitionMemory?.enabled == false)
+
+        let gate = Gate()
+        defer { Task { await gate.open() } }
+        let answering = DoneFlag()
+        api.beforePatchMe = {
+            await MainActor.run { answering.on = true }
+            await gate.wait()
+        }
+        let patch = Task { try await state.patchUser(UserPatch(maxHr: 195)) }
+        try #require(await eventually { answering.on })
+
+        var newer = try #require(state.user)
+        newer.recognitionMemory = .init(enabled: true, applies: true)
+        api.meAnswer = newer
+        try await repository.refreshUser(mode: .latest)
+        #expect(state.user?.recognitionMemory?.enabled == true)
+
+        await gate.open()
+        #expect(try await patch.value)
+        #expect(state.user?.maxHr == 195)
+        #expect(state.user?.recognitionMemory == newer.recognitionMemory)
+        #expect(api.count("me") == 2)
+    }
+
+    @Test func overlappingLearningPatchUsesTheFreshGetForTheSwitch() async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
+        let state = AppState(env: .test(api: api))
+        let repository = state.repository
+        try await repository.refreshUser()
+        let model = RecognitionMemorySettings(state: state)
+        let gate = Gate()
+        defer { Task { await gate.open() } }
+        let answering = DoneFlag()
+        api.beforePatchMe = {
+            await MainActor.run { answering.on = true }
+            await gate.wait()
+        }
+        let patch = Task { await model.setEnabled(true) }
+        try #require(await eventually { answering.on })
+        #expect(api.mePatches.first?.recognitionMemory?.enabled == true)
+
+        try await repository.refreshUser(mode: .latest)
+        #expect(state.user?.recognitionMemory?.enabled == true)
+        var fresh = try #require(state.user)
+        fresh.recognitionMemory = .init(enabled: false, applies: true)
+        api.meAnswer = fresh
+
+        await gate.open()
+        await patch.value
+        #expect(api.count("me") == 3)
+        #expect(state.user?.recognitionMemory == fresh.recognitionMemory)
+        #expect(!model.isWriting && !model.enabled && model.failure == nil)
+    }
+}
+
 @Suite("Repository: freshness")
 @MainActor
 struct RepositoryFreshnessTests {

@@ -8,8 +8,8 @@ final class RecognitionMemorySettings {
     private let state: AppState
     private let owner: AccountBinding
     private var pendingEnabled: Bool?
+    private var isSavingSwitch = false
     private(set) var confirmation: Confirmation?
-    private(set) var isWriting = false
     private(set) var failure: SettingsWriteFailure?
     private(set) var failureDetails: String?
 
@@ -26,6 +26,8 @@ final class RecognitionMemorySettings {
     var setting: RecognitionMemorySetting? { isCurrent ? state.user?.recognitionMemory : nil }
     var enabled: Bool { pendingEnabled ?? setting?.enabled ?? false }
     var showsInactiveNote: Bool { setting?.applies == false }
+    var erasure: AppState.RecognitionMemoryErasure? { state.recognitionMemoryErasure(for: owner) }
+    var isWriting: Bool { isSavingSwitch || erasure == .erasing }
 
     func setEnabled(_ enabled: Bool) async {
         guard !isWriting, confirmation == nil, let setting, enabled != setting.enabled else { return }
@@ -47,11 +49,22 @@ final class RecognitionMemorySettings {
     func confirm() -> Task<Void, Never>? {
         guard let action = confirmation else { return nil }
         confirmation = nil
-        return Task { await write(enabled: action == .turnOff ? false : nil) }
+        switch action {
+        case .turnOff:
+            return Task { await write(enabled: false) }
+        case .delete:
+            failure = nil
+            failureDetails = nil
+            return Task { [state, owner] in await state.eraseRecognitionMemory(confirmedFor: owner) }
+        }
     }
 
-    /// A nil value erases the stored corrections while retaining the server's switch setting.
-    private func write(enabled: Bool?) async {
+    func retryErasure() async {
+        guard !isWriting, confirmation == nil, case .failed = erasure else { return }
+        await state.eraseRecognitionMemory(confirmedFor: owner)
+    }
+
+    private func write(enabled: Bool) async {
         guard !isWriting, let current = setting, enabled != current.enabled else { return }
         failure = nil
         failureDetails = nil
@@ -61,23 +74,19 @@ final class RecognitionMemorySettings {
         }
         let change = state.repository.userChange()
         let source = state.source
-        isWriting = true
+        isSavingSwitch = true
         pendingEnabled = enabled
         defer {
-            isWriting = false
+            isSavingSwitch = false
             pendingEnabled = nil
         }
         do {
             try await SettingsWrite.answer(in: env) {
                 guard self.setting != nil, self.state.repository.isCurrent(change) else { throw CancellationError() }
                 let send = {
-                    if let enabled {
-                        let patch = UserPatch(recognitionMemory: .init(enabled: enabled))
-                        guard try await self.state.patchUser(patch, begun: change, via: source) else {
-                            throw SettingsWrite.NoAnswer()
-                        }
-                    } else {
-                        try await source.deleteRecognitionMemory()
+                    let patch = UserPatch(recognitionMemory: .init(enabled: enabled))
+                    guard try await self.state.patchUser(patch, begun: change, via: source) else {
+                        throw SettingsWrite.NoAnswer()
                     }
                 }
                 if self.owner.demo { try await send() }
@@ -89,7 +98,7 @@ final class RecognitionMemorySettings {
             let failure = SettingsWriteFailure(error)
             self.failure = failure
             failureDetails = error.diagnosticDetails
-            if let enabled, failure.rereads {
+            if failure.rereads {
                 let read = try? await state.repository.readUserBack(since: env.clock.now())
                 guard isCurrent else { return }
                 if read != true {
@@ -134,9 +143,14 @@ struct RecognitionMemoryCard: View {
                 }
                 .accessibilityHint(erasureMessage)
             } footer: {
-                if let failure = model.failure {
-                    InlineMessage(message: failure.saveMessage, systemImage: "exclamationmark.circle",
-                                  details: model.failureDetails, identifier: "profile.recognitionMemoryError")
+                if model.failure != nil || model.erasure != nil {
+                    FooterStack {
+                        if let failure = model.failure {
+                            InlineMessage(message: failure.saveMessage, systemImage: "exclamationmark.circle",
+                                          details: model.failureDetails, identifier: "profile.recognitionMemoryError")
+                        }
+                        erasureFeedback
+                    }
                 }
             }
             .disabled(model.isWriting)
@@ -150,6 +164,23 @@ struct RecognitionMemoryCard: View {
             } message: { _ in
                 erasureMessage
             }
+        }
+    }
+
+    @ViewBuilder private var erasureFeedback: some View {
+        switch model.erasure {
+        case .erasing:
+            InlineMessage(message: String(localized: "Deleting your saved corrections…"), systemImage: "clock")
+        case .erased:
+            InlineMessage(message: String(localized: "Your saved corrections were deleted."), systemImage: "checkmark.circle")
+        case .failed(let failure, let details):
+            let message = failure.rereads
+                ? String(localized: "RYFT couldn't confirm whether your saved corrections were deleted.")
+                : String(localized: "RYFT couldn't delete your saved corrections.")
+            InlineMessage(message: message, systemImage: "exclamationmark.circle", details: details,
+                          retry: { await model.retryErasure() }, identifier: "profile.recognitionMemoryErasure")
+        case nil:
+            EmptyView()
         }
     }
 }

@@ -1,3 +1,4 @@
+import Auth
 import Foundation
 import SwiftUI
 import Testing
@@ -152,6 +153,84 @@ struct RecognitionMemorySettingTests {
         #expect(s.api.count("deleteRecognitionMemory") == 1 && s.api.count("patchMe") == 0)
         #expect(s.model.enabled == enabled)
         #expect(try await s.api.nutritionMealExport(after: nil).recognitionMemory?.isEmpty == true)
+    }
+
+    @Test(arguments: [false, true])
+    func reopenedPrivacyShowsErasureFailureAndRetryConfirmsDeletion(_ timedOut: Bool) async throws {
+        let api = MockPlatformAPI(recognitionMemory: .init(enabled: true, applies: true))
+        let state = AppState(env: .test(api: api))
+        state.user = try await api.me()
+        let gate = Gate()
+        defer { Task { await gate.open() } }
+        api.beforeDeleteRecognitionMemory = {
+            await gate.wait()
+            if timedOut { throw APIError.transport(URLError(.timedOut)) }
+            throw APIError.http(403, "refused")
+        }
+
+        var original: RecognitionMemorySettings? = RecognitionMemorySettings(state: state)
+        weak var dismissed = original
+        original?.askToDelete()
+        let write = try #require(original?.confirm())
+        try #require(await eventually { api.count("deleteRecognitionMemory") == 1 })
+        original = nil
+        #expect(dismissed == nil)
+        let whileErasing = RecognitionMemorySettings(state: state)
+        #expect(whileErasing.erasure == .erasing && whileErasing.isWriting)
+
+        await gate.open()
+        await write.value
+        api.beforeDeleteRecognitionMemory = nil
+        let reopened = RecognitionMemorySettings(state: state)
+        let expectedFailure: SettingsWriteFailure = timedOut ? .noAnswer : .refused
+        guard case .failed(let failure, _) = reopened.erasure else {
+            Issue.record("Erasure failure missing after returning to Privacy")
+            return
+        }
+        #expect(failure == expectedFailure)
+        #expect(!reopened.isWriting)
+
+        let card = RecognitionMemoryCard(state: state).toggleStyle(.ryft).environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 390, height: 800, card) { w in
+            let message = timedOut ? "RYFT couldn't confirm whether your saved corrections were deleted."
+                : "RYFT couldn't delete your saved corrections."
+            try await w.wait("the erasure failure") { w.node(message, exactly: true) != nil }
+            let retry = try #require(w.nodes().first { $0.identifier == "profile.recognitionMemoryErasure.retry" })
+            #expect(retry.label == "Try again")
+            #expect(retry.activate())
+            try await w.wait("the erasure confirmation") { w.node("Your saved corrections were deleted.", exactly: true) != nil }
+            #expect(!w.nodes().contains { $0.identifier == "profile.recognitionMemoryErasure.retry" })
+        }
+        #expect(api.count("deleteRecognitionMemory") == 2)
+        #expect(reopened.erasure == .erased)
+        #expect(reopened.enabled)
+    }
+
+    @Test func erasureOutcomeDoesNotFollowTheNextAccount() async throws {
+        let client = MockAuthClient(session: .preview(id: MockData.user.id))
+        let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
+        let auth = AuthService(client: client, defaults: defaults, wipeLocalData: { _ in true },
+                               launchNotificationStep: { _ in },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in })
+        let setting = RecognitionMemorySetting(enabled: true, applies: true)
+        let api = MockPlatformAPI(recognitionMemory: setting)
+        let state = AppState(env: .test(api: api, auth: auth))
+        state.bindAccountHooks(auth, apiStatus: APIStatus())
+        state.user = try await api.me()
+        let original = RecognitionMemorySettings(state: state)
+        original.askToDelete()
+        let write = try #require(original.confirm())
+        await write.value
+        #expect(original.erasure == .erased)
+
+        let incoming = UUID()
+        client.emit(.signedIn, .preview(id: incoming))
+        try #require(await eventually { auth.accountID == incoming.uuidString })
+        state.user = User(id: incoming, name: "", tz: "Europe/Berlin", maxHr: 180, sleepBaseMin: 480, recognitionMemory: setting)
+        let reopened = RecognitionMemorySettings(state: state)
+        #expect(reopened.setting != nil)
+        #expect(reopened.erasure == nil && original.erasure == nil)
     }
 
     @Test func erasureSendsBodylessDeleteWithAppAttestOutsideTheInviteGate() async throws {
