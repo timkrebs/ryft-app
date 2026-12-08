@@ -21,7 +21,7 @@ Figma collection `Nocturne`, modes `Dark` and `Hell`. "App today" is `Theme.swif
 | `text/secondary` | `#F2F1EC` 66 % | `#0A0C0B` 66 % | `Theme.textSecondary` | `#F2F1EC` 62 % | the app moves to 66 % (was "Figma moves") |
 | `text/tertiary` | `#F2F1EC` 54 % | `#0A0C0B` 62 % | `Theme.textTertiary` | `#F2F1EC` 48 % | the app moves to 54 % (was "Figma moves") |
 | `text/inverse` | `#0A0C0B` | `#F2F1EC` | new `Theme.textInverse` | none: ink fills use `Theme.background` for their label (the primary pill, the selected segment); `Theme.onSignal` (`#0A0C0B`) is for glyphs on volt | decided: a new token, because it swaps and `onSignal` (on volt) doesn't. The ink-fill labels move from `background` to `textInverse` |
-| `line/separator` | `#F2F1EC` 8 % | `#0A0C0B` 10 % | `Theme.separator` | `#F2F1EC` 8 % | Hell value added |
+| `line/separator` | `#F2F1EC` `0x14` (≈ 7.8 %) | `#0A0C0B` `0x1A` (≈ 10 %) | `Theme.separator` | `#F2F1EC` 0.080 | Hell value added; Dark moves to the exact byte `0x14` |
 | `line/ring` | `#F2F1EC` 18 % | `#0A0C0B` 16 % | new `Theme.ring` | none | decided: a new token for outlines in dark. In light, outlined controls are filled instead (ADR 0030 §5). |
 | `signal/volt` | `#D8FF4F` | `#D8FF4F` | `Theme.signal` | `#D8FF4F` | same in both modes. Never text. In light, a volt shape gets a 1 pt ink outline. |
 | `metric/recovery` | `#63D2B4` | `#63D2B4` | `Theme.recovery` | `#63D2B4` | same in both modes |
