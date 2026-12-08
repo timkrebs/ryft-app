@@ -22,7 +22,7 @@ enum AnalyticsEvent: Hashable, Sendable {
     case mealPhoto(AnalyticsMealPhotoStep)
     case hydrationAction(AnalyticsHydrationAction, source: AnalyticsHydrationSource)
     case coachAction(AnalyticsCoachAction)
-    case notificationOpened(AnalyticsNotificationCategory)
+    case notificationOpened(AnalyticsNotificationGroup)
     case errorShown(AnalyticsErrorStatus, AnalyticsErrorCode)
     case plus(AnalyticsPlusAction)
     /// A food search's first page, or a barcode's result, arrived (a failure and Load more aren't one). Only the
@@ -169,7 +169,7 @@ enum AnalyticsEvent: Hashable, Sendable {
         }
         let beta = AnalyticsMealPhotoStep.everyCase.map(AnalyticsEvent.mealPhoto) + hydration
             + AnalyticsCoachAction.allCases.map(AnalyticsEvent.coachAction)
-            + AnalyticsNotificationCategory.allCases.map(AnalyticsEvent.notificationOpened)
+            + AnalyticsNotificationGroup.allCases.map(AnalyticsEvent.notificationOpened)
         return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog + stepResults
             + AnalyticsPlusAction.everyCase.map(AnalyticsEvent.plus) + beta
     }
@@ -393,7 +393,7 @@ enum AnalyticsHydrationAction: String, AnalyticsToken {
     case healthWriteOff = "health_write_off"
 }
 
-enum AnalyticsHydrationSource: String, AnalyticsToken {
+enum AnalyticsHydrationSource: String, AnalyticsToken, Codable {
     case nfc
     case quickLog = "quick_log"
     case card, settings
@@ -406,28 +406,17 @@ enum AnalyticsCoachAction: String, AnalyticsToken {
     case recommendationOpened = "recommendation_opened"
 }
 
-enum AnalyticsNotificationCategory: String, AnalyticsToken {
-    case morningScore = "morning_score"
-    case sessionScored = "session_scored"
-    case pr
-    case syncStale = "sync_stale"
-    case coachGuardrail = "coach_guardrail"
-    case activityScored = "activity_scored"
-    case bedtime
-    case journalReminder = "journal_reminder"
-    case wake
+enum AnalyticsNotificationGroup: String, AnalyticsToken {
+    case score, sleep, coach, sync, journal
 
     init?(categoryIdentifier: String) {
         switch categoryIdentifier {
-        case NotificationCategory.morningScore.rawValue: self = .morningScore
-        case NotificationCategory.sessionScored.rawValue: self = .sessionScored
-        case NotificationCategory.pr.rawValue: self = .pr
-        case NotificationCategory.syncStale.rawValue: self = .syncStale
-        case NotificationCategory.coachGuardrail.rawValue: self = .coachGuardrail
-        case PushCategories.activityScored: self = .activityScored
-        case PushCategories.bedtime: self = .bedtime
-        case PushCategories.journalReminder: self = .journalReminder
-        case PushCategories.wake: self = .wake
+        case NotificationCategory.morningScore.rawValue, NotificationCategory.sessionScored.rawValue,
+             NotificationCategory.pr.rawValue, PushCategories.activityScored: self = .score
+        case PushCategories.bedtime, PushCategories.wake: self = .sleep
+        case NotificationCategory.coachGuardrail.rawValue: self = .coach
+        case NotificationCategory.syncStale.rawValue: self = .sync
+        case PushCategories.journalReminder: self = .journal
         default: return nil
         }
     }

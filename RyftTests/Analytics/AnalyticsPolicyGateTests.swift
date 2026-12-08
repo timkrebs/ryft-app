@@ -23,7 +23,7 @@ struct AnalyticsPolicyGateTests {
         .mealPhoto(.saved(.library, items: .twoToThree, edits: .one)),
         .hydrationAction(.manualAdded, source: .card),
         .coachAction(.statusSet),
-        .notificationOpened(.wake),
+        .notificationOpened(.sleep),
         .recoveryCheckin(.opened),
         .plus(.offerViewed),
         .onboardingStepResult(.notifications, .allowed),
@@ -42,9 +42,9 @@ struct AnalyticsPolicyGateTests {
 
     @Test func eachEventHasItsOwnNamingVersions() {
         #expect(AnalyticsCatalog.namingPolicyVersions == [
-            "sync_triggered": [Self.named, Self.current, Self.december8],
-            "sync_completed": [Self.named, Self.current, Self.december8],
-            "quick_log_action": [Self.named, Self.current, Self.december8],
+            "sync_triggered": [Self.named, Self.current, Self.december8, Self.december17],
+            "sync_completed": [Self.named, Self.current, Self.december8, Self.december17],
+            "quick_log_action": [Self.named, Self.current, Self.december8, Self.december17],
             "meal_photo": [Self.december17],
             "hydration_action": [Self.december17],
             "coach_action": [Self.december17],
@@ -94,11 +94,30 @@ struct AnalyticsPolicyGateTests {
         #expect(rig.analytics.running != nil)
     }
 
-    @Test(arguments: [named, current, december8])
+    @Test(arguments: [named, current, december8, december17])
     func theSyncAndQuickLogEventsGoUnderEachNamingVersion(version: String) {
         for name in ["sync_triggered", "sync_completed", "quick_log_action"] {
             #expect(Analytics.policyCovers(name, .init(consented: version, inForce: version)), "\(name)")
         }
+    }
+
+    @Test func theDecember17CutoverAndRollbackKeepQuickLogAndSync() {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: Self.december8, inForce: Self.december8)
+        rig.optIn()
+        for event in gated { rig.analytics.track(event) }
+
+        rig.policy.standing = .init(consented: Self.december17, inForce: Self.december17)
+        for event in gated { rig.analytics.track(event) }
+
+        // The rollback also works before the user's consent version changes.
+        rig.policy.standing.inForce = Self.december8
+        for event in gated { rig.analytics.track(event) }
+        rig.policy.standing.consented = Self.december8
+        for event in gated { rig.analytics.track(event) }
+
+        #expect(rig.sink.captures.map(\.name) == (earlier + gated + earlier + earlier).map(\.name))
+        #expect(rig.sink.queued.map(\.name) == (earlier + earlier).map(\.name))
     }
 
     @Test func aConsentToTheNamingVersionSendsThem() {
@@ -166,6 +185,102 @@ struct AnalyticsPolicyGateTests {
     }
 
     // MARK: the live graph's inputs
+
+    @Test func expiredCachedPolicyDropsTheQueueBeforeStartEvenWhenRefreshFails() async throws {
+        let api = MockPlatformAPI()
+        let clock = TestClock()
+        let disk = TrainStore(inMemory: true)
+        let defaults = AnalyticsRig.freshDefaults()
+        let auth = AuthService.preview(signedIn: true)
+        let account = try #require(auth.accountID)
+        let now = clock.now()
+        let config = RemoteConfig(flags: [FeatureFlag.analyticsEnabled.rawValue: true], evaluatedAt: now, ttlSec: 60,
+                                  privacyPolicyVersion: Self.december17, analytics: AnalyticsFixture.config)
+        disk.saveDocument(FlagStore.Cached(config: config, fetchedAt: now), key: FlagStore.cacheKey(account), at: now)
+        let policy = ConsentState.Record(policyVersion: Self.december17, answeredAt: now, ttl: 60)
+        disk.saveDocument(policy, key: ConsentState.key(account), at: now)
+        defaults.set(Analytics.OptIn.optedIn.rawValue, forKey: Analytics.answerKey(account))
+        defaults.set(gated.map(\.name), forKey: Analytics.queueCoversKey)
+        let sink = FakeAnalyticsSink()
+        let event = try #require(beta.first)
+        sink.capture(event.name, properties: event.properties)
+        clock.advance(by: .seconds(60))
+
+        let flags = FlagStore(store: disk, defaults: defaults, account: account)
+        let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
+                                 auth: auth, persistence: disk, clock: clock, notifier: MockNotifier(), flags: flags,
+                                 connectivity: .preview(online: true), defaults: defaults, demoOverride: false, analyticsSink: sink)
+        let state = AppState(env: env)
+        defer { withExtendedLifetime(state) {} }
+        var user = try Fixture.decode(User.self, "me")
+        user.consent = Consent(policyVersion: Self.december17, grantedAt: now)
+        state.repository.store(fetchedUser: user, askedAt: now)
+        #expect(env.analyticsPolicy.consented == Self.december17)
+        #expect(env.analyticsPolicy.inForce == nil)
+        env.analytics.reevaluate()
+        let destination = try #require(AnalyticsDestination(config.analytics))
+        #expect(sink.calls == [.capture(event.name), .stop, .start(.init(destination: destination, newID: false))])
+        #expect(sink.queued.isEmpty)
+
+        api.failure = APIError.http(400, "")
+        let refresh = FeatureFlags(flags: flags, clock: clock) {
+            guard let answer = try await env.consent.fetchConfig() else { throw ReadScheduler.NotSent() }
+            return answer
+        }
+        #expect(await !refresh.refresh(force: true))
+        #expect(api.count("config") == 1)
+        for event in gated + [ungated] { env.analytics.track(event) }
+        #expect(sink.queued.map(\.name) == [ungated.name])
+        #expect(sink.captures.map(\.name) == [event.name, ungated.name])
+    }
+
+    @Test func aRunningQueueLosesCoverageAtExpiryEvenAfterAnotherConsentAnswer() async throws {
+        let clock = TestClock()
+        let sink = FakeAnalyticsSink()
+        let env = AppEnvironment.test(clock: clock, auth: .preview(signedIn: true), flags: [.analyticsEnabled: true],
+                                      analyticsSink: sink)
+        try #require(env.flags as? StaticFlags).analytics = AnalyticsFixture.config
+        env.consentedPolicyVersion = { Self.december17 }
+        let now = clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 60, privacyPolicyVersion: Self.december17)
+        env.consent.received(config, at: now, binding: AccountBinding(env))
+        env.analytics.setOptIn(true)
+        let event = try #require(beta.first)
+        env.analytics.track(event)
+        #expect(sink.queued.map(\.name) == [event.name])
+        try #require(await eventually { clock.pendingDeadlines.contains(now.addingTimeInterval(60)) })
+        clock.advance(by: .seconds(30))
+        env.consent.consented(to: Self.december17, at: clock.now())
+        clock.advance(by: .seconds(30))
+        #expect(await eventually { sink.queued.isEmpty })
+        #expect(env.analyticsPolicy.inForce == nil)
+        env.analytics.track(ungated)
+        #expect(sink.queued.map(\.name) == [ungated.name])
+    }
+
+    @Test func receivingAnAlreadyExpiredConfigDoesNotRenewItsPolicy() {
+        let env = AppEnvironment.test(auth: .preview(signedIn: true))
+        let now = env.clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: now.addingTimeInterval(-60), ttlSec: 60,
+                                  privacyPolicyVersion: Self.december17)
+        env.consent.received(config, at: now, binding: AccountBinding(env))
+        #expect(env.analyticsPolicy.inForce == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aStaleConfigNeverReopensBetaAfterRollback(newestArrivesFirst: Bool) {
+        let env = AppEnvironment.test(auth: .preview(signedIn: true))
+        let binding = AccountBinding(env)
+        let oldAt = env.clock.now().addingTimeInterval(-1)
+        let newAt = env.clock.now()
+        let beta = RemoteConfig(flags: [:], evaluatedAt: oldAt, ttlSec: 60, privacyPolicyVersion: Self.december17)
+        let rollback = RemoteConfig(flags: [:], evaluatedAt: newAt, ttlSec: 60, privacyPolicyVersion: Self.december8)
+        let arrivals = [(beta, oldAt), (rollback, newAt)]
+        for (answer, at) in newestArrivesFirst ? Array(arrivals.reversed()) : arrivals {
+            env.consent.received(answer, at: at, binding: binding)
+        }
+        #expect(env.analyticsPolicy.inForce == Self.december8)
+    }
 
     /// `AppEnvironment.analyticsPolicy`: the stored user's consent (wired by `AppState`) and the policy last heard; a
     /// withdrawal on this phone voids the consent until it ends.

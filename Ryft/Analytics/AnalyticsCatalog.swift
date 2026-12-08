@@ -29,7 +29,7 @@ enum AnalyticsCatalog {
         ],
         "hydration_action": ["action": values(AnalyticsHydrationAction.self), "source": values(AnalyticsHydrationSource.self)],
         "coach_action": ["action": values(AnalyticsCoachAction.self)],
-        "notification_opened": ["category": values(AnalyticsNotificationCategory.self)],
+        "notification_opened": ["category": values(AnalyticsNotificationGroup.self)],
         "plus": ["action": values(AnalyticsPlusAction.Kind.self), "failure": values(AnalyticsPlusFailure.self)],
         "error_shown": ["status": values(AnalyticsErrorStatus.self), "code": values(AnalyticsErrorCode.self)],
         "nutrition_search_completed": [
@@ -65,15 +65,15 @@ enum AnalyticsCatalog {
 
     /// Events only a privacy version that names them covers (platform D315, D322), each with the exact versions that
     /// name it; both the account's consent and the policy in force must be one of them. §7 of privacy 2026-11-28,
-    /// 2026-12-01 and 2026-12-08 names the sync events and the Quick log action. Privacy 2026-12-17 (platform PR #345,
-    /// a draft, not in force) is the version meant to name meal photo, hydration, coach, notification opens, the morning
-    /// check-in, Plus and onboarding step results; until it is in force and consented to, they stay on the phone. An
+    /// 2026-12-01, 2026-12-08 and 2026-12-17 names the sync events and the Quick log action. Privacy 2026-12-17
+    /// (platform PR #345) also names meal photo, hydration, coach, notification opens, the morning check-in, Plus
+    /// and onboarding step results. Until it is in force and consented to, those events are dropped. An
     /// exact list, like the platform's `profileBodyPolicyVersions`: a later policy that still names an event appends
     /// itself in its app PR, and until then the event stops (the safe side). Every event not listed passes.
     static let namingPolicyVersions: [String: Set<String>] = [
-        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08"],
-        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08"],
-        "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08"],
+        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
         "meal_photo": ["2026-12-17"],
         "hydration_action": ["2026-12-17"],
         "coach_action": ["2026-12-17"],

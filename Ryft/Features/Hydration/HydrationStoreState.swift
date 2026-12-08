@@ -74,11 +74,17 @@ struct HydrationHealthChange: Codable, Equatable {
 }
 
 struct HydrationStoreState: Codable {
+    struct SetupAnalytics: Codable, Sendable {
+        let source: AnalyticsHydrationSource
+        let period: UUID
+    }
+
     struct Entry: Codable, Identifiable, Sendable {
         var id = UUID()
         let queuedAt: Date
         var write: HydrationWrite
         var grant: Consent?
+        var setupAnalytics: SetupAnalytics?
         var attempted = false
         var unresolved: Bool?
         var rebased = false

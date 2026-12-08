@@ -95,6 +95,18 @@ enum UploadWrite: Sendable {
 @MainActor
 @Observable
 final class ConsentState {
+    struct ConfigPolicy: Codable, Equatable, Sendable {
+        let version: String?
+        let answeredAt: Date
+        let ttl: TimeInterval
+
+        var validity: Range<Date>? {
+            let duration = min(ttl, ConsentState.maximumTTL)
+            guard version != nil, duration > 0 else { return nil }
+            return answeredAt ..< answeredAt.addingTimeInterval(duration)
+        }
+    }
+
     /// The stored record.
     struct Record: Codable, Equatable, Sendable {
         /// `privacy_policy_version` of the last answer.
@@ -106,6 +118,13 @@ final class ConsentState {
         /// How long it's good for: the answer's `ttl_sec` (`defaultTTL` when missing or 0). Trusted for at most
         /// `maximumTTL`, whatever is stored (`isPolicyFresh`).
         var ttl: TimeInterval = ConsentState.defaultTTL
+        /// Config evidence for analytics. A consent POST must not renew this window.
+        var configPolicy: ConfigPolicy?
+        /// Older records kept both kinds of evidence in one field.
+        var lastConfigPolicy: ConfigPolicy? {
+            configPolicy ?? answeredAt.map { ConfigPolicy(version: policyVersion, answeredAt: $0, ttl: ttl) }
+        }
+
         /// The platform's refusals, from when: `consent_required` in any mode (a `403`, `X-RYFT-Gate`,
         /// `GET /v1/me/sync`) and an enforced `invite_required` (a `403`), each until the platform no longer names it
         /// or the user passes it. A background process behind either sends nothing.
@@ -432,6 +451,8 @@ final class ConsentState {
         return env.confirmedConsent()?.policyVersion != latest
     }
 
+    var analyticsConfigPolicy: ConfigPolicy? { record?.lastConfigPolicy }
+
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.
     func isPolicyFresh(at now: Date) -> Bool {
         guard let record, record.policyVersion != nil, let answeredAt = record.answeredAt else { return false }
@@ -442,15 +463,21 @@ final class ConsentState {
     // MARK: writers
 
     /// A `/v1/config` answer that arrived `at` for a flight started under `binding`. Dropped when the account changed
-    /// since, when it names no version, or when a newer answer is already stored.
+    /// since or when a newer answer is already stored. Analytics requires a version in the answer.
     func received(_ config: RemoteConfig, at: Date, binding: AccountBinding) {
-        guard let env, binding.isCurrent(in: env), let version = config.privacyPolicyVersion else { return }
+        guard let env, binding.isCurrent(in: env) else { return }
         write { record in
+            if let newest = record.lastConfigPolicy?.answeredAt, newest > at { return }
             if let answeredAt = record.answeredAt, answeredAt > at { return }
+            let ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : Self.defaultTTL
+            let ageAtReceipt = max(0, at.timeIntervalSince(config.evaluatedAt))
+            record.configPolicy = ConfigPolicy(version: config.privacyPolicyVersion, answeredAt: at,
+                                               ttl: min(ttl, Self.maximumTTL) - ageAtReceipt)
+            guard let version = config.privacyPolicyVersion else { return }
             record.policyVersion = version
             record.policyURL = config.privacyPolicyUrl
             record.answeredAt = at
-            record.ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : Self.defaultTTL
+            record.ttl = ttl
         }
     }
 
@@ -466,6 +493,7 @@ final class ConsentState {
         setWithdrawalHolds(upload: nil, analytics: nil)
         write { record in
             if record.answeredAt.map({ $0 <= at }) ?? true {
+                record.configPolicy = record.lastConfigPolicy ?? ConfigPolicy(version: nil, answeredAt: at, ttl: record.ttl)
                 if record.policyVersion != version { record.policyURL = nil }
                 record.policyVersion = version
                 record.answeredAt = at

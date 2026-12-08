@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import UIKit
 @testable import Ryft
 
 /// The coach rows in Fitness, Nutrition and Sleep (RFT-171, steps 3–5 design-spec §5, design note §8.2 PR B): the kicker,
@@ -27,6 +28,39 @@ struct CoachRowsTests {
                 }
                 #expect(tracked.filter { $0 == .coachAction(.briefViewed) }.count == (index == 2 ? 2 : 1))
             }
+        }
+    }
+
+    @Test @MainActor func theBriefCountsOnlyWhenItIntersectsTheViewport() async throws {
+        let env = AppEnvironment.test()
+        let model = CoachBriefModel(env: env)
+        var tracked: [AnalyticsEvent] = []
+        env.analytics.onTrack = { tracked.append($0) }
+        let card = MockCoach.presentation(.mara).card
+        let view = ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 1_200)
+                BriefCard(card, onViewed: model.trackBriefViewed)
+                Color.clear.frame(height: 840)
+            }
+        }
+        .environment(\.appEnvironment, env)
+
+        try await HostedWindow.run(width: 390, height: 844, view) { window in
+            try await window.wait("the full scroll content") { (window.pageScrollView()?.contentSize.height ?? 0) > 2_040 }
+            let scroll = try #require(window.pageScrollView())
+            try await window.settle()
+            #expect(tracked.isEmpty)
+
+            scroll.setContentOffset(CGPoint(x: 0, y: 1_180), animated: false)
+            let firstView: [AnalyticsEvent] = [.screenViewed(.coachBrief), .coachAction(.briefViewed)]
+            try await window.wait("brief visible") { tracked == firstView }
+            scroll.setContentOffset(.zero, animated: false)
+            try await window.settle()
+            #expect(tracked == firstView)
+
+            scroll.setContentOffset(CGPoint(x: 0, y: 1_180), animated: false)
+            try await window.wait("brief visible again") { tracked == firstView + [.screenViewed(.coachBrief)] }
         }
     }
 

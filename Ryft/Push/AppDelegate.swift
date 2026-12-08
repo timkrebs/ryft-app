@@ -119,7 +119,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let matches = PushPresentation.accountMatches(category: content.categoryIdentifier, isLocal: isLocal,
                                                           account: account, currentAccount: now.account, isDemo: now.demo)
             Self.trackNotificationOpen(actionIdentifier: actionIdentifier, categoryIdentifier: content.categoryIdentifier,
-                                       matches: matches, analytics: handlers.analytics)
+                                       account: account, currentAccount: now.account, isDemo: now.demo,
+                                       analytics: handlers.analytics)
             switch PushPresentation.route(message: message, category: content.categoryIdentifier, accountMatches: matches) {
             case .todayThenSync:
                 // No URL: Today, and a sync.
@@ -136,11 +137,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         }
     }
 
+    /// Local requests carry their owner. Remote alerts need the same proof even when routing allows an unbound alert.
     @MainActor
-    static func trackNotificationOpen(actionIdentifier: String, categoryIdentifier: String, matches: Bool, analytics: Analytics?) {
-        guard matches, actionIdentifier == UNNotificationDefaultActionIdentifier,
-              let category = AnalyticsNotificationCategory(categoryIdentifier: categoryIdentifier) else { return }
-        analytics?.track(.notificationOpened(category))
+    static func trackNotificationOpen(actionIdentifier: String, categoryIdentifier: String,
+                                      account: String?, currentAccount: String?, isDemo: Bool, analytics: Analytics?) {
+        guard actionIdentifier == UNNotificationDefaultActionIdentifier, !isDemo,
+              PushPresentation.boundToCurrentAccount(account, currentAccount: currentAccount),
+              let group = AnalyticsNotificationGroup(categoryIdentifier: categoryIdentifier) else { return }
+        analytics?.track(.notificationOpened(group))
     }
 
     // MARK: queue

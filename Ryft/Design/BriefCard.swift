@@ -93,10 +93,17 @@ struct BriefCard<Note: View>: View {
                 }
             }
         }
-        .analyticsScreen(.coachBrief)
-        .onAppear {
-            isVisible = true
-            onViewed?(content.day)
+        .onGeometryChange(for: Bool.self) { geometry in
+            guard let bounds = geometry.bounds(of: .scrollView) else { return geometry.size.width > 0 && geometry.size.height > 0 }
+            let frame = geometry.frame(in: .scrollView)
+            let intersection = frame.intersection(CGRect(origin: .zero, size: bounds.size))
+            return intersection.width > 0 && intersection.height > 0
+        } action: { visible in
+            isVisible = visible
+            if visible {
+                env.analytics.track(.screenViewed(.coachBrief))
+                onViewed?(content.day)
+            }
         }
         .onDisappear { isVisible = false }
         .onChange(of: content.day) { _, day in

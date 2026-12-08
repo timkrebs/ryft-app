@@ -65,7 +65,7 @@ struct AnalyticsNameRow: Sendable, CustomTestStringConvertible {
         AnalyticsNameRow(event: .mealPhoto(.pickerOpened), name: "meal_photo"),
         AnalyticsNameRow(event: .hydrationAction(.manualAdded, source: .card), name: "hydration_action"),
         AnalyticsNameRow(event: .coachAction(.briefViewed), name: "coach_action"),
-        AnalyticsNameRow(event: .notificationOpened(.morningScore), name: "notification_opened"),
+        AnalyticsNameRow(event: .notificationOpened(.score), name: "notification_opened"),
         AnalyticsNameRow(event: .plus(.offerViewed), name: "plus"),
         AnalyticsNameRow(event: .errorShown(.s500, .none), name: "error_shown"),
         AnalyticsNameRow(event: AnalyticsEventFixture.searchCompleted, name: "nutrition_search_completed"),
@@ -178,7 +178,7 @@ struct AnalyticsEventTests {
             .union(raw(AnalyticsMealPhotoStep.Kind.self)).union(raw(AnalyticsMealPhotoSource.self))
             .union(raw(AnalyticsMealPhotoOutcome.self)).union(raw(AnalyticsSmallCount.self))
             .union(raw(AnalyticsHydrationAction.self)).union(raw(AnalyticsHydrationSource.self))
-            .union(raw(AnalyticsCoachAction.self)).union(raw(AnalyticsNotificationCategory.self))
+            .union(raw(AnalyticsCoachAction.self)).union(raw(AnalyticsNotificationGroup.self))
         for value in all {
             #expect(value.range(of: "^[a-z0-9_+-]{1,40}$", options: .regularExpression) != nil, "\(value)")
             #expect(!AnalyticsCatalog.isUnsafeValue(value), "\(value)")
@@ -205,7 +205,7 @@ struct AnalyticsEventTests {
             + AnalyticsQuickLogAction.allCases.count + 16
             // Plus: seven actions, and a failed activation per failure (`none` is no failure).
             + 7 + AnalyticsPlusFailure.allCases.count - 1
-            + photos + hydration + AnalyticsCoachAction.allCases.count + AnalyticsNotificationCategory.allCases.count
+            + photos + hydration + AnalyticsCoachAction.allCases.count + AnalyticsNotificationGroup.allCases.count
         #expect(cases.count == expected)
         #expect(Set(cases).count == cases.count)
     }
@@ -243,7 +243,7 @@ struct AnalyticsEventTests {
         case .hydrationAction:
             return ["action": raw(AnalyticsHydrationAction.self), "source": raw(AnalyticsHydrationSource.self)]
         case .coachAction: return ["action": raw(AnalyticsCoachAction.self)]
-        case .notificationOpened: return ["category": raw(AnalyticsNotificationCategory.self)]
+        case .notificationOpened: return ["category": raw(AnalyticsNotificationGroup.self)]
         case .plus(.activationFailed): return ["action": ["activation_failed"], "failure": raw(AnalyticsPlusFailure.self)]
         case .plus:
             return ["action": raw(AnalyticsPlusAction.Kind.self).subtracting(["activation_failed"]), "failure": ["none"]]

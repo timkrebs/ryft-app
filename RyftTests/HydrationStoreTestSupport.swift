@@ -15,9 +15,21 @@ struct HydrationRig {
     let healthJournal: HydrationHealthJournal
 
     init(online: Bool = true, persistence: Persistence? = nil, healthStore: (any HydrationHealthStore)? = nil,
-         auth: AuthService? = nil, demo: Bool = false, healthJournal: HydrationHealthJournal? = nil) {
-        let env = AppEnvironment.test(api: platform, clock: clock, auth: auth, flags: [.hydrationEnabled: true],
-                                      online: online, persistence: persistence, demo: demo)
+         auth: AuthService? = nil, demo: Bool = false, healthJournal: HydrationHealthJournal? = nil,
+         analyticsSink: FakeAnalyticsSink? = nil) {
+        let env = AppEnvironment.test(api: platform, clock: clock, auth: auth,
+                                      flags: [.hydrationEnabled: true, .analyticsEnabled: analyticsSink != nil],
+                                      online: online, analyticsSink: analyticsSink as AnalyticsSink? ?? NoopAnalyticsSink(),
+                                      persistence: persistence, demo: demo)
+        if analyticsSink != nil {
+            let version = "2026-12-17"
+            env.consentedPolicyVersion = { version }
+            let at = clock.now()
+            let config = RemoteConfig(flags: [:], evaluatedAt: at, ttlSec: 60, privacyPolicyVersion: version)
+            env.consent.received(config, at: at, binding: AccountBinding(env))
+            (env.flags as? StaticFlags)?.analytics = AnalyticsFixture.config
+            env.analytics.setOptIn(true)
+        }
         self.env = env
         env.hydrationGate = { _ in nil }
         let repository = Repository(env: env)

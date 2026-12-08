@@ -22,6 +22,7 @@ class PostHogFence: URLProtocol {
     /// Which session class may send, and the ones that never may again.
     private struct Sessions {
         var authorized: ObjectIdentifier?
+        var whileValid: (@Sendable () -> Bool)?
         var retired: Set<ObjectIdentifier> = []
     }
 
@@ -40,13 +41,14 @@ class PostHogFence: URLProtocol {
 
     /// `session` becomes the only one that may send, and the one before it is retired. A retired session, and the base
     /// class, are never authorized (nothing changes). By `PostHogSink.start`, right before the SDK is set up.
-    nonisolated static func authorize(_ session: PostHogFence.Type) {
+    nonisolated static func authorize(_ session: PostHogFence.Type, whileValid: (@Sendable () -> Bool)? = nil) {
         let id = ObjectIdentifier(session)
         guard id != ObjectIdentifier(PostHogFence.self) else { return }
         state.withLock { sessions in
             guard !sessions.retired.contains(id) else { return }
             if let current = sessions.authorized, current != id { sessions.retired.insert(current) }
             sessions.authorized = id
+            sessions.whileValid = whileValid
         }
     }
 
@@ -55,11 +57,12 @@ class PostHogFence: URLProtocol {
         state.withLock { sessions in
             if let current = sessions.authorized { sessions.retired.insert(current) }
             sessions.authorized = nil
+            sessions.whileValid = nil
         }
     }
 
     /// Some session may send.
-    nonisolated static var isOpen: Bool { state.withLock { $0.authorized != nil } }
+    nonisolated static var isOpen: Bool { state.withLock { $0.authorized != nil && ($0.whileValid?() ?? true) } }
 
     /// The only paths that may leave: the event batch.
     nonisolated static let allowedPaths: Set<String> = ["/batch", "/batch/"]
@@ -70,7 +73,7 @@ class PostHogFence: URLProtocol {
     /// nothing; one with anything in it is still blocked.
     nonisolated static func blocks(_ request: URLRequest, session: AnyClass) -> Bool {
         let id = ObjectIdentifier(session)
-        guard state.withLock({ $0.authorized == id }), let url = request.url,
+        guard state.withLock({ $0.authorized == id && ($0.whileValid?() ?? true) }), let url = request.url,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.scheme?.lowercased() == "https", parts.host?.lowercased() == AnalyticsDestination.allowedHost,
               parts.port == nil, parts.user == nil, parts.password == nil, parts.percentEncodedQuery?.isEmpty ?? true,

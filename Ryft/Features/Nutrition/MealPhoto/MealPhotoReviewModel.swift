@@ -159,14 +159,21 @@ final class MealPhotoReviewModel {
     private let pendingDeletion: MealPhotoPendingDeletion?
     private let onDiscardStarted: () -> Void
     private let onSaved: (NutritionMeal) -> Void
-    private let onSavedCounts: (AnalyticsSmallCount, AnalyticsSmallCount) -> Void
-    private let onDiscarded: () -> Void
+    private let analytics: Analytics?
+    private let analyticsSource: AnalyticsMealPhotoSource?
     private var originalContext: (consumedAt: Date?, timezone: String?, mealType: String?)
     @ObservationIgnored private var unitChoices: [UUID: UnitChoices] = [:]
     private var replayBody: Data?
     @ObservationIgnored private var leaveRequested = false
     @ObservationIgnored private var editedRows: Set<UUID> = []
-    @ObservationIgnored private var submittedCounts: (items: AnalyticsSmallCount, edits: AnalyticsSmallCount)?
+    @ObservationIgnored private var submission: Submission?
+
+    private struct Submission {
+        let items: AnalyticsSmallCount
+        let edits: AnalyticsSmallCount
+        let analyticsPeriod: UUID?
+    }
+
     let draftID: UUID
     private(set) var language: String?
     private(set) var discardRequestID: String?
@@ -181,15 +188,14 @@ final class MealPhotoReviewModel {
     init(draft: NutritionRecognitionDraft, session: MealPhotoSession, connectivity: ConnectivityMonitor,
          pendingDeletion: MealPhotoPendingDeletion? = nil, onDiscardStarted: @escaping () -> Void = {},
          onSaved: @escaping (NutritionMeal) -> Void = { _ in },
-         onSavedCounts: @escaping (AnalyticsSmallCount, AnalyticsSmallCount) -> Void = { _, _ in },
-         onDiscarded: @escaping () -> Void = {}, initialState: State = .editing) {
+         analytics: Analytics? = nil, analyticsSource: AnalyticsMealPhotoSource? = nil, initialState: State = .editing) {
         self.session = session
         self.connectivity = connectivity
         self.pendingDeletion = pendingDeletion
         self.onDiscardStarted = onDiscardStarted
         self.onSaved = onSaved
-        self.onSavedCounts = onSavedCounts
-        self.onDiscarded = onDiscarded
+        self.analytics = analytics
+        self.analyticsSource = analyticsSource
         draftID = draft.id
         language = draft.language
         originalContext = (draft.consumedAt, draft.timezone, draft.mealType)
@@ -310,6 +316,9 @@ final class MealPhotoReviewModel {
         guard canSave else { return }
         state = .saving
         var attemptedBody: Data?
+        let attempted = submission ?? Submission(
+            items: AnalyticsSmallCount(rows.count), edits: AnalyticsSmallCount(editedRows.count),
+            analyticsPeriod: analytics?.deferredPeriod(for: .mealPhoto(.discarded(analyticsSource))))
         do {
             let body: Data
             if let replayBody {
@@ -318,16 +327,22 @@ final class MealPhotoReviewModel {
                 body = try await Self.encode(confirm())
             }
             attemptedBody = body
-            let edits = AnalyticsSmallCount(editedRows.count)
-            submittedCounts = (AnalyticsSmallCount(rows.count), edits)
             let meal = try await session.perform { try await $0.confirmMealRecognition(id: draftID, encodedBody: body) }
             state = .saved
-            submittedCounts = nil
-            onSavedCounts(AnalyticsSmallCount(meal.items.count), edits)
+            submission = nil
+            if let analyticsSource {
+                let items = AnalyticsSmallCount(meal.items.count)
+                analytics?.track(.mealPhoto(.saved(analyticsSource, items: items, edits: attempted.edits)),
+                                 deferredFrom: attempted.analyticsPeriod)
+            }
             clearSuggestion()
             onSaved(meal)
         } catch {
-            await handleSaveFailure(error, attemptedBody: attemptedBody)
+            if let attemptedBody, Self.mayHaveConfirmed(error) {
+                replayBody = attemptedBody
+                submission = attempted
+            }
+            await handleSaveFailure(error)
         }
         if leaveRequested { await discard() }
     }
@@ -342,38 +357,42 @@ final class MealPhotoReviewModel {
         case .saved, .discarded, .discarding, .discardPending: return
         default: break
         }
-        let checkForSavedMeal = leaveRequested || replayBody != nil
-        let counts = submittedCounts
-        submittedCounts = nil
+        let submission = submission
+        let reconcile = submission != nil
+        self.submission = nil
         state = .discarding
         clearSuggestion()
         onDiscardStarted()
-        // Cleanup still runs when leaving cancelled the view's task.
         let session = session, id = draftID
-        await Task { [self] in
-            if connectivity.isOnline, checkForSavedMeal,
-               let draft = try? await session.perform({ try await $0.mealRecognitionDraft(id: id) }),
-               draft.state == .confirmed, let mealID = draft.mealId {
-                let meal = try? await session.perform { try await $0.nutritionMeal(mealID) }
-                state = .saved
-                if let counts {
-                    onSavedCounts(meal.map { AnalyticsSmallCount($0.items.count) } ?? counts.items, counts.edits)
+        let didFinish = { [weak self, analytics, analyticsSource, onSaved] (outcome: MealPhotoPendingDeletion.Resolution) in
+            guard session.isCurrent else { return }
+            self?.discardRequestID = nil
+            switch outcome {
+            case .saved(let meal):
+                self?.state = .saved
+                if let submission, let analyticsSource {
+                    let items = meal.map { AnalyticsSmallCount($0.items.count) } ?? submission.items
+                    analytics?.track(.mealPhoto(.saved(analyticsSource, items: items, edits: submission.edits)),
+                                     deferredFrom: submission.analyticsPeriod)
                 }
                 if let meal { onSaved(meal) }
-                return
+            case .discarded:
+                self?.state = .discarded
+                if reconcile {
+                    analytics?.track(.mealPhoto(.discarded(analyticsSource)), deferredFrom: submission?.analyticsPeriod)
+                }
             }
-            onDiscarded()
+        }
+        if !reconcile, session.isCurrent { analytics?.track(.mealPhoto(.discarded(analyticsSource))) }
+        // Cleanup still runs when leaving cancelled the view's task.
+        await Task { [self] in
             do {
                 guard connectivity.isOnline else { throw URLError(.notConnectedToInternet) }
-                try await session.perform { try await $0.discardMealRecognition(id: id) }
-                state = .discarded
+                didFinish(try await MealPhotoPendingDeletion.finish(id, session: session, reconcile: reconcile))
             } catch {
                 discardRequestID = (error as? APIError)?.requestID
                 state = .discardPending
-                pendingDeletion?.enqueue(id, session: session) { [weak self] in
-                    self?.discardRequestID = nil
-                    self?.state = .discarded
-                }
+                pendingDeletion?.enqueue(id, session: session, reconcile: reconcile, didFinish: didFinish)
             }
         }.value
     }
@@ -390,7 +409,12 @@ final class MealPhotoReviewModel {
                      mealType: mealType == originalContext.mealType ? nil : mealType)
     }
 
-    private func handleSaveFailure(_ error: Error, attemptedBody: Data?) async {
+    private static func mayHaveConfirmed(_ error: Error) -> Bool {
+        guard let status = (error as? APIError)?.status else { return true }
+        return status < 400 || status == 408 || status >= 500
+    }
+
+    private func handleSaveFailure(_ error: Error) async {
         let response = error as? APIError
         switch (response?.status, response?.code) {
         case (409?, .recognitionNotOpen?):
@@ -401,12 +425,6 @@ final class MealPhotoReviewModel {
             state = .closed(.gone, requestID: response?.requestID)
             clearSuggestion()
         default:
-            switch error {
-            case APIError.transport, is URLError, is CancellationError:
-                replayBody = attemptedBody ?? replayBody
-            default:
-                replayBody = nil
-            }
             state = error.isCancellation ? .editing : .saveFailed(requestID: response?.requestID)
         }
     }

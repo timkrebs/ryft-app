@@ -343,7 +343,7 @@ struct HydrationScanCoordinatorTests {
 
     @Test(arguments: [AnalyticsHydrationSource.settings, .nfc], [false, true])
     func setupAndRestoreTrackTheSheetsSource(source: AnalyticsHydrationSource, restoring: Bool) async throws {
-        let rig = HydrationRig()
+        let rig = HydrationRig(analyticsSink: FakeAnalyticsSink())
         let tag = rig.tag()
         if restoring { await rig.seed(tags: [rig.tag(id: tag.tagId, deleted: true)]) }
         var tracked: [AnalyticsEvent] = []
@@ -362,6 +362,40 @@ struct HydrationScanCoordinatorTests {
             try await window.wait("sticker setup event") { !tracked.isEmpty }
             #expect(tracked == [.hydrationAction(.tagSetUp, source: source)])
         }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func anOfflineStickerSetupTracksOnceAfterTheSheetCloses(restoring: Bool, optedOut: Bool) async throws {
+        let sink = FakeAnalyticsSink()
+        let rig = HydrationRig(analyticsSink: sink)
+        let tag = rig.tag()
+        if restoring { await rig.seed(tags: [rig.tag(id: tag.tagId, deleted: true)]) }
+        rig.env.connectivityMonitor.update(false)
+        let source: AnalyticsHydrationSource = restoring ? .nfc : .settings
+        let sheet = NFCTagSetupSheet(store: rig.store, tagID: tag.tagId, mode: restoring ? .restore(1) : .setup,
+                                    source: source, preset: tag)
+            .environment(\.appEnvironment, rig.env)
+            .environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 390, height: 844, sheet) { window in
+            let title = restoring ? "Restore" : "Save"
+            try await window.wait(title) { window.node(title, exactly: true) != nil }
+            let button = try #require(window.node(title, exactly: true))
+            #expect(button.activate())
+            try await window.wait("durable sticker write") { rig.disk?.queue.first?.write.tagID == tag.tagId }
+            #expect(sink.captures.isEmpty)
+            #expect(rig.disk?.queue.first?.setupAnalytics?.source == source)
+        }
+
+        if optedOut {
+            rig.env.analytics.setOptIn(false)
+            rig.env.analytics.setOptIn(true)
+        }
+        await rig.goOnline()
+        await rig.store.sync()
+        #expect(rig.store.tag(tag.tagId)?.revision == (restoring ? 2 : 1))
+        #expect(rig.disk?.queue.isEmpty == true)
+        let capture = FakeAnalyticsSink.Capture(name: "hydration_action", properties: ["action": "tag_set_up", "source": source.rawValue])
+        #expect(sink.captures == (optedOut ? [] : [capture]))
     }
 
     @Test(arguments: [false, true])

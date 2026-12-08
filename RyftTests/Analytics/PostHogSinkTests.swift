@@ -404,6 +404,18 @@ struct PostHogFenceTests {
         #expect(PostHogFence.blocks(batch, session: PostHogFence.makeSession()), "a session no one authorized")
     }
 
+    @Test func aBatchCannotLeaveAfterPolicyExpiryEvenBeforeTheQueueIsPurged() throws {
+        let clock = TestClock()
+        let deadline = clock.now().addingTimeInterval(60)
+        let batch = try request("https://eu.i.posthog.com/batch")
+        let session = PostHogFence.makeSession()
+        defer { PostHogFence.revoke() }
+        PostHogFence.authorize(session) { clock.now() < deadline }
+        #expect(!PostHogFence.blocks(batch, session: session))
+        clock.advance(by: .seconds(60))
+        #expect(PostHogFence.blocks(batch, session: session))
+    }
+
     /// Only the event batch may leave, and only for the authorized session.
     @Test(arguments: ["https://eu.i.posthog.com/batch", "https://eu.i.posthog.com/batch/", "https://EU.i.posthog.com/batch/",
                       "https://eu.i.posthog.com/batch?", "https://eu.i.posthog.com/batch/?"])

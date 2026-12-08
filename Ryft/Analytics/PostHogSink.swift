@@ -37,6 +37,7 @@ final class PostHogSink: AnalyticsSink {
     private let files: FileManager
     /// nil while stopped.
     private var sdk: PostHogSDK?
+    private var isBatchValid: (@Sendable () -> Bool)?
     /// The running SDK's own fence class (`PostHogFence.makeSession`); nil while stopped.
     private(set) var fenceSession: PostHogFence.Type?
 
@@ -80,10 +81,15 @@ final class PostHogSink: AnalyticsSink {
         }
         // Release builds don't assert: a config that drifted from `.required` starts nothing (fails closed).
         guard AnalyticsSDKSettings(config) == .required else { return false }
-        PostHogFence.authorize(session)
+        PostHogFence.authorize(session, whileValid: isBatchValid)
         fenceSession = session
         sdk = PostHogSDK.with(config)
         return true
+    }
+
+    func setBatchValidity(_ validity: Range<Date>?, clock: AppClock) {
+        isBatchValid = validity.map { window in { @Sendable in window.contains(clock.now()) } }
+        if let fenceSession { PostHogFence.authorize(fenceSession, whileValid: isBatchValid) }
     }
 
     /// Tests only: send what the SDK holds now (it would on its timer, at `flushAt` or in the background).

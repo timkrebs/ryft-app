@@ -27,13 +27,6 @@ struct NFCTagSetupSheet: View {
             return false
         }
 
-        var countsAsSetup: Bool {
-            switch self {
-            case .setup, .restore: true
-            case .edit: false
-            }
-        }
-
         var buttonTitle: Text {
             if case .restore = self { return Text("Restore") }
             return Text("Save")
@@ -305,9 +298,9 @@ struct NFCTagSetupSheet: View {
         saveFailed = false
         if existingWrite == nil {
             switch mode {
-            case .setup: pendingWrite = store.setUpTag(tagID, input: input)
+            case .setup: pendingWrite = store.setUpTag(tagID, input: input, source: source)
             case .edit: pendingWrite = store.updateTag(tagID, input: input)
-            case .restore: pendingWrite = store.restoreTag(tagID, input: input)
+            case .restore: pendingWrite = store.restoreTag(tagID, input: input, source: source)
             }
         }
         await store.sync()
@@ -316,7 +309,6 @@ struct NFCTagSetupSheet: View {
             saveFailed = true
             return
         }
-        if mode.countsAsSetup { env.analytics.track(.hydrationAction(.tagSetUp, source: source)) }
         if let didSave {
             didSave(mode.isSetup && logNow)
         } else {

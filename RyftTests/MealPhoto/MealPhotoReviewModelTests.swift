@@ -325,19 +325,23 @@ struct MealPhotoReviewModelTests {
     }
 
     @Test(arguments: [false, true])
-    func leavingAfterAnUnansweredConfirmDiscardsWhenTheDraftCannotProveItSaved(readFails: Bool) async throws {
+    func leavingAfterAnUnansweredConfirmRequiresATerminalDraftRead(readFails: Bool) async throws {
         let rig = try Rig()
         rig.model.removeRow(rig.model.rows[2].id)
         rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
         rig.api.draftResult = readFails ? .failure(.transport(URLError(.networkConnectionLost))) : .success(rig.draft)
+        if !readFails {
+            let discarded = MealPhotoModelAPI.discardedDraft(from: rig.draft)
+            rig.api.onDiscard = { [api = rig.api] in api.draftResult = .success(discarded) }
+        }
 
         await rig.model.save()
         await rig.model.leave()
 
-        #expect(rig.api.calls == ["confirm", "draft", "discard"])
+        #expect(rig.api.calls == (readFails ? ["confirm", "draft", "discard"] : ["confirm", "draft", "discard", "draft"]))
         #expect(rig.api.discardedIDs == [rig.draft.id])
         #expect(rig.saved.isEmpty)
-        #expect(rig.model.state == .discarded)
+        #expect(rig.model.state == (readFails ? .discardPending : .discarded))
     }
 
     @MainActor

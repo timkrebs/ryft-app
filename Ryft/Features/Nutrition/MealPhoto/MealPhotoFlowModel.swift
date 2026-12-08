@@ -348,11 +348,7 @@ final class MealPhotoFlowModel {
                                                     pendingDeletion: pendingDeletion, onDiscardStarted: { [weak self] in
                     self?.dropPhoto()
                     self?.onDiscardStarted()
-                }, onSaved: onSaved, onSavedCounts: { [analytics, session] items, edits in
-                    if session.isCurrent { analytics?.track(.mealPhoto(.saved(source, items: items, edits: edits))) }
-                }, onDiscarded: { [analytics, session] in
-                    if session.isCurrent { analytics?.track(.mealPhoto(.discarded(source))) }
-                }))
+                }, onSaved: onSaved, analytics: analytics, analyticsSource: source))
             case .noFood: show(.noFood, next: .tryAnotherPhoto)
             case .failed:
                 if draft.failureReason == .unclear || draft.failureReason == .invalidAnswer {

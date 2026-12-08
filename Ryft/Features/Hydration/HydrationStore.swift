@@ -385,10 +385,10 @@ final class HydrationStore {
     }
 
     @discardableResult
-    func setUpTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
+    func setUpTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
         guard prepareAccount() else { return nil }
         problem = nil
-        return enqueue(.putTag(id, input.atRevision(0))).id
+        return enqueue(.putTag(id, input.atRevision(0)), setupSource: source).id
     }
 
     @discardableResult
@@ -406,10 +406,10 @@ final class HydrationStore {
     }
 
     @discardableResult
-    func restoreTag(_ id: UUID, input: HydrationTagInput) -> UUID? {
+    func restoreTag(_ id: UUID, input: HydrationTagInput, source: AnalyticsHydrationSource? = nil) -> UUID? {
         guard prepareAccount(), let revision = restoreRevision(for: id) else { return nil }
         problem = nil
-        return enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input)).id
+        return enqueue(.restoreTag(id, input.revision == 0 ? input.atRevision(revision) : input), setupSource: source).id
     }
 
     func confirmedTag(for entryID: UUID) -> HydrationTag? {
@@ -519,8 +519,14 @@ final class HydrationStore {
     }
 
     @discardableResult
-    private func enqueue(_ write: HydrationWrite) -> (id: UUID, durable: Bool) {
-        let entry = Entry(queuedAt: now, write: write, grant: write.isErasure || env.isDemo ? nil : env.confirmedConsent())
+    private func enqueue(_ write: HydrationWrite, setupSource: AnalyticsHydrationSource? = nil) -> (id: UUID, durable: Bool) {
+        let setup = setupSource.flatMap { source in
+            env.analytics.deferredPeriod(for: .hydrationAction(.tagSetUp, source: source)).map {
+                HydrationStoreState.SetupAnalytics(source: source, period: $0)
+            }
+        }
+        let entry = Entry(queuedAt: now, write: write, grant: write.isErasure || env.isDemo ? nil : env.confirmedConsent(),
+                          setupAnalytics: setup)
         state.queue.append(entry)
         return (entry.id, staged())
     }
@@ -574,7 +580,14 @@ final class HydrationStore {
         }
         needsSave = false
         let oldChanges = Set(durableState.healthChanges?.map(\.id) ?? [])
+        // The confirmation consumes the durable entry before analytics can claim it.
+        let confirmedSetups = durableState.queue.compactMap { entry in
+            confirmedTagWrites[entry.id] != nil ? entry.setupAnalytics : nil
+        }
         durableState = state
+        for setup in confirmedSetups {
+            env.analytics.track(.hydrationAction(.tagSetUp, source: setup.source), deferredFrom: setup.period)
+        }
         if state.healthChanges?.contains(where: { !oldChanges.contains($0.id) }) == true {
             healthSink.retryPending()
         }

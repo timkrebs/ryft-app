@@ -404,8 +404,7 @@ struct AnalyticsAllowListTests {
             "action": ["brief_viewed", "why_opened", "status_set", "recommendation_opened"],
         ])
         #expect(AnalyticsCatalog.events["notification_opened"] == [
-            "category": ["morning_score", "session_scored", "pr", "sync_stale", "coach_guardrail",
-                         "activity_scored", "bedtime", "journal_reminder", "wake"],
+            "category": ["score", "sleep", "coach", "sync", "journal"],
         ])
     }
 
