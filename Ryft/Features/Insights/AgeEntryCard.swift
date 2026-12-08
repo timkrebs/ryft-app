@@ -52,7 +52,7 @@ struct AgeEntryCard: View {
         VStack(alignment: .leading, spacing: InsightsLayout.headToValue, content: content)
             .fixedSize(horizontal: false, vertical: true)
             .padding(InsightsLayout.trendCardPadding)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: InsightsLayout.trendCardRadius))
+            .glassBackground(in: RoundedRectangle(cornerRadius: InsightsLayout.trendCardRadius))
             .contentShape(RoundedRectangle(cornerRadius: InsightsLayout.trendCardRadius))
     }
 

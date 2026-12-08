@@ -113,7 +113,7 @@ struct CoachRow: View {
             .multilineTextAlignment(.leading)
             .padding(NeutralTile.padding)
             .frame(maxWidth: .infinity, minHeight: NeutralTile.height, alignment: .topLeading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
+            .glassBackground(in: RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
         }
         .buttonStyle(PressableButtonStyle())

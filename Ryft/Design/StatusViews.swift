@@ -14,6 +14,7 @@ struct ScreenScaffold<Content: View>: View {
     /// content's first row and pass `false` (design.md §P4-1, §P4-2); the content then starts at the safe-area top.
     var showsHeader = true
     var refresh: (() async -> Void)?
+    var lightArea: LightArea?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -27,6 +28,7 @@ struct ScreenScaffold<Content: View>: View {
             }
             .padding(.horizontal, Theme.Metrics.screenPadding)
             .padding(.bottom, 32)
+            .backgroundLight(lightArea)
         }
         .scrollIndicators(.hidden)
         .background(Theme.background.ignoresSafeArea())

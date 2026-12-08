@@ -252,6 +252,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case notificationsReminders = "notifications.reminders"
     /// Fitness and Nutrition tabs, with Profile and Quick log in the tab headers.
     case structureV2 = "app.structure_v2"
+    /// Translucent cards, colour tile rims and soft light behind tab content.
+    case appGlass = "app.glass"
 
     /// Morning check-in and session effort for recovery without a watch. Off until opened for the account.
     case recoveryCheckin = "recovery.checkin"
@@ -277,6 +279,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
         case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
              .structureV2, .nutritionRecognition, .recoveryCheckin, .ageEnabled, .todayRecommendation, .plusEnabled:
             return false
+        // The glass look (slice D, ADR 0029): off until the owner has seen it on his phone; a later PR turns it on.
+        case .appGlass: return false
         }
     }
 }

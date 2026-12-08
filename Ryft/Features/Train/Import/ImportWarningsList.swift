@@ -81,7 +81,7 @@ struct ImportWarningsList: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: GroupedListSpec.cardRadius, style: .continuous))
+        .glassBackground(in: RoundedRectangle(cornerRadius: GroupedListSpec.cardRadius, style: .continuous))
     }
 
     private func row(_ warning: ImportWarning) -> some View {

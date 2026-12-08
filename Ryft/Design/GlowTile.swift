@@ -178,6 +178,7 @@ struct GlowTile<Content: View>: View {
     private let forcedReduceTransparency: Bool?
     private let content: Content
 
+    @Environment(\.glassEnabled) private var glassEnabled
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -246,6 +247,12 @@ struct GlowTile<Content: View>: View {
     private func glow(_ shape: RoundedRectangle) -> some View {
         shape.fill(metric)
             .overlay { GlowOverlay(kind: kind) }
+            .overlay {
+                // The glass rim (`app.glass`, ADR 0029): only on a glowing tile; the flat one keeps its 2 pt border.
+                if glassEnabled {
+                    shape.strokeBorder(GlassSpec.rim(opacity: GlassSpec.glowRimOpacity), lineWidth: GlassSpec.rimWidth)
+                }
+            }
     }
 }
 

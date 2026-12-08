@@ -64,7 +64,7 @@ struct NeutralTile: View {
         }
         .padding(Self.padding)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
+        .glassBackground(in: RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         .accessibilityValue(accessibilityValue ?? spokenValue)

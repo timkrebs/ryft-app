@@ -237,7 +237,7 @@ struct SleepNeutralTile: View {
             if isOutline {
                 PlaceholderOutline(shape)
             } else {
-                shape.fill(Theme.surface)
+                GlassSurface(shape: shape)
             }
         }
         .accessibilityElement(children: .ignore)

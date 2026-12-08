@@ -134,7 +134,7 @@ struct TodayView: View {
         let actions = structureV2 ? [] : quickLogActions
         NavigationStack {
             ScrollViewReader { proxy in
-                ScreenScaffold(showsHeader: false) {
+                ScreenScaffold(showsHeader: false, lightArea: .today) {
                     VStack(spacing: 0) {
                         TodayHeader()
                         if day.hasDataSource {

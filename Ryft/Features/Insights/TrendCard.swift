@@ -32,7 +32,7 @@ struct TrendCard: View {
         }
         .padding(InsightsLayout.trendCardPadding)
         .frame(maxWidth: .infinity, minHeight: InsightsLayout.trendCardMinHeight, alignment: .topLeading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: InsightsLayout.trendCardRadius, style: .continuous))
+        .glassBackground(in: RoundedRectangle(cornerRadius: InsightsLayout.trendCardRadius, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 

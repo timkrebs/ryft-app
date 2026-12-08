@@ -189,7 +189,7 @@ private struct WorkoutHeartRateCard: View {
             if board.isOutline {
                 PlaceholderOutline(shape)
             } else {
-                shape.fill(Theme.surface)
+                GlassSurface(shape: shape)
             }
         }
     }

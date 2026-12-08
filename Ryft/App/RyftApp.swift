@@ -542,6 +542,15 @@ struct RootView: View {
     /// The root's cross-fades (splash, Welcome, the steps, the tabs) are `Theme.Motion.quick`, none under Reduce Motion.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private static let glassBlur: GlassBlur = {
+        #if DEBUG
+        let arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        return arguments["RyftGlassBlur"] as? String == "material" ? .material : .none
+        #else
+        return .none
+        #endif
+    }()
+
     var body: some View {
         Group {
             #if DEBUG
@@ -556,6 +565,8 @@ struct RootView: View {
             content
             #endif
         }
+        .environment(\.glassEnabled, env.flags.isOn(.appGlass))
+        .environment(\.glassBlur, Self.glassBlur)
         .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
         .environment(\.reportProblemDestination, reportProblem)
