@@ -22,8 +22,8 @@ reading agent's approval policy, so the variables were collected frame by frame.
   `get_screenshot` call is needed. Save both under `docs/work/2026-12-08-light-mode/frames/<key>-{dark,hell}.{md,png}`
   before building. That is 2 calls per frame, about 122 for the program.
 - The budget is about 200 calls a day, shared, and 10 a minute. Read one tab's frames per PR, never the whole file.
-  The light `t1` and `o8` contexts were read in PR 1 (`komponenten.md`) but not saved as files, so PR 4 "Heute" reads
-  them again.
+  The light `t1` and `o8` contexts were read in PR 1 (`komponenten.md`) but not saved as files, so their own PRs read
+  them again: `t1` in PR 4a (Heute), `o8` in PR 4f (first run).
 - PR 2 reads what PR 1 could not (see "Not read" in `variables.md`): `bg/surface` in both modes, `bg/raised` in Hell,
   `signal/volt` in Dark, and `Nocturne/numberLarge`. That is at most 4 calls. If a value differs from the decision in
   `tokens.md`, Figma wins and PR 2 writes the change down.
@@ -69,9 +69,11 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   `Theme.background`, so its first frame matches in both modes. With the flag on in system light mode, the overlay then
   fades from dark into the light app. PR 6 puts both back on `Background`, which then match in each mode. A test pins
   that the two names are equal.
-- The launch stage's inks (`LaunchStage`, `LaunchFrame`: the rings, the wordmark, the tagline) resolve
-  `Theme.textPrimary` from the environment. While the ground is the fixed dark `LaunchBackground`, the stage renders
-  with `.environment(\.colorScheme, .dark)`, so its ink stays `#F2F1EC` on `#0A0C0B`. Without that, flag on and system
+- The launch stage's inks (the rings, the wordmark, the tagline) are resolved from `Theme.textPrimary` to RGB in
+  `LaunchOverlay` (`LaunchHost.swift`), before `LaunchStage` draws them. While the ground is the fixed dark
+  `LaunchBackground`, that resolution happens in the dark appearance: `LaunchOverlay` resolves the palette against a
+  dark trait (or reads its own fixed dark ink), not the app's environment, so the ink stays `#F2F1EC` on `#0A0C0B`. An
+  environment override on `LaunchStage` alone would come too late. Without that, flag on and system
   light would put `#0A0C0B` on `#0A0C0B`. A test renders the stage under a light trait and checks the ink.
 - At the cutover (PR 6) the stage follows the system. The tagline is ink at 55 % (`LaunchFrame.taglineInk`), which is
   5.67:1 in dark but 4.22:1 on the light ground. PR 6 raises it in light to at least `textSecondary`'s 66 % (6.13:1),
@@ -153,14 +155,19 @@ and lists what it checked:
 | Screens | PR |
 | --- | --- |
 | Train session, history and the training import (`ImportFlowView`), Activities, workout detail | 4c Fitness |
-| My Day, the Journal, Today's coach rows | 4a Heute |
-| Nutrition settings, the food picker, Hydration | 4d Ernährung |
-| Coach setup, RYFT Age sheets, Insights' sub-pages | 4e Insights |
+| My Day, the Journal, Today's coach rows, Coach setup (`CoachSetupFlow`, opened from Today and from Nutrition; 4d checks its Nutrition entry) | 4a Heute |
+| Nutrition settings, Hydration (the food picker is `n12` and has its frame) | 4d Ernährung |
+| RYFT Age sheets, Insights' sub-pages | 4e Insights |
 | Profile sub-pages, sign-in, Licenses, the Debug screens | 4f Profile |
 
-Known fix from `tokens.md` → Call-site audit: the training import's discard action uses `Theme.alert` as text (2.85:1 on
-the light ground), and `warning` is text in `SyncDetailsView` (4), `HealthAccessHint` and `DateRangeControl`. Each gets
-an ink label with an alert or warning mark, in the PR above.
+Known fixes from `tokens.md` → Call-site audit:
+- Coloured text: the training import's discard action uses `Theme.alert` as text (2.85:1 on the light ground), and
+  `warning` is text in `SyncDetailsView` (4 sites) and `HealthAccessHint` (1). Each gets an ink label with an alert or
+  warning mark.
+- A mark: `DateRangeControl`'s inline exclamation glyph is `Theme.warning` (1.53:1 on the light ground); its text is
+  already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
+
+Each fix lands in the PR in the table above.
 
 ## PR 5 · `fitness: the muscle map in light and dark`
 

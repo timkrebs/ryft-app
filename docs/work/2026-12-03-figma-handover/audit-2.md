@@ -476,11 +476,11 @@ applies where not repeated. Hand these keys to the designer session.
 | --- | --- | --- |
 | all | The glass is kept; type sizes and muted text colours per `tokens.md`; `Erkenntnisse`; 44 pt targets; draw loading, empty, offline/stale, gated and building states | 3, 4, 5 |
 | `o1`–`o3` | The catalog's words ("Konto erstellen"); Apple's own button label; the Google button as built; no fixed 8-step bar (first run counts the account's own steps) | 2, 5 |
-| `o4`–`o8` | Skip on About you and Wear; the Health primer before iOS's sheet with the honest write disclosure; neutral progress with a spoken step caption; no height (not served) | 1, 2 |
+| `o4`–`o8` | Skip on About you and Wear; the Health primer before iOS's sheet with the honest write disclosure; ~~neutral progress~~ the frames' progress (volt active step, decided 2026-12-08, §2 H) with a spoken step caption, counting the account's own steps; no height (not served) | 1, 2 |
 | `t1` | `Tagesform`; "Nicht ganz gut drauf? Status setzen"; the variants without a check-in and without a brief; the sync line; what follows the brief | 1, 2, 5 |
 | `t2`, `t3`, `f1` | No "noch …" (not served); the target band only from `strain_target`; no personal recovery range | 1 |
 | `t5`, `t6` | Five statuses incl. "Kein Status", the catalog's words; the 1–10 scales and soreness | 1, 5 |
-| `f1`, `f7`–`f13` | No anatomy toggle; shoulders split into three; the catalog's muscle names; "Diese Woche · üblich" → two-part load; no "erwartet" on Fitness; no "Letzte Einheit"; no "Verteilung"; muscular load "aus protokollierten Sätzen"; contributions from strength sessions only | 1, 5 |
+| `f1`, `f7`–`f13` | No anatomy toggle; ~~shoulders split into three~~ one shoulder shape per side (A-2, 2026-12-08); the catalog's muscle names; "Diese Woche · üblich" → two-part load; no "erwartet" on Fitness; no "Letzte Einheit"; no "Verteilung"; muscular load "aus protokollierten Sätzen"; contributions from strength sessions only | 1, 5 |
 | `f2`–`f6` | No Watch-start promise; no pace; `Ausdauerfitness`; no expected band or watch attribution; two load parts, no 30 % marker | 1, 5 |
 | `n2`–`n11` | Hints as text (no answer chips) or marked as pending a contract change; one analysis screen with honest steps; no plausibility callout; totals only from served values; the balanced consent with Anthropic (USA); the catalog's words; the declined, offline, used-up, expired and no-match states | 1, 2, 5 |
 | `n12`–`n14` | No "Zuletzt"/"Eigene" scopes; `Tägliche Nährstoffziele` as an editable form; no computed breakdown | 1, 5 |

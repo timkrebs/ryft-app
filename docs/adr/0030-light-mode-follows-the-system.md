@@ -108,7 +108,7 @@ These come from the owner's instruction. The values are from the light frames (`
   (strain on `surface`), and `warning`, `alert` and `accentSecondary` 1.53–3.22:1. Their values can't change
   (decisions 3 and 4), so their use does:
   - In light, a metric colour, `warning`, `alert` and `accentSecondary` are never text. The text beside them is
-    `textPrimary` or `textSecondary`. Today 6 direct `warning` text sites and 1 `alert` label do this (`tokens.md` →
+    `textPrimary` or `textSecondary`. Today 5 direct `warning` text sites and 1 `alert` label do this (plus one `warning` glyph, a mark) (`tokens.md` →
     Call-site audit); they change in the PR that owns their screen.
   - A data series (a chart line, a bar, a ring arc) reaches 3:1 against its ground by itself in light: it
     gets a 1 pt `textPrimary` edge around the colour, or it is drawn in `textPrimary` with the metric colour as its

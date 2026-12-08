@@ -155,8 +155,8 @@ Counts refer to the audit above. The counts for colour tokens cover text sites.
 | `metricStrain` on `background` (mark) | Hell | 2.92 | Light mark outline (0 direct `metricStrain` Text/Label sites). |
 | `signal` on `background` (mark) | Hell | 1.01 | Light mark outline (0 direct `signal` Text/Label sites). |
 | `signal` on `surface` (mark) | Hell | 1.15 | Light mark outline (0 direct `signal` Text/Label sites). |
-| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (6 direct `warning` Text/Label sites). |
-| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (6 direct `warning` Text/Label sites). |
+| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (1 `warning` glyph, `DateRangeControl`). |
+| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (1 `warning` glyph, `DateRangeControl`). |
 | `alert` on `background` (mark) | Hell | 2.85 | Light mark outline (0 direct `alert` Text/Label sites + 1 Text label wrapper). |
 | `accentSecondary` on `background` (mark) | Hell | 2.40 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |
 | `accentSecondary` on `surface` (mark) | Hell | 2.72 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |
@@ -168,8 +168,8 @@ Counts refer to the audit above. The counts for colour tokens cover text sites.
 | Switch off track on `surface` | Hell | 1.25 | Switch thumb and position (24 app `surfaceRaised` references). |
 | `accentSecondary` on `background` (text) | Hell | 2.40 | Light neutral text (0 direct `accentSecondary` Text/Label sites). |
 | `accentSecondary` on `surface` (text) | Hell | 2.72 | Light neutral text (0 direct `accentSecondary` Text/Label sites). |
-| `warning` on `background` (text) | Hell | 1.53 | Light neutral text (6 direct `warning` Text/Label sites). |
-| `warning` on `surface` (text) | Hell | 1.73 | Light neutral text (6 direct `warning` Text/Label sites). |
+| `warning` on `background` (text) | Hell | 1.53 | Light neutral text (5 `warning` text sites). |
+| `warning` on `surface` (text) | Hell | 1.73 | Light neutral text (5 `warning` text sites). |
 | `alert` on `background` (text) | Hell | 2.85 | Light neutral text (0 direct `alert` Text/Label sites + 1 Text label wrapper). |
 | `alert` on `surface` (text) | Hell | 3.22 | Light neutral text (0 direct `alert` Text/Label sites + 1 Text label wrapper). |
 | `recovery` on `background` (text) | Hell | 1.63 | Light neutral text (0 direct `recovery` Text/Label sites). |
