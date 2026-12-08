@@ -49,8 +49,8 @@ The owner chose the three tile colours over amber and coral, and the contract's 
 
 Figma's text styles are Inter; the app's are Satoshi through `Font.ryft(_:)`. The face stays Satoshi. Size, line
 height and letter spacing follow Figma (2026-12-08: the app moves; on 2026-12-03 this table said "Figma moves").
-Every role also takes Figma's line height in PR 2 instead of the font's own; the last column names what changes
-besides that.
+Every role that maps to a Figma style also takes Figma's line height in PR 2 instead of the font's own; the last
+column names what changes besides that. `.wordmark` maps to no style and keeps its own metrics.
 
 | Figma style | Figma (2026-12-08 read) | App style | App today | Change in PR 2 |
 | --- | --- | --- | --- | --- |

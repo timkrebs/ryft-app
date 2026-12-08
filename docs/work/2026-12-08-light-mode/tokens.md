@@ -155,8 +155,8 @@ Counts refer to the audit above. The counts for colour tokens cover text sites.
 | `metricStrain` on `background` (mark) | Hell | 2.92 | Light mark outline (0 direct `metricStrain` Text/Label sites). |
 | `signal` on `background` (mark) | Hell | 1.01 | Light mark outline (0 direct `signal` Text/Label sites). |
 | `signal` on `surface` (mark) | Hell | 1.15 | Light mark outline (0 direct `signal` Text/Label sites). |
-| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (1 `warning` attention glyph on the import page's ground, `ImportResultView`). |
-| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (`warning` glyphs on cards: `DateRangeControl` inside a `GroupedCard`, `ImportWarningsList`, the failed-file `ImportFileRow`). |
+| `warning` on `background` (mark) | Hell | 1.53 | Light mark outline (`warning` glyphs on the training import's page ground: `ImportResultView`, and `ImportPreviewView` for a missing plan name and a plan with no exercises; PR 4c checks every `Theme.warning` in `Train/Import/`). |
+| `warning` on `surface` (mark) | Hell | 1.73 | Light mark outline (`warning` glyphs on cards in the training import: `DateRangeControl` and the "more than seven days" glyph in `ImportChooseView`'s `GroupedCard`, `ImportWarningsList`, the failed-file `ImportFileRow`). |
 | `alert` on `background` (mark) | Hell | 2.85 | Light mark outline (0 direct `alert` Text/Label sites + 1 Text label wrapper). |
 | `accentSecondary` on `background` (mark) | Hell | 2.40 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |
 | `accentSecondary` on `surface` (mark) | Hell | 2.72 | Light mark outline (0 direct `accentSecondary` Text/Label sites). |
@@ -208,7 +208,7 @@ Dimensions are in points at the reference size. The token spec records the value
 | --- | --- | --- | --- |
 | Card radius | 22 | `neutralTileRadius` 22 | PR 3 uses r22 in both modes. |
 | Small glow tile | 112 × 92, r22 | `glowTileRadius` 24. `GlowTileSpec.Kind.twoUp` min height 124. | PR 3 uses r22. The 112 × 92 reference is for the Hell Today layout. |
-| Hero glow tile radius | 24–28 in the handover | `heroTileRadius` 28 | PR 3 uses r28 for large tiles. |
+| Hero glow tile radius | 24–28 in the handover | `heroTileRadius` 28 | Per frame, 24–28: `heroTileRadius` 28 stays the default, and the PR that builds a frame uses that frame's radius. |
 | Circle button | 44 × 44, r22. Glyph 15. | `circleButton` 40 in a 44 hit box. `CircleButton.iconSize` 14. | PR 3 uses 44 for the circle and hit area, with a 15 pt glyph. |
 | Header | 44 high. Action gap 8. | `ScreenHeaderSpec.height` 40. Minimum gap 8. | PR 3 uses 44 pt minimum height and an 8 pt action gap. |
 | Chip | 36 high, r18, side padding 16 | `ValueChipSpec` 36 high, side padding 14. `SegmentedPickerSpec` 34 high in a 44 hit box. | PR 3 uses 36 high, r18, 16 pt side padding and a 44 pt hit area. |

@@ -187,9 +187,11 @@ Known fixes from `tokens.md` → Call-site audit:
   The direct counts above don't include them. The same rule applies, in the PR that owns each screen. Each tab PR
   searches its own screens for every `Theme.warning`, `Theme.alert` and `Theme.accentSecondary` that reaches a `Text`
   through a condition or a computed style.
-- A mark on the ground: `ImportResultView`'s attention glyph is `Theme.warning` on the import page's background,
-  1.53:1 in light. Same fix as the next one.
-- Marks on a card: `ImportWarningsList` and the failed-file `ImportFileRow` draw `Theme.warning` glyphs on card
+- Marks in the training import (PR 4c checks every `Theme.warning` in `Train/Import/`, these are the ones known now):
+- On the ground: `ImportResultView`'s attention glyph and `ImportPreviewView`'s glyphs for a missing plan name and a
+  plan with no exercises are `Theme.warning` on the page background, 1.53:1 in light. Same fix as the next ones.
+- On a card: `ImportChooseView`'s "more than seven days" glyph in its `GroupedCard`, and
+  `ImportWarningsList` and the failed-file `ImportFileRow` draw `Theme.warning` glyphs on card
   surfaces (1.73:1 in light); same fix. `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
   (`ImportChooseView`), so on the light card `surface` it is 1.73:1; its text is already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
 
