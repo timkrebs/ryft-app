@@ -2,6 +2,12 @@
 
 ## Colour tokens
 
+**Alphas are the 8-bit bytes Figma returned**, in the app, in the widget and in the asset catalog: `text/secondary`
+`0xA8` (65.9 %, written "66 %" below), `text/tertiary` `0x8A` (Dark, ≈ 54 %) and `0x9E` (Hell, ≈ 62 %), `line/ring`
+`0x2E` and `0x29`, `line/separator` `0x14` and `0x1A`. The contrast tables below computed `textSecondary` at 0.66; at
+`0xA8` the Dark ratios on `background` and `surface` are 0.01 lower (7.75 and 7.52), still far above 4.5. PR 2's
+token tests pin the bytes.
+
 New appearances use Hell for Any and Dark for Dark. The three app-only colours keep one value each (owner decision 4). The dark Schalter/Aus track matches `bg/raised`. PR 3 applies the card and tab bar effects. Shadow offsets and blur are in points. [Variables](variables.md) · [Components](komponenten.md) · [Light-mode plan](plan.md)
 
 | Theme token | Figma variable | Dark | Hell (light) | Asset set | Change in PR 2 |
