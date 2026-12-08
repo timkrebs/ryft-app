@@ -176,7 +176,7 @@ and lists what it checked:
 | My Day, the Journal, Today's coach rows, Coach setup (`CoachSetupFlow`, opened from Today and from Nutrition; 4d checks its Nutrition entry) | 4a Heute |
 | Nutrition settings, Hydration (the food picker is `n12` and has its frame) | 4d Ernährung |
 | Insights' sub-pages without a frame (RYFT Age's method sheet, `AgeMethodSheet`, has `i3` and is compared with it) | 4e Insights |
-| Profile sub-pages, sign-in, Licenses, the Debug screens | 4f Profile |
+| Profile sub-pages, Licenses, the Debug screens, the sign-in screens beyond `WelcomeView`'s entry (that entry is `o3` and is compared with it) | 4f Profile |
 
 Known fixes from `tokens.md` → Call-site audit:
 - Coloured text: the training import's discard action uses `Theme.alert` as text (2.85:1 on the light ground), and

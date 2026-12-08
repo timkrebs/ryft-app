@@ -93,7 +93,7 @@
 - Done: ADR 0030 (light mode, following the system appearance) supersedes ADR 0016. `CLAUDE.md` and the handover
   (`docs/work/2026-12-03-figma-handover/`: `tokens.md`, `README.md`, `muscle-map/ui.md`) are updated, and Figma wins
   where they differed. `docs/work/2026-12-08-light-mode/` holds the Figma reads (Nocturne in Dark and Hell, the
-  Komponenten specs, the frame index of both pages), the token table with measured contrast, and the plan for PRs 2–5.
+  Komponenten specs, the frame index of both pages), the token table with measured contrast, and the plan for PRs 2–6.
   20 Figma calls.
 - Decided (no owner question, per the instruction): ADR 0030 instead of 0029, which the glass PR #219 already uses.
   New tokens `textInverse` and `ring`, and `onSignal` stays `#0A0C0B` in both modes. Light `surface` is `#FFFFFF`
