@@ -11,31 +11,37 @@ struct TodayCompactHeroContent {
     let mode: OrbitGaugeMode
     let centre: Centre
     let caption: OrbitGauge.Caption
+    let checkinDay: String?
+    let showsPendingCopy: Bool
+    let showsNote: Bool
+    let spokenNote: String?
 
-    init(mode: OrbitGaugeMode, showsBand: Bool, showsMissingReadinessNote: Bool, checkin: RecoveryStatus?) {
-        self.mode = mode
-        caption = OrbitGauge.Caption(title: String(localized: "Overall readiness"), showsBand: showsBand,
+    init(_ day: TodayContent, card: RecoveryCheckinStore.CardState?, status: RecoveryStatus?, ringDay: String) {
+        mode = day.orbit
+        caption = OrbitGauge.Caption(title: String(localized: "Overall readiness"), showsBand: day.showsReadinessBand,
                                      speaksReadinessScale: true)
-        switch mode {
-        case .scored(let values, _):
-            if let readiness = values.readiness {
-                centre = .numeral(readiness)
-            } else {
-                centre = showsMissingReadinessNote && checkin?.needsCheckin == true ? .checkIn : .pending
-            }
-        case .pending: centre = .pending
-        case .calibrating: centre = .baselines
+        checkinDay = Self.canOpenCheckin(on: ringDay, card: card, status: status, ringDay: ringDay) ? ringDay : nil
+        let emptyCentre: Centre = checkinDay != nil && !day.hero.isImporting ? .checkIn : .pending
+        if case .calibrating = mode {
+            centre = .baselines
+        } else {
+            centre = mode.drawnValues?.readiness.map(Centre.numeral) ?? emptyCentre
         }
+        showsPendingCopy = day.hero.isPending
+        let note = day.gaugeNote
+        let replacesNote = note == .noReadiness && checkinDay == day.facts.scores.day
+        // Pending shows its own copy in the note's place, as before C5.
+        showsNote = !showsPendingCopy && note != nil && !replacesNote
+        spokenNote = showsPendingCopy ? day.pendingSpokenNote : (showsNote ? day.gaugeSpokenNote : nil)
     }
 
-    var showsCheckIn: Bool { centre == .checkIn }
+    var centreIsAction: Bool { centre == .checkIn }
+    var checkinBelowRingDay: String? { centreIsAction ? nil : checkinDay }
 
-    /// C5's inputs as Today reads them: the missing-readiness note counts only for the check-in's own day (the ring's
-    /// wake day is the shown score's), and the check-in offered only while its card says it is due.
-    static func checkinInputs(note: TodayPresentation.Note?, ringDay: String, scoreDay: String,
-                              card: RecoveryCheckinStore.CardState?, status: RecoveryStatus?)
-        -> (showsMissingReadinessNote: Bool, checkin: RecoveryStatus?) {
-        (note == .noReadiness && ringDay == scoreDay, card == .due ? status : nil)
+    /// Check the current offer both on render and when its button is tapped.
+    static func canOpenCheckin(on day: String, card: RecoveryCheckinStore.CardState?, status: RecoveryStatus?,
+                               ringDay: String) -> Bool {
+        card == .due && status?.date == day && ringDay == day
     }
 }
 

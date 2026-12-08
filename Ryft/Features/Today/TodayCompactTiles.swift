@@ -29,6 +29,12 @@ struct TodayCompactTiles: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.locale) private var locale
+    #if DEBUG
+    // The German coordinate tests read the placed title and glyph before tapping.
+    @State private var titleFrames: [ScoreGuideSection: CGRect] = [:]
+    @State private var glyphFrames: [ScoreGuideSection: CGRect] = [:]
+    private static let reportsTitleFrames = ProcessInfo.processInfo.arguments.contains("-RyftCompactTileTitleFrames")
+    #endif
 
     var body: some View {
         let layout = TodayLayout.Compact.stacksTiles(at: typeSize)
@@ -55,12 +61,7 @@ struct TodayCompactTiles: View {
         Button { open(destination) } label: {
             GlowTile(metric, kind: .twoUp, minHeight: TodayLayout.Compact.tileHeight, reduceTransparency: reduceTransparency) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title)
-                        .ryftGlowLabelStyle(.caption)
-                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                        .minimumScaleFactor(0.7)
-                        .padding(.trailing, 14)
-                        .fixedSize(horizontal: false, vertical: true)
+                    CompactTileTitle(label: reportTitleFrame(Text(title).ryftGlowLabelStyle(.caption), section: section))
                     if let caption {
                         Text(verbatim: caption).ryftGlowLabelStyle(.axis)
                             .fixedSize(horizontal: false, vertical: true)
@@ -78,18 +79,57 @@ struct TodayCompactTiles: View {
         .buttonStyle(PressableButtonStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
-        .accessibilityValue(Text(verbatim: [spoken, section == .sleep ? caption : nil, detail]
-            .compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: tileValue(spoken, caption: caption, detail: detail, section: section)))
         .accessibilityHint(Text(hint))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.tile.\(section.rawValue)")
         .accessibilityAction(named: Text(verbatim: section.about)) { explain(section) }
         .accessibilitySortPriority(1)
         .overlay(alignment: .topTrailing) {
-            ScoreGuideButton(section: section, alignment: .trailing) { explain(section) }
-                .padding(.trailing, 8)
+            guide(section)
+                .padding(.trailing, TodayLayout.Compact.tileGuideInset)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func tileValue(_ spoken: String, caption: String?, detail: String?, section: ScoreGuideSection) -> String {
+        #if DEBUG
+        if Self.reportsTitleFrames, let title = titleFrames[section], let glyph = glyphFrames[section] {
+            return [title, glyph].map { NSCoder.string(for: $0) }.joined(separator: "|")
+        }
+        #endif
+        return [spoken, section == .sleep ? caption : nil, detail].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    @ViewBuilder
+    private func reportTitleFrame(_ label: some View, section: ScoreGuideSection) -> some View {
+        #if DEBUG
+        if Self.reportsTitleFrames {
+            label.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                titleFrames[section] = $0
+            }
+        } else {
+            label
+        }
+        #else
+        label
+        #endif
+    }
+
+    private func guide(_ section: ScoreGuideSection) -> some View {
+        ScoreGuideButton(section: section, alignment: .trailing) { explain(section) }
+            #if DEBUG
+            .overlay(alignment: .trailing) {
+                if Self.reportsTitleFrames {
+                    // Measure the same symbol at the button's label alignment.
+                    ScoreGuideButton.glyph.hidden()
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                            glyphFrames[section] = $0
+                        }
+                        .allowsHitTesting(false)
+                }
+            }
+            #endif
     }
 
     private func valueLine(_ value: String, unit: String?) -> some View {
@@ -108,6 +148,50 @@ struct TodayCompactTiles: View {
                 }
             }
         }
+    }
+}
+
+struct CompactTileTitle<Label: View>: View {
+    let label: Label
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            CompactTileTitleBesideGuide {
+                label.lineLimit(1).minimumScaleFactor(CompactTileTitleBesideGuide.minimumScale)
+            }
+            label.fixedSize(horizontal: false, vertical: true)
+                .padding(.top, TodayLayout.Compact.tileTitleBelowGuideInset)
+        }
+    }
+}
+
+/// Gives ViewThatFits the width of a complete title at its minimum scale, plus the guide's entire hit area.
+struct CompactTileTitleBesideGuide: Layout {
+    static let minimumScale: CGFloat = 0.7
+
+    static func minimumWidth(for idealWidth: CGFloat) -> CGFloat {
+        // Text can round up when it scales. Leave one point of room before it has to reflow.
+        min(idealWidth, ceil(idealWidth * minimumScale) + 1) + TodayLayout.Compact.tileTitleTrailingInset
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let title = subviews[0]
+        let offer = titleProposal(proposal, title: title)
+        return CGSize(width: (offer.width ?? 0) + TodayLayout.Compact.tileTitleTrailingInset,
+                      height: title.sizeThatFits(offer).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let title = subviews[0]
+        title.place(at: bounds.origin, anchor: .topLeading, proposal: titleProposal(ProposedViewSize(bounds.size), title: title))
+    }
+
+    private func titleProposal(_ proposal: ProposedViewSize, title: LayoutSubview) -> ProposedViewSize {
+        let ideal = title.sizeThatFits(.unspecified).width
+        let inset = TodayLayout.Compact.tileTitleTrailingInset
+        let minimum = Self.minimumWidth(for: ideal)
+        let width = min(ideal + inset, max(minimum, proposal.width ?? minimum))
+        return ProposedViewSize(width: width - inset, height: nil)
     }
 }
 

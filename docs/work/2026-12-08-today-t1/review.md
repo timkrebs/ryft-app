@@ -12,7 +12,7 @@ does on `origin/main`. That covers:
 | --- | --- | --- |
 | 1 | Debug probe code left in the preview and the capture test | Removed (it came from the capture diagnosis) |
 | 2 | The C5 condition in `TodayView` is untested | Fixed: moved into `TodayCompactHeroContent.checkinInputs` and tested for the wrong day, skipped, waiting, nil and due |
-| 3 | A blocked no-HRV day never shows the check-in in the ring | Kept on purpose; recorded in `plan.md` |
+| 3 | A blocked no-HRV day never shows the check-in in the ring | Kept at first; reversed in fix round 1 (below) |
 | 4 | Two new keys have no `comment:` | Fixed in code and in the catalog |
 | 5 | Some strings use `String(localized:)` without `bundle:`/`locale:` | Kept: matches the existing Today code. On a device the process language is the app's |
 | 6 | The check-in button in the ring shrinks to half at AX5 | Fixed: capped at AX1, with a minimum frame instead of a fixed one |
@@ -23,3 +23,10 @@ Found in the captures (lead): at AX3, "Tagesform" reached the inner ring. Fixed 
 Capture diagnosis (debugger): a window hosted in the unit-test app reports `scenePhase` `.background`, so
 `CoachBriefLoading` never read the brief. The capture sets `.environment(\.scenePhase, .active)`. App behaviour is
 unchanged: on a device the scene is active.
+
+## Fix round 1 (Codex r1)
+
+| # | Finding | Outcome |
+| --- | --- | --- |
+| 1 | Due check-ins disappear from the hero when no score is available | Fixed: the action shows whenever the card is due for the wake day, the explanation stays, and a tap rechecks (`TodayCompactTests`) |
+| 2 | The score guide intercepts taps on compact tile titles | Fixed: the title reserves the full 44 pt target or reflows (`TodayCompactTests`, `TodayCompactTileUITests` in German at default, AX3, AX5) |

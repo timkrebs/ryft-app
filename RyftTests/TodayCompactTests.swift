@@ -29,6 +29,34 @@ struct TodayCompactTests {
         #expect(TodayLayout.Compact.stacksTiles(at: size) == (size >= .accessibility1))
     }
 
+    @Test func tileTitleReservesTheGuideHitExtent() {
+        let extent = Theme.Metrics.minHitTarget + 8 - GlowTileSpec.padding(for: .twoUp).trailing
+        #expect(TodayLayout.Compact.tileTitleTrailingInset >= extent)
+        #expect(TodayLayout.Compact.tileGuideInset == 8)
+        #expect(ScoreGuideButton.targetSize == Theme.Metrics.minHitTarget)
+    }
+
+    @Test(arguments: [CGFloat(320), 354], ["Erholung", "Schlaf", "Belastung"])
+    func germanTitleFitsBesideOrBelowTheGuide(_ width: CGFloat, _ title: String) {
+        let label = Text(verbatim: title).ryftGlowLabelStyle(.caption)
+            .environment(\.dynamicTypeSize, .large)
+        let host = UIHostingController(rootView: label.fixedSize())
+        let ideal = host.sizeThatFits(in: CGSize(width: width, height: 100))
+        let padding = GlowTileSpec.padding(for: .twoUp)
+        let room = TodayLayout.Compact.tileWidth(contentWidth: width) - padding.leading - padding.trailing
+        let laidOut = UIHostingController(rootView: CompactTileTitle(label: label))
+            .sizeThatFits(in: CGSize(width: room, height: 100))
+        #expect(laidOut.width <= room + 0.5)
+        if CompactTileTitleBesideGuide.minimumWidth(for: ideal.width) <= room {
+            #expect(room - TodayLayout.Compact.tileTitleTrailingInset >= ideal.width * 0.7)
+            #expect(laidOut.height <= ideal.height + 0.5)
+        } else {
+            #expect(room >= ideal.width)
+            #expect(padding.top + TodayLayout.Compact.tileTitleBelowGuideInset >= ScoreGuideButton.targetSize)
+            #expect(laidOut.height >= ideal.height + TodayLayout.Compact.tileTitleBelowGuideInset - 0.5)
+        }
+    }
+
     @Test(arguments: [0, 84, 100, 114, nil] as [Int?], [false, true])
     func sleepUsesOnlyServedPerformance(_ performance: Int?, estimated: Bool) {
         var score = DailyScore(day: "2026-12-08", sleepPerformance: performance, sleepNeedMin: 480, sleepActualMin: 360)
@@ -57,43 +85,111 @@ struct TodayCompactTests {
     }
 
     @Test func scoredHeroOmitsWeekDelta() {
-        let content = hero(.scored(OrbitGaugeValues(readiness: 84)))
+        let content = hero(today(DailyScore(day: day, readiness: 84)), card: nil)
         #expect(content.caption.delta == nil)
         #expect(content.centre == .numeral(84))
     }
 
-    @Test func checkInReplacesTheBlankCentreOnlyOnTheNotePath() {
-        #expect(hero(.scored(.empty), note: true, checkin: checkin(due: true)).centre == .checkIn)
-        #expect(hero(.scored(.empty), note: false, checkin: checkin(due: true)).centre == .pending)
-        #expect(hero(.scored(.empty), note: true, checkin: checkin(due: false)).centre == .pending)
-        #expect(hero(.scored(.empty), note: true).centre == .pending)
-        #expect(hero(.scored(OrbitGaugeValues(readiness: 84)), note: true, checkin: checkin(due: true)).centre == .numeral(84))
-        #expect(hero(.pending(previous: nil)).centre == .pending)
-        #expect(hero(.calibrating(OrbitGaugeCalibration(nights: 3))).centre == .baselines)
+    @Test func dueCheckinFillsThePendingCentreAndKeepsItsExplanation() {
+        let pending = today(scoring: true)
+        #expect(pending.orbit == .pending(previous: nil))
+        let content = hero(pending)
+        #expect(content.checkinDay == day)
+        #expect(content.centreIsAction)
+        #expect(content.checkinBelowRingDay == nil)
+        #expect(content.showsPendingCopy)
+        #expect(!content.showsNote)
+        #expect(!pending.pendingTitle.isEmpty)
+        #expect(!pending.pendingDetail.isEmpty)
+        #expect(content.spokenNote == pending.pendingSpokenNote)
     }
 
-    /// Today's wiring for C5: only the shown day's missing readiness, and only a due card, offer the check-in.
-    @Test func checkinInputsFollowTheDueCardAndTheShownDay() {
-        let status = checkin(due: true)
-        func inputs(_ note: TodayPresentation.Note?, ring: String = "2026-12-08",
-                    _ card: RecoveryCheckinStore.CardState?) -> (Bool, Bool) {
-            let i = TodayCompactHeroContent.checkinInputs(note: note, ringDay: ring, scoreDay: "2026-12-08", card: card,
-                                                          status: status)
-            return (i.showsMissingReadinessNote, i.checkin != nil)
+    @Test func dueCheckinFillsTheEmptyOrbitWithoutAScore() {
+        let empty = today()
+        #expect(empty.orbit == .scored(.empty))
+        let content = hero(empty)
+        #expect(content.centreIsAction)
+        #expect(content.checkinDay == day)
+    }
+
+    @Test func dueCheckinSitsBelowTheFirstImportCard() {
+        let importing = today(importing: true)
+        #expect(importing.hero.isImporting)
+        let content = hero(importing)
+        #expect(!content.centreIsAction)
+        #expect(content.checkinBelowRingDay == day)
+    }
+
+    @Test(arguments: [CalibratingReason.noHrv, .noRhr])
+    func dueCheckinKeepsTheMissingSignalExplanation(_ reason: CalibratingReason) throws {
+        let blocked = today(DailyScore(day: day, calibrating: true, computedAt: now, calibratingReason: reason))
+        let values = try #require(blocked.orbit.scoredValues)
+        #expect(values.readiness == nil)
+        let note = try #require(blocked.gaugeNote)
+        let signal: CalibrationSignal = reason == .noHrv ? .hrv : .restingHR
+        #expect(note == .blocked(CalibrationBlocker(signals: [signal], source: .unknown, link: nil)))
+        let content = hero(blocked)
+        #expect(content.centreIsAction)
+        #expect(content.showsNote)
+        #expect(content.spokenNote == note.text)
+    }
+
+    @Test func dueCheckinReplacesOnlyTheSameDaysNoReadinessNote() {
+        let unready = today(DailyScore(day: day, computedAt: now))
+        #expect(unready.gaugeNote == .noReadiness)
+        let sameDay = hero(unready)
+        #expect(sameDay.centreIsAction)
+        #expect(!sameDay.showsNote)
+        #expect(sameDay.spokenNote == nil)
+
+        let anotherDay = hero(unready, wakeDay: tomorrow)
+        #expect(anotherDay.checkinDay == tomorrow)
+        #expect(anotherDay.centreIsAction)
+        #expect(anotherDay.showsNote)
+        #expect(anotherDay.spokenNote == unready.gaugeNoteText)
+    }
+
+    @Test func dueCheckinSitsBelowNumeralsAndBaselines() {
+        let scored = today(DailyScore(day: day, readiness: 84))
+        let prior = DailyScore(day: DayFormat.string(from: DayFormat.shift(now, days: -1)), readiness: 78)
+        let pending = today(scoring: true, prior: [prior])
+        let calibrating = today(DailyScore(day: day, baselineDays: 3, calibrating: true, computedAt: now))
+        for (content, centre) in [(scored, TodayCompactHeroContent.Centre.numeral(84)),
+                                  (pending, .numeral(78)), (calibrating, .baselines)] {
+            let hero = hero(content)
+            #expect(hero.centre == centre)
+            #expect(!hero.centreIsAction)
+            #expect(hero.checkinBelowRingDay == day)
         }
-        #expect(inputs(.noReadiness, .due) == (true, true))
-        #expect(inputs(.noReadiness, ring: "2026-12-07", .due) == (false, true))
-        #expect(inputs(.noReadiness, .skipped) == (true, false))
-        #expect(inputs(.noReadiness, .waiting) == (true, false))
-        #expect(inputs(.noReadiness, nil) == (true, false))
-        #expect(inputs(nil, .due) == (false, true))
-        // Wrong day or not due: the ring keeps its pending centre.
-        for (note, ring, card) in [(TodayPresentation.Note.noReadiness, "2026-12-07", RecoveryCheckinStore.CardState.due),
-                                   (.noReadiness, "2026-12-08", .skipped)] {
-            let i = TodayCompactHeroContent.checkinInputs(note: note, ringDay: ring, scoreDay: "2026-12-08", card: card,
-                                                          status: status)
-            #expect(hero(.scored(.empty), note: i.showsMissingReadinessNote, checkin: i.checkin).centre == .pending)
+    }
+
+    @Test func onlyADueCardWithAnEligibleSheetDayShowsTheAction() {
+        let unready = today(DailyScore(day: day, computedAt: now))
+        let cards: [RecoveryCheckinStore.CardState?] = [.skipped, .waiting, .waitingForConsent, .done(answer), nil]
+        for card in cards {
+            let content = hero(unready, card: card)
+            #expect(content.checkinDay == nil)
+            #expect(content.centre == .pending)
+            #expect(content.showsNote)
         }
+        let wrongDay = TodayCompactHeroContent(unready, card: .due, status: status(for: tomorrow), ringDay: day)
+        #expect(wrongDay.checkinDay == nil)
+        let missingStatus = TodayCompactHeroContent(unready, card: .due, status: nil, ringDay: day)
+        #expect(missingStatus.checkinDay == nil)
+    }
+
+    @Test func tappingAFormerlyDueHeroRechecksTheCardAndBothDates() throws {
+        let renderedDay = try #require(hero(today()).checkinDay)
+        func canOpen(_ card: RecoveryCheckinStore.CardState, _ sheetDay: String, _ wakeDay: String) -> Bool {
+            TodayCompactHeroContent.canOpenCheckin(on: renderedDay, card: card, status: status(for: sheetDay), ringDay: wakeDay)
+        }
+        #expect(canOpen(.due, day, day))
+        #expect(!canOpen(.skipped, day, day))
+        #expect(!canOpen(.waiting, day, day))
+        #expect(!canOpen(.due, day, tomorrow))
+        #expect(!canOpen(.due, tomorrow, day))
+        #expect(!canOpen(.due, tomorrow, tomorrow))
+        #expect(!TodayCompactHeroContent.canOpenCheckin(on: renderedDay, card: .due, status: nil, ringDay: day))
     }
 
     @Test func briefUsesServedBandAndOneBedtimeRow() {
@@ -138,12 +234,37 @@ struct TodayCompactTests {
         #expect(card.recover.captions == presentation.noWindowLines)
     }
 
-    private func hero(_ mode: OrbitGaugeMode, note: Bool = false, checkin: RecoveryStatus? = nil) -> TodayCompactHeroContent {
-        TodayCompactHeroContent(mode: mode, showsBand: true, showsMissingReadinessNote: note, checkin: checkin)
+    private let now = Date(timeIntervalSince1970: 1_797_000_000)
+    private var day: String { DayFormat.string(from: now) }
+    private var tomorrow: String { DayFormat.string(from: DayFormat.shift(now, days: 1)) }
+
+    private func today(_ score: DailyScore? = nil, scoring: Bool = false, prior: [DailyScore] = [],
+                       importing: Bool = false) -> TodayContent {
+        let facts = TodaySyncFacts(now: now, syncs: importing, today: score, prior: prior, hasScoredDay: score != nil || !prior.isEmpty,
+                                   scoringWord: scoring ? ScoringWord(kind: .pending, at: now) : nil)
+        let presentation = TodayPresentation.decide(facts.scores)
+        return TodayContent(facts: facts, presentation: presentation, hero: TodayStates.hero(facts, presentation: presentation),
+                            hasDataSource: true, readinessWeek: [], detailSleepMin: nil)
     }
 
-    private func checkin(due: Bool) -> RecoveryStatus {
-        RecoveryStatus(date: "2026-12-08", source: .none, confidence: nil, recoveryScore: nil, needsCheckin: due,
+    private var answer: RecoveryCheckin {
+        let components = RecoveryComponents(wellness: 70, wellnessAbsolute: 70, wellnessPersonal: nil, duration: 85,
+                                            regularity: nil, n2r: nil)
+        return RecoveryCheckin(date: day, bedtime: now.addingTimeInterval(-8 * 3_600), wakeTime: now, tzOffsetSec: 0,
+                               perceivedSleepQuality: 7, perceivedFreshness: 7, soreness: false, sleepDurationMin: 480,
+                               recoveryScore: 75, components: components, acuteDrop: false, confounders: [],
+                               confidence: .low, superseded: false, n2rBedtimeApplied: false, modelVersion: "fixture",
+                               createdAt: now, updatedAt: now)
+    }
+
+    private func hero(_ day: TodayContent, card: RecoveryCheckinStore.CardState? = .due,
+                      wakeDay: String? = nil) -> TodayCompactHeroContent {
+        let wakeDay = wakeDay ?? self.day
+        return TodayCompactHeroContent(day, card: card, status: status(for: wakeDay), ringDay: wakeDay)
+    }
+
+    private func status(for day: String) -> RecoveryStatus {
+        RecoveryStatus(date: day, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
                        checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil, suggestionBasis: nil)
     }
 }

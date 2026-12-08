@@ -76,6 +76,9 @@ enum TodayLayout {
         static let heroToTiles: CGFloat = 16
         static let tileHeight: CGFloat = 92
         static let tileGap: CGFloat = 12
+        static let tileGuideInset: CGFloat = 8
+        static let tileTitleTrailingInset = Theme.Metrics.minHitTarget + tileGuideInset - GlowTileSpec.padding(for: .twoUp).trailing
+        static let tileTitleBelowGuideInset = Theme.Metrics.minHitTarget - GlowTileSpec.padding(for: .twoUp).top
         static let tilesToBrief: CGFloat = 16
         static let briefToStatus: CGFloat = 4
         static let tileCount = 3

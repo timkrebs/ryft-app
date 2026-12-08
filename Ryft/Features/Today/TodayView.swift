@@ -300,6 +300,14 @@ struct TodayView: View {
     private func hero(_ day: TodayContent) -> some View {
         Group {
             switch day.hero {
+            case .importing(let progress) where todayRedesign:
+                VStack(spacing: 0) {
+                    ImportCard(progress: progress)
+                        .accessibilityIdentifier("today.importCard")
+                    if let wakeDay = compactHeroContent(day).checkinBelowRingDay {
+                        TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
+                    }
+                }
             case .importing(let progress):
                 ImportCard(progress: progress)
                     .accessibilityIdentifier("today.importCard")
@@ -390,37 +398,37 @@ struct TodayView: View {
         }
     }
 
+    private func compactHeroContent(_ day: TodayContent) -> TodayCompactHeroContent {
+        TodayCompactHeroContent(day, card: recovery.card, status: recovery.sheetStatus, ringDay: recovery.ringDay)
+    }
+
     private func compactHero(_ day: TodayContent) -> some View {
-        let pending = day.hero.isPending
-        let inputs = TodayCompactHeroContent.checkinInputs(note: day.gaugeNote, ringDay: recovery.ringDay,
-                                                           scoreDay: day.facts.scores.day, card: recovery.card,
-                                                           status: recovery.sheetStatus)
-        let content = TodayCompactHeroContent(mode: day.orbit, showsBand: day.showsReadinessBand,
-                                             showsMissingReadinessNote: inputs.showsMissingReadinessNote,
-                                             checkin: inputs.checkin)
+        let content = compactHeroContent(day)
         let mode = content.mode
-        let identifier = pending ? "today.pendingGauge" : (mode.calibratingValue == nil ? "today.readinessGauge" : "today.baselineGauge")
+        let identifier = content.showsPendingCopy ? "today.pendingGauge"
+            : (mode.calibratingValue == nil ? "today.readinessGauge" : "today.baselineGauge")
         return VStack(spacing: 0) {
             gaugeSlot {
                 OrbitGauge(mode: mode, size: .compactHero, caption: content.caption,
-                           showsCaption: false, accessibilityNote: content.showsCheckIn ? nil
-                                : (pending ? day.pendingSpokenNote : day.gaugeSpokenNote),
+                           showsCaption: false, accessibilityNote: content.spokenNote,
                            identifier: identifier, breathes: !day.pendingIsStatic, entrance: gaugeEntrance(mode),
-                           recoveryConfidence: day.recoveryConfidence, compactCentreIsAction: content.showsCheckIn)
+                           recoveryConfidence: day.recoveryConfidence, compactCentreIsAction: content.centreIsAction)
                     .modifier(gaugeEntranceConsumer(mode))
                     .overlay {
-                        if content.showsCheckIn { TodayOrbitCheckinButton(action: openCheckin) }
+                        if content.centreIsAction, let wakeDay = content.checkinDay {
+                            TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     .overlay(alignment: .bottomTrailing) {
                         ScoreGuideButton(section: .readiness) { guideOpening = .readiness }
                     }
             }
-            if pending {
-                pendingCopy(day)
-            } else if !content.showsCheckIn {
-                noteBlock(day)
+            if let wakeDay = content.checkinBelowRingDay {
+                TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
             }
+            if content.showsPendingCopy { pendingCopy(day) }
+            if content.showsNote { noteBlock(day) }
         }
     }
 
@@ -650,6 +658,14 @@ struct TodayView: View {
         guard let status = recovery.sheetStatus else { return }
         recovery.isPresentingSheet = true
         checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
+    }
+
+    private func openHeroCheckin(on day: String) {
+        guard let status = recovery.sheetStatus,
+              TodayCompactHeroContent.canOpenCheckin(on: day, card: recovery.card, status: status,
+                                                    ringDay: recovery.ringDay) else { return }
+        recovery.isPresentingSheet = true
+        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: true)
     }
 
     private func trends(_ day: TodayContent) -> some View {

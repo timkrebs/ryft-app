@@ -29,11 +29,17 @@ The new tests cover the compact presentation.
 - Strings in EN and DE, with targeted catalog edits only.
 
 ## Decisions made while building
-- **C5 shows the check-in only on the missing-readiness path.** The ring shows "Check in" only when readiness is
-  missing for the shown day, the note would say so (`.noReadiness`), and the check-in card is due
-  (`TodayCompactHeroContent.checkinInputs`, tested). A day blocked by missing HRV or RHR keeps its blocker note. The
-  check-in card below still offers the check-in there. The code reviewer raised this point, and this is the
-  intended behaviour.
+- **C5 offers the check-in whenever it is due** (changed in fix round 1, Codex r1 finding 1; the first version showed
+  it only on the missing-readiness path). The hero shows "Check in" when the check-in card is `.due` and the sheet
+  names the store's wake day. That holds with no score, a pending or empty orbit, and missing HRV or RHR. The action
+  fills an empty centre. It sits under the ring below a numeral or the baselines count, and under the import card
+  during the first import. The pending copy and any blocker note stay as their own lines. Only the same day's
+  `.noReadiness` note is replaced. A tap rechecks the card and the day it was drawn for. Skipped and queued
+  check-ins show nothing. The rules live in `TodayCompactHeroContent` and are tested there.
+- **Tile titles never share the ⓘ's hit region** (fix round 1, finding 2). The title reserves the guide's full 44 pt
+  target plus its 8 pt inset, less the tile padding (`TodayLayout.Compact.tileTitleTrailingInset`). If it can't fit
+  even at 0.7 scale, it moves below the guide's row. German coordinate-tap UI tests cover the default size, AX3 and
+  AX5 (`TodayCompactTileUITests`).
 - **The ring's centre text stops growing at xxLarge.** The ring keeps its size, and at AX3 the label reached the
   inner ring. The tiles and the brief carry the large text, and VoiceOver reads the gauge's value.
 - **Captures are dark only.** The app is dark-only (ADR 0016), and light captures came out byte-identical.
