@@ -300,7 +300,7 @@ final class Repository {
 
     nonisolated static let confirmedConsentKey = "me.consent"
 
-    private func confirmedConsentRecord() -> ConfirmedConsent? {
+    func confirmedConsentRecord() -> ConfirmedConsent? {
         if let written = writtenConsent, written.store == store.epoch.store {
             touch(.user)
             return written.record

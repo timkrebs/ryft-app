@@ -732,6 +732,7 @@ extension HydrationStore {
         status = .sending
         failureDetails = nil
         var rejected: Error?
+        var probeFailure: Error?
         var feedIsCurrent = false
         var checkedGrant = false
         var canSendData = true
@@ -739,14 +740,23 @@ extension HydrationStore {
         do {
             if needsSave { try persist() }
             if enabled && !dataRouteAvailable {
-                _ = try await pullChanges(as: owner, api: api)
-                feedIsCurrent = true
+                do {
+                    _ = try await pullChanges(as: owner, api: api)
+                    feedIsCurrent = true
+                } catch {
+                    guard owns(owner) else { return false }
+                    if error is StorageFailure { throw error }
+                    // A feed failure holds data writes for this pass. Erasures can still proceed independently.
+                    probeFailure = error
+                    canSendData = false
+                }
             }
-            if enabled, heldBy(.data) == .policyUnknown, state.queue.contains(where: { !$0.write.isErasure }) {
+            if canSendData, enabled, heldBy(.data) == .policyUnknown, state.queue.contains(where: { !$0.write.isErasure }) {
                 try? await env.consent.revalidate()
             }
             while owns(owner), env.connectivity.isOnline {
-                guard let index = nextWriteIndex(canSendData: canSendData, deferredErasures: deferredErasures) else { break }
+                guard let index = nextWriteIndex(canSendData: canSendData, canReadFeed: probeFailure == nil,
+                                                 deferredErasures: deferredErasures) else { break }
                 var entry = state.queue[index]
                 if let conflict = entry.conflict {
                     try await resolve(conflict, entry: entry, as: owner, api: api)
@@ -861,6 +871,7 @@ extension HydrationStore {
                     rejected = error
                 }
             }
+            if let probeFailure { throw probeFailure }
             guard owns(owner), env.connectivity.isOnline else { return false }
             syncAgain = false
             if enabled && !feedIsCurrent && serviceAvailable != false {
@@ -894,13 +905,13 @@ extension HydrationStore {
         env.hydrationWriteHold(write)
     }
 
-    private func nextWriteIndex(canSendData: Bool, deferredErasures: Set<UUID>) -> Int? {
+    private func nextWriteIndex(canSendData: Bool, canReadFeed: Bool, deferredErasures: Set<UUID>) -> Int? {
         let dataAllowed = canSendData && dataRouteAvailable && heldBy(.data) == nil
         let erasuresAllowed = heldBy(.erasure) == nil
         let unresolvedIDs = Set(state.queue.compactMap { $0.unresolved == true ? $0.write.logID : nil })
         return state.queue.firstIndex { entry in
             if deferredErasures.contains(entry.id) { return false }
-            if entry.conflict != nil { return dataRouteAvailable }
+            if entry.conflict != nil { return canReadFeed && dataRouteAvailable }
             if entry.write.isErasure { return erasuresAllowed }
             return dataAllowed && entry.write.logID.map { !unresolvedIDs.contains($0) } != false
         }

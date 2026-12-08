@@ -78,10 +78,11 @@ enum TodayStrainBand: Equatable, Sendable, CaseIterable {
     /// The compact ruler's zone: the moderate band.
     static var zone: ClosedRange<Double>? { RulerScale.zone(lo: moderateFrom, hi: highFrom) }
 
-    /// Prefer the brief for the displayed day, then the score for that day.
+    /// Prefer the brief for the displayed day when it is at least as recent as the score.
     static func targetZone(score: DailyScore?, brief: CoachBrief?) -> ClosedRange<Double>? {
         guard let score, score.athleteStatus == nil else { return nil }
-        if let brief, brief.day == score.day {
+        if let brief, brief.day == score.day, let asOf = brief.asOf,
+           score.computedAt.map({ asOf >= $0 }) ?? true {
             if brief.stance == .paused { return nil }
             if let target = brief.train.strainTarget, let zone = targetZone(min: target.min, max: target.max) {
                 return zone

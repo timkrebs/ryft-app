@@ -501,24 +501,31 @@ final class NutritionDiaryModel {
             guard let config = try await env.consent.fetchConfig(),
                   config.flags[FeatureFlag.nutritionEnabled.rawValue] == true else { throw CancellationError() }
             try needsFullAccess()
-            guard let policy = config.privacyPolicyVersion,
-                  try await repository.readUserBack(since: env.clock.now()),
-                  let grant = currentGlucoseGrant(in: env), grant.policyVersion == policy else {
+            let began = env.clock.now()
+            guard let policy = config.privacyPolicyVersion, try await repository.readUserBack(since: began) else {
+                throw NutritionInputError.glucoseConsent
+            }
+            // A profile write can supersede an account response without refreshing its confirmed consent.
+            if repository.confirmedConsentRecord().map({ $0.askedAt >= began }) != true {
+                guard try await repository.readUserBack(since: began) else { throw NutritionInputError.glucoseConsent }
+            }
+            guard let grant = currentGlucoseGrant(in: env, since: began), grant.policyVersion == policy else {
                 throw NutritionInputError.glucoseConsent
             }
             try await api.uploadNutritionGlucose(batch) { @MainActor in
                 try self.needsFullAccess()
-                guard self.currentGlucoseGrant(in: env) == grant else { throw NutritionInputError.glucoseConsent }
+                guard self.currentGlucoseGrant(in: env, since: began) == grant else { throw NutritionInputError.glucoseConsent }
             }
         }
     }
 
-    private func currentGlucoseGrant(in env: AppEnvironment) -> Consent? {
+    private func currentGlucoseGrant(in env: AppEnvironment, since began: Date) -> Consent? {
         let consent = env.consent
         guard consent.isPolicyFresh(at: env.clock.now()), let latest = consent.latestPolicyVersion,
               !consent.withdrawalInFlight, consent.withdrawnAt == nil, consent.withdrawalUnresolvedSince == nil,
               !consent.refusals.contains(.consentRequired),
-              let grant = repository?.confirmedConsent(), grant.policyVersion == latest else { return nil }
+              let record = repository?.confirmedConsentRecord(), record.askedAt >= began,
+              let grant = record.consent, grant.policyVersion == latest else { return nil }
         return grant
     }
 

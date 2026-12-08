@@ -127,6 +127,72 @@ struct APIClientStatusTests {
     }
 
     @MainActor
+    @Test(arguments: [0, 1, 2])
+    func glucoseBatchesRequireAnAcceptedAccountRead(supersededReads: Int) async throws {
+        let platform = MockPlatformAPI()
+        let clock = TestClock()
+        let env = AppEnvironment.test(api: platform, clock: clock, flags: [.nutritionEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let repository = Repository(env: env)
+        let model = NutritionDiaryModel(env: env, api: client(), account: account, timezone: "UTC", repository: repository)
+        let initialRead = clock.now()
+        let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: initialRead)
+        platform.remoteConfig = RemoteConfig(flags: [FeatureFlag.nutritionEnabled.rawValue: true], evaluatedAt: initialRead,
+                                             ttlSec: 3600, privacyPolicyVersion: grant.policyVersion)
+        platform.accountConsent = grant
+        try #require(try await repository.readUserBack(since: initialRead))
+        try #require(repository.confirmedConsent() == grant)
+
+        clock.advance(by: .seconds(1))
+        let began = clock.now()
+        if supersededReads == 2 { platform.accountConsent = nil }
+        platform.beforeMe = { @MainActor in
+            let reads = platform.count("me")
+            guard reads <= supersededReads + 1, var patched = repository.user() else { return }
+            let change = repository.userChange()
+            patched.birthYear = 1990 + reads
+            clock.advance(by: .seconds(1))
+            await repository.store(user: patched, asOf: change).committed()
+        }
+        defer { platform.beforeMe = nil }
+        let batch = NutritionGlucoseBatch(samples: [.init(timestamp: began, glucoseMgDl: 100)])
+        StubURLProtocol.script([.init(status: 204)])
+
+        if supersededReads == 2 {
+            await #expect(throws: NutritionInputError.glucoseConsent) { try await model.uploadGlucoseBatch(batch) }
+            #expect(StubURLProtocol.requests.isEmpty)
+            #expect(repository.user()?.birthYear == 1993)
+            #expect(repository.confirmedConsentRecord()?.askedAt == initialRead)
+        } else {
+            try await model.uploadGlucoseBatch(batch)
+            #expect(StubURLProtocol.requests.map { $0.url?.path } == ["/v1/nutrition/glucose"])
+            #expect(StubURLProtocol.requests.map(\.httpMethod) == ["PUT"])
+            #expect(repository.confirmedConsentRecord()?.askedAt == clock.now())
+        }
+        #expect(platform.count("me") == min(supersededReads, 1) + 2)
+    }
+
+    @MainActor
+    @Test func glucoseBatchesDoNotDispatchAfterSignOutDuringTheAccountRead() async throws {
+        let platform = MockPlatformAPI()
+        let env = AppEnvironment.test(api: platform, flags: [.nutritionEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let repository = Repository(env: env)
+        let model = NutritionDiaryModel(env: env, api: client(), account: account, timezone: "UTC", repository: repository)
+        platform.remoteConfig = RemoteConfig(flags: [FeatureFlag.nutritionEnabled.rawValue: true], evaluatedAt: env.clock.now(),
+                                             ttlSec: 3600, privacyPolicyVersion: MockData.policyVersion)
+        platform.beforeMe = { await env.auth.signOut() }
+        defer { platform.beforeMe = nil }
+        let batch = NutritionGlucoseBatch(samples: [.init(timestamp: env.clock.now(), glucoseMgDl: 100)])
+        StubURLProtocol.script([.init(status: 204)])
+
+        await #expect(throws: CancellationError.self) { try await model.uploadGlucoseBatch(batch) }
+        #expect(env.auth.accountID == nil)
+        #expect(platform.count("me") == 1)
+        #expect(StubURLProtocol.requests.isEmpty)
+    }
+
+    @MainActor
     @Test func aMissingNutritionDiaryHidesLoggingUntilAFreshReadSucceeds() async throws {
         let missing = StubURLProtocol.Reply(status: 404, body: Data("404 page not found".utf8))
         let daily = NutritionDiaryFixtures.daily.trimmingCharacters(in: .whitespacesAndNewlines)

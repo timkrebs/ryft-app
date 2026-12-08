@@ -154,4 +154,20 @@ struct NocturneDailyTargetTests {
         #expect(TodayStrainBand.targetZone(score: older, brief: brief) == 9.7...13.7)
         #expect(StrainHero(strain: 4.1).zone == 10...14)
     }
+
+    @Test(arguments: [nil, -60, 0, 60] as [TimeInterval?])
+    func onlyAFreshPausedBriefHidesTheScoreTarget(briefOffset: TimeInterval?) throws {
+        let computedAt = TestClock().now()
+        let day = DayFormat.string(from: computedAt)
+        let brief = try CoachBriefTestSupport.edited("coach-brief-paused") { json in
+            json["day"] = day
+            json["as_of"] = briefOffset.map { ISO8601DateFormatter().string(from: computedAt.addingTimeInterval($0)) }
+        }
+        let target = StrainTarget(min: 9.7, max: 13.7, recovery: 72, recoverySource: .wearable,
+                                  form: -210, formState: .fatigued, reasons: [])
+        let score = DailyScore(day: day, strain: 4.1, computedAt: computedAt, strainTarget: target)
+
+        let expected: ClosedRange<Double>? = briefOffset.map { $0 >= 0 } == true ? nil : 9.7...13.7
+        #expect(TodayStrainBand.targetZone(score: score, brief: brief) == expected)
+    }
 }
