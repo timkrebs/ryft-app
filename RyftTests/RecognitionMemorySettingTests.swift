@@ -169,7 +169,8 @@ struct RecognitionMemorySettingTests {
         }
 
         var original: RecognitionMemorySettings? = RecognitionMemorySettings(state: state)
-        weak var dismissed = original
+        weak var dismissed: RecognitionMemorySettings?
+        dismissed = original
         original?.askToDelete()
         let write = try #require(original?.confirm())
         try #require(await eventually { api.count("deleteRecognitionMemory") == 1 })
