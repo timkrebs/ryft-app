@@ -217,7 +217,8 @@ final class AppEnvironment {
         #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
-            demoAPI: MockPlatformAPI(activities: .demoSource(), recoveryDemo: recoveryDemo),
+            demoAPI: MockPlatformAPI(activities: .demoSource(), recognitionMemory: .init(enabled: true, applies: true),
+                                     recoveryDemo: recoveryDemo),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),

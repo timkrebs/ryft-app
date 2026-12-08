@@ -1,29 +1,22 @@
 # Status — 2026-12-07
 
-## 2026-12-08 · Public beta defaults and audit follow-up
+## 2026-12-08 · Meal photo recognition memory (M12)
 
-- Done. Compiled flags default on except the Nutrition pilot, meal photo recognition, Plus and push. The app still honors explicit remote values.
-  RYFT Age shows a collecting state when progress is unavailable. Today and Fitness use the served strain target, with
-  the same day's brief taking priority when it is at least as recent as the score. The check-in dial uses the locale's short time (24-hour under German); the
-  coach brief's clock already did, and a `de_DE`/`en_US` test now pins both.
-- Done. Sentry recognizes both the current privacy version and the 2026-12-17 draft. Re-consent preserves each account's
-  crash-report choice. A confirmed grant change restarts the SDK with a fresh queue for opted-in accounts.
-- Done. A missing Nutrition diary route shows the account-unavailable message and disables logging from the diary until
-  a successful read.
-- Done in PR #216 round 1. Age consent refusals stay within Age and trigger an account recheck. Held readings use the
-  committed week's dates. Glucose requires an explicit pilot capability and a current grant for each batch.
-  Hydration preserves queued drinks when the service is unavailable and continues eligible erasures. Fitness reads
-  the target from its newest day score when it has no brief for that day.
-- Done in PR #216 round 2. Glucose needs a consent read accepted after the batch check began (a superseded read is
-  retried once, then the batch stops). A failed Hydration feed probe still lets erasures out. Demo mode shows a scored
-  wearable night again (the check-in demo is `-RyftDemoWithoutWearable YES`), and UI tests follow the v2 structure.
-- Residual (head architect). One missing Hydration write route stalls the healthy write routes; every route ships
-  together, so a partial rollout is not a beta case.
-- Open. The live Activities client still holds manual entries locally. Production route availability and any duplicate
-  workouts from connected trackers need a platform check.
-- Verified in the simulator only (iOS 27.2, one worker): the build has no warnings in our code, and round 1's suites pass
-  (152 tests in 8 suites). Before the beta: the server's flags at 100 %,
-  privacy version 2026-12-17 published, and the device-only NFC, notification, HealthKit and StoreKit paths.
+- Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and
+  data shows the server's learning switch and offers erasure. The nutrition archive includes remembered choices and
+  open-week correction contributions when supplied. English and German.
+  Shown only while `GET /v1/me` carries `recognition_memory` (platform #344, `nutrition.recognition_memory` off);
+  without it nothing changes. Demo data serves the setting.
+- Verified on the iOS 27.2 simulator only: the nutrition, meal photo, Profile, export and decoding suites (496 tests,
+  1 worker), `make lint`, and dark captures of Privacy and data and the review with "Your usual" (EN/DE, default and
+  AX3/AX5; `RecognitionMemorySettingTests.writePrivacyShots`, `MealPhotoShotsTests` `review-personal`).
+- Open. A device pass with VoiceOver once the flag is on for a test account.
+- PR #217 review round 1. A profile update that answers after a newer `GET /v1/me` keeps that GET's learning setting.
+  A learning change that overlaps a GET is settled by a fresh GET. The erasure's progress and outcome live in
+  account-scoped state (`AppState`): Privacy shows "deleted" after a `204`, and a refused or unconfirmed erasure with
+  Try again when the user comes back. Regressions in `RepositoryTests` and `RecognitionMemorySettingTests`; the profile,
+  privacy and repository suites pass on the iOS 27.2 simulator (1 worker), and `make lint` passes. Simulator only.
+  Readback confirms only an accepted GET, and Privacy shows the erasure outcome even when the server omits the setting.
 
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 

@@ -149,6 +149,53 @@ struct DataExportAccountTests {
         #expect(s.api.count("nutritionMealExport") == 2)
     }
 
+    @Test(arguments: [false, true])
+    func exportKeepsFirstPageRecognitionFieldsAcrossMealPages(_ emptyRows: Bool) async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        let fixture = try Fixture.data("recognition_memory_export")
+        var first = try #require(JSONSerialization.jsonObject(with: fixture) as? [String: Any])
+        var remembered = try #require(first["recognition_memory"] as? [[String: Any]])
+        let contributions = try #require(first["recognition_correction_contributions"] as? [[String: Any]])
+        remembered[0]["last_chosen_at"] = "2026-12-08T18:44:00.123456Z"
+        let expectedMemory: NSArray = (emptyRows ? [] : remembered) as NSArray
+        let expectedContributions: NSArray = (emptyRows ? [] : contributions) as NSArray
+        first["recognition_memory"] = expectedMemory
+        first["recognition_correction_contributions"] = expectedContributions
+        let body = try JSONSerialization.data(withJSONObject: first)
+        let meal = Self.meal()
+        let cursor = UUID()
+        s.api.mealExportPage = { after in
+            if after == cursor { return NutritionMealExportPage(meals: [Self.meal()], nextAfter: nil) }
+            let page = try APIClient.jsonDecoder.decode(NutritionMealExportPage.self, from: body)
+            return NutritionMealExportPage(meals: [meal], nextAfter: cursor, recognitionMemory: page.recognitionMemory,
+                                           recognitionCorrectionContributions: page.recognitionCorrectionContributions)
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        #expect(diary["recognition_memory"] as? NSArray == expectedMemory)
+        #expect(diary["recognition_correction_contributions"] as? NSArray == expectedContributions)
+        #expect(s.api.count("nutritionMealExport") == 2)
+    }
+
+    @Test func exportWithoutRecognitionFieldsKeepsTheOldDiaryShape() async throws {
+        let s = try setup()
+        defer { try? FileManager.default.removeItem(at: s.folder) }
+        s.api.mealExportPage = { _ in
+            let json = #"{"meals": [], "next_after": null}"#
+            return try APIClient.jsonDecoder.decode(NutritionMealExportPage.self, from: Data(json.utf8))
+        }
+        await s.profile.export()
+        let file = try #require(s.profile.exported)
+        let raw = try JSONSerialization.jsonObject(with: Data(contentsOf: file.url)) as? [String: Any]
+        let diary = try #require(raw?["nutrition_diary"] as? [String: Any])
+        #expect(NSDictionary(dictionary: diary).isEqual(to: ["status": "included", "meals": []]))
+        #expect(raw?["recognition_memory"] == nil && raw?["recognition_correction_contributions"] == nil)
+        #expect(s.api.count("nutritionMealExport") == 1)
+    }
+
     /// Codex round 1, finding 4: a withdrawal deletes the weekly RYFT Age rows (D336), so the export offered before it
     /// (the confirmation's "Export my data first") carries every stored week, and the confirmation says what goes.
     @Test func theExportBeforeAWithdrawalCarriesTheRyftAgeHistory() async throws {

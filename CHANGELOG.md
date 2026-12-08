@@ -18,6 +18,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- Once it reaches your account, meal photo logging learns from your corrections and marks a food you picked before as "Your usual". Turn learning off or delete what RYFT remembers in Profile → Privacy and data.
 - With Hydration enabled, write a drink link to a sticker during setup or from its editor. RYFT asks before overwriting a sticker that holds a different drink link or other content.
 - With Hydration enabled, save logged drinks' water and caffeine to Apple Health if you turn it on, and see water other apps saved there counted in today's total.
 - With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
@@ -118,7 +119,6 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
-- Beta features are available by default. Meal photo recognition, Plus purchases and push notifications still require the server to enable them.
 - Today has a compact header with sync freshness just below it. The readiness orbit shows the score and its seven-day
   change, and the My Day card opens your day.
 - TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.
@@ -221,8 +221,6 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
-- RYFT Age keeps the last committed weekly reading during rescoring and hides when the server declines access for the current policy. Glucose imports require confirmed pilot access and current health-data consent. Hydration keeps drinks on your iPhone while sync is unavailable, and Fitness clears strain targets removed by the server.
-- Today and Fitness show the day’s personal strain target when one is available. RYFT Age shows its collecting state while progress is unavailable. The morning check-in's bedtime and wake times follow your locale's clock (24-hour in German).
 - With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.
 - Strain, Sleep and My Day keep showing the demo's day after midnight, including its workouts and activities. Changing the phone's time zone keeps demo day details on the selected date.
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.

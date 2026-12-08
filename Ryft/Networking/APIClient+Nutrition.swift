@@ -32,6 +32,16 @@ extension APIClient {
 }
 
 extension APIClient {
+    static let recognitionMemoryPath = "/v1/nutrition/recognition/memory"
+
+    func deleteRecognitionMemory() async throws {
+        let answer = try await exchange("DELETE", path: Self.recognitionMemoryPath, encodedBody: nil,
+                                        unavailableRetries: 0, retriesRateLimit: false)
+        guard answer.status == 204 else {
+            throw APIError.http(answer.status, "", requestID: answer.requestID)
+        }
+    }
+
     /// Access to the account's saved meal diary, including after health consent is withdrawn.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage {
         let limit = NutritionMealExportPage.pageSize

@@ -71,6 +71,8 @@ final class Repository {
     /// The `GET /v1/me` answers stored so far (`store(fetchedUser:askedAt:)`), never reset: a `UserChange` taken before
     /// the last of them can't tell whether its own answer or that GET's user is newer (`store(plus:asOf:)`).
     @ObservationIgnored private var fetchedUsers = 0
+    /// The latest GET whose write ticket committed in its original account and store.
+    @ObservationIgnored private var acceptedUserRead: (scope: UserChange, askedAt: Date)?
     /// This process's own word that the server takes sex and weight (#170): a `GET /v1/me` with the key `goal`, stored, and
     /// asked for after any answer without it (`bodyFieldsLostAt`). The cached user's `servesBodyFields` is for display only.
     @ObservationIgnored private var bodyFieldsHeard: StoreID?
@@ -550,7 +552,7 @@ final class Repository {
         }
         _ = try await env.reads.run(ReadKey(.me), mode: mode, userInitiated: userInitiated,
                                     storeAsked: { [weak self] (user: User, asked: Date) in
-                                        await self?.store(fetchedUser: user, askedAt: asked).committed()
+                                        await self?.acceptFetchedUser(user, askedAt: asked)
                                     }, { [env] in try await env.api.me() })
     }
 
@@ -558,15 +560,25 @@ final class Repository {
         try await refreshUser(mode: force ? .latest : .ifStale)
     }
 
-    /// `refreshUser(mode: .changed(since:))` for a page that reads its save back: `true` when a `GET /v1/me` started at or
-    /// after `since` answered (and was stored), `false` when nothing was sent (offline, or `.me` waits out a retry-after),
-    /// so the cached user may be older than `since`. `settles`: whether the answer, when this read's store is the
-    /// flight's, may settle this phone's consent agreement (`ConsentState.heard`; a withdrawal's re-read doesn't).
+    /// Confirms a save only when a `GET /v1/me` asked at or after `since` is accepted into the original, still-current
+    /// account, store and epoch. A superseded or discarded answer cannot confirm it. If an answer came back without an
+    /// accepted read, ask once more. Returns false if nothing was sent or no read was accepted, and propagates read errors.
+    /// `settles` controls whether this caller's store callback may settle a consent agreement (`ConsentState.heard`).
     func readUserBack(since: Date, settles: Bool = true) async throws -> Bool {
-        try await env.reads.run(ReadKey(.me), mode: .changed(since: since),
-                                storeAsked: { [weak self] (user: User, asked: Date) in
-                                    await self?.store(fetchedUser: user, askedAt: asked, settles: settles).committed()
-                                }, { [env] in try await env.api.me() }) != nil
+        let scope = userChange()
+        let generation = accountGeneration
+        // A previously accepted GET can share the timestamp of this save on the app clock.
+        let previous = acceptedUserRead?.scope.fetched
+        for _ in 0..<2 {
+            let answer = try await env.reads.run(ReadKey(.me), mode: .changed(since: since),
+                                                 storeAsked: { [weak self] (user: User, asked: Date) in
+                                                     await self?.acceptFetchedUser(user, askedAt: asked, settles: settles)
+                                                 }, { [env] in try await env.api.me() })
+            guard answer != nil, generation == accountGeneration, isCurrent(scope) else { return false }
+            if let accepted = acceptedUserRead, accepted.scope.fetched != previous,
+               accepted.askedAt >= since, isCurrent(accepted.scope) { return true }
+        }
+        return false
     }
 
     func refreshSleepRange(_ kind: SleepRangeKind, mode: ReadMode = .ifStale) async throws {
@@ -913,6 +925,23 @@ final class Repository {
         return change.binding.isCurrent(in: env) && change.store == s.epoch.store && change.epoch == s.epoch.current
     }
 
+    /// A learning change that overlaps a stored GET needs a read after the PATCH answered. The GET in flight may
+    /// already have read the user, even when it started in the same tick of the clock.
+    func storePatchedUser(_ user: User, asOf change: UserChange, changesRecognitionMemory: Bool) async -> Bool {
+        let readsBack = changesRecognitionMemory && change.fetched != fetchedUsers
+            && isCurrent(change) && change.began == userChanges
+        let ticket = store(user: user, asOf: change)
+        let since = now
+        if readsBack { env.reads.supersede(ReadKey(.me)) }
+        guard !(await ticket.committed()).dropped else { return false }
+        guard readsBack else { return true }
+        guard isCurrent(change) else { return false }
+        let confirmed = (try? await readUserBack(since: since)) == true
+        guard isCurrent(change) else { return false }
+        if !confirmed { userMayDiffer() }
+        return confirmed
+    }
+
     /// The platform's answer to this phone's change of the user, begun at `change`: written through as `store(user:)`
     /// writes it, and newer than any `GET /v1/me` asked for before now (`store(fetchedUser:askedAt:)`). Dropped, unwritten:
     /// - when the account, demo data or the store's contents changed since `change` (`isCurrent`): a sign-out (another
@@ -934,6 +963,10 @@ final class Repository {
         var user = user
         let cached = self.user()
         user.servesBodyFields = cached?.servesBodyFields == true
+        // The last GET decides availability, and its setting wins over a PATCH that was already out.
+        if cached?.recognitionMemory == nil || change.fetched != fetchedUsers {
+            user.recognitionMemory = cached?.recognitionMemory
+        }
         user.plus = user.plus ?? cached?.plus
         noteUserChange()
         userOutdated.remove(change.store)
@@ -1018,6 +1051,16 @@ final class Repository {
         fetchedUsers += 1
         env.consent.heard(user, askedAt: askedAt, settles: settles)
         return ticket
+    }
+
+    /// The scheduler uses the first caller's store callback, so each GET that stores a user records its acceptance.
+    func acceptFetchedUser(_ user: User, askedAt: Date, settles: Bool = true) async {
+        let scope = userChange()
+        let generation = accountGeneration
+        let ticket = store(fetchedUser: user, askedAt: askedAt, settles: settles)
+        guard !(await ticket.committed()).dropped, generation == accountGeneration, isCurrent(scope) else { return }
+        if let accepted = acceptedUserRead, accepted.scope.fetched > scope.fetched { return }
+        acceptedUserRead = (scope, askedAt)
     }
 
     @discardableResult
@@ -1116,6 +1159,7 @@ final class Repository {
         writtenThroughUser = nil
         writtenConsent = nil
         lastUserChange = nil
+        acceptedUserRead = nil
         bodyFieldsHeard = nil
         resubmittedUser = false
         trendsChangedAt = [:]

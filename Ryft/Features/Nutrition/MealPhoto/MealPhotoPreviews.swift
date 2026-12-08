@@ -26,9 +26,9 @@ enum MealPhotoPreview {
                         GroupedRow.push(Text("Create private food"), icon: "plus") {}
                     }
                 }
-            case "review", "review-ready":
+            case "review", "review-ready", "review-personal":
                 ReviewBoard(draft: reviewDraft(german: locale.language.languageCode?.identifier == "de",
-                                               saveReady: name == "review-ready"))
+                                               saveReady: name == "review-ready", personal: name == "review-personal"))
                     .id(locale.identifier)
             case "consent":
                 MealPhotoConsentView(model: MockMealPhoto.consent(state: .ask), policy: .privacy)
@@ -95,7 +95,7 @@ enum MealPhotoPreview {
         return model
     }
 
-    private static func reviewDraft(german: Bool, saveReady: Bool = false) -> NutritionRecognitionDraft {
+    private static func reviewDraft(german: Bool, saveReady: Bool = false, personal: Bool = false) -> NutritionRecognitionDraft {
         let original = saveReady ? MockMealPhoto.saveReady : MockMealPhoto.ready
         let labels = ["Apple", "Red wine", "Herbed quark"]
         let assumptions = [["estimated as medium"], ["one glass, about 150 mL"], ["served as a dip"]]
@@ -104,14 +104,20 @@ enum MealPhotoPreview {
         let items = original.items.enumerated().map { index, item in
             var candidates = item.candidates.enumerated().map { offset, candidate in
                 var portion = candidate.proposedPortion
+                var matchBasis = candidate.matchBasis
                 if !german, index == 0, offset == 0 {
                     portion?.label = "1 medium apple"
                     portion?.shortLabel = "Medium"
                 }
+                if personal, candidate.foodId == MockData.rememberedFood.foodId {
+                    let grams = MockData.rememberedFood.quantity
+                    matchBasis.insert(.personal, at: 0)
+                    portion = .init(quantity: grams, unit: "g", gramWeight: grams, kcal: 72.8)
+                }
                 return NutritionRecognitionCandidate(foodId: candidate.foodId,
                                                       name: german ? candidate.name : names[index][offset],
                                                       brand: candidate.brand, matchConfidence: candidate.matchConfidence,
-                                                      matchBasis: candidate.matchBasis, proposedPortion: portion)
+                                                      matchBasis: matchBasis, proposedPortion: portion)
             }
             if index == 0 {
                 candidates.append(.init(foodId: UUID(uuidString: "b2e9f63c-0a1d-4c8f-a41b-22e0a57b90e3")!,
@@ -164,6 +170,7 @@ enum MealPhotoPreview {
 #Preview("Meal photo · discard pending") { MealPhotoPreview.dark("discard-pending") }
 #Preview("Meal photo · review") { MealPhotoPreview.dark("review") }
 #Preview("Meal photo · review · ready to save") { MealPhotoPreview.dark("review-ready") }
+#Preview("Meal photo · review · your usual") { MealPhotoPreview.dark("review-personal") }
 #Preview("Meal photo · nothing found") { MealPhotoPreview.dark("nothing-found") }
 #Preview("Meal photo · failed, retryable") { MealPhotoPreview.dark("failed") }
 #Preview("Meal photo · unclear") { MealPhotoPreview.dark("unclear") }
