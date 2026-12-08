@@ -153,13 +153,15 @@ Risks:
   legend, chips and list; dots at 3:1); a floor for fatigued (A-5).
 - **AX3.** The figure keeps its size; legend, chips, date bar and list wrap; the summary strip becomes one column.
 - **Shoulders.** `Schultern` is one group per pose (one path per side) for three served muscles; the mapping needs a
-  rule (A-2). Nacken and Schienbein have no contract key (A-3).
+  rule (A-2). Nacken and Schienbein have no contract key (A-3). **Decided 2026-12-08:** one shape per side with the
+  lowest freshness of the three (A-2); Nacken and Schienbein grey, not tappable (A-3). The shoulder split under
+  "Figma moves" below is dropped. All of A-1 to A-7: `muscle-map/ui.md` §7.
 
 Owner decisions: A-0 to A-7 (§4). Design note first: ios-architect on where the path data lives and how the figure is
 cached and drawn (a new resource and a drawing layer).
 
-Figma moves: remove the anatomy toggle (the profile's sex picks the figure); split the shoulder into front, side and
-rear; the catalog's muscle names (Breiter Rückenmuskel, Vorderer/Hinterer Oberschenkel, Bauchmuskulatur, Trapezmuskel,
+Figma moves: remove the anatomy toggle (the profile's sex picks the figure); ~~split the shoulder into front, side and
+rear~~ (dropped by A-2); the catalog's muscle names (Breiter Rückenmuskel, Vorderer/Hinterer Oberschenkel, Bauchmuskulatur, Trapezmuskel,
 Gesäßmuskulatur, Seitliche Bauchmuskulatur, Vordere/Seitliche/Hintere Schulter); `f1` without "noch 2,8", with the
 two-part load instead of "Diese Woche 620 · üblich 540–660", and without "erwartet 36,8" (it belongs to RYFT Age);
 `f9`/`f13` without "Letzte Einheit", ruler labels 50 and 80 at their values; `f10` without "Verteilung", with "aus

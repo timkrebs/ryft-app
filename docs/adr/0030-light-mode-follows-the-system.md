@@ -107,12 +107,15 @@ These come from the owner's instruction. The values are from the light frames (`
   - In light, a metric colour, `warning`, `alert` and `accentSecondary` are never text. The text beside them is
     `textPrimary` or `textSecondary`. Today 6 direct `warning` text sites and 1 `alert` label do this (`tokens.md` →
     Call-site audit); they change in the PR that owns their screen.
-  - A data series (a chart line, a bar, a ring arc, a muscle fill) reaches 3:1 against its ground by itself in light: it
+  - A data series (a chart line, a bar, a ring arc) reaches 3:1 against its ground by itself in light: it
     gets a 1 pt `textPrimary` edge around the colour, or it is drawn in `textPrimary` with the metric colour as its
     fill. Ink text next to it is not enough, because a label doesn't carry a day-by-day series. The PR that owns the
     chart picks one of the two against the light frame and pins 3:1 in a test.
   - A small mark that carries a state on its own (a legend dot, the today dot, a status dot, a volt shape) gets the 1 pt
     ink outline in light, as volt does.
+  - The muscle figure is exempt from the data-series rule and follows Figma (light fills fading to white). It never
+    carries a state alone: each muscle's state is a word in the legend, the chips, the list and the sheet, and each
+    pose has a VoiceOver summary (`muscle-map/ui.md` §3, §7).
 - In dark, text on a colour tile sits on the tile's dark core: the base colour alone is 1.63–2.92:1 with `textPrimary`,
   and the dark fade has to reach at least 60 % under the text (4.53:1 or better for all three colours).
 - `NocturneTokenTests` pins both modes. A test that reads a colour "as it resolves" names the appearance it resolves

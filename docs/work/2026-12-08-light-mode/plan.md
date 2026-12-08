@@ -71,12 +71,24 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
 - `RyftTests/DarkOnlyTests` pins `UIUserInterfaceStyle = Dark` and compares the launch colour with
   `Theme.background` without naming an appearance. PR 2 rewrites it with the token tests: the key is gone, the flag-off
   path forces dark, and the launch colour is the fixed dark `LaunchBackground`.
-- The widget stays dark (ADR 0030 §6) and the catalogs keep ADR 0010's parity. The shared sets (`TextPrimary`, `Signal`,
-  `Recovery`, `MetricSleep`, `MetricStrain`, `Alert`, and any other the widget catalog has) get the same two-appearance
-  `Contents.json` in both catalogs. The widget keeps forcing `.dark` in code, so it resolves the Dark entries.
-  `check-shared-types.py` keeps comparing the two catalogs file by file. Wherever it compares the widget's fixed `Brand`
-  values with the app's sets, it compares them with the **Dark** entries, not the "Any" (Hell) ones. PR 2 changes the
-  script and its self-test together.
+- The widget stays dark (ADR 0030 §6) and the catalogs keep ADR 0010's parity, set by set:
+  - A shared brand set (`Signal`, `Recovery`, `MetricSleep`, `MetricStrain`, `Alert`) keeps its one universal entry in
+    both catalogs, as every brand set does.
+  - A shared neutral set (`TextPrimary`, `SurfaceRaised` and any other neutral the widget catalog has) gets the same
+    two-appearance `Contents.json` in both catalogs. The widget keeps forcing `.dark` in code, so it resolves the Dark
+    entry.
+  - `check-shared-types.py` keeps comparing the two catalogs file by file. Where it compares a fixed widget value with
+    an app set (`Brand`, and `WidgetBackground` against `Background`), it reads the app set's **Dark** entry, not the
+    "Any" (Hell) one. PR 2 changes the script and its self-test together.
+- Tests pinned to today's dark values change with them:
+  - `WidgetNocturneTests` compares the app's ink opacities with the widget's fixed 62 % and 48 % (`Shared/WidgetLook.swift`,
+    `WidgetInk`). Figma's Dark values apply to the dark widget too, so `WidgetInk` moves to 66 % and 54 % and the test
+    stays an equality.
+  - `OrbitGaugeContrastTests` equates the orbit's outer track (`#2F312F`, the 16 % track over `background`) with
+    `SurfaceRaised`, which becomes `#1C201F`. The gauge draws its outer track from `textPrimary.opacity(0.16)` like the
+    middle and inner tracks, so the track doesn't change, and the test pins the composite in both modes.
+- `make icon`: `scripts/icon-spec.swift` reads `Background` and `TextPrimary` and stops unless a set has exactly one
+  entry. It reads the **Dark** entries instead, so the icon stays `#F2F1EC` on `#0A0C0B` (ADR 0016 §4, ADR 0030 §6).
 - Risks: about 45 files set `.preferredColorScheme`, mostly previews. A preview that forces dark stays as it is, and
   PR 3 and later add the light twin.
 
@@ -121,7 +133,8 @@ captures each changed screen in both modes and compares it with the frames.
 ## PR 5 · `fitness: the muscle map in light and dark`
 
 Frames: `f1` (the card), `f7`, `f7b`, `f8`, `f9`, `f10`, `f11`, `f13`. Spec:
-`docs/work/2026-12-03-figma-handover/muscle-map/` and audit-2 slice A (A1–A6). ios-architect writes a design note
+`docs/work/2026-12-03-figma-handover/muscle-map/ui.md` (its §7 has the decisions below) and audit-2 slice A (A1–A6).
+Where audit 2 still says "split the shoulder", A-2 overrides it. ios-architect writes a design note
 first (where the path data lives, how the figure is cached and drawn). performance-profiler measures the Fitness
 scroll before the flag opens.
 

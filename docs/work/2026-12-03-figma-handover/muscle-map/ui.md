@@ -123,8 +123,10 @@ goes.
 ### Load detail (`f10`)
 
 The muscular load with its optimal band and the words "optimal", "below", "above", and the sentence that the band
-is a training guide and says nothing about injury risk. Its two lower cards (a split by body region, the largest
-contributions in points) are not served and are placeholders. There is no "Letzte 7 Tage" chart (A-7).
+is a training guide and says nothing about injury risk. Of its two lower cards, "Verteilung" (a split by body region)
+is not served and is left out. "Größte Beiträge" is served for strength sessions only, from
+`SessionSummary.muscular_trimp` (audit 2, ticket A5): it lists the window's strength sessions and their muscular
+load, and runs and rides are not in it. There is no "Letzte 7 Tage" chart (A-7).
 
 ## 6. States the frames do not draw
 
@@ -151,6 +153,12 @@ contributions in points) are not served and are placeholders. There is no "Letzt
 (node IDs in `../../2026-12-08-light-mode/frames.md`). In dark the body is glass as in section 1. In light it is a
 grey body with a white outline, and the muscle fills fade to white instead of dark. The `muscle/*` colours are the
 same in both modes. The light frames are read in the muscle map PR (plan PR 5).
+
+Contrast in light: a light muscle fill (state colour fading to white) is under 3:1 on the light ground, and the
+figure follows Figma anyway. The figure is exempt from ADR 0030 §7's rule that a data series reaches 3:1 by itself,
+because it never carries a state alone: every muscle's state is a word in the legend, the filter chips, the list and
+the sheet (section 3), and the figure has one VoiceOver summary per pose (section 8). The legend and list dots are
+small marks that carry a state, so in light they get the 1 pt ink outline (ADR 0030 §7) and reach 3:1.
 
 ## 8. Accessibility
 
