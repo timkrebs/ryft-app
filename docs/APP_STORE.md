@@ -34,7 +34,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | Requirement (guideline) | Status | Evidence |
 | --- | --- | --- |
 | Privacy manifest in the app target. `NSPrivacyTracking = false`, no tracking domains (5.1.2) | ok (fixed) | `Ryft/PrivacyInfo.xcprivacy` |
-| Collected data types, each linked to the user, not used for tracking, purpose App Functionality (5.1.1): Health (with the sex and body weight a user enters in About you or Profile, RFT-142), Fitness, Email Address, Name, User ID, **Device ID** (the per-install `device_id` sent with every sync), **Other User Content** (workout notes, journal answers, feedback text), **Photos or Videos** (a meal photo the user takes or chooses, downscaled and without metadata, sent for an AI food suggestion and not kept by RYFT; alpha, behind `nutrition.recognition` and the AI consent for `meal_photo`), **Other Diagnostic Data** (Report a problem → "Include diagnostics"; with tracker setup on, also the tracker ids chosen, never device names). Only after the analytics opt-in: **Product Interaction**, **Other Usage Data** and **Performance Data** (food search and sync timings, as ranges), *not* linked, not used for tracking, purpose Analytics; and the Analytics purpose added to **Device ID** (the analytics SDK's own random install id) and **Other Diagnostic Data** (`error_shown`), which stay linked because of their App Functionality use (ADR 0026). No crash or diagnostics SDK is active: posthog-ios vendors PLCrashReporter, and crash autocapture stays off | ok (fixed) | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes`; `PostHogSink.configuration` |
+| Collected data types, each linked to the user, not used for tracking, purpose App Functionality (5.1.1): Health (with the sex and body weight a user enters in About you or Profile, RFT-142), Fitness, Email Address, Name, User ID, **Device ID** (the per-install `device_id` sent with every sync), **Other User Content** (workout notes, journal answers, feedback text), **Photos or Videos** (a meal photo the user takes or chooses, downscaled and without metadata, sent for an AI food suggestion and not kept by RYFT; alpha, behind `nutrition.recognition` and the AI consent for `meal_photo`), **Other Diagnostic Data** (Report a problem → "Include diagnostics"; with tracker setup on, also the tracker ids chosen, never device names). Only after the analytics opt-in: **Product Interaction**, **Other Usage Data** and **Performance Data** (food search and sync timings, as ranges), *not* linked, not used for tracking, purpose Analytics; and the Analytics purpose added to **Device ID** (the analytics SDK's own random install id) and **Other Diagnostic Data** (`error_shown`), which stay linked because of their App Functionality use (ADR 0026). Only after the crash-reports opt-in and consent to a privacy version that names Sentry: **Crash Data**, **Performance Data** and **Other Diagnostic Data** from Sentry, *not* linked, not used for tracking, purpose App Functionality; Other Diagnostic Data stays linked in the declaration because the support flow links it (ADR 0028). Sentry is the only crash SDK: posthog-ios vendors PLCrashReporter, and its crash autocapture stays off | update App Store Connect before shipping Sentry | `PrivacyInfo.xcprivacy` → `NSPrivacyCollectedDataTypes`; `PostHogSink.configuration`; `SentryCrashReportingSDK` |
 | Required-reason APIs. App code uses only `UserDefaults` (`CA92.1`). No file timestamps, boot time, disk space or keyboards in app code (the manifest's `C617.1` and `35F9.1` cover the cleanup and the PostHog SDK; next row) | ok (fixed) | grep of `Ryft/`, `RyftWidgets/` |
 | Packages. swift-crypto ships its own manifests, and so do posthog-ios (Product Interaction, Other Usage Data; `CA92.1`, `35F9.1`, `C617.1`, merged into the app's) and its vendored PLCrashReporter. supabase-swift, swift-http-types, swift-clocks, swift-concurrency-extras, xctest-dynamic-overlay and swift-asn1 call no required-reason API, so they need none. The session is in the Keychain, not `UserDefaults`. Apple frameworks (SwiftData, HealthKit) are exempt | ok | grep of `SourcePackages/checkouts/*/Sources` |
 | Xcode **Generate Privacy Report** on an archive lists exactly the declared types | user | Organizer → Archives → Generate Privacy Report (needs the signed archive) |
@@ -44,7 +44,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 | HealthKit data never used for ads or marketing, never sold, only sent to the user's own RYFT account (5.1.2(vi), 5.1.3(i)) | ok | No ad SDK. Analytics events are closed tokens (`AnalyticsEvent`), never a health value, sent to PostHog EU only after the opt-in; `APIClient` talks only to the RYFT hosts |
 | Health permission requested in context. An explanation screen comes first, after sign-in, never on cold launch (5.1.1(iv), HIG HealthKit) | ok (fixed) | `Features/Onboarding/HealthPermissionView.swift`; `RyftApp.bootstrap` |
 | App fully usable when Health access is denied. Calm empty state with a way to the Health permissions (5.1.1(iv)) | ok (fixed) | `HealthAccessHint` on Today, Sleep and Strain |
-| Processors for the privacy policy: health data is processed by RYFT's own servers on AWS (eu-central-1) and by Supabase (EU) for authentication; usage analytics, only for users who opt in, by PostHog (EU cloud) | user | privacy policy text (below) |
+| Processors for the privacy policy. RYFT hosts health data on AWS (eu-central-1), Supabase (EU) handles authentication, PostHog (EU) receives opt-in usage analytics, and Sentry (EU) receives opt-in crash and performance data. | user | privacy policy text (below) |
 | Analytics only with consent (GDPR Art. 6(1)(a)): its own onboarding step before Apple Health, two equal buttons, a switch in Profile → Privacy and data. Off stops sending at once and deletes the queue and the anonymous id. Nothing is sent in the simulator, demo mode or before the opt-in | ok | `AnalyticsOptInStepView`, `AnalyticsOptInRow` (`ProfileRows` `.analytics`), `Analytics`, `PostHogSink`, `PostHogFence`; ADR 0026 |
 | Privacy policy linked in the app (5.1.1(i)): Profile → Legal, Welcome, Create account | ok (fixed) | `ProfileRows` (`.legal`), `WelcomeView`, `CreateAccountView` (in-app Safari) |
 | Terms of Use in Profile → Legal | ok (fixed) | same |
@@ -59,7 +59,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 
 1. App Privacy → Data Types: add **Product Interaction**, **Other Usage Data** and **Performance Data** (food search
    `latency_ms` and the sync `duration_ms`, as ranges; a sync button, pull to refresh or the sync on opening the app). For each: collected, *not*
-   linked to the user, *not* used for tracking, purpose **Analytics** only. On the existing **Device ID** and
+   linked to the user, *not* used for tracking, purpose **Analytics**. On the existing **Device ID** and
    **Other Diagnostic Data**: add the purpose **Analytics** next to App Functionality (they stay linked, not used for
    tracking).
 2. Leave "Do you or your third-party partners use data for tracking?" at **No**.
@@ -69,6 +69,14 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
    retention period.
 4. In PostHog's project settings: "Discard client IP data" on, GeoIP enrichment off, retention set to the period the
    policy names.
+
+### App Store Connect steps for crash reporting (ADR 0028)
+
+1. Add **Crash Data** for **App Functionality**, unlinked and unused for tracking. Add **App Functionality** to
+   **Performance Data**, which is also unlinked and unused for tracking. **Other Diagnostic Data** already lists
+   **App Functionality** and remains linked in the declaration because of support reports.
+2. The privacy policy must name Sentry as the EU crash and performance processor and describe the separate opt-in,
+   the accepted-version gate, withdrawal in Profile → Privacy and data, what the reports include, and the retention period.
 
 ## 2. Health claims and content
 
@@ -163,8 +171,9 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
    - Health, Fitness, Email Address, Name, User ID, Device ID, Other User Content, Other Diagnostic Data:
      all *linked to the user*, *not used for tracking*, purpose *App Functionality*; Device ID and Other Diagnostic
      Data also *Analytics*
-   - Product Interaction, Other Usage Data, Performance Data (opt-in analytics): *not linked*, *not used for tracking*, purpose
-     *Analytics* (§1 → App Store Connect steps)
+   - Product Interaction and Other Usage Data are unlinked and unused for tracking, with purpose *Analytics*.
+   - Performance Data is unlinked and unused for tracking, with purposes *Analytics* and *App Functionality*.
+     Crash Data is unlinked and unused for tracking, with purpose *App Functionality*.
    - no third-party advertising, no tracking
 5. **URLs.**
    - Privacy Policy `https://ryftlab.de/privacy`
@@ -173,7 +182,9 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 6. **Privacy policy contents.** It must cover:
    - what is collected (the types above, and what comes from Apple Health) and why
    - processors: AWS eu-central-1 hosts the RYFT platform; Supabase (EU) handles sign-in; PostHog (EU)
-     receives usage analytics only from users who opt in (consent, Art. 6(1)(a))
+     receives usage analytics only from users who opt in (consent, Art. 6(1)(a)). Sentry (EU) receives crash reports
+     only after the user separately opts in and agrees to a privacy version that names Sentry. The reports are unlinked
+     and unused for tracking.
    - retention, and deletion: in the app via Delete account, which also revokes Sign in
      with Apple
    - GDPR rights (access, export via Export my data, rectification, erasure,
@@ -216,8 +227,7 @@ Commits: §1 `7cd708e` (privacy manifest, purpose strings, policy links), §3 `9
 14. **Accessibility Nutrition Labels.** Enter the answers from §4.
 15. **Before submitting.**
     - archive with `make archive`
-    - Organizer → Generate Privacy Report: must list the §1 types. It also shows PLCrashReporter's Crash Data and
-      Other Diagnostic Data (App Functionality) from posthog-ios: the crash reporter is never started, so Crash Data
-      isn't declared in App Store Connect
+    - Organizer → Generate Privacy Report must list the §1 types, including Crash Data for Sentry. PostHog's
+      bundled PLCrashReporter still has crash autocapture disabled.
     - run the `StoreSmokeUITests` with the demo account
     - one run on an iPad (compatibility mode)

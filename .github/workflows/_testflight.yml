@@ -152,6 +152,42 @@ jobs:
           done
           rm -rf "$RUNNER_TEMP/ipa"
           echo "::notice::Dry run: signed export OK ($(basename "$ipa"), build ${{ steps.version.outputs.build }}); nothing uploaded, no tag."
+      - name: Upload Sentry debug symbols
+        id: sentry-dsyms
+        continue-on-error: true
+        env:
+          SENTRY_URL: https://de.sentry.io
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_CLI_VERSION: 3.8.3
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::notice::Sentry dSYM upload skipped because SENTRY_AUTH_TOKEN is unset."
+            exit 0
+          fi
+          if ! command -v npx >/dev/null 2>&1; then
+            echo "::warning::Sentry dSYM upload skipped because npx is missing."
+          elif ! cli_version=$(npx --yes --package=@sentry/cli@"$SENTRY_CLI_VERSION" -- sentry-cli --version) ||
+               [ "$cli_version" != "sentry-cli $SENTRY_CLI_VERSION" ]; then
+            echo "::warning::Sentry dSYM upload skipped because the CLI version check failed."
+          elif npx --yes --package=@sentry/cli@"$SENTRY_CLI_VERSION" -- sentry-cli debug-files upload \
+            --org ryft-lab-x5 --project ryft-ios --wait build/Ryft.xcarchive/dSYMs; then
+            exit 0
+          else
+            echo "::warning::Sentry dSYM upload failed."
+          fi
+          echo "retain_dsyms=true" >> "$GITHUB_OUTPUT"
+          if ! cp -R build/Ryft.xcarchive/dSYMs build/dsyms; then
+            echo "::warning::Could not copy dSYMs for the fallback artifact."
+          fi
+      - name: Retain Sentry debug symbols
+        if: steps.sentry-dsyms.outputs.retain_dsyms == 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sentry-dsyms-${{ github.run_attempt }}
+          path: build/dsyms
+          retention-days: 3
+          if-no-files-found: warn
       - name: Distribute
         if: ${{ !inputs.dry_run }}
         # Notes and group go through the environment, never into the script text.
@@ -192,7 +228,7 @@ jobs:
         # no certificate is imported; a new identity can only come from cloud signing, and it is deleted here.
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" build/Ryft.xcarchive build/export
+          rm -rf "$RUNNER_TEMP/asc" "$RUNNER_TEMP/notes.txt" build/Ryft.xcarchive build/export build/dsyms
           snap="$RUNNER_TEMP/signing"
           if [ -f "$snap/profiles.before" ]; then
             for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \

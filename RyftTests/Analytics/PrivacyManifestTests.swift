@@ -28,13 +28,30 @@ struct PrivacyManifestTests {
         #expect((manifest["NSPrivacyTrackingDomains"] as? [Any])?.isEmpty == true)
     }
 
-    /// `PerformanceData` is `latency_ms` and `duration_ms`, as range tokens (the Performance Data entry of #137's merge).
-    @Test(arguments: ["ProductInteraction", "OtherUsageData", "PerformanceData"])
+    @Test(arguments: ["ProductInteraction", "OtherUsageData"])
     func usageAnalyticsAreDeclaredNotLinkedNotTrackingForAnalytics(_ type: String) throws {
         let entry = try collected(type)
         #expect(entry["\(Self.typePrefix)Linked"] as? Bool == false)
         #expect(entry["\(Self.typePrefix)Tracking"] as? Bool == false)
         #expect(entry["\(Self.typePrefix)Purposes"] as? [String] == ["\(Self.typePrefix)PurposeAnalytics"])
+    }
+
+    /// `PerformanceData` is analytics' `latency_ms` and `duration_ms` as range tokens (#137) and Sentry's sampled traces
+    /// (ADR 0028): both unlinked, for Analytics and App Functionality.
+    @Test func performanceDataServesAnalyticsAndCrashReporting() throws {
+        let entry = try collected("PerformanceData")
+        #expect(entry["\(Self.typePrefix)Linked"] as? Bool == false)
+        #expect(entry["\(Self.typePrefix)Tracking"] as? Bool == false)
+        let purposes = try #require(entry["\(Self.typePrefix)Purposes"] as? [String])
+        #expect(Set(purposes) == ["\(Self.typePrefix)PurposeAnalytics", "\(Self.typePrefix)PurposeAppFunctionality"])
+    }
+
+    /// Sentry's crash and hang reports (ADR 0028): not linked, not tracking, App Functionality only.
+    @Test func crashDataIsDeclaredForCrashReporting() throws {
+        let entry = try collected("CrashData")
+        #expect(entry["\(Self.typePrefix)Linked"] as? Bool == false)
+        #expect(entry["\(Self.typePrefix)Tracking"] as? Bool == false)
+        #expect(entry["\(Self.typePrefix)Purposes"] as? [String] == ["\(Self.typePrefix)PurposeAppFunctionality"])
     }
 
     /// The ids and the diagnostics the app sends to its own platform are also what the analytics events carry (the SDK's

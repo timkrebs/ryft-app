@@ -549,6 +549,7 @@ final class ConsentState {
         revision += 1
         withdrawalRecorded?()
         // Usage analytics closes and drops its queue now, not a runloop later through observation.
+        env.crashReporting.reevaluate()
         env.analytics.reevaluate()
     }
 
@@ -565,6 +566,7 @@ final class ConsentState {
         setWithdrawalHolds(upload: since, analytics: since)
         withdrawalRecorded?()
         // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
+        env.crashReporting.reevaluate()
         env.analytics.reevaluate()
     }
 
@@ -581,6 +583,7 @@ final class ConsentState {
     func withdrawalRequestStarted() {
         withdrawalsInFlight += 1
         revision += 1
+        env?.crashReporting.reevaluate()
         env?.analytics.reevaluate()
     }
 
@@ -591,6 +594,7 @@ final class ConsentState {
         guard withdrawalsInFlight > 0 else { return }
         withdrawalsInFlight -= 1
         revision += 1
+        env?.crashReporting.reevaluate()
         env?.analytics.reevaluate()
     }
 
