@@ -1,5 +1,22 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · TestFlight signs for distribution, no development certificate
+
+- Done: `_testflight.yml` archives unsigned (`CODE_SIGNING_ALLOWED=NO`, no API key), ad-hoc signs the archive with each
+  target's entitlements file (`scripts/adhoc-sign-archive.sh`), and `-exportArchive` re-signs with the cloud-managed
+  distribution certificate. No runner creates an Apple Development certificate any more (run 48015090796 hit the
+  account's limit on an aws runner). A locked login keychain gets a temporary keychain for the export. The dry run
+  now prints and checks each bundle's entitlements (`scripts/check-entitlements-signed.py`, self-tested in `make lint`).
+- Verified on this Mac: the unsigned Release archive builds (Xcode 27.2). Not verified: the ad-hoc re-sign and the
+  cloud-signed export. They run only on a runner with the ASC key, so the post-merge dry run proves them:
+  `gh workflow run nightly.yml -R timkrebs/ryft-app --ref main -f dry_run=true`.
+- Codex r2 fixes: "Restore keychain settings" is its own `always()` step right after the export; it restores and then
+  compares the default keychain and the full ordered search list with the snapshot. "Clean up" no longer stops at a
+  failed `rm`. The snapshot records read success apart from content (an empty list is valid); without a trusted
+  snapshot the export fails before changing any keychain setting. Exercised with a fake-`security` harness (11 cases:
+  empty list, failed read, failed `rm`, reordered list); real `security list-keychains -s` with no arguments is
+  unverified on a runner.
+
 ## 2026-12-08 · Hydration B2 (M11, dark behind `hydration.enabled`, stacked on #211)
 
 - Done. CoreNFC sticker writer (`NFCTagWriterService`): one NDEF URI record `https://ryftlab.de/h/{uuid}`, read back
