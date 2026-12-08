@@ -12,6 +12,7 @@ where the app already differs, and the one new piece, the muscle map.
 | [`brief.md`](brief.md) | The brief for the implementing and the reviewing agent. |
 | [`tokens.md`](tokens.md) | Figma variables and text styles against `Design/Theme.swift` and `Design/Typography.swift`. |
 | [`audit.md`](audit.md) | First pass: each frame against the app's code, and where Figma has to change instead of the app. |
+| [`audit-2.md`](audit-2.md) | Round 2 (2026-12-08): every frame against `main`, the build slices per gap, the owner's decisions, the device draft. Per-frame lists in [`r2/compare/`](r2/compare/), contract answers in [`r2/contract.md`](r2/contract.md), captures in [`shots/r2/`](shots/r2/). |
 | [`muscle-map/ui.md`](muscle-map/ui.md) | Spec of the muscle map, its mapping to `DayDetail.muscles`, open decisions. |
 | [`muscle-map/muscle-map.json`](muscle-map/muscle-map.json) | The figures as path data: female and male, front and back. |
 

@@ -157,6 +157,7 @@ check-ci-warnings:
 # Every key in Ryft.entitlements has a capability; no empty arrays (CLAUDE.md → signing).
 check-entitlements:
 	python3 scripts/check-entitlements.py
+	python3 scripts/check-entitlements.py --self-test
 	python3 scripts/check-entitlements-signed.py --self-test
 	python3 scripts/test_check_entitlements_signed.py
 
