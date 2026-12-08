@@ -253,14 +253,13 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    /// Compiled in, used until (and whenever) the platform's answer is missing. The public beta ships every feature on;
-    /// the server kill switches (AI meal photos, Plus purchases, push) stay off until the platform answers. No `default`:
-    /// a new flag has to choose.
+    /// Used when the platform omits a flag. The beta shows features by default, with four exceptions that start off:
+    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled` and `push.enabled`.
     var compiledDefault: Bool {
         switch self {
-        case .nutritionRecognition, .plusEnabled, .pushEnabled: return false
+        case .nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled: return false
         case .trainEnabled, .sleepPlanner, .todayRedesign, .coachEnabled, .physiologyCard, .syncGzip, .devicesSetup,
-             .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .nutritionEnabled,
+             .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport,
              .nutritionDiaryEnabled, .hydrationEnabled, .focusedSession, .analyticsEnabled, .notificationsReminders,
              .structureV2, .recoveryCheckin, .ageEnabled, .todayRecommendation:
             return true
@@ -280,6 +279,8 @@ protocol FeatureFlagProvider: AnyObject {
     func source(of flag: FeatureFlag) -> FlagSource
     /// The newest answer, pending or shown: for what isn't UI and must act at once (analytics' kill switch).
     func newest(_ flag: FeatureFlag) -> Bool
+    /// The latest server value, including pending config. Missing keys and local overrides supply no capability.
+    func remoteValue(_ flag: FeatureFlag) -> Bool?
     /// The newest answer's `analytics`, pending or shown.
     var newestAnalytics: AnalyticsConfig? { get }
     var plusConfig: PlusConfig? { get }
@@ -297,8 +298,10 @@ enum NutritionAccess: Hashable {
 }
 
 extension FeatureFlagProvider {
+    func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }
+
     var nutritionAccess: NutritionAccess {
-        if newest(.nutritionEnabled) { return .full }
+        if remoteValue(.nutritionEnabled) == true && newest(.nutritionEnabled) { return .full }
         return newest(.nutritionDiaryEnabled) ? .diary : .unavailable
     }
 }
@@ -325,6 +328,7 @@ final class StaticFlags: FeatureFlagProvider {
     }
 
     func isOn(_ flag: FeatureFlag) -> Bool { overrides[flag] ?? flag.compiledDefault }
+    func remoteValue(_ flag: FeatureFlag) -> Bool? { overrides[flag] }
     func source(of flag: FeatureFlag) -> FlagSource { overrides[flag] == nil ? .compiled : .override }
     func newest(_ flag: FeatureFlag) -> Bool { isOn(flag) }
     /// Previews and tests: the compiled defaults count as an answer.

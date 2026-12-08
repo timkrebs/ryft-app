@@ -292,8 +292,7 @@ struct RyftAgeDecodingTests {
     }
 }
 
-/// `GET /v1/age` through the live client. Its `403 consent_required` reports the gate to `APIStatus` like every other
-/// request: the privacy version in force names RYFT Age, so the refusal means what it means anywhere else.
+/// `GET /v1/age` through the live client, with consent handled by the Age feature.
 @MainActor
 @Suite("RYFT Age route")
 struct RyftAgeRouteTests {
@@ -323,8 +322,7 @@ struct RyftAgeRouteTests {
                          baseURL: URL(string: "https://\(host)")!, status: status, settings: env.settings)
     }
 
-    /// Codex round 1, finding 1: a withdrawal heard first on `GET /v1/age` must not stay hidden.
-    @Test func consentRefusalClosesTheUploadGate() async throws {
+    @Test func consentRefusalLeavesTheUploadGateOpen() async throws {
         await onboarding.check()
         try #require(onboarding.uploadGate(for: .healthKit) == nil)
 
@@ -335,14 +333,14 @@ struct RyftAgeRouteTests {
             #expect(error.status == 403 && error.gate == .consentRequired)
             #expect(error.requestID == "01a14ffb-0a52-7c3d-8e47-5b0d1e8c7a10")
         }
-        #expect(status.gates.contains(.consentRequired))
-        #expect(onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
+        #expect(!status.gates.contains(.consentRequired))
+        #expect(onboarding.uploadGate(for: .healthKit) == nil)
     }
 
-    @Test func aWarnModeGateHeaderOnAServedAnswerIsReported() async throws {
+    @Test func aWarnModeConsentHeaderOnAServedAnswerStaysLocal() async throws {
         let age = try await client("warn.age.test").age()
         #expect(age.status == .ok)
-        #expect(status.gates.contains(.consentRequired))
+        #expect(!status.gates.contains(.consentRequired))
     }
 
     @Test func aFlagOffAnswerIsA404WithoutACodeAndNoGate() async throws {

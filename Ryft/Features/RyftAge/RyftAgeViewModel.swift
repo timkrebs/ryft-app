@@ -9,7 +9,8 @@ struct RyftAgePresentation: Equatable {
         let delta: Double
         let interval: RyftAgeInterval
         let confidence: RyftAgeConfidence
-        let window: RyftAgeWindow
+        let window: RyftAgeWindow?
+        let heldWeek: RyftAgeWeek?
     }
 
     enum Content: Equatable {
@@ -33,11 +34,13 @@ struct RyftAgePresentation: Equatable {
         switch answer.status {
         case .ok, .preliminary:
             guard let age = answer.age, let calendarAge = answer.chronologicalAge, let delta = answer.delta,
-                  let interval = answer.interval, let confidence = answer.confidence, let window = answer.window else {
+                  let interval = answer.interval, let confidence = answer.confidence else {
                 return nil
             }
+            let heldWeek = answer.window == nil ? answer.history.first : nil
+            guard answer.window != nil || (heldWeek != nil && heldWeek == served.history.first) else { return nil }
             content = .reading(.init(age: age, calendarAge: calendarAge, delta: delta,
-                                     interval: interval, confidence: confidence, window: window))
+                                     interval: interval, confidence: confidence, window: answer.window, heldWeek: heldWeek))
         case .locked, RyftAgeStatus(rawValue: "not_enough_data"):
             switch answer.locked?.reason {
             case .birthYearMissing?: content = .birthYear
@@ -64,7 +67,7 @@ struct RyftAgePresentation: Equatable {
     }
 
     static func visibleOptions(_ answer: RyftAge) -> [RyftAgeOption] {
-        guard !answer.floorApplied else { return [] }
+        guard !answer.floorApplied, answer.window != nil else { return [] }
         return answer.options.filter { [.steps, .sleepDuration, .heartZoneMinutes].contains($0.input) }
     }
 }
@@ -196,14 +199,17 @@ final class RyftAgeViewModel {
     private let env: AppEnvironment
     /// The stored user (`AppState.user`); nil in tests that don't need it.
     @ObservationIgnored private let storedUser: @MainActor () -> User?
+    @ObservationIgnored private let refreshConsent: @MainActor (Date) async throws -> Bool
     private var lastAnswer: RyftAgePresentation?
     private var basis: Basis?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var retryNotBefore: Date?
 
-    init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil }) {
+    init(env: AppEnvironment, storedUser: @escaping @MainActor () -> User? = { nil },
+         refreshConsent: @escaping @MainActor (Date) async throws -> Bool = { _ in false }) {
         self.env = env
         self.storedUser = storedUser
+        self.refreshConsent = refreshConsent
     }
 
     /// The basis now. The screen's load task is keyed on it, so a change reloads (and clears) at once.
@@ -259,6 +265,12 @@ final class RyftAgeViewModel {
             guard FailureKind.of(error) == .transient else {
                 lastAnswer = nil
                 retryNotBefore = nil
+                if (error as? APIError)?.gate == .consentRequired, !requestBasis.binding.demo {
+                    let refusedAt = env.clock.now()
+                    _ = try? await env.consent.fetchConfig()
+                    guard requestBasis.binding.isCurrent(in: env), !Task.isCancelled else { return }
+                    _ = try? await refreshConsent(refusedAt)
+                }
                 return
             }
             if let status = (error as? APIError)?.status, status == 429 || status == 503 {

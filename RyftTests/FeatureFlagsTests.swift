@@ -43,7 +43,7 @@ struct FlagStoreTests {
 
     @Test func compiledDefaultsUntilThePlatformAnswers() {
         let flags = FlagStore(store: store, defaults: defaults)
-        let off: Set<FeatureFlag> = [.nutritionRecognition, .plusEnabled, .pushEnabled]
+        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == flag.compiledDefault)
@@ -56,6 +56,11 @@ struct FlagStoreTests {
         flags.apply(config, fetchedAt: .now)
         #expect(flags.isOn(.todayRedesign) && flags.source(of: .todayRedesign) == .remote)
         #expect(!flags.isOn(.trainEnabled))
+        #expect(flags.nutritionAccess == .diary)
+        flags.setOverride(.nutritionEnabled, true)
+        #expect(flags.nutritionAccess == .diary)
+        flags.apply(RemoteConfig(flags: ["nutrition.enabled": true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(flags.nutritionAccess == .full)
         // Keys the platform didn't send keep the compiled default.
         #expect(flags.source(of: .pushEnabled) == .compiled)
         #expect(flags.ttl == 3600)

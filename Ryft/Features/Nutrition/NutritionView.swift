@@ -73,7 +73,7 @@ struct NutritionEntryView: View {
 
     private func makeDiary(account: String, api: APIClient) -> NutritionDiaryModel {
         NutritionDiaryModel(env: env, api: api, account: account, timezone: state.user?.tz ?? TimeZone.current.identifier,
-                            coachBrief: coachBrief)
+                            coachBrief: coachBrief, repository: state.repository)
     }
 
     @MainActor

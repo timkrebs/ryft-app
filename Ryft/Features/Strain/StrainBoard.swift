@@ -258,7 +258,8 @@ struct StrainBoard: Equatable {
     ///   - isLoading: nothing cached and the day's load hasn't answered yet.
     ///   - scoring: how final the day's numbers are.
     init(detail: DayDetail?, score: DailyScore?, prior: [TrendPoint], split: String?, isLoading: Bool,
-         failure: SleepLoadFailure?, scoring: DayScoring = .final, brief: CoachBrief? = nil, showsTarget: Bool = true) {
+         failure: SleepLoadFailure?, scoring: DayScoring = .final, targetScore: DailyScore? = nil,
+         brief: CoachBrief? = nil, showsTarget: Bool = true) {
         self.scoring = scoring
         if detail != nil {
             look = .loaded
@@ -273,7 +274,7 @@ struct StrainBoard: Equatable {
         hero = StrainHero(strain: strain, delta: StrainHero.delta(strain, day: score?.day ?? "", prior: prior),
                           split: strain == nil ? nil : split,
                           missingCaption: look == .loaded ? Self.noStrainCaption(scoring) : nil,
-                          strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: score, brief: brief) : nil)
+                          strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: targetScore ?? score, brief: brief) : nil)
         zones = StrainZones(minutes: detail?.strain?.zoneMin.map(Double.init), trimp: detail?.strain?.trimp)
         steps = detail?.strain?.steps ?? score?.steps
         activeKcal = detail?.strain?.activeKcal ?? score?.activeKcal

@@ -196,11 +196,11 @@ struct NutritionCatalogTests {
         #expect(privateFood.catalogIssueReport == nil)
     }
 
-    @Test @MainActor func nutritionFlagsDefaultOnAndSeparateTheDiaryFromThePilot() {
+    @Test @MainActor func nutritionDiaryDefaultsOnAndPilotRequiresAnExplicitFlag() {
         #expect(FeatureFlag.nutritionEnabled.rawValue == "nutrition.enabled")
-        #expect(FeatureFlag.nutritionEnabled.compiledDefault && FeatureFlag.nutritionDiaryEnabled.compiledDefault)
+        #expect(!FeatureFlag.nutritionEnabled.compiledDefault && FeatureFlag.nutritionDiaryEnabled.compiledDefault)
         #expect(FeatureFlag.nutritionDiaryEnabled.rawValue == "nutrition.diary_enabled")
-        #expect(StaticFlags().nutritionAccess == .full)
+        #expect(StaticFlags().nutritionAccess == .diary)
         #expect(StaticFlags([.nutritionEnabled: false, .nutritionDiaryEnabled: false]).nutritionAccess == .unavailable)
         #expect(StaticFlags([.nutritionEnabled: false, .nutritionDiaryEnabled: true]).nutritionAccess == .diary)
         #expect(StaticFlags([.nutritionEnabled: true, .nutritionDiaryEnabled: false]).nutritionAccess == .full)

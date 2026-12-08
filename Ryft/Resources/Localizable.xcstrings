@@ -15980,6 +15980,16 @@
         }
       }
     },
+    "Hydration sync isn’t available yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten können noch nicht synchronisiert werden."
+          }
+        }
+      }
+    },
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {

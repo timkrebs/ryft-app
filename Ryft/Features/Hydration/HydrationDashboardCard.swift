@@ -46,7 +46,7 @@ struct HydrationDashboardCard: View {
                 } else if store.hasOfflineWrites {
                     InlineMessage(message: String(localized: "Saved on this iPhone, syncs when online"),
                                   systemImage: "wifi.slash", announces: false, readsAsOne: true)
-                } else if case .failed(let message) = store.syncState {
+                } else if let message = store.syncState.issueMessage {
                     VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
                         InlineMessage(message: message, systemImage: "exclamationmark.circle",
                                       announces: false, readsAsOne: true)

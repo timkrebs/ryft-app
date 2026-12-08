@@ -133,8 +133,10 @@ extension APIClient {
         _ = try await data("PUT", path: "/v1/coaching/feedback/\(day)", body: feedback)
     }
 
-    func uploadNutritionGlucose(_ batch: NutritionGlucoseBatch) async throws {
-        _ = try await data("PUT", path: "/v1/nutrition/glucose", body: batch)
+    func uploadNutritionGlucose(_ batch: NutritionGlucoseBatch,
+                                beforeAttempt: @escaping @Sendable () async throws -> Void) async throws {
+        let body = try Self.jsonEncoder.encode(batch)
+        _ = try await exchange("PUT", path: "/v1/nutrition/glucose", encodedBody: body, beforeAttempt: beforeAttempt)
     }
 
     func deleteNutritionGlucose() async throws {

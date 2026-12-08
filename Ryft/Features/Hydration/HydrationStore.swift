@@ -35,7 +35,15 @@ private struct NoHydrationExternalWater: HydrationExternalWater {
 @Observable
 final class HydrationStore {
     enum SyncState: Equatable {
-        case idle, sending, waitingOffline, waitingForConsent, failed(String)
+        case idle, sending, waitingOffline, waitingForConsent, unavailable, failed(String)
+
+        var issueMessage: String? {
+            switch self {
+            case .unavailable: String(localized: "Hydration sync isn’t available yet.")
+            case .failed(let message): message
+            default: nil
+            }
+        }
     }
 
     enum Problem: Equatable {
@@ -115,6 +123,8 @@ final class HydrationStore {
     private var generation = 0
     private var needsSave = false
     private var status: SyncState = .idle
+    // The change feed can confirm support. A bare 404 on a route with no record lookup suspends data writes.
+    private var serviceAvailable: Bool?
     private var problem: Problem?
     private var failureDetails: String?
     private var confirmedTagWrites: [UUID: HydrationTag] = [:]
@@ -156,7 +166,13 @@ final class HydrationStore {
     var syncState: SyncState {
         guard hasSignedInAccount else { return .idle }
         if !env.connectivity.isOnline && (!state.queue.isEmpty || status != .idle) { return .waitingOffline }
+        if enabled, serviceAvailable == false, !needsSave { return .unavailable }
         return status
+    }
+
+    private var dataRouteAvailable: Bool {
+        let configured = env.flags.remoteValue(.hydrationEnabled)
+        return enabled && configured != false && (serviceAvailable ?? (configured == true))
     }
 
     var liveTags: [HydrationTag] {
@@ -447,6 +463,7 @@ final class HydrationStore {
         clearRetry()
         missingTargetBackoff = 30
         status = .idle
+        serviceAvailable = nil
         problem = nil
         failureDetails = nil
         confirmedTagWrites = [:]
@@ -718,13 +735,18 @@ extension HydrationStore {
         var feedIsCurrent = false
         var checkedGrant = false
         var canSendData = true
+        var deferredErasures: Set<UUID> = []
         do {
             if needsSave { try persist() }
+            if enabled && !dataRouteAvailable {
+                _ = try await pullChanges(as: owner, api: api)
+                feedIsCurrent = true
+            }
             if enabled, heldBy(.data) == .policyUnknown, state.queue.contains(where: { !$0.write.isErasure }) {
                 try? await env.consent.revalidate()
             }
             while owns(owner), env.connectivity.isOnline {
-                guard let index = nextWriteIndex(canSendData: canSendData) else { break }
+                guard let index = nextWriteIndex(canSendData: canSendData, deferredErasures: deferredErasures) else { break }
                 var entry = state.queue[index]
                 if let conflict = entry.conflict {
                     try await resolve(conflict, entry: entry, as: owner, api: api)
@@ -755,9 +777,12 @@ extension HydrationStore {
                         entry.grant = grant
                     }
                     if entry.attempted, case .createLog(let input) = entry.write {
-                        try await pullChanges(as: owner, api: api)
-                        guard owns(owner) else { return false }
-                        feedIsCurrent = true
+                        if !feedIsCurrent {
+                            let available = try await pullChanges(as: owner, api: api)
+                            guard owns(owner) else { return false }
+                            feedIsCurrent = true
+                            guard available else { continue }
+                        }
                         guard let current = state.queue.first(where: { $0.id == entry.id }),
                               current.attempted, current.unresolved != true else { continue }
                         let id = input.clientLogId
@@ -802,12 +827,23 @@ extension HydrationStore {
                     // Consent withdrawal can remove an in-flight write while its answer is on the way.
                     guard entryIsQueued else { continue }
                     if error.isCancellation, !entry.write.isErasure,
-                       !enabled || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
+                       !dataRouteAvailable || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
                     guard let response, let code = response.status else { throw error }
-                    if code == 404, response.code == nil, entry.write.canHaveMissingTarget {
-                        try await pullChanges(as: owner, api: api)
+                    if code == 404, entry.write.isErasure {
+                        // The server returns 204 even for an unknown ID. Keep the erasure owed and try the others.
+                        deferredErasures.insert(entry.id)
+                        rejected = error
+                        continue
+                    }
+                    if code == 404, response.code == nil {
+                        guard entry.write.canHaveMissingTarget else {
+                            serviceAvailable = false
+                            continue
+                        }
+                        let available = try await pullChanges(as: owner, api: api)
                         guard owns(owner) else { return false }
                         feedIsCurrent = true
+                        guard available else { continue }
                         guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
                         if state.hasLiveTarget(for: entry.write) {
                             scheduleRetry(after: max(missingTargetBackoff, response.retryAfter ?? 0), as: owner)
@@ -827,7 +863,9 @@ extension HydrationStore {
             }
             guard owns(owner), env.connectivity.isOnline else { return false }
             syncAgain = false
-            if enabled && !feedIsCurrent { try await pullChanges(as: owner, api: api) }
+            if enabled && !feedIsCurrent && serviceAvailable != false {
+                _ = try await pullChanges(as: owner, api: api)
+            }
             guard owns(owner) else { return false }
             missingTargetBackoff = 30
             if let rejected {
@@ -856,12 +894,13 @@ extension HydrationStore {
         env.hydrationWriteHold(write)
     }
 
-    private func nextWriteIndex(canSendData: Bool) -> Int? {
-        let dataAllowed = canSendData && enabled && heldBy(.data) == nil
+    private func nextWriteIndex(canSendData: Bool, deferredErasures: Set<UUID>) -> Int? {
+        let dataAllowed = canSendData && dataRouteAvailable && heldBy(.data) == nil
         let erasuresAllowed = heldBy(.erasure) == nil
         let unresolvedIDs = Set(state.queue.compactMap { $0.unresolved == true ? $0.write.logID : nil })
         return state.queue.firstIndex { entry in
-            if entry.conflict != nil { return enabled }
+            if deferredErasures.contains(entry.id) { return false }
+            if entry.conflict != nil { return dataRouteAvailable }
             if entry.write.isErasure { return erasuresAllowed }
             return dataAllowed && entry.write.logID.map { !unresolvedIDs.contains($0) } != false
         }
@@ -884,7 +923,7 @@ extension HydrationStore {
     private func send(_ entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
         let write: UploadWrite = entry.write.isErasure ? .erasure : .data
         let allowed: @MainActor @Sendable () -> Bool = {
-            (write == .erasure || self.enabled) && self.heldBy(write) == nil
+            (write == .erasure || self.dataRouteAvailable) && self.heldBy(write) == nil
                 && (write == .erasure || entry.grant == self.env.confirmedConsent())
                 && self.state.queue.contains { $0.id == entry.id }
         }
@@ -928,14 +967,14 @@ extension HydrationStore {
                 }
             }.first
             let sendingRevision = skippedRevision.map { max(1, $0) } ?? revision
-            try await erase(as: owner, allowed: allowed) { try await api.deleteHydrationTag(id: id, revision: sendingRevision) }
+            try await request(as: owner, allowed: allowed) { try await api.deleteHydrationTag(id: id, revision: sendingRevision) }
             if state.tags[id]?.deletedAt == nil {
                 state.tags[id] = nil
                 state.confirmedTagDeletes[id] = sendingRevision
             }
             try confirmErasure(entry)
         case .deleteLog(let id):
-            try await erase(as: owner, allowed: allowed) { try await api.deleteHydrationLog(id: id) }
+            try await request(as: owner, allowed: allowed) { try await api.deleteHydrationLog(id: id) }
             if state.logs[id]?.deletedAt == nil {
                 state.logs[id] = nil
                 state.confirmedLogDeletes.insert(id)
@@ -970,15 +1009,6 @@ extension HydrationStore {
         }
         confirmedTagWrites[entry.id] = tag
         try remove(entry)
-    }
-
-    private func erase(as owner: Owner, allowed: @escaping @MainActor @Sendable () -> Bool,
-                       _ send: () async throws -> Void) async throws {
-        do {
-            try await request(as: owner, allowed: allowed, send)
-        } catch let error as APIError where error.status == 404 {
-            guard owns(owner) else { throw CancellationError() }
-        }
     }
 
     private func confirmErasure(_ entry: Entry) throws {
@@ -1027,8 +1057,8 @@ extension HydrationStore {
     }
 
     private func resolve(_ conflict: APIErrorCode, entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
-        try await pullChanges(as: owner, api: api)
-        guard owns(owner), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+        let available = try await pullChanges(as: owner, api: api)
+        guard available, owns(owner), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
         if conflict == .revisionConflict, case .patchLog(let id, let patch) = entry.write, !entry.rebased,
            let log = state.logs[id], log.deletedAt == nil, !state.confirmedLogDeletes.contains(id) {
             state.queue[index].write = .patchLog(id, HydrationLogPatch(revision: log.revision, volumeMl: patch.volumeMl,
@@ -1047,7 +1077,7 @@ extension HydrationStore {
         }
     }
 
-    private func pullChanges(as owner: Owner, api: any HydrationAPI) async throws {
+    private func pullChanges(as owner: Owner, api: any HydrationAPI) async throws -> Bool {
         var reset = false
         while true {
             let since = state.cursor
@@ -1071,9 +1101,14 @@ extension HydrationStore {
                     }
                 }
                 if !page.hasMore {
+                    serviceAvailable = true
                     healthSink.retryPending()
-                    return
+                    return true
                 }
+            } catch let error as APIError where error.status == 404 && error.code == nil {
+                guard owns(owner) else { throw CancellationError() }
+                serviceAvailable = false
+                return false
             } catch let error as APIError where error.status == 409 && error.code == .hydrationSyncReset && !reset {
                 guard owns(owner) else { throw CancellationError() }
                 try commitState { $0.resetMirror() }

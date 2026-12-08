@@ -88,8 +88,8 @@ struct AgeEntryCard: View {
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.top, 8)
-            if presentation.isPreliminary {
-                Text(verbatim: copy.weeksToFull(reading.window.validWeeks, explainsRange: false))
+            if presentation.isPreliminary, let window = reading.window {
+                Text(verbatim: copy.weeksToFull(window.validWeeks, explainsRange: false))
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textTertiary)
                     .padding(.top, 6)
@@ -136,6 +136,7 @@ struct AgeEntryCard: View {
         var parts = [copy.range(reading.interval, includesUnit: false)]
         let qualifiers = copy.qualifiers(preliminary: presentation.isPreliminary, confidence: reading.confidence)
         parts += spoken ? Array(qualifiers.reversed()) : qualifiers
+        if let week = reading.heldWeek { parts.append(copy.heldDates(week, spoken: spoken)) }
         if presentation.answer.floorApplied { parts.append(copy.floor(inSentence: false)) }
         if let staleLine { parts.append(staleLine) }
         return parts

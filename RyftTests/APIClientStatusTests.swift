@@ -67,12 +67,12 @@ struct APIClientStatusTests {
     let sleeps = SleepLog()
     let base = URL(string: "https://api.test")!
 
-    private func client() -> APIClient {
+    private func client(sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil) -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         let sleeps = self.sleeps
         return APIClient(session: URLSession(configuration: config), tokens: tokens,
-                         sleep: { sleeps.record($0) }, baseURL: base)
+                         sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status)
     }
 
     private func get(_ c: APIClient) async throws -> Data {
@@ -87,6 +87,43 @@ struct APIClientStatusTests {
         var json: [String: String] = ["error": message]
         json["request_id"] = requestID
         return try! JSONSerialization.data(withJSONObject: json)
+    }
+
+    @MainActor
+    @Test func glucoseBatchesRequireExplicitPilotAccessAndCurrentConsentAtDispatch() async throws {
+        let platform = MockPlatformAPI()
+        let env = AppEnvironment.test(api: platform)
+        let flags = try #require(env.flags as? StaticFlags)
+        let account = try #require(env.auth.accountID)
+        let repository = Repository(env: env)
+        let model = NutritionDiaryModel(env: env, api: client(sleep: { _ in
+            await env.consent.withdrawalRequestStarted()
+        }, status: APIStatus()), account: account, timezone: "UTC", repository: repository)
+        let batch = NutritionGlucoseBatch(samples: [.init(timestamp: env.clock.now(), glucoseMgDl: 100)])
+        StubURLProtocol.script([])
+
+        #expect(model.hasCurrentAccount && !model.hasFullAccess)
+        await #expect(throws: CancellationError.self) { try await model.uploadGlucoseBatch(batch) }
+        #expect(StubURLProtocol.requests.isEmpty)
+
+        flags.overrides[.nutritionEnabled] = true
+        await #expect(throws: CancellationError.self) { try await model.uploadGlucoseBatch(batch) }
+        #expect(StubURLProtocol.requests.isEmpty)
+
+        platform.remoteConfig = RemoteConfig(flags: ["nutrition.enabled": true], evaluatedAt: env.clock.now(),
+                                             ttlSec: 3600, privacyPolicyVersion: MockData.policyVersion)
+        platform.accountConsent = nil
+        await #expect(throws: NutritionInputError.glucoseConsent) { try await model.uploadGlucoseBatch(batch) }
+        #expect(StubURLProtocol.requests.isEmpty)
+
+        platform.accountConsent = .init(policyVersion: MockData.policyVersion, grantedAt: env.clock.now())
+        StubURLProtocol.script([.init(status: 204), .init(status: 429), .init(status: 204)])
+        try await model.uploadGlucoseBatch(batch)
+        await #expect(throws: NutritionInputError.glucoseConsent) { try await model.uploadGlucoseBatch(batch) }
+        #expect(platform.count("me") == 3)
+        #expect(StubURLProtocol.requests.map { $0.url?.path } == ["/v1/nutrition/glucose", "/v1/nutrition/glucose"])
+        #expect(StubURLProtocol.requests.allSatisfy { $0.httpMethod == "PUT" })
+        env.consent.withdrawalRequestEnded()
     }
 
     @MainActor
