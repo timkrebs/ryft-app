@@ -48,7 +48,7 @@ do not match one to one.
 | Figure group | Contract muscle | Note |
 | --- | --- | --- |
 | Brust | `chest` | |
-| Schultern | `front_delts`, `side_delts`, `rear_delts` | **One shape for three muscles.** Split it: front view front and side, back view rear and side. Until then the shape cannot show three values. |
+| Schultern | `front_delts`, `side_delts`, `rear_delts` | **One shape per side for three muscles** (owner decision A-2, 2026-12-08): the shape is not split. It takes the state and strength of the shoulder muscle with the lowest `freshness`. The list and the sheet still name all three. |
 | Bizeps | `biceps` | |
 | Trizeps | `triceps` | Front view shows a sliver, back view the muscle. |
 | Unterarme | `forearms` | |
@@ -63,8 +63,8 @@ do not match one to one.
 | Beinbeuger | `hamstrings` | |
 | Adduktoren | `adductors` | |
 | Waden | `calves` | Front and back. |
-| Nacken | none | Not in the vocabulary. The frames draw it in the resting grey. Not tappable, or remove the shape. |
-| Schienbein | none | Same. |
+| Nacken | none | Not in the vocabulary. Drawn in the resting grey and not tappable (owner decision A-3). |
+| Schienbein | none | Same (A-3). |
 
 ## 3. States and colours
 
@@ -84,8 +84,8 @@ Every state is also a word in the legend, the filter and the list. Colour never 
 A group's opacity runs from 0.28 to 1.0 with `sets_7d`, scaled to the highest `sets_7d` of that day's 18 entries. A
 muscle with 0 sets is at 0.28. The hint under the figure reads "The stronger the colour, the more sets in 7 days".
 
-One reading risk stays: a muscle with few sets that is fatigued is drawn pale. The state word in the list and the
-sheet carries the truth; consider a floor of 0.5 for `fatigued`.
+A `fatigued` muscle is drawn at a strength of at least 0.5, whatever its sets (owner decision A-5, 2026-12-08), so a
+fatigued muscle with few sets isn't drawn pale. The state word in the list and the sheet still carries the state.
 
 ## 5. Screens
 
@@ -94,7 +94,8 @@ sheet carries the truth; consider a floor of 0.5 for `fatigued`.
 Order in the frame: header; a line "5 of 18 muscles fresh" with "Details"; the two figures; the hint; legend; a strip
 with three values; then strain, target, start training, week, activities, cardio fitness.
 
-- The app's order today is board, load, cardio, muscles, Train (`StrainView`). The owner wants the figure first.
+- The app's order today is board, load, cardio, muscles, Train (`StrainView`). The owner decided (A-4, 2026-12-08):
+  the day's strain first, then the figure, not the frame's order.
 - Tapping the figure or "Details" opens Muskelgruppen as a sheet.
 - The strip: muscular load (`training_load.muscular.acute_7d` with its state word), the count of `fresh` entries of
   18, the count of `fatigued` entries of 18.
@@ -102,13 +103,14 @@ with three values; then strain, target, start training, week, activities, cardio
 ### Muskelgruppen (`f7`, `f7b`, `f8`, `f11`)
 
 - Header: close, title, and a control that swaps the figure. In the app the figure follows the profile's `Sex`; the
-  swap control is a prototype device and goes. `Sex.unspecified` needs a rule (section 7).
+  swap control is a prototype device and goes. `Sex.unspecified` or no sex shows the male figure (A-1, section 7).
 - Tabs: Muskuläre Belastung, Muskelfrische.
 - Muskelfrische: a filter row (All, Fresh, Recovering, Fatigued), one state at a time; a filtered figure colours only
   that state. The list shows a row per muscle that is not fresh, "state · freshness of 100" and the sets in 7 days,
   and one closing row that names the fresh ones.
 - Muskuläre Belastung: the figure in the strain colour, strength by `sets_7d`, no filter. A summary row with the
-  muscular load, its state word and the optimal band opens `f10`. The list is sorted by sets.
+  muscular load, its state word and the optimal band opens `f10`. The list shows all 18 muscles, sorted by sets, with
+  no collapsed tail (A-6).
 - Date bar: back, the day, calendar, forward (disabled on today). `DayDetail.muscles` is per day, so this works with
   the existing `GET /v1/days/{day}`.
 
@@ -122,7 +124,7 @@ goes.
 
 The muscular load with its optimal band and the words "optimal", "below", "above", and the sentence that the band
 is a training guide and says nothing about injury risk. Its two lower cards (a split by body region, the largest
-contributions in points) are not served and are placeholders.
+contributions in points) are not served and are placeholders. There is no "Letzte 7 Tage" chart (A-7).
 
 ## 6. States the frames do not draw
 

@@ -35,7 +35,7 @@ frames. The Hell page has no "Komponenten" frame. The light components are read 
 
 ```
 #217 → #216 → #218 → fragments (RFT-213) → #219 Figma D (glass, app.glass) → #220 Figma C (Today t1, today.redesign)
-PR 1 docs ─► PR 2 tokens ─► (after #219) PR 3 components ─► PR 4a Heute (after #220) ─► 4b … 4f ─► PR 5 muscle map
+PR 1 docs ─► PR 2 tokens ─► (after #219) PR 3 components ─► PR 4a Heute (after #220) ─► 4b … 4f ─► PR 5 muscle map ─► PR 6 cutover
 ```
 
 - **#219, Figma slice D** (`figma/glass`, ADR 0029) builds the dark glass: `GlassSurface`, the glow tile rim and the
@@ -68,10 +68,17 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
   value" and "neutral sets have the Hell and Dark values in `tokens.md`". A contrast test covers every text/ground
   pair in both modes. Search the tests for flag counts (trap 7).
 - Frames: none of their own. Check against `komponenten-dark.png` and the light `t1`.
+- `RyftTests/DarkOnlyTests` pins `UIUserInterfaceStyle = Dark` and compares the launch colour with
+  `Theme.background` without naming an appearance. PR 2 rewrites it with the token tests: the key is gone, the flag-off
+  path forces dark, and the launch colour is the fixed dark `LaunchBackground`.
+- The widget stays dark (ADR 0030 §6) and the catalogs keep ADR 0010's parity. The shared sets (`TextPrimary`, `Signal`,
+  `Recovery`, `MetricSleep`, `MetricStrain`, `Alert`, and any other the widget catalog has) get the same two-appearance
+  `Contents.json` in both catalogs. The widget keeps forcing `.dark` in code, so it resolves the Dark entries.
+  `check-shared-types.py` keeps comparing the two catalogs file by file. Wherever it compares the widget's fixed `Brand`
+  values with the app's sets, it compares them with the **Dark** entries, not the "Any" (Hell) ones. PR 2 changes the
+  script and its self-test together.
 - Risks: about 45 files set `.preferredColorScheme`, mostly previews. A preview that forces dark stays as it is, and
-  PR 3 and later add the light twin. `check-shared-types.py` compares the widget's colour sets with the app's, and the
-  widget stays dark (ADR 0030 §6), so the shared sets need a decision in PR 2's design note: separate widget sets, or
-  the widget forced dark in code (it is today).
+  PR 3 and later add the light twin.
 
 ## PR 3 · `design: shared components in light and dark`
 
@@ -84,7 +91,7 @@ Owner: ui-designer (spec check against `komponenten.md`), ios-developer, test-en
 | `PillButton` | Button/Primär `3:31`, Sekundär `3:37`, light `92:1154` | Primary: `textPrimary` fill, `textInverse` label, arrow circle `background`. Secondary: outlined in dark, filled in light. |
 | chips | Chip/Standard `3:39`, Ausgewählt `3:41` | 36 high with a hit area of at least 44. Standard: outlined in dark, filled in light (white on the ground, `background` on a card). |
 | `RyftToggleStyle` | Schalter/An `3:43`, Aus `3:45`, light `92:1133`/`92:1152` | 46 × 28, thumb 22. |
-| circle buttons, `HeaderActions` | Kopf `3:127`, `3:136`, light `92:487`, Zurück `92:1105` | 44 pt. Outlined in dark, white fill in light. |
+| circle buttons, `HeaderActions` | Kopf `3:127`, `3:136`, light `92:487`, Zurück `92:1105` | 44 pt. Outlined in dark. Filled in light: white on the ground, `background` on a card (white would vanish on the card's `surface`). |
 | `ScreenHeader`, `RyftHeader` | Kopf/Tab, Kopf/Marke | title style 28 with its tracking. Wordmark tracking as now. |
 | `RyftTabBar` | Tabs/* `3:47`–`3:111`, light `92:641` | Floating pill 361 × 62, radius 31, 16 from the edges. Icon and label per tab. The active tab is filled with `textPrimary`, its content `textInverse`. Dark: glass fill and shadow. Light: white and two shadows. |
 | volt marks | step marker `92:1116` | 1 pt ink outline in light. |
@@ -92,9 +99,10 @@ Owner: ui-designer (spec check against `komponenten.md`), ios-developer, test-en
 
 Reduce Transparency: glass falls back to solid `surface` (#219 does this for dark). Light has no glass.
 
-Shadows: Figma's "blur" is the CSS box-shadow blur. The Brief card's CSS filter exports the same shadows as blur 12
-and 1, half of the Karte's 24 and 2, so SwiftUI's `shadow(radius:)` is about half of Figma's blur. PR 3 confirms it by
-capture against the light `t1`.
+Shadows: the card values (24 and 2) are Figma's effect blur as a CSS box-shadow. The Brief card's CSS filter exports
+the same shadows as drop-shadow 12 and 1, so for the cards SwiftUI's `shadow(radius:)` is about half the box-shadow
+blur (12 and 1). The tab bar's values (14 and 2, and dark's 14) are already drop-shadow parameters, so they are not
+halved. PR 3 confirms both by capture against the light `t1`.
 
 ## PR 4 · one PR per tab, then Profile, first run and sheets
 
@@ -132,6 +140,16 @@ The owner's audit-2 decisions:
 Light: a grey body with a white outline, and muscle fills that fade to white. Dark: a glass body (ADR 0030 §5).
 States are never read from the fill alone.
 
+## PR 6 · `design: light mode follows the system for everyone`
+
+The cutover, after PR 5 and the owner's look at the captures. The operator turns `app.light_mode` on first, so it
+can be turned back off without a release. Once it has held, this PR:
+- removes the flag `app.light_mode` and the flag-off path (the forced `.dark` at the root and in the windows);
+- lets the launch screen follow the system: `UILaunchScreen` names `Background` again, and `LaunchBackground` goes;
+- updates the tests that pinned the flag-off path, and the flag count (trap 7);
+- keeps the widget, the Live Activities and the control dark (ADR 0030 §6) and the camera screens dark;
+- adds the CHANGELOG line that light mode is on, and updates `CLAUDE.md` if it still mentions the flag.
+
 ## Every PR
 
 The owner's "per PR" list and the green-before-push gate (`docs/work/ci-quality/`) apply. Previews in dark and light
@@ -140,6 +158,7 @@ nothing. A CHANGELOG line and STATUS.
 
 ## Done when
 
-Every one of the 61 frames is built in both modes, or listed in `docs/STATUS.md` with its reason. Known reasons
+Every one of the 61 frames is built in both modes, or listed in `docs/STATUS.md` with its reason, and PR 6 has removed
+the flag, so the app and its launch screen follow the system appearance on every install. Known reasons
 already: `c1`, `i5` and `f3` (live cardio) aren't served (audit-2 §2 K), and the parts of frames whose data isn't
 served keep their honest state (`docs/API_REQUESTS.md`).
