@@ -15651,6 +15651,26 @@
         }
       }
     },
+    "Hold your iPhone near just one sticker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone an einen einzelnen Aufkleber."
+          }
+        }
+      }
+    },
+    "Hold your iPhone near the sticker." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone an den Aufkleber."
+          }
+        }
+      }
+    },
     "How did you sleep?" : {
       "comment" : "Today's morning check-in prompt.",
       "localizations" : {
@@ -18051,6 +18071,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nächstes geplantes Training"
+          }
+        }
+      }
+    },
+    "NFC is unavailable on this iPhone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem iPhone ist NFC nicht verfügbar."
           }
         }
       }
@@ -22104,6 +22134,26 @@
         }
       }
     },
+    "Sticker writing was cancelled." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Beschreiben des Aufklebers wurde abgebrochen."
+          }
+        }
+      }
+    },
+    "Sticker written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Aufkleber wurde beschrieben."
+          }
+        }
+      }
+    },
     "Stickers" : {
       "localizations" : {
         "en" : {
@@ -23345,6 +23395,16 @@
         }
       }
     },
+    "The link on the sticker couldn’t be verified." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Link auf dem Aufkleber konnte nicht überprüft werden."
+          }
+        }
+      }
+    },
     "The load of your day: the intensity and duration of your heart-rate activity plus logged strength work." : {
       "comment" : "Score guide: What Strain measures.",
       "localizations" : {
@@ -23384,6 +23444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die neue Übung beginnt mit einem Satz."
+          }
+        }
+      }
+    },
+    "The NFC session timed out." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Zeitlimit für das Schreiben ist erreicht."
           }
         }
       }
@@ -23602,6 +23672,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Der Aufkleber konnte nicht gespeichert werden. Versuch es erneut."
+          }
+        }
+      }
+    },
+    "The sticker has too little space." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem Aufkleber ist zu wenig Speicherplatz."
+          }
+        }
+      }
+    },
+    "The sticker is read-only." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Aufkleber ist schreibgeschützt."
           }
         }
       }
@@ -29326,6 +29416,16 @@
         }
       }
     },
+    "This sticker isn’t supported." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber wird nicht unterstützt."
+          }
+        }
+      }
+    },
     "This sticker was deleted." : {
       "localizations" : {
         "en" : {
@@ -31721,19 +31821,22 @@
         }
       }
     },
-    "Write a sticker — coming soon" : {
-      "extractionState" : "manual",
+    "Write again" : {
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Write a sticker — coming soon"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufkleber beschreiben – demnächst"
+            "value" : "Erneut beschreiben"
+          }
+        }
+      }
+    },
+    "Write sticker" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber beschreiben"
           }
         }
       }

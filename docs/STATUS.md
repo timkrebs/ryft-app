@@ -1,5 +1,12 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Hydration B2 slice 1
+
+- Done. Sticker setup and the live sticker editor write and verify the existing `/h/{uuid}` link through CoreNFC.
+  The writer uses a fakeable session and has localized outcomes in English and German.
+- Open. The iOS lead runs the fake-session tests and checks the previews. Live NFC needs an iPhone and the owner's
+  Near Field Communication Tag Reading capability in Xcode. HealthKit mirroring is scheduled for slice 2.
+
 ## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
 
 - Done. The app side of platform PR #342 at `c9e200ff` (D390–D395, not merged): wire models, the client, the five

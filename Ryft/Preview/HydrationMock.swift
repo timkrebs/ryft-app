@@ -84,17 +84,27 @@ enum HydrationMock {
 
     @MainActor static func list(_ scenario: Scenario) -> some View {
         let (env, store, _) = graph(scenario)
-        return DarkPreview { NFCTagListView(store: store).presentedRoot() }
+        return DarkPreview { NFCTagListView(store: store, writer: StickerWriter()).presentedRoot() }
             .environment(\.appEnvironment, env)
     }
 
-    @MainActor static func setup(_ mode: NFCTagSetupSheet.Mode) -> some View {
+    @MainActor static func setup(_ mode: NFCTagSetupSheet.Mode, writeError: NFCTagWriteError? = nil) -> some View {
         let (env, store, _) = graph(.deleted)
         let preset = mode.isSetup ? nil : (mode.revision == 2 ? tags(at: .now).mug : bottle)
         return DarkPreview {
-            NFCTagSetupSheet(store: store, tagID: preset?.tagId ?? id(5), mode: mode, preset: preset).presentedRoot()
+            NFCTagSetupSheet(store: store, tagID: preset?.tagId ?? id(5), mode: mode, preset: preset,
+                             writer: StickerWriter(error: writeError), writeError: writeError)
+                .presentedRoot()
         }
         .environment(\.appEnvironment, env)
+    }
+
+    private struct StickerWriter: NFCTagWriter {
+        var error: NFCTagWriteError?
+
+        func write(tagID: UUID) async throws {
+            if let error { throw error }
+        }
     }
 
     @MainActor static func overlay() -> some View {

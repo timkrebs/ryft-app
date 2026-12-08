@@ -75,6 +75,8 @@
 		<true/>
 	</dict>
 #endif
+	<key>NFCReaderUsageDescription</key>
+	<string>RYFT writes a link to your drink stickers, so a tap logs the drink.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>RYFT sets the wake-up alarm you choose in Bedtime &amp; wake, so it rings even in Silent mode and Focus.</string>
 	<key>NSCameraUsageDescription</key>

@@ -16,13 +16,6 @@ enum HydrationLabels {
     static func drink(_ type: String) -> Text {
         Text(verbatim: HydrationDrinkType.displayName(for: type))
     }
-
-    #if DEBUG
-    static var writeStickerRow: some View {
-        GroupedRow.action(Text("Write a sticker — coming soon"), icon: "wave.3.right") {}
-            .disabled(true)
-    }
-    #endif
 }
 
 extension HydrationStore.Problem {

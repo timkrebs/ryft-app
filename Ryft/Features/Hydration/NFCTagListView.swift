@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NFCTagListView: View {
     let store: HydrationStore
+    private let writer: any NFCTagWriter
 
     @Environment(\.locale) private var locale
     @State private var editor: Editor?
@@ -12,6 +13,11 @@ struct NFCTagListView: View {
         let mode: NFCTagSetupSheet.Mode
 
         var id: UUID { tag.tagId }
+    }
+
+    init(store: HydrationStore, writer: any NFCTagWriter = NFCTagWriterService()) {
+        self.store = store
+        self.writer = writer
     }
 
     var body: some View {
@@ -33,16 +39,13 @@ struct NFCTagListView: View {
                         ForEach(store.recentlyDeletedTags, id: \.tagId) { tag in deletedRow(tag) }
                     }
                 }
-                #if DEBUG
-                GroupedCard { HydrationLabels.writeStickerRow }
-                #endif
             }
             .frame(maxWidth: SubpageSpec.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
         .sheetDetents()
         .sheet(item: $editor) { editor in
-            NFCTagSetupSheet(store: store, tagID: editor.id, mode: editor.mode, preset: editor.tag)
+            NFCTagSetupSheet(store: store, tagID: editor.id, mode: editor.mode, preset: editor.tag, writer: writer)
                 .presentedRoot()
         }
         .confirmationDialog("Delete sticker?", isPresented: Binding(get: { deleting != nil }, set: {
