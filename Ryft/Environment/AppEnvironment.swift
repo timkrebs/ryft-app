@@ -210,7 +210,7 @@ final class AppEnvironment {
         #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
-            demoAPI: MockPlatformAPI(activities: .demoSource(), showsCheckinDemo: {
+            demoAPI: MockPlatformAPI(activities: .demoSource(), recognitionMemory: .init(enabled: true, applies: true), showsCheckinDemo: {
                 FlagStore.shared.isOn(.recoveryCheckin) && FlagStore.shared.newest(.recoveryCheckin)
             }),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),

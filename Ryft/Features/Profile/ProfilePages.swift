@@ -12,6 +12,8 @@ struct ProfilePageView: View {
         var facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     showsAnalytics: env.analytics.showsToggle)
         facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && state?.user?.mealPhotoConsent?.choice != nil
+        facts.showsRecognitionMemory = state?.user?.recognitionMemory != nil
+        facts.hasRecognitionMemoryErasure = state?.recognitionMemoryErasure(for: AccountBinding(env)) != nil
         facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
         return facts
     }
@@ -28,6 +30,9 @@ struct ProfilePageView: View {
                                                       privacyPolicyVersion: env.consent.latestPolicyVersion ?? consent.policyVersion)
                             }, onChange: refreshPhotoChoice)
                         }
+                    } else if section.id == .recognitionMemory, let state {
+                        RecognitionMemoryCard(state: state)
+                            .id(AccountBinding(env))
                     } else {
                         ProfilePageCard(section: section)
                     }
@@ -35,7 +40,8 @@ struct ProfilePageView: View {
             }
         }
         .task(id: AccountBinding(env)) {
-            if page == .privacyAndData, state?.user?.aiConsents != nil || env.flags.newest(.nutritionRecognition) {
+            if page == .privacyAndData,
+               state?.user?.aiConsents != nil || facts.showsRecognitionMemory || env.flags.newest(.nutritionRecognition) {
                 await refreshPhotoChoice()
             }
         }
@@ -98,7 +104,7 @@ struct ProfilePageCard: View {
         case .advanced: return model.bodySettings.rescoreStatus != nil || model.demoExitError != nil
         case .consent: return model.consentError != nil || model.consentCheckMessage != nil || model.consentDetail != nil
         case .yourData: return model.exportError != nil || (model.isSignedIn && model.accountError != nil) || showsDeletionNote
-        case .mealPhotoConsent, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails: return false
+        case .mealPhotoConsent, .recognitionMemory, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails: return false
         }
     }
 
@@ -184,7 +190,7 @@ struct ProfilePageCard: View {
                 if model.isSignedIn { accountError }
                 deletionNote
             }
-        case .mealPhotoConsent, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails:
+        case .mealPhotoConsent, .recognitionMemory, .analytics, .crashReports, .nutritionPrivacy, .version, .syncDetails:
             EmptyView()
         }
     }

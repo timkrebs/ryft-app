@@ -1,5 +1,23 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Meal photo recognition memory (M12)
+
+- Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and
+  data shows the server's learning switch and offers erasure. The nutrition archive includes remembered choices and
+  open-week correction contributions when supplied. English and German.
+  Shown only while `GET /v1/me` carries `recognition_memory` (platform #344, `nutrition.recognition_memory` off);
+  without it nothing changes. Demo data serves the setting.
+- Verified on the iOS 27.2 simulator only: the nutrition, meal photo, Profile, export and decoding suites (496 tests,
+  1 worker), `make lint`, and dark captures of Privacy and data and the review with "Your usual" (EN/DE, default and
+  AX3/AX5; `RecognitionMemorySettingTests.writePrivacyShots`, `MealPhotoShotsTests` `review-personal`).
+- Open. A device pass with VoiceOver once the flag is on for a test account.
+- PR #217 review round 1. A profile update that answers after a newer `GET /v1/me` keeps that GET's learning setting.
+  A learning change that overlaps a GET is settled by a fresh GET. The erasure's progress and outcome live in
+  account-scoped state (`AppState`): Privacy shows "deleted" after a `204`, and a refused or unconfirmed erasure with
+  Try again when the user comes back. Regressions in `RepositoryTests` and `RecognitionMemorySettingTests`; the profile,
+  privacy and repository suites pass on the iOS 27.2 simulator (1 worker), and `make lint` passes. Simulator only.
+  Readback confirms only an accepted GET, and Privacy shows the erasure outcome even when the server omits the setting.
+
 ## 2026-12-08 · Compact Today (C1–C5)
 
 - Done (Figma slice C, `t1`), all behind `today.redesign`, which is compiled off:
@@ -7,14 +25,14 @@
   - C2: one row of three tiles, with Schlaf showing the served share of need, and a column from AX1;
   - C3: the compact brief;
   - C4: the status link below the brief;
-  - C5: "Check in" inside the ring when one is due.
+  - C5: "Check in" in the hero whenever one is due, the pending or blocker line kept (fix round 1).
   - C6 (the landing) is out, by decision C-3. With the flag off, Today is unchanged.
 - Verified on the simulator only (iOS 27.2):
   - 440 tests in the Today, orbit, coach-brief and flag suites;
   - six captures (EN/DE: default, AX3, check-in due) in the
     [capture index](work/2026-12-08-today-t1/shots/index.md).
-  - Three existing tests (`TodayTwoUpTileTests` ×2, Nocturne AX3 tile width) fail on clean `main` on this Mac too, so
-    they aren't caused by this slice. The likely cause is that the brand fonts aren't installed locally.
+  - Fix round 1: `TodayCompactTests` and the German coordinate-tap UI tests (`TodayCompactTileUITests`: default, AX3,
+    AX5), with the brand fonts installed.
 - Open:
   - the owner checks it on his phone with the Debug flag override;
   - the glass (slice D) changes `Card` and `GlowTile` underneath;
