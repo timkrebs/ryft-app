@@ -1,18 +1,16 @@
 import XCTest
 
-/// Profile → Notifications while `push.enabled` hasn't reached the account (demo mode): what
-/// will come, as words, and no switch that looks on.
+/// Profile → Notifications while neither server push nor the local reminders have rolled out.
 final class NotificationsUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
+    /// Pin push and local reminders off to exercise the rollout page with zero sendable categories.
     @MainActor
     func testRollingOutShowsNoSwitches() throws {
-        let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "notifications",
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        let flags = "<dict><key>push.enabled</key><false/><key>notifications.reminders</key><false/></dict>"
+        let app = launchDemo(extra: ["-RyftScreen", "notifications", "-flags.overrides", flags])
         let notice = app.descendants(matching: .any)["notifications.rollingOut"]
         XCTAssertTrue(notice.waitForExistence(timeout: 15), "the rollout notice")
         XCTAssertTrue(app.staticTexts["Morning score"].exists, "what will come, as a list")

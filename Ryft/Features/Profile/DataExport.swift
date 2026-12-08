@@ -123,6 +123,8 @@ enum DataExport {
         enum Status: String, Encodable { case included, unavailable, partial }
         let status: Status
         let meals: [NutritionMeal]?
+        var recognitionMemory: [RecognitionMemoryRow]? = nil
+        var recognitionCorrectionContributions: [RecognitionCorrectionContribution]? = nil
     }
 
     /// One activity the platform hasn't confirmed, as this iPhone would send it.
@@ -250,28 +252,36 @@ enum DataExport {
         var cursor: UUID?
         var cursors = Set<UUID>()
         var meals: [NutritionMeal] = []
+        var recognitionMemory: [RecognitionMemoryRow]?
+        var recognitionCorrectionContributions: [RecognitionCorrectionContribution]?
         var itemCount = 0
+        var status = NutritionDiary.Status.partial
         for _ in 0..<maxMealPages {
             let page: NutritionMealExportPage
             do {
                 page = try await fetch(cursor)
             } catch let error as APIError where error.status == 404 {
-                return cursor == nil
-                    ? NutritionDiary(status: .unavailable, meals: nil)
-                    : NutritionDiary(status: .partial, meals: meals)
+                if cursor == nil { return NutritionDiary(status: .unavailable, meals: nil) }
+                break
+            }
+            if cursor == nil {
+                recognitionMemory = page.recognitionMemory
+                recognitionCorrectionContributions = page.recognitionCorrectionContributions
             }
             guard page.meals.count <= NutritionMealExportPage.pageSize else { throw MealExportError.invalidPage }
             let pageItems = page.meals.reduce(0) { $0 + $1.items.count }
-            guard pageItems <= maxMealItems - itemCount else {
-                return NutritionDiary(status: .partial, meals: meals)
-            }
+            guard pageItems <= maxMealItems - itemCount else { break }
             itemCount += pageItems
             meals += page.meals
-            guard let next = page.nextAfter else { return NutritionDiary(status: .included, meals: meals) }
+            guard let next = page.nextAfter else {
+                status = .included
+                break
+            }
             guard !page.meals.isEmpty, cursors.insert(next).inserted else { throw MealExportError.invalidPage }
             cursor = next
         }
-        return NutritionDiary(status: .partial, meals: meals)
+        return NutritionDiary(status: status, meals: meals, recognitionMemory: recognitionMemory,
+                              recognitionCorrectionContributions: recognitionCorrectionContributions)
     }
 
     private static func unique(_ ws: [Workout]) -> [Workout] {

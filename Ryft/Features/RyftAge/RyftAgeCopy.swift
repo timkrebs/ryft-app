@@ -81,6 +81,12 @@ struct RyftAgeCopy {
         return date.formatted(style.day().month(spoken ? .wide : .abbreviated))
     }
 
+    func heldDates(_ week: RyftAgeWeek, spoken: Bool = false) -> String {
+        let from = date(week.windowFrom, spoken: spoken)
+        let to = date(week.weekEnd, spoken: spoken)
+        return String(localized: "\(from) to \(to)", locale: locale)
+    }
+
     func lastUpdated(_ date: Date) -> String {
         let time = date.formatted(.dateTime.hour().minute().locale(locale))
         return String(localized: "Couldn't refresh. Last updated \(time).", locale: locale)

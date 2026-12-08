@@ -22,8 +22,16 @@ struct AgeEntryCard: View {
                 }
             case .collecting(let progress):
                 let label = String(localized: "RYFT Age: not yet", locale: locale)
-                actionCard(label: label, details: speech([copy.weeks(progress, spoken: true)] + [staleLine].compactMap { $0 })) {
-                    collecting(progress)
+                let details = [progress.map { copy.weeks($0, spoken: true) }, staleLine].compactMap { $0 }
+                actionCard(label: label, details: speech(details)) {
+                    if let progress {
+                        collecting(progress)
+                    } else {
+                        Text("Not enough data yet").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                        if let staleLine {
+                            Text(verbatim: staleLine).font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
                 }
             case .birthYear:
                 birthYear
@@ -80,8 +88,8 @@ struct AgeEntryCard: View {
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textSecondary)
                 .padding(.top, 8)
-            if presentation.isPreliminary {
-                Text(verbatim: copy.weeksToFull(reading.window.validWeeks, explainsRange: false))
+            if presentation.isPreliminary, let window = reading.window {
+                Text(verbatim: copy.weeksToFull(window.validWeeks, explainsRange: false))
                     .font(.ryft(.caption))
                     .foregroundStyle(Theme.textTertiary)
                     .padding(.top, 6)
@@ -128,6 +136,7 @@ struct AgeEntryCard: View {
         var parts = [copy.range(reading.interval, includesUnit: false)]
         let qualifiers = copy.qualifiers(preliminary: presentation.isPreliminary, confidence: reading.confidence)
         parts += spoken ? Array(qualifiers.reversed()) : qualifiers
+        if let week = reading.heldWeek { parts.append(copy.heldDates(week, spoken: spoken)) }
         if presentation.answer.floorApplied { parts.append(copy.floor(inSentence: false)) }
         if let staleLine { parts.append(staleLine) }
         return parts

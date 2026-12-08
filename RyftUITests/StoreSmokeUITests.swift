@@ -6,15 +6,14 @@ import XCTest
 /// never live in the repo; pass them to the test runner, e.g.
 /// `TEST_RUNNER_RYFT_DEMO_EMAIL=… TEST_RUNNER_RYFT_DEMO_PASSWORD=… xcodebuild test …`.
 final class StoreSmokeUITests: XCTestCase {
-    private let tabs = ["Today", "Sleep", "Strain", "Insights", "Profile"]
-
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     private func launch(demo: Bool) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", demo ? "YES" : "NO", "-RyftTab", "today", "-coachMarks.today.done", "YES"]
+        app.launchArguments = ["-demoMode", demo ? "YES" : "NO", "-RyftTab", "today", "-coachMarks.today.done", "YES",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }
@@ -22,6 +21,8 @@ final class StoreSmokeUITests: XCTestCase {
     /// Visits every tab and checks it became the selected one.
     private func walkTabs(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: 15), "signed in, tabs visible")
+        let tabs = app.tab("Profile").exists ? ["Today", "Sleep", "Strain", "Insights", "Profile"]
+            : ["Today", "Sleep", "Strain", "Nutrition", "Insights"]
         for name in tabs {
             let tab = app.tab(name)
             XCTAssertTrue(tab.waitForExistence(timeout: 5), name)
@@ -30,13 +31,16 @@ final class StoreSmokeUITests: XCTestCase {
         }
     }
 
-    /// Scrolls until `element` can be tapped.
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        var tries = 0
-        while tries < 10 && (!element.isHittable || element.frame.maxY >= app.tabBar.frame.minY) {
-            app.swipeUp()
-            tries += 1
+    /// The reviewer account can still have the v1 layout. Return the bottom edge of the current Profile layout.
+    @MainActor
+    private func openProfile(in app: XCUIApplication) -> CGFloat {
+        let tab = app.tab("Profile")
+        if tab.exists {
+            if !tab.isSelected { tab.tap() }
+            return app.tabBar.frame.minY
         }
+        openProfileSheet(in: app, timeout: 5)
+        return app.frame.maxY
     }
 
     /// No server needed: demo data drives every tab.
@@ -44,9 +48,10 @@ final class StoreSmokeUITests: XCTestCase {
     func testDemoTabsWalkthrough() throws {
         let app = launch(demo: true)
         walkTabs(app)
+        let bottom = openProfile(in: app)
         let devices = app.buttons["profile.devices"]
         XCTAssertTrue(devices.waitForExistence(timeout: 5))
-        reveal(devices, in: app)
+        app.reveal(devices, above: bottom)
         devices.tap()
         XCTAssertTrue(app.switches["profile.demoMode"].waitForExistence(timeout: 5), "Profile shows the demo switch")
     }
@@ -62,11 +67,14 @@ final class StoreSmokeUITests: XCTestCase {
 
         // A stored session from an earlier run: log out to start at Welcome.
         if app.tabBar.waitForExistence(timeout: 5) {
-            app.tab("Profile").tap()
-            let logOut = app.buttons["Log out"]
-            reveal(logOut, in: app)
+            let bottom = openProfile(in: app)
+            let logOut = app.buttons["profile.logOut"]
+            app.reveal(logOut, above: bottom)
             logOut.tap()
-            app.sheets.buttons["Log out"].firstMatch.tap()
+            let confirm = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Log out", "profile.logOut"))
+                .firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the log-out confirmation")
+            confirm.tap()
         }
 
         // "Have an account? Log in" is one button; its label is both parts, so it is found by its id.
@@ -89,13 +97,14 @@ final class StoreSmokeUITests: XCTestCase {
 
         walkTabs(app)
 
+        let bottom = openProfile(in: app)
         let account = app.buttons["profile.account"]
         XCTAssertTrue(account.waitForExistence(timeout: 5))
-        reveal(account, in: app)
+        app.reveal(account, above: bottom)
         account.tap()
         let delete = app.buttons["profile.deleteAccount"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
-        reveal(delete, in: app)
+        app.reveal(delete, above: bottom)
         delete.tap()
         let alert = app.alerts["Delete your RYFT account?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
@@ -103,6 +112,11 @@ final class StoreSmokeUITests: XCTestCase {
 
         XCTAssertFalse(alert.exists)
         XCTAssertTrue(delete.exists, "still signed in")
-        XCTAssertTrue(app.tab("Profile").isSelected)
+        if app.tab("Profile").exists {
+            XCTAssertTrue(app.tab("Profile").isSelected)
+        } else {
+            closeProfileSheet(fromSubpageIn: app, timeout: 5)
+            XCTAssertTrue(app.tab("Insights").isSelected, "returns from Profile to the last tab visited")
+        }
     }
 }

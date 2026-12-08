@@ -39,14 +39,13 @@ final class ProfileSubpagesUITests: XCTestCase {
 
     /// Profile → Journal, its habits loaded; the user's own habit's trash and switch (identified by its id, `N5`). Today
     /// first: it loads the journal, and Profile lists Journal once it's live.
+    @MainActor
     private func openJournal() -> (app: XCUIApplication, trash: XCUIElement, toggle: XCUIElement) {
         let app = launchDemo()
-        XCTAssertTrue(app.tabBar.waitForExistence(timeout: wait), "the tab bar")
-        app.tab("Profile").tap()
+        openProfileSheet(in: app, timeout: wait)
         let row = app.buttons["profile.journal"]
-        _ = row.waitForExistence(timeout: wait)
-        let bottom = app.tabBar.frame.minY
-        for _ in 0..<15 where !(row.exists && row.isHittable && row.frame.maxY < bottom) { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: wait), "the Journal row")
+        app.reveal(row, above: app.frame.maxY, maxSwipes: 15)
         XCTAssertTrue(row.isHittable, "Profile → Journal")
         row.tap()
         XCTAssertTrue(app.switches["journal.habit.alcohol"].waitForExistence(timeout: wait), "the habits")
@@ -91,7 +90,8 @@ final class ProfileSubpagesUITests: XCTestCase {
         delete.tap()
         waitForAbsence(of: toggle, timeout: 10, "the habit is gone")
         XCTAssertFalse(trash.exists)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'RYFT'")).firstMatch.exists,
-                       "no failure notice")
+        // A failure notice is a sentence ("RYFT couldn't …"); v2's header wordmark under the sheet is the bare "RYFT".
+        let notice = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'RYFT' AND label != 'RYFT'")).firstMatch
+        XCTAssertFalse(notice.exists, "no failure notice: \(notice.exists ? notice.label : "")")
     }
 }

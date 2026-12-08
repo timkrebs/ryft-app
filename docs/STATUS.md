@@ -1,17 +1,22 @@
 # Status — 2026-12-07
 
-## 2026-12-08 · Figma slice D: the glass look (dark behind `app.glass`)
+## 2026-12-08 · Meal photo recognition memory (M12)
 
-- Done (D1–D3): `GlassSurface` (fill, 1 pt gradient rim, top highlight) in `Card`, `NeutralTile`, `GroupedCard` and
-  the other card grounds; the rim on `GlowTile`; `BackgroundLight` behind every tab's scroll content. One environment
-  value from the new flag `app.glass` (compiled default off); the components' APIs are unchanged. Reduce Transparency
-  draws the opaque `surface` and no light. ADR 0029; plan and review in `docs/work/2026-12-08-figma-glass/`.
-- Contrast wins over the look: Figma's 6 % fill alone puts `textTertiary` under 4.5:1, so the fill is 3 % and the light
-  1–2.5 % (`GlassContrastTests`, 8-bit rounding). The light is barely visible; a stronger look needs brighter inks.
-- No backdrop blur (D-2): nothing behind a card is sharp; `-RyftGlassBlur material` (Debug) is there to measure.
-- Verified on the simulator only (iOS 27.2): Unit plan (the 9 failures also fail on `main` on this Mac), `make lint`,
-  captures EN/DE default/AX3. Not verified: scroll hitches (the simulator reports none; needs a device), the look on
-  the owner's phone (Profil → Geräte und Sync → Erweitert → Feature flags → `app.glass`).
+- Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and
+  data shows the server's learning switch and offers erasure. The nutrition archive includes remembered choices and
+  open-week correction contributions when supplied. English and German.
+  Shown only while `GET /v1/me` carries `recognition_memory` (platform #344, `nutrition.recognition_memory` off);
+  without it nothing changes. Demo data serves the setting.
+- Verified on the iOS 27.2 simulator only: the nutrition, meal photo, Profile, export and decoding suites (496 tests,
+  1 worker), `make lint`, and dark captures of Privacy and data and the review with "Your usual" (EN/DE, default and
+  AX3/AX5; `RecognitionMemorySettingTests.writePrivacyShots`, `MealPhotoShotsTests` `review-personal`).
+- Open. A device pass with VoiceOver once the flag is on for a test account.
+- PR #217 review round 1. A profile update that answers after a newer `GET /v1/me` keeps that GET's learning setting.
+  A learning change that overlaps a GET is settled by a fresh GET. The erasure's progress and outcome live in
+  account-scoped state (`AppState`): Privacy shows "deleted" after a `204`, and a refused or unconfirmed erasure with
+  Try again when the user comes back. Regressions in `RepositoryTests` and `RecognitionMemorySettingTests`; the profile,
+  privacy and repository suites pass on the iOS 27.2 simulator (1 worker), and `make lint` passes. Simulator only.
+  Readback confirms only an accepted GET, and Privacy shows the erasure outcome even when the server omits the setting.
 
 ## 2026-12-08 · Figma audit 2 and the build slices (docs only)
 

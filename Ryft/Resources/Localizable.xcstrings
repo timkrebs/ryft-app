@@ -12859,6 +12859,28 @@
         }
       }
     },
+    "Delete my corrections" : {
+      "comment" : "Profile privacy action to erase remembered meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Korrekturen löschen"
+          }
+        }
+      }
+    },
+    "Delete my corrections?" : {
+      "comment" : "Title of the confirmation before erasing remembered meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Korrekturen löschen?"
+          }
+        }
+      }
+    },
     "Delete sticker?" : {
       "localizations" : {
         "en" : {
@@ -12974,6 +12996,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wenn du dein Konto löschst, wird ein Abonnement im App Store nicht gekündigt."
+          }
+        }
+      }
+    },
+    "Deleting your saved corrections…" : {
+      "comment" : "Profile privacy: shown while the erasure of remembered corrections is in progress.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine gespeicherten Korrekturen werden gelöscht …"
           }
         }
       }
@@ -15980,6 +16013,16 @@
         }
       }
     },
+    "Hydration sync isn’t available yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten können noch nicht synchronisiert werden."
+          }
+        }
+      }
+    },
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {
@@ -17046,6 +17089,17 @@
         }
       }
     },
+    "Learn from my corrections" : {
+      "comment" : "Profile privacy switch for remembering the foods chosen in meal photo reviews.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus meinen Korrekturen lernen"
+          }
+        }
+      }
+    },
     "learned %@" : {
       "comment" : "Baseline sleep need, after \"Set by you\": the baseline RYFT learned from the nights (\"learned 7h 52m\").",
       "localizations" : {
@@ -17053,6 +17107,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ermittelt am %@"
+          }
+        }
+      }
+    },
+    "Learning is inactive until you allow meal photos." : {
+      "comment" : "Note under the learning switch when the account lacks current meal photo permission.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Lernen wird erst wirksam, wenn du Mahlzeitenfotos erlaubst."
           }
         }
       }
@@ -20854,6 +20919,28 @@
         }
       }
     },
+    "RYFT couldn't confirm whether your saved corrections were deleted." : {
+      "comment" : "Profile privacy: the erasure may have happened, but the result is uncertain.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte nicht bestätigen, ob deine gespeicherten Korrekturen gelöscht wurden."
+          }
+        }
+      }
+    },
+    "RYFT couldn't delete your saved corrections." : {
+      "comment" : "Profile privacy: the erasure was refused or could not be sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte deine gespeicherten Korrekturen nicht löschen."
+          }
+        }
+      }
+    },
     "RYFT couldn't load its privacy policy, so this wasn't saved. Try again." : {
       "comment" : "Workout effort: held because the privacy policy in force isn't known yet; nothing was sent.",
       "localizations" : {
@@ -21154,6 +21241,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT Plus wiederhergestellt."
+          }
+        }
+      }
+    },
+    "RYFT will erase what it learned from your corrections." : {
+      "comment" : "Confirmation message for either erasing meal photo corrections or turning off learning.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT löscht, was es aus deinen Korrekturen gelernt hat."
           }
         }
       }
@@ -27022,6 +27120,17 @@
         }
       }
     },
+    "RYFT remembers your food choices from photos for 12 months after last use." : {
+      "comment" : "Profile privacy switch description with the retention period for remembered meal photo choices.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT merkt sich deine Lebensmittelauswahl aus Fotos für 12 Monate ab der letzten Nutzung."
+          }
+        }
+      }
+    },
     "RYFT sent an answer this version of the app can't read." : {
       "comment" : "Error when the platform's answer can't be decoded (status 200 and request ID are kept in Details).",
       "localizations" : {
@@ -30546,6 +30655,17 @@
         }
       }
     },
+    "Turn off learning?" : {
+      "comment" : "Title of the confirmation before turning off learning from meal photo corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lernen deaktivieren?"
+          }
+        }
+      }
+    },
     "Turn off recovery scoring" : {
       "localizations" : {
         "de" : {
@@ -32211,6 +32331,17 @@
         }
       }
     },
+    "You can try again when learning from corrections is available on your account." : {
+      "comment" : "Profile privacy: retrying erasure is unavailable while the server omits the learning setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst es erneut versuchen, sobald das Lernen aus Korrekturen für dein Konto verfügbar ist."
+          }
+        }
+      }
+    },
     "You have %lld stickers. Delete one to set up another." : {
       "localizations" : {
         "en" : {
@@ -33082,6 +33213,17 @@
         }
       }
     },
+    "Your saved corrections were deleted." : {
+      "comment" : "Profile privacy: the server confirmed the erasure of remembered corrections.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine gespeicherten Korrekturen wurden gelöscht."
+          }
+        }
+      }
+    },
     "Your scores for that night are recalculated." : {
       "comment" : "Delete a night the user added: what happens.",
       "localizations" : {
@@ -33141,6 +33283,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine Tracker"
+          }
+        }
+      }
+    },
+    "Your usual" : {
+      "comment" : "Meal photo match badge and VoiceOver label for a remembered food choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie sonst"
           }
         }
       }
@@ -40607,6 +40760,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ziel"
+          }
+        }
+      }
+    },
+    "strain.target.range" : {
+      "comment" : "The personal range on a daily strain ruler. The arguments are the lower and upper values.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain target %@–%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsziel %@–%@"
           }
         }
       }

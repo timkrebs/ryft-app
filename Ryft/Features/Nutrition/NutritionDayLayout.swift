@@ -196,7 +196,6 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
         model.daysTo(model.currentDate) == 0 ? coachRow : nil
     }
 
-    private var canLog: Bool { model.api != nil && model.pending == nil }
     private var dayFormat: Date.FormatStyle {
         let calendar = NutritionDay.calendar(model.timezone)
         return Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
@@ -230,7 +229,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                     }
                 }
             }
-            if canLog { quickActions }
+            if model.canLogMeal { quickActions }
             if let overview, let week = overview.week { weekStrip(overview.window, days: week) }
             details()
         }
@@ -416,7 +415,7 @@ struct NutritionDayLayoutView<Pending: View, Details: View>: View {
                     openEditor(NutritionMealEditorRoute(meal: meal))
                 }
             }
-            if canLog {
+            if model.canLogMeal {
                 GroupedRow.action(addLabel(section.type), systemImage: "plus", identifier: "nutrition.add.\(section.type.rawValue)") {
                     openEditor(NutritionMealEditorRoute(mealType: section.type))
                 }

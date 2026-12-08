@@ -1,0 +1,8 @@
+{
+  "food_id": "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01",
+  "name": "Apfel, roh, mit Schale",
+  "brand": "",
+  "match_confidence": "high",
+  "match_basis": ["personal", "name"],
+  "proposed_portion": {"quantity": 140, "unit": "g", "gram_weight": 140}
+}

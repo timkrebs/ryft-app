@@ -6,13 +6,13 @@ final class TodayQuickLogUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchDemo(extra: ["-RyftResetTrain", "YES", "-RyftFlags",
                                      "today.my_day,activities.manual,train.enabled,nutrition.enabled"])
-        let plus = app.buttons["today.quickLog"]
+        let plus = app.buttons["header.quickLog"]
         XCTAssertTrue(plus.waitForExistence(timeout: 12))
         plus.tap()
 
-        let activity = app.buttons["today.quickLog.activity"]
+        let activity = app.buttons["quickLog.activity"]
         XCTAssertTrue(activity.waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["today.quickLog.meal"].exists, "Nutrition keeps its signed-in, non-demo gate")
+        XCTAssertFalse(app.buttons["quickLog.meal"].exists, "Nutrition keeps its signed-in, non-demo gate")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Today Quick log"
         screenshot.lifetime = .keepAlways
@@ -23,7 +23,7 @@ final class TodayQuickLogUITests: XCTestCase {
 
         XCTAssertTrue(plus.waitForExistence(timeout: 8))
         plus.tap()
-        let workout = app.buttons["today.quickLog.workout"]
+        let workout = app.buttons["quickLog.workout"]
         XCTAssertTrue(workout.waitForExistence(timeout: 8))
         XCTAssertEqual(workout.label, "Start workout")
         workout.tap()

@@ -7,7 +7,7 @@ import Testing
 struct SessionRPEModelTests {
     @Test func flagOffHidesTheEditorAndMakesNoRequest() async throws {
         let api = MockPlatformAPI()
-        let env = AppEnvironment.test(api: api)
+        let env = AppEnvironment.test(api: api, flags: [.recoveryCheckin: false])
         var workout = try Fixture.decode(Workout.self, "workout_rpe_response")
         workout.sessionRpe = 8
         let model = SessionRPEModel(env: env, workoutID: workout.id, workout: workout)

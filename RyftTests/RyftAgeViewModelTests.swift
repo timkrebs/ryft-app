@@ -117,7 +117,71 @@ struct RyftAgeViewModelTests {
         RyftAgeViewModel(env: .test(api: api, clock: clock, flags: [.ageEnabled: true]))
     }
 
+    @Test func ageConsentRefusalRevalidatesTheAccountAndHidesAge() async throws {
+        let clock = TestClock()
+        let api = MockPlatformAPI()
+        let env = AppEnvironment.test(api: api, clock: clock)
+        let state = AppState(env: env)
+        let insights = InsightsViewModel(state: state)
+        let version = "2026-12-17"
+        api.remoteConfig.privacyPolicyVersion = version
+        let grant = Consent(policyVersion: version, grantedAt: clock.now())
+        api.accountConsent = grant
+        await insights.age.load()
+        try #require(insights.age.presentation != nil)
+        let priorReads = api.count("me")
+
+        api.failNext = APIError.http(403, "", code: .consentRequired)
+        await insights.age.load()
+
+        #expect(api.count("me") == priorReads + 1)
+        #expect(state.repository.confirmedConsent() == grant)
+        #expect(env.consent.latestPolicyVersion == version)
+        #expect(!env.consent.refusals.contains(.consentRequired))
+        #expect(insights.age.presentation == nil)
+    }
+
+    @Test(arguments: ["age_ok", "age_preliminary"])
+    func heldAgeHeadlineUsesTheNewestCommittedWeeksDates(_ fixture: String) throws {
+        // Build the held wire reply from the platform example's newest committed week.
+        let example = try Fixture.data(fixture)
+        let live = try #require(JSONSerialization.jsonObject(with: example) as? [String: Any])
+        let history = try #require(live["history"] as? [[String: Any]])
+        let latest = try #require(history.first)
+        let headlineKeys = ["status", "age", "chronological_age", "delta", "interval", "confidence", "floor_applied",
+                            "components", "model_version"]
+        var held = latest.filter { headlineKeys.contains($0.key) }
+        held["history"] = history
+        held["window"] = NSNull()
+        held["locked"] = NSNull()
+        held["trend"] = NSNull()
+        held["options"] = [] as [Any]
+        let answer = try APIClient.jsonDecoder.decode(RyftAge.self, from: JSONSerialization.data(withJSONObject: held))
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        guard case .reading(let reading) = presentation.content else {
+            Issue.record("Expected a held reading")
+            return
+        }
+        #expect(answer.status == (fixture == "age_ok" ? .ok : .preliminary))
+        #expect(reading.age == latest["age"] as? Double)
+        #expect(reading.heldWeek?.windowFrom == latest["window_from"] as? String)
+        #expect(reading.heldWeek?.weekEnd == latest["week_end"] as? String)
+        #expect(reading.window == nil)
+        #expect(RyftAgePresentation.visibleOptions(presentation.answer).isEmpty)
+    }
+
     // MARK: transient failures keep the session's answer
+
+    @Test(arguments: ["locked", "not_enough_data"])
+    func aRescoreShowsCollectingWithoutInventingProgress(_ status: String) throws {
+        let json = """
+        {"status":"\(status)","locked":{"reason":"not_enough_data","progress":null},"window":null,
+         "floor_applied":false,"components":[],"options":[],"history":[]}
+        """
+        let answer = try APIClient.jsonDecoder.decode(RyftAge.self, from: Data(json.utf8))
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        #expect(presentation.content == .collecting(nil))
+    }
 
     @Test(arguments: [URLError.Code.timedOut, .cannotConnectToHost])
     func aTransportFailureKeepsTheAnswerStale(code: URLError.Code) async throws {

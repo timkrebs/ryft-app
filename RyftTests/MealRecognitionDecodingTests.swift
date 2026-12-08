@@ -20,6 +20,74 @@ struct MealRecognitionDecodingTests {
         try #require(ISO8601DateFormatter().date(from: string))
     }
 
+    @Test func recognitionMemorySettingIsOptionalOnUser() throws {
+        let setting = try Fixture.decode(RecognitionMemorySetting.self, "recognition_memory_setting")
+        #expect(setting == RecognitionMemorySetting(enabled: true, applies: false))
+
+        let older = try Fixture.decode(User.self, "me")
+        #expect(older.recognitionMemory == nil)
+        var served = try json("me")
+        served["recognition_memory"] = try json("recognition_memory_setting")
+        let current = try APIClient.jsonDecoder.decode(User.self, from: JSONSerialization.data(withJSONObject: served))
+        #expect(current.recognitionMemory == setting)
+    }
+
+    @Test func recognitionMemoryPatchEncodesOnlyTheDocumentedBody() throws {
+        let patch = try Fixture.decode(UserPatch.self, "recognition_memory_patch")
+        #expect(patch.recognitionMemory?.enabled == false)
+        #expect(!patch.isEmpty)
+        let sent = UserPatch(recognitionMemory: RecognitionMemoryPatch(enabled: false))
+        let expected = try json("recognition_memory_patch")
+        #expect(NSDictionary(dictionary: try object(APIClient.jsonEncoder.encode(sent))).isEqual(to: expected))
+        #expect(try object(APIClient.jsonEncoder.encode(UserPatch()))["recognition_memory"] == nil)
+    }
+
+    @Test func personalMatchDecodesWithItsRememberedPortion() throws {
+        let documented = try Fixture.decode(NutritionRecognitionCandidate.self, "recognition_memory_candidate")
+        #expect(documented.matchBasis == [.personal, .name])
+        #expect(documented.matchConfidence == .high)
+        #expect(documented.proposedPortion?.quantity == 140)
+        #expect(documented.proposedPortion?.unit == "g")
+        #expect(documented.proposedPortion?.gramWeight == 140)
+
+        var fields = try json("recognition_memory_candidate")
+        fields["match_basis"] = ["personal"]
+        let personalOnly = try APIClient.jsonDecoder.decode(NutritionRecognitionCandidate.self,
+                                                             from: JSONSerialization.data(withJSONObject: fields))
+        #expect(personalOnly.matchBasis == [.personal])
+
+        fields["match_basis"] = ["personal", "future_basis"]
+        let future = try APIClient.jsonDecoder.decode(NutritionRecognitionCandidate.self,
+                                                       from: JSONSerialization.data(withJSONObject: fields))
+        #expect(future.matchBasis.map(\.rawValue) == ["personal", "future_basis"])
+        #expect(future.matchBasis.contains(.personal))
+    }
+
+    @Test func nutritionExportDecodesMemoryRowsAndCorrectionContributions() throws {
+        let page = try Fixture.decode(NutritionMealExportPage.self, "recognition_memory_export")
+        #expect(page.meals.isEmpty && page.nextAfter == nil)
+        #expect(page.recognitionMemory?.count == 1)
+        let row = try #require(page.recognitionMemory?.first)
+        #expect(row.label == "apfel" && row.language == "de-DE")
+        #expect(row.foodId == (try uuid("0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01")))
+        #expect(row.quantity == 140 && row.unit == "g" && row.portionId == nil)
+        #expect(row.timesChosen == 2)
+        #expect(row.lastChosenAt == (try date("2026-12-08T18:44:00Z")))
+        #expect(row.createdAt == (try date("2026-12-08T08:13:00Z")))
+
+        #expect(page.recognitionCorrectionContributions?.count == 1)
+        let contribution = try #require(page.recognitionCorrectionContributions?.first)
+        #expect(contribution.weekStart == "2026-12-07" && contribution.language == "de-DE")
+        #expect(contribution.label == row.foodId.uuidString.lowercased() && contribution.outcome == "food_changed")
+    }
+
+    @Test func olderNutritionExportHasNoRecognitionFields() throws {
+        let json = #"{"meals": [], "next_after": null}"#
+        let page = try APIClient.jsonDecoder.decode(NutritionMealExportPage.self, from: Data(json.utf8))
+        #expect(page.recognitionMemory == nil)
+        #expect(page.recognitionCorrectionContributions == nil)
+    }
+
     @Test func readyDraftKeepsItemsAndCatalogPortions() throws {
         let draft = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_ready")
         #expect(draft.state == .ready)

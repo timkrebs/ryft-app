@@ -61,7 +61,7 @@ struct StrainView: View {
     private var content: StrainPageContent {
         // A finished session is in the list at once (the store changes, not the day's detail).
         _ = coordinator.sync.sessionsMark
-        let board = model.board
+        let board = model.board(brief: screens.coachBrief.brief)
         return StrainPageContent(board: board, day: model.date, week: model.week, status: model.status,
                                  showsTrain: model.showsTrainSection, rows: model.rows(locale: locale),
                                  showsHealthHint: model.hasNoHealthData, numeralStyle: model.numeralStyle,

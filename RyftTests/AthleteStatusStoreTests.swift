@@ -136,7 +136,7 @@ struct AthleteStatusStoreTests {
     // MARK: the gate
 
     @Test func gateOffSendsNothing() async {
-        let rig = StatusRig(flags: [:])
+        let rig = StatusRig(flags: [.todayRecommendation: false])
         #expect(!rig.store.canSetStatus)
         await rig.store.open()
         #expect(await rig.store.set(.sick, until: nil) == .dropped)

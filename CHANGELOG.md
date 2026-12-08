@@ -18,7 +18,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
-- Translucent cards, colour tile rims and soft light behind the tabs, behind `app.glass` and off by default.
+- Once it reaches your account, meal photo logging learns from your corrections and marks a food you picked before as "Your usual". Turn learning off or delete what RYFT remembers in Profile → Privacy and data.
 - With Hydration enabled, write a drink link to a sticker during setup or from its editor. RYFT asks before overwriting a sticker that holds a different drink link or other content.
 - With Hydration enabled, save logged drinks' water and caffeine to Apple Health if you turn it on, and see water other apps saved there counted in today's total.
 - With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.

@@ -49,7 +49,10 @@ final class InsightsViewModel {
     init(state: AppState, journal: JournalStore? = nil) {
         self.state = state
         self.journal = journal
-        age = RyftAgeViewModel(env: state.env, storedUser: { [weak state] in state?.user })
+        age = RyftAgeViewModel(env: state.env, storedUser: { [weak state] in state?.user },
+                              refreshConsent: { [repository = state.repository] in
+                                  try await repository.readUserBack(since: $0)
+                              })
     }
 
     /// The range for VoiceOver and the menu: "7 days".

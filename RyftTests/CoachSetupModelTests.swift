@@ -313,7 +313,7 @@ struct CoachSetupModelTests {
         serve(missing: ["weight"])
         try await signedIn()
         let flags = try #require(env.flags as? StaticFlags)
-        flags.overrides = [.todayRecommendation: true, .nutritionDiaryEnabled: true]
+        flags.overrides = [.todayRecommendation: true, .nutritionDiaryEnabled: true, .nutritionEnabled: false]
         let model = try model()
         await model.loadRecovery()
         await model.saveRecovery()

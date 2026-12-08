@@ -12,8 +12,10 @@ protocol PlatformAPI: RyftDataSource, TrainDataSource, ActivitiesAPI, TrainImpor
               declined: @escaping @Sendable () async -> Bool) async throws -> SyncResponse
     /// `POST /v1/me/apple-authorization`, once after Sign in with Apple.
     func postAppleAuthorization(code: String) async throws
-    /// `GET /v1/me/nutrition-export`. Each page contains only the account's saved meal snapshots.
+    /// `GET /v1/me/nutrition-export`. The first page may also include recognition memory and correction contributions.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage
+    /// `DELETE /v1/nutrition/recognition/memory`.
+    func deleteRecognitionMemory() async throws
     /// `GET /v1/config`: feature flags evaluated for the caller.
     func plusToken() async throws -> PlusToken
     func postPlusTransaction(_ post: PlusTransactionPost) async throws -> Plus
@@ -185,16 +187,23 @@ extension APIClient: PlatformAPI {
 /// recorded. Tests script failures with `failure` (thrown by every call until
 /// cleared) or `failNext`.
 final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
+    /// The demo account has a scored wearable night by default. A debug launch can show the check-in flow instead.
+    enum RecoveryDemo {
+        case wearable, checkin
+    }
+
     private let lock = NSLock()
     private let screens: RyftDataSource
     private let train: TrainDataSource
-    private let showsCheckinDemo: @MainActor @Sendable () -> Bool
+    private let recoveryDemo: RecoveryDemo?
 
     var failure: Error?
     /// Thrown once by the next call.
     var failNext: Error?
     /// Scripts saved-meal export pages for the account's data export tests.
     var mealExportPage: (@Sendable (UUID?) async throws -> NutritionMealExportPage)?
+    private let initialRecognitionMemory: RecognitionMemorySetting?
+    private var recognitionMemoryRows: [RecognitionMemoryRow]?
     var syncResponse = SyncResponse(samples: 0, sleep: 0, workouts: 0, daysTouched: [])
     /// Demo data shows the features that ship dark for accounts: the tracker setup (`devices.setup`), My Day and
     /// activities.
@@ -333,10 +342,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     init(screens: RyftDataSource = MockDataSource.shared, train: TrainDataSource = MockTrainSource.shared,
          activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil,
-         showsCheckinDemo: @escaping @MainActor @Sendable () -> Bool = { false }) {
+         recognitionMemory: RecognitionMemorySetting? = nil, recoveryDemo: RecoveryDemo? = nil) {
         self.screens = screens
-        self.showsCheckinDemo = showsCheckinDemo
+        self.recoveryDemo = recoveryDemo
         self.train = train
+        initialRecognitionMemory = recognitionMemory
+        recognitionMemoryRows = recognitionMemory.map { $0.enabled && $0.applies ? [MockData.rememberedFood] : [] }
         activitySource = activities
         trainImportSource = trainImport ?? MockTrainImportSource()
         #if DEBUG
@@ -384,7 +395,23 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage {
         try enter("nutritionMealExport")
         let page = lock.withLock { mealExportPage }
-        return try await page?(cursor) ?? NutritionMealExportPage(meals: [], nextAfter: nil)
+        if let page { return try await page(cursor) }
+        let memory = cursor == nil ? lock.withLock { recognitionMemoryRows } : nil
+        return NutritionMealExportPage(meals: [], nextAfter: nil, recognitionMemory: memory,
+                                       recognitionCorrectionContributions: memory.map { _ in [] })
+    }
+
+    /// Runs after the erasure request arrives, before it takes effect or answers.
+    var beforeDeleteRecognitionMemory: (@Sendable () async throws -> Void)?
+
+    func deleteRecognitionMemory() async throws {
+        try enter("deleteRecognitionMemory")
+        try await beforeDeleteRecognitionMemory?()
+        lock.withLock { eraseRecognitionMemory() }
+    }
+
+    private func eraseRecognitionMemory() {
+        recognitionMemoryRows?.removeAll()
     }
 
     // MARK: services
@@ -804,7 +831,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         if let stored = lock.withLock({ scriptedMe ?? patchedUser }) {
             user = withAccount(stored)
         } else {
-            user = withAccount(try await screens.me())
+            var initial = try await screens.me()
+            initial.recognitionMemory = initial.recognitionMemory ?? initialRecognitionMemory
+            user = withAccount(initial)
         }
         await beforeMe?()
         return user
@@ -814,17 +843,34 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         try enter("patchMe")
         // APIClient's last check before the request leaves (`bodyDetailsCheck`), mirrored so tests see it.
         if let check = APIClient.bodyDetailsCheck { try await check() }
-        lock.withLock { mePatches.append(p) }
         // Applied and answered when the request arrives, as the platform does: on top of the earlier patches, with the
         // consent as it is then. An answer held on its way back (`beforePatchMe`) is from then.
-        let base = lock.withLock { patchedUser }
         let user: User
         if let mock = screens as? MockDataSource {
-            user = try await mock.patchMe(p, on: base ?? MockData.user, now: now())
+            user = try lock.withLock {
+                mePatches.append(p)
+                var base = patchedUser ?? MockData.user
+                if let latest = scriptedMe ?? patchedUser {
+                    base.recognitionMemory = latest.recognitionMemory
+                } else {
+                    base.recognitionMemory = initialRecognitionMemory
+                }
+                let updated = try mock.applying(p, to: base, now: now())
+                patchedUser = updated
+                if let memory = p.recognitionMemory {
+                    if !memory.enabled { eraseRecognitionMemory() }
+                    scriptedMe?.recognitionMemory = updated.recognitionMemory
+                }
+                return updated
+            }
         } else {
+            lock.withLock { mePatches.append(p) }
             user = try await screens.patchMe(p)
+            lock.withLock {
+                patchedUser = user
+                if p.recognitionMemory?.enabled == false { eraseRecognitionMemory() }
+            }
         }
-        lock.withLock { patchedUser = user }
         let answer = withAccount(user)
         await beforePatchMe?()
         return answer
@@ -851,7 +897,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func days(from: Date, to: Date) async throws -> [DailyScore] {
         try enter("days")
         let days = try await screens.days(from: from, to: to)
-        guard await showsCheckinDemo() else { return days }
+        guard recoveryDemo == .checkin else { return days }
         let today = recoveryClock.day(at: now())
         return days.map { $0.day == today ? withoutWearableRecovery($0) : $0 }
     }
@@ -859,7 +905,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     func day(_ date: Date) async throws -> DayDetail {
         try enter("day")
         var detail = try await screens.day(date)
-        if await showsCheckinDemo(), detail.score.day == recoveryClock.day(at: now()) {
+        if recoveryDemo == .checkin, detail.score.day == recoveryClock.day(at: now()) {
             detail.score = withoutWearableRecovery(detail.score)
         }
         return detail
@@ -987,8 +1033,12 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
         if let hold = beforeRecoveryStatus { await hold() }
         #endif
         if let recoveryStatusOverride { return recoveryStatusOverride }
-        let now = now()
-        let date = recoveryClock.day(at: now)
+        let date = recoveryClock.day(at: now())
+        if recoveryDemo == .wearable, let score = demoWindow.nights.last(where: { $0.score.day == date })?.score.recovery {
+            return RecoveryStatus(date: date, source: .wearable, confidence: .high, recoveryScore: score,
+                                  needsCheckin: false, checkin: nil, suggestedBedtime: nil, suggestedWakeTime: nil,
+                                  suggestionBasis: nil)
+        }
         let checkin = lock.withLock { checkins[date] }
         return RecoveryStatus(date: date, source: checkin == nil ? .none : .checkin, confidence: checkin?.confidence,
                               recoveryScore: checkin?.recoveryScore, needsCheckin: checkin == nil, checkin: checkin,

@@ -150,7 +150,8 @@ struct TodayView: View {
                                 .id(CoachMarkTarget.gauges)
                             attentionCards(day)
                             if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+                                TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                                           reduceTransparency: reduceTransparency,
                                            open: { model.open($0) }, explain: { guideOpening = $0 })
                                 .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
                                 .coachMarkTarget(.physiology)

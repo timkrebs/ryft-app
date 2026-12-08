@@ -8,7 +8,8 @@ import UIKit
 @Suite("Meal photo screen captures", .serialized)
 struct MealPhotoShotsTests {
     nonisolated static let screens = [
-        "entry", "analysing", "review", "review-ready", "nothing-found", "failed", "no-connection", "consent", "profile",
+        "entry", "analysing", "review", "review-ready", "review-personal", "nothing-found", "failed", "no-connection",
+        "consent", "profile",
     ]
 
     private static var shotsDirectory: URL? {
@@ -25,11 +26,11 @@ struct MealPhotoShotsTests {
     func writeScreen(_ name: String) async throws {
         guard let directory = Self.shotsDirectory else { return }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let isReview = name == "review" || name == "review-ready"
+        let isReview = name.hasPrefix("review")
         var variants: [(String, DynamicTypeSize, UIContentSizeCategory, Locale)] = [
             ("en", .large, .large, Locale(identifier: "en")),
         ]
-        if name == "review" || name == "consent" {
+        if name == "review" || name == "review-personal" || name == "consent" {
             variants += [
                 ("en-ax5", .accessibility5, .accessibilityExtraExtraExtraLarge, Locale(identifier: "en")),
                 ("de", .large, .large, Locale(identifier: "de")),

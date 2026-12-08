@@ -32,6 +32,16 @@ extension APIClient {
 }
 
 extension APIClient {
+    static let recognitionMemoryPath = "/v1/nutrition/recognition/memory"
+
+    func deleteRecognitionMemory() async throws {
+        let answer = try await exchange("DELETE", path: Self.recognitionMemoryPath, encodedBody: nil,
+                                        unavailableRetries: 0, retriesRateLimit: false)
+        guard answer.status == 204 else {
+            throw APIError.http(answer.status, "", requestID: answer.requestID)
+        }
+    }
+
     /// Access to the account's saved meal diary, including after health consent is withdrawn.
     func nutritionMealExport(after cursor: UUID?) async throws -> NutritionMealExportPage {
         let limit = NutritionMealExportPage.pageSize
@@ -133,8 +143,10 @@ extension APIClient {
         _ = try await data("PUT", path: "/v1/coaching/feedback/\(day)", body: feedback)
     }
 
-    func uploadNutritionGlucose(_ batch: NutritionGlucoseBatch) async throws {
-        _ = try await data("PUT", path: "/v1/nutrition/glucose", body: batch)
+    func uploadNutritionGlucose(_ batch: NutritionGlucoseBatch,
+                                beforeAttempt: @escaping @Sendable () async throws -> Void) async throws {
+        let body = try Self.jsonEncoder.encode(batch)
+        _ = try await exchange("PUT", path: "/v1/nutrition/glucose", encodedBody: body, beforeAttempt: beforeAttempt)
     }
 
     func deleteNutritionGlucose() async throws {

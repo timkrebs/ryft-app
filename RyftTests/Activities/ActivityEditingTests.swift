@@ -406,7 +406,7 @@ struct ActivityOriginAndParkingTests {
     }
 
     @Test func welcomeMentionsParkedRowsWithTheFlagOffAndNothingWithoutThem() throws {
-        // Signed out the flag reads its default (off): parked rows are mentioned anyway, as only the feature parks them.
+        // Parked rows are mentioned even when manual activity is off.
         let env = AppEnvironment.test(flags: [.activitiesManual: false])
         #expect(!env.flags.isOn(.activitiesManual))
         #expect(ParkedActivitiesNotice.parkedToMention(in: env) == nil, "nothing parked: no notice")
@@ -444,7 +444,7 @@ struct ActivityOriginAndParkingTests {
 struct ManualActivitiesFlagTests {
     @Test func withTheFlagOffTheDetailIsReadOnly() throws {
         let clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: .now) ?? .now)
-        let env = AppEnvironment.test(clock: clock, flags: [.todayMyDay: true])
+        let env = AppEnvironment.test(clock: clock, flags: [.todayMyDay: true, .activitiesManual: false])
         let state = AppState(env: env)
         let start = Calendar.current.startOfDay(for: clock.now()).addingTimeInterval(7 * 3_600)
         let run = SportActivity(id: UUID(), sport: .running, origin: .manual, start: start, end: start.addingTimeInterval(2_400),

@@ -43,6 +43,8 @@ struct FlagStoreTests {
 
     @Test func compiledDefaultsUntilThePlatformAnswers() {
         let flags = FlagStore(store: store, defaults: defaults)
+        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass]
+        #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == flag.compiledDefault)
             #expect(flags.source(of: flag) == .compiled)
@@ -54,24 +56,29 @@ struct FlagStoreTests {
         flags.apply(config, fetchedAt: .now)
         #expect(flags.isOn(.todayRedesign) && flags.source(of: .todayRedesign) == .remote)
         #expect(!flags.isOn(.trainEnabled))
+        #expect(flags.nutritionAccess == .diary)
+        flags.setOverride(.nutritionEnabled, true)
+        #expect(flags.nutritionAccess == .diary)
+        flags.apply(RemoteConfig(flags: ["nutrition.enabled": true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(flags.nutritionAccess == .full)
         // Keys the platform didn't send keep the compiled default.
         #expect(flags.source(of: .pushEnabled) == .compiled)
         #expect(flags.ttl == 3600)
     }
 
-    @Test func hydrationIsOffByDefaultAndWithTheKeyMissing() {
+    @Test func hydrationDefaultsOnAndAnExplicitOffWins() {
         let flag = FeatureFlag.hydrationEnabled
         let flags = FlagStore(store: store, defaults: defaults)
         #expect(flag.rawValue == "hydration.enabled")
-        #expect(!flag.compiledDefault && !flags.isOn(flag) && !flags.newest(flag))
+        #expect(flag.compiledDefault && flags.isOn(flag) && flags.newest(flag))
 
-        flags.apply(RemoteConfig(flags: [flag.rawValue: true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
-        #expect(flags.isOn(flag) && flags.newest(flag) && flags.source(of: flag) == .remote)
+        flags.apply(RemoteConfig(flags: [flag.rawValue: false], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(!flags.isOn(flag) && !flags.newest(flag) && flags.source(of: flag) == .remote)
 
         flags.apply(config, fetchedAt: .now)
-        #expect(!flags.newest(flag))
+        #expect(flags.newest(flag))
         flags.applyPending()
-        #expect(!flags.isOn(flag) && flags.source(of: flag) == .compiled)
+        #expect(flags.isOn(flag) && flags.source(of: flag) == .compiled)
 
         flags.setOverride(flag, true)
         #expect(flags.isOn(flag) && flags.source(of: flag) == .override)
@@ -85,13 +92,13 @@ struct FlagStoreTests {
         #expect(FlagStore(store: store, defaults: defaults).source(of: .todayRedesign) == .override)
         flags.setOverride(.todayRedesign, nil)
         #expect(flags.isOn(.todayRedesign) && flags.source(of: .todayRedesign) == .remote)
-        flags.setOverride(.coachEnabled, true)
+        flags.setOverride(.coachEnabled, false)
         flags.clearOverrides()
-        #expect(flags.overrides.isEmpty && !flags.isOn(.coachEnabled))
+        #expect(flags.overrides.isEmpty && flags.isOn(.coachEnabled))
     }
 
     /// `-RyftFlags devices.setup` is on for its launch only: toggling another flag saves the overrides without it, and
-    /// the next launch without the argument has it off.
+    /// the next launch without the argument uses the compiled default.
     @Test func aLaunchFlagIsNeverSaved() {
         defaults.set("devices.setup, nonsense", forKey: FlagStore.launchFlagsKey) // the argument domain, in a test
         let launched = FlagStore(store: store, defaults: defaults)
@@ -100,7 +107,7 @@ struct FlagStoreTests {
         #expect((defaults.dictionary(forKey: FlagStore.overridesKey) as? [String: Bool]) == ["sync.gzip": true])
         defaults.removeObject(forKey: FlagStore.launchFlagsKey)
         let next = FlagStore(store: store, defaults: defaults)
-        #expect(!next.isOn(.devicesSetup) && next.source(of: .devicesSetup) == .compiled)
+        #expect(next.isOn(.devicesSetup) && next.source(of: .devicesSetup) == .compiled)
         #expect(next.isOn(.syncGzip))
     }
 
@@ -270,10 +277,9 @@ struct FlagGateTests {
         #expect(StrainViewModel(state: on, store: TrainStore(inMemory: true)).showsTrain)
     }
 
-    /// `today.redesign` still ships dark and stays in `Seams`; Nocturne's Today no longer reads it (L22: the hypnogram
-    /// card is dropped, the Sleep tile and the Sleep tab show the night).
-    @Test func theRedesignShipsDark() {
-        #expect(!state([:]).env.flags.isOn(.todayRedesign))
+    @Test func theReservedRedesignFlagDefaultsOn() {
+        #expect(state([:]).env.flags.isOn(.todayRedesign))
+        #expect(!state([.todayRedesign: false]).env.flags.isOn(.todayRedesign))
         #expect(state([.todayRedesign: true]).env.flags.isOn(.todayRedesign))
     }
 
@@ -291,7 +297,7 @@ struct FlagGateTests {
             let sync = SyncService.ungated(env: s.env)
             return ProfileViewModel(state: s, sync: sync, coordinator: SyncCoordinator(steps: LiveSyncSteps(state: s, sync: sync), clock: s.env.clock))
         }
-        #expect(!model([:]).showsSessionLayout)
+        #expect(model([:]).showsSessionLayout)
         #expect(!model([.focusedSession: false]).showsSessionLayout)
         #expect(model([.focusedSession: true]).showsSessionLayout)
     }

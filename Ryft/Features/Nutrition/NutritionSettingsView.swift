@@ -1032,7 +1032,7 @@ private struct NutritionFeedbackEditor: View {
         saved = false
         defer { busy = false }
         do {
-            try model.needsCurrentAccount()
+            try model.needsFullAccess()
             let n = try NutritionField.parse(Self.fields, values)
             var session: NutritionPlannedSession?
             if planned {
@@ -1053,7 +1053,7 @@ private struct NutritionFeedbackEditor: View {
                                                 measuredRmrKcal: n["rmr"], cycleWaterKg: n["water"], reportedOvernightConfounder: confounder,
                                                 trackedCycles: cycles)
             try await api.saveNutritionFeedback(body, day: model.day)
-            try model.needsCurrentAccount()
+            try model.needsFullAccess()
             failure = nil
             saved = true
             await model.reload()
@@ -1153,11 +1153,9 @@ private struct NutritionGlucoseView: View {
         busy = true
         defer { busy = false }
         do {
-            try model.needsFullAccess()
             for start in stride(from: 0, to: batch.samples.count, by: 500) {
-                try model.needsFullAccess()
                 let end = min(start + 500, batch.samples.count)
-                try await api.uploadNutritionGlucose(.init(samples: Array(batch.samples[start..<end])))
+                try await model.uploadGlucoseBatch(.init(samples: Array(batch.samples[start..<end])))
             }
             try model.needsFullAccess()
             self.batch = nil

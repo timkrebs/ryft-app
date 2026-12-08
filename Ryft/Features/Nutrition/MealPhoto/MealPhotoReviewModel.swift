@@ -48,6 +48,7 @@ final class MealPhotoReviewModel {
         let name: String
         let brand: String
         let matchConfidence: NutritionRecognitionConfidence
+        let isPersonal: Bool
         let kcal: Double?
         fileprivate let proposedAmount: NutritionMealSelection?
 
@@ -58,6 +59,7 @@ final class MealPhotoReviewModel {
             name = candidate.name
             brand = candidate.brand
             matchConfidence = candidate.matchConfidence.forReview
+            isPersonal = candidate.matchBasis.contains(.personal)
             kcal = candidate.proposedPortion?.kcal
             proposedAmount = candidate.proposedPortion.map {
                 .init(foodId: candidate.foodId, quantity: $0.quantity, unit: $0.unit, portionId: $0.portionId)

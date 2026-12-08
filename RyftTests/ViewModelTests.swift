@@ -2361,7 +2361,8 @@ struct OnboardingCoordinatorTests {
         #expect(state.user?.birthYear == 1990 && state.user?.maxHrSource == .estimated)
         #expect(model.flowStep == .aboutYou) // shows the estimate until Continue
         model.finishAboutYou()
-        #expect(model.flowStep == nil)
+        // `devices.setup` is on by default since the public beta: "What do you wear?" follows.
+        #expect(model.flowStep == .wear)
     }
 
     /// Minimum age 16 (Art. 8 GDPR): the youngest year offered is this year − 16, valid under the

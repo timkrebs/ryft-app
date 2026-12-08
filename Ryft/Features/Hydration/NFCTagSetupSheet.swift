@@ -282,7 +282,7 @@ struct NFCTagSetupSheet: View {
             return problem.message
         }
         if saveFailed {
-            if case .failed(let reason) = store.syncState { return reason }
+            if let reason = store.syncState.issueMessage { return reason }
             return String(localized: "The sticker couldn’t be saved. Try again.")
         }
         return nil

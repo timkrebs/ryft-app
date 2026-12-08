@@ -209,7 +209,7 @@ struct MockActivitiesSourceTests {
 struct ActivityFlagTests {
     private let flags: [FeatureFlag] = [.todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR]
 
-    @Test func theFourFlagsAreDarkUnlessTheDemoPlatformTurnsThemOn() {
+    @Test func theFourFlagsDefaultOnAndDemoCanOverrideThem() {
         #expect(flags.map(\.rawValue) == ["today.my_day", "activities.manual", "activities.recording", "activity.live_hr"])
         // Recording and live heart rate only in a Debug demo, before the release PR (design.md §8.5).
         #if DEBUG
@@ -218,8 +218,8 @@ struct ActivityFlagTests {
         let demoOn: Set<FeatureFlag> = [.todayMyDay, .activitiesManual]
         #endif
         for flag in flags {
-            #expect(!flag.compiledDefault)
-            #expect(!StaticFlags().isOn(flag))
+            #expect(flag.compiledDefault)
+            #expect(StaticFlags().isOn(flag))
             #expect((MockPlatformAPI.demoFlags[flag.rawValue] == true) == demoOn.contains(flag))
             #expect(MockPlatformAPI().remoteConfig.flags[flag.rawValue] == MockPlatformAPI.demoFlags[flag.rawValue])
         }

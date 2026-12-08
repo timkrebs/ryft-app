@@ -223,7 +223,7 @@ struct RyftTabBarTests {
 
     @Test("Test 38: no system bar; the bar 44 above the inset and last for VoiceOver; Today's content ends at its top")
     func tabHost() async throws {
-        let state = AppState.preview()
+        let state = AppState.preview(flags: [.structureV2: false])
         try await hostTabs(state) { w, inset in
             #expect(visibleSystemTabBars(w).isEmpty, "the system tab bar is hidden")
             let nodes = w.nodes()
@@ -256,7 +256,7 @@ struct RyftTabBarTests {
 
     @Test("Test 38/42: a re-tap on the selected tab rebuilds it at the top; a tap on another selects it")
     func reselectInTheHost() async throws {
-        let state = AppState.preview()
+        let state = AppState.preview(flags: [.structureV2: false])
         try await hostTabs(state) { w, _ in
             let scroll = try #require(w.pageScrollView())
             let top = -scroll.adjustedContentInset.top
