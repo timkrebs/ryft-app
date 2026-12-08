@@ -138,7 +138,8 @@ These come from the owner's instruction. The values are from the light frames (`
 
 Every view has `#Preview`s in dark and light (this reverses ADR 0016 §1's preview rule). A file with dark-only
 previews gets the light one when a PR touches it. Each changed screen is captured in the simulator in both modes and
-compared with its Figma frame on "Prototyp" (dark) and "Hell · App" (light).
+compared with its Figma frame on "Prototyp" (dark) and "Hell · App" (light). A screen without a frame is captured in
+both modes and checked against the tokens, the components and the rules of this ADR.
 
 ## Consequences
 

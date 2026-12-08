@@ -82,10 +82,13 @@ Every state is also a word in the legend, the filter and the list. Colour never 
 ## 4. Strength from sets in 7 days
 
 A group's opacity runs from 0.28 to 1.0 with `sets_7d`, scaled to the highest `sets_7d` of that day's 18 entries. A
-muscle with 0 sets is at 0.28. The hint under the figure reads "The stronger the colour, the more sets in 7 days".
+muscle with 0 sets is at 0.28, except a `fatigued` one.
 
 A `fatigued` muscle is drawn at a strength of at least 0.5, whatever its sets (owner decision A-5, 2026-12-08), so a
-fatigued muscle with few sets isn't drawn pale. The state word in the list and the sheet still carries the state.
+fatigued muscle with few sets isn't drawn pale. So the strength is the sets only above that floor: a fatigued muscle
+with few sets can look stronger than a fresh one with a few more. The hint under the figure says both, for example
+"Stronger colour, more sets in 7 days. Fatigued muscles always show at least half strength." (English and German in
+the catalog, worded in PR 5). The state word in the list and the sheet still carries the state.
 
 ## 5. Screens
 

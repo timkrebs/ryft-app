@@ -151,7 +151,8 @@ halved. PR 3 confirms both by capture against the light `t1`.
 ## PR 4 · one PR per tab, then Profile, first run and sheets
 
 Each PR reads its frames in both modes (one `get_design_context` per frame and mode, saved under `frames/`), then
-captures each changed screen in both modes and compares it with the frames.
+captures each changed screen in both modes and compares it with the frames. A screen without a frame is captured in
+both modes and checked against the tokens, the components and ADR 0030's rules.
 
 | PR | Title | Frames (dark / Hell node IDs in `frames.md`) | Notes |
 | --- | --- | --- | --- |
@@ -174,7 +175,7 @@ and lists what it checked:
 | Train session, history and the training import (`ImportFlowView`), Activities (workout detail is `f4` and has its frame) | 4c Fitness |
 | My Day, the Journal, Today's coach rows, Coach setup (`CoachSetupFlow`, opened from Today and from Nutrition; 4d checks its Nutrition entry) | 4a Heute |
 | Nutrition settings, Hydration (the food picker is `n12` and has its frame) | 4d Ernährung |
-| RYFT Age sheets, Insights' sub-pages | 4e Insights |
+| Insights' sub-pages without a frame (RYFT Age's method sheet, `AgeMethodSheet`, has `i3` and is compared with it) | 4e Insights |
 | Profile sub-pages, sign-in, Licenses, the Debug screens | 4f Profile |
 
 Known fixes from `tokens.md` → Call-site audit:
