@@ -108,6 +108,18 @@ class ArchiveTests(unittest.TestCase):
             "dev.timkrebs.ryft: aps-environment is 'production', want 'development'",
         ])
 
+    def test_archive_needs_associated_domains_and_nfc(self):
+        app = check.wanted_entitlements(check.APP_ID)
+        widget = check.wanted_entitlements(check.WIDGET_ID)
+        self.assertEqual(app["com.apple.developer.associated-domains"], ["applinks:ryftlab.de"])
+        self.assertEqual(app["com.apple.developer.nfc.readersession.formats"], ["TAG"])
+        signed = {k: v for k, v in app.items() if k != "com.apple.developer.associated-domains"}
+        signed["com.apple.developer.nfc.readersession.formats"] = ["NDEF"]
+        self.assertEqual(check.check_bundles("archive", {check.APP_ID: signed, check.WIDGET_ID: widget}), [
+            "dev.timkrebs.ryft: missing com.apple.developer.associated-domains",
+            "dev.timkrebs.ryft: com.apple.developer.nfc.readersession.formats is ['NDEF'], want ['TAG']",
+        ])
+
 
 class BundleDiscoveryTests(unittest.TestCase):
     """The bundles are found by CFBundleIdentifier on disk, so an app without PlugIns/ fails."""
