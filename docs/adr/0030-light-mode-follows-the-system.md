@@ -54,7 +54,8 @@ follow the system, after the operator has had the flag on.
   (`text/primary`, `text/secondary`, `text/tertiary`, `text/inverse`) and the lines (`line/separator`, `line/ring`). In
   light the ground is `#F2F1EC` and the ink is `#0A0C0B`. Every value is in `docs/work/2026-12-08-light-mode/tokens.md`.
 - **Figma's values win in dark too.** Where today's app tokens differ from the Nocturne Dark mode (`textSecondary` 62 %
-  → 66 %, `textTertiary` 48 % → 54 %, `surfaceRaised` `#2F312F` → `#1C201F`), PR 2 takes Figma's value. The contrast
+  → 66 %, `textTertiary` 48 % → 54 %, `separator` 0.080 → `0x14`, `surfaceRaised` `#2F312F` → `#1C201F`), PR 2 takes
+  Figma's value, as the exact 8-bit alpha Figma returned. The contrast
   table in `tokens.md` measures both modes with them.
 - **`onSignal` stays `#0A0C0B` in both modes**, because the volt it sits on doesn't change. Figma's `text/inverse`
   (the label on a `text/primary` fill: the active tab, a selected chip, the primary button) swaps, so it becomes its

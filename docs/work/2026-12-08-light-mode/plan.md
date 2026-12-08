@@ -54,7 +54,8 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
 - Colour sets: every neutral gets an "Any" (Hell) and a "Dark" value (`tokens.md` → Colour tokens). The brand sets
   and `warning`, `alert` and `accentSecondary` keep one universal value. New sets: `Ring` (`line/ring`) and
   `TextInverse` (`text/inverse`). `onSignal` stays `#0A0C0B` in both modes, because volt doesn't change.
-- Dark values move to Figma: `textSecondary` 66 %, `textTertiary` 54 % (0x8A) and `surfaceRaised` `#1C201F`. The
+- Dark values move to Figma: `textSecondary` 66 % (0xA8), `textTertiary` 54 % (0x8A), `separator` 0x14 (from
+  0.080) and `surfaceRaised` `#1C201F`. The
   contrast table in `tokens.md` shows they pass. ADR 0016 §2.4 and §2.5 no longer apply.
 - Typography: Figma's sizes (`display` 56, `title` 28, `body` 15, `button` 15), line heights and letter spacing per
   style (`tokens.md` → Type). Satoshi stays the face, and the sizes and tracking come from Figma's Inter styles.

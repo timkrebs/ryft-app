@@ -46,7 +46,8 @@ per-difference lists (each with "app moves", "Figma moves" or "owner decides" an
 
 **Across all frames (§0 of every comparison).** The glass look (translucent cards with a rim, soft light behind the
 content; decided 2026-12-03, `tokens.md` → Glass) is in every frame and not built: slice D. Type sizes and the muted
-text colours follow `tokens.md`'s settled mapping (Figma moves). German tab name `Erkenntnisse`, not "Insights" (Figma
+text colours follow `tokens.md`'s settled mapping (Figma moves; **reversed on 2026-12-08**: the app takes Figma's
+sizes and inks, ADR 0030 and `../2026-12-08-light-mode/tokens.md`). German tab name `Erkenntnisse`, not "Insights" (Figma
 moves). Two flags the brief turns on, `today.redesign` and `physiology.card`, change nothing today: no screen reads them.
 
 | Key | Frame | App counterpart today | Verdict | The main differences | → |
@@ -273,7 +274,8 @@ and soft light behind the content (`tokens.md` → Glass, decided 2026-12-03 for
 Data: none. **Size M.** Risks: contrast (the brief's rule 3 wins over the look), blur cost per frame on long lists,
 sheets on sheets. 13 Dec: not with B0 and C1–C4 in the same three days; first after the beta (D-1), so that A, B and
 the rest are built on the glass components rather than restyled later.
-Owner decisions: D-1, D-2 (§4). Figma moves: nothing (the frames already draw it); app tokens stay (`tokens.md`).
+Owner decisions: D-1, D-2 (§4). Figma moves: nothing (the frames already draw it); app tokens stay (`tokens.md`; reversed on 2026-12-08: the app
+takes Figma's values, ADR 0030).
 
 ### E. Today's sheets and details (`t2`–`t7`)
 

@@ -65,7 +65,7 @@ column names what changes besides that. `.wordmark` maps to no style and keeps i
 | `Nocturne/label` | Regular 13, line 135 % | `.label` | Regular 13 | the line height only |
 | `Nocturne/caption` | Regular 12, line 140 % | `.caption` | Regular 12 | the line height only |
 | `Nocturne/micro` | Regular 11, line 130 %, +1 % | `.axis`, `.tab` | Regular 11 | the tracking; pick the role by use |
-| none | — | `.wordmark` | Light 15 | The frames set the wordmark in `callout` with 4.8 pt tracking (0.32 em), as the app does. |
+| none | — | `.wordmark` | Light 15 | The frames set the wordmark in Inter Regular with `callout`'s metrics (15 pt) and 4.8 pt tracking. The app draws it in Satoshi Light 15 with the same 4.8 pt (0.32 em) tracking and keeps that (ADR 0016 §3). |
 
 Dynamic Type: every app style scales except `.display` and `.numberLarge`. The frames show the default size only.
 
