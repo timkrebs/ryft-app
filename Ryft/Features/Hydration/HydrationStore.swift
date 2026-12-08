@@ -5,19 +5,21 @@ import Observation
 protocol HydrationHealthSink {
     func logStaged(_ log: HydrationLog)
     func logConfirmed(_ log: HydrationLog)
-    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?)
-    func deleteSamples(for logID: UUID)
+    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?) throws
+    func deleteSamples(for logID: UUID) throws
     func waterSampleID(for logID: UUID) -> UUID?
     func consentClosed()
+    func retryPending()
 }
 
 extension HydrationHealthSink {
     func logStaged(_ log: HydrationLog) {}
     func logConfirmed(_ log: HydrationLog) {}
-    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?) {}
-    func deleteSamples(for logID: UUID) {}
+    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?) throws {}
+    func deleteSamples(for logID: UUID) throws {}
     func waterSampleID(for logID: UUID) -> UUID? { nil }
     func consentClosed() {}
+    func retryPending() {}
 }
 
 @MainActor
@@ -236,9 +238,14 @@ final class HydrationStore {
 
     func discardUnresolvedDrink(_ id: UUID) {
         guard prepareAccount(), unresolvedCreate(id) != nil else { return }
+        do {
+            try journalHealthDeletion(id)
+        } catch {
+            showFailure(error)
+            return
+        }
         state.queue.removeAll { $0.write.logID == id && !$0.write.isErasure }
         staged()
-        healthSink.deleteSamples(for: id)
     }
 
     var todayRyftMl: Int {
@@ -306,6 +313,12 @@ final class HydrationStore {
     func adjustToHalf(_ logID: UUID, serving: Serving) {
         guard prepareAccount(), canAdjustToHalf(logID, serving: serving), let log = state.visibleLogs[logID] else { return }
         let half = Self.halfPortion(volumeMl: serving.volumeMl, caffeineMg: serving.caffeineMg)
+        do {
+            try healthSink.logPortionChanged(log, volumeMl: half.volumeMl, caffeineMg: half.caffeineMg)
+        } catch {
+            showFailure(StorageFailure())
+            return
+        }
         if let index = unattemptedCreate(logID), case .createLog(let input) = state.queue[index].write {
             state.queue[index].write = .createLog(input.withPortion(volumeMl: half.volumeMl, caffeineMg: half.caffeineMg))
             staged()
@@ -314,7 +327,6 @@ final class HydrationStore {
             if let caffeine = half.caffeineMg { patch.caffeineMg = .some(caffeine) }
             enqueue(.patchLog(logID, patch))
         }
-        healthSink.logPortionChanged(log, volumeMl: half.volumeMl, caffeineMg: half.caffeineMg)
     }
 
     static func halfPortion(volumeMl: Int, caffeineMg: Double?) -> (volumeMl: Int, caffeineMg: Double?) {
@@ -324,13 +336,26 @@ final class HydrationStore {
 
     func undo(_ logID: UUID) {
         guard prepareAccount(), state.visibleLogs[logID] != nil else { return }
+        do {
+            try journalHealthDeletion(logID)
+        } catch {
+            showFailure(error)
+            return
+        }
         if let index = unattemptedCreate(logID) {
             state.queue.remove(at: index)
             staged()
         } else {
             enqueue(.deleteLog(logID))
         }
-        healthSink.deleteSamples(for: logID)
+    }
+
+    private func journalHealthDeletion(_ id: UUID) throws {
+        do { try healthSink.deleteSamples(for: id) } catch { throw StorageFailure() }
+    }
+
+    func healthLog(for id: UUID) -> HydrationLog? {
+        hasSignedInAccount ? state.visibleLogs[id] : nil
     }
 
     func healthSampleChanged(logID: UUID, sampleID: UUID?) {
@@ -1030,15 +1055,21 @@ extension HydrationStore {
                     if case .createLog(let input) = entry.write { return input.clientLogId }
                     return nil
                 })
-                try commitState { $0.apply(page) }
-                for log in page.logs where state.logs[log.clientLogId] == log {
-                    if log.deletedAt != nil {
-                        healthSink.deleteSamples(for: log.clientLogId)
-                    } else if pendingCreates.contains(log.clientLogId) {
+                var next = state
+                next.apply(page)
+                for log in page.logs where log.deletedAt != nil && next.logs[log.clientLogId] == log {
+                    try journalHealthDeletion(log.clientLogId)
+                }
+                try commitState { $0 = next }
+                for log in page.logs where log.deletedAt == nil && state.logs[log.clientLogId] == log {
+                    if pendingCreates.contains(log.clientLogId) || log.healthkitSampleUuid == nil {
                         patchLocalHealthSample(for: log.clientLogId)
                     }
                 }
-                if !page.hasMore { return }
+                if !page.hasMore {
+                    healthSink.retryPending()
+                    return
+                }
             } catch let error as APIError where error.status == 409 && error.code == .hydrationSyncReset && !reset {
                 guard owns(owner) else { throw CancellationError() }
                 try commitState { $0.resetMirror() }

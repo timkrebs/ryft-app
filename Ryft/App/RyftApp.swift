@@ -374,6 +374,7 @@ struct RyftApp: App {
                 state.repository.resumeWrites()
                 (env.flags as? FlagStore)?.applyPending()
                 Task { await screens.hydration.sync() }
+                screens.hydrationHealth?.retryPending()
                 Task { await screens.plus.revalidateIfStale() }
                 Task {
                     // The quiet foreground sync (> 5 min since the last) or one status read: HomeSyncModel. Also after

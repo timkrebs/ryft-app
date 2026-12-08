@@ -59,7 +59,7 @@ struct HealthKitHydrationSyncTests {
         #expect(health.saved[waterOnly]?.caffeine == nil)
     }
 
-    @Test func theSwitchAndSampleIDsAreRestoredFromTheAccountDocument() async throws {
+    @Test func theSwitchAndSampleIDsAreRestoredFromTheirStores() async throws {
         let health = Health()
         let rig = HydrationRig(online: false, healthStore: health)
         let sync = try #require(rig.healthSync)
@@ -68,7 +68,7 @@ struct HealthKitHydrationSyncTests {
         await rig.store.refreshExternalWater()
         let saved = try #require(health.saved[id])
 
-        let restored = HealthKitHydrationSync(env: rig.env, health: health)
+        let restored = HealthKitHydrationSync(env: rig.env, health: health, journal: rig.healthJournal)
         #expect(restored.writesEnabled)
         #expect(restored.waterSampleID(for: id) == saved.water)
         #expect(health.requests == 1)
@@ -126,16 +126,29 @@ struct HealthKitHydrationSyncTests {
         #expect(sync.waterSampleID(for: id) == nil)
     }
 
-    @Test func halfReplacesInOrderAndMergesTheNewUUIDIntoTheOfflinePortionPatch() async throws {
+    @Test func halfReplacesALegacySampleInOrderAndMergesTheNewUUIDIntoTheOfflinePortionPatch() async throws {
         let health = Health()
-        let rig = HydrationRig(online: false, healthStore: health)
-        let sync = try #require(rig.healthSync)
+        let originalRig = HydrationRig(online: false, healthStore: health)
+        let sync = try #require(originalRig.healthSync)
         await sync.setWritesEnabled(true)
-        let id = rig.drink(caffeine: 81)
-        await rig.store.refreshExternalWater()
+        let id = originalRig.drink(caffeine: 81)
+        await originalRig.store.refreshExternalWater()
         let original = try #require(health.saved[id])
         let caffeine = try #require(original.caffeine)
-        await rig.goOnline()
+        await originalRig.goOnline()
+        // Simulate an upgrade with the original UUID-only document and samples.
+        let account = try #require(originalRig.env.auth.accountID)
+        let identify = try originalRig.healthJournal.accountKey(account)
+        health.makeLegacy(.init(accountKey: identify, logID: id))
+        struct LegacySettings: Encodable {
+            let writesEnabled = true
+            let requestedAccess = true
+            let samples: [UUID: HydrationSampleIDs]
+        }
+        originalRig.env.persistence.saveDocument(LegacySettings(samples: [id: original]),
+                                                key: HealthKitHydrationSync.stateKey(account), at: originalRig.clock.now())
+        let rig = HydrationRig(online: false, persistence: originalRig.env.persistence, healthStore: health,
+                               auth: originalRig.env.auth)
 
         rig.env.connectivityMonitor.update(false)
         rig.clock.advance(by: .seconds(60))
@@ -315,7 +328,7 @@ struct HealthKitHydrationSyncTests {
     }
 
     @Test(arguments: [false, true])
-    func switchingAccountsOrSigningOutDropsPendingWritesAndDeletes(_ switchAccount: Bool) async throws {
+    func aLateUndoneSaveStaysWithItsAccountAndIsErasedWhenThatAccountReturns(_ switchAccount: Bool) async throws {
         let harness = WipeHarness()
         let health = Health()
         let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: harness.auth)
@@ -352,14 +365,27 @@ struct HealthKitHydrationSyncTests {
         #expect(health.deleted.isEmpty)
         #expect(!sync.writesEnabled)
         #expect(sync.waterSampleID(for: saving) == nil)
+        let late = try #require(health.saved[saving])
+        let caffeine = try #require(late.caffeine)
+        #expect(health.lastExclusions.isDisjoint(with: [late.water, caffeine]))
+        #expect(health.live.values.contains { $0.id == late.water })
+
+        await harness.signIn(WipeHarness.a)
+        await rig.store.refreshExternalWater()
+
+        #expect(health.deleted == [[late.water, caffeine]])
+        #expect(health.saves.map(\.log) == [saving])
+        #expect(health.live.isEmpty)
+        #expect(sync.waterSampleID(for: saving) == nil)
     }
 
-    @Test func withdrawingConsentDropsWaitingOperationsAndLateAnswersEvenAfterRegrant() async throws {
+    @Test func withdrawingConsentErasesLateSavesAndKeepsExistingUndosPending() async throws {
         let health = Health()
         let rig = HydrationRig(online: false, healthStore: health)
         let sync = try #require(rig.healthSync)
         await sync.setWritesEnabled(true)
-        let kept = rig.drink(caffeine: 30)
+        let undone = rig.drink(caffeine: 30)
+        let kept = rig.drink()
         await rig.store.refreshExternalWater()
         let started = AsyncStream<Void>.makeStream()
         let resume = AsyncStream<Void>.makeStream()
@@ -370,7 +396,7 @@ struct HealthKitHydrationSyncTests {
         let saving = rig.drink()
         for await _ in started.stream {}
         _ = rig.drink()
-        rig.store.undo(kept)
+        rig.store.undo(undone)
         rig.env.confirmedConsent = { nil }
         rig.store.consentClosed()
         let newGrant = Consent(policyVersion: "2026-12-08", grantedAt: rig.clock.now().addingTimeInterval(1))
@@ -378,11 +404,196 @@ struct HealthKitHydrationSyncTests {
         resume.continuation.finish()
         await rig.store.refreshExternalWater()
 
-        #expect(health.saves.map(\.log) == [kept, saving])
-        #expect(health.deleted.isEmpty)
+        let removed = try #require(health.saved[undone])
+        let late = try #require(health.saved[saving])
+        #expect(health.saves.map(\.log) == [undone, kept, saving])
+        #expect(Set(health.deleted.flatMap { $0 }) == Set(removed.all + late.all))
         #expect(sync.waterSampleID(for: saving) == nil)
+        #expect(sync.waterSampleID(for: undone) == nil)
         #expect(sync.waterSampleID(for: kept) == health.saved[kept]?.water)
+        #expect(Set(health.live.values.map(\.id)) == Set(health.saved[kept]?.all ?? []))
         #expect(rig.disk?.queue.isEmpty == true)
+    }
+
+    @Test func aCommittedSaveWithNoRecordedUUIDIsRecoveredAfterRelaunch() async throws {
+        let directory = journalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let salt = Data(repeating: 23, count: 32)
+        let journal = HydrationHealthJournal(directory: directory, salt: salt)
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health, healthJournal: journal)
+        let sync = try #require(rig.healthSync)
+        let account = try #require(rig.env.auth.accountID)
+        let key = try journal.accountKey(account)
+        await sync.setWritesEnabled(true)
+        health.cannotResolveSavedSamples = true
+        let id = rig.drink(caffeine: 30)
+        await rig.store.refreshExternalWater()
+        let stored = try #require(health.saved[id])
+        #expect(sync.waterSampleID(for: id) == nil)
+        #expect(try journal.logs(for: key)[id]?[.water]?.intent == .save)
+        #expect(key.count == 32)
+        #expect(!key.contains(account))
+        #expect(Set(health.live.keys) == Set(["water", "caffeine"].map {
+            "ryft.hydration.\(key).\(id.uuidString.lowercased()).\($0)"
+        }))
+
+        health.cannotResolveSavedSamples = false
+        let reopenedJournal = HydrationHealthJournal(directory: directory, salt: salt)
+        let restored = HealthKitHydrationSync(env: rig.env, health: health, journal: reopenedJournal)
+        await restored.refreshExternalWater(for: rig.today)
+
+        #expect(restored.waterSampleID(for: id) == stored.water)
+        #expect(try reopenedJournal.logs(for: key)[id]?[.caffeine]?.sampleID == stored.caffeine)
+        #expect(health.saves.map(\.log) == [id])
+    }
+
+    @Test func aLateKeptSaveIsAttributableOnlyToTheAccountThatStartedIt() async throws {
+        let harness = WipeHarness()
+        let health = Health()
+        let rig = HydrationRig(online: false, persistence: harness.persistence, healthStore: health, auth: harness.auth)
+        let sync = try #require(rig.healthSync)
+        harness.state.forgetsAccountState {
+            sync.accountChanged()
+            rig.store.accountChanged()
+        }
+        await sync.setWritesEnabled(true)
+        let started = AsyncStream<Void>.makeStream()
+        let resume = AsyncStream<Void>.makeStream()
+        health.beforeSave = {
+            started.continuation.finish()
+            for await _ in resume.stream {}
+        }
+        let id = rig.drink()
+        for await _ in started.stream {}
+        await rig.goOnline()
+        await harness.signIn(WipeHarness.b)
+        resume.continuation.finish()
+        await rig.store.refreshExternalWater()
+        let waterID = try #require(health.saved[id]?.water)
+
+        #expect(sync.waterSampleID(for: id) == nil)
+        #expect(!health.lastExclusions.contains(waterID))
+        #expect(rig.api.patches.isEmpty)
+
+        await harness.signIn(WipeHarness.a)
+        await rig.seed(logs: [rig.log(id: id)])
+        await rig.store.refreshExternalWater()
+        await rig.store.sync()
+
+        #expect(sync.waterSampleID(for: id) == waterID)
+        #expect(health.saves.map(\.log) == [id])
+        #expect(health.deleted.isEmpty)
+        #expect(rig.api.patches.last?.healthkitSampleUuid == .some(waterID))
+    }
+
+    @Test func anEqualVersionSaveUsesTheUUIDAlreadyStoredInHealthKit() async throws {
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health)
+        let sync = try #require(rig.healthSync)
+        let key = try rig.healthJournal.accountKey(try #require(rig.env.auth.accountID))
+        await sync.setWritesEnabled(true)
+        let id = rig.drink()
+        let identity = HydrationSampleIdentity(accountKey: key, logID: id)
+        let stored = HydrationStoredSample(id: UUID(), version: 1)
+        health.beforeSave = { [weak health] in health?.live[identity.syncIdentifier(for: .water)] = stored }
+        await rig.store.refreshExternalWater()
+
+        #expect(health.writes.last?.waterVersion == stored.version)
+        #expect(sync.waterSampleID(for: id) == stored.id)
+    }
+
+    @Test func signingBackInRecoversSamplesForAnOfflineHalfAndUndo() async throws {
+        let harness = WipeHarness()
+        let health = Health()
+        let rig = HydrationRig(persistence: harness.persistence, healthStore: health, auth: harness.auth)
+        let sync = try #require(rig.healthSync)
+        harness.state.forgetsAccountState {
+            sync.accountChanged()
+            rig.store.accountChanged()
+        }
+        await sync.setWritesEnabled(true)
+        let id = rig.drink(caffeine: 80)
+        await rig.store.refreshExternalWater()
+        await rig.store.sync()
+        let original = try #require(health.saved[id])
+        let first = try #require(health.writes.last)
+        let account = try #require(rig.env.auth.accountID)
+        let key = try rig.healthJournal.accountKey(account)
+
+        await harness.auth.signOut()
+        #expect(harness.persistence.documentKeys(prefix: HealthKitHydrationSync.stateKey(account)).isEmpty)
+        // The metadata must suffice even when there is no completed journal entry left locally.
+        try rig.healthJournal.save([:], account: key)
+        await harness.signIn(WipeHarness.a)
+        await rig.seed(logs: [rig.log(id: id, revision: 1, sampleID: original.water)])
+        await sync.setWritesEnabled(true)
+        rig.env.connectivityMonitor.update(false)
+        let lookupsBefore = health.lookups.count
+        rig.store.adjustToHalf(id, serving: .init(volumeMl: 500, caffeineMg: 80))
+        await rig.store.refreshExternalWater()
+
+        let half = try #require(health.writes.last)
+        #expect(health.lookups.dropFirst(lookupsBefore).contains(half.waterKey))
+        #expect(half.waterKey == first.waterKey)
+        #expect(half.waterVersion > first.waterVersion)
+        #expect(half.caffeineVersion > first.caffeineVersion)
+        #expect(health.live.count == 2)
+        #expect(health.saves.last?.waterMl == 250)
+        #expect(health.deleted.isEmpty)
+
+        try rig.healthJournal.save([:], account: key)
+        await sync.setWritesEnabled(false)
+        rig.store.undo(id)
+        #expect(try rig.healthJournal.logs(for: key)[id]?[.water]?.intent == .delete)
+        #expect(try rig.healthJournal.logs(for: key)[id]?[.caffeine]?.intent == .delete)
+        await rig.store.refreshExternalWater()
+
+        #expect(health.live.isEmpty)
+        #expect(health.deleted == [health.saved[id]?.all ?? []])
+    }
+
+    @Test func aTombstoneKeepsTheFailedCaffeineDeletionPendingAcrossRelaunch() async throws {
+        let directory = journalDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let salt = Data(repeating: 24, count: 32)
+        let journal = HydrationHealthJournal(directory: directory, salt: salt)
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health, healthJournal: journal)
+        let sync = try #require(rig.healthSync)
+        await sync.setWritesEnabled(true)
+        let id = rig.drink(caffeine: 30)
+        await rig.store.refreshExternalWater()
+        await rig.goOnline()
+        let saved = try #require(health.saved[id])
+        let caffeine = try #require(saved.caffeine)
+        let key = try journal.accountKey(try #require(rig.env.auth.accountID))
+        health.allowsCaffeine = false
+        rig.api.pages = [.success(rig.page("erased", logs: [rig.log(id: id, revision: 3, deleted: true)]))]
+        await rig.store.sync()
+        await rig.store.refreshExternalWater()
+
+        #expect(rig.disk?.cursor == "erased")
+        #expect(rig.store.todayLogs.isEmpty)
+        #expect(health.deleted == [[saved.water]])
+        let reopenedJournal = HydrationHealthJournal(directory: directory, salt: salt)
+        let pending = try reopenedJournal.logs(for: key)[id]
+        #expect(pending?[.water]?.intent == .removed)
+        #expect(pending?[.caffeine]?.intent == .delete)
+        #expect(pending?[.caffeine]?.sampleID == caffeine)
+
+        let attempts = health.deleteAttempts.count
+        health.allowsCaffeine = true
+        let restored = HealthKitHydrationSync(env: rig.env, health: health, journal: reopenedJournal)
+        await restored.refreshExternalWater(for: rig.today)
+
+        #expect(Array(health.deleteAttempts.dropFirst(attempts)) == [.caffeine])
+        #expect(health.live.isEmpty)
+        #expect(try reopenedJournal.logs(for: key)[id]?[.caffeine]?.intent == .removed)
+    }
+
+    private func journalDirectory() -> URL {
+        URL.cachesDirectory.appendingPathComponent("ryft-hydration-health-test-\(UUID().uuidString)", isDirectory: true)
     }
 }
 
@@ -401,6 +612,13 @@ private extension HealthKitHydrationSyncTests {
         }
 
         struct ReadFailure: Error {}
+        struct SharingDenied: Error {}
+
+        struct Versions {
+            let waterKey: String
+            let waterVersion: Int
+            let caffeineVersion: Int
+        }
 
         var isAvailable = true
         var allowsWater = true
@@ -415,22 +633,74 @@ private extension HealthKitHydrationSyncTests {
         var lastExclusions: Set<UUID> = []
         var reads = 0
         var readFails = false
+        var live: [String: HydrationStoredSample] = [:]
+        var cannotResolveSavedSamples = false
+        var lookups: [String] = []
+        var writes: [Versions] = []
+        var deleteAttempts: [HydrationHealthKind] = []
+        private var legacy: Set<UUID> = []
+        private var lastDeletedLog: UUID?
 
         func requestHydrationAccess() async throws { requests += 1 }
         func canWrite(_ kind: HydrationHealthKind) -> Bool { kind == .water ? allowsWater : allowsCaffeine }
 
-        func save(waterMl: Int, caffeineMg: Double?, at date: Date, logID: UUID) async throws -> HydrationSampleIDs {
+        func save(_ samples: [HydrationHealthKind: HydrationSampleWrite], at date: Date,
+                  for identity: HydrationSampleIdentity) async throws {
             await beforeSave?()
-            let ids = HydrationSampleIDs(water: UUID(), caffeine: caffeineMg == nil ? nil : UUID())
-            saves.append(.init(log: logID, waterMl: waterMl, caffeineMg: caffeineMg, date: date))
-            saved[logID] = ids
-            events.append(.save(logID))
-            return ids
+            for (kind, write) in samples {
+                let key = identity.syncIdentifier(for: kind)
+                if write.version > (live[key]?.version ?? 0) {
+                    live[key] = HydrationStoredSample(id: UUID(), version: write.version)
+                }
+            }
+            let waterKey = identity.syncIdentifier(for: .water)
+            let caffeineKey = identity.syncIdentifier(for: .caffeine)
+            writes.append(.init(waterKey: waterKey, waterVersion: samples[.water]?.version ?? 0,
+                                caffeineVersion: samples[.caffeine]?.version ?? 0))
+            if let water = live[waterKey] {
+                saved[identity.logID] = HydrationSampleIDs(water: water.id, caffeine: live[caffeineKey]?.id)
+            }
+            saves.append(.init(log: identity.logID, waterMl: Int(samples[.water]?.amount ?? 0),
+                               caffeineMg: samples[.caffeine]?.amount, date: date))
+            lastDeletedLog = nil
+            events.append(.save(identity.logID))
         }
 
-        func deleteOwnSamples(_ ids: [UUID]) async throws {
-            deleted.append(ids)
-            events.append(.delete(ids))
+        func ownSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity) async throws -> HydrationStoredSample? {
+            let key = identity.syncIdentifier(for: kind)
+            lookups.append(key)
+            if cannotResolveSavedSamples, live[key] != nil { throw ReadFailure() }
+            return live[key]
+        }
+
+        func makeLegacy(_ identity: HydrationSampleIdentity) {
+            for kind in HydrationHealthKind.allCases {
+                if let sample = live.removeValue(forKey: identity.syncIdentifier(for: kind)) {
+                    legacy.insert(sample.id)
+                }
+            }
+        }
+
+        func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity,
+                             legacyID: UUID?) async throws {
+            deleteAttempts.append(kind)
+            guard canWrite(kind) else { throw SharingDenied() }
+            let id: UUID?
+            if let legacyID {
+                id = legacy.remove(legacyID)
+            } else {
+                id = live.removeValue(forKey: identity.syncIdentifier(for: kind))?.id
+            }
+            guard let id else { return }
+            if lastDeletedLog == identity.logID, let last = deleted.popLast() {
+                let ids = last + [id]
+                deleted.append(ids)
+                events[events.count - 1] = .delete(ids)
+            } else {
+                deleted.append([id])
+                events.append(.delete([id]))
+            }
+            lastDeletedLog = identity.logID
         }
 
         func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int {

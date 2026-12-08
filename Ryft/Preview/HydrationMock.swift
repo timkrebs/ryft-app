@@ -117,7 +117,8 @@ enum HydrationMock {
     private struct StickerWriter: NFCTagWriter {
         var error: NFCTagWriteError?
 
-        func write(tagID: UUID) async throws {
+        func write(tagID: UUID, confirming contents: HydrationTagContents?) async throws {
+            if case .needsOverwrite(let found) = error, found == contents { return }
             if let error { throw error }
         }
     }
@@ -140,6 +141,7 @@ private final class MockHydrationHealthStore: HydrationHealthStore {
     let isAvailable = true
     let allowsWrites: Bool
     let waterMl: Int
+    private var samples: [String: HydrationStoredSample] = [:]
 
     init(allowsWrites: Bool = true, waterMl: Int = 0) {
         self.allowsWrites = allowsWrites
@@ -149,11 +151,20 @@ private final class MockHydrationHealthStore: HydrationHealthStore {
     func requestHydrationAccess() async throws {}
     func canWrite(_ kind: HydrationHealthKind) -> Bool { allowsWrites }
 
-    func save(waterMl: Int, caffeineMg: Double?, at date: Date, logID: UUID) async throws -> HydrationSampleIDs {
-        HydrationSampleIDs(water: UUID(), caffeine: caffeineMg.map { _ in UUID() })
+    func save(_ writes: [HydrationHealthKind: HydrationSampleWrite], at date: Date,
+              for identity: HydrationSampleIdentity) async throws {
+        for (kind, write) in writes {
+            samples[identity.syncIdentifier(for: kind)] = HydrationStoredSample(id: UUID(), version: write.version)
+        }
     }
 
-    func deleteOwnSamples(_ ids: [UUID]) async throws {}
+    func ownSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity) async throws -> HydrationStoredSample? {
+        samples[identity.syncIdentifier(for: kind)]
+    }
+
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws {
+        samples[identity.syncIdentifier(for: kind)] = nil
+    }
     func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int { waterMl }
 }
 

@@ -18,8 +18,77 @@ struct NFCTagWriterServiceTests {
         let written = try #require(await session.writtenRecords.first)
         let uri = NDEFURIRecord(tagID: tagID)
         #expect(uri.matches(tnf: written.tnf, type: written.type, payload: written.payload))
-        #expect(events == [.started, .connected, .queried, .wrote(1), .read,
+        #expect(events == [.started, .connected, .queried, .read, .wrote(1), .read,
                            .invalidated(String(localized: "Sticker written."), isError: false)])
+    }
+
+    @Test func aSingleEmptyRecordCanBeWrittenWithoutConfirmation() async throws {
+        let session = FakeNDEFWriteSession(contents: [.init(tnf: 0, type: Data(), payload: Data())])
+
+        try await writer(session).write(tagID: tagID)
+
+        #expect(await session.writtenRecords == [NDEFURIRecord(tagID: tagID).record])
+    }
+
+    @Test func theSelectedStickersOwnURLCanBeWrittenAgain() async throws {
+        let records = [NDEFURIRecord(tagID: tagID).record]
+        let session = FakeNDEFWriteSession(contents: records)
+
+        try await writer(session).write(tagID: tagID)
+
+        #expect(await session.writtenRecords == records)
+    }
+
+    @Test(arguments: [false, true])
+    func anotherRyftStickerNeedsConfirmationBeforeAnyWrite(_ includesOtherRecords: Bool) async {
+        let otherID = UUID()
+        var records = [NDEFURIRecord(tagID: otherID).record]
+        if includesOtherRecords { records.append(foreignRecord(1)) }
+        let found = HydrationTagContents(records)
+        let session = FakeNDEFWriteSession(contents: records)
+
+        #expect(found.kind == .otherSticker(otherID))
+        await expectFailure(.needsOverwrite(found), in: session, after: [.started, .connected, .queried, .read])
+        #expect(await session.writtenRecords.isEmpty)
+    }
+
+    @Test func foreignContentNeedsConfirmationBeforeAnyWrite() async {
+        let records = [foreignRecord(1)]
+        let found = HydrationTagContents(records)
+        let session = FakeNDEFWriteSession(contents: records)
+
+        #expect(found.kind == .foreign)
+        await expectFailure(.needsOverwrite(found), in: session, after: [.started, .connected, .queried, .read])
+        #expect(await session.writtenRecords.isEmpty)
+    }
+
+    @Test func confirmedOverwriteWritesAfterReadingTheSameContentsAgain() async throws {
+        let records = [NDEFURIRecord(tagID: UUID()).record]
+        let first = FakeNDEFWriteSession(contents: records)
+        let second = FakeNDEFWriteSession(contents: records)
+        let failure = await #expect(throws: NFCTagWriteError.self) { try await writer(first).write(tagID: tagID) }
+        guard case .needsOverwrite(let found) = failure else {
+            Issue.record("Expected an overwrite request.")
+            return
+        }
+
+        try await writer(second).write(tagID: tagID, confirming: found)
+
+        #expect(await first.writtenRecords.isEmpty)
+        #expect(await second.writtenRecords == [NDEFURIRecord(tagID: tagID).record])
+        #expect(await second.events == [.started, .connected, .queried, .read, .wrote(1), .read,
+                                        .invalidated(String(localized: "Sticker written."), isError: false)])
+    }
+
+    @Test func changedContentsRequireFreshConfirmationEvenWhenBothMessagesAreForeign() async {
+        let oldRecords = [foreignRecord(1)]
+        let newRecords = [foreignRecord(2)]
+        let session = FakeNDEFWriteSession(contents: newRecords)
+
+        await #expect(throws: NFCTagWriteError.needsOverwrite(HydrationTagContents(newRecords))) {
+            try await writer(session).write(tagID: tagID, confirming: HydrationTagContents(oldRecords))
+        }
+        #expect(await session.writtenRecords.isEmpty)
     }
 
     @Test func unavailableStopsBeforeCreatingASession() async {
@@ -73,21 +142,21 @@ struct NFCTagWriterServiceTests {
     func writeErrorsDoNotReadBack(_ code: NFCReaderError.Code, _ error: NFCTagWriteError) async {
         let session = FakeNDEFWriteSession(writeError: NFCReaderError(code))
 
-        await expectFailure(error, in: session, after: [.started, .connected, .queried, .wrote(1)])
+        await expectFailure(error, in: session, after: [.started, .connected, .queried, .read, .wrote(1)])
     }
 
     @Test func aDifferentPayloadFailsVerification() async {
         let record = NDEFRecord(tnf: 0x01, type: Data([0x55]), payload: Data([0x04]))
         let session = FakeNDEFWriteSession(readBack: [record])
 
-        await expectFailure(.verificationFailed, in: session, after: [.started, .connected, .queried, .wrote(1), .read])
+        await expectFailure(.verificationFailed, in: session, after: [.started, .connected, .queried, .read, .wrote(1), .read])
     }
 
     @Test func twoMatchingRecordsFailVerification() async {
         let record = NDEFURIRecord(tagID: tagID).record
         let session = FakeNDEFWriteSession(readBack: [record, record])
 
-        await expectFailure(.verificationFailed, in: session, after: [.started, .connected, .queried, .wrote(1), .read])
+        await expectFailure(.verificationFailed, in: session, after: [.started, .connected, .queried, .read, .wrote(1), .read])
     }
 
     @Test func errorMessagesAreNonemptyAndDistinct() {
@@ -101,6 +170,10 @@ struct NFCTagWriterServiceTests {
 
     private func writer(_ session: FakeNDEFWriteSession) -> NFCTagWriterService {
         NFCTagWriterService(isAvailable: { true }, makeSession: { session })
+    }
+
+    private func foreignRecord(_ value: UInt8) -> NDEFRecord {
+        NDEFRecord(tnf: 0x01, type: Data([0x54]), payload: Data([value]))
     }
 
     private func expectFailure(_ error: NFCTagWriteError, in session: FakeNDEFWriteSession,
@@ -120,17 +193,20 @@ private actor FakeNDEFWriteSession: NDEFWriteSession {
     private let detectionError: NFCReaderError?
     private let connectionError: NFCReaderError?
     private let writeError: NFCReaderError?
+    private let contents: [NDEFRecord]
     private let readBack: [NDEFRecord]?
     private(set) var events: [Event] = []
     private(set) var writtenRecords: [NDEFRecord] = []
 
     init(status: NDEFTagStatus = .readWrite, capacity: Int = 100, detectionError: NFCReaderError? = nil,
-         connectionError: NFCReaderError? = nil, writeError: NFCReaderError? = nil, readBack: [NDEFRecord]? = nil) {
+         connectionError: NFCReaderError? = nil, writeError: NFCReaderError? = nil, contents: [NDEFRecord] = [],
+         readBack: [NDEFRecord]? = nil) {
         self.status = status
         self.capacity = capacity
         self.detectionError = detectionError
         self.connectionError = connectionError
         self.writeError = writeError
+        self.contents = contents
         self.readBack = readBack
     }
 
@@ -157,7 +233,7 @@ private actor FakeNDEFWriteSession: NDEFWriteSession {
 
     func read() async throws -> [NDEFRecord] {
         events.append(.read)
-        return readBack ?? writtenRecords
+        return writtenRecords.isEmpty ? contents : (readBack ?? writtenRecords)
     }
 
     func invalidate(message: String, isError: Bool) async {

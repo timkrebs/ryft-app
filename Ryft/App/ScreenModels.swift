@@ -159,11 +159,12 @@ final class ScreenModels {
                 hydrationHealth?.accountChanged()
             }
             if previous.dataGate != current.dataGate, current.dataGate == .gate(.consentRequired) {
-                hydrationHealth?.consentClosed()
+                hydrationHealth?.consentGateClosed()
             }
             if previous.account != current.account || (!previous.enabled && current.enabled)
                 || (previous.dataGate != nil && current.dataGate == nil)
                 || (previous.erasureGate != nil && current.erasureGate == nil) {
+                hydrationHealth?.retryPending()
                 Task { await hydration?.syncAfterGateChange() }
             }
         })

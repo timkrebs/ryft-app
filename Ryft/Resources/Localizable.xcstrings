@@ -12014,6 +12014,22 @@
         }
       }
     },
+    "Confirm the overwrite in RYFT." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm the overwrite in RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätige das Überschreiben in RYFT."
+          }
+        }
+      }
+    },
     "Confirming…" : {
       "comment" : "Trailing words on a RYFT Plus product row while Apple's purchase confirmation is on screen.",
       "localizations" : {
@@ -19318,6 +19334,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit überschritten"
+          }
+        }
+      }
+    },
+    "Overwrite" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overwrite"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überschreiben"
+          }
+        }
+      }
+    },
+    "Overwrite sticker?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overwrite sticker?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufkleber überschreiben?"
           }
         }
       }
@@ -29444,6 +29492,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dies sendet den Lebensmitteleintrag zur Katalogprüfung. Dein Mahlzeitenprotokoll bleibt privat."
+          }
+        }
+      }
+    },
+    "This sticker holds other content." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker holds other content."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber enthält andere Inhalte."
+          }
+        }
+      }
+    },
+    "This sticker is set up as “%@”." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker is set up as “%@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber ist als „%@“ eingerichtet."
+          }
+        }
+      }
+    },
+    "This sticker is set up for another drink." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This sticker is set up for another drink."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Aufkleber ist für ein anderes Getränk eingerichtet."
           }
         }
       }

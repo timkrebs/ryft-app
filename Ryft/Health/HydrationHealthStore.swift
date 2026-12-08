@@ -1,7 +1,7 @@
 import Foundation
 import HealthKit
 
-enum HydrationHealthKind: CaseIterable {
+enum HydrationHealthKind: String, CaseIterable, Codable {
     case water, caffeine
 
     fileprivate var type: HKQuantityType {
@@ -24,6 +24,18 @@ struct HydrationSampleIDs: Codable, Equatable, Sendable {
     let caffeine: UUID?
 
     var all: [UUID] { [water] + (caffeine.map { [$0] } ?? []) }
+
+    subscript(kind: HydrationHealthKind) -> UUID? { kind == .water ? water : caffeine }
+}
+
+struct HydrationStoredSample {
+    let id: UUID
+    let version: Int
+}
+
+struct HydrationSampleWrite {
+    let amount: Double
+    let version: Int
 }
 
 @MainActor
@@ -31,8 +43,10 @@ protocol HydrationHealthStore: AnyObject {
     var isAvailable: Bool { get }
     func requestHydrationAccess() async throws
     func canWrite(_ kind: HydrationHealthKind) -> Bool
-    func save(waterMl: Int, caffeineMg: Double?, at date: Date, logID: UUID) async throws -> HydrationSampleIDs
-    func deleteOwnSamples(_ ids: [UUID]) async throws
+    func save(_ samples: [HydrationHealthKind: HydrationSampleWrite], at date: Date,
+              for identity: HydrationSampleIdentity) async throws
+    func ownSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity) async throws -> HydrationStoredSample?
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws
     func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int
 }
 
@@ -64,37 +78,46 @@ extension HealthKitManager: HydrationHealthStore {
         store.authorizationStatus(for: kind.type) == .sharingAuthorized
     }
 
-    func save(waterMl: Int, caffeineMg: Double?, at date: Date, logID: UUID) async throws -> HydrationSampleIDs {
-        func sample(_ kind: HydrationHealthKind, amount: Double) -> HKQuantitySample {
-            HKQuantitySample(type: kind.type, quantity: HKQuantity(unit: kind.unit, doubleValue: amount),
-                             start: date, end: date, metadata: [HKMetadataKeyExternalUUID: logID.uuidString])
+    func save(_ samples: [HydrationHealthKind: HydrationSampleWrite], at date: Date,
+              for identity: HydrationSampleIdentity) async throws {
+        let objects = samples.map { kind, sample in
+            HKQuantitySample(type: kind.type, quantity: HKQuantity(unit: kind.unit, doubleValue: sample.amount),
+                             start: date, end: date, metadata: [
+                                 HKMetadataKeyExternalUUID: identity.logID.uuidString,
+                                 HKMetadataKeySyncIdentifier: identity.syncIdentifier(for: kind),
+                                 HKMetadataKeySyncVersion: NSNumber(value: sample.version),
+                             ])
         }
-        let water = sample(.water, amount: Double(waterMl))
-        let caffeine = caffeineMg.flatMap {
-            $0 > 0 && canWrite(.caffeine) ? sample(.caffeine, amount: $0) : nil
-        }
-        try await store.save([water] + (caffeine.map { [$0] } ?? []))
-        return HydrationSampleIDs(water: water.uuid, caffeine: caffeine?.uuid)
+        try await store.save(objects)
     }
 
-    func deleteOwnSamples(_ ids: [UUID]) async throws {
-        let ids = Set(ids)
-        guard !ids.isEmpty else { return }
-        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-            HKQuery.predicateForObjects(with: ids),
+    func ownSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity) async throws -> HydrationStoredSample? {
+        let predicate = Self.ownHydrationPredicate(kind, identity: identity)
+        let query = HKSampleQueryDescriptor(predicates: [.quantitySample(type: kind.type, predicate: predicate)],
+                                            sortDescriptors: [])
+        return try await query.result(for: store).map {
+            HydrationStoredSample(id: $0.uuid, version: ($0.metadata?[HKMetadataKeySyncVersion] as? NSNumber)?.intValue ?? 0)
+        }.max { $0.version < $1.version }
+    }
+
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws {
+        let predicate: NSPredicate
+        if let legacyID {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                HKQuery.predicateForObject(with: legacyID), HKQuery.predicateForObjects(from: .default()),
+            ])
+        } else {
+            predicate = Self.ownHydrationPredicate(kind, identity: identity)
+        }
+        _ = try await store.deleteObjects(of: kind.type, predicate: predicate)
+    }
+
+    private static func ownHydrationPredicate(_ kind: HydrationHealthKind, identity: HydrationSampleIdentity) -> NSPredicate {
+        NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier,
+                                        allowedValues: [identity.syncIdentifier(for: kind)]),
             HKQuery.predicateForObjects(from: .default()),
         ])
-        var remaining = ids.count
-        var deletionError: Error?
-        // A water-only drink can be erased even when iOS denied caffeine sharing.
-        for kind in HydrationHealthKind.allCases where remaining > 0 {
-            do {
-                remaining -= try await store.deleteObjects(of: kind.type, predicate: predicate)
-            } catch {
-                deletionError = deletionError ?? error
-            }
-        }
-        if remaining > 0, let deletionError { throw deletionError }
     }
 
     func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int {

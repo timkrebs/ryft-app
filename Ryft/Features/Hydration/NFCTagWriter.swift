@@ -1,7 +1,11 @@
 import Foundation
 
 protocol NFCTagWriter {
-    func write(tagID: UUID) async throws
+    func write(tagID: UUID, confirming contents: HydrationTagContents?) async throws
+}
+
+extension NFCTagWriter {
+    func write(tagID: UUID) async throws { try await write(tagID: tagID, confirming: nil) }
 }
 
 struct NDEFURIRecord {
@@ -33,6 +37,7 @@ enum NFCTagWriteError: Error, Equatable {
     case unsupported
     case timeout
     case verificationFailed
+    case needsOverwrite(HydrationTagContents)
 
     var message: String {
         switch self {
@@ -43,14 +48,52 @@ enum NFCTagWriteError: Error, Equatable {
         case .unsupported: String(localized: "This sticker isn’t supported.")
         case .timeout: String(localized: "The NFC session timed out.")
         case .verificationFailed: String(localized: "The link on the sticker couldn’t be verified.")
+        case .needsOverwrite: String(localized: "Confirm the overwrite in RYFT.")
         }
     }
 }
 
-struct NDEFRecord: Sendable {
+struct HydrationTagContents: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case otherSticker(UUID)
+        case foreign
+    }
+
+    let kind: Kind
+    // Include every record and identifier, so even two foreign messages must match byte for byte.
+    let records: [NDEFRecord]
+
+    init(_ records: [NDEFRecord], selectedTagID: UUID? = nil) {
+        self.records = records
+        if let id = records.lazy.compactMap(\.hydrationTagID).first(where: { $0 != selectedTagID }) {
+            kind = .otherSticker(id)
+        } else {
+            kind = .foreign
+        }
+    }
+}
+
+struct NDEFRecord: Equatable, Sendable {
     let tnf: UInt8
     let type: Data
     let payload: Data
+    var identifier = Data()
+
+    var isEmpty: Bool { tnf == 0 && type.isEmpty && payload.isEmpty && identifier.isEmpty }
+
+    fileprivate var hydrationTagID: UUID? {
+        guard tnf == 0x01, type == Data([0x55]), let prefix = payload.first,
+              let value = String(data: payload.dropFirst(), encoding: .utf8) else { return nil }
+        let address: String
+        switch prefix {
+        case 0x00: address = value
+        case 0x04: address = "https://" + value
+        default: return nil
+        }
+        guard let url = URL(string: address), url.scheme?.lowercased() == "https",
+              case .hydrationTag(let id) = AppRoute(url: url) else { return nil }
+        return id
+    }
 }
 
 enum NDEFTagStatus: Sendable {

@@ -20,7 +20,7 @@ struct NFCTagWriterService: NFCTagWriter {
         self.makeSession = makeSession
     }
 
-    func write(tagID: UUID) async throws {
+    func write(tagID: UUID, confirming contents: HydrationTagContents?) async throws {
         guard isAvailable() else { throw NFCTagWriteError.unavailable }
         guard !Task.isCancelled else { throw NFCTagWriteError.cancelled }
         let session = makeSession()
@@ -37,6 +37,16 @@ struct NFCTagWriterService: NFCTagWriter {
             case .readWrite: break
             }
             guard uri.messageLength <= capacity else { throw NFCTagWriteError.capacityTooSmall }
+            let existing = try await session.read()
+            let blank = existing.isEmpty || (existing.count == 1 && existing.first?.isEmpty == true)
+            let own = existing.count == 1 && existing.first.map {
+                uri.matches(tnf: $0.tnf, type: $0.type, payload: $0.payload)
+            } == true
+            if !blank && !own {
+                let found = HydrationTagContents(existing, selectedTagID: tagID)
+                guard found == contents else { throw NFCTagWriteError.needsOverwrite(found) }
+            }
+            try Task.checkCancellation()
             try await session.write([uri.record])
             let records = try await session.read()
             guard records.count == 1, let record = records.first,
@@ -149,9 +159,13 @@ private final class CoreNFCWriteSession: NSObject, NDEFWriteSession, NFCNDEFRead
 
     func write(_ records: [NDEFRecord]) async throws {
         return try await withTag { tag, complete in
+            guard tag.isAvailable else {
+                complete(.failure(NFCTagWriteError.unsupported))
+                return
+            }
             let message = NFCNDEFMessage(records: records.map { record in
                 NFCNDEFPayload(format: NFCTypeNameFormat(rawValue: record.tnf) ?? .empty,
-                               type: record.type, identifier: Data(), payload: record.payload)
+                               type: record.type, identifier: record.identifier, payload: record.payload)
             })
             tag.writeNDEF(message) { error in
                 if let error { complete(.failure(error)) } else { complete(.success(())) }
@@ -162,11 +176,14 @@ private final class CoreNFCWriteSession: NSObject, NDEFWriteSession, NFCNDEFRead
     func read() async throws -> [NDEFRecord] {
         try await withTag { tag, complete in
             tag.readNDEF { message, error in
-                if let error {
+                if (error as? NFCReaderError)?.code == .ndefReaderSessionErrorZeroLengthMessage {
+                    complete(.success([]))
+                } else if let error {
                     complete(.failure(error))
                 } else {
                     complete(.success(message?.records.map {
-                        NDEFRecord(tnf: $0.typeNameFormat.rawValue, type: $0.type, payload: $0.payload)
+                        NDEFRecord(tnf: $0.typeNameFormat.rawValue, type: $0.type, payload: $0.payload,
+                                   identifier: $0.identifier)
                     } ?? []))
                 }
             }

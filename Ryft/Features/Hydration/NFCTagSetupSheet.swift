@@ -61,6 +61,13 @@ struct NFCTagSetupSheet: View {
     @State private var pendingWrite: UUID?
     @State private var writingSticker = false
     @State private var writeResult: Result<Void, NFCTagWriteError>?
+    @State private var overwriteRequest: OverwriteRequest?
+    @State private var confirmedOverwrite: OverwriteRequest?
+
+    private struct OverwriteRequest {
+        let contents: HydrationTagContents
+        let account: AccountBinding
+    }
 
     init(store: HydrationStore, tagID: UUID, mode: Mode, preset: HydrationTag? = nil,
          writer: any NFCTagWriter = NFCTagWriterService(), writeError: NFCTagWriteError? = nil,
@@ -137,6 +144,27 @@ struct NFCTagSetupSheet: View {
         .task(id: writingSticker) {
             if writingSticker { await writeSticker() }
         }
+        .confirmationDialog("Overwrite sticker?", isPresented: Binding(get: { overwriteRequest != nil }, set: {
+            if !$0 { overwriteRequest = nil }
+        }), titleVisibility: .visible, presenting: overwriteRequest) { request in
+            Button("Overwrite", role: .destructive) {
+                guard request.account.isCurrent(in: env) else { return }
+                confirmedOverwrite = request
+                writingSticker = true
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { request in
+            switch request.contents.kind {
+            case .otherSticker(let id):
+                if let name = store.tag(id)?.name ?? store.deletedTagSnapshot(id)?.name {
+                    Text("This sticker is set up as “\(name)”.")
+                } else {
+                    Text("This sticker is set up for another drink.")
+                }
+            case .foreign:
+                Text("This sticker holds other content.")
+            }
+        }
     }
 
     @ViewBuilder private var stickerWriteFeedback: some View {
@@ -151,18 +179,26 @@ struct NFCTagSetupSheet: View {
     }
 
     private func writeSticker() async {
-        defer { writingSticker = false }
+        defer {
+            confirmedOverwrite = nil
+            writingSticker = false
+        }
         let account = AccountBinding(env)
         guard store.scanAvailable, currentMode.writeTitle != nil else { return }
+        if let confirmedOverwrite, confirmedOverwrite.account != account { return }
         let result: Result<Void, NFCTagWriteError>
         do {
-            try await writer.write(tagID: tagID)
+            try await writer.write(tagID: tagID, confirming: confirmedOverwrite?.contents)
             result = .success(())
         } catch {
             result = .failure(error as? NFCTagWriteError ?? .unsupported)
         }
         guard !Task.isCancelled, account.isCurrent(in: env), store.scanAvailable else { return }
-        writeResult = result
+        if case .failure(.needsOverwrite(let contents)) = result {
+            overwriteRequest = OverwriteRequest(contents: contents, account: account)
+        } else {
+            writeResult = result
+        }
     }
 
     private var form: some View {

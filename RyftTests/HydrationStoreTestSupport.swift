@@ -12,16 +12,19 @@ struct HydrationRig {
     let repository: Repository
     let store: HydrationStore
     let healthSync: HealthKitHydrationSync?
+    let healthJournal: HydrationHealthJournal
 
     init(online: Bool = true, persistence: Persistence? = nil, healthStore: (any HydrationHealthStore)? = nil,
-         auth: AuthService? = nil, demo: Bool = false) {
+         auth: AuthService? = nil, demo: Bool = false, healthJournal: HydrationHealthJournal? = nil) {
         let env = AppEnvironment.test(api: platform, clock: clock, auth: auth, flags: [.hydrationEnabled: true],
                                       online: online, persistence: persistence, demo: demo)
         self.env = env
         env.hydrationGate = { _ in nil }
         let repository = Repository(env: env)
         self.repository = repository
-        let healthSync = healthStore.map { HealthKitHydrationSync(env: env, health: $0) }
+        let journal = healthJournal ?? HydrationHealthJournal()
+        self.healthJournal = journal
+        let healthSync = healthStore.map { HealthKitHydrationSync(env: env, health: $0, journal: journal) }
         self.healthSync = healthSync
         store = HydrationStore(env: env, api: api, healthSink: healthSync as (any HydrationHealthSink)? ?? health,
                                externalWater: healthSync,
