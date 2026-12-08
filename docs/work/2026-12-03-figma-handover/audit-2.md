@@ -474,7 +474,7 @@ applies where not repeated. Hand these keys to the designer session.
 
 | Key | Change | Rule |
 | --- | --- | --- |
-| all | The glass is kept; type sizes and muted text colours per `tokens.md`; `Erkenntnisse`; 44 pt targets; draw loading, empty, offline/stale, gated and building states | 3, 4, 5 |
+| all | The glass is kept on the dark page `Prototyp` (the light page `Hell · App` has solid cards and no background light, ADR 0030 §5); type sizes and muted text colours per `tokens.md`; `Erkenntnisse`; 44 pt targets; draw loading, empty, offline/stale, gated and building states | 3, 4, 5 |
 | `o1`–`o3` | The catalog's words ("Konto erstellen"); Apple's own button label; the Google button as built; no fixed 8-step bar (first run counts the account's own steps) | 2, 5 |
 | `o4`–`o8` | Skip on About you and Wear; the Health primer before iOS's sheet with the honest write disclosure; ~~neutral progress~~ the frames' progress (volt active step, decided 2026-12-08, §2 H) with a spoken step caption, counting the account's own steps; no height (not served) | 1, 2 |
 | `t1` | `Tagesform`; "Nicht ganz gut drauf? Status setzen"; the variants without a check-in and without a brief; the sync line; what follows the brief | 1, 2, 5 |

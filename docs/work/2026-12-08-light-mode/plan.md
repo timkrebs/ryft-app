@@ -40,7 +40,8 @@ PR 1 docs ─► PR 2 tokens ─► (after #219) PR 3 components ─► PR 4a He
 
 - **#219, Figma slice D** (`figma/glass`, ADR 0029) builds the dark glass: `GlassSurface`, the glow tile rim and the
   background light, behind `app.glass`. **#220, Figma slice C** (`figma/today-t1`) builds Today `t1`, dark only, behind
-  `today.redesign`. Both merge before PR 3 and PR 4a. Those two PRs add light on top of them and don't rebuild them.
+  `today.redesign`. #219 merges before PR 3, and #220 before PR 4a. PR 3 and PR 4a add light on top of them and don't
+  rebuild them.
 - PR 2 doesn't need #219, but #219 pins its contrast on today's inks (62 % and 48 %). If #219 merges first, PR 2
   re-runs `GlassContrastTests` with Figma's inks (66 % and 54 %), which give more room. If PR 2 merges first, #219
   rebases onto it. Whoever merges second updates the test.
@@ -110,8 +111,14 @@ Owner: ios-developer (tokens), ios-architect (a design note on the appearance pl
     middle and inner tracks, so the track doesn't change, and the test pins the composite in both modes.
 - `make icon`: `scripts/icon-spec.swift` reads `Background` and `TextPrimary` and stops unless a set has exactly one
   entry. It reads the **Dark** entries instead, so the icon stays `#F2F1EC` on `#0A0C0B` (ADR 0016 §4, ADR 0030 §6).
-- Risks: about 45 files set `.preferredColorScheme`, mostly previews. A preview that forces dark stays as it is, and
-  PR 3 and later add the light twin.
+- Forced dark outside the root: some views force `.dark` on their own, not only previews. For example `WelcomeView`
+  and the shared auth scaffold (`AuthComponents.swift`) keep the signed-out flow dark whatever the root says. With
+  the flag on, the root follows the system, but those screens stay dark until the PR that owns them (4f: sign-in and
+  first run) removes their override. PR 2 lists every non-preview `.preferredColorScheme` and
+  `.environment(\.colorScheme, …)` with its owning PR. The camera screens `n4`–`n6` keep theirs on purpose.
+- Previews: about 45 files set `.preferredColorScheme`, mostly previews. Every file a PR touches gets its light
+  preview in that PR (`CLAUDE.md`), so PR 2 adds light previews to the files it changes, for example
+  `LaunchHost.swift`. Files PR 2 doesn't touch get theirs in the PR that does.
 
 ## PR 3 · `design: shared components in light and dark`
 
@@ -120,7 +127,7 @@ Owner: ui-designer (spec check against `komponenten.md`), ios-developer, test-en
 | Component | Figma | Change |
 | --- | --- | --- |
 | `Card`, `NeutralTile`, `GroupedCard` | Karte `92:1124`, Brief `92:522` | Light: solid `surface`, no stroke, the two shadows. Dark: glass (#219). A card on a card has no shadow. |
-| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour with a radial overlay strongest at the centre: `#0A0C0B` in dark, white in light (66 % at the centre down to 5 % at the end of the gradient radius, stops in `komponenten.md`; the radius reaches past the tile's sides, so the visible edge still has about 18–25 % white), so the edge is closest to the metric colour. In light all text is `textPrimary`. |
+| `GlowTile` | Kachel `92:506`/`511`/`516` | The metric colour with a radial overlay strongest at the centre: `#0A0C0B` in dark, white in light (66 % at the centre down to 5 % at the end of the gradient radius, stops in `komponenten.md`; at the side midpoints the tile has about 18–25 % white, and the rounded corners reach the 5 % end stop), so the edge is closest to the metric colour. In light all text is `textPrimary`. |
 | `PillButton` | Button/Primär `3:31`, Sekundär `3:37`, light `92:1154` | Primary: `textPrimary` fill, `textInverse` label, arrow circle `background`. Secondary: outlined in dark, filled in light. |
 | chips | Chip/Standard `3:39`, Ausgewählt `3:41` | 36 high with a hit area of at least 44. Standard: outlined in dark, filled in light (white on the ground, `background` on a card). |
 | `RyftToggleStyle` | Schalter/An `3:43`, Aus `3:45`, light `92:1133`/`92:1152` | 46 × 28, thumb 22. |
@@ -176,7 +183,9 @@ Known fixes from `tokens.md` → Call-site audit:
   The direct counts above don't include them. The same rule applies, in the PR that owns each screen. Each tab PR
   searches its own screens for every `Theme.warning`, `Theme.alert` and `Theme.accentSecondary` that reaches a `Text`
   through a condition or a computed style.
-- A mark: `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
+- A mark on the ground: `ImportResultView`'s attention glyph is `Theme.warning` on the import page's background,
+  1.53:1 in light. Same fix as the next one.
+- A mark on a card: `DateRangeControl`'s inline exclamation glyph is `Theme.warning`. It sits in a `GroupedCard`
   (`ImportChooseView`), so on the light card `surface` it is 1.73:1; its text is already ink. The glyph gets the 1 pt ink outline, or turns ink with the warning colour beside it.
 
 Each fix lands in the PR in the table above.
