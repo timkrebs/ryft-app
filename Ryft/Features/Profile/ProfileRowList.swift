@@ -196,6 +196,8 @@ struct ProfileRowList: View {
             EmptyView() // The two rows are presented together by MealPhotoPrivacyCard.
         case .analytics:
             AnalyticsOptInRow()
+        case .crashReports:
+            CrashReportsRow()
         case .checkinHistory:
             GroupedRow.action(CheckinHistoryView.title, identifier: "checkin.history.open") {
                 showsCheckinHistory = true

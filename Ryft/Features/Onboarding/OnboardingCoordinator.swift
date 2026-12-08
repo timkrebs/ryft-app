@@ -422,13 +422,13 @@ final class OnboardingCoordinator {
         return FirstRunPlan.make(shown: firstRunShown, due: isDue)
     }
 
-    /// One predicate per counted step, the one its routing uses (`flowStep`, `showsAnalyticsStep`, RootView's Apple
-    /// Health intro, `showsTrackerSetup`): whether this account still gets the screen, not whether it's its turn.
+    /// One predicate per counted step: whether this account still gets the screen, not whether it's its turn.
     /// A new step is one case here and one line in `firstRunScreen`.
     func isDue(_ step: FirstRunStep) -> Bool {
         switch step {
         case .invite, .consent, .aboutYou, .wear: return step.flowStep.map(missing.contains) ?? false
         case .analytics: return env.analytics.showsPrompt
+        case .crashReports: return env.crashReporting.showsPrompt
         case .health: return HealthBootstrap.needsIntro(in: env)
         // The routing's own predicate (`showsNotificationsStep`): the primer is still to be shown on this phone.
         case .notifications: return push?.showsPrimer == true
@@ -442,6 +442,7 @@ final class OnboardingCoordinator {
         if let flowStep { return FirstRunStep(flowStep) }
         if let returningTo = firstRunReturnScreen { return returningTo }
         if showsAnalyticsStep { return .analytics }
+        if showsCrashReportsStep { return .crashReports }
         if isDue(.health) { return .health }
         if showsNotificationsStep { return .notifications }
         if showsTrackerSetup { return .trackerSetup }
@@ -477,8 +478,13 @@ final class OnboardingCoordinator {
             && mayRoute(.analytics)
     }
 
+    var showsCrashReportsStep: Bool {
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && isDue(.crashReports)
+            && mayRoute(.crashReports)
+    }
+
     var showsNotificationsStep: Bool {
-        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep
+        phase == .ready && isFirstRun && flowStep == nil && !showsAnalyticsStep && !showsCrashReportsStep
             && !isDue(.health) && isDue(.notifications) && mayRoute(.notifications)
     }
 
@@ -508,6 +514,11 @@ final class OnboardingCoordinator {
         env.analytics.setOptIn(share)
     }
 
+    func answerCrashReports(_ answer: CrashReporting.OptIn, for account: AccountBinding) {
+        guard account.isCurrent(in: env), !account.demo, !env.auth.isLeaving else { return }
+        env.crashReporting.setAnswer(answer)
+    }
+
     /// What `path`'s next `write` waits for: `gate(facts, path, write)` (ADR 0008). Observable: a new answer, a
     /// refusal or its end re-renders whoever read it.
     func uploadGate(for path: UploadPath, write: UploadWrite = .data) -> UploadGate? {
@@ -531,6 +542,10 @@ final class OnboardingCoordinator {
 
     /// Agree has a version to record: the one on screen (while it runs, the pill shows busy).
     var canAgree: Bool { policyVersion != nil }
+
+    func canAgree(healthConsent: Bool, showsCrashReportsPrompt: Bool) -> Bool {
+        canAgree && healthConsent && (!showsCrashReportsPrompt || env.crashReporting.answer != nil)
+    }
 
     /// The consent step opened with no policy version: one `GET /v1/config` (joined with any read in flight), so the
     /// version agreed to is always one the screen showed. A failure leaves Agree off and the step offers Try again.
@@ -556,6 +571,12 @@ final class OnboardingCoordinator {
     var earlierConsent: Consent? {
         guard let consent = user?.consent, let policyVersion, consent.policyVersion != policyVersion else { return nil }
         return consent
+    }
+
+    var showsCrashReportsOnReconsent: Bool {
+        guard earlierConsent != nil, let policyVersion,
+              CrashReportingPolicy.namingPolicyVersions.contains(policyVersion) else { return false }
+        return env.crashReporting.showsPrompt
     }
 
     /// The gate is only a warning (the platform serves the account), or it's consent,

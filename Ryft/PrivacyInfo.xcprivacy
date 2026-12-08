@@ -8,8 +8,8 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- Everything but opt-in usage analytics is sent to the user's own RYFT account (App Functionality).
-	     Usage analytics (ADR 0026) go to PostHog EU only after the user says yes: not linked, Analytics.
+	<!-- App data goes to the user's own RYFT account. Usage analytics (ADR 0026) go to PostHog EU after opt-in.
+	     Crash reports (ADR 0028) go to Sentry EU after the account accepts a privacy version that names Sentry.
 	     Keep in sync with the App Privacy answers in App Store Connect (docs/APP_STORE.md). -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
@@ -131,7 +131,8 @@
 		     name), and the last Check sync: its day and, per tracker, a result code per data type (no
 		     values, times or source names). No health values. Request durations are network diagnostics for support (this type),
 		     not Performance Data. Analytics: after the opt-in, `error_shown` (the HTTP status bucket and the
-		     error code of an error the app showed; ADR 0026). -->
+		     error code of an error the app showed; ADR 0026). Sentry's device, OS and breadcrumb diagnostics
+		     also serve App Functionality (ADR 0028). The type stays linked because of the support flow. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
@@ -143,6 +144,19 @@
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+			</array>
+		</dict>
+		<!-- Sentry EU (ADR 0028): stack traces for crashes and hangs. Unlinked App Functionality. -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
 		<!-- Opt-in usage analytics (PostHog EU, ADR 0026): which screens and features are used, onboarding
@@ -175,7 +189,8 @@
 			</array>
 		</dict>
 		<!-- The same opt-in analytics: how long a food search took (latency_ms) and a Sync now ran (duration_ms),
-		     each as a range token, never a raw timing. Not linked, no tracking. -->
+		     each as a range token. Sentry's sampled performance traces also serve App Functionality (ADR 0028).
+		     Both uses are unlinked and neither is tracking. -->
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePerformanceData</string>
@@ -186,6 +201,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
 			</array>
 		</dict>
 	</array>

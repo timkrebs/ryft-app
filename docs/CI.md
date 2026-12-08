@@ -360,6 +360,17 @@ these, Xcode creates or renews the distribution certificate and profiles in the 
 `scripts/ExportOptions-upload.plist` (`destination: upload`) sends the build straight to
 App Store Connect.
 
+### Dry run
+
+`gh workflow run nightly.yml -R timkrebs/ryft-app --ref <branch> -f dry_run=true` archives, signs and exports exactly
+as the nightly does, with `scripts/ExportOptions.plist` (`destination: export`) instead of the upload plist. It never
+uploads: "Distribute" and "Tag the build" are skipped, and "Dry run, the signed export" prints the IPA's signing
+authority and team for the app and each extension, then "Clean up" deletes the IPA. It still uses the
+`internal-testflight` key, so cloud signing may create an Apple Development identity, which "Clean up" deletes as
+usual. Use it to prove a new runner before a real build. "Keychain (diagnosis)" (every run, read-only) prints the user,
+the launchd session, the default keychain and whether it's locked: `errSecInternalComponent` at CodeSign means a
+locked or missing keychain.
+
 ### Secrets (Settings → Environments → `internal-testflight` and `external-testflight`)
 
 Each environment holds the same three secrets. Configure `external-testflight` with required reviewers,
@@ -373,9 +384,16 @@ Set them with `gh secret set <NAME> --env <environment>` (it prompts for the val
 | `ASC_ISSUER_ID` | Issuer ID (App Store Connect → Users and Access → Integrations) |
 | `ASC_KEY_P8` | The contents of `AuthKey_<id>.p8`, including the BEGIN/END lines |
 
-Nothing else is secret. `Config/Production.xcconfig` (API URL, Supabase URL,
-publishable key) is committed on purpose, and `make config` builds the local
+`Config/Production.xcconfig` (API URL, Supabase URL, publishable key) is committed on purpose,
+and `make config` builds the local
 xcconfigs from the examples.
+
+### Sentry debug symbols
+
+After archiving and uploading the build, `_testflight.yml` uploads `build/Ryft.xcarchive/dSYMs` to
+`ryft-lab-x5/ryft-ios` at `https://de.sentry.io` for symbolication. Both callers inherit secrets. An optional
+`SENTRY_AUTH_TOKEN` is exposed only to the upload step. A missing token produces a notice and skips the upload.
+The step verifies the pinned `sentry-cli` 3.8.3 via `npx` and waits for Sentry to process the symbols. If the upload cannot complete, distribution continues and CI retains the `sentry-dsyms-<attempt>` artifact for three days.
 
 ### App Store Connect setup (once)
 

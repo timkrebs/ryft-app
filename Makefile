@@ -75,7 +75,7 @@ strings: build
 # the mark's SVG matches the Swift geometry (needs swiftc, i.e. macOS); no retired colour or button in the app, the widget
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
-lint: check-entitlements check-auth-entry check-mark-svg check-ci-warnings
+lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings
 	# Catch missing contract model dependencies without the platform checkout.
 	sh scripts/contract/run.sh --typecheck
 	python3 scripts/lint-strings.py
@@ -161,6 +161,10 @@ check-entitlements:
 # fails any other Release build (RFT-195, docs/AUTH_ROLLOUT.md).
 check-auth-entry: config
 	sh scripts/check-release-auth-entry.sh
+
+.PHONY: check-sentry-dsyms
+check-sentry-dsyms:
+	sh scripts/check-sentry-dsyms.sh
 
 # SwiftFormat (check only) and SwiftLint (fails on errors), the pinned versions CI uses.
 style:

@@ -77,6 +77,7 @@ struct NotificationPrimerTests {
                     switch step {
                     case .invite, .consent, .aboutYou, .wear: flow.contains(step)
                     case .analytics: analytics
+                    case .crashReports: false
                     case .health: true
                     case .notifications: push
                     case .trackerSetup: trackers == ["garmin"]

@@ -21,6 +21,7 @@ Store "What's New".
 - With Hydration enabled, write a drink link to a sticker during setup or from its editor. RYFT asks before overwriting a sticker that holds a different drink link or other content.
 - With Hydration enabled, save logged drinks' water and caffeine to Apple Health if you turn it on, and see water other apps saved there counted in today's total.
 - With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
+- Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
 - The Plus introduction shows meal photos when they’re available with Plus.
 - Choose the meal type on the serving preview when adding a food to a new or existing meal.
