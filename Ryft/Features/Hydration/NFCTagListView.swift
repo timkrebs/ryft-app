@@ -3,6 +3,7 @@ import SwiftUI
 struct NFCTagListView: View {
     let store: HydrationStore
     private let writer: any NFCTagWriter
+    private let healthSync: HealthKitHydrationSync?
 
     @Environment(\.locale) private var locale
     @State private var editor: Editor?
@@ -15,9 +16,10 @@ struct NFCTagListView: View {
         var id: UUID { tag.tagId }
     }
 
-    init(store: HydrationStore, writer: any NFCTagWriter = NFCTagWriterService()) {
+    init(store: HydrationStore, writer: any NFCTagWriter = NFCTagWriterService(), healthSync: HealthKitHydrationSync? = nil) {
         self.store = store
         self.writer = writer
+        self.healthSync = healthSync
     }
 
     var body: some View {
@@ -39,6 +41,9 @@ struct NFCTagListView: View {
                         ForEach(store.recentlyDeletedTags, id: \.tagId) { tag in deletedRow(tag) }
                     }
                 }
+                if let healthSync, healthSync.isAvailable {
+                    healthSettings(healthSync)
+                }
             }
             .frame(maxWidth: SubpageSpec.maxContentWidth)
             .frame(maxWidth: .infinity)
@@ -58,6 +63,30 @@ struct NFCTagListView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Drinks logged with this sticker are kept.")
+        }
+    }
+
+    private func healthSettings(_ sync: HealthKitHydrationSync) -> some View {
+        VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+            GroupedCard {
+                GroupedRow.toggle(Text("Write to Apple Health"), identifier: "hydration.health.write",
+                                  isOn: Binding(get: { sync.writesEnabled }, set: { on in
+                                      Task {
+                                          await sync.setWritesEnabled(on)
+                                          if on { await store.refreshExternalWater() }
+                                      }
+                                  }))
+                    .disabled(sync.isRequestingAccess)
+            }
+            VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+                Text("Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today.")
+                if sync.writeAccessDenied {
+                    Text("You can allow writing in Settings → Health → RYFT.")
+                }
+            }
+            .font(.ryft(.caption))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -106,4 +135,16 @@ struct NFCTagListView: View {
 
 #Preview("Stickers · Recently deleted") {
     HydrationMock.list(.deleted)
+}
+
+#Preview("Stickers · Apple Health off") {
+    HydrationMock.list(.normal, health: .off)
+}
+
+#Preview("Stickers · Apple Health on") {
+    HydrationMock.list(.normal, health: .on)
+}
+
+#Preview("Stickers · Apple Health denied") {
+    HydrationMock.list(.normal, health: .denied)
 }

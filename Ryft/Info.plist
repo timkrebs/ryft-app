@@ -82,9 +82,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>RYFT uses the camera to scan a food barcode or take a photo of your meal, only when you choose to.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising.</string>
+	<string>RYFT reads heart rate, HRV, resting heart rate, breathing rate, blood oxygen, VO₂ max, steps, active energy, sleep and workouts to calculate your recovery, strain and sleep scores. If you choose to share them, RYFT reads weigh-ins for coaching and blood glucose for meal response scores. The data is sent to your RYFT account and never used for advertising. If you give RYFT access to water from Apple Health, water other apps record counts toward your daily total and stays on your iPhone.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>RYFT saves your strength workouts to Apple Health, only if you turn it on. It writes nothing else.</string>
+	<string>RYFT saves your strength workouts, and the water and caffeine of drinks you log, to Apple Health, each only if you turn it on. It writes nothing else.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>RyftAPIURL</key>

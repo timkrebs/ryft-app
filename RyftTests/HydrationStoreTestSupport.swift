@@ -11,14 +11,26 @@ struct HydrationRig {
     let env: AppEnvironment
     let repository: Repository
     let store: HydrationStore
+    let healthSync: HealthKitHydrationSync?
 
-    init(online: Bool = true, persistence: Persistence? = nil) {
-        env = .test(api: platform, clock: clock, flags: [.hydrationEnabled: true], online: online, persistence: persistence)
+    init(online: Bool = true, persistence: Persistence? = nil, healthStore: (any HydrationHealthStore)? = nil,
+         auth: AuthService? = nil, demo: Bool = false) {
+        let env = AppEnvironment.test(api: platform, clock: clock, auth: auth, flags: [.hydrationEnabled: true],
+                                      online: online, persistence: persistence, demo: demo)
+        self.env = env
         env.hydrationGate = { _ in nil }
         let repository = Repository(env: env)
         self.repository = repository
-        store = HydrationStore(env: env, api: api, healthSink: health,
+        let healthSync = healthStore.map { HealthKitHydrationSync(env: env, health: $0) }
+        self.healthSync = healthSync
+        store = HydrationStore(env: env, api: api, healthSink: healthSync as (any HydrationHealthSink)? ?? health,
+                               externalWater: healthSync,
                                refreshConsent: { try await repository.readUserBack(since: $0) })
+        healthSync?.connect(to: store)
+        if healthSync != nil {
+            let grant = Consent(policyVersion: "2026-12-08", grantedAt: clock.now())
+            env.confirmedConsent = { grant }
+        }
         let clock = clock
         api.create = { Self.confirm($0, day: DayFormat.string(from: clock.now())) }
     }
@@ -35,8 +47,8 @@ struct HydrationRig {
     let tagInput = HydrationTagInput(revision: 0, name: "Bottle", volumeMl: 500, drinkType: "water",
                                      defaultMode: .instant, caffeineMg: nil)
 
-    func drink(tag: HydrationTag? = nil, volume: Int = 500) -> UUID {
-        store.logDrink(tag: tag, volumeMl: volume, drinkType: "water", caffeineMg: nil, source: .manual).id
+    func drink(tag: HydrationTag? = nil, volume: Int = 500, caffeine: Double? = nil) -> UUID {
+        store.logDrink(tag: tag, volumeMl: volume, drinkType: "water", caffeineMg: caffeine, source: .manual).id
     }
 
     func goOnline() async {
@@ -64,14 +76,14 @@ struct HydrationRig {
     }
 
     func log(id: UUID = UUID(), tag: HydrationTag? = nil, volume: Int = 500, revision: Int = 1,
-             day: String? = nil, deleted: Bool = false) -> HydrationLog {
+             day: String? = nil, deleted: Bool = false, sampleID: UUID? = nil) -> HydrationLog {
         let date = clock.now()
         return HydrationLog(clientLogId: id, revision: revision, deletedAt: deleted ? date : nil, tagId: deleted ? nil : tag?.tagId,
                             volumeMl: deleted ? nil : volume, drinkType: deleted ? nil : "water", caffeineMg: nil,
                             effectiveHydrationMl: deleted ? nil : volume, factorVersion: nil,
                             loggedAt: deleted ? nil : ISO8601DateFormatter().string(from: date),
                             timezone: deleted ? nil : TimeZone.current.identifier, localDate: deleted ? nil : day ?? today,
-                            source: deleted ? nil : .manual, healthkitSampleUuid: nil, createdAt: deleted ? nil : date,
+                            source: deleted ? nil : .manual, healthkitSampleUuid: sampleID, createdAt: deleted ? nil : date,
                             updatedAt: deleted ? nil : date)
     }
 
@@ -129,12 +141,14 @@ final class HydrationAPIFake: HydrationAPI {
     var getTag: ((UUID) async throws -> HydrationTag)?
     var create: ((HydrationLogInput) async throws -> HydrationLog)?
     var patch: ((UUID, HydrationLogPatch) throws -> HydrationLog)?
+    var beforePatch: (() async -> Void)?
     var put: ((UUID, HydrationTagInput) throws -> HydrationTag)?
     var restore: ((UUID, HydrationTagInput) throws -> HydrationTag)?
     var delete: ((UUID) throws -> Void)?
     var beforeChanges: ((String?) async -> Void)?
     var pages: [Result<HydrationChanges, Error>] = []
     var daily: HydrationDay?
+    private var createdLogs: [UUID: HydrationLog] = [:]
 
     func hydrationTag(id: UUID) async throws -> HydrationTag {
         calls.append(.getTag(id))
@@ -164,13 +178,27 @@ final class HydrationAPIFake: HydrationAPI {
         calls.append(.create(input.clientLogId))
         creates.append(input)
         guard let create else { throw APIError.http(500, "") }
-        return try await create(input)
+        let log = try await create(input)
+        createdLogs[log.clientLogId] = log
+        return log
     }
 
     func patchHydrationLog(id: UUID, patch input: HydrationLogPatch) async throws -> HydrationLog {
         calls.append(.patch(id))
         patches.append(input)
+        await beforePatch?()
         if let patch { return try patch(id, input) }
+        if let prior = createdLogs[id] {
+            let volume = input.volumeMl ?? prior.volumeMl
+            let log = HydrationLog(clientLogId: id, revision: input.revision + 1, deletedAt: nil, tagId: prior.tagId,
+                                   volumeMl: volume, drinkType: prior.drinkType, caffeineMg: input.caffeineMg ?? prior.caffeineMg,
+                                   effectiveHydrationMl: volume, factorVersion: prior.factorVersion, loggedAt: prior.loggedAt,
+                                   timezone: prior.timezone, localDate: prior.localDate, source: prior.source,
+                                   healthkitSampleUuid: input.healthkitSampleUuid ?? prior.healthkitSampleUuid,
+                                   createdAt: prior.createdAt, updatedAt: prior.updatedAt)
+            createdLogs[id] = log
+            return log
+        }
         return HydrationLog(clientLogId: id, revision: input.revision + 1, deletedAt: nil, tagId: nil,
                             volumeMl: input.volumeMl, drinkType: "water", caffeineMg: nil,
                             effectiveHydrationMl: input.volumeMl, factorVersion: nil, loggedAt: nil, timezone: nil,

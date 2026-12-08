@@ -5,6 +5,10 @@ enum HydrationMock {
         case normal, fallback, offline, empty, deleted
     }
 
+    enum HealthSetting {
+        case off, on, denied
+    }
+
     static var bottle: HydrationTag { tags(at: .now).bottle }
 
     static var banner: HydrationScanCoordinator.Banner {
@@ -62,34 +66,45 @@ enum HydrationMock {
                           timezone: TimeZone.current.identifier, source: .nfc)
     }
 
-    @MainActor private static func graph(_ scenario: Scenario) -> (env: AppEnvironment, store: HydrationStore, app: AppState) {
+    @MainActor private static func graph(_ scenario: Scenario, health: MockHydrationHealthStore? = nil)
+        -> (env: AppEnvironment, store: HydrationStore, app: AppState, healthSync: HealthKitHydrationSync?) {
         let env = AppEnvironment.preview(online: scenario != .offline, flags: [.hydrationEnabled: true], demo: false)
         let now = env.clock.now()
         if let account = env.auth.accountID {
             env.persistence.saveDocument(state(scenario, at: now), key: HydrationStore.stateKey(account), at: now)
         }
-        return (env, HydrationStore(env: env), AppState(env: env))
+        let healthSync = health.map { HealthKitHydrationSync(env: env, health: $0) }
+        let store = HydrationStore(env: env, healthSink: healthSync, externalWater: healthSync)
+        healthSync?.connect(to: store)
+        return (env, store, AppState(env: env), healthSync)
     }
 
-    @MainActor static func card(_ scenario: Scenario = .normal) -> some View {
-        let (env, store, app) = graph(scenario)
+    @MainActor static func card(_ scenario: Scenario = .normal, externalWaterMl: Int? = nil) -> some View {
+        let health = externalWaterMl.map { MockHydrationHealthStore(waterMl: $0) }
+        let (env, store, app, healthSync) = graph(scenario, health: health)
         let scan = HydrationScanCoordinator(state: app, store: store)
         return DarkPreview {
             ScrollView {
-                HydrationDashboardCard(store: store, coordinator: scan)
+                HydrationDashboardCard(store: store, coordinator: scan, healthSync: healthSync)
             }
         }
         .environment(\.appEnvironment, env)
     }
 
-    @MainActor static func list(_ scenario: Scenario) -> some View {
-        let (env, store, _) = graph(scenario)
-        return DarkPreview { NFCTagListView(store: store, writer: StickerWriter()).presentedRoot() }
-            .environment(\.appEnvironment, env)
+    @MainActor static func list(_ scenario: Scenario, health: HealthSetting? = nil) -> some View {
+        let mock = health.map { MockHydrationHealthStore(allowsWrites: $0 != .denied) }
+        let (env, store, _, healthSync) = graph(scenario, health: mock)
+        return DarkPreview {
+            NFCTagListView(store: store, writer: StickerWriter(), healthSync: healthSync).presentedRoot()
+        }
+        .environment(\.appEnvironment, env)
+        .task {
+            if health == .on || health == .denied { await healthSync?.setWritesEnabled(true) }
+        }
     }
 
     @MainActor static func setup(_ mode: NFCTagSetupSheet.Mode, writeError: NFCTagWriteError? = nil) -> some View {
-        let (env, store, _) = graph(.deleted)
+        let (env, store, _, _) = graph(.deleted)
         let preset = mode.isSetup ? nil : (mode.revision == 2 ? tags(at: .now).mug : bottle)
         return DarkPreview {
             NFCTagSetupSheet(store: store, tagID: preset?.tagId ?? id(5), mode: mode, preset: preset,
@@ -108,7 +123,7 @@ enum HydrationMock {
     }
 
     @MainActor static func overlay() -> some View {
-        let (env, store, app) = graph(.normal)
+        let (env, store, app, _) = graph(.normal)
         let scan = HydrationScanCoordinator(state: app, store: store)
         return DarkPreview {
             ScrollView {
@@ -118,6 +133,28 @@ enum HydrationMock {
         }
         .environment(\.appEnvironment, env)
     }
+}
+
+@MainActor
+private final class MockHydrationHealthStore: HydrationHealthStore {
+    let isAvailable = true
+    let allowsWrites: Bool
+    let waterMl: Int
+
+    init(allowsWrites: Bool = true, waterMl: Int = 0) {
+        self.allowsWrites = allowsWrites
+        self.waterMl = waterMl
+    }
+
+    func requestHydrationAccess() async throws {}
+    func canWrite(_ kind: HydrationHealthKind) -> Bool { allowsWrites }
+
+    func save(waterMl: Int, caffeineMg: Double?, at date: Date, logID: UUID) async throws -> HydrationSampleIDs {
+        HydrationSampleIDs(water: UUID(), caffeine: caffeineMg.map { _ in UUID() })
+    }
+
+    func deleteOwnSamples(_ ids: [UUID]) async throws {}
+    func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int { waterMl }
 }
 
 extension MockData {

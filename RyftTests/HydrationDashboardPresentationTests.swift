@@ -37,4 +37,12 @@ struct HydrationDashboardPresentationTests {
         #expect(value.guideText(locale: locale) == (sweat == 0 ? "Guide value 2,500 ml (no weight)" : "Guide value 2,900 ml (no weight)"))
         #expect(value.trainingText(locale: locale) == (sweat == 0 ? nil : "2,500 + 400 from training"))
     }
+
+    @Test(arguments: [0, 1_234])
+    func reportsAppleHealthWaterOnlyWhenPositive(_ healthMl: Int) {
+        let value = HydrationDashboardPresentation(totalMl: healthMl + 500, healthMl: healthMl,
+                                                   goal: .local(HydrationGuide.goal(bodyMassKg: nil, sweatMl: 0)))
+
+        #expect(value.healthText(locale: locale) == (healthMl == 0 ? nil : "1,234 ml from Apple Health"))
+    }
 }

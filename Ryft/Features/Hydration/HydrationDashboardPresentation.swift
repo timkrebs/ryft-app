@@ -2,6 +2,7 @@ import Foundation
 
 struct HydrationDashboardPresentation {
     let totalMl: Int
+    var healthMl: Int = 0
     let goal: HydrationStore.Goal
 
     var fraction: Double {
@@ -33,6 +34,12 @@ struct HydrationDashboardPresentation {
         let base = Self.number(goal.baseMl, locale: locale)
         let training = Self.number(goal.sweatMl, locale: locale)
         return String(localized: "\(base) + \(training) from training", locale: locale)
+    }
+
+    func healthText(locale: Locale) -> String? {
+        guard healthMl > 0 else { return nil }
+        let water = Self.number(healthMl, locale: locale)
+        return String(localized: "\(water) ml from Apple Health", locale: locale)
     }
 
     static func number(_ value: Int, locale: Locale) -> String {

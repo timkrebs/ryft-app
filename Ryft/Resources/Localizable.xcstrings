@@ -499,6 +499,22 @@
         }
       }
     },
+    "%@ ml from Apple Health" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml from Apple Health"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ml aus Apple Health"
+          }
+        }
+      }
+    },
     "%@ ml/kg/min" : {
       "localizations" : {
         "en" : {
@@ -21244,6 +21260,22 @@
         }
       }
     },
+    "Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves each drink’s water and caffeine to Apple Health. Water other apps save there counts toward today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichert Wasser und Koffein deiner erfassten Getränke in Apple Health. Wasser aus anderen Apps zählt zu deiner heutigen Trinkmenge."
+          }
+        }
+      }
+    },
     "Saving opts in to contextual scoring and recovery calibration. Optional values use Platform defaults." : {
       "localizations" : {
         "de" : {
@@ -29831,6 +29863,22 @@
         }
       }
     },
+    "Today's hydration, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's hydration, %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutige Trinkmenge, %@"
+          }
+        }
+      }
+    },
     "Today's photo logs are used up." : {
       "localizations" : {
         "en" : {
@@ -31841,6 +31889,22 @@
         }
       }
     },
+    "Write to Apple Health" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write to Apple Health"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Apple Health speichern"
+          }
+        }
+      }
+    },
     "years" : {
       "localizations" : {
         "en" : {
@@ -31948,6 +32012,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du kannst Schlaf für die letzten 14 Tage ergänzen."
+          }
+        }
+      }
+    },
+    "You can allow writing in Settings → Health → RYFT." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can allow writing in Settings → Health → RYFT."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst das Speichern unter Einstellungen → Health → RYFT erlauben."
           }
         }
       }

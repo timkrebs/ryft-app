@@ -3,20 +3,34 @@ import Observation
 
 @MainActor
 protocol HydrationHealthSink {
+    func logStaged(_ log: HydrationLog)
     func logConfirmed(_ log: HydrationLog)
+    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?)
+    func deleteSamples(for logID: UUID)
+    func waterSampleID(for logID: UUID) -> UUID?
+    func consentClosed()
+}
+
+extension HydrationHealthSink {
+    func logStaged(_ log: HydrationLog) {}
+    func logConfirmed(_ log: HydrationLog) {}
+    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?) {}
+    func deleteSamples(for logID: UUID) {}
+    func waterSampleID(for logID: UUID) -> UUID? { nil }
+    func consentClosed() {}
 }
 
 @MainActor
 protocol HydrationExternalWater {
     func waterMl(on date: String) -> Int
+    func refreshExternalWater(for day: String) async
 }
 
-private struct NoHydrationHealthSink: HydrationHealthSink {
-    func logConfirmed(_ log: HydrationLog) {}
-}
+private struct NoHydrationHealthSink: HydrationHealthSink {}
 
 private struct NoHydrationExternalWater: HydrationExternalWater {
     func waterMl(on date: String) -> Int { 0 }
+    func refreshExternalWater(for day: String) async {}
 }
 
 @MainActor
@@ -224,13 +238,26 @@ final class HydrationStore {
         guard prepareAccount(), unresolvedCreate(id) != nil else { return }
         state.queue.removeAll { $0.write.logID == id && !$0.write.isErasure }
         staged()
+        healthSink.deleteSamples(for: id)
     }
 
-    var todayTotalMl: Int {
-        guard hasCurrentAccount else { return 0 }
-        return todayLogs.reduce(externalWater.waterMl(on: today)) { total, log in
+    var todayRyftMl: Int {
+        todayLogs.reduce(0) { total, log in
             total + HydrationGuide.effectiveMl(volumeMl: log.volumeMl ?? 0, drinkType: log.drinkType ?? "")
         }
+    }
+
+    var todayHealthMl: Int { hasSignedInAccount && enabled ? externalWater.waterMl(on: today) : 0 }
+    var todayTotalMl: Int { todayRyftMl + todayHealthMl }
+
+    var mirroredHealthSampleIDs: Set<UUID> {
+        guard hasSignedInAccount else { return [] }
+        return Set(state.logs.values.compactMap(\.healthkitSampleUuid))
+    }
+
+    func refreshExternalWater() async {
+        guard prepareAccount(), hasSignedInAccount, enabled, !Task.isCancelled else { return }
+        await externalWater.refreshExternalWater(for: today)
     }
 
     func goal(for date: String) -> Goal {
@@ -262,6 +289,7 @@ final class HydrationStore {
                                       caffeineMg: caffeineMg, loggedAt: format.string(from: now),
                                       timezone: zone.identifier, source: source)
         let durable = enqueue(.createLog(input)).durable
+        healthSink.logStaged(input.localLog)
         return DrinkStaging(id: id, durable: durable)
     }
 
@@ -286,6 +314,7 @@ final class HydrationStore {
             if let caffeine = half.caffeineMg { patch.caffeineMg = .some(caffeine) }
             enqueue(.patchLog(logID, patch))
         }
+        healthSink.logPortionChanged(log, volumeMl: half.volumeMl, caffeineMg: half.caffeineMg)
     }
 
     static func halfPortion(volumeMl: Int, caffeineMg: Double?) -> (volumeMl: Int, caffeineMg: Double?) {
@@ -301,6 +330,34 @@ final class HydrationStore {
         } else {
             enqueue(.deleteLog(logID))
         }
+        healthSink.deleteSamples(for: logID)
+    }
+
+    func healthSampleChanged(logID: UUID, sampleID: UUID?) {
+        guard hasSignedInAccount, let grant = env.confirmedConsent(),
+              env.hydrationWriteHold(.data) != .gate(.consentRequired),
+              let log = state.logs[logID], log.deletedAt == nil, !state.confirmedLogDeletes.contains(logID),
+              !state.queue.contains(where: { $0.write.logID == logID && $0.write.isErasure }) else { return }
+        let patches = state.queue.indices.reversed().compactMap { index -> (index: Int, patch: HydrationLogPatch)? in
+            guard case .patchLog(let id, let patch) = state.queue[index].write, id == logID else { return nil }
+            return (index, patch)
+        }
+        let pendingSampleID = patches.lazy.compactMap { $0.patch.healthkitSampleUuid }.first
+        guard (pendingSampleID ?? log.healthkitSampleUuid) != sampleID else { return }
+        if let last = patches.first, !state.queue[last.index].attempted, state.queue[last.index].conflict == nil,
+           state.queue[last.index].grant == nil || state.queue[last.index].grant == grant {
+            var patch = last.patch
+            patch.healthkitSampleUuid = .some(sampleID)
+            state.queue[last.index].write = .patchLog(logID, patch)
+            staged()
+        } else {
+            enqueue(.patchLog(logID, HydrationLogPatch(revision: log.revision, healthkitSampleUuid: .some(sampleID))))
+        }
+    }
+
+    private func patchLocalHealthSample(for logID: UUID) {
+        guard let id = healthSink.waterSampleID(for: logID) else { return }
+        healthSampleChanged(logID: logID, sampleID: id)
     }
 
     @discardableResult
@@ -341,6 +398,7 @@ final class HydrationStore {
     }
 
     func consentClosed() {
+        healthSink.consentClosed()
         guard prepareAccount(), state.queue.contains(where: { !$0.write.isErasure }) else { return }
         dropDataWrites()
         staged()
@@ -766,11 +824,7 @@ extension HydrationStore {
     }
 
     private func heldBy(_ write: UploadWrite) -> UploadGate? {
-        let gate = env.hydrationGate(write)
-        if write == .data, (gate == nil || gate == .policyUnknown), env.consent.refusals.contains(.consentRequired) {
-            return .gate(.consentRequired)
-        }
-        return gate
+        env.hydrationWriteHold(write)
     }
 
     private func nextWriteIndex(canSendData: Bool) -> Int? {
@@ -818,8 +872,12 @@ extension HydrationStore {
             guard state.queue.contains(where: { $0.id == entry.id }) else { return }
             state.upsert(log)
             try remove(entry)
-            if state.visibleLogs[log.clientLogId] != nil { healthSink.logConfirmed(log) }
+            if state.visibleLogs[log.clientLogId] != nil {
+                healthSink.logConfirmed(log)
+                patchLocalHealthSample(for: log.clientLogId)
+            }
         case .patchLog(let id, let patch):
+            if !entry.attempted { try commitState { $0.queue[index].attempted = true } }
             let log = try await sendData { try await api.patchHydrationLog(id: id, patch: patch) }
             guard state.queue.contains(where: { $0.id == entry.id }) else { return }
             state.upsert(log)
@@ -968,7 +1026,18 @@ extension HydrationStore {
                 let page = try await request(as: owner, allowed: { self.enabled }) {
                     try await api.hydrationChanges(since: since, limit: 200)
                 }
+                let pendingCreates = Set(state.queue.compactMap { entry -> UUID? in
+                    if case .createLog(let input) = entry.write { return input.clientLogId }
+                    return nil
+                })
                 try commitState { $0.apply(page) }
+                for log in page.logs where state.logs[log.clientLogId] == log {
+                    if log.deletedAt != nil {
+                        healthSink.deleteSamples(for: log.clientLogId)
+                    } else if pendingCreates.contains(log.clientLogId) {
+                        patchLocalHealthSample(for: log.clientLogId)
+                    }
+                }
                 if !page.hasMore { return }
             } catch let error as APIError where error.status == 409 && error.code == .hydrationSyncReset && !reset {
                 guard owns(owner) else { throw CancellationError() }

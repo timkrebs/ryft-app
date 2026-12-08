@@ -19,6 +19,7 @@ Store "What's New".
 
 ### Added
 - With Hydration enabled, write a drink link to a sticker during setup or write it again from the sticker’s editor.
+- With Hydration enabled, save logged drinks' water and caffeine to Apple Health if you turn it on, and see water other apps saved there counted in today's total.
 - With Hydration enabled, see today's hydration and guide value in Nutrition, add water from Quick log, and set up and log drinks with RYFT stickers.
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
 - The Plus introduction shows meal photos when they’re available with Plus.

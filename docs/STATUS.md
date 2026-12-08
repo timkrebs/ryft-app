@@ -1,11 +1,17 @@
 # Status — 2026-12-07
 
-## 2026-12-08 · Hydration B2 slice 1
+## 2026-12-08 · Hydration B2 (M11, dark behind `hydration.enabled`, stacked on #211)
 
-- Done. Sticker setup and the live sticker editor write and verify the existing `/h/{uuid}` link through CoreNFC.
-  The writer uses a fakeable session and has localized outcomes in English and German.
-- Open. The iOS lead runs the fake-session tests and checks the previews. Live NFC needs an iPhone and the owner's
-  Near Field Communication Tag Reading capability in Xcode. HealthKit mirroring is scheduled for slice 2.
+- Done. CoreNFC sticker writer (`NFCTagWriterService`): one NDEF URI record `https://ryftlab.de/h/{uuid}`, read back
+  and verified; seven outcomes with EN + DE sentences; "Write sticker" in setup, "Write again" in the editor.
+  `HealthKitHydrationSync`: opt-in switch on the Stickers sheet (asks iOS only then); each live log writes water (mL)
+  and caffeine (mg, when > 0); undo/delete/fed tombstone/50 % remove or replace RYFT's samples by UUID; the water UUID
+  goes to the server as a queued `PATCH healthkit_sample_uuid`; other apps' water for the day shows as "from Apple
+  Health" and counts toward the total. Plan: `docs/work/2026-12-08-hydration-b2/plan.md`.
+- Verified on the simulator only (fakes): 219 tests in the hydration, HealthKit and Nutrition suites, iOS 27.2,
+  1 worker; `make lint`. NFC writing and HealthKit write/read/delete are unverified on a device.
+- Blocked on the owner (Xcode): + Capability → Near Field Communication Tag Reading
+  (`com.apple.developer.nfc.readersession.formats` = `TAG`). Until then the writer reports "NFC is unavailable".
 
 ## 2026-12-08 · Hydration B1 (M11, dark behind `hydration.enabled`)
 
