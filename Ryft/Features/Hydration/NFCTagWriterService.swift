@@ -25,6 +25,7 @@ struct NFCTagWriterService: NFCTagWriter {
         guard !Task.isCancelled else { throw NFCTagWriteError.cancelled }
         let session = makeSession()
         let uri = NDEFURIRecord(tagID: tagID)
+        let expected = [uri.record]
 
         do {
             try await session.detectTag(alertMessage: String(localized: "Hold your iPhone near the sticker."),
@@ -39,20 +40,15 @@ struct NFCTagWriterService: NFCTagWriter {
             guard uri.messageLength <= capacity else { throw NFCTagWriteError.capacityTooSmall }
             let existing = try await session.read()
             let blank = existing.isEmpty || (existing.count == 1 && existing.first?.isEmpty == true)
-            let own = existing.count == 1 && existing.first.map {
-                uri.matches(tnf: $0.tnf, type: $0.type, payload: $0.payload)
-            } == true
+            let own = existing == expected
             if !blank && !own {
                 let found = HydrationTagContents(existing, selectedTagID: tagID)
                 guard found == contents else { throw NFCTagWriteError.needsOverwrite(found) }
             }
             try Task.checkCancellation()
-            try await session.write([uri.record])
+            try await session.write(expected)
             let records = try await session.read()
-            guard records.count == 1, let record = records.first,
-                  uri.matches(tnf: record.tnf, type: record.type, payload: record.payload) else {
-                throw NFCTagWriteError.verificationFailed
-            }
+            guard records == expected else { throw NFCTagWriteError.verificationFailed }
             try Task.checkCancellation()
         } catch {
             let failure = Self.writeError(error)

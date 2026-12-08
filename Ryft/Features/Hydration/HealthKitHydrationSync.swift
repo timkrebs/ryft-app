@@ -8,6 +8,8 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
         var writesEnabled = false
         var requestedAccess = false
         var samples: [UUID: HydrationSampleIDs] = [:]
+        // A later opt-in can only dispatch saves made under that opt-in.
+        var writeSession: UUID?
     }
 
     private struct Owner: Equatable {
@@ -50,9 +52,12 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     func setWritesEnabled(_ on: Bool) async {
         guard let owner = prepareAccount(), isAvailable else { return }
         guard on else {
+            cancelSaves()
             settings.writesEnabled = false
+            settings.writeSession = nil
             denied = false
             persist()
+            retryPending()
             return
         }
         guard !isRequestingAccess else { return }
@@ -70,7 +75,9 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
                 guard sync.owner == owner else { return }
                 sync.settings.requestedAccess = true
             }
-            sync.settings.writesEnabled = sync.health.canWrite(.water)
+            let allowed = sync.health.canWrite(.water)
+            if allowed, !sync.settings.writesEnabled { sync.settings.writeSession = UUID() }
+            sync.settings.writesEnabled = allowed
             sync.denied = !sync.settings.writesEnabled
             sync.persist()
             await sync.reconcilePending(as: owner)
@@ -78,7 +85,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     }
 
     func accountChanged() {
-        cancelPending()
+        cancelSaves()
         denied = false
         externalWater = [:]
         restoreAccount()
@@ -86,9 +93,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     }
 
     func consentClosed() {
-        cancelPending()
-        guard let owner, let key = try? accountKey(for: owner) else { return }
-        try? journal.cancelSaves(account: key)
+        cancelSaves()
         retryPending()
     }
 
@@ -100,57 +105,28 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
         isRequestingAccess = false
     }
 
-    func logStaged(_ log: HydrationLog) {
-        guard let volume = log.volumeMl else { return }
-        write(log, volumeMl: volume, caffeineMg: log.caffeineMg, replacing: false)
+    private func cancelSaves() {
+        cancelPending()
+        if let account = binding?.account { try? journal.cancelSaves(account: journal.accountKey(account)) }
     }
 
-    func logPortionChanged(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?) throws {
-        guard prepareAccount() != nil else { return }
-        guard writesEnabled, env.hydrationDataGrant != nil else {
-            // RYFT can't write the new portion: the old samples would overstate the drink, so they go as on an undo.
-            try deleteSamples(for: log.clientLogId)
-            return
-        }
-        write(log, volumeMl: volumeMl, caffeineMg: caffeineMg, replacing: true)
-    }
-
-    private func write(_ log: HydrationLog, volumeMl: Int, caffeineMg: Double?, replacing: Bool) {
-        guard let owner = prepareAccount(), writesEnabled, let grant = env.hydrationDataGrant,
-              let date = log.loggedAt.flatMap(DateParsing.rfc3339) else { return }
-        enqueue(as: owner) { sync in
-            guard sync.canWrite(as: owner, grant: grant) else { return }
-            guard sync.store?.healthLog(for: log.clientLogId) != nil else { return }
-            guard let key = try? sync.accountKey(for: owner) else { return }
-            let id = HydrationSampleIdentity(accountKey: key, logID: log.clientLogId)
-            let drink = Drink(volumeMl: volumeMl, caffeineMg: caffeineMg, date: date)
-            do {
-                try sync.stageSave(id, revision: log.revision, drink: drink, grant: grant, replacing: replacing)
-                await sync.reconcile(id, as: owner, drink: drink)
-            } catch { return }
-        }
-    }
-
-    func deleteSamples(for logID: UUID) throws {
-        guard let owner = prepareAccount(), health.isAvailable else { return }
-        let id = HydrationSampleIdentity(accountKey: try accountKey(for: owner), logID: logID)
-        try journal.stageDeletion(for: id, legacy: settings.samples[logID])
-        forgetLegacy(id)
-        enqueue(as: owner) { sync in
-            await sync.reconcile(id, as: owner)
-        }
+    func healthSaveAuthorization() -> HydrationHealthChange.Authorization? {
+        guard prepareAccount() != nil, writesEnabled, let grant = env.hydrationDataGrant else { return nil }
+        return .init(grantID: HydrationHealthJournal.grantID(grant), writeSession: settings.writeSession)
     }
 
     func retryPending() {
-        guard let owner else { return }
+        guard let owner = prepareAccount(), let key = accountKey(for: owner) else { return }
+        // Erasures must reach the journal before the account document can be wiped.
+        journalDeletions(account: key)
         enqueue(as: owner) { await $0.reconcilePending(as: owner) }
     }
 
     func waterSampleID(for logID: UUID) -> UUID? {
         guard let owner else { return nil }
-        if let key = try? accountKey(for: owner),
+        if let key = accountKey(for: owner),
            let entry = try? journal.samples(for: .init(accountKey: key, logID: logID))[.water] {
-            return entry.intent == .delete ? nil : (entry.sampleID ?? entry.legacyID)
+            return entry.intent == .delete || entry.intent == .cancelled ? nil : (entry.sampleID ?? entry.legacyID)
         }
         return settings.samples[logID]?.water
     }
@@ -169,7 +145,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
             await sync.reconcilePending(as: owner)
             guard sync.owner == owner, sync.isAvailable else { return }
             var excluded = Set(sync.settings.samples.values.flatMap(\.all))
-            if let key = try? sync.accountKey(for: owner), let logs = try? sync.journal.logs(for: key) {
+            if let key = sync.accountKey(for: owner), let logs = try? sync.journal.logs(for: key) {
                 excluded.formUnion(logs.values.flatMap { $0.values.flatMap { [$0.sampleID, $0.legacyID].compactMap { $0 } } })
             }
             excluded.formUnion(sync.store?.mirroredHealthSampleIDs ?? [])
@@ -195,9 +171,8 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
         return owner
     }
 
-    private func accountKey(for owner: Owner) throws -> String {
-        guard let account = owner.binding.account else { throw CancellationError() }
-        return try journal.accountKey(account)
+    private func accountKey(for owner: Owner) -> String? {
+        owner.binding.account.map(journal.accountKey)
     }
 
     private func forgetLegacy(_ id: HydrationSampleIdentity) {
@@ -234,42 +209,22 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
 }
 
 extension HealthKitHydrationSync {
-    private struct Drink {
-        let volumeMl: Int
-        let caffeineMg: Double?
-        let date: Date
-
-        init(volumeMl: Int, caffeineMg: Double?, date: Date) {
-            self.volumeMl = volumeMl
-            self.caffeineMg = caffeineMg
-            self.date = date
-        }
-
-        init?(_ log: HydrationLog) {
-            guard let volume = log.volumeMl, let date = log.loggedAt.flatMap(DateParsing.rfc3339) else { return nil }
-            self.init(volumeMl: volume, caffeineMg: log.caffeineMg, date: date)
-        }
-
-        subscript(kind: HydrationHealthKind) -> Double? {
-            kind == .water ? Double(volumeMl) : caffeineMg
-        }
-    }
-
+    private typealias Drink = HydrationHealthChange.Drink
     private typealias Entry = HydrationHealthJournal.Entry
+    private typealias Samples = HydrationHealthJournal.Samples
 
-    private func stageSave(_ id: HydrationSampleIdentity, revision: Int, drink: Drink,
-                           grant: Consent, replacing: Bool) throws {
-        var samples = try journal.samples(for: id)
-        guard samples[.water]?.intent != .delete else { return }
+    private func stageSave(_ id: HydrationSampleIdentity, samples: Samples, drink: Drink, requestID: UUID) throws {
+        var samples = samples
         let legacy = settings.samples[id.logID]
         for kind in HydrationHealthKind.allCases {
             var entry = samples[kind] ?? Entry(intent: .prepareSave)
             entry.legacyID = entry.legacyID ?? legacy?[kind]
+            entry.requestID = requestID
             if let amount = drink[kind], amount > 0, health.canWrite(kind) {
                 entry.intent = .prepareSave
-                entry.version = max(1, revision, entry.version + 1)
-                entry.grantID = HydrationHealthJournal.grantID(grant)
-            } else if replacing {
+                entry.version = max(1, drink.revision, entry.version + 1)
+                entry.grantID = drink.authorization.grantID
+            } else if drink.replacing {
                 entry = entry.deletion
             } else {
                 continue
@@ -280,39 +235,120 @@ extension HealthKitHydrationSync {
         forgetLegacy(id)
     }
 
+    private func journalDeletions(account key: String) {
+        for change in store?.healthChanges ?? [] where change.operation == .delete {
+            let id = HydrationSampleIdentity(accountKey: key, logID: change.logID)
+            do {
+                try journal.stageDeletion(for: id, legacy: settings.samples[id.logID], requestID: change.id)
+                forgetLegacy(id)
+            } catch { continue }
+        }
+    }
+
     private func reconcilePending(as owner: Owner) async {
-        guard self.owner == owner, health.isAvailable, let key = try? accountKey(for: owner),
-              let logs = try? journal.logs(for: key) else { return }
-        for (logID, samples) in logs where samples.values.contains(where: { $0.intent.isPendingSave || $0.intent == .delete }) {
+        guard self.owner == owner, health.isAvailable, let key = accountKey(for: owner) else { return }
+        journalDeletions(account: key)
+        guard let logs = try? journal.logs(for: key) else { return }
+        let requested = store?.healthChanges.map(\.logID) ?? []
+        let requestedIDs = Set(requested)
+        let pending = logs.compactMap { logID, samples in
+            !requestedIDs.contains(logID) && samples.values.contains(where: needsRecovery) ? logID : nil
+        }
+        for logID in requested + pending {
             guard self.owner == owner else { return }
             await reconcile(.init(accountKey: key, logID: logID), as: owner)
         }
     }
 
-    private func reconcile(_ id: HydrationSampleIdentity, as owner: Owner, drink: Drink? = nil) async {
+    private func needsRecovery(_ entry: Entry) -> Bool {
+        entry.intent.isPendingSave || entry.intent == .cancelled || entry.intent == .delete
+    }
+
+    private func drinkIsGone(_ id: HydrationSampleIdentity) -> Bool {
+        store?.hasLoadedHealthMirror == true && store?.healthLog(for: id.logID) == nil
+    }
+
+    private func reconcile(_ id: HydrationSampleIdentity, as owner: Owner) async {
         guard self.owner == owner, health.isAvailable, var samples = try? journal.samples(for: id) else { return }
-        let grantID = env.confirmedConsent().map(HydrationHealthJournal.grantID)
+        let grant = env.confirmedConsent()
+        let grantID = grant.map(HydrationHealthJournal.grantID)
         let withdrawn = env.consent.withdrawnAt != nil
-        if withdrawn || grantID != nil {
-            samples = samples.mapValues { entry in
-                withdrawn || entry.grantID != grantID ? entry.afterConsentClosed : entry
+        do {
+            if drinkIsGone(id), samples.values.contains(where: { $0.intent.isPendingSave || $0.intent == .cancelled }) {
+                try journal.stageDeletion(for: id, legacy: settings.samples[id.logID])
+                samples = try journal.samples(for: id)
+                forgetLegacy(id)
+            } else if withdrawn || grantID != nil {
+                samples = samples.mapValues { withdrawn || $0.grantID != grantID ? $0.afterConsentClosed : $0 }
+                try journal.save(samples, for: id)
             }
-            do { try journal.save(samples, for: id) } catch { return }
+        } catch { return }
+        await reconcileCleanup(samples, for: id, as: owner)
+
+        guard self.owner == owner, var current = try? journal.samples(for: id) else { return }
+        let change = store?.healthChanges.first { $0.logID == id.logID }
+        var drink: Drink?
+        if let change, case .save(let requested) = change.operation {
+            let authorized = requested.authorization.writeSession == settings.writeSession && settings.writesEnabled
+            if drinkIsGone(id) || withdrawn || (grantID != nil && grantID != requested.authorization.grantID) || !authorized {
+                store?.healthChangeCompleted(change)
+            } else if let grant, canWrite(as: owner, grant: grant), store?.healthLog(for: id.logID) != nil {
+                drink = requested
+                if !current.values.contains(where: { $0.requestID == change.id }),
+                   current[.water]?.intent != .delete, !current.values.contains(where: { $0.intent == .cancelled }) {
+                    do {
+                        try stageSave(id, samples: current, drink: requested, requestID: change.id)
+                        current = try journal.samples(for: id)
+                    } catch { return }
+                    await reconcileCleanup(current, for: id, as: owner)
+                }
+            }
         }
+
+        if self.owner == owner, isAvailable, !withdrawn, let grant, !drinkIsGone(id) {
+            await reconcileSaves(for: id, as: owner, grant: grant, drink: drink, requestID: change?.id)
+            if current[.water]?.intent.isPendingSave == true, current[.water]?.legacyID != nil,
+               self.owner == owner, env.confirmedConsent() == grant, waterSampleID(for: id.logID) == nil {
+                store?.healthSampleChanged(logID: id.logID, sampleID: nil)
+            }
+        }
+        guard self.owner == owner, let change, let current = try? journal.samples(for: id),
+              current.values.contains(where: { $0.requestID == change.id }),
+              !current.values.contains(where: needsRecovery) else { return }
+        store?.healthChangeCompleted(change)
+    }
+
+    private func reconcileCleanup(_ samples: Samples, for id: HydrationSampleIdentity, as owner: Owner) async {
         // A denied caffeine deletion leaves its own intent pending and doesn't block water.
         for kind in HydrationHealthKind.allCases {
-            guard self.owner == owner else { return }
-            if let entry = samples[kind], entry.intent == .delete {
+            guard self.owner == owner, let entry = samples[kind],
+                  (try? journal.samples(for: id)[kind]) == entry else { continue }
+            if entry.intent == .delete {
                 try? await erase(kind, entry: entry, for: id, as: owner)
+            } else if entry.intent == .cancelled {
+                try? await recoverCancelledSave(kind, entry: entry, for: id, as: owner)
             }
         }
-        guard self.owner == owner, isAvailable, !withdrawn, let grant = env.confirmedConsent() else { return }
-        let drink = drink ?? store?.healthLog(for: id.logID).flatMap(Drink.init)
-        await reconcileSaves(for: id, as: owner, grant: grant, drink: drink)
-        if samples[.water]?.intent.isPendingSave == true, samples[.water]?.legacyID != nil,
-           self.owner == owner, env.confirmedConsent() == grant, waterSampleID(for: id.logID) == nil {
-            store?.healthSampleChanged(logID: id.logID, sampleID: nil)
+    }
+
+    private func recoverCancelledSave(_ kind: HydrationHealthKind, entry: Entry,
+                                      for id: HydrationSampleIdentity, as owner: Owner) async throws {
+        let found = try await health.ownSample(kind, for: id)
+        guard self.owner == owner, try journal.samples(for: id)[kind] == entry else { return }
+        let result: Entry
+        if let cancelled = entry.cancelledVersion, let found, found.version >= cancelled {
+            try await health.deleteOwnSample(kind, for: id, legacyID: nil, minimumVersion: cancelled)
+            result = .init(intent: .removed, version: found.version, requestID: entry.requestID)
+        } else if found != nil || entry.legacyID != nil {
+            // Until the feed is loaded, keep the cleanup marker so a missing drink can still be detected.
+            guard store?.healthLog(for: id.logID) != nil else { return }
+            result = .init(intent: .saved, version: found?.version ?? entry.version,
+                           sampleID: found?.id, legacyID: entry.legacyID, requestID: entry.requestID)
+        } else {
+            result = .init(intent: .removed, version: entry.version, requestID: entry.requestID)
         }
+        guard self.owner == owner, try journal.samples(for: id)[kind] == entry else { return }
+        try journal.update(result, kind: kind, for: id)
     }
 
     private func erase(_ kind: HydrationHealthKind, entry: Entry, for id: HydrationSampleIdentity, as owner: Owner) async throws {
@@ -323,37 +359,40 @@ extension HealthKitHydrationSync {
         pending.version = max(found?.version ?? 0, entry.version)
         try journal.update(pending, kind: kind, for: id)
         if let legacyID = pending.legacyID {
-            try await health.deleteOwnSample(kind, for: id, legacyID: legacyID)
+            try await health.deleteOwnSample(kind, for: id, legacyID: legacyID, minimumVersion: nil)
             guard self.owner == owner, try journal.samples(for: id)[kind] == pending else { return }
             pending.legacyID = nil
             try journal.update(pending, kind: kind, for: id)
         }
-        try await health.deleteOwnSample(kind, for: id, legacyID: nil)
+        try await health.deleteOwnSample(kind, for: id, legacyID: nil, minimumVersion: nil)
         guard self.owner == owner, try journal.samples(for: id)[kind] == pending else { return }
-        try journal.update(Entry(intent: .removed, version: pending.version), kind: kind, for: id)
+        try journal.update(Entry(intent: .removed, version: pending.version, requestID: entry.requestID), kind: kind, for: id)
         if kind == .water, pending.sampleID != nil || entry.legacyID != nil {
             store?.healthSampleChanged(logID: id.logID, sampleID: nil)
         }
     }
 
-    private func reconcileSaves(for id: HydrationSampleIdentity, as owner: Owner, grant: Consent, drink: Drink?) async {
+    private func reconcileSaves(for id: HydrationSampleIdentity, as owner: Owner, grant: Consent, drink: Drink?,
+                                requestID: UUID?) async {
         var ready: [HydrationHealthKind: (Entry, HydrationSampleWrite)] = [:]
         for kind in HydrationHealthKind.allCases {
-            guard self.owner == owner, env.confirmedConsent() == grant else { return }
+            guard self.owner == owner, env.confirmedConsent() == grant, !drinkIsGone(id) else { return }
             guard let entry = try? journal.samples(for: id)[kind], entry.intent.isPendingSave else { continue }
             do {
                 let found = try await health.ownSample(kind, for: id)
-                guard self.owner == owner, env.confirmedConsent() == grant,
+                guard self.owner == owner, env.confirmedConsent() == grant, !drinkIsGone(id),
                       try journal.samples(for: id)[kind] == entry else { continue }
                 if entry.intent == .save, let found, found.version >= entry.version {
                     try finishSave(found, kind: kind, for: id)
-                } else if let amount = drink?[kind], amount > 0, canWrite(as: owner, grant: grant), health.canWrite(kind),
+                } else if entry.requestID == requestID, let amount = drink?[kind], amount > 0,
+                          canWrite(as: owner, grant: grant), health.canWrite(kind),
                           let prepared = try await prepareSave(entry, kind: kind, found: found, for: id, as: owner, grant: grant) {
                     ready[kind] = (prepared, HydrationSampleWrite(amount: amount, version: prepared.version))
                 }
             } catch { return }
         }
         guard let drink, !ready.isEmpty, canWrite(as: owner, grant: grant),
+              store?.healthLog(for: id.logID) != nil, store?.healthChanges.contains(where: { $0.id == requestID }) == true,
               var samples = try? journal.samples(for: id) else { return }
         ready = ready.filter { kind, plan in samples[kind] == plan.0 && health.canWrite(kind) }
         guard !ready.isEmpty else { return }
@@ -364,7 +403,7 @@ extension HealthKitHydrationSync {
         for kind in HydrationHealthKind.allCases where ready[kind] != nil {
             guard self.owner == owner, env.confirmedConsent() == grant else { return }
             guard let found = try? await health.ownSample(kind, for: id), self.owner == owner,
-                  env.confirmedConsent() == grant, (try? journal.samples(for: id)[kind]) == samples[kind],
+                  env.confirmedConsent() == grant, !drinkIsGone(id), (try? journal.samples(for: id)[kind]) == samples[kind],
                   found.version >= (samples[kind]?.version ?? 0) else { continue }
             try? finishSave(found, kind: kind, for: id)
         }
@@ -378,7 +417,7 @@ extension HealthKitHydrationSync {
             prepared.sampleID = found.id
         }
         if let legacyID = entry.legacyID {
-            try await health.deleteOwnSample(kind, for: id, legacyID: legacyID)
+            try await health.deleteOwnSample(kind, for: id, legacyID: legacyID, minimumVersion: nil)
             guard self.owner == owner, env.confirmedConsent() == grant,
                   try journal.samples(for: id)[kind] == entry else { return nil }
             prepared.legacyID = nil
@@ -388,7 +427,9 @@ extension HealthKitHydrationSync {
     }
 
     private func finishSave(_ found: HydrationStoredSample, kind: HydrationHealthKind, for id: HydrationSampleIdentity) throws {
-        try journal.update(.init(intent: .saved, version: found.version, sampleID: found.id), kind: kind, for: id)
+        let requestID = try journal.samples(for: id)[kind]?.requestID
+        try journal.update(.init(intent: .saved, version: found.version, sampleID: found.id, requestID: requestID),
+                           kind: kind, for: id)
         if kind == .water { store?.healthSampleChanged(logID: id.logID, sampleID: found.id) }
     }
 }

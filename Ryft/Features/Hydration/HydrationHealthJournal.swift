@@ -1,20 +1,19 @@
 import CryptoKit
 import Foundation
-import Security
 
 struct HydrationSampleIdentity {
     let accountKey: String
     let logID: UUID
 
     func syncIdentifier(for kind: HydrationHealthKind) -> String {
-        "ryft.hydration.\(accountKey).\(logID.uuidString.lowercased()).\(kind.rawValue)"
+        "ryft.hydration.\(logID.uuidString.lowercased()).\(kind.rawValue)"
     }
 }
 
 @MainActor
 final class HydrationHealthJournal {
     enum Intent: String, Codable {
-        case prepareSave, save, saved, delete, removed
+        case prepareSave, save, cancelled, saved, delete, removed
 
         var isPendingSave: Bool { self == .prepareSave || self == .save }
     }
@@ -25,21 +24,19 @@ final class HydrationHealthJournal {
         var sampleID: UUID?
         var legacyID: UUID?
         var grantID: String?
+        var requestID: UUID?
+        var cancelledVersion: Int?
 
         var deletion: Entry {
-            Entry(intent: .delete, version: version, sampleID: sampleID, legacyID: legacyID)
+            Entry(intent: .delete, version: version, sampleID: sampleID, legacyID: legacyID, requestID: requestID)
         }
 
         var afterConsentClosed: Entry {
-            switch intent {
-            case .save:
-                return deletion
-            case .prepareSave:
-                let intent: Intent = sampleID == nil && legacyID == nil ? .removed : .saved
-                return Entry(intent: intent, version: version, sampleID: sampleID, legacyID: legacyID)
-            default:
-                return self
-            }
+            guard intent.isPendingSave else { return self }
+            var entry = self
+            entry.intent = .cancelled
+            entry.cancelledVersion = intent == .save ? version : nil
+            return entry
         }
     }
 
@@ -47,12 +44,10 @@ final class HydrationHealthJournal {
     typealias Logs = [UUID: Samples]
 
     private let directory: URL?
-    private var salt: Data?
     private var cached: [String: Logs] = [:]
 
-    init(directory: URL? = nil, salt: Data? = nil) {
+    init(directory: URL? = nil) {
         self.directory = directory
-        self.salt = salt
     }
 
     convenience init(live: Bool) {
@@ -60,11 +55,7 @@ final class HydrationHealthJournal {
         self.init(directory: directory)
     }
 
-    func accountKey(_ account: String) throws -> String {
-        var input = try installSalt()
-        input.append(contentsOf: account.utf8)
-        return Self.hash(input)
-    }
+    func accountKey(_ account: String) -> String { Self.hash(Data(account.utf8)) }
 
     static func grantID(_ grant: Consent) -> String {
         hash(Data("\(grant.policyVersion)\n\(grant.grant)".utf8))
@@ -72,25 +63,6 @@ final class HydrationHealthJournal {
 
     private static func hash(_ input: Data) -> String {
         SHA256.hash(data: input).prefix(16).map { String(format: "%02x", $0) }.joined()
-    }
-
-    private func installSalt() throws -> Data {
-        if let salt { return salt }
-        let key = "hydration.health.installSalt"
-        let value: Data
-        if directory != nil, let stored = try Keychain.read(key) {
-            guard let decoded = Data(base64Encoded: stored), decoded.count == 32 else { throw CocoaError(.coderReadCorrupt) }
-            value = decoded
-        } else {
-            value = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
-            if directory != nil {
-                let status = Keychain.set(value.base64EncodedString(), for: key,
-                                          accessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
-                guard status == errSecSuccess else { throw Keychain.Failure(status: status) }
-            }
-        }
-        salt = value
-        return value
     }
 
     func logs(for account: String) throws -> Logs {
@@ -123,11 +95,13 @@ final class HydrationHealthJournal {
         try save(samples, for: id)
     }
 
-    func stageDeletion(for id: HydrationSampleIdentity, legacy: HydrationSampleIDs?) throws {
+    func stageDeletion(for id: HydrationSampleIdentity, legacy: HydrationSampleIDs?, requestID: UUID? = nil) throws {
         var samples = try samples(for: id)
+        if let requestID, samples.values.contains(where: { $0.requestID == requestID }) { return }
         for kind in HydrationHealthKind.allCases {
             var entry = samples[kind] ?? Entry(intent: .delete)
             entry.legacyID = entry.legacyID ?? legacy?[kind]
+            entry.requestID = requestID ?? entry.requestID
             samples[kind] = entry.deletion
         }
         try save(samples, for: id)

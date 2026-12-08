@@ -162,8 +162,10 @@ private final class MockHydrationHealthStore: HydrationHealthStore {
         samples[identity.syncIdentifier(for: kind)]
     }
 
-    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws {
-        samples[identity.syncIdentifier(for: kind)] = nil
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity,
+                         legacyID: UUID?, minimumVersion: Int?) async throws {
+        let key = identity.syncIdentifier(for: kind)
+        if (samples[key]?.version ?? 0) >= (minimumVersion ?? 0) { samples[key] = nil }
     }
     func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int { waterMl }
 }

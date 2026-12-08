@@ -39,6 +39,26 @@ struct NFCTagWriterServiceTests {
         #expect(await session.writtenRecords == records)
     }
 
+    @Test func b2r2F4ARecordIdentifierRequiresConfirmationAndFailsReadBack() async throws {
+        let expected = NDEFURIRecord(tagID: tagID).record
+        var identified = expected
+        identified.identifier = Data([0x42])
+        let first = FakeNDEFWriteSession(contents: [identified])
+
+        let failure = await #expect(throws: NFCTagWriteError.self) { try await writer(first).write(tagID: tagID) }
+        #expect(failure == .needsOverwrite(HydrationTagContents([identified], selectedTagID: tagID)))
+        #expect(await first.writtenRecords.isEmpty)
+        guard case .needsOverwrite(let found) = failure else { return }
+
+        let confirmed = FakeNDEFWriteSession(contents: [identified])
+        try await writer(confirmed).write(tagID: tagID, confirming: found)
+        #expect(await confirmed.writtenRecords == [expected])
+
+        let readBack = FakeNDEFWriteSession(readBack: [identified])
+        await expectFailure(.verificationFailed, in: readBack,
+                            after: [.started, .connected, .queried, .read, .wrote(1), .read])
+    }
+
     @Test(arguments: [false, true])
     func anotherRyftStickerNeedsConfirmationBeforeAnyWrite(_ includesOtherRecords: Bool) async {
         let otherID = UUID()

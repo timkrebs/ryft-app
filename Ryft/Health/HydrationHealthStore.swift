@@ -46,7 +46,8 @@ protocol HydrationHealthStore: AnyObject {
     func save(_ samples: [HydrationHealthKind: HydrationSampleWrite], at date: Date,
               for identity: HydrationSampleIdentity) async throws
     func ownSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity) async throws -> HydrationStoredSample?
-    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity,
+                         legacyID: UUID?, minimumVersion: Int?) async throws
     func otherAppsWaterMl(from start: Date, to end: Date, excluding ids: Set<UUID>) async throws -> Int
 }
 
@@ -100,11 +101,18 @@ extension HealthKitManager: HydrationHealthStore {
         }.max { $0.version < $1.version }
     }
 
-    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity, legacyID: UUID?) async throws {
+    func deleteOwnSample(_ kind: HydrationHealthKind, for identity: HydrationSampleIdentity,
+                         legacyID: UUID?, minimumVersion: Int?) async throws {
         let predicate: NSPredicate
         if let legacyID {
             predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
                 HKQuery.predicateForObject(with: legacyID), HKQuery.predicateForObjects(from: .default()),
+            ])
+        } else if let minimumVersion {
+            predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+                Self.ownHydrationPredicate(kind, identity: identity),
+                HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncVersion,
+                                            operatorType: .greaterThanOrEqualTo, value: NSNumber(value: minimumVersion)),
             ])
         } else {
             predicate = Self.ownHydrationPredicate(kind, identity: identity)
