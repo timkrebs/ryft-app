@@ -18,6 +18,7 @@ Store "What's New".
 - A discarded workout that already reached your account is deleted there too. This still happens if you discard it offline straight after updating, or if your session expires before the deletion goes through: it waits until you log in to the same account again.
 
 ### Added
+- Crash reports are opt-in. You can help diagnose crashes, freezes and errors after agreeing to a privacy policy that names Sentry. Change your choice any time in Profile → Privacy and data.
 - In alpha behind a flag, log a meal from a photo and check the AI suggestion before saving.
 - The Plus introduction shows meal photos when they’re available with Plus.
 - Choose the meal type on the serving preview when adding a food to a new or existing meal.

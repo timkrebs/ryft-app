@@ -1,0 +1,5 @@
+# One finding per line (commit:file:rule:line), never a rule or a path. Each is a value already in a pushed commit
+# that can't be rewritten (no force-push); the file itself has been fixed since.
+#
+# PR #208: a synthetic JWT-shaped scrubber fixture, never a real token. Replaced with an obviously fake value.
+c80b4e989644876bc5af36c46b269326382012c2:RyftTests/CrashReporting/CrashScrubberTests.swift:jwt:6

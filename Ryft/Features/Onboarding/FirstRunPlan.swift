@@ -2,7 +2,7 @@
 /// account-hint sheet and the system sheets are not steps; Today is where the run ends, not a step.
 enum FirstRunStep: String, CaseIterable, Sendable {
     case invite, consent, aboutYou, wear
-    case analytics
+    case analytics, crashReports
     case health, notifications
     case trackerSetup
 
@@ -22,7 +22,7 @@ enum FirstRunStep: String, CaseIterable, Sendable {
         case .consent: .consent
         case .aboutYou: .aboutYou
         case .wear: .wear
-        case .analytics, .health, .notifications, .trackerSetup: nil
+        case .analytics, .crashReports, .health, .notifications, .trackerSetup: nil
         }
     }
 }
@@ -44,7 +44,8 @@ struct FirstRunPlan: Equatable, Sendable {
         guard let index = shown.firstIndex(of: current), index > shown.startIndex else { return nil }
         switch (current, shown[index - 1]) {
         case (.wear, .aboutYou): return .aboutYou
-        case (.analytics, .wear), (.health, .wear), (.notifications, .wear), (.trackerSetup, .wear): return .wear
+        case (.analytics, .wear), (.crashReports, .wear), (.health, .wear), (.notifications, .wear), (.trackerSetup, .wear):
+            return .wear
         default: return nil
         }
     }

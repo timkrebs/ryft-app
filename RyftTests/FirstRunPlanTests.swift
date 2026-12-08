@@ -270,7 +270,7 @@ struct FirstRunPlanTests {
                 HealthOnboardingViewModel(env: env, answered: model.healthIntroAnswered).notNow()
             case .trackerSetup:
                 model.finishTrackerSetup(later: false)
-            case .analytics, .notifications:
+            case .analytics, .crashReports, .notifications:
                 Issue.record("\(screen) isn't due in this environment")
                 return
             }

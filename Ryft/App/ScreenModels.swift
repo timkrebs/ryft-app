@@ -202,6 +202,7 @@ final class ScreenModels {
         env.flags.onNewest = { [weak env] in env?.analytics.reevaluate() }
         // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
         env.analytics.observeInputs()
+        env.crashReporting.observeInputs()
         profile = ProfileViewModel(state: state, sync: sync, coordinator: coordinator, onboarding: onboarding,
                                    devices: devices, train: train, homeSync: homeSync)
         state.onForgetAccountState = { [profile] in profile.forgetExport() }

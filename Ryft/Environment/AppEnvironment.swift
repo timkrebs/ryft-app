@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(Sentry) && !DEBUG
+import StoreKit
+#endif
 
 /// Every external dependency, in one place, injected into services and view
 /// models instead of reached through singletons. Three graphs:
@@ -62,6 +65,23 @@ final class AppEnvironment {
                                        return auth.session?.user.id.uuidString
                                    },
                                    policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+    private let crashReportingSDK: CrashReportingSDK
+    private let initialCrashReportingConfiguration: CrashReportingConfiguration?
+    private let crashReportingCacheDirectory: URL?
+    lazy var crashReporting = CrashReporting(sdk: crashReportingSDK, defaults: defaults,
+                                             configuration: initialCrashReportingConfiguration,
+                                             cacheDirectory: crashReportingCacheDirectory,
+                                             accountID: { [weak self] in
+                                                 guard let auth = self?.auth, !auth.isLeaving else { return nil }
+                                                 return auth.session?.user.id.uuidString
+                                             },
+                                             isDemo: { [weak self] in self?.isDemo ?? true },
+                                             isRestoringAccount: { [weak self] in self?.auth.isRestoring ?? false },
+                                             confirmedConsent: { [weak self] in
+                                                 guard let self, !isDemo else { return nil }
+                                                 return confirmedConsent()
+                                             },
+                                             consentWithdrawn: { [weak self] in self?.consentWithdrawn ?? true })
     /// The latest `GET /v1/me` → `consent` (RYFT's word on the account's grant, a withdrawal on another device included;
     /// `Repository.confirmedConsent`, never a `PATCH` answer's): set by `AppState`, which owns the `Repository`. Nil (none
     /// known) until then. Observable through the Repository's user revision, so a watch on it sees a new answer.
@@ -74,10 +94,13 @@ final class AppEnvironment {
     /// phone, and the policy in force as last heard. A withdrawal, answered or not yet, closes analytics altogether, and
     /// so does one whose `DELETE` is still out, whatever a `GET /v1/me` stored meanwhile shows.
     var analyticsPolicy: Analytics.PolicyStanding {
-        let withdrawn = consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil
-            || consent.withdrawalInFlight
+        let withdrawn = consentWithdrawn
         return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
                      consentWithdrawn: withdrawn)
+    }
+
+    private var consentWithdrawn: Bool {
+        consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil || consent.withdrawalInFlight
     }
     /// Previews and tests pin Demo data by default; live follows the switch.
     private let demoOverride: Bool?
@@ -130,9 +153,13 @@ final class AppEnvironment {
          connectivity: ConnectivityMonitor, defaults: UserDefaults = .standard, demoOverride: Bool? = nil,
          content: ContentSource = MockContentSource(), contentDirectory: URL? = nil,
          analyticsSink: AnalyticsSink = NoopAnalyticsSink(), background: BackgroundAvailability? = nil,
-         storeKit: StoreKitClient = MockStoreKitClient()) {
+         storeKit: StoreKitClient = MockStoreKitClient(), crashReportingSDK: CrashReportingSDK = NoopCrashReportingSDK(),
+         crashReportingConfiguration: CrashReportingConfiguration? = .current(), crashReportingCacheDirectory: URL? = nil) {
         self.demoOverride = demoOverride
         self.analyticsSink = analyticsSink
+        self.crashReportingSDK = crashReportingSDK
+        initialCrashReportingConfiguration = crashReportingConfiguration
+        self.crashReportingCacheDirectory = crashReportingCacheDirectory
         self.content = content
         self.contentDirectory = contentDirectory ?? Self.temporaryContentDirectory()
         self.defaults = defaults
@@ -152,6 +179,16 @@ final class AppEnvironment {
 
     /// The app's graph, built once at launch.
     static let live: AppEnvironment = {
+        #if canImport(Sentry)
+        let crashSDK = SentryCrashReportingSDK()
+        #else
+        let crashSDK = NoopCrashReportingSDK()
+        #endif
+        #if canImport(Sentry) && !DEBUG
+        let crashConfiguration: CrashReportingConfiguration? = nil
+        #else
+        let crashConfiguration = CrashReportingConfiguration.current()
+        #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
             demoAPI: MockPlatformAPI(activities: .demoSource(), showsCheckinDemo: {
@@ -160,13 +197,29 @@ final class AppEnvironment {
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
-            analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient())
+            analyticsSink: AnalyticsSinks.live(), background: .live(), storeKit: LiveStoreKitClient(),
+            crashReportingSDK: crashSDK, crashReportingConfiguration: crashConfiguration,
+            crashReportingCacheDirectory: URL.cachesDirectory.appendingPathComponent("ryft-crash-reporting", isDirectory: true))
         // The consent record counts only on disk: `TrainStore`'s in-memory fallback (a launch before the first
         // unlock) holds every upload instead (ADR 0008).
         env.consent.requiresDurableStore = true
         env.isLive = true
         return env
     }()
+
+    #if canImport(Sentry) && !DEBUG
+    func resolveCrashReportingConfiguration() async {
+        let result = try? await AppTransaction.shared
+        let isTestFlight: Bool
+        if case .some(.verified(let transaction)) = result {
+            isTestFlight = transaction.environment == .sandbox
+        } else {
+            isTestFlight = false
+        }
+        guard !Task.isCancelled else { return }
+        crashReporting.setConfiguration(.current(isTestFlight: isTestFlight))
+    }
+    #endif
 
     /// Previews and tests: a directory of their own that nothing else reads.
     private static func temporaryContentDirectory() -> URL {

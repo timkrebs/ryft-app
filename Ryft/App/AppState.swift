@@ -160,7 +160,7 @@ final class AppState {
     init(env: AppEnvironment, repository: Repository? = nil) {
         self.env = env
         self.repository = repository ?? Repository(env: env)
-        // Analytics' privacy-version gate reads the account's consent from the stored user (platform D322).
+        // Analytics reads the policy version on the stored user.
         env.consentedPolicyVersion = { [weak repository = self.repository] in repository?.user()?.consent?.policyVersion }
         // The coach brief binds to the grant the latest `GET /v1/me` showed, never to a `PATCH /v1/me` answer's (Codex r2, 1).
         env.confirmedConsent = { [weak repository = self.repository] in repository?.confirmedConsent() }
@@ -582,9 +582,11 @@ final class AppState {
         auth.onAccountDeleted = { [weak self] account in
             (self?.env.persistence as? TrainStore)?.purgeErasures(forDeletedAccount: account)
         }
-        // Usage analytics closes (`isLeaving` is already true) and drops its queue now, before the push
-        // deregistration is awaited; the wipe at the end forgets the id.
-        auth.onLeaveStart = { [weak self] in self?.env.analytics.reevaluate() }
+        // Diagnostics and analytics close (`isLeaving` is already true) before push deregistration is awaited.
+        auth.onLeaveStart = { [weak self] in
+            self?.env.crashReporting.accountWillLeave()
+            self?.env.analytics.reevaluate()
+        }
         if let account = auth.accountID {
             env.activities.purge(notBelongingTo: account)
             env.activities.unpark(account: account)
@@ -601,6 +603,7 @@ final class AppState {
     /// unowned workouts it parked come back for the same account only, quarantined, to claim in Sync details (RFT-124);
     /// another account's stay hidden and unsent.
     func accountWillChange(from old: String?, to new: String?, reason: AuthService.SignOutReason?) {
+        if old != nil { env.crashReporting.accountWillLeave() }
         if let new {
             env.activities.purge(notBelongingTo: new)
             env.activities.unpark(account: new)
@@ -612,6 +615,7 @@ final class AppState {
 
     /// Inside every wipe (sign-out, expiry, deletion, another account), a runloop before `accountChanged(from:)`.
     func wiped(_ wipe: AuthService.Wipe) {
+        env.crashReporting.accountWillLeave()
         // Drop the analytics queue and ID before notifying the rest of the app.
         env.analytics.accountLeft()
         forgetActivityState()
