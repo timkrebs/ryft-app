@@ -43,7 +43,7 @@ struct SleepDial: View {
     private var timeRange: String { "\(clock(bed)) – \(clock(wake))" }
 
     private func clock(_ minutes: Int) -> String {
-        Fmt.time(hour: minutes / 60, minute: minutes % 60, locale: locale)
+        SleepDialMath.clockLabel(minutes, locale: locale)
     }
 
     private func feedback(_ old: Int, _ new: Int) -> SensoryFeedback? {

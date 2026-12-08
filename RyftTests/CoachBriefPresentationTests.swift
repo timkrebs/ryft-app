@@ -478,6 +478,15 @@ struct CoachBriefPresentationTests {
         #expect(p.sleepWindow?.wake == "06:30")
     }
 
+    @Test(arguments: [("de_DE", "22:00–22:30"), ("en_US", "10:00 PM–10:30 PM")])
+    func bedtimeAndCheckinUseTheLocalesClock(_ identifier: String, _ bedtime: String) throws {
+        let locale = Locale(identifier: identifier)
+        let row = try Support.presentation(.mara, locale: locale).recoverRow
+        #expect(row.value.replacingOccurrences(of: "\u{202F}", with: " ") == bedtime)
+        let dial = SleepDialMath.clockLabel(22 * 60 + 30, locale: locale)
+        #expect(dial.replacingOccurrences(of: "\u{202F}", with: " ") == (identifier == "de_DE" ? "22:30" : "10:30 PM"))
+    }
+
     @Test func aWindowPastMidnightWidensTheRulerInsteadOfClipping() throws {
         let brief = try Support.edited("coach-brief-mara-build") {
             Support.update(&$0, "recover") { $0["bedtime_from"] = "23:45"; $0["bedtime_to"] = "00:15" }

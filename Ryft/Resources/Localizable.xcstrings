@@ -16049,6 +16049,16 @@
         }
       }
     },
+    "Hydration sync isn’t available yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trinkdaten können noch nicht synchronisiert werden."
+          }
+        }
+      }
+    },
     "Hypnogram, %@ to %@" : {
       "comment" : "VoiceOver label of Sleep's hypnogram tile: the night's start and end (\"Hypnogram, 10:50 PM to 7:00 AM\").",
       "localizations" : {
@@ -40802,6 +40812,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ziel"
+          }
+        }
+      }
+    },
+    "strain.target.range" : {
+      "comment" : "The personal range on a daily strain ruler. The arguments are the lower and upper values.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Strain target %@–%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastungsziel %@–%@"
           }
         }
       }

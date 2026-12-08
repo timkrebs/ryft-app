@@ -25,7 +25,7 @@ struct RyftAgeView: View {
                     method
                     if !presentation.history.isEmpty { history }
                 case .birthYear:
-                    AgeLockedView(progress: nil, staleAt: staleAt, openProfile: openProfile).transition(.opacity)
+                    AgeLockedView(progress: nil, needsBirthYear: true, staleAt: staleAt, openProfile: openProfile).transition(.opacity)
                     method
                 }
                 InsightsWellnessFooter()

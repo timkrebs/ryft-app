@@ -70,6 +70,9 @@ enum RyftAgePreview {
 #Preview("RYFT Age · stale") { RyftAgePreview.screen(MockRyftAge.ok, stale: true) }
 #Preview("RYFT Age · history rebuilding") { RyftAgePreview.screen(RyftAgePreview.rebuilding) }
 #Preview("RYFT Age · locked, not enough data") { RyftAgePreview.screen(MockRyftAge.lockedNotEnoughData) }
+#Preview("RYFT Age · progress unavailable") {
+    RyftAgePreview.screen(RyftAge(status: .locked, locked: .init(reason: .notEnoughData, progress: nil)))
+}
 #Preview("RYFT Age · locked, birth year") { RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing) }
 #Preview("RYFT Age · locked, stored weeks") { RyftAgePreview.screen(RyftAgePreview.lockedWithHistory) }
 

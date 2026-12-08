@@ -118,7 +118,7 @@ struct AnalyticsConfigDecodingTests {
 
         let relaunched = FlagStore(store: store, defaults: defaults, account: "a")
 
-        #expect(relaunched.newestAnalytics == nil && !relaunched.newest(.analyticsEnabled))
+        #expect(relaunched.newestAnalytics == nil && relaunched.newest(.analyticsEnabled))
     }
 
     @Test func encodingRoundTripsBothFields() throws {

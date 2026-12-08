@@ -105,6 +105,11 @@ final class FlagStore: FeatureFlagProvider {
         return overrides[flag] ?? (pending?.config.flags ?? remote)[flag.rawValue] ?? flag.compiledDefault
     }
 
+    func remoteValue(_ flag: FeatureFlag) -> Bool? {
+        _ = newestRevision
+        return (pending?.config.flags ?? remote)[flag.rawValue]
+    }
+
     /// `newest`, or nil before any answer for this account (or Demo data) is cached or pending and with no override: a
     /// background launch that never read the config. A known answer without the key is the compiled default.
     func known(_ flag: FeatureFlag) -> Bool? {

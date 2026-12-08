@@ -837,16 +837,21 @@ struct ReminderFlagTests {
         #expect(rig.ids(.journal).count == 3 && rig.ids(.syncStale).count == 2 && rig.ids(.bedtime) == ["bedtime.\(day(2))"])
     }
 
-    @Test("Known off (the answer has it off, or doesn't name it): none of theirs; bedtime's is set")
+    @Test("Known off (the answer has it off): none of theirs; bedtime's is set")
     func off() async {
-        for flags in [["notifications.reminders": false], [:]] {
-            let rig = await rig(flag: nil)
-            rig.answer(flags)
-            #expect(rig.flags.known(.notificationsReminders) == false)
-            await rig.offerBedtime([bedtime()])
-            #expect(rig.ids(.journal).isEmpty && rig.ids(.syncStale).isEmpty, "\(flags)")
-            #expect(rig.ids(.bedtime) == ["bedtime.\(day(2))"], "\(flags)")
-        }
+        let rig = await rig(flag: nil)
+        rig.answer(["notifications.reminders": false])
+        #expect(rig.flags.known(.notificationsReminders) == false)
+        await rig.offerBedtime([bedtime()])
+        #expect(rig.ids(.journal).isEmpty && rig.ids(.syncStale).isEmpty)
+        #expect(rig.ids(.bedtime) == ["bedtime.\(day(2))"])
+    }
+
+    @Test("An answer that doesn't name it: the compiled default, on since the public beta")
+    func unnamedIsTheCompiledDefault() async {
+        let rig = await rig(flag: nil)
+        rig.answer([:])
+        #expect(rig.flags.known(.notificationsReminders) == true)
     }
 
     @Test("Not known (no config cached: a background launch): what's on iOS stays, nothing is added")

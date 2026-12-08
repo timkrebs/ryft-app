@@ -23,9 +23,14 @@ private final class ScriptedDays: RyftDataSource {
 
     private let lock = NSLock()
     private var steps: [String: [Step]] = [:]
+    private var range: [DailyScore] = []
 
     func script(_ day: Date, _ list: [Step]) {
         lock.withLock { steps[DayFormat.string(from: day)] = list }
+    }
+
+    func scriptRange(_ scores: [DailyScore]) {
+        lock.withLock { range = scores }
     }
 
     func day(_ date: Date) async throws -> DayDetail {
@@ -48,7 +53,7 @@ private final class ScriptedDays: RyftDataSource {
         }
     }
 
-    func days(from: Date, to: Date) async throws -> [DailyScore] { [] }
+    func days(from: Date, to: Date) async throws -> [DailyScore] { lock.withLock { range } }
     func me() async throws -> User { try await MockDataSource.shared.me() }
     func patchMe(_ p: UserPatch) async throws -> User { try await MockDataSource.shared.patchMe(p) }
     func sleep(range: SleepRangeKind) async throws -> SleepRange { try await MockDataSource.shared.sleep(range: range) }
@@ -76,6 +81,55 @@ private func yield(until condition: () -> Bool) async {
 @Suite("Strain: overlapping day loads (T5.2 review S1)")
 @MainActor
 struct StrainOverlappingLoadTests {
+    @Test func aRangeRefreshClearsAnOlderStrainTarget() async throws {
+        let source = ScriptedDays()
+        let state = AppState(env: .test(api: MockPlatformAPI(screens: source), flags: [.todayRecommendation: true]))
+        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        var detail = MockData.todayDetail
+        let target = StrainTarget(min: 11.2, max: 15.2, recovery: 72, recoverySource: .wearable,
+                                  form: -210, formState: .fatigued, reasons: [])
+        detail.score = DailyScore(day: vm.selectedDay, strain: 8, strainTarget: target)
+        await state.repository.store(detail: detail).committed()
+        #expect(vm.board.hero.strainTargetZone == 11.2...15.2)
+
+        source.scriptRange([DailyScore(day: vm.selectedDay, strain: 8, strainTarget: nil)])
+        try await state.repository.refreshHistory(from: DayFormat.shift(vm.date, days: -6), to: vm.date, force: true)
+
+        #expect(vm.detail?.score.strainTarget == target)
+        #expect(vm.board.hero.strainTargetZone == nil)
+    }
+
+    @Test(arguments: [-60.0, 60.0], [false, true])
+    func cachedCoachBriefOverridesOnlyWhenAtLeastAsRecent(briefOffset: TimeInterval, briefArrivesFirst: Bool) async throws {
+        let source = ScriptedDays()
+        let state = AppState(env: .test(api: MockPlatformAPI(screens: source), flags: [.todayRecommendation: true]))
+        let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
+        let computedAt = state.env.clock.now()
+        let brief = try CoachBriefTestSupport.edited("coach-brief-mara-build") { json in
+            json["day"] = vm.selectedDay
+            json["as_of"] = ISO8601DateFormatter().string(from: computedAt.addingTimeInterval(briefOffset))
+        }
+        let target = StrainTarget(min: 9.7, max: 13.7, recovery: 72, recoverySource: .wearable,
+                                  form: -210, formState: .fatigued, reasons: [])
+        var detail = MockData.todayDetail
+        detail.score = DailyScore(day: vm.selectedDay, strain: 8, computedAt: computedAt.addingTimeInterval(-120),
+                                  strainTarget: target)
+        await state.repository.store(detail: detail).committed()
+        if briefArrivesFirst {
+            #expect(vm.board(brief: brief).hero.strainTargetZone == 11.2...15.2)
+        }
+
+        source.scriptRange([DailyScore(day: vm.selectedDay, strain: 8, computedAt: computedAt)])
+        try await state.repository.refreshHistory(from: DayFormat.shift(vm.date, days: -6), to: vm.date, force: true)
+
+        #expect(vm.detail?.score.strainTarget == target)
+        if !briefArrivesFirst {
+            #expect(vm.board(brief: nil).hero.strainTargetZone == nil)
+        }
+        let expected: ClosedRange<Double>? = briefOffset > 0 ? 11.2...15.2 : nil
+        #expect(vm.board(brief: brief).hero.strainTargetZone == expected)
+    }
+
     /// A failed, then B, then back to A: B's late failure neither ends A's reload nor shows on A, and A says nothing
     /// final ("No strain recorded…") until its own answer is in.
     @Test func anOlderDaysLateAnswerChangesNothing() async throws {

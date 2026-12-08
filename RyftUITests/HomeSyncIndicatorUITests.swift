@@ -9,28 +9,31 @@ final class HomeSyncIndicatorUITests: XCTestCase {
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 
-        let sync = app.buttons["today.header.sync"]
-        XCTAssertTrue(sync.waitForExistence(timeout: 15))
-        XCTAssertTrue((sync.value as? String)?.contains("never synced") == true)
+        let avatar = app.buttons["header.avatar"]
+        XCTAssertTrue(avatar.waitForExistence(timeout: 15))
+        XCTAssertTrue((avatar.value as? String)?.contains("never synced") == true)
+        avatar.press(forDuration: 1)
+        let sync = app.buttons["Sync now"]
+        XCTAssertTrue(sync.waitForExistence(timeout: 5), "the avatar's Sync now action")
         sync.tap()
         let started = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@ OR value BEGINSWITH %@",
-                                                                       "Syncing", "Up to date"), object: sync)
+                                                                       "Syncing", "Up to date"), object: avatar)
         XCTAssertEqual(XCTWaiter.wait(for: [started], timeout: 10), .completed)
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@",
-                                                                         "Up to date, synced "), object: sync)
+                                                                         "Up to date, synced "), object: avatar)
         XCTAssertEqual(XCTWaiter.wait(for: [completed], timeout: 10), .completed)
-        let age = (sync.value as? String ?? "").replacingOccurrences(of: "Up to date, synced ", with: "")
+        let age = (avatar.value as? String ?? "").replacingOccurrences(of: "Up to date, synced ", with: "")
         XCTAssertFalse(age.isEmpty)
 
-        app.buttons["tab.profile"].tap()
+        openProfileSheet(in: app, timeout: 5)
         let devices = app.buttons["profile.devices"]
         XCTAssertTrue(devices.waitForExistence(timeout: 5))
-        let bottom = app.tabBar.frame.minY
-        for _ in 0..<4 where !devices.isHittable || devices.frame.maxY >= bottom { app.swipeUp() }
+        let bottom = app.frame.maxY
+        app.reveal(devices, above: bottom)
         devices.tap()
         let lastSync = app.descendants(matching: .any)["profile.lastSync"].firstMatch
         XCTAssertTrue(lastSync.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !lastSync.isHittable || lastSync.frame.maxY >= bottom { app.swipeUp() }
+        app.reveal(lastSync, above: bottom)
         XCTAssertTrue(lastSync.exists)
         XCTAssertEqual(lastSync.value as? String, age)
     }

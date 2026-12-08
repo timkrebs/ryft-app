@@ -6,6 +6,12 @@ enum SleepDialMath {
     static let defaultBed = 23 * 60
     static let defaultWake = 7 * 60
 
+    /// A wall-clock label. GMT keeps the dial's time independent of the selected night and its time zone.
+    static func clockLabel(_ minutes: Int, locale: Locale) -> String {
+        let instant = Date(timeIntervalSince1970: TimeInterval(wrapped(minutes) * 60))
+        return Fmt.time(instant, locale: locale, timeZone: .gmt)
+    }
+
     enum Validation: Error, Equatable {
         /// `outsideWindow`: the wake's day isn't one RYFT takes now (API.md: the last 14 days in the account's time zone,
         /// never its future), e.g. a phone in Tokyo whose morning Berlin hasn't reached.

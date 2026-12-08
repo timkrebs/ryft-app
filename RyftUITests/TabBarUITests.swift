@@ -7,6 +7,8 @@ import XCTest
 final class TabBarUITests: XCTestCase {
     private let wait: TimeInterval = 20
     private let tabs = ["Today", "Sleep", "Strain", "Insights", "Profile"]
+    /// These five tabs and Strain's own title are the v1 structure; `app.structure_v2` now defaults on (#216).
+    private let v1 = ["-flags.overrides", "<dict><key>app.structure_v2</key><false/></dict>"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -31,7 +33,7 @@ final class TabBarUITests: XCTestCase {
     @MainActor
     func testEachTabOpensUnderItsLaunchArgument() throws {
         for name in tabs {
-            let app = launchDemo(extra: ["-RyftTab", name.lowercased()])
+            let app = launchDemo(extra: v1 + ["-RyftTab", name.lowercased()])
             waitUntilSelected(app.tab(name), "\(name) selected at launch")
             XCTAssertTrue(marker(name, in: app).waitForExistence(timeout: wait), "\(name)'s screen")
             app.terminate()
@@ -41,7 +43,7 @@ final class TabBarUITests: XCTestCase {
     /// The bar: one container, five buttons in order with their positions, one selected at a time, no system bar.
     @MainActor
     func testTheBarSwitchesTabsAndReadsAsFiveTabs() throws {
-        let app = launchDemo()
+        let app = launchDemo(extra: v1)
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: wait), "the tab bar")
         XCTAssertEqual(app.tabBars.count, 0, "the system tab bar is hidden")
         for (index, name) in tabs.enumerated() {
@@ -65,7 +67,7 @@ final class TabBarUITests: XCTestCase {
     /// tab would push the workout again.)
     @MainActor
     func testReTappingStrainReturnsAPushedWorkoutToTheRoot() throws {
-        let app = launchDemo(extra: ["-RyftTab", "strain"])
+        let app = launchDemo(extra: v1 + ["-RyftTab", "strain"])
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: wait), "the tab bar")
         let barTop = app.tabBar.frame.minY
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "strain.row.workout.")).firstMatch
@@ -95,7 +97,7 @@ final class TabBarUITests: XCTestCase {
     /// fields, Debug builds).
     @MainActor
     func testTheKeyboardCoversTheBar() throws {
-        let app = launchDemo(extra: ["-RyftTab", "profile"])
+        let app = launchDemo(extra: v1 + ["-RyftTab", "profile"])
         // The ingest override (its placeholder is the build's ingest host, which a Debug xcconfig may change).
         let field = app.textFields["profile.dev.ingestURL"]
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: wait), "the tab bar")

@@ -21,22 +21,19 @@ final class DemoExitUITests: XCTestCase {
         return app
     }
 
-    /// Profile → Devices and sync → the Demo data switch, scrolled until it sits above the tab bar: far down the page it reports itself
-    /// hittable while still off screen (seen on 27.2, frame below the window), so its frame decides.
+    /// Profile → Devices and sync → the Demo data switch, scrolled fully into the window.
+    @MainActor
     private func demoSwitch(in app: XCUIApplication) -> XCUIElement {
-        app.tab("Profile").tap()
+        openProfileSheet(in: app, timeout: patience)
+        let bottom = app.frame.maxY
+        let devices = app.buttons["profile.devices"]
+        XCTAssertTrue(devices.waitForExistence(timeout: patience), "Profile → Devices and sync")
+        app.reveal(devices, above: bottom)
+        devices.tap()
         let toggle = app.switches["profile.demoMode"]
-        let bottom = app.tabBar.frame.minY
-        // Returning from Strain keeps Profile's stack.
-        if !toggle.exists {
-            let devices = app.buttons["profile.devices"]
-            XCTAssertTrue(devices.waitForExistence(timeout: patience), "Profile → Devices and sync")
-            for _ in 0..<10 where !devices.isHittable || devices.frame.maxY >= bottom { app.swipeUp() }
-            devices.tap()
-        }
         XCTAssertTrue(toggle.waitForExistence(timeout: patience), "the Demo data switch")
-        for _ in 0..<15 where !toggle.isHittable || toggle.frame.maxY >= bottom { app.swipeUp() }
-        XCTAssertLessThan(toggle.frame.maxY, bottom, "the switch is above the tab bar")
+        app.reveal(toggle, above: bottom, maxSwipes: 15)
+        XCTAssertLessThan(toggle.frame.maxY, bottom, "the switch is inside the sheet")
         return toggle
     }
 
@@ -89,7 +86,8 @@ final class DemoExitUITests: XCTestCase {
         cancel(app)
         waitForAbsence(of: discard, timeout: patience, "the dialog closes")
         XCTAssertEqual(toggle.value as? String, "1", "Demo data stays on")
-        app.tab("Strain").tap()
+        closeProfileSheet(fromSubpageIn: app, timeout: patience)
+        XCTAssertTrue(app.tab("Strain").isSelected, "back on Fitness")
         XCTAssertTrue(app.buttons["train.resume"].waitForExistence(timeout: patience), "the workout stays")
 
         // Off again → Discard and turn off: Demo data is off, and without an account that's Welcome.

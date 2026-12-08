@@ -32,7 +32,7 @@ struct ImportCoordinatorTests {
     }
 
     @Test func entryPointsFollowTheFlag() {
-        let off = coordinator(.test())
+        let off = coordinator(.test(flags: [.trainImport: false]))
         #expect(!off.isEnabled)
         off.start()
         #expect(off.flow == nil)
@@ -44,7 +44,7 @@ struct ImportCoordinatorTests {
     /// E10: the flag off: a calm sheet, nothing read. A copy iOS put in the app's container (here `tmp`) goes at
     /// once (privacy S1); the user's own file elsewhere is left alone.
     @Test func openInWithTheFlagOff() async throws {
-        let importer = coordinator(.test())
+        let importer = coordinator(.test(flags: [.trainImport: false]))
         let copy = try csv()
         let caches = try #require(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
         let own = caches.appendingPathComponent("own-\(UUID().uuidString).csv")
@@ -200,10 +200,10 @@ struct ImportCoordinatorTests {
         #expect(importer.flow == nil)
     }
 
-    /// `train.import` is a key the platform accepts, dark by default, and on only in a Debug demo.
+    /// `train.import` is on by default, with an explicit value from the Debug demo config.
     @Test func theFlag() {
         #expect(FeatureFlag.trainImport.rawValue == "train.import")
-        #expect(!FeatureFlag.trainImport.compiledDefault)
+        #expect(FeatureFlag.trainImport.compiledDefault)
         #if DEBUG
         #expect(MockPlatformAPI.demoFlags["train.import"] == true)
         #else

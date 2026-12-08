@@ -41,13 +41,14 @@ enum NutritionDay {
     }
 }
 
-enum NutritionInputError: LocalizedError {
-    case invalidNumber, invalidGlucoseFile, invalidMeal, pendingMeal, storage, offline
+enum NutritionInputError: LocalizedError, Equatable {
+    case invalidNumber, invalidGlucoseFile, glucoseConsent, invalidMeal, pendingMeal, storage, offline
 
     var errorDescription: String? {
         switch self {
         case .invalidNumber: String(localized: "Enter valid numbers in the selected units.")
         case .invalidGlucoseFile: String(localized: "Use a CSV with 1–500 unique readings and the headers timestamp,glucose_mg_dl.")
+        case .glucoseConsent: String(localized: "RYFT needs your consent first.")
         case .invalidMeal: String(localized: "Add at least one food and review its quantity before saving.")
         case .pendingMeal: String(localized: "Finish or discard your pending meal before saving a new one.")
         case .storage: String(localized: "RYFT couldn't save this meal draft on the device.")
@@ -246,6 +247,7 @@ final class NutritionDiaryModel {
     @ObservationIgnored private let env: AppEnvironment?
     private let binding: AccountBinding?
     private let coachBrief: CoachBriefModel?
+    private let repository: Repository?
     private(set) var date: Date
     private(set) var daily: NutritionDaily?
     private(set) var meals: [NutritionMeal] = []
@@ -254,6 +256,14 @@ final class NutritionDiaryModel {
     private(set) var loading = false
     private(set) var saving = false
     private(set) var error: String?
+    private(set) var diaryUnavailable = false
+
+    static var unavailableMessage: String {
+        String(localized: "Nutrition isn't available for this account yet.",
+               comment: "Empty state of the Nutrition tab when the account cannot use Nutrition.")
+    }
+
+    var canLogMeal: Bool { api != nil && pending == nil && !diaryUnavailable }
     /// Bumped by every `reload()`, the one path every Nutrition write takes afterwards (a meal saved, deleted or
     /// retried, Coaching's suggested meal, targets and settings). Reads derived from the same data watch it.
     private(set) var writes = 0
@@ -278,12 +288,14 @@ final class NutritionDiaryModel {
     @ObservationIgnored private var foods = NutritionReadCache<FoodDetailKey, NutritionFoodDetail>(lifetime: 300, capacity: 20)
     @ObservationIgnored private var catalogGeneration = 0
 
-    init(env: AppEnvironment, api: APIClient, account: String, timezone: String, coachBrief: CoachBriefModel? = nil) {
+    init(env: AppEnvironment, api: APIClient, account: String, timezone: String, coachBrief: CoachBriefModel? = nil,
+         repository: Repository? = nil) {
         self.env = env
         self.api = api
         self.account = account
         self.timezone = timezone
         self.coachBrief = coachBrief
+        self.repository = repository
         binding = AccountBinding(env)
         date = env.clock.now()
         pending = env.accountDocuments?.document(NutritionMealWrite.self, key: "nutrition.pending.\(account)")
@@ -296,6 +308,7 @@ final class NutritionDiaryModel {
         account = nil
         binding = nil
         coachBrief = nil
+        repository = nil
         timezone = TimeZone.current.identifier
         date = .now
         daily = preview
@@ -369,7 +382,7 @@ final class NutritionDiaryModel {
         guard let api, hasCurrentAccount, !loading else { return }
         if !more, !force, let cached = days.value(for: day, at: now) {
             if daily == nil { show(cached) }
-            error = nil
+            error = diaryUnavailable ? Self.unavailableMessage : nil
             return
         }
         let offset = more ? nextOffset : 0
@@ -399,8 +412,16 @@ final class NutritionDiaryModel {
             let read = DayRead(daily: newTotals, firstPage: page)
             days.insert(read, for: selectedDay, at: now)
             show(read)
+            diaryUnavailable = false
         } catch {
-            if readID == id && !error.isCancellation { self.error = error.localizedDescription }
+            guard readID == id, hasCurrentAccount, !error.isCancellation else { return }
+            if error.isEndpointMissing, (error as? APIError)?.code == nil {
+                diaryUnavailable = true
+                dailyIsStale = daily != nil
+                self.error = Self.unavailableMessage
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 
@@ -470,6 +491,42 @@ final class NutritionDiaryModel {
     func needsFullAccess() throws {
         try Task.checkCancellation()
         guard hasFullAccess else { throw CancellationError() }
+    }
+
+    func uploadGlucoseBatch(_ batch: NutritionGlucoseBatch) async throws {
+        try needsFullAccess()
+        guard let api, let env, let binding, let repository else { throw CancellationError() }
+        guard online else { throw NutritionInputError.offline }
+        try await env.auth.withBoundAccount(binding) {
+            guard let config = try await env.consent.fetchConfig(),
+                  config.flags[FeatureFlag.nutritionEnabled.rawValue] == true else { throw CancellationError() }
+            try needsFullAccess()
+            let began = env.clock.now()
+            guard let policy = config.privacyPolicyVersion, try await repository.readUserBack(since: began) else {
+                throw NutritionInputError.glucoseConsent
+            }
+            // A profile write can supersede an account response without refreshing its confirmed consent.
+            if repository.confirmedConsentRecord().map({ $0.askedAt >= began }) != true {
+                guard try await repository.readUserBack(since: began) else { throw NutritionInputError.glucoseConsent }
+            }
+            guard let grant = currentGlucoseGrant(in: env, since: began), grant.policyVersion == policy else {
+                throw NutritionInputError.glucoseConsent
+            }
+            try await api.uploadNutritionGlucose(batch) { @MainActor in
+                try self.needsFullAccess()
+                guard self.currentGlucoseGrant(in: env, since: began) == grant else { throw NutritionInputError.glucoseConsent }
+            }
+        }
+    }
+
+    private func currentGlucoseGrant(in env: AppEnvironment, since began: Date) -> Consent? {
+        let consent = env.consent
+        guard consent.isPolicyFresh(at: env.clock.now()), let latest = consent.latestPolicyVersion,
+              !consent.withdrawalInFlight, consent.withdrawnAt == nil, consent.withdrawalUnresolvedSince == nil,
+              !consent.refusals.contains(.consentRequired),
+              let record = repository?.confirmedConsentRecord(), record.askedAt >= began,
+              let grant = record.consent, grant.policyVersion == latest else { return nil }
+        return grant
     }
 
     func needsSignedInAccount() throws {

@@ -208,11 +208,17 @@ final class AppEnvironment {
         #else
         let crashConfiguration = CrashReportingConfiguration.current()
         #endif
+        #if DEBUG
+        // The check-in walkthrough needs a day without wearable recovery.
+        let recoveryDemo: MockPlatformAPI.RecoveryDemo = UserDefaults.standard.bool(forKey: "RyftDemoWithoutWearable")
+            ? .checkin : .wearable
+        #else
+        let recoveryDemo: MockPlatformAPI.RecoveryDemo = .wearable
+        #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
-            demoAPI: MockPlatformAPI(activities: .demoSource(), recognitionMemory: .init(enabled: true, applies: true), showsCheckinDemo: {
-                FlagStore.shared.isOn(.recoveryCheckin) && FlagStore.shared.newest(.recoveryCheckin)
-            }),
+            demoAPI: MockPlatformAPI(activities: .demoSource(), recognitionMemory: .init(enabled: true, applies: true),
+                                     recoveryDemo: recoveryDemo),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),

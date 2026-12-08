@@ -5,6 +5,54 @@ import Testing
 @Suite("Hydration store review")
 @MainActor
 struct HydrationStoreReviewTests {
+    @Test(arguments: [503, nil] as [Int?])
+    func aFailedCapabilityProbeStillSendsQueuedErasures(status: Int?) async throws {
+        let rig = HydrationRig()
+        let erased = rig.log()
+        await rig.seed(logs: [erased])
+        rig.env.connectivityMonitor.update(false)
+        let drink = rig.drink()
+        rig.store.undo(erased.clientLogId)
+        try #require(rig.disk?.queue.map(\.write.logID) == [drink, erased.clientLogId])
+
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides.removeValue(forKey: .hydrationEnabled)
+        let store = HydrationStore(env: rig.env, api: rig.api, refreshConsent: {
+            try await rig.repository.readUserBack(since: $0)
+        })
+        try #require(store.enabled && flags.remoteValue(.hydrationEnabled) == nil)
+        if let status {
+            rig.api.pages = [.failure(APIError.http(status, "", retryAfter: 30))]
+        } else {
+            rig.api.pages = [.failure(URLError(.timedOut))]
+        }
+
+        rig.env.connectivityMonitor.update(true)
+        await store.sync()
+
+        #expect(rig.api.calls == [.changes("seed"), .deleteLog(erased.clientLogId)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [drink])
+        #expect(rig.disk?.queue.first?.attempted == false)
+        #expect(store.todayLogs.map(\.clientLogId) == [drink])
+        #expect(!rig.defaultsHaveDeletes)
+        #expect(store.syncState == .failed(String(localized: "Hydration couldn’t sync. Try again later.")))
+        #expect(store.syncFailureDetails == status.map { "HTTP \($0)" })
+
+        if status != nil {
+            let deadline = rig.clock.now().addingTimeInterval(30)
+            try #require(await eventually { rig.clock.pendingDeadlines.contains(deadline) })
+            await store.sync()
+            #expect(rig.api.calls.count == 2)
+            rig.clock.advance(by: .seconds(30))
+            try #require(await eventually { store.syncState == .idle })
+        } else {
+            await store.retrySync()
+        }
+        #expect(rig.api.calls == [.changes("seed"), .deleteLog(erased.clientLogId), .changes("seed"), .create(drink),
+                                  .changes("seed")])
+        #expect(rig.disk?.queue.isEmpty == true)
+    }
+
     @Test func r2F1FastReconnectDropsWritesFromTheReplacedGrant() async throws {
         let rig = HydrationRig()
         let repository = rig.repository

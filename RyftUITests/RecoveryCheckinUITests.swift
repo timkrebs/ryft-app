@@ -4,7 +4,7 @@ final class RecoveryCheckinUITests: XCTestCase {
     @MainActor
     func testDemoMorningCheckin() {
         continueAfterFailure = false
-        let app = launchDemo(extra: ["-RyftFlags", "recovery.checkin"])
+        let app = launchDemo(extra: ["-RyftFlags", "recovery.checkin", "-RyftDemoWithoutWearable", "YES"])
         let card = app.descendants(matching: .any)["checkin.card"].firstMatch
         let open = app.buttons["checkin.open"]
         XCTAssertTrue(card.waitForExistence(timeout: 12))

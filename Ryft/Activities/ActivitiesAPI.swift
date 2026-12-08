@@ -28,8 +28,7 @@ enum ActivitiesError: Error, Equatable, Sendable {
     case notPublished
 }
 
-/// The live client before C1: every call throws `ActivitiesError.notPublished` without a request. The flags keep
-/// the features dark meanwhile. C1 (api-contract-keeper) replaces this with `Networking/APIClient+Activities.swift`.
+/// Until C1, the live client sends no activity requests and the uploader keeps manual entries on the phone.
 extension APIClient: ActivitiesAPI {
     var publishesActivities: Bool { false }
     func putActivity(_ a: SportActivity) async throws -> SportActivity { throw ActivitiesError.notPublished }

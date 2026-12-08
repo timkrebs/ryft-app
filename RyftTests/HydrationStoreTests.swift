@@ -5,6 +5,44 @@ import Testing
 @Suite("Hydration store")
 @MainActor
 struct HydrationStoreTests {
+    @Test func missingHydrationServiceKeepsDrinksAndLetsErasuresPassUntilTheFeedReturns() async {
+        let rig = HydrationRig()
+        let erased = rig.log()
+        let deferredErasure = rig.log()
+        await rig.seed(logs: [erased, deferredErasure])
+        rig.env.connectivityMonitor.update(false)
+        let first = rig.drink(volume: 300)
+        rig.api.create = { _ in throw APIError.http(404, "") }
+        await rig.goOnline()
+        #expect(rig.store.syncState == .unavailable)
+
+        rig.env.connectivityMonitor.update(false)
+        let second = rig.drink(volume: 450)
+        rig.store.undo(deferredErasure.clientLogId)
+        rig.store.undo(erased.clientLogId)
+        rig.api.delete = { id in
+            if id == deferredErasure.clientLogId { throw APIError.http(404, "") }
+        }
+        rig.api.pages = [.failure(APIError.http(404, ""))]
+        rig.api.calls = []
+        await rig.goOnline()
+
+        #expect(rig.store.syncState == .unavailable)
+        #expect(rig.store.todayTotalMl == 750)
+        #expect(rig.api.calls == [.changes("seed"), .deleteLog(deferredErasure.clientLogId), .deleteLog(erased.clientLogId)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [first, second, deferredErasure.clientLogId])
+        #expect(rig.defaultsHaveDeletes)
+
+        rig.api.create = { rig.confirm($0) }
+        rig.api.delete = nil
+        rig.api.pages = [.success(rig.page("back"))]
+        await rig.store.retrySync()
+
+        #expect(rig.store.syncState == .idle)
+        #expect(rig.disk?.queue.isEmpty == true)
+        #expect(Set(rig.store.todayLogs.map(\.clientLogId)) == [first, second])
+        #expect(!rig.defaultsHaveDeletes)
+    }
     @Test func offlineDrinkSurvivesRelaunch() throws {
         let rig = HydrationRig(online: false)
         let id = rig.drink()
@@ -403,7 +441,6 @@ struct HydrationStoreTests {
         let id = rig.drink()
         rig.store.undo(stored.clientLogId)
         rig.store.deleteTag(tag.tagId)
-        rig.api.delete = { _ in throw APIError.http(404, "") }
         await rig.goOnline()
 
         #expect(rig.api.calls.prefix(2) == [.deleteLog(stored.clientLogId), .deleteTag(tag.tagId, tag.revision)])

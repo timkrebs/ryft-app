@@ -266,7 +266,8 @@ struct SyncEngineTests {
                                      pages: [.quantity(.heartRate): [samples(100), samples(100), samples(100)]])
         health.commit(HealthPage(delta: HealthDelta(), anchor: nil, more: false), for: .sleep) // not a first sync
         let api = MockPlatformAPI()
-        let sync = SyncService.ungated(env: .test(api: api, health: health))
+        // Plain JSON: the mock records wire bytes, and the page size follows the JSON's.
+        let sync = SyncService.ungated(env: .test(api: api, health: health, flags: [.syncGzip: false]))
 
         await sync.syncNow()
 
@@ -712,7 +713,7 @@ struct SyncGzipTests {
     @Test func pagesGoUpGzippedOnlyWhenTheFlagSaysSo() async {
         let health = MockHealthStore(streams: [.quantity(.heartRate)], pages: [.quantity(.heartRate): [samples(3)]])
         let api = MockPlatformAPI()
-        await SyncService.ungated(env: .test(api: api, health: health)).syncNow()
+        await SyncService.ungated(env: .test(api: api, health: health, flags: [.syncGzip: false])).syncNow()
         #expect(api.syncEncodings == [nil])
 
         let gzipHealth = MockHealthStore(streams: [.quantity(.heartRate)], pages: [.quantity(.heartRate): [samples(3)]])
@@ -1360,7 +1361,7 @@ struct SyncCheckTests {
             #expect((TrackerCheckRecord.forReport(env) != nil) == reported, "\(daysAgo) days")
         }
         // It names tracker ids: with `devices.setup` off, like `trackers`, it stays home.
-        let off = AppEnvironment.test(clock: TestClock(now: now))
+        let off = AppEnvironment.test(clock: TestClock(now: now), flags: [.devicesSetup: false])
         off.persistence.saveDocument(TrackerCheckRecord(account: account, at: now, checks: [check]),
                                      key: TrackerCheckRecord.documentKey, at: now)
         #expect(TrackerCheckRecord.load(off) != nil && TrackerCheckRecord.forReport(off) == nil)
@@ -3234,7 +3235,7 @@ struct DemoFlagsTests {
     private let demoConfig = RemoteConfig(flags: [FeatureFlag.devicesSetup.rawValue: true], evaluatedAt: .now,
                                           ttlSec: 21_600, privacyPolicyVersion: nil, privacyPolicyUrl: nil)
 
-    @Test func demoOnFetchDemoOffTheFlagIsOff() async {
+    @Test func demoOnFetchDemoOffUsesCompiledDefault() async {
         let store = TrainStore(inMemory: true)
         let defaults = UserDefaults(suiteName: "ryft.test.\(UUID().uuidString)") ?? .standard
         let flags = FlagStore(store: store, defaults: defaults, account: "a", demo: true)
@@ -3244,9 +3245,9 @@ struct DemoFlagsTests {
 
         flags.setDemo(false)
 
-        #expect(!flags.isOn(.devicesSetup) && flags.source(of: .devicesSetup) == .compiled)
+        #expect(flags.isOn(.devicesSetup) && flags.source(of: .devicesSetup) == .compiled)
         #expect(store.document(FlagStore.Cached.self, key: FlagStore.cacheKey("a")) == nil)
-        #expect(!FlagStore(store: store, defaults: defaults, account: "a").isOn(.devicesSetup)) // relaunched as "a"
+        #expect(FlagStore(store: store, defaults: defaults, account: "a").source(of: .devicesSetup) == .compiled)
         flags.setDemo(true)
         #expect(flags.isOn(.devicesSetup)) // demo's own cache
     }
@@ -3258,7 +3259,7 @@ struct DemoFlagsTests {
         let asked = flags.generation
         flags.setDemo(false)
         flags.apply(demoConfig, fetchedAt: .now, generation: asked)
-        #expect(!flags.isOn(.devicesSetup))
+        #expect(flags.source(of: .devicesSetup) == .compiled)
     }
 }
 

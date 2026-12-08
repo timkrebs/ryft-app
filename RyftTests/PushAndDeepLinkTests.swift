@@ -95,7 +95,7 @@ struct DeepLinkRouterTests {
     init() { self.init(signedIn: true) }
 
     init(signedIn: Bool) {
-        state = AppState(env: .test(auth: .preview(signedIn: signedIn)))
+        state = AppState(env: .test(auth: .preview(signedIn: signedIn), flags: [.structureV2: false]))
         sleep = SleepViewModel(state: state)
         strain = StrainViewModel(state: state, store: TrainStore(inMemory: true))
         insights = InsightsViewModel(state: state)

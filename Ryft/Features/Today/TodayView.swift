@@ -483,7 +483,8 @@ struct TodayView: View {
             TodayCompactTiles(content: TodayTilesContent(day), sleep: day.compactSleep, reduceTransparency: reduceTransparency,
                               open: { model.open($0) }, explain: { guideOpening = $0 })
         } else {
-            TodayTiles(content: TodayTilesContent(day), reduceTransparency: reduceTransparency,
+            TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                       reduceTransparency: reduceTransparency,
                        open: { model.open($0) }, explain: { guideOpening = $0 })
         }
     }

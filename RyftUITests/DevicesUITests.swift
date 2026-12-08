@@ -8,14 +8,15 @@ final class DevicesUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(_ screen: String?, trackers: String? = nil, tab: String = "today", flags: String? = nil) -> XCUIApplication {
+    private func launch(_ screen: String?, trackers: String? = nil, tab: String = "today", flags: String? = nil,
+                        extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         var arguments = ["-demoMode", "YES", "-coachMarks.today.done", "YES",
                          "-RyftTab", tab, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if let screen { arguments += ["-RyftScreen", screen] }
         if let trackers { arguments += ["-RyftTrackers", trackers] }
         if let flags { arguments += ["-RyftFlags", flags] }
-        app.launchArguments = arguments
+        app.launchArguments = arguments + extra
         app.launch()
         return app
     }
@@ -123,7 +124,9 @@ final class DevicesUITests: XCTestCase {
     /// Profile → Data's first row with `devices.setup` on (demo data's config): Devices & sync.
     @MainActor
     func testProfileLeadsToDevicesAndSync() throws {
-        let app = launch(nil, tab: "profile", flags: "devices.setup")
+        // Profile as a tab is the v1 structure; `app.structure_v2` now defaults on (#216).
+        let app = launch(nil, tab: "profile", flags: "devices.setup",
+                         extra: ["-flags.overrides", "<dict><key>app.structure_v2</key><false/></dict>"])
         let row = app.buttons["profile.devices"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the Devices and sync row")
         for _ in 0..<6 where !row.isHittable || row.frame.maxY >= app.tabBar.frame.minY { app.swipeUp() }

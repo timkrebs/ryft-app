@@ -6,9 +6,11 @@ struct NutritionSimulatorView: View {
     @State private var state = Self.makeState()
 
     private static var showsNutritionTab: Bool { ProcessInfo.processInfo.arguments.contains("-RyftNutritionTab") }
+    /// The legacy Quick log fixture tests the diary pushed on Today's navigation stack.
+    private static var showsLegacyQuickLog: Bool { ProcessInfo.processInfo.arguments.contains("-RyftNutritionQuickLog") }
 
     var body: some View {
-        if Self.showsNutritionTab || ProcessInfo.processInfo.arguments.contains("-RyftNutritionQuickLog") {
+        if Self.showsNutritionTab || Self.showsLegacyQuickLog {
             RootTabs().previewEnvironment(state)
         } else {
             NavigationStack { NutritionEntryView() }
@@ -37,7 +39,11 @@ struct NutritionSimulatorView: View {
         let account = auth.accountID ?? "nutrition-fixture"
         let diaryOnly = ProcessInfo.processInfo.arguments.contains("-RyftNutritionDiaryOnly")
         var flags: [FeatureFlag: Bool] = diaryOnly ? [.nutritionDiaryEnabled: true] : [.nutritionEnabled: true]
-        if showsNutritionTab { flags[.structureV2] = true }
+        if showsNutritionTab {
+            flags[.structureV2] = true
+        } else if showsLegacyQuickLog {
+            flags[.structureV2] = false
+        }
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: api, demoAPI: MockPlatformAPI(), auth: auth,
                                  persistence: TrainStore(inMemory: true),
                                  clock: TestClock(now: NutritionSimulatorProtocol.now),
