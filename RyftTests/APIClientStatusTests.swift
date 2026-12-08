@@ -89,6 +89,27 @@ struct APIClientStatusTests {
         return try! JSONSerialization.data(withJSONObject: json)
     }
 
+    @MainActor
+    @Test func aMissingNutritionDiaryHidesLoggingUntilAFreshReadSucceeds() async throws {
+        let missing = StubURLProtocol.Reply(status: 404, body: Data("404 page not found".utf8))
+        let daily = NutritionDiaryFixtures.daily.trimmingCharacters(in: .whitespacesAndNewlines)
+        let combined = daily.dropLast() + #","meals":[],"next_offset":null}"#
+        let served = StubURLProtocol.Reply(status: 200, body: Data(combined.utf8))
+        StubURLProtocol.script([missing, missing])
+        let env = AppEnvironment.test()
+        let account = try #require(env.auth.accountID)
+        let model = NutritionDiaryModel(env: env, api: client(), account: account, timezone: "UTC")
+
+        await model.load()
+        #expect(model.error == NutritionDiaryModel.unavailableMessage)
+        #expect(!model.canLogMeal && !model.loading)
+
+        StubURLProtocol.script([served, served])
+        await model.load(force: true)
+        #expect(model.error == nil && model.canLogMeal)
+        #expect(model.daily?.mealCount == 1 && model.meals.isEmpty)
+    }
+
     @Test func successUsesTheSessionToken() async throws {
         StubURLProtocol.script([.init(status: 200)])
         _ = try await get(client())

@@ -27,7 +27,7 @@ struct NoopCrashReportingSDK: CrashReportingSDK {
 
 enum CrashReportingPolicy {
     /// Exact privacy versions that name Sentry. Each later policy that names it must add its own version here.
-    nonisolated static let namingPolicyVersions: Set<String> = ["2026-12-08"]
+    nonisolated static let namingPolicyVersions: Set<String> = ["2026-12-08", "2026-12-17"]
 }
 
 /// Owns each account's answer on this device and the lifetime of the crash-reporting SDK.

@@ -4,8 +4,7 @@ import Testing
 
 // What PR 4 promises about the string catalog and the wire models (docs/work/2026-11-16-nocturne/design.md §P4-11 tests 34 and
 // 50): every key of §P4-9 is in `Localizable.xcstrings` with a comment for the translator and the removed ones are gone;
-// `strain_target_*` and `sleep_need_met` are not decoded, because nothing in `Models.swift` changes in this PR (they are
-// requests R-N1 and R-N3 in `docs/API_REQUESTS.md`).
+// The daily strain recommendation uses the served D331 shape.
 
 struct NocturneStringsTests {
     private struct Entry: Decodable {
@@ -100,24 +99,59 @@ struct NocturneStringsTests {
     }
 }
 
-struct NocturneNotDecodedTests {
-    /// API.md's `GET /v1/days/{day}` score with what the platform has not shipped yet written in: the fields requests R-N1 and
-    /// R-N3 would add.
-    private let day = #"""
-    {"day":"2026-11-15","readiness":84,"state":"balanced","recovery":82,"strain":12.4,"sleep_need_min":498,
-     "sleep_actual_min":468,"baseline_days":30,"calibrating":false,"computed_at":"2026-11-15T06:45:00Z","scoring_state":"scored",
-     "strain_target_min":10,"strain_target_max":14,"sleep_need_met":true}
-    """#
+struct NocturneDailyTargetTests {
+    /// API.md's D331 day score excerpts, with unrelated fields omitted.
+    @Test func decodesTheServedTargetAndAnExplicitNull() throws {
+        let scored = #"""
+        { "day": "2026-12-01", "recovery": 72, "strain": 4.1, "calibrating": false,
+          "strain_target": { "min": 9.7, "max": 13.7, "recovery": 72, "recovery_source": "wearable",
+                             "form": -210, "form_state": "fatigued", "reasons": ["recovery_high", "load_above_usual"] },
+          "sleep_regularity": 83, "social_jetlag_min": 90, "athlete_status": null }
+        """#
+        let sick = #"""
+        { "day": "2026-12-02", "recovery": 41, "strain_target": null,
+          "sleep_regularity": 64, "social_jetlag_min": null, "athlete_status": "sick" }
+        """#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(scored.utf8))
+        #expect(score.strainTarget == StrainTarget(min: 9.7, max: 13.7, recovery: 72, recoverySource: .wearable,
+                                                  form: -210, formState: .fatigued, reasons: ["recovery_high", "load_above_usual"]))
+        let encoded = try APIClient.jsonEncoder.encode(score)
+        #expect(try APIClient.jsonDecoder.decode(DailyScore.self, from: encoded).strainTarget == score.strainTarget)
+        let paused = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(sick.utf8))
+        #expect(paused.strainTarget == nil && paused.athleteStatus == "sick" && paused.socialJetlagMin == nil)
+    }
 
-    @Test("A day with strain_target_* and sleep_need_met decodes, and nothing of them is kept")
-    func theDayIgnoresWhatIsNotInModels() throws {
-        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(day.utf8))
-        #expect(score.readiness == 84 && score.sleepNeedMin == 498)
-        let echoed = try JSONEncoder().encode(score)
-        let keys = try #require(JSONSerialization.jsonObject(with: echoed) as? [String: Any]).keys
-        #expect(!keys.contains { $0.contains("strain_target") || $0.contains("strainTarget") || $0.contains("need_met") || $0.contains("NeedMet") },
-                "\(keys.sorted())")
-        let fields = Mirror(reflecting: score).children.compactMap(\.label)
-        #expect(!fields.contains { $0.lowercased().contains("target") || $0.lowercased().contains("needmet") }, "\(fields)")
+    @Test func aCheckinTargetCanHaveNullFormAndOpenReasons() throws {
+        let json = #"""
+        {"day":"2026-12-02","strain_target":{"min":4,"max":8,"recovery":0,"recovery_source":"checkin",
+                                             "form":null,"form_state":null,"reasons":["recovery_low","future_reason"]}}
+        """#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.strainTarget == StrainTarget(min: 4, max: 8, recovery: 0, recoverySource: .checkin,
+                                                  form: nil, formState: nil, reasons: ["recovery_low", "future_reason"]))
+    }
+
+    @Test func legacyFlatKeysAndUnsupportedSleepFieldAreIgnored() throws {
+        let json = #"""
+        {"day":"2026-11-15","strain":12.4,"strain_target_min":10,"strain_target_max":14,"sleep_need_met":true}
+        """#
+        let score = try APIClient.jsonDecoder.decode(DailyScore.self, from: Data(json.utf8))
+        #expect(score.strain == 12.4 && score.strainTarget == nil)
+        let keys = try #require(JSONSerialization.jsonObject(with: APIClient.jsonEncoder.encode(score)) as? [String: Any]).keys
+        #expect(!keys.contains("strain_target_min") && !keys.contains("strain_target_max") && !keys.contains("sleep_need_met"))
+    }
+
+    @Test func dailyRulersUseTheirDaysTargetAndPreferTheBrief() throws {
+        let brief = try CoachBriefTestSupport.brief("coach-brief-mara-build")
+        let target = StrainTarget(min: 9.7, max: 13.7, recovery: 72, recoverySource: .wearable,
+                                  form: -210, formState: .fatigued, reasons: ["recovery_high", "load_above_usual"])
+        let score = DailyScore(day: brief.day, strain: 4.1, strainTarget: target)
+        let board = StrainBoard(detail: nil, score: score, prior: [], split: nil, isLoading: false, failure: nil)
+        #expect(board.hero.zone == 9.7...13.7)
+        #expect(TodayStrainBand.targetZone(score: score, brief: nil) == 9.7...13.7)
+        #expect(TodayStrainBand.targetZone(score: score, brief: brief) == 11.2...15.2)
+        let older = DailyScore(day: "2026-12-01", strain: 4.1, strainTarget: target)
+        #expect(TodayStrainBand.targetZone(score: older, brief: brief) == 9.7...13.7)
+        #expect(StrainHero(strain: 4.1).zone == 10...14)
     }
 }

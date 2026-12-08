@@ -325,7 +325,8 @@ private func notificationsPreview(_ status: UNAuthorizationStatus, rolledOut: Bo
     let notifier = MockNotifier()
     notifier.status = status
     // The account's page: Demo data never shows the iOS permission.
-    let state = AppState.preview(flags: rolledOut ? [.pushEnabled: true] : [:], notifier: notifier, demo: false)
+    // Without the local reminders (`reminderPreview` shows them).
+    let state = AppState.preview(flags: [.pushEnabled: rolledOut, .notificationsReminders: false], notifier: notifier, demo: false)
     if let api = state.env.api as? MockPlatformAPI {
         let config = api.remoteConfig
         var flags = config.flags

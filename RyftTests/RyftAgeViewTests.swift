@@ -12,13 +12,19 @@ struct RyftAgeViewTests {
         RyftAgeViewModel(env: .test(api: api, clock: clock, flags: flags, online: online))
     }
 
-    @Test(arguments: [[FeatureFlag.ageEnabled: false], [:]])
-    func disabledOrMissingFlagSkipsRequest(flags: [FeatureFlag: Bool]) async {
+    @Test func aDisabledFlagSkipsTheRequest() async {
         let api = MockPlatformAPI()
-        let age = model(api, flags: flags)
+        let age = model(api, flags: [.ageEnabled: false])
         await age.load()
         #expect(age.presentation == nil)
         #expect(!api.calls.contains("age"))
+    }
+
+    @Test func aMissingFlagUsesTheCompiledDefault() async {
+        let api = MockPlatformAPI()
+        let age = model(api, flags: [:])
+        await age.load()
+        #expect(api.calls == ["age"] && age.presentation != nil)
     }
 
     @Test func disablingTheFlagHidesAnExistingAnswer() async throws {
@@ -39,7 +45,6 @@ struct RyftAgeViewTests {
         MockRyftAge.unavailable,
         RyftAge(status: .init(rawValue: "later")),
         RyftAge(status: .locked, locked: .init(reason: .init(rawValue: "later"), progress: nil)),
-        RyftAge(status: .locked, locked: .init(reason: .notEnoughData, progress: nil)),
     ])
     func unsupportedAnswerIsHidden(_ answer: RyftAge) async {
         let api = MockPlatformAPI(screens: MockDataSource(ageAnswer: answer))

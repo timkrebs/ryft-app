@@ -123,8 +123,8 @@ struct StrainHeroView: View {
                     // In the numeral's value.
                     .accessibilityHidden(true)
             }
-            RulerScale(range: StrainHero.scale, value: hero.strain, zone: StrainHero.zone, zoneStyle: .strain,
-                       tickCount: RulerScale.Ticks.strain, labels: StrainHero.rulerLabels, size: .regular,
+            RulerScale(range: StrainHero.scale, value: hero.strain, zone: hero.zone, zoneStyle: .strain,
+                       tickCount: RulerScale.Ticks.strain, labels: hero.rulerLabels, size: .regular,
                        accessibilityLabel: Text("Strain scale", comment: "VoiceOver label of a strain ruler (0 to 21)."),
                        accessibilityValue: Text(verbatim: hero.rulerValue), followingGap: StrainLayout.rulerFollowingGap)
                 .accessibilityIdentifier("\(identifierPrefix).ruler")

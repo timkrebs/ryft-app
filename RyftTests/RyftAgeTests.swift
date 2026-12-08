@@ -369,9 +369,9 @@ struct RyftAgeRouteTests {
         #expect(api.count("age") == 1)
     }
 
-    @Test func theFlagIsOffUnlessThePlatformSaysOtherwise() {
+    @Test func theFlagDefaultsOn() {
         #expect(FeatureFlag.ageEnabled.rawValue == "age.enabled")
-        #expect(FeatureFlag.ageEnabled.compiledDefault == false)
+        #expect(FeatureFlag.ageEnabled.compiledDefault)
     }
 }
 

@@ -59,8 +59,7 @@ struct TodaySleepWeek: Equatable, Sendable {
     }
 }
 
-/// The strain tile's band (§P4-4 T14): `MetricSpec.strainBand`'s thresholds (10 / 14 / 18). The zone the compact ruler
-/// marks is the moderate band, never "a target" (R-N1: the platform has no personal one yet).
+/// The strain tile's band (§P4-4 T14): `MetricSpec.strainBand`'s thresholds (10 / 14 / 18).
 enum TodayStrainBand: Equatable, Sendable, CaseIterable {
     case light, moderate, high, allOut
 
@@ -78,6 +77,31 @@ enum TodayStrainBand: Equatable, Sendable, CaseIterable {
 
     /// The compact ruler's zone: the moderate band.
     static var zone: ClosedRange<Double>? { RulerScale.zone(lo: moderateFrom, hi: highFrom) }
+
+    /// Prefer the brief for the displayed day, then the score for that day.
+    static func targetZone(score: DailyScore?, brief: CoachBrief?) -> ClosedRange<Double>? {
+        guard let score, score.athleteStatus == nil else { return nil }
+        if let brief, brief.day == score.day {
+            if brief.stance == .paused { return nil }
+            if let target = brief.train.strainTarget, let zone = targetZone(min: target.min, max: target.max) {
+                return zone
+            }
+        }
+        guard let target = score.strainTarget else { return nil }
+        return targetZone(min: target.min, max: target.max)
+    }
+
+    private static func targetZone(min: Double, max: Double) -> ClosedRange<Double>? {
+        guard min >= 0, min < max, max <= OrbitGaugeValues.strainScale else { return nil }
+        return RulerScale.zone(lo: min, hi: max)
+    }
+
+    static func targetLabel(_ target: ClosedRange<Double>, locale: Locale) -> String {
+        let low = Fmt.strain(target.lowerBound, locale: locale)
+        let high = Fmt.strain(target.upperBound, locale: locale)
+        return String(localized: "strain.target.range", defaultValue: "Strain target \(low)–\(high)", locale: locale,
+                      comment: "The personal range on a daily strain ruler. The arguments are the lower and upper values.")
+    }
 
     /// After the value: "of 21 · moderate".
     var caption: String {
@@ -121,6 +145,7 @@ struct TodayTilesContent: Equatable {
     /// The tiles show an earlier day than today (the night is being scored, row D): said, never dimmed.
     var isEarlierDay: Bool
     var recoveryConfidence: RecoveryConfidence?
+    var strainTargetZone: ClosedRange<Double>? = nil
 
     var recoverySource: String? { recoveryConfidence.map(RecoveryRing.source) }
 
@@ -197,14 +222,23 @@ struct TodayTilesContent: Equatable {
 
     /// "12.4, Moderate strain, on a scale from 0 to 21. The moderate range is 10 to 14."; another day's or a calibrating
     /// one's keep the band: "21.0, All out, Yesterday, not today's score" / "0.9, Light strain, calibrating".
-    var strainSpoken: String {
+    var strainSpoken: String { strainSpoken(locale: .autoupdatingCurrent) }
+
+    func strainSpoken(locale: Locale) -> String {
+        let value = strainDescription(locale: locale)
+        guard let strainTargetZone else { return value }
+        return value + ". " + TodayStrainBand.targetLabel(strainTargetZone, locale: locale)
+    }
+
+    private func strainDescription(locale: Locale) -> String {
         guard let strain, let band = strainBand else { return Self.noData(caption) }
-        let value = Fmt.strain(strain)
+        let value = Fmt.strain(strain, locale: locale)
         if isEarlierDay, let caption {
             return String(localized: "\(value), \(band.spoken), \(caption), not today's score",
                           comment: "VoiceOver on Today's strain tile for an earlier day: the value (21.0), its band (All out), the day (Yesterday).")
         }
         if let caption { return "\(value), \(band.spoken), \(caption)" }
+        if strainTargetZone != nil { return "\(value), \(band.spoken)" }
         // The catalog's key keeps its positional form (design.md §P4-9).
         let format = String(localized: "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14.",
                             comment: "VoiceOver on Today's strain tile: the value (12.4), its band (Moderate strain), the scale and the ruler's band.")
@@ -220,10 +254,11 @@ struct TodayTilesContent: Equatable {
 
 extension TodayTilesContent {
     /// The tiles of one `TodayContent`: the same day for all three.
-    init(_ day: TodayContent) {
+    init(_ day: TodayContent, brief: CoachBrief? = nil, showsTarget: Bool = true) {
         self.init(recovery: day.recovery, recoveryCaption: day.recoveryCaption, hrvWeek: day.hrvWeek,
                   sleepMinutes: day.sleepMinutes, caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
-                  isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence)
+                  isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence,
+                  strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: day.strainScore, brief: brief) : nil)
     }
 }
 
@@ -613,6 +648,8 @@ struct TodayStrainTile: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         Button(action: action) {
             GlowTile(Theme.metricStrain, kind: .strain, reduceTransparency: reduceTransparency) {
@@ -639,7 +676,7 @@ struct TodayStrainTile: View {
         .buttonStyle(PressableButtonStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Strain"))
-        .accessibilityValue(Text(verbatim: content.strainSpoken))
+        .accessibilityValue(Text(verbatim: content.strainSpoken(locale: locale)))
         .accessibilityHint(Text("Opens Strain"))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("today.tile.strain")
@@ -680,10 +717,10 @@ struct TodayStrainTile: View {
     /// No labels on Today (the row says the scale); the zone and the needle only. Inside the tile's element: VoiceOver
     /// reads the tile.
     private var ruler: some View {
-        RulerScale(range: 0...OrbitGaugeValues.strainScale, value: content.strain, zone: TodayStrainBand.zone,
+        RulerScale(range: 0...OrbitGaugeValues.strainScale, value: content.strain, zone: content.strainTargetZone ?? TodayStrainBand.zone,
                    zoneStyle: .standard, tickCount: RulerScale.Ticks.strainCompact, size: .compact,
                    accessibilityLabel: Text("Strain scale", comment: "VoiceOver label of a strain ruler (0 to 21)."),
-                   accessibilityValue: Text(verbatim: content.strainSpoken))
+                   accessibilityValue: Text(verbatim: content.strainSpoken(locale: locale)))
     }
 }
 

@@ -1,5 +1,23 @@
 # Status — 2026-12-07
 
+## 2026-12-08 · Public beta defaults and audit follow-up
+
+- Done. Compiled flags default on except meal photo recognition, Plus and push. The app still honors explicit remote values.
+  RYFT Age shows a collecting state when progress is unavailable. Today and Fitness use the served strain target, with
+  the same day's brief taking priority. The check-in dial uses the locale's short time (24-hour under German); the
+  coach brief's clock already did, and a `de_DE`/`en_US` test now pins both.
+- Done. Sentry recognizes both the current privacy version and the 2026-12-17 draft. Re-consent preserves each account's
+  crash-report choice. A confirmed grant change restarts the SDK with a fresh queue for opted-in accounts.
+- Done. A missing Nutrition diary route shows the account-unavailable message and disables logging from the diary until
+  a successful read.
+- Open. On a server without the hydration routes, local drinks and sticker edits can stay queued. Full compatibility
+  there needs a way to distinguish a missing service from missing resources while preserving offline logging.
+  The live Activities client still holds manual entries locally. Production route availability and any duplicate workouts
+  from connected trackers need a platform check. RYFT Age's held `ok` and `preliminary` readings with `window: null`
+  still need the weekly-headline presentation specified in D339 and D351.
+- Verified in the simulator only (iOS 27.2, Unit plan, one worker). Before the beta: the server's flags at 100 %,
+  privacy version 2026-12-17 published, and the device-only NFC, notification, HealthKit and StoreKit paths.
+
 ## 2026-12-08 · TestFlight signs for distribution, no development certificate
 
 - Done: `_testflight.yml` archives unsigned (`CODE_SIGNING_ALLOWED=NO`, no API key), ad-hoc signs the archive with each

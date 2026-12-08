@@ -291,11 +291,11 @@ struct CoachBriefFlagTests {
         func known(_ flag: FeatureFlag) -> Bool? { newest(flag) }
     }
 
-    @Test func theFlagIsDarkUnlessTheDemoPlatformTurnsItOnInDebug() {
+    @Test func theFlagDefaultsOnAndDebugDemoSendsIt() {
         let flag = FeatureFlag.todayRecommendation
         #expect(flag.rawValue == "today.recommendation")
-        #expect(!flag.compiledDefault)
-        #expect(!StaticFlags().isOn(flag))
+        #expect(flag.compiledDefault)
+        #expect(StaticFlags().isOn(flag))
         #if DEBUG
         #expect(MockPlatformAPI.demoFlags[flag.rawValue] == true)
         #else

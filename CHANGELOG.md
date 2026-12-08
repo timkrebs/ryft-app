@@ -118,6 +118,7 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
+- Beta features are available by default. Meal photo recognition, Plus purchases and push notifications still require the server to enable them.
 - Today has a compact header with sync freshness just below it. The readiness orbit shows the score and its seven-day
   change, and the My Day card opens your day.
 - TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.
@@ -220,6 +221,7 @@ Store "What's New".
   when it first opens; if you're signed in then, they stay.
 
 ### Fixed
+- Today and Fitness show the day’s personal strain target when one is available. RYFT Age shows its collecting state while progress is unavailable. The morning check-in's bedtime and wake times follow your locale's clock (24-hour in German).
 - With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.
 - Strain, Sleep and My Day keep showing the demo's day after midnight, including its workouts and activities. Changing the phone's time zone keeps demo day details on the selected date.
 - Coach setup and Training goal settings ask you to review changes from another device before replacing your training goal.

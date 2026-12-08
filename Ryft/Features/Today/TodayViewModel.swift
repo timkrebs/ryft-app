@@ -525,7 +525,8 @@ struct TodayContent {
     var sleepWeek: TodaySleepWeek { TodaySleepWeek(week) }
 
     /// The tiles' day's strain, and its band word.
-    var strain: Double? { tiles.source?.strain }
+    var strainScore: DailyScore? { tiles.source }
+    var strain: Double? { strainScore?.strain }
     var strainBand: TodayStrainBand? { strain.map(TodayStrainBand.init) }
 
     /// Last night from Apple Health beside the pending gauge (raw totals, not a score); not while

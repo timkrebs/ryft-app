@@ -21,6 +21,26 @@ struct CrashReportingGateTests {
         #expect(rig.sdk.starts.isEmpty)
     }
 
+    @Test func anOptedInSDKRunsUnderBothNamingVersions() throws {
+        #expect(CrashReportingPolicy.namingPolicyVersions == ["2026-12-08", "2026-12-17"])
+        let rig = try Rig()
+        let previous = Consent(policyVersion: "2026-12-08", grantedAt: rig.grantedAt)
+        rig.deliverFreshGET(to: rig.reporting)
+        rig.reporting.setEnabled(true)
+        rig.reporting.reevaluate()
+        #expect(rig.sdk.starts == [rig.configuration])
+        #expect(rig.sdk.stops == 0)
+
+        rig.inputs.consentedVersion = "2026-12-17"
+        let current = Consent(policyVersion: "2026-12-17", grantedAt: rig.grantedAt)
+        rig.reporting.confirmFetchedConsent(current, replacing: previous, for: rig.account)
+        rig.reporting.reevaluate()
+        // The new grant gets its own queue. The SDK starts again immediately under that grant.
+        #expect(rig.sdk.starts == [rig.configuration, rig.configuration])
+        #expect(rig.sdk.stops == 1)
+        #expect(rig.reporting.answer == .optedIn)
+    }
+
     @Test(arguments: [false, true])
     func unansweredAccountsAreOffAndTheLegacyKeyIsDiscarded(legacyOn: Bool) throws {
         let rig = try Rig()

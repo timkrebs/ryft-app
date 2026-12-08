@@ -254,6 +254,14 @@ final class NutritionDiaryModel {
     private(set) var loading = false
     private(set) var saving = false
     private(set) var error: String?
+    private(set) var diaryUnavailable = false
+
+    static var unavailableMessage: String {
+        String(localized: "Nutrition isn't available for this account yet.",
+               comment: "Empty state of the Nutrition tab when the account cannot use Nutrition.")
+    }
+
+    var canLogMeal: Bool { api != nil && pending == nil && !diaryUnavailable }
     /// Bumped by every `reload()`, the one path every Nutrition write takes afterwards (a meal saved, deleted or
     /// retried, Coaching's suggested meal, targets and settings). Reads derived from the same data watch it.
     private(set) var writes = 0
@@ -369,7 +377,7 @@ final class NutritionDiaryModel {
         guard let api, hasCurrentAccount, !loading else { return }
         if !more, !force, let cached = days.value(for: day, at: now) {
             if daily == nil { show(cached) }
-            error = nil
+            error = diaryUnavailable ? Self.unavailableMessage : nil
             return
         }
         let offset = more ? nextOffset : 0
@@ -399,8 +407,16 @@ final class NutritionDiaryModel {
             let read = DayRead(daily: newTotals, firstPage: page)
             days.insert(read, for: selectedDay, at: now)
             show(read)
+            diaryUnavailable = false
         } catch {
-            if readID == id && !error.isCancellation { self.error = error.localizedDescription }
+            guard readID == id, hasCurrentAccount, !error.isCancellation else { return }
+            if error.isEndpointMissing, (error as? APIError)?.code == nil {
+                diaryUnavailable = true
+                dailyIsStale = daily != nil
+                self.error = Self.unavailableMessage
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 

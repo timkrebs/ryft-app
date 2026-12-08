@@ -119,6 +119,17 @@ struct RyftAgeViewModelTests {
 
     // MARK: transient failures keep the session's answer
 
+    @Test(arguments: ["locked", "not_enough_data"])
+    func aRescoreShowsCollectingWithoutInventingProgress(_ status: String) throws {
+        let json = """
+        {"status":"\(status)","locked":{"reason":"not_enough_data","progress":null},"window":null,
+         "floor_applied":false,"components":[],"options":[],"history":[]}
+        """
+        let answer = try APIClient.jsonDecoder.decode(RyftAge.self, from: Data(json.utf8))
+        let presentation = try #require(RyftAgePresentation(answer, at: .now))
+        #expect(presentation.content == .collecting(nil))
+    }
+
     @Test(arguments: [URLError.Code.timedOut, .cannotConnectToHost])
     func aTransportFailureKeepsTheAnswerStale(code: URLError.Code) async throws {
         let api = MockPlatformAPI()

@@ -14,7 +14,7 @@ struct RyftAgePresentation: Equatable {
 
     enum Content: Equatable {
         case reading(Reading)
-        case collecting(RyftAgeProgress)
+        case collecting(RyftAgeProgress?)
         case birthYear
     }
 
@@ -38,18 +38,15 @@ struct RyftAgePresentation: Equatable {
             }
             content = .reading(.init(age: age, calendarAge: calendarAge, delta: delta,
                                      interval: interval, confidence: confidence, window: window))
-        case .locked:
+        case .locked, RyftAgeStatus(rawValue: "not_enough_data"):
             switch answer.locked?.reason {
             case .birthYearMissing?: content = .birthYear
-            case .notEnoughData?:
-                if let progress = answer.locked?.progress {
-                    content = .collecting(progress)
-                } else if let window = answer.window {
-                    content = .collecting(.init(validWeeks: window.validWeeks, weeksForPreliminary: Self.weeksForPreliminary,
-                                                weeksForFull: Self.weeksForFull))
-                } else {
-                    return nil
+            case .notEnoughData?, nil:
+                let windowProgress = answer.window.map {
+                    RyftAgeProgress(validWeeks: $0.validWeeks, weeksForPreliminary: Self.weeksForPreliminary,
+                                    weeksForFull: Self.weeksForFull)
                 }
+                content = .collecting(answer.locked?.progress ?? windowProgress)
             default: return nil
             }
         default: return nil

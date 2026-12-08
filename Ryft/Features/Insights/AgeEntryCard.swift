@@ -22,8 +22,16 @@ struct AgeEntryCard: View {
                 }
             case .collecting(let progress):
                 let label = String(localized: "RYFT Age: not yet", locale: locale)
-                actionCard(label: label, details: speech([copy.weeks(progress, spoken: true)] + [staleLine].compactMap { $0 })) {
-                    collecting(progress)
+                let details = [progress.map { copy.weeks($0, spoken: true) }, staleLine].compactMap { $0 }
+                actionCard(label: label, details: speech(details)) {
+                    if let progress {
+                        collecting(progress)
+                    } else {
+                        Text("Not enough data yet").font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+                        if let staleLine {
+                            Text(verbatim: staleLine).font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
                 }
             case .birthYear:
                 birthYear
