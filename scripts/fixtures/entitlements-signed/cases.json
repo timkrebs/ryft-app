@@ -61,14 +61,36 @@
       "expect": ["dev.timkrebs.ryft: get-task-allow is True, not a distribution signature"]
     },
     {
-      "name": "Associated Domains that the entitlements file doesn't have (an empty array once stopped iOS launching the app)",
-      "set": {"dev.timkrebs.ryft": {"com.apple.developer.associated-domains": []}},
-      "expect": ["dev.timkrebs.ryft: unexpected com.apple.developer.associated-domains = [] (not in Ryft/Ryft.entitlements)"]
+      "name": "no Associated Domains (the profile lacks the capability)",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.associated-domains": null}},
+      "expect": ["dev.timkrebs.ryft: missing com.apple.developer.associated-domains"]
     },
     {
-      "name": "NFC formats that the entitlements file doesn't have",
+      "name": "Associated Domains for another domain",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.associated-domains": ["applinks:ryftapp.de"]}},
+      "expect": ["dev.timkrebs.ryft: com.apple.developer.associated-domains is ['applinks:ryftapp.de'], want ['applinks:ryftlab.de']"]
+    },
+    {
+      "name": "Associated Domains empty (an empty array once stopped iOS launching the app)",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.associated-domains": []}},
+      "expect": ["dev.timkrebs.ryft: com.apple.developer.associated-domains is [], want ['applinks:ryftlab.de']"]
+    },
+    {
+      "name": "no NFC formats",
+      "set": {"dev.timkrebs.ryft": {"com.apple.developer.nfc.readersession.formats": null}},
+      "expect": ["dev.timkrebs.ryft: missing com.apple.developer.nfc.readersession.formats"]
+    },
+    {
+      "name": "NFC formats other than TAG",
       "set": {"dev.timkrebs.ryft": {"com.apple.developer.nfc.readersession.formats": ["NDEF", "TAG"]}},
-      "expect": ["dev.timkrebs.ryft: unexpected com.apple.developer.nfc.readersession.formats = ['NDEF', 'TAG'] (not in Ryft/Ryft.entitlements)"]
+      "expect": ["dev.timkrebs.ryft: com.apple.developer.nfc.readersession.formats is ['NDEF', 'TAG'], want ['TAG']"]
+    },
+    {
+      "name": "Associated Domains or NFC in the widget, whose entitlements file has neither",
+      "set": {"dev.timkrebs.ryft.RyftWidgets": {"com.apple.developer.associated-domains": ["applinks:ryftlab.de"],
+                                                "com.apple.developer.nfc.readersession.formats": ["TAG"]}},
+      "expect": ["dev.timkrebs.ryft.RyftWidgets: unexpected com.apple.developer.associated-domains = ['applinks:ryftlab.de'] (not in RyftWidgetsExtension.entitlements)",
+                 "dev.timkrebs.ryft.RyftWidgets: unexpected com.apple.developer.nfc.readersession.formats = ['TAG'] (not in RyftWidgetsExtension.entitlements)"]
     }
   ]
 }

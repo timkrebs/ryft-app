@@ -1420,6 +1420,15 @@ enum WeightSource: String, Codable, Hashable, Sendable {
     case manual, healthkit
 }
 
+struct RecognitionMemorySetting: Codable, Hashable, Sendable {
+    let enabled: Bool
+    let applies: Bool
+}
+
+struct RecognitionMemoryPatch: Codable, Sendable {
+    let enabled: Bool
+}
+
 struct User: Codable, Hashable {
     let id: UUID
     /// `""` until the sign-in provided a name (`user_metadata.full_name`).
@@ -1456,13 +1465,14 @@ struct User: Codable, Hashable {
     /// Per-purpose AI consent. A missing map means the server does not serve this state yet.
     var aiConsents: [String: AIConsentPurposeState]? = nil
     var mealPhotoConsent: AIConsentPurposeState? { aiConsents?["meal_photo"] }
+    var recognitionMemory: RecognitionMemorySetting? = nil
     // The presence of "goal", including an explicit null, is the server capability.
     var servesBodyFields = false
 
     enum CodingKeys: String, CodingKey {
         case id, name, email, provider, tz, maxHr, sleepBaseMin, sleepBaseSource, sleepBaseLearnedMin
         case sleepBaseLearnedAt, notifications, betaAccess, consent, birthYear, maxHrSource, sources, accountHint
-        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents
+        case goal, sex, weightKg, weightSource, weightMeasuredAt, plus, aiConsents, recognitionMemory
     }
 
     private struct DecodedAIConsent: Decodable {
@@ -1480,9 +1490,10 @@ struct User: Codable, Hashable {
          sources: [UserSource] = [], accountHint: AccountHint? = nil,
          goal: UserGoal? = nil, sex: Sex? = nil, weightKg: Double? = nil, weightSource: WeightSource? = nil,
          weightMeasuredAt: Date? = nil, servesBodyFields: Bool = false, plus: Plus? = nil,
-         aiConsents: [String: AIConsentPurposeState]? = nil) {
+         aiConsents: [String: AIConsentPurposeState]? = nil, recognitionMemory: RecognitionMemorySetting? = nil) {
         self.plus = plus
         self.aiConsents = aiConsents
+        self.recognitionMemory = recognitionMemory
         self.goal = goal
         self.sex = sex
         self.weightKg = weightKg
@@ -1537,6 +1548,7 @@ struct User: Codable, Hashable {
         // Dictionary keys are wire purpose names, so keep their spelling through the decoder's key conversion.
         let purposes = try? c.decodeIfPresent([String: DecodedAIConsent?].self, forKey: .aiConsents)
         aiConsents = purposes?.compactMapValues { $0?.state }
+        recognitionMemory = try c.decodeIfPresent(RecognitionMemorySetting.self, forKey: .recognitionMemory)
         servesBodyFields = c.contains(.goal)
     }
 
@@ -1571,6 +1583,7 @@ struct User: Codable, Hashable {
                                   decidedAt: consent.decidedAt, revision: "")
         }
         try c.encodeIfPresent(cachedConsents, forKey: .aiConsents)
+        try c.encodeIfPresent(recognitionMemory, forKey: .recognitionMemory)
     }
 
     /// Consent to the policy in force, or no policy version known yet (no config).
@@ -1685,17 +1698,18 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
     var goal: UserGoal?? = nil
     var sex: Sex?? = nil
     var weightKg: Double?? = nil
+    var recognitionMemory: RecognitionMemoryPatch? = nil
 
     var carriesBodyDetails: Bool { sex != nil || weightKg != nil }
     var setsBodyDetails: Bool { (sex ?? nil) != nil || (weightKg ?? nil) != nil }
     var isEmpty: Bool {
         tz == nil && maxHr == nil && maxHrManual == nil && birthYear == nil
-            && sleepBaseMin == nil && sleepBaseManual == nil && goal == nil && !carriesBodyDetails
+            && sleepBaseMin == nil && sleepBaseManual == nil && goal == nil && !carriesBodyDetails && recognitionMemory == nil
     }
 
     init(tz: String? = nil, maxHr: Int? = nil, maxHrManual: Bool? = nil, birthYear: Int? = nil,
          sleepBaseMin: Int? = nil, sleepBaseManual: Bool? = nil, goal: UserGoal?? = nil,
-         sex: Sex?? = nil, weightKg: Double?? = nil) {
+         sex: Sex?? = nil, weightKg: Double?? = nil, recognitionMemory: RecognitionMemoryPatch? = nil) {
         self.tz = tz
         self.maxHr = maxHr
         self.maxHrManual = maxHrManual
@@ -1705,10 +1719,11 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         self.goal = goal
         self.sex = sex
         self.weightKg = weightKg
+        self.recognitionMemory = recognitionMemory
     }
 
     enum CodingKeys: String, CodingKey {
-        case tz, maxHr, maxHrManual, birthYear, sleepBaseMin, sleepBaseManual, goal, sex, weightKg
+        case tz, maxHr, maxHrManual, birthYear, sleepBaseMin, sleepBaseManual, goal, sex, weightKg, recognitionMemory
     }
 
     init(from decoder: Decoder) throws {
@@ -1722,6 +1737,7 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         if c.contains(.goal) { goal = .some(try c.decodeIfPresent(UserGoal.self, forKey: .goal)) }
         if c.contains(.sex) { sex = .some(try c.decodeIfPresent(Sex.self, forKey: .sex)) }
         if c.contains(.weightKg) { weightKg = .some(try c.decodeIfPresent(Double.self, forKey: .weightKg)) }
+        recognitionMemory = try c.decodeIfPresent(RecognitionMemoryPatch.self, forKey: .recognitionMemory)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -1738,6 +1754,7 @@ struct UserPatch: Codable {   // PATCH /v1/me, every field optional
         }
         try c.encodeIfPresent(sex, forKey: .sex)
         try c.encodeIfPresent(weightKg, forKey: .weightKg)
+        try c.encodeIfPresent(recognitionMemory, forKey: .recognitionMemory)
     }
 }
 
@@ -3833,6 +3850,7 @@ struct NutritionMatchBasis: CoachOpenCode {
     static let market = NutritionMatchBasis(rawValue: "market")
     static let favorite = NutritionMatchBasis(rawValue: "favorite")
     static let recent = NutritionMatchBasis(rawValue: "recent")
+    static let personal = NutritionMatchBasis(rawValue: "personal")
 }
 
 struct NutritionRecognitionCandidate: Codable, Hashable, Sendable {
@@ -4059,10 +4077,83 @@ struct NutritionMealPage: Decodable, Sendable {
     let nextOffset: Int?
 }
 
+struct RecognitionMemoryRow: Codable, Sendable {
+    let label: String
+    let language: String
+    let foodId: UUID
+    let quantity: Double
+    let unit: String
+    let portionId: UUID?
+    let timesChosen: Int64
+    let lastChosenAt: Date
+    let createdAt: Date
+    // The export preserves the original RFC 3339 precision.
+    private let wireTimestamps: (lastChosenAt: String, createdAt: String)?
+
+    enum CodingKeys: String, CodingKey {
+        case label, language, foodId, quantity, unit, portionId, timesChosen, lastChosenAt, createdAt
+    }
+
+    init(label: String, language: String, foodId: UUID, quantity: Double, unit: String, portionId: UUID?,
+         timesChosen: Int64, lastChosenAt: Date, createdAt: Date) {
+        self.label = label
+        self.language = language
+        self.foodId = foodId
+        self.quantity = quantity
+        self.unit = unit
+        self.portionId = portionId
+        self.timesChosen = timesChosen
+        self.lastChosenAt = lastChosenAt
+        self.createdAt = createdAt
+        wireTimestamps = nil
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        label = try c.decode(String.self, forKey: .label)
+        language = try c.decode(String.self, forKey: .language)
+        foodId = try c.decode(UUID.self, forKey: .foodId)
+        quantity = try c.decode(Double.self, forKey: .quantity)
+        unit = try c.decode(String.self, forKey: .unit)
+        portionId = try c.decode(UUID?.self, forKey: .portionId)
+        timesChosen = try c.decode(Int64.self, forKey: .timesChosen)
+        lastChosenAt = try c.decode(Date.self, forKey: .lastChosenAt)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        wireTimestamps = (try c.decode(String.self, forKey: .lastChosenAt), try c.decode(String.self, forKey: .createdAt))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(label, forKey: .label)
+        try c.encode(language, forKey: .language)
+        try c.encode(foodId.uuidString.lowercased(), forKey: .foodId)
+        try c.encode(quantity, forKey: .quantity)
+        try c.encode(unit, forKey: .unit)
+        try c.encode(portionId?.uuidString.lowercased(), forKey: .portionId)
+        try c.encode(timesChosen, forKey: .timesChosen)
+        if let wireTimestamps {
+            try c.encode(wireTimestamps.lastChosenAt, forKey: .lastChosenAt)
+            try c.encode(wireTimestamps.createdAt, forKey: .createdAt)
+        } else {
+            try c.encode(lastChosenAt, forKey: .lastChosenAt)
+            try c.encode(createdAt, forKey: .createdAt)
+        }
+    }
+}
+
+struct RecognitionCorrectionContribution: Codable, Sendable {
+    let weekStart: String
+    let label: String
+    let language: String
+    let outcome: String
+}
+
 struct NutritionMealExportPage: Decodable, Sendable {
     static let pageSize = 25
     let meals: [NutritionMeal]
     let nextAfter: UUID?
+    var recognitionMemory: [RecognitionMemoryRow]? = nil
+    var recognitionCorrectionContributions: [RecognitionCorrectionContribution]? = nil
 }
 
 struct NutritionTotal: Decodable, Sendable {

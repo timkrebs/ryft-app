@@ -832,7 +832,7 @@ final class OnboardingCoordinator {
                 async let me = Self.outcome {
                     try await reads.run(ReadKey(.me), mode: meMode, userInitiated: userInitiated,
                                         storeAsked: { (user: User, asked: Date) in
-                        await state.repository.store(fetchedUser: user, askedAt: asked).committed()
+                        await state.repository.acceptFetchedUser(user, askedAt: asked)
                     }) {
                         try await api.me()
                     }

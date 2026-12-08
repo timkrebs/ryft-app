@@ -4,6 +4,36 @@ import Testing
 
 @MainActor
 struct MealPhotoReviewModelTests {
+    @Test func personalBadgeAndPortionFollowTheCandidateWithoutChangingPreselection() async throws {
+        let original = try Rig.json(Fixture.data("meal_recognition_draft_ready"))
+        var fields = original
+        let items = try #require(fields["items"] as? [[String: Any]])
+        var apple = try #require(items.first)
+        let candidates = try #require(apple["candidates"] as? [[String: Any]])
+        let ordinary = try #require(candidates.last)
+        var personal = try Rig.json(Fixture.data("recognition_memory_candidate"))
+        personal["match_basis"] = ["personal", "future_basis"]
+        apple["candidates"] = [ordinary, personal]
+        fields["items"] = [apple]
+        let draft = try APIClient.jsonDecoder.decode(NutritionRecognitionDraft.self,
+                                                     from: JSONSerialization.data(withJSONObject: fields))
+        let rig = try Rig(draft: draft)
+        let row = try #require(rig.model.rows.first)
+        let first = try #require(row.candidates.first)
+        let remembered = try #require(row.candidates.last)
+        #expect(!first.isPersonal && remembered.isPersonal)
+        #expect(row.chosenCandidate?.id == first.id)
+
+        rig.model.chooseCandidate(remembered.id, for: row.id)
+        let chosen = try #require(rig.model.rows.first)
+        #expect(chosen.chosenCandidate?.id == remembered.id)
+        #expect(chosen.amount == NutritionMealSelection(foodId: remembered.id, quantity: 140, unit: "g", portionId: nil))
+        await rig.model.save()
+        let posted = try #require(Rig.items(rig.api).first)
+        #expect(posted["food_id"] as? String == remembered.id.uuidString)
+        #expect(posted["quantity"] as? Double == 140 && posted["unit"] as? String == "g")
+    }
+
     @Test func d2_readyReviewPreselectsServerRankedCandidatesWithoutSaving() async throws {
         let rig = try Rig(draft: MockMealPhoto.saveReady)
         let ranked = rig.draft.items.compactMap { $0.candidates.first?.foodId }
