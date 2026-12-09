@@ -21,7 +21,32 @@ struct ScoreGuideButton: View {
             .foregroundStyle(Theme.textTertiary)
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the same glyph and 44 × 44 target, in `muted` (7.10:1 on paper; 5.17 or more on every tint).
+    private var ryftBody: some View {
+        Button(action: action) {
+            Image(systemName: "info.circle")
+                .font(.ryftType(.bodySmall))
+                .foregroundStyle(Theme.Ryft.muted)
+                .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(Text(verbatim: section.about))
+        .accessibilityIdentifier("today.guide.\(section.rawValue)")
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             Self.glyph
                 // At least 44: from AX3 the glyph itself is about as wide.
@@ -130,8 +155,34 @@ struct TodayOrbitLabelRow: View {
     let explain: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the label is in the orbit's centre (t1 97:504, `OrbitGauge.centreLabel`), so the row keeps the change
+    /// against the week and the guide's ⓘ, centred, 8 under the gauge; stacked at accessibility sizes.
+    private var ryftBody: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
+        return layout {
+            if let delta {
+                DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"))
+                    .accessibilityHidden(true)
+            }
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, TodayLayout.gaugeToLabel)
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
@@ -161,8 +212,31 @@ struct TodayPendingTitleLine: View {
     let explain: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the title in Body Small `ink`, the ⓘ after it.
+    @ViewBuilder private var ryftBody: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
+        layout {
+            Text(verbatim: title)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.ink)
+                .accessibilityHidden(true)
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
@@ -174,6 +248,15 @@ struct TodayPendingTitleLine: View {
             ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
         }
     }
+}
+
+#Preview("Today pending title and orbit label · Ryft light") {
+    VStack(spacing: 40) {
+        TodayPendingTitleLine(title: "Scoring your night…") {}
+        TodayOrbitLabelRow(label: "Readiness · High", delta: .vsSevenDayMean(MockData.trend(.readiness, range: .week).points)) {}
+    }
+    .padding(20)
+    .ryftDesignPreview()
 }
 
 #Preview("Today pending title · default and AX1") {

@@ -39,9 +39,45 @@ struct DeltaLabel: View {
         self.stacked = stacked
     }
 
+    @Environment(\.designRyft) private var designRyft
+
+    var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the change in Utility 11 `ink`, the reference in Utility `muted`. No hue: the arrow and the sign say the
+    /// direction, and whether that is good is for the words around it (ADR 0031 §3).
+    @ViewBuilder private var ryftBody: some View {
+        if let delta {
+            let reference = reference.map {
+                Text($0).ryftType(.utility).foregroundStyle(Theme.Ryft.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            let change = Text(Self.text(delta, spec: spec)).ryftType(.utility).foregroundStyle(Theme.Ryft.ink)
+            Group {
+                if stacked {
+                    VStack(spacing: Self.stackedLineGap) {
+                        change.fixedSize(horizontal: false, vertical: true)
+                        reference
+                    }
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: gap) {
+                        change.fixedSize()
+                        reference
+                    }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(Self.spoken(delta, spec: spec, reference: self.reference)))
+        }
+    }
+
     /// The change stays whole ("▲ +11"); the reference wraps beside it when the line is too long
     /// (German at large text sizes), never cut off. A caller that needs one line limits it.
-    var body: some View {
+    @ViewBuilder private var existingBody: some View {
         if let delta {
             Group {
                 if stacked {
@@ -178,6 +214,16 @@ struct DeltaLabel: View {
             ChartHeader(spec: .readiness, value: 80, delta: nil)
         }
     }
+}
+
+#Preview("DeltaLabel · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(alignment: .leading, spacing: 10) {
+        DeltaLabel(spec: .readiness, delta: MetricDelta(current: 84, reference: 78), reference: String(localized: "vs 7\u{00A0}d"))
+        DeltaLabel(spec: .readiness, delta: MetricDelta(current: 70, reference: 78), reference: String(localized: "vs 7\u{00A0}d"))
+        DeltaLabel(spec: .readiness, delta: MetricDelta(current: 80, reference: 79.6), reference: String(localized: "vs 7\u{00A0}d"))
+    }
+    .padding(20)
+    .ryftDesignPreview()
 }
 
 #Preview("DeltaLabel · AX3", traits: .sizeThatFitsLayout) {

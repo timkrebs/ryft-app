@@ -37,7 +37,60 @@ struct PillarConfidenceLine: View {
 
     init(_ content: PillarConfidenceContent) { self.content = content }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light (ADR 0031)
+
+    /// Sicherheit 97:629: a wrapping group, 14 pt between items across and down; each item (97:630) the square status mark
+    /// (`RyftStatusMark`, 97:8964), 6 pt, its words in Utility Caps `muted` (97:632). Measured is the filled mark, estimated
+    /// the `ink` outline, missing the `muted` outline; the words say which.
+    nonisolated static let ryftItemGap: CGFloat = 14, ryftMarkGap: CGFloat = 6
+
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: Self.progressGap) {
+            FlowLayout(spacing: Self.ryftItemGap, lineSpacing: Self.ryftItemGap) {
+                ForEach(Array(content.items.enumerated()), id: \.offset) { _, item in
+                    HStack(spacing: Self.ryftMarkGap) {
+                        RyftStatusMark(state: Self.ryftState(item.kind))
+                        Text(verbatim: item.text)
+                            .ryftType(.utilityCaps)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !content.progress.isEmpty {
+                VStack(alignment: .leading, spacing: TickRow.rowSpacing) {
+                    ForEach(Array(content.progress.enumerated()), id: \.offset) { _, row in
+                        TickRow(label: Text(verbatim: row.label), minutes: Double(row.count), scaleMax: Double(row.needed),
+                                value: Text(verbatim: row.value), accessibilityLabel: Text(verbatim: ""))
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+    }
+
+    static func ryftState(_ kind: ConfidenceKind) -> RyftStatusMark.State {
+        switch kind {
+        case .measured: .measured
+        case .estimated: .pending
+        case .missing: .missing
+        }
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: Self.progressGap) {
             if typeSize.isAccessibilitySize {
                 stacked
@@ -95,6 +148,14 @@ private struct PillarConfidencePreviewBoard: View {
 
 #Preview("PillarConfidenceLine", traits: .sizeThatFitsLayout) {
     DarkPreview { PillarConfidencePreviewBoard() }.environment(\.locale, MockCoach.locale)
+}
+
+#Preview("PillarConfidenceLine · Ryft light", traits: .sizeThatFitsLayout) {
+    PillarConfidencePreviewBoard()
+        .padding(20)
+        .frame(width: 393)
+        .environment(\.locale, MockCoach.locale)
+        .ryftDesignPreview()
 }
 
 #Preview("PillarConfidenceLine · German", traits: .sizeThatFitsLayout) {

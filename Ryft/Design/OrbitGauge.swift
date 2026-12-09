@@ -77,13 +77,19 @@ struct OrbitGauge: View {
     @State private var lowPower: Bool
     /// Previews and tests: draw the entrance frozen at this many seconds; nothing animates.
     private let frozenAt: Double?
+    /// The Ryft light centre's label under the value ("Readiness · High", t1 97:504); nil draws the value alone. Hidden from
+    /// VoiceOver (the gauge's label and value say it). Not drawn with `app.design_ryft` off.
+    var centreLabel: String?
+
+    @Environment(\.designRyft) private var designRyft
 
     /// `entrance: .assemble` plays the launch entrance once for this view instance, from its first frame, into the
     /// real mode (design.md section 10). `frozenAt` is for previews and tests only.
     init(mode: OrbitGaugeMode, size: Size = .large, caption: Caption? = nil, showsCaption: Bool = true,
          accessibilityNote: String? = nil, identifier: String = "orbitGauge", animatesFill: Bool = true,
          breathes: Bool = true, numeral: DotNumeral.Style = .dots, entrance: Entrance = .none, frozenAt: Double? = nil,
-         recoveryConfidence: RecoveryConfidence? = nil) {
+         recoveryConfidence: RecoveryConfidence? = nil, centreLabel: String? = nil) {
+        self.centreLabel = centreLabel
         self.mode = mode
         self.size = size
         self.caption = caption
@@ -202,7 +208,7 @@ struct OrbitGauge: View {
     private func shownDrawing(elapsed: Double) -> some View {
         if staged {
             OrbitEntranceStage(elapsed: elapsed, reduced: reducesEntrance, overTracks: overTracks, done: entranceDone,
-                               mode: displayedMode, size: size, palette: .assets,
+                               mode: displayedMode, size: size, palette: palette,
                                settled: drawing(marksOpacity: marksFade(elapsed)), centre: centre)
         } else {
             drawing()
@@ -249,7 +255,7 @@ struct OrbitGauge: View {
 
     /// `marksOpacity`: the marks and the number, not the tracks (`marksFade`); 1 in the static drawing.
     private func drawing(marksOpacity: Double = 1) -> some View {
-        OrbitGaugeDrawing(mode: displayedMode, size: size, palette: .assets, marks: { marks in
+        OrbitGaugeDrawing(mode: displayedMode, size: size, palette: palette, marks: { marks in
             // Pending: the dimmed marks breathe. One phase (no motion) otherwise.
             marks.phaseAnimator(mode.isPending && breathes && !reduceMotion ? [1.0, 0.75] : [1.0]) { marks, opacity in
                 marks.compositingGroup().opacity(opacity)
@@ -258,8 +264,74 @@ struct OrbitGauge: View {
         }, centre: { centre.opacity(marksOpacity) })
     }
 
+    /// The asset colours, or with `app.design_ryft` on the Ryft light recolour (`OrbitGaugePalette.ryft`).
+    private var palette: OrbitGaugePalette { designRyft ? .ryft : .assets }
+
     @ViewBuilder
     private var centre: some View {
+        if designRyft {
+            ryftCentre
+        } else {
+            existingCentre
+        }
+    }
+
+    // MARK: Ryft light centre (t1 Mitte 97:502)
+
+    /// Between the value and its label: 2 (97:504 at y 49 under the 47 pt value 97:503).
+    nonisolated static let ryftLabelGap: CGFloat = 2
+
+    /// The value in Hero 48 `ink` (97:503; the previous day's while pending, and the placeholder, in `muted`), the label
+    /// 2 under it in Utility Caps `muted` (97:504). Calibrating: the count in Hero 48 and "/ 7" in Utility `muted`. Both
+    /// shrink (to half) rather than leave the ring; Dynamic Type grows them up to that. No dot grid in the light system.
+    @ViewBuilder
+    private var ryftCentre: some View {
+        if size.dial >= Self.minDialForNumber {
+            VStack(spacing: Self.ryftLabelGap) {
+                switch mode {
+                case .scored(let values, _):
+                    ryftValue(values.readiness.map { String($0) }, dimmed: values.readiness == nil)
+                case .pending(let previous):
+                    ryftValue(previous?.readiness.map { String($0) }, dimmed: true)
+                case .calibrating(let calibration):
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.grid) {
+                        Text(verbatim: String(calibration.counted))
+                            .ryftType(.hero)
+                            .foregroundStyle(Theme.Ryft.ink)
+                        if size.dial >= 100 {
+                            Text(verbatim: "/ \(calibration.required)")
+                                .ryftType(.utility)
+                                .foregroundStyle(Theme.Ryft.muted)
+                        }
+                    }
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                }
+                if let centreLabel {
+                    Text(verbatim: centreLabel)
+                        .ryftType(.utilityCaps)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.5)
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(maxWidth: OrbitGaugeGeometry.metrics(forSide: size.frame).centreSlotWidth)
+        }
+    }
+
+    private func ryftValue(_ text: String?, dimmed: Bool) -> some View {
+        Text(verbatim: text ?? Fmt.placeholder)
+            .ryftType(.hero)
+            .foregroundStyle(dimmed ? Theme.Ryft.muted : Theme.Ryft.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .contentTransition(reduceMotion ? .identity : .numericText(value: Double(text.flatMap { Int($0) } ?? 0)))
+    }
+
+    @ViewBuilder
+    private var existingCentre: some View {
         if size.dial >= Self.minDialForNumber {
             switch mode {
             case .scored(let values, _):
@@ -519,6 +591,18 @@ private extension View {
     }
 }
 
+extension OrbitGaugePalette {
+    /// The Ryft light recolour, by rule only (ADR 0031 §3; t1's orbit 97:490–97:504 is not read yet): every track one flat
+    /// `line` (decorative: the tracks are also told apart by their place), the lit readiness ticks and the readiness
+    /// marker `ink` (markers are ink, no Volt), the arcs and dots in their topic primaries, and past the strain band `ink`
+    /// (a band is said in words and by tone, never by hue). No glow or gradient: a dot's halo is its primary flat at 16 %.
+    /// A primary never carries a value alone: the tiles under the gauge say each score in `ink`, and VoiceOver reads them.
+    static let ryft = OrbitGaugePalette(
+        ink: Theme.Ryft.ink, signal: Theme.Ryft.ink, recovery: Theme.Ryft.recoveryPrimary, sleep: Theme.Ryft.sleepPrimary,
+        strain: Theme.Ryft.strainPrimary, alert: Theme.Ryft.ink, calibration: Theme.Ryft.recoveryPrimary,
+        flatTrack: Theme.Ryft.line)
+}
+
 // MARK: previews (synthetic values only)
 
 extension OrbitGaugeValues {
@@ -687,6 +771,20 @@ struct OrbitGaugePreviewBoard: View {
         OrbitGauge(mode: .scored(.previewBoard), size: .previewBoard, caption: .previewBoard, showsCaption: false)
             .border(Theme.separator)
     }
+}
+
+#Preview("OrbitGauge · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 16) {
+        OrbitGauge(mode: .scored(.previewBoard), size: .previewBoard, centreLabel: "Readiness · High")
+        HStack(spacing: 12) {
+            OrbitGauge(mode: .calibrating(OrbitGaugeCalibration(nights: 3)), size: .large, animatesFill: false,
+                       centreLabel: "Baselines")
+            OrbitGauge(mode: .pending(previous: .previewBoard), size: .large, breathes: false)
+        }
+    }
+    .padding(20)
+    .frame(width: 393)
+    .ryftDesignPreview()
 }
 
 #Preview("OrbitGauge · AX3", traits: .sizeThatFitsLayout) {

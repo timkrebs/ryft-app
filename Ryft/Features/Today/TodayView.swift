@@ -135,35 +135,10 @@ struct TodayView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScreenScaffold(showsHeader: false, lightArea: .today) {
-                    VStack(spacing: 0) {
-                        TodayHeader()
-                        if day.hasDataSource {
-                            syncStatus(day)
-                                .padding(.top, TodayLayout.headerToStatus)
-                            if let row = day.importRow {
-                                ImportRow(progress: row)
-                                    .padding(.top, TodayLayout.statusToImportRow)
-                            }
-                            hero(day)
-                                .padding(.top, TodayLayout.statusToGauge)
-                                .coachMarkTarget(.gauges)
-                                .id(CoachMarkTarget.gauges)
-                            attentionCards(day)
-                            if day.showsTiles {
-                                TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
-                                           reduceTransparency: reduceTransparency,
-                                           open: { model.open($0) }, explain: { guideOpening = $0 })
-                                .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
-                                .coachMarkTarget(.physiology)
-                                .id(CoachMarkTarget.physiology)
-                            }
-                            cardsBelow(day)
-                                .padding(.top, TodayLayout.glowToCards)
-                        } else {
-                            SetupCard { model.open(.profile) }
-                                .padding(.top, TodayLayout.statusToGauge)
-                            if showsNutritionEntry { nutritionCard.padding(.top, TodayLayout.cardGap) }
-                        }
+                    if designRyft {
+                        ryftContent(day)
+                    } else {
+                        existingContent(day)
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {

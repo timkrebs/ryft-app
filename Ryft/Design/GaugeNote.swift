@@ -9,8 +9,42 @@ struct GaugeNote: View {
     let systemImage: String
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the same arrangement in Body Small `muted`.
+    private var ryftBody: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                (Text(Image(systemName: systemImage)) + Text(verbatim: "\u{2007}") + Text(text))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(Text(text))
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: systemImage)
+                        .accessibilityHidden(true)
+                    Text(text)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .ryftType(.bodySmall)
+        .foregroundStyle(Theme.Ryft.muted)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Theme.Ryft.space(4))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 // Wrapped over several lines, the symbol leads the first one and the paragraph is centred as a whole,
@@ -47,8 +81,36 @@ struct GaugeNoteLink: View {
     /// Above and below the title, scaled with the text: at large sizes the title outgrows the 44 pt minimum, which
     /// then no longer leaves room between the note and the link. At the default size the minimum still decides.
     @ScaledMetric(relativeTo: .callout) private var inset: CGFloat = 6
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: a text link in Body Small `forest`, the words underlined, centred, at least 44 pt tall.
+    private var ryftBody: some View {
+        Button(action: action) {
+            (Text(title).underline() + Text(verbatim: "\u{00A0}") + Text(Image(systemName: "chevron.right")))
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.forest)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Theme.Ryft.space(3))
+                .padding(.vertical, inset)
+                .frame(minHeight: Theme.Metrics.minHitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, Theme.Ryft.space(4))
+        .accessibilityLabel(Text(title))
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             // One text, so the chevron follows the last word when the title wraps (at AX3). `.ryftLink()` underlines
             // every run; the space and the chevron opt out, so the line is under the words only.
@@ -120,6 +182,16 @@ private func blockedNotePreview() -> some View {
 
 #Preview("Gauge note · link", traits: .sizeThatFitsLayout) {
     DarkPreview { blockedNotePreview() }
+}
+
+#Preview("Gauge note · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 12) {
+        GaugeNote(text: String(localized: "Recalculating your baselines"), systemImage: "arrow.triangle.2.circlepath")
+        blockedNotePreview()
+    }
+    .padding(20)
+    .frame(width: 393)
+    .ryftDesignPreview()
 }
 
 #Preview("Gauge note · link · AX3", traits: .sizeThatFitsLayout) {
