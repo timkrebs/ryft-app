@@ -71,14 +71,47 @@ struct CheckinCard: View {
         return Fmt.time(hour: minutes / 60, minute: minutes % 60, locale: locale)
     }
 
-    private func title(_ text: Text) -> some View {
+    @Environment(\.designRyft) private var designRyft
+
+    @ViewBuilder private func title(_ text: Text) -> some View {
+        if designRyft {
+            ryftTitle(text)
+        } else {
+            existingTitle(text)
+        }
+    }
+
+    @ViewBuilder private func detail(_ text: Text) -> some View {
+        if designRyft {
+            ryftDetail(text)
+        } else {
+            existingDetail(text)
+        }
+    }
+
+    /// Ryft light: Card Title `ink`.
+    private func ryftTitle(_ text: Text) -> some View {
+        text.ryftType(.cardTitle)
+            .foregroundStyle(Theme.Ryft.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Ryft light: Body Small `muted`.
+    private func ryftDetail(_ text: Text) -> some View {
+        text.ryftType(.bodySmall)
+            .foregroundStyle(Theme.Ryft.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func existingTitle(_ text: Text) -> some View {
         text.font(.ryft(.headline))
             .foregroundStyle(Theme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
 
-    private func detail(_ text: Text) -> some View {
+    private func existingDetail(_ text: Text) -> some View {
         text.font(.ryft(.callout))
             .foregroundStyle(Theme.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -87,6 +120,12 @@ struct CheckinCard: View {
 
 #Preview("Morning check-in · due") {
     DarkPreview { CheckinCard(state: .due) {} }
+}
+
+#Preview("Morning check-in · due · Ryft light") {
+    CheckinCard(state: .due, showHistory: {}) {}
+        .padding(20)
+        .ryftDesignPreview()
 }
 
 #Preview("Morning check-in · waiting · AX3") {

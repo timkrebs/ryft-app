@@ -301,8 +301,23 @@ private struct GlowLabelStyle: ViewModifier {
     let style: RyftTextStyle
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.glowLabelOpacity) private var tileOpacity
+    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
+        if designRyft {
+            ryftBody(content)
+        } else {
+            existingBody(content)
+        }
+    }
+
+    /// Ryft light: Utility (as typed: units are never upper-cased), in the colour around it (`RyftScoreTile`'s `ink`,
+    /// `forest` on Recovery). No opacity: the tints carry `ink` and `forest` at full strength (tokens.md, contrast).
+    private func ryftBody(_ content: Content) -> some View {
+        content.ryftType(.utility)
+    }
+
+    private func existingBody(_ content: Content) -> some View {
         content
             .font(.ryft(style))
             .foregroundStyle(Theme.textPrimary.opacity(tileOpacity ?? GlowTileSpec.labelOpacity(for: typeSize)))

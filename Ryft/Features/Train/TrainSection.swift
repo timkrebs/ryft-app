@@ -278,7 +278,108 @@ struct TrainTodayCard: View {
 
     private var model: TrainTodayViewModel { screens.trainToday }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the same states; labels in Utility Caps `muted`, lines in Body `ink`, the last session in Utility `muted`.
+    /// The resume banner and the will-sync note keep their own look (not on Today's demo; PR 4b).
+    @ViewBuilder private var ryftBody: some View {
+        if let active = coordinator.active {
+            WorkoutInProgressBanner(session: active) { coordinator.resume() }
+        } else if let done = model.doneToday {
+            Card {
+                HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
+                    Image(systemName: "checkmark.seal")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                        Text(done.title)
+                            .ryftType(.utilityCaps)
+                            .foregroundStyle(Theme.Ryft.muted)
+                        let lines = ActivityListRow.metaLines(TrainTodayViewModel.doneText(done),
+                                                              stacked: typeSize.isAccessibilitySize)
+                        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                            Text(verbatim: line)
+                                .ryftType(.body)
+                                .foregroundStyle(Theme.Ryft.ink)
+                        }
+                        if done.pendingCompletion { WillSyncNote() }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        } else if let todayText = model.todayText {
+            Card {
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+                    ryftHeader
+                    Text("Today: \(todayText)")
+                        .ryftType(.body)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    PillButton(Text("Start strength workout"), systemImage: PillButton.Icon.start) {
+                        await coordinator.quickStart(.auto)
+                    }
+                    .accessibilityIdentifier("today.train.start")
+                }
+            }
+        } else {
+            let last = model.historyDetail
+            Card {
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+                    ryftHeader
+                    Text("Quick start")
+                        .ryftType(.body)
+                        .foregroundStyle(Theme.Ryft.ink)
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Ryft.space(3)))
+                                                              : AnyLayout(HStackLayout(spacing: Theme.Ryft.space(3)))
+                    layout {
+                        PillButton(Text("Empty workout")) {
+                            await coordinator.quickStart(.empty)
+                        }
+                        .accessibilityIdentifier("today.train.empty")
+                        if last != nil {
+                            PillButton(Text("Repeat last"), style: .secondary) {
+                                await coordinator.quickStart(.repeatLast)
+                            }
+                            .accessibilityIdentifier("today.train.repeat")
+                        }
+                    }
+                    if let last {
+                        Text(last)
+                            .ryftType(.utility)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+    }
+
+    private var ryftHeader: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Train")
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Image(systemName: "dumbbell.fill")
+                .font(.ryftType(.utility))
+                .foregroundStyle(Theme.Ryft.muted)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if let active = coordinator.active {
             WorkoutInProgressBanner(session: active) { coordinator.resume() }
         } else if let done = model.doneToday {

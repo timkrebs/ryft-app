@@ -18,6 +18,7 @@ struct TodayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.designRyft) private var designRyft
     /// The launch sequence covers Today (taps, VoiceOver): its gauge is built without the entrance.
     @Environment(\.launchCoversRoot) private var launchCovers
     /// The launch still reveals Today: covered, or its mark still flying into the header (design.md §P4-7). The gauge's
@@ -258,6 +259,74 @@ struct TodayView: View {
         }
     }
 
+    /// Nocturne: unchanged with `app.design_ryft` off.
+    private func existingContent(_ day: TodayContent) -> some View {
+        VStack(spacing: 0) {
+            TodayHeader()
+            if day.hasDataSource {
+                syncStatus(day)
+                    .padding(.top, TodayLayout.headerToStatus)
+                if let row = day.importRow {
+                    ImportRow(progress: row)
+                        .padding(.top, TodayLayout.statusToImportRow)
+                }
+                hero(day)
+                    .padding(.top, TodayLayout.statusToGauge)
+                    .coachMarkTarget(.gauges)
+                    .id(CoachMarkTarget.gauges)
+                attentionCards(day)
+                if day.showsTiles {
+                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                               reduceTransparency: reduceTransparency,
+                               open: { model.open($0) }, explain: { guideOpening = $0 })
+                    .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
+                    .coachMarkTarget(.physiology)
+                    .id(CoachMarkTarget.physiology)
+                }
+                cardsBelow(day)
+                    .padding(.top, TodayLayout.glowToCards)
+            } else {
+                SetupCard { model.open(.profile) }
+                    .padding(.top, TodayLayout.statusToGauge)
+                if showsNutritionEntry { nutritionCard.padding(.top, TodayLayout.cardGap) }
+            }
+        }
+    }
+
+    /// The Ryft light system (t1 · Heute, 97:484): the same rows in the same order, with t1's gaps (`TodayRyftLayout`).
+    private func ryftContent(_ day: TodayContent) -> some View {
+        VStack(spacing: 0) {
+            TodayHeader()
+            if day.hasDataSource {
+                syncStatus(day)
+                    .padding(.top, TodayRyftLayout.headerToContent)
+                if let row = day.importRow {
+                    ImportRow(progress: row)
+                        .padding(.top, TodayRyftLayout.lineGap)
+                }
+                hero(day)
+                    .padding(.top, TodayRyftLayout.headerToContent)
+                    .coachMarkTarget(.gauges)
+                    .id(CoachMarkTarget.gauges)
+                attentionCards(day)
+                if day.showsTiles {
+                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                               reduceTransparency: reduceTransparency,
+                               open: { model.open($0) }, explain: { guideOpening = $0 })
+                    .padding(.top, TodayRyftLayout.blockGap)
+                    .coachMarkTarget(.physiology)
+                    .id(CoachMarkTarget.physiology)
+                }
+                cardsBelow(day, spacing: TodayRyftLayout.blockGap)
+                    .padding(.top, TodayRyftLayout.blockGap)
+            } else {
+                SetupCard { model.open(.profile) }
+                    .padding(.top, TodayRyftLayout.headerToContent)
+                if showsNutritionEntry { nutritionCard.padding(.top, TodayRyftLayout.blockGap) }
+            }
+        }
+    }
+
     /// While scoring, read the line every 15 s so slow scoring can show up with time alone.
     private func syncStatus(_ day: TodayContent) -> some View {
         TimelineView(.periodic(from: .now, by: day.facts.scoringSince != nil ? 15 : 3_600)) { _ in
@@ -449,8 +518,8 @@ struct TodayView: View {
     // MARK: cards below
 
     /// In today's order, 12 apart; the error cards last (the status line's "Details" scrolls to them).
-    private func cardsBelow(_ day: TodayContent) -> some View {
-        VStack(spacing: TodayLayout.cardGap) {
+    private func cardsBelow(_ day: TodayContent, spacing: CGFloat = TodayLayout.cardGap) -> some View {
+        VStack(spacing: spacing) {
             // The coach's brief: first under the tiles, above My Day (13.2, position A). Hidden, nothing takes its place.
             coachBriefCard(day)
             if model.showsHealthHint { HealthAccessHint(offersConnection: true) }

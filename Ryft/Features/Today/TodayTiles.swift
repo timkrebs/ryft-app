@@ -334,11 +334,37 @@ struct TodayTwoUpWords: Equatable, Sendable {
 
     @ViewBuilder var sourceLine: some View {
         if let detail {
-            Text(verbatim: detail)
-                .font(.ryft(.callout))
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            TodayTileSourceLine(detail: detail)
         }
+    }
+}
+
+/// The recovery tile's source line ("Estimated from heart rate").
+struct TodayTileSourceLine: View {
+    let detail: String
+
+    @Environment(\.designRyft) private var designRyft
+
+    var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: Body Small in the tile's text colour.
+    private var ryftBody: some View {
+        Text(verbatim: detail)
+            .ryftType(.bodySmall)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var existingBody: some View {
+        Text(verbatim: detail)
+            .font(.ryft(.callout))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -523,7 +549,31 @@ struct TodayTwoUpValue: View {
     let value: String
     var unit: String?
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light (Score Card 96:748, t1 97:506): the value in Hero 40, the unit in Utility as typed, 3 apart, in the
+    /// tile's text colour.
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: TodayLayout.unitGap) {
+            Text(verbatim: value)
+                .ryftType(.heroSmall)
+                .lineLimit(1)
+                .fixedSize()
+            if let unit {
+                Text(verbatim: unit).ryftType(.utility).fixedSize()
+            }
+        }
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: TodayLayout.unitGap) {
             Text(verbatim: value)
                 .font(.ryft(.numberLarge))
@@ -650,8 +700,52 @@ struct TodayStrainTile: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.locale) private var locale
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the label, the value and the caption on one row, the ruler under them (not laid over the row: the
+    /// Hero 40 value and the ruler would meet in the 70 pt board), or the stacked arrangement when the row doesn't fit.
+    private var ryftBody: some View {
+        Button(action: action) {
+            GlowTile(Theme.metricStrain, kind: .strain, reduceTransparency: reduceTransparency) {
+                if typeSize.isAccessibilitySize {
+                    stacked
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        VStack(alignment: .leading, spacing: TodayLayout.tileRowGap) {
+                            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                                label.fixedSize()
+                                Spacer(minLength: ScoreGuideButton.targetSize)
+                                value
+                                caption.padding(.leading, TodayLayout.strainCaptionGap)
+                            }
+                            ruler
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        stacked
+                    }
+                }
+            }
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Strain"))
+        .accessibilityValue(Text(verbatim: content.strainSpoken(locale: locale)))
+        .accessibilityHint(Text("Opens Strain"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("today.tile.strain")
+        .todayTileGuide(.strain, action: explain)
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             GlowTile(Theme.metricStrain, kind: .strain, reduceTransparency: reduceTransparency) {
                 if typeSize.isAccessibilitySize {
@@ -704,11 +798,7 @@ struct TodayStrainTile: View {
     }
 
     static func value(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.ryftNumber(size: TodayLayout.strainNumeral, weight: .light))
-            .foregroundStyle(Theme.textPrimary)
-            .lineLimit(1)
-            .fixedSize()
+        TodayStrainNumeral(text: text)
     }
 
     static func caption(_ text: String) -> some View {
@@ -722,6 +812,36 @@ struct TodayStrainTile: View {
                    zoneStyle: .standard, tickCount: RulerScale.Ticks.strainCompact, size: .compact,
                    accessibilityLabel: Text("Strain scale", comment: "VoiceOver label of a strain ruler (0 to 21)."),
                    accessibilityValue: Text(verbatim: content.strainSpoken(locale: locale)))
+    }
+}
+
+/// The strain tile's value: 30 Light in Nocturne; Hero 40 in the tile's text colour in the Ryft light system.
+struct TodayStrainNumeral: View {
+    let text: String
+
+    @Environment(\.designRyft) private var designRyft
+
+    var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    private var ryftBody: some View {
+        Text(verbatim: text)
+            .ryftType(.heroSmall)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var existingBody: some View {
+        Text(verbatim: text)
+            .font(.ryftNumber(size: TodayLayout.strainNumeral, weight: .light))
+            .foregroundStyle(Theme.textPrimary)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -811,4 +931,12 @@ private enum TodayTilesPreview {
         .frame(width: 318)
         .padding(20)
     }
+}
+
+#Preview("Today tiles · Ryft light") {
+    TodayTilesPreview.all().padding(.horizontal, 20).ryftDesignPreview()
+}
+
+#Preview("Today tiles · Ryft light · AX3") {
+    TodayTilesPreview.all().padding(.horizontal, 20).environment(\.dynamicTypeSize, .accessibility3).ryftDesignPreview()
 }

@@ -71,3 +71,15 @@ enum TodayLayout {
     /// The tiles' series: the last seven days, the shown day last.
     static let weekDays = 7
 }
+
+/// Today in the Ryft light system (`app.design_ryft`), from t1 · Heute's layer tree (97:484, saved in
+/// docs/work/2026-12-09-ryft-light/figma/components/section-header-card.md). Gaps between blocks, bottom to top.
+enum TodayRyftLayout {
+    /// "Abstand 14" (97:489): from the brand header to the first block (the status line, or the orbit).
+    static let headerToContent: CGFloat = 14
+    /// "Abstand 16" (97:505, 97:522): orbit → tiles, tiles → brief card, and between the cards below (decision: the
+    /// same 16 as t1's tiles → card, since t1 shows one card).
+    static let blockGap = Theme.Ryft.space(4)
+    /// "Abstand 4" (97:639): a line under the block above it (the import row under the status line).
+    static let lineGap = Theme.Ryft.space(1)
+}

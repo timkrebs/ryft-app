@@ -191,7 +191,49 @@ struct MyDayCardBody: View {
 
     /// The title block is one button (one VoiceOver element, a header): "My Day" over "3 activities · 2h 13m · 6.8 mi" (one
     /// part per line from AX1, `PartsLine`); the plus menu beside it, its circle on the card's inset.
-    private var header: some View {
+    @ViewBuilder private var header: some View {
+        if designRyft {
+            ryftHeader
+        } else {
+            existingHeader
+        }
+    }
+
+    @Environment(\.designRyft) private var designRyft
+
+    /// Ryft light: "My Day" in Card Title `ink`, the summary in Utility `muted`; the plus menu beside it.
+    private var ryftHeader: some View {
+        HStack(alignment: .center, spacing: ScreenHeaderSpec.minGap) {
+            Button(action: actions.openDay) {
+                VStack(alignment: .leading, spacing: MyDayLayout.headerSubtitleGap) {
+                    Text("My Day", comment: "The card and screen with the day's sleep, workouts and activities.")
+                        .ryftType(.cardTitle)
+                        .foregroundStyle(Theme.Ryft.ink)
+                    if content.phase == .ready, let summary = content.summaryParts {
+                        PartsLine(summary)
+                            .ryftType(.utility)
+                            .foregroundStyle(Theme.Ryft.muted)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: MyDayLayout.headerHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("My Day, \(content.day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(locale)))",
+                                     comment: "VoiceOver: the My Day card's title and its date."))
+            .accessibilityValue(Text(verbatim: content.phase == .ready ? content.spokenSummary(locale: locale) ?? "" : ""))
+            .accessibilityHint(Text("Opens the list", comment: "VoiceOver: the My Day card's title opens the full screen."))
+            .accessibilityAddTraits([.isHeader, .isButton])
+            .accessibilityIdentifier("myday.title")
+            if actions.hasAddEntries {
+                MyDayAddMenu(actions: actions)
+                    .padding(-ScreenHeaderSpec.buttonOverhang)
+            }
+        }
+    }
+
+    private var existingHeader: some View {
         HStack(alignment: .center, spacing: ScreenHeaderSpec.minGap) {
             Button(action: actions.openDay) {
                 VStack(alignment: .leading, spacing: MyDayLayout.headerSubtitleGap) {
@@ -275,7 +317,41 @@ struct MyDayCardBody: View {
     }
 
     /// "Show all" and a chevron on a 46 pt row under a hairline: opens the full screen.
-    private var showAll: some View {
+    @ViewBuilder private var showAll: some View {
+        if designRyft {
+            ryftShowAll
+        } else {
+            existingShowAll
+        }
+    }
+
+    /// Ryft light: a 1 pt `line` rule, "Show all" in Body `ink`, the chevron `muted`.
+    private var ryftShowAll: some View {
+        VStack(spacing: 0) {
+            Rectangle()
+                .fill(Theme.Ryft.line)
+                .frame(height: Theme.Ryft.lineWidth)
+                .accessibilityHidden(true)
+            Button(action: actions.openDay) {
+                HStack(spacing: GroupedListSpec.rowSpacing) {
+                    Text("Show all")
+                        .ryftType(.body)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: GroupedListSpec.chevronSize, weight: .semibold))
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, minHeight: MyDayLayout.showAllHeight, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("myday.showAll")
+        }
+    }
+
+    private var existingShowAll: some View {
         VStack(spacing: 0) {
             Rectangle()
                 .fill(Theme.separator)
@@ -347,7 +423,30 @@ struct MyDayRowSeparator: View {
     /// The space beside the dashed row.
     nonisolated static let gap: CGFloat = 8
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the 1 pt `line` rule.
+    @ViewBuilder private var ryftBody: some View {
+        if dashed {
+            Color.clear.frame(height: Self.gap)
+                .accessibilityHidden(true)
+        } else {
+            Rectangle()
+                .fill(Theme.Ryft.line)
+                .frame(height: Theme.Ryft.lineWidth)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if dashed {
             Color.clear.frame(height: Self.gap)
                 .accessibilityHidden(true)
@@ -365,7 +464,41 @@ struct MyDayRowSeparator: View {
 struct MyDayEmptyLine: View {
     let isToday: Bool
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: Body Small `muted`.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if isToday {
+                Text("Nothing logged yet today.", comment: "My Day: no workouts or activities today yet.")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("Nothing recorded on this day", comment: "My Day: a past day without sleep, workouts or activities.")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Anything your tracker syncs later will appear here.",
+                     comment: "My Day: under 'Nothing recorded on this day'.")
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             if isToday {
                 Text("Nothing logged yet today.", comment: "My Day: no workouts or activities today yet.")

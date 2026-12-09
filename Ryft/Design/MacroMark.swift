@@ -56,7 +56,7 @@ struct MacroMark: View {
         }
     }
 
-    private var existingBody: some View {
+    @ViewBuilder private var existingBody: some View {
         let size = min(Self.maxSize, scaledSize)
         Group {
             switch kind {

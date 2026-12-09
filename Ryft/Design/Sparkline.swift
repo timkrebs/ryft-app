@@ -36,7 +36,31 @@ struct Sparkline: View {
         self.values = values
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the series in `ink` (a topic primary is invisible on its own tint), square joins, the day's mark an
+    /// `ink` square in a cleared square (no Volt, no round shapes); the pending line in `muted`.
+    private var ryftBody: some View {
+        let o = Self.overhang
+        return Canvas { context, size in
+            let box = CGSize(width: size.width - 2 * o, height: size.height - 2 * o)
+            context.translateBy(x: o, y: o)
+            ryftDraw(Self.layout(values: values, size: box), in: &context, box: box)
+        }
+        .frame(width: Self.size.width + 2 * o, height: Self.size.height + 2 * o)
+        .padding(-o)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let o = Self.overhang
         Canvas { context, size in
             let box = CGSize(width: size.width - 2 * o, height: size.height - 2 * o)
@@ -46,6 +70,32 @@ struct Sparkline: View {
         .frame(width: Self.size.width + 2 * o, height: Self.size.height + 2 * o)
         .padding(-o)
         .accessibilityHidden(true)
+    }
+
+    private func ryftDraw(_ layout: Layout, in context: inout GraphicsContext, box: CGSize) {
+        if layout.isPending {
+            var line = Path()
+            line.move(to: CGPoint(x: 0, y: box.height / 2))
+            line.addLine(to: CGPoint(x: box.width, y: box.height / 2))
+            context.stroke(line, with: .color(Theme.Ryft.muted), lineWidth: Theme.Ryft.lineWidth)
+            return
+        }
+        let ink = GraphicsContext.Shading.color(Theme.Ryft.ink)
+        var lines = Path()
+        for run in layout.runs where run.count > 1 { lines.addLines(run) }
+        context.stroke(lines, with: ink, style: StrokeStyle(lineWidth: Self.lineWidth, lineCap: .butt, lineJoin: .miter))
+        for run in layout.runs where run.count == 1 && run[0] != layout.endDot {
+            context.fill(Path(Self.square(run[0], Self.loneDotRadius)), with: ink)
+        }
+        guard let end = layout.endDot else { return }
+        context.blendMode = .destinationOut
+        context.fill(Path(Self.square(end, Self.endDotRadius + Self.endDotClearance)), with: .color(.black))
+        context.blendMode = .normal
+        context.fill(Path(Self.square(end, Self.endDotRadius)), with: ink)
+    }
+
+    private static func square(_ c: CGPoint, _ r: CGFloat) -> CGRect {
+        CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
     }
 
     private func draw(_ layout: Layout, in context: inout GraphicsContext, box: CGSize) {
@@ -131,6 +181,20 @@ struct Sparkline: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+#Preview("Sparkline · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(alignment: .leading, spacing: 16) {
+        Sparkline(values: [58, 51, 60, 55, 62, 57, 66])
+        Sparkline(values: [58, nil, 60, nil, 62, 57, 66])
+        Sparkline(values: [nil, nil, nil, nil, nil, nil, 66])
+        GlowTile(Theme.recovery, kind: .twoUp) {
+            Sparkline(values: [58, 51, 60, 55, 62, 57, 66])
+        }
+        .frame(width: 169)
+    }
+    .padding(20)
+    .ryftDesignPreview()
 }
 
 #Preview("Sparkline · AX3", traits: .sizeThatFitsLayout) {

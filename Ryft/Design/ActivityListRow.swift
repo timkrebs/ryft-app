@@ -154,7 +154,170 @@ struct ActivityListRow: View {
     private var hangs: Bool { !content.badges.isEmpty }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: ActivityListRowSpec.radius, style: .continuous) }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light
+
+    /// Ryft light: the same arrangement, square and flat. A tile is `paper` with a 1 pt `line` (`panel` would be the
+    /// nested look, but a tile row stands on the screen); in a card nothing; the missing night a dashed 1 pt `muted` edge.
+    /// Title Body `ink` (`muted` when missing), meta and units Utility `muted`, the value Card Title `ink`.
+    private var ryftBody: some View {
+        HStack(alignment: hangs ? .top : .center, spacing: ActivityListRowSpec.spacing) {
+            ryftDisc
+            if let action, !stacks {
+                ryftBesideOrUnder(action)
+            } else {
+                ryftText
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !stacks, content.showsValue {
+                    ryftValueSlot.padding(.top, hangs ? ActivityListRowSpec.valueTopInset : 0)
+                }
+            }
+            if accessory == .chevron {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: ActivityListRowSpec.chevronSize, weight: .semibold))
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .padding(.top, hangs ? ActivityListRowSpec.chevronTopInset : 0)
+            }
+        }
+        .padding(.horizontal, style == .card ? 0 : ActivityListRowSpec.sidePadding)
+        .padding(.vertical, verticalPadding)
+        .frame(maxWidth: .infinity, minHeight: ActivityListRowSpec.minHeight, alignment: .leading)
+        .background { ryftSurface }
+        .contentShape(Rectangle())
+        .modifier(ActivityListRowAccessibility(spoken: content.spoken, isContainer: action != nil))
+    }
+
+    @ViewBuilder private var ryftSurface: some View {
+        switch style {
+        case .tile:
+            Rectangle().fill(Theme.Ryft.paper)
+                .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+        case .card:
+            Color.clear
+        case .dashed:
+            Rectangle().strokeBorder(Theme.Ryft.muted,
+                                     style: StrokeStyle(lineWidth: Theme.Ryft.lineWidth,
+                                                        dash: [ActivityListRowSpec.outlineDash, ActivityListRowSpec.outlineDash]))
+        }
+    }
+
+    /// No hue on the glyph (the night's was `metricSleep`): `ink`, the missing night's `muted` in a dashed square.
+    @ViewBuilder private var ryftDisc: some View {
+        if style == .dashed {
+            RowDisc(systemImage: content.systemImage, ink: Theme.Ryft.muted, dashed: true)
+        } else {
+            IconDisc(systemImage: content.systemImage, style: content.filledDisc ? .filled : .outline)
+        }
+    }
+
+    private var ryftText: some View {
+        VStack(alignment: .leading, spacing: ActivityListRowSpec.metaGap) {
+            Text(verbatim: content.title)
+                .ryftType(.body)
+                .foregroundStyle(style == .dashed ? Theme.Ryft.muted : Theme.Ryft.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let meta = content.meta {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(Self.metaLines(meta, stacked: stacks).enumerated()), id: \.offset) {
+                        Text(verbatim: $0.element)
+                            .ryftType(.utility)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            if hangs {
+                SourceBadgeRow(titles: content.badges)
+                    .padding(.top, ActivityListRowSpec.badgesGap - ActivityListRowSpec.metaGap)
+            }
+            if stacks {
+                if content.showsValue {
+                    ryftValueSlot.padding(.top, ActivityListRowSpec.stackedValueGap - ActivityListRowSpec.metaGap)
+                }
+                if let action { actionButton(action) }
+            }
+        }
+    }
+
+    @ViewBuilder private var ryftValueSlot: some View {
+        if let mark = content.mark {
+            VStack(alignment: stacks ? .leading : .trailing, spacing: ActivityStateMarkSpec.wordGap) {
+                if content.value != nil { ryftValue }
+                ActivityStateMark(state: mark, retry: retry, alignment: stacks ? .leading : .trailing,
+                                  showsNumber: content.value == nil)
+            }
+        } else {
+            ryftValue
+        }
+    }
+
+    @ViewBuilder private var ryftValue: some View {
+        if let caption = content.valueCaption {
+            if stacks {
+                HStack(alignment: .firstTextBaseline, spacing: ActivityListRowSpec.stackedCaptionGap) {
+                    ryftNumber
+                    ryftSmall(caption)
+                }
+            } else {
+                VStack(alignment: .trailing, spacing: ActivityListRowSpec.captionGap) {
+                    ryftNumber
+                    ryftSmall(caption)
+                }
+            }
+        } else if let unit = content.valueUnit {
+            HStack(alignment: .firstTextBaseline, spacing: ActivityListRowSpec.unitGap) {
+                ryftNumber
+                ryftSmall(unit)
+            }
+        } else {
+            ryftNumber
+        }
+    }
+
+    private var ryftNumber: some View {
+        Text(verbatim: content.value ?? Fmt.placeholder)
+            .ryftType(.cardTitle)
+            .foregroundStyle(content.value == nil ? Theme.Ryft.muted : Theme.Ryft.ink)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// A unit or a caption: Utility as typed, `muted`.
+    private func ryftSmall(_ text: String) -> some View {
+        Text(verbatim: text)
+            .ryftType(.utility)
+            .foregroundStyle(Theme.Ryft.muted)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private func ryftBesideOrUnder(_ action: Action) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: ActivityListRowSpec.spacing) {
+                ryftText.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                actionButton(action)
+            }
+            VStack(alignment: .leading, spacing: ActivityListRowSpec.metaGap) {
+                ryftText
+                actionButton(action)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Nocturne
+
+    private var existingBody: some View {
         HStack(alignment: hangs ? .top : .center, spacing: ActivityListRowSpec.spacing) {
             disc
             if let action, !stacks {
@@ -338,7 +501,31 @@ private struct RowDisc: View {
     let ink: Color
     let dashed: Bool
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: a square 1 pt `muted` edge, dashed for what is missing.
+    private var ryftBody: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: IconDisc.glyphSize, weight: .light))
+            .foregroundStyle(ink)
+            .frame(width: IconDisc.regularDiameter, height: IconDisc.regularDiameter)
+            .overlay {
+                Rectangle().strokeBorder(Theme.Ryft.muted,
+                                         style: StrokeStyle(lineWidth: Theme.Ryft.lineWidth,
+                                                            dash: dashed ? [ActivityListRowSpec.discDash, ActivityListRowSpec.discDash] : []))
+            }
+            .accessibilityHidden(true)
+    }
+
+    private var existingBody: some View {
         Image(systemName: systemImage)
             .font(.system(size: IconDisc.glyphSize, weight: .light))
             .foregroundStyle(ink)

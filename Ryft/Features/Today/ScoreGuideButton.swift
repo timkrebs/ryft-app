@@ -104,7 +104,32 @@ struct TodayTileGuideTitle: View {
 
     static let spacing: CGFloat = 4
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the label in Utility Caps, in the tile's text colour (`RyftScoreTile`: `ink`, `forest` on Recovery);
+    /// the hidden glyph as wide as the guide button's.
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
+            Text(verbatim: title)
+                .ryftType(.utilityCaps)
+                .lineLimit(singleLine ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "info.circle")
+                .font(.ryftType(.bodySmall))
+                .hidden()
+                .anchorPreference(key: TodayTileGuideAnchor.self, value: .bounds) { isPartner ? nil : $0 }
+        }
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
             Text(verbatim: title)
                 .ryftGlowLabelStyle()
