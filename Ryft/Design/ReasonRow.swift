@@ -26,6 +26,7 @@ struct ReasonRow: View {
     private let onAsk: (() -> Void)?
 
     @Environment(\.locale) private var locale
+    @Environment(\.designRyft) private var designRyft
 
     init(_ content: ReasonRowContent, onAsk: (() -> Void)? = nil) {
         self.content = content
@@ -43,9 +44,7 @@ struct ReasonRow: View {
             if !content.captions.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(Array(content.captions.enumerated()), id: \.offset) { _, caption in
-                        Text(verbatim: caption)
-                            .font(.ryft(.caption))
-                            .foregroundStyle(Theme.textSecondary)
+                        styledCaption(Text(verbatim: caption))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -61,6 +60,16 @@ struct ReasonRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
         .modifier(OptionalAccessibilityAction(title: askTitle, action: onAsk))
+    }
+
+    /// `caption` `textSecondary`; with the Ryft light system Body Small 14 in `muted` (the brief card's description, 97:531):
+    /// "Your usual 600" and the estimated line are sentences, so they keep their case.
+    @ViewBuilder private func styledCaption(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.caption)).foregroundStyle(Theme.textSecondary)
+        }
     }
 
     /// Looked up only when the row asks (Plus), once per body.
@@ -107,4 +116,10 @@ private struct ReasonRowPreviewBoard: View {
         .background(Theme.background)
         .environment(\.locale, MockCoach.locale)
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("ReasonRow · Ryft light") {
+    ScrollView { ReasonRowPreviewBoard().padding(Theme.Ryft.screenPadding) }
+        .ryftDesignPreview()
+        .environment(\.locale, MockCoach.locale)
 }

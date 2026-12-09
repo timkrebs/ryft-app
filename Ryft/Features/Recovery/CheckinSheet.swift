@@ -3,6 +3,7 @@ import SwiftUI
 struct CheckinSheet: View {
     @Bindable var model: CheckinSheetModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.designRyft) private var designRyft
     @State private var confirmsDelete = false
 
     var body: some View {
@@ -31,9 +32,7 @@ struct CheckinSheet: View {
                 SleepDial(bed: $model.bed, wake: $model.wake, duration: model.duration)
                     .frame(maxWidth: .infinity)
                 if let zone = model.timeZoneName {
-                    Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial.")
-                        .font(.ryft(.callout))
-                        .foregroundStyle(Theme.textSecondary)
+                    note(Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial."))
                 }
                 rating(Text("How well did you sleep?", comment: "Morning check-in sleep quality question."),
                        value: $model.quality, word: CheckinSheetModel.qualityWord, identifier: "checkin.quality")
@@ -47,24 +46,28 @@ struct CheckinSheet: View {
                     }
                     .accessibilityIdentifier("checkin.soreness")
                 }
-                Button {
-                    model.skip()
-                    dismiss()
-                } label: {
-                    (model.canSkip ? Text("Skip") : Text("Cancel"))
-                        .font(.ryft(.button))
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("checkin.skip")
-                if model.canDelete {
-                    Button(role: .destructive) { confirmsDelete = true } label: {
-                        Text("Delete check-in", comment: "Action to delete a saved morning check-in.")
-                            .frame(minHeight: Theme.Metrics.minHitTarget)
+                if designRyft {
+                    ryftActions
+                } else {
+                    Button {
+                        model.skip()
+                        dismiss()
+                    } label: {
+                        (model.canSkip ? Text("Skip") : Text("Cancel"))
+                            .font(.ryft(.button))
+                            .foregroundStyle(Theme.textSecondary)
+                            .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget)
+                            .contentShape(Rectangle())
                     }
-                    .accessibilityIdentifier("checkin.edit.delete")
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("checkin.skip")
+                    if model.canDelete {
+                        Button(role: .destructive) { confirmsDelete = true } label: {
+                            Text("Delete check-in", comment: "Action to delete a saved morning check-in.")
+                                .frame(minHeight: Theme.Metrics.minHitTarget)
+                        }
+                        .accessibilityIdentifier("checkin.edit.delete")
+                    }
                 }
             }
             .disabled(model.isWorking || model.consentNotice != nil)
@@ -98,10 +101,43 @@ struct CheckinSheet: View {
     }
 
     private func heading(_ title: Text) -> some View {
-        title.font(.ryft(.headline))
-            .foregroundStyle(Theme.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+        Group {
+            if designRyft {
+                // A question over its control: Card Title 18 `ink` (type.md → Which style).
+                title.ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+            } else {
+                title.font(.ryft(.headline)).foregroundStyle(Theme.textPrimary)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// "Times in …": `callout` `textSecondary`; with the Ryft light system Body Small 14 `muted`.
+    @ViewBuilder private func note(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    /// Skip (or Cancel) and Delete with the Ryft light system: `PillButton`'s Ryft branch (`RyftButtonLabel`, 96:792–796),
+    /// the secondary button (`panel`, 1 pt `line`, `ink` label, 52 pt), full width, muted while the sheet is disabled. Delete
+    /// is the same button: a destructive action is said in words and by the confirmation, never by hue (ADR 0031 §3). Same
+    /// actions and identifiers as the Nocturne pair.
+    @ViewBuilder private var ryftActions: some View {
+        PillButton(model.canSkip ? Text("Skip") : Text("Cancel"), style: .secondary) {
+            model.skip()
+            dismiss()
+        }
+        .accessibilityIdentifier("checkin.skip")
+        if model.canDelete {
+            PillButton(Text("Delete check-in", comment: "Action to delete a saved morning check-in."), style: .destructive) {
+                confirmsDelete = true
+            }
+            .accessibilityIdentifier("checkin.edit.delete")
+        }
     }
 }
 
@@ -111,6 +147,23 @@ struct CheckinSheet: View {
                                 checkin: nil, suggestedBedtime: "22:10", suggestedWakeTime: "05:40", suggestionBasis: .checkins7d)
     CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true))
         .preferredColorScheme(.dark)
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Morning check-in sheet · Ryft light") {
+    let store = RecoveryCheckinStore(env: .preview(flags: [.recoveryCheckin: true]))
+    let status = RecoveryStatus(date: store.today, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                                checkin: nil, suggestedBedtime: "22:10", suggestedWakeTime: "05:40", suggestionBasis: .checkins7d)
+    CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true))
+        .ryftDesignPreview()
+}
+
+#Preview("Morning check-in sheet · Ryft light · AX3") {
+    let store = RecoveryCheckinStore(env: .preview(flags: [.recoveryCheckin: true]))
+    let status = RecoveryStatus(date: store.today, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
+                                checkin: nil, suggestedBedtime: "22:10", suggestedWakeTime: "05:40", suggestionBasis: .checkins7d)
+    CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true))
+        .ryftDesignPreview()
         .environment(\.dynamicTypeSize, .accessibility3)
 }
 

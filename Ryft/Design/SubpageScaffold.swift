@@ -92,7 +92,7 @@ struct SubpageScaffold<Trailing: View, Content: View>: View {
 
     var body: some View {
         page
-            .background(Theme.background.ignoresSafeArea())
+            .modifier(SheetGround(presentation: isSheet))
             .toolbar(.hidden, for: .navigationBar)
             .keepsBackSwipe()
             .modifier(SheetPresentation(isSheet: isSheet))
@@ -199,14 +199,14 @@ extension SubpageScaffold where Trailing == EmptyView {
     }
 }
 
-/// A sheet's page: `background` behind it and the grabber visible (the detents are the presenter's).
+/// A sheet's page: the grabber visible (the detents are the presenter's). Its ground (`background`, or `paper` with the Ryft
+/// light system) is `SheetGround`'s.
 private struct SheetPresentation: ViewModifier {
     let isSheet: Bool
 
     func body(content: Content) -> some View {
         if isSheet {
             content
-                .presentationBackground(Theme.background)
                 .presentationDragIndicator(.visible)
         } else {
             content
@@ -242,22 +242,16 @@ struct PinnedActionBar<Content: View>: View {
         self.content = content()
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
         VStack(spacing: PinnedBarSpec.spacing) {
             if let caption {
-                caption
-                    .font(.ryft(.caption))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                styledNote(caption, secondary: true)
             }
             content
             if let footnote {
-                footnote
-                    .font(.ryft(.caption))
-                    .foregroundStyle(Theme.textTertiary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                styledNote(footnote, secondary: false)
             }
         }
         .padding(.top, PinnedBarSpec.topPadding)
@@ -265,14 +259,29 @@ struct PinnedActionBar<Content: View>: View {
         .padding(.bottom, PinnedBarSpec.bottomPadding)
         .frame(maxWidth: PinnedBarSpec.maxWidth)
         .frame(maxWidth: .infinity)
-        .background(Theme.background.ignoresSafeArea(edges: .bottom))
+        // tokens.md → Retired tokens: `background` → `paper`, `separator` → `line`.
+        .background((designRyft ? Theme.Ryft.paper : Theme.background).ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(Theme.separator)
+                .fill(designRyft ? Theme.Ryft.line : Theme.separator)
                 .frame(height: Theme.Metrics.hairline)
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The caption (`textSecondary`) and the footnote (`textTertiary`), 12 pt; with the Ryft light system both Body Small 14
+    /// in `muted`, the one secondary ink.
+    @ViewBuilder private func styledNote(_ text: Text, secondary: Bool) -> some View {
+        Group {
+            if designRyft {
+                text.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+            } else {
+                text.font(.ryft(.caption)).foregroundStyle(secondary ? Theme.textSecondary : Theme.textTertiary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -292,6 +301,7 @@ extension View {
 private struct PinnedHeaderEdge: ViewModifier {
     let gap: CGFloat
     @State private var contentUnder = false
+    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
         content
@@ -302,11 +312,12 @@ private struct PinnedHeaderEdge: ViewModifier {
             }
             .overlay(alignment: .top) {
                 if contentUnder {
-                    Theme.background
+                    // tokens.md → Retired tokens: `background` → `paper`, `separator` → `line`.
+                    (designRyft ? Theme.Ryft.paper : Theme.background)
                         .frame(height: max(gap, Theme.Metrics.hairline))
                         .overlay(alignment: .bottom) {
                             Rectangle()
-                                .fill(Theme.separator)
+                                .fill(designRyft ? Theme.Ryft.line : Theme.separator)
                                 .frame(height: Theme.Metrics.hairline)
                         }
                         .allowsHitTesting(false)
@@ -566,5 +577,27 @@ private struct SubpagePreviewList: View {
         SubpagePreviewList()
     }
     .preferredColorScheme(.dark)
+    .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("SubpageScaffold · Ryft light · pushed, pinned bar") {
+    NavigationStack {
+        SubpageScaffold(Text(verbatim: "Report a problem")) {
+            SubpagePreviewList()
+        }
+        .pinnedBar(footnote: Text(verbatim: "Reports are limited to 10 a day.")) {
+            PillButton(Text(verbatim: "Send"), systemImage: PillButton.Icon.send) {}
+        }
+    }
+    .ryftDesignPreview()
+}
+
+#Preview("SubpageScaffold · Ryft light · sheet root · AX3") {
+    SubpageScaffold(Text(verbatim: "Journal"), navigation: .close(), isSheet: true) {
+        CircleButton(systemImage: "plus", accessibilityLabel: Text(verbatim: "Add a habit")) {}
+    } content: {
+        SubpagePreviewList()
+    }
+    .ryftDesignPreview()
     .environment(\.dynamicTypeSize, .accessibility3)
 }

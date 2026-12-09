@@ -50,6 +50,7 @@ struct SheetHeader<Trailing: View>: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     init(_ title: Text, closeLabel: Text? = nil, onClose: (() -> Void)? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
@@ -58,11 +59,14 @@ struct SheetHeader<Trailing: View>: View {
         self.trailing = trailing()
     }
 
+    /// The row: 40, or the Ryft header's 44 (`Theme.Ryft.headerMinHeight`, its 44 pt icon buttons).
+    private var rowHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : SheetHeaderSpec.height }
+
     var body: some View {
         if typeSize.isAccessibilitySize {
             stacked
         } else {
-            SheetHeaderLayout(minHeight: SheetHeaderSpec.height, minGap: SheetHeaderSpec.minGap) {
+            SheetHeaderLayout(minHeight: rowHeight, minGap: SheetHeaderSpec.minGap) {
                 closeSlot
                     .accessibilitySortPriority(1)
                 titleText(.center)
@@ -85,7 +89,7 @@ struct SheetHeader<Trailing: View>: View {
                     Spacer(minLength: SheetHeaderSpec.minGap)
                     trailingSlot
                 }
-                .frame(minHeight: SheetHeaderSpec.height)
+                .frame(minHeight: rowHeight)
             }
             titleText(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -122,12 +126,19 @@ struct SheetHeader<Trailing: View>: View {
     }
 
     private func titleText(_ alignment: TextAlignment) -> some View {
-        title
-            .font(.ryft(.callout))
-            .foregroundStyle(Theme.textPrimary)
+        styledTitle
             .multilineTextAlignment(alignment)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// `callout` `textPrimary`; with the Ryft light system a sheet title's Heading 24 in `ink` (type.md → Which style).
+    @ViewBuilder private var styledTitle: some View {
+        if designRyft {
+            title.ryftType(.headingSmall).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            title.font(.ryft(.callout)).foregroundStyle(Theme.textPrimary)
+        }
     }
 }
 
@@ -226,9 +237,18 @@ struct SheetHeaderLayout: Layout {
 
 extension View {
     /// A `CircleButton` at a header's edge, laid out as its 40 pt circle: its 44 pt box reaches 2 past the inset (and past the
-    /// row's top and bottom), as in `ScreenHeader`.
+    /// row's top and bottom), as in `ScreenHeader`. With the Ryft light system the button is its 44 pt square, laid out whole
+    /// with its edge on the inset (as `ScreenHeader`'s `edgeButton`).
     func headerEdgeButton() -> some View {
-        padding(-ScreenHeaderSpec.buttonOverhang)
+        modifier(HeaderEdgeButton())
+    }
+}
+
+private struct HeaderEdgeButton: ViewModifier {
+    @Environment(\.designRyft) private var designRyft
+
+    func body(content: Content) -> some View {
+        content.padding(designRyft ? 0 : -ScreenHeaderSpec.buttonOverhang)
     }
 }
 
@@ -272,5 +292,14 @@ private struct SheetHeaderPreviewBoard: View {
 
 #Preview("SheetHeader · AX3", traits: .sizeThatFitsLayout) {
     DarkPreview { SheetHeaderPreviewBoard() }
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("SheetHeader · Ryft light", traits: .sizeThatFitsLayout) {
+    SheetHeaderPreviewBoard().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
+}
+
+#Preview("SheetHeader · Ryft light · AX3", traits: .sizeThatFitsLayout) {
+    SheetHeaderPreviewBoard().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
         .environment(\.dynamicTypeSize, .accessibility3)
 }
