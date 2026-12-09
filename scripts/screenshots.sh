@@ -80,8 +80,13 @@ for tab in $TABS; do
     case $tab in
       # Profile is a sheet with the new tabs, a tab with the old ones; the diary isn't Demo data, so its fixture.
       profile) if structure_v2; then set -- -RyftTab today -RyftProfileSheet YES; fi ;;
-      nutrition) set -- -RyftScreen nutrition -RyftNutritionTab ;;
+      nutrition)
+        # The fixture always shows Nutrition as a tab (the new navigation); with the old one, Profile is that tab.
+        structure_v2 || { echo "nutrition: only with the new navigation (RYFT_FLAGS_OFF has app.structure_v2)" >&2; exit 2; }
+        set -- -RyftScreen nutrition -RyftNutritionTab ;;
     esac
+    # Without the first-run coach marks over Today: the frames show the screen itself.
+    set -- "$@" -coachMarks.today.done YES
     set -- "$@" -RyftFlags app.design_ryft,app.structure_v2 -AppleLanguages '(de)' -AppleLocale de_DE
     [ -z "${RYFT_FLAGS_OFF:-}" ] || set -- "$@" -RyftFlagsOff "$RYFT_FLAGS_OFF"
   else
