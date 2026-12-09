@@ -74,18 +74,9 @@ struct SleepDial: View {
     private func dialReadout(radius: CGFloat) -> some View {
         let text = durationText
         return VStack(spacing: Theme.Metrics.hairline) {
-            ViewThatFits(in: .horizontal) {
-                if designRyft {
-                    // The duration as a value: Heading 24, Body 15 when it doesn't fit (units as typed).
-                    Text(verbatim: text).ryftType(.headingSmall)
-                    Text(verbatim: text).ryftType(.body)
-                } else {
-                    Text(verbatim: text).font(.ryft(.metric))
-                    Text(verbatim: text).font(.ryft(.callout))
-                }
-            }
-            .foregroundStyle(ink)
-            .accessibilityLabel(Text(verbatim: Fmt.spokenDuration(minutes: duration, locale: locale)))
+            durationFit(text)
+                .foregroundStyle(ink)
+                .accessibilityLabel(Text(verbatim: Fmt.spokenDuration(minutes: duration, locale: locale)))
             if !typeSize.isAccessibilitySize {
                 Group {
                     if designRyft {
@@ -100,6 +91,22 @@ struct SleepDial: View {
             }
         }
         .frame(width: max(0, radius * 1.35))
+    }
+
+    /// The duration, its larger size while it fits: `metric`, else `callout`; with the Ryft light system as a value, Heading
+    /// 24, else Body 15 (units as typed). One `ViewThatFits` per system, each with its two sizes as the base has them.
+    @ViewBuilder private func durationFit(_ text: String) -> some View {
+        if designRyft {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: text).ryftType(.headingSmall)
+                Text(verbatim: text).ryftType(.body)
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                Text(verbatim: text).font(.ryft(.metric))
+                Text(verbatim: text).font(.ryft(.callout))
+            }
+        }
     }
 
     private var durationText: String {

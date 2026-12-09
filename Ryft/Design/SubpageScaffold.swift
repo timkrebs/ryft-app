@@ -92,7 +92,7 @@ struct SubpageScaffold<Trailing: View, Content: View>: View {
 
     var body: some View {
         page
-            .modifier(SheetGround(presentation: isSheet))
+            .modifier(SheetGround(presentation: false))
             .toolbar(.hidden, for: .navigationBar)
             .keepsBackSwipe()
             .modifier(SheetPresentation(isSheet: isSheet))
@@ -199,14 +199,36 @@ extension SubpageScaffold where Trailing == EmptyView {
     }
 }
 
-/// A sheet's page: the grabber visible (the detents are the presenter's). Its ground (`background`, or `paper` with the Ryft
-/// light system) is `SheetGround`'s.
+/// A sheet's page: `background` behind it and the grabber visible (the detents are the presenter's); with the Ryft light
+/// system (tokens.md → Retired tokens: `background` → `paper`) `paper` and square corners. The page's own ground is
+/// `SheetGround`'s.
 private struct SheetPresentation: ViewModifier {
     let isSheet: Bool
+    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
+        if designRyft {
+            ryftBody(content)
+        } else {
+            existingBody(content)
+        }
+    }
+
+    @ViewBuilder private func ryftBody(_ content: Content) -> some View {
         if isSheet {
             content
+                .presentationBackground(Theme.Ryft.paper)
+                .presentationCornerRadius(0)
+                .presentationDragIndicator(.visible)
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder private func existingBody(_ content: Content) -> some View {
+        if isSheet {
+            content
+                .presentationBackground(Theme.background)
                 .presentationDragIndicator(.visible)
         } else {
             content
