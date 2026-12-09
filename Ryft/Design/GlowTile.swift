@@ -212,7 +212,18 @@ struct GlowTile<Content: View>: View {
         self.content = content()
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftScoreTile(topic: RyftTopic.topic(forMetric: metric)) { content }
+                .accessibilityElement(children: .contain)
+        } else {
+            existingBody
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .foregroundStyle(Theme.textPrimary)

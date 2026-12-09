@@ -4,7 +4,17 @@ import SwiftUI
 struct RyftHeader: View {
     var markSize: CGFloat = 20
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftLockup().frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(spacing: markSize * 0.45) {
             RyftMark().frame(width: markSize, height: markSize)
             Wordmark(size: markSize * 0.85)
@@ -28,7 +38,17 @@ struct Wordmark: View {
     /// Tracking in em.
     static let tracking: CGFloat = 0.32
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftLockup()
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Text(verbatim: "RYFT")
             .font(.ryftNumber(size: size, weight: .light))
             .tracking(size * tracking)
@@ -44,7 +64,17 @@ struct WordmarkLockup: View {
     var markSize: CGFloat = 26
     var handOff = false
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftLockup(handOff: handOff).accessibilityAddTraits(.isHeader)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(spacing: markSize * 10 / 26) {
             RyftMark().frame(width: markSize, height: markSize)
                 .handOffTarget(.mark, if: handOff)
@@ -58,7 +88,7 @@ struct WordmarkLockup: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func handOffTarget(_ role: LaunchHandOffRole, if active: Bool) -> some View {
         if active { launchHandOffTarget(role) } else { self }
@@ -67,7 +97,17 @@ private extension View {
 
 /// Logo lock-up with the tagline, for About and empty states.
 struct BrandLockup: View {
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftLockup()
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 RyftMark().frame(width: 44, height: 44)

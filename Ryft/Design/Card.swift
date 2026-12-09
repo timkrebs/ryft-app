@@ -13,7 +13,17 @@ struct Card<Content: View>: View {
     var padding: CGFloat = CardSpec.padding
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftCard(content: content)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
@@ -27,7 +37,28 @@ struct CardHeader: View {
     var trailing: LocalizedStringKey?
     var showsChevron = false
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftSectionHeader(title: Text(title)) {
+                if let trailing {
+                    HStack(spacing: Theme.Ryft.grid) {
+                        Text(trailing)
+                        if showsChevron {
+                            Image(systemName: "chevron.right").resizable().scaledToFit()
+                                .frame(width: Theme.Ryft.space(3), height: Theme.Ryft.space(3))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.ryft(.headline))

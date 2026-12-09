@@ -15,7 +15,19 @@ struct NumberChip: View {
         self.action = action
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            Button(action: action) { RyftChip(label: Text(verbatim: text)) }
+                .buttonStyle(RyftButtonPressStyle())
+                .accessibilityHidden(true)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             Text(verbatim: text)
                 .font(.ryft(.callout))

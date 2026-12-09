@@ -20,6 +20,9 @@ struct RyftLightPreviewScreen: View {
                 }
                 RyftSwatchCatalog()
                 RyftTypeScale()
+                Text(verbatim: "Components").ryftType(.headingSmall).accessibilityAddTraits(.isHeader)
+                RyftComponentsCatalog()
+                // PR3-B: RyftNavigationCatalog()
             }
             .foregroundStyle(Theme.Ryft.ink)
             .padding(Theme.Ryft.screenPadding)

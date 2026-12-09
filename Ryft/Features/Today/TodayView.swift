@@ -825,7 +825,7 @@ struct ImportCard: View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    RyftMark()
+                    RyftStaticMark()
                         .frame(width: 22, height: 22)
                         .foregroundStyle(Theme.textPrimary)
                     Text("Setting up RYFT")

@@ -970,7 +970,7 @@ struct SetupCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
-                RyftMark()
+                RyftStaticMark()
                     .frame(width: 34, height: 34)
                     .foregroundStyle(Theme.textPrimary)
                 Text("Connect RYFT")

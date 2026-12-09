@@ -67,7 +67,30 @@ struct SegmentedPicker<Value: Hashable>: View {
         self.title = title
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Ryft.grid))
+                : AnyLayout(HStackLayout(spacing: Theme.Ryft.grid))
+            layout {
+                ForEach(options, id: \.self) { option in
+                    let selected = option == selection
+                    Button { choose(option) } label: {
+                        RyftChip(label: Text(verbatim: title(option)), selected: selected, fillsWidth: fills)
+                    }
+                    .buttonStyle(RyftButtonPressStyle())
+                    .accessibilityLabel(Text(verbatim: spokenTitle?(option) ?? title(option)))
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .accessibilityElement(children: .contain)
+        } else {
+            existingBody
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         switch look {
         case .capsule: capsule
         case .inkFill: inkFill
