@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
@@ -32,6 +33,15 @@ struct DesignRyftFlagTests {
         #expect(!next.designRyftLatched && !next.isOn(flag))
         #expect(next.known(flag) == false && next.source(of: flag) == .compiled)
         #expect(StaticFlags([.designRyft: true]).designRyftLatched)
+    }
+
+    /// Codex review of PR 2: `-RyftScreen nutrition` wraps its screen in `previewEnvironment` with mock flags that lack
+    /// `app.design_ryft`, and its inner scope turned the root's light look off again. A nested scope only adds.
+    @Test func aNestedScopeKeepsTheRootsLook() {
+        #expect(RyftDesignScope.isOn(inherited: true, latched: false))
+        #expect(RyftDesignScope.isOn(inherited: false, latched: true))
+        #expect(!RyftDesignScope.isOn(inherited: false, latched: false))
+        #expect(!EnvironmentValues().designRyft, "the root starts from off")
     }
 
     @Test func midProgramBuildIgnoresCachedAndPendingRemote() {

@@ -25,8 +25,12 @@ PR `design: Theme, Typography, fonts and app.design_ryft` (`feat/ryft-light-them
 - **The light scheme appears only through `RyftDesign.colorScheme(_:)`,** so the dark-only gates keep rejecting a
   literal light scheme anywhere else.
 - **The muscle colour lookup takes the wire's `FreshnessState`** (`fresh` is "recovered" in the design).
-- **`scripts/screenshots.sh`'s Figma comparison mode moves to PR 3,** the first PR with screens to capture. For
-  captures now: `-RyftScreen ryft-light` (the preview screen) and `-RyftScreen ryft-light-type` (the type scale).
+- **`scripts/screenshots.sh` has the Figma comparison mode** (Codex review): `RYFT_DESIGN=ryft` launches with
+  `-RyftFlags app.design_ryft,app.structure_v2`, in German, on the 393 pt iPhone 16, keeps only 1179 px wide captures
+  and names them `-ryft-de`; `RYFT_FLAGS_OFF` adds `-RyftFlagsOff`. Debug routes: `ryft-light`, `ryft-light-type`,
+  `feature-flags`. A capture fixture with its own flags (`-RyftScreen nutrition`) keeps the root's light look.
+- **Codex review findings for later PRs** (status bar and titles on dark screens, sheet radius, the Debug card) are in
+  `docs/work/2026-12-09-ryft-light/review-notes-pr2.md`.
 - **The latch's local part is the launch's** (review): the override and the launch arguments are read once at init;
   an account or demo switch re-reads only the new scope's remote value (ADR 0031 §8). Otherwise toggling Demo data in
   the open Profile sheet applied an override set since launch and switched the design under the sheet.
