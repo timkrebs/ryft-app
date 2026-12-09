@@ -56,9 +56,14 @@ xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged 
 xcrun simctl install "$DEVICE" "$APP"
 mkdir -p "$OUT"
 
-# The width of a PNG in pixels (its IHDR), without sips.
+# The width of a PNG in pixels (its IHDR), without sips. macOS `od` ends with a blank line: only the 4-byte record counts.
 png_width() {
-  od -An -tu1 -j16 -N4 "$1" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }'
+  od -An -tu1 -j16 -N4 "$1" | awk 'NF == 4 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4; exit }'
+}
+
+# The new navigation (`app.structure_v2`) unless RYFT_FLAGS_OFF turns it off for the capture.
+structure_v2() {
+  case ",${RYFT_FLAGS_OFF:-}," in *,app.structure_v2,*) return 1 ;; *) return 0 ;; esac
 }
 
 # Nocturne (ADR 0016): the files keep their `-dark` suffix so existing links still resolve.
@@ -72,6 +77,11 @@ for tab in $TABS; do
   esac
   if [ "$MODE" = ryft ]; then
     name="$tab-ryft-de"
+    case $tab in
+      # Profile is a sheet with the new tabs, a tab with the old ones; the diary isn't Demo data, so its fixture.
+      profile) if structure_v2; then set -- -RyftTab today -RyftProfileSheet YES; fi ;;
+      nutrition) set -- -RyftScreen nutrition -RyftNutritionTab ;;
+    esac
     set -- "$@" -RyftFlags app.design_ryft,app.structure_v2 -AppleLanguages '(de)' -AppleLocale de_DE
     [ -z "${RYFT_FLAGS_OFF:-}" ] || set -- "$@" -RyftFlagsOff "$RYFT_FLAGS_OFF"
   else
@@ -80,15 +90,17 @@ for tab in $TABS; do
   fi
   xcrun simctl launch "$DEVICE" "$BUNDLE" -demoMode YES "$@" -AppleICUForce12HourTime NO >/dev/null
   sleep "${SHOT_DELAY:-3}"
-  xcrun simctl io "$DEVICE" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
+  # Into a temporary file first: a capture that fails the check leaves the previous image in place.
+  xcrun simctl io "$DEVICE" screenshot --type=png "$OUT/.$name.tmp.png" >/dev/null 2>&1
   if [ "$MODE" = ryft ]; then
     # The Figma frames are 393 pt wide: anything else isn't comparable, so it isn't kept.
-    width=$(png_width "$OUT/$name.png")
+    width=$(png_width "$OUT/.$name.tmp.png")
     if [ "$width" != 1179 ]; then
-      rm -f "$OUT/$name.png"
+      rm -f "$OUT/.$name.tmp.png"
       echo "$tab: the capture is $width px wide, not 1179 (393 pt at 3x); use an iPhone 16" >&2
       exit 1
     fi
   fi
+  mv "$OUT/.$name.tmp.png" "$OUT/$name.png"
   echo "$OUT/$name.png"
 done
