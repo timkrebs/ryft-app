@@ -4,7 +4,14 @@ The prototype is a Figma file with 61 German screens and their click-through lin
 to bring the app and the prototype together: where each frame is, how its colours and type map to the app's tokens,
 where the app already differs, and the one new piece, the muscle map.
 
-- File: [RYFT · App (Prototyp)](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4), page `Prototyp`.
+- File: [RYFT · App (Prototyp)](https://www.figma.com/design/MAChpyOXAIV6loMbRtzZx4), page `Prototyp` (dark) and,
+  since the light mode program of 2026-12-08, page `Hell · App` (light, the same 61 frames). The variable collection
+  `Nocturne` has the modes `Dark` and `Hell`. Ignore the pages `Hell · Glow`, `Hell · Varianten`, `Website` and `_build`.
+- **Light mode (2026-12-08):** the program, the token table for both modes and the frame index of both pages are in
+  [`../2026-12-08-light-mode/`](../2026-12-08-light-mode/plan.md); the decisions are ADR 0030. Where this folder and
+  Figma disagree on the look (tokens, type, sizes, radii, components, layout), Figma wins. Figma still doesn't win over
+  the contract (`../plattform/docs/API.md`; sample numbers stay sample data), the contrast floor, the string catalog, or an owner
+  decision that departs from a frame on purpose (for example A-4: strain before the muscle figure on `f1`).
 - Start with [`brief.md`](brief.md). It gives the order of work and the rules.
 
 | File | What it holds |
@@ -29,8 +36,9 @@ where the app already differs, and the one new piece, the muscle map.
 - Its type is Inter, because Satoshi is not in the Figma account. The roles in `tokens.md` are what counts.
 - A sheet is drawn as its own frame that slides up. In the app it is a sheet.
 - The muscle map screens show the male figure; the header's avatar still reads "MA" from the earlier sample person.
-- Since 2026-12-03 every frame has the glass look (translucent cards, soft light behind the content), and the
-  muscle screens follow the contract: three states, strength from sets in 7 days. See `tokens.md` → Glass and
+- Since 2026-12-03 every frame on the dark page `Prototyp` has the glass look (translucent cards, soft light behind
+  the content). The light page `Hell · App` has no glass: solid white cards with two soft shadows and no background
+  light (ADR 0030 §5). The muscle screens follow the contract: three states, strength from sets in 7 days. See `tokens.md` → Glass and
   `muscle-map/ui.md` §0.
 
 ## Reading the file from an agent
@@ -49,7 +57,9 @@ The page `_build` holds the scripts the frames were generated with (`lib`, `lib3
 
 ## Frames
 
-Keys are stable: a frame is named `<key> · <title>`. All frames are 393 wide; a taller one scrolls.
+Keys are stable: a frame is named `<key> · <title>`. All frames are 393 wide; a taller one scrolls. There is no
+`f12`; `f7b` makes the 61. The node IDs below are the dark page's; the light page's are in
+[`../2026-12-08-light-mode/frames.md`](../2026-12-08-light-mode/frames.md).
 
 | Key | Title | Area | Size | Node |
 | --- | --- | --- | --- | --- |
@@ -120,5 +130,6 @@ Flow starting points: "Erster Start · Onboarding" (`o1`), "App · Heute" (`t1`)
 ## Components in the file
 
 `Button/Primär`, `Button/Sekundär`, `Chip/Standard`, `Chip/Ausgewählt`, `Schalter/An`, `Schalter/Aus`,
-`Tabs/Heute|Schlaf|Fitness|Ernährung|Insights`, `Kopf/Tab`, `Kopf/Marke`, `Zeile/Lebensmittel`. Their app
-counterparts are in `tokens.md`.
+`Tabs/Heute|Schlaf|Fitness|Ernährung|Insights`, `Kopf/Tab`, `Kopf/Marke`, `Zeile/Lebensmittel`, all on the frame
+`Komponenten` (`3:30`, page `Prototyp`; the light page has no such frame). Their app counterparts are in `tokens.md`;
+their specs in both modes are in [`../2026-12-08-light-mode/komponenten.md`](../2026-12-08-light-mode/komponenten.md).

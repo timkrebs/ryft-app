@@ -1,0 +1,1086 @@
+{
+  "status": "partial",
+  "collection": {
+    "name": "Nocturne",
+    "modes": [
+      "Dark",
+      "Hell"
+    ],
+    "id": null,
+    "defaultModeId": null
+  },
+  "otherCollections": null,
+  "variables": [
+    {
+      "name": "bg/background",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#0A0C0B",
+          "alpha": 1,
+          "hex8": "#0A0C0BFF",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#F2F1EC",
+          "alpha": 1,
+          "hex8": "#F2F1ECFF",
+          "sourceNodeIds": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ],
+          "sources": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483",
+          "92:1100",
+          "92:6944",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "bg/dim",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#050606",
+          "alpha": 1,
+          "hex8": "#050606FF",
+          "sourceNodeIds": [
+            "4:1188"
+          ],
+          "sources": [
+            "4:1188"
+          ]
+        },
+        "Hell": {
+          "hex": "#B9B8B2",
+          "alpha": 1,
+          "hex8": "#B9B8B2FF",
+          "sourceNodeIds": [
+            "92:1846"
+          ],
+          "sources": [
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "4:1188"
+        ],
+        "Hell": [
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "bg/raised",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#1C201F",
+          "alpha": 1,
+          "hex8": "#1C201FFF",
+          "sourceNodeIds": [
+            "3:30",
+            "4:1188"
+          ],
+          "sources": [
+            "3:30",
+            "4:1188"
+          ]
+        },
+        "Hell": null
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "4:1188"
+        ],
+        "Hell": []
+      }
+    },
+    {
+      "name": "bg/surface",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": null,
+        "Hell": null
+      },
+      "sources": {
+        "Dark": [],
+        "Hell": []
+      }
+    },
+    {
+      "name": "line/ring",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#F2F1EC",
+          "alpha": 0.18,
+          "hex8": "#F2F1EC2E",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#0A0C0B",
+          "alpha": 0.16,
+          "hex8": "#0A0C0B29",
+          "sourceNodeIds": [
+            "92:1100",
+            "92:1846"
+          ],
+          "sources": [
+            "92:1100",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188",
+          "8:568"
+        ],
+        "Hell": [
+          "92:1100",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "line/separator",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#F2F1EC",
+          "alpha": 0.08,
+          "hex8": "#F2F1EC14",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#0A0C0B",
+          "alpha": 0.1,
+          "hex8": "#0A0C0B1A",
+          "sourceNodeIds": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ],
+          "sources": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483",
+          "92:1100",
+          "92:6944",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "metric/recovery",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#63D2B4",
+          "alpha": 1,
+          "hex8": "#63D2B4FF",
+          "sourceNodeIds": [
+            "3:176",
+            "8:568"
+          ],
+          "sources": [
+            "3:176",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#63D2B4",
+          "alpha": 1,
+          "hex8": "#63D2B4FF",
+          "sourceNodeIds": [
+            "92:483"
+          ],
+          "sources": [
+            "92:483"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:176",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483"
+        ]
+      }
+    },
+    {
+      "name": "metric/sleep",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#9B8AF0",
+          "alpha": 1,
+          "hex8": "#9B8AF0FF",
+          "sourceNodeIds": [
+            "3:176",
+            "8:568"
+          ],
+          "sources": [
+            "3:176",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#9B8AF0",
+          "alpha": 1,
+          "hex8": "#9B8AF0FF",
+          "sourceNodeIds": [
+            "92:483"
+          ],
+          "sources": [
+            "92:483"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:176",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483"
+        ]
+      }
+    },
+    {
+      "name": "metric/strain",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#5E8BEA",
+          "alpha": 1,
+          "hex8": "#5E8BEAFF",
+          "sourceNodeIds": [
+            "3:176",
+            "8:568"
+          ],
+          "sources": [
+            "3:176",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#5E8BEA",
+          "alpha": 1,
+          "hex8": "#5E8BEAFF",
+          "sourceNodeIds": [
+            "92:483"
+          ],
+          "sources": [
+            "92:483"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:176",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483"
+        ]
+      }
+    },
+    {
+      "name": "muscle/fatigued",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#5E8BEA",
+          "alpha": 1,
+          "hex8": "#5E8BEAFF",
+          "sourceNodeIds": [
+            "46:833"
+          ],
+          "sources": [
+            "46:833"
+          ]
+        },
+        "Hell": {
+          "hex": "#5E8BEA",
+          "alpha": 1,
+          "hex8": "#5E8BEAFF",
+          "sourceNodeIds": [
+            "92:6944"
+          ],
+          "sources": [
+            "92:6944"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "46:833"
+        ],
+        "Hell": [
+          "92:6944"
+        ]
+      }
+    },
+    {
+      "name": "muscle/fresh",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#63D2B4",
+          "alpha": 1,
+          "hex8": "#63D2B4FF",
+          "sourceNodeIds": [
+            "46:833"
+          ],
+          "sources": [
+            "46:833"
+          ]
+        },
+        "Hell": {
+          "hex": "#63D2B4",
+          "alpha": 1,
+          "hex8": "#63D2B4FF",
+          "sourceNodeIds": [
+            "92:6944"
+          ],
+          "sources": [
+            "92:6944"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "46:833"
+        ],
+        "Hell": [
+          "92:6944"
+        ]
+      }
+    },
+    {
+      "name": "muscle/recovering",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#9B8AF0",
+          "alpha": 1,
+          "hex8": "#9B8AF0FF",
+          "sourceNodeIds": [
+            "46:833"
+          ],
+          "sources": [
+            "46:833"
+          ]
+        },
+        "Hell": {
+          "hex": "#9B8AF0",
+          "alpha": 1,
+          "hex8": "#9B8AF0FF",
+          "sourceNodeIds": [
+            "92:6944"
+          ],
+          "sources": [
+            "92:6944"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "46:833"
+        ],
+        "Hell": [
+          "92:6944"
+        ]
+      }
+    },
+    {
+      "name": "signal/volt",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": null,
+        "Hell": {
+          "hex": "#D8FF4F",
+          "alpha": 1,
+          "hex8": "#D8FF4FFF",
+          "sourceNodeIds": [
+            "92:1100"
+          ],
+          "sources": [
+            "92:1100"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [],
+        "Hell": [
+          "92:1100"
+        ]
+      }
+    },
+    {
+      "name": "text/inverse",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#0A0C0B",
+          "alpha": 1,
+          "hex8": "#0A0C0BFF",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188"
+          ]
+        },
+        "Hell": {
+          "hex": "#F2F1EC",
+          "alpha": 1,
+          "hex8": "#F2F1ECFF",
+          "sourceNodeIds": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ],
+          "sources": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188"
+        ],
+        "Hell": [
+          "92:483",
+          "92:1100",
+          "92:6944",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "text/primary",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#F2F1EC",
+          "alpha": 1,
+          "hex8": "#F2F1ECFF",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#0A0C0B",
+          "alpha": 1,
+          "hex8": "#0A0C0BFF",
+          "sourceNodeIds": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ],
+          "sources": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483",
+          "92:1100",
+          "92:6944",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "text/secondary",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#F2F1EC",
+          "alpha": 0.66,
+          "hex8": "#F2F1ECA8",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "4:1188",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#0A0C0B",
+          "alpha": 0.66,
+          "hex8": "#0A0C0BA8",
+          "sourceNodeIds": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ],
+          "sources": [
+            "92:483",
+            "92:1100",
+            "92:6944",
+            "92:1846"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "4:1188",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483",
+          "92:1100",
+          "92:6944",
+          "92:1846"
+        ]
+      }
+    },
+    {
+      "name": "text/tertiary",
+      "resolvedType": "COLOR",
+      "description": null,
+      "scopes": null,
+      "aliases": null,
+      "modes": {
+        "Dark": {
+          "hex": "#F2F1EC",
+          "alpha": 0.5411764705882353,
+          "hex8": "#F2F1EC8A",
+          "sourceNodeIds": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "8:568"
+          ],
+          "sources": [
+            "3:30",
+            "3:176",
+            "46:833",
+            "8:568"
+          ]
+        },
+        "Hell": {
+          "hex": "#0A0C0B",
+          "alpha": 0.62,
+          "hex8": "#0A0C0B9E",
+          "sourceNodeIds": [
+            "92:483",
+            "92:6944"
+          ],
+          "sources": [
+            "92:483",
+            "92:6944"
+          ]
+        }
+      },
+      "sources": {
+        "Dark": [
+          "3:30",
+          "3:176",
+          "46:833",
+          "8:568"
+        ],
+        "Hell": [
+          "92:483",
+          "92:6944"
+        ]
+      }
+    }
+  ],
+  "textStyles": [
+    {
+      "name": "Nocturne/body",
+      "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontWeight": 400,
+      "fontSize": 15,
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 145.00000476837158,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "92:1100"
+      ]
+    },
+    {
+      "name": "Nocturne/button",
+      "fontName": {
+        "family": "Inter",
+        "style": "Medium"
+      },
+      "fontWeight": 500,
+      "fontSize": 15,
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 120.00000476837158,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:1100",
+        "4:1188",
+        "92:1846"
+      ]
+    },
+    {
+      "name": "Nocturne/callout",
+      "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontWeight": 400,
+      "fontSize": 15,
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 129.99999523162842,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:483",
+        "92:1100",
+        "3:176",
+        "46:833",
+        "92:6944",
+        "4:1188",
+        "92:1846",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/caption",
+      "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontWeight": 400,
+      "fontSize": 12,
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 139.9999976158142,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:483",
+        "92:1100",
+        "3:176",
+        "46:833",
+        "92:6944",
+        "4:1188",
+        "92:1846",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/headline",
+      "fontName": {
+        "family": "Inter",
+        "style": "Medium"
+      },
+      "fontWeight": 500,
+      "fontSize": 17,
+      "letterSpacing": {
+        "value": -0.6000000238418579,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 129.99999523162842,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "92:483",
+        "3:176",
+        "4:1188",
+        "92:1846",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/hero",
+      "fontName": {
+        "family": "Inter",
+        "style": "Light"
+      },
+      "fontWeight": 300,
+      "fontSize": 56,
+      "letterSpacing": {
+        "value": -2.5,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 100,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "92:483",
+        "3:176"
+      ]
+    },
+    {
+      "name": "Nocturne/label",
+      "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontWeight": 400,
+      "fontSize": 13,
+      "letterSpacing": {
+        "value": 0,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 135.0000023841858,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:483",
+        "92:1100",
+        "3:176",
+        "46:833",
+        "92:6944",
+        "4:1188",
+        "92:1846",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/metric",
+      "fontName": {
+        "family": "Inter",
+        "style": "Light"
+      },
+      "fontWeight": 300,
+      "fontSize": 26,
+      "letterSpacing": {
+        "value": -1.5,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 110.00000238418579,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "92:483",
+        "3:176",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/micro",
+      "fontName": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontWeight": 400,
+      "fontSize": 11,
+      "letterSpacing": {
+        "value": 1,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 129.99999523162842,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:483",
+        "3:176",
+        "46:833",
+        "92:6944",
+        "8:568"
+      ]
+    },
+    {
+      "name": "Nocturne/title",
+      "fontName": {
+        "family": "Inter",
+        "style": "Light"
+      },
+      "fontWeight": 300,
+      "fontSize": 28,
+      "letterSpacing": {
+        "value": -1.5,
+        "unit": "PERCENT"
+      },
+      "lineHeight": {
+        "value": 115.99999666213989,
+        "unit": "PERCENT"
+      },
+      "sourceNodeIds": [
+        "3:30",
+        "92:1100"
+      ]
+    }
+  ],
+  "effectStyles": null,
+  "sources": [
+    {
+      "mode": "Dark",
+      "nodeId": "3:30",
+      "name": "Prototyp / Komponenten"
+    },
+    {
+      "mode": "Hell",
+      "nodeId": "92:483",
+      "name": "Hell · App / t1 · Heute"
+    },
+    {
+      "mode": "Hell",
+      "nodeId": "92:1100",
+      "name": "Hell · App / o8 · Mitteilungen"
+    },
+    {
+      "mode": "Dark",
+      "nodeId": "3:176",
+      "name": "Prototyp / t1 · Heute"
+    },
+    {
+      "mode": "Dark",
+      "nodeId": "46:833",
+      "name": "Prototyp / f7 · Muskelgruppen · Muskelfrische"
+    },
+    {
+      "mode": "Hell",
+      "nodeId": "92:6944",
+      "name": "Hell · App / f7 · Muskelgruppen · Muskelfrische"
+    },
+    {
+      "mode": "Dark",
+      "nodeId": "4:1188",
+      "name": "Prototyp / t5 · Status setzen"
+    },
+    {
+      "mode": "Hell",
+      "nodeId": "92:1846",
+      "name": "Hell · App / t5 · Status setzen"
+    },
+    {
+      "mode": "Dark",
+      "nodeId": "8:568",
+      "name": "Prototyp / i2 · RYFT Age"
+    }
+  ],
+  "rawLightFrameVariableDefinitions": {
+    "Nocturne/callout": "Font(family: \"Inter\", style: Regular, size: 15, weight: 400, lineHeight: 1.2999999523162842, letterSpacing: 0)",
+    "Nocturne/caption": "Font(family: \"Inter\", style: Regular, size: 12, weight: 400, lineHeight: 1.399999976158142, letterSpacing: 0)",
+    "Nocturne/headline": "Font(family: \"Inter\", style: Medium, size: 17, weight: 500, lineHeight: 1.2999999523162842, letterSpacing: -0.6000000238418579)",
+    "Nocturne/hero": "Font(family: \"Inter\", style: Light, size: 56, weight: 300, lineHeight: 1, letterSpacing: -2.5)",
+    "Nocturne/label": "Font(family: \"Inter\", style: Regular, size: 13, weight: 400, lineHeight: 1.350000023841858, letterSpacing: 0)",
+    "Nocturne/metric": "Font(family: \"Inter\", style: Light, size: 26, weight: 300, lineHeight: 1.100000023841858, letterSpacing: -1.5)",
+    "Nocturne/micro": "Font(family: \"Inter\", style: Regular, size: 11, weight: 400, lineHeight: 1.2999999523162842, letterSpacing: 1)",
+    "bg/background": "#f2f1ec",
+    "line/separator": "#0a0c0b1a",
+    "metric/recovery": "#63d2b4",
+    "metric/sleep": "#9b8af0",
+    "metric/strain": "#5e8bea",
+    "text/inverse": "#f2f1ec",
+    "text/primary": "#0a0c0b",
+    "text/secondary": "#0a0c0ba8",
+    "text/tertiary": "#0a0c0b9e"
+  },
+  "notes": [
+    "The workspace approval policy blocked Plugin API execution in the first batch. This export contains only values and styles exposed by the listed design contexts and get_variable_defs frame reads.",
+    "Null indicates an unavailable field or mode value. The effect-style inventory, alias targets, descriptions, scopes, and other collections were unavailable.",
+    "Colors use the exported values alongside their 8-bit hex. Alphas already available from the CSS export are retained. For new values returned only as hex, alpha is the final byte divided by 255.",
+    "Text-style unit labels are inferred from the exported multipliers and tracking. The raw local-style unit metadata was unavailable.",
+    "bg/surface is included as a known gap from the 3 December handover. Neither mode was returned by the sampled Figma nodes."
+  ]
+}
