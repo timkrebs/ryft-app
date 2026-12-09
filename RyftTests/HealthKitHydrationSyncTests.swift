@@ -5,6 +5,23 @@ import Testing
 @Suite("Hydration in Apple Health")
 @MainActor
 struct HealthKitHydrationSyncTests {
+    @Test func writeAnalyticsOnlyTrackChanges() async throws {
+        let rig = HydrationRig(online: false, healthStore: Health())
+        let sync = try #require(rig.healthSync)
+        var tracked: [AnalyticsEvent] = []
+        rig.env.analytics.onTrack = { tracked.append($0) }
+
+        await sync.setWritesEnabled(false)
+        #expect(tracked.isEmpty)
+        await sync.setWritesEnabled(true)
+        await sync.setWritesEnabled(true)
+        #expect(tracked == [.hydrationAction(.healthWriteOn, source: .settings)])
+        await sync.setWritesEnabled(false)
+        await sync.setWritesEnabled(false)
+        #expect(tracked == [.hydrationAction(.healthWriteOn, source: .settings),
+                            .hydrationAction(.healthWriteOff, source: .settings)])
+    }
+
     @Test func writesOnStageWithTheLoggedTimeAndOnlyPositiveCaffeine() async throws {
         let health = Health()
         let rig = HydrationRig(online: false, healthStore: health)

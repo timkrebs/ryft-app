@@ -7,6 +7,277 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct MealPhotoFlowModelTests {
+    @Test func aSavedPhotoTracksOnlyItsSourceAndDistinctItemEditBuckets() async throws {
+        let rig = Rig()
+        let analytics = optedInAnalytics().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        rig.api.confirmResults = [.success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))]
+
+        rig.model.sourcePickerOpened()
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        let first = try #require(review.rows.first)
+        review.removeRow(first.id)
+        let selectedName = "Papaya and ginger"
+        let food = NutritionFoodMatch(id: UUID(), name: selectedName, brand: "", type: "generic", quality: "generic")
+        let added = try #require(review.addFood(food))
+        review.setAmount(.init(foodId: food.id, quantity: 237, unit: "g"), for: added)
+        review.setAmount(.init(foodId: food.id, quantity: 319, unit: "g"), for: added)
+        await review.save()
+        await review.leave()
+        rig.model.cancel()
+
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
+            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .twoToThree)),
+        ])
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(!value.contains(selectedName) && !value.contains("237") && !value.contains("319"))
+            }
+        }
+    }
+
+    @Test func cancellingThePickerWithoutAPhotoTracksOneDiscardWithoutASource() {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.model.sourcePickerOpened()
+        rig.model.cancel()
+        rig.model.cancel()
+        #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.discarded(nil))])
+    }
+
+    @Test(arguments: [false, true])
+    func libraryDismissalSettlesBeforeTheSelectedPhotoIsLoaded(hasSelection: Bool) async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.model.sourcePickerOpened()
+        let source = try #require(await rig.model.authorizeSource())
+        rig.model.libraryPickerFinished(hasSelection: hasSelection)
+
+        if hasSelection {
+            #expect(tracked == [.mealPhoto(.pickerOpened)])
+            let jpeg = try MealPhotoPreparer.prepare(Self.solidImage(), orientation: .up).jpeg
+            await rig.model.photoChosen(jpeg, source: source)
+            #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.library))])
+        } else {
+            rig.model.cancel()
+            #expect(tracked == [.mealPhoto(.pickerOpened), .mealPhoto(.discarded(nil))])
+        }
+    }
+
+    @Test func leavingDuringASaveTracksSavedWhenTheDraftWasConfirmed() async throws {
+        let rig = Rig()
+        let analytics = optedInAnalytics().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        rig.api.confirmResults = [.failure(.http(503, ""))]
+        rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed"))
+        rig.api.mealResult = .success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))
+
+        rig.model.sourcePickerOpened()
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        rig.api.onConfirm = { [weak review] in
+            #expect(review?.state == .saving)
+            await review?.leave()
+        }
+        await review.save()
+        await review.leave()
+
+        #expect(review.state == .saved)
+        #expect(rig.api.calls == ["me", "confirm", "draft", "meal"])
+        #expect(rig.api.discardedIDs.isEmpty)
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.camera)), .mealPhoto(.analysisFinished(.camera, .recognized)),
+            .mealPhoto(.saved(.camera, items: .twoToThree, edits: .zero)),
+        ])
+    }
+
+    @Test(arguments: [true, false], [true, false])
+    func closingOfflineAfterALostConfirmWaitsForOneReconciledOutcome(confirmed: Bool, optedOut: Bool) async throws {
+        let rig = Rig()
+        let analytics = optedInAnalytics()
+        rig.analytics = analytics.analytics
+        rig.pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        rig.api.draftResult = .failure(confirmed ? .http(503, "") : .transport(URLError(.timedOut)))
+
+        rig.model.sourcePickerOpened()
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        let terminalNames = ["saved", "discarded"]
+        func terminalSteps() -> [String] {
+            analytics.sink.captures.compactMap { $0.properties["step"] }.filter { terminalNames.contains($0) }
+        }
+        await review.save()
+        rig.connectivity.update(false)
+        await review.leave()
+        rig.model.cancel()
+        #expect(review.state == .discardPending)
+        #expect(terminalSteps().isEmpty)
+
+        // Even a successful DELETE cannot settle the outcome if the draft read failed.
+        rig.connectivity.update(true)
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines == [.seconds(1)] })
+        #expect(review.state == .discardPending)
+        #expect(rig.api.discardedIDs == [review.draftID])
+        #expect(terminalSteps().isEmpty)
+
+        if optedOut {
+            analytics.analytics.setOptIn(false)
+            analytics.optIn()
+        }
+        rig.api.draftResult = if confirmed {
+            .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed"))
+        } else {
+            .success(MealPhotoModelAPI.discardedDraft(from: MockMealPhoto.saveReady))
+        }
+        rig.api.mealResult = .success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))
+        rig.clock.advance(by: .seconds(1))
+        try #require(await eventually(timeout: .seconds(5)) { review.state == (confirmed ? .saved : .discarded) })
+        await review.leave()
+        #expect(rig.clock.pendingUptimeDeadlines.isEmpty)
+        #expect(terminalSteps() == (optedOut ? [] : [confirmed ? "saved" : "discarded"]))
+        #expect(rig.api.confirmedIDs == [review.draftID])
+        #expect(rig.api.discardedIDs == (confirmed ? [review.draftID] : [review.draftID, review.draftID]))
+    }
+
+    @Test func aRateLimitedRetryAfterALostConfirmStillReconcilesTheSavedMeal() async throws {
+        let rig = Rig()
+        let analytics = optedInAnalytics()
+        rig.analytics = analytics.analytics
+        rig.pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        let confirmed = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed")
+        let meal = try Fixture.decode(NutritionMeal.self, "meal_recognition_meal")
+        rig.api.onConfirm = { [api = rig.api] in
+            // The first request commits before its response is lost. The second is refused before reaching the draft.
+            guard api.confirmedIDs.count == 1 else { return }
+            api.draftResult = .success(confirmed)
+            api.mealResult = .success(meal)
+        }
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost))), .failure(.http(429, ""))]
+
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        let row = try #require(review.rows.first)
+        let last = try #require(review.rows.last)
+        review.setAmount(.init(foodId: row.foodID, quantity: 237, unit: "g"), for: row.id)
+        await review.save()
+        await review.save()
+        #expect(rig.api.confirmedIDs == [review.draftID, review.draftID])
+        #expect(rig.api.confirms.first == rig.api.confirms.last)
+        review.removeRow(last.id)
+
+        rig.connectivity.update(false)
+        await review.leave()
+        rig.model.cancel()
+        let discarded = AnalyticsEvent.mealPhoto(.discarded(.camera))
+        #expect(!analytics.sink.captures.contains { $0.properties == discarded.properties })
+        rig.connectivity.update(true)
+        try #require(await eventually(timeout: .seconds(5)) { review.state == .saved })
+        await review.leave()
+
+        #expect(rig.api.readMealIDs == [meal.id])
+        #expect(rig.api.discardedIDs.isEmpty)
+        let saved = AnalyticsEvent.mealPhoto(.saved(.camera, items: .twoToThree, edits: .one))
+        let terminal = analytics.sink.captures.filter { ["saved", "discarded"].contains($0.properties["step"] ?? "") }
+        #expect(terminal.map(\.properties) == [saved.properties])
+    }
+
+    @Test(arguments: [false, true])
+    func leavingTheAccountCancelsPhotoReconciliationBackoff(signOut: Bool) async throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        rig.state.bindAccountHooks(rig.env.auth, apiStatus: APIStatus())
+        let api = MealPhotoModelAPI()
+        api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        api.draftResult = .failure(.http(503, ""))
+        let review = MealPhotoReviewModel(draft: MockMealPhoto.saveReady, session: MealPhotoSession(api: api, env: rig.env),
+                                         connectivity: rig.env.connectivityMonitor,
+                                         pendingDeletion: rig.env.mealPhotoPendingDeletion)
+        await review.save()
+        await review.leave()
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines == [.seconds(1)] })
+
+        if signOut {
+            let deregistration = RequestHold()
+            rig.env.auth.beforeSignOut = { await deregistration.wait() }
+            let leaving = Task { await rig.env.auth.signOut() }
+            #expect(await eventually(timeout: .seconds(5)) { deregistration.waiting == 1 })
+            #expect(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines.isEmpty })
+            deregistration.release()
+            await leaving.value
+        } else {
+            try await rig.switchAccount()
+            #expect(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines.isEmpty })
+        }
+        rig.clock.advance(by: .seconds(30))
+        #expect(api.calls == ["confirm", "draft", "discard"])
+        #expect(review.state == .discardPending)
+    }
+
+    private func optedInAnalytics() -> AnalyticsRig {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: "2026-12-17", inForce: "2026-12-17")
+        rig.optIn()
+        return rig
+    }
+
+    @Test(arguments: AnalyticsMealPhotoOutcome.allCases)
+    func libraryAnalysisMapsTheResultAndTracksOneDiscard(expected: AnalyticsMealPhotoOutcome) async throws {
+        let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
+        let outcome: MealPhotoUploadOutcome
+        switch expected {
+        case .recognized: outcome = .draft(MockMealPhoto.ready)
+        case .nothingRecognized: outcome = .draft(MockMealPhoto.noFood)
+        case .failed: outcome = .draft(MockMealPhoto.failed)
+        case .quotaReached: outcome = .quotaUsedUp(retryAfter: 500, requestID: "quota-request")
+        case .offline: outcome = .offline
+        }
+        rig.outcomes = [outcome]
+        let jpeg = try MealPhotoPreparer.prepare(Self.solidImage(), orientation: .up).jpeg
+        rig.model.sourcePickerOpened()
+        let source = try #require(await rig.model.authorizeSource())
+        await rig.model.photoChosen(jpeg, source: source)
+        if case .review(let review) = rig.model.state { await review.discard() }
+        rig.model.cancel()
+        rig.model.cancel()
+        #expect(tracked == [
+            .mealPhoto(.pickerOpened), .mealPhoto(.photoTaken(.library)),
+            .mealPhoto(.analysisFinished(.library, expected)), .mealPhoto(.discarded(.library)),
+        ])
+    }
+
     typealias Message = MealPhotoFlowModel.Message
     typealias Route = MealPhotoFlowModel.Route
 
@@ -102,7 +373,7 @@ struct MealPhotoFlowModelTests {
         let account = try PlusRig(kit: MockStoreKitClient())
         let rig = Rig()
         rig.session = MealPhotoSession(api: rig.api, env: account.env)
-        let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity)
+        let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
         rig.pendingDeletion = pendingDeletion
         let draft = MockMealPhoto.ready
         rig.outcomes = [.draft(draft)]
@@ -261,6 +532,10 @@ struct MealPhotoFlowModelTests {
     @Test(arguments: [MealPhotoUploadOutcome.Gate.healthConsent, .plus, .invite])
     func routesPlatformGates(gate: MealPhotoUploadOutcome.Gate) async throws {
         let rig = Rig()
+        let analytics = AnalyticsRig().analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.onTrack = { tracked.append($0) }
+        rig.analytics = analytics
         rig.outcomes = [.gate(gate, requestID: "sample-gate")]
         try await rig.takePhoto()
 
@@ -270,6 +545,7 @@ struct MealPhotoFlowModelTests {
         default: rig.expectIdle()
         }
         #expect(rig.model.photo == nil)
+        #expect(tracked == [.mealPhoto(.photoTaken(.camera))])
     }
 
     @Test(arguments: [nil, .declined, .granted] as [AIConsentChoice?])
@@ -299,8 +575,11 @@ struct MealPhotoFlowModelTests {
 
         #expect(rig.bodies.isEmpty)
         #expect(rig.model.photo == nil)
-        if choice == .declined { rig.expectMessage(.declined, [.searchInstead]) }
-        else { rig.expectRoute(.aiConsent) }
+        if choice == .declined {
+            rig.expectMessage(.declined, [.searchInstead])
+        } else {
+            rig.expectRoute(.aiConsent)
+        }
     }
 
     @Test func featureOffHidesEntryAndSignedOutOrCancelledCloseSilently() async throws {
@@ -433,11 +712,13 @@ struct MealPhotoFlowModelTests {
         var transport: FakeMealPhotoTransport?
         var session: MealPhotoSession?
         var pendingDeletion: MealPhotoPendingDeletion?
+        var analytics: Analytics?
         lazy var model = MealPhotoFlowModel(
             session: session ?? MealPhotoSession(api: api), connectivity: connectivity,
             consumedAt: Date(timeIntervalSince1970: 1_796_668_200), timezone: "Europe/Berlin", mealType: "dinner",
             catalogLocale: NutritionCatalogLocale(locale: Locale(identifier: "en_US"), appLanguage: "de-DE"),
             pendingDeletion: pendingDeletion,
+            analytics: analytics,
             canSend: canSend,
             upload: { [unowned self] body, canSend in
                 if let transport { return await MealPhotoUpload(transport: transport, clock: clock).run(body: body, canSend: canSend) }
@@ -479,5 +760,14 @@ struct MealPhotoFlowModelTests {
             if case .idle = model.state { return }
             Issue.record("Expected the photo flow to close")
         }
+    }
+}
+
+@MainActor
+extension MealPhotoModelAPI {
+    static func discardedDraft(from draft: NutritionRecognitionDraft) -> NutritionRecognitionDraft {
+        .init(id: draft.id, state: .discarded, failureReason: nil, inputMethod: nil, consumedAt: nil, timezone: nil,
+              mealType: nil, language: nil, items: [], clarifications: [], generatedBy: nil, model: nil, generatedAt: nil,
+              createdAt: draft.createdAt, expiresAt: draft.expiresAt, mealId: nil)
     }
 }

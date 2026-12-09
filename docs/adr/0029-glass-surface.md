@@ -1,6 +1,9 @@
 # 0029 — Glass surfaces behind `app.glass`
 
-- Status: accepted, 2026-12-08 (shipped dark behind `app.glass`)
+- Status: **Superseded by [ADR 0031](0031-ryft-light-system.md) (2026-12-09).** The app is square and flat, with no
+  glass, blur or gradient. The glass code stays off behind `app.glass`, is ignored while `app.design_ryft` is on, and
+  is removed at cutover. The text below is the decision as first taken.
+- First accepted 2026-12-08 (shipped dark behind `app.glass`)
 - Applies to the shared card and tile surfaces, presented content and the tab roots.
 
 ## Context

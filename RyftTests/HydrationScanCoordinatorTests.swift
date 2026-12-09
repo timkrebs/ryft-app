@@ -1,9 +1,52 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Ryft
 
 @MainActor
 struct HydrationScanCoordinatorTests {
+    @Test(arguments: [false, true])
+    func hydrationAnalyticsCarryTheActionAndSourceWithoutStickerContents(half: Bool) async {
+        let rig = HydrationRig()
+        let scan = coordinator(rig)
+        let stickerName = "Lemon water 0.5 l"
+        let drinkKind = "coffee"
+        let amount = 537
+        let tag = rig.tag(name: stickerName, volume: amount, mode: .askHalf, type: drinkKind, caffeine: 83)
+        rig.api.getTag = { id in
+            guard id == tag.tagId else { throw APIError.http(404, "") }
+            return tag
+        }
+        var tracked: [AnalyticsEvent] = []
+        rig.env.analytics.onTrack = { tracked.append($0) }
+
+        await scan.scanned(UUID())
+        await scan.scanned(tag.tagId)
+        scan.choose(half: half)
+        scan.choose(half: !half)
+        scan.undo()
+        scan.undo()
+        scan.quickAdd(volumeMl: amount, source: .card)
+        scan.quickAdd(volumeMl: amount, source: .quickLog)
+        scan.undo()
+
+        #expect(tracked == [
+            .hydrationAction(.tagScanUnknown, source: .nfc),
+            .hydrationAction(.halfAnswered, source: .nfc),
+            .hydrationAction(.tagScanLogged, source: .nfc),
+            .hydrationAction(.undone, source: .nfc),
+            .hydrationAction(.manualAdded, source: .card),
+            .hydrationAction(.manualAdded, source: .quickLog),
+            .hydrationAction(.undone, source: .quickLog),
+        ])
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(![stickerName, drinkKind, String(amount), "83", tag.tagId.uuidString].contains { value.contains($0) })
+            }
+        }
+    }
+
     @Test(arguments: [false, true])
     func missingOrOtherAccountsStickerOffersSetupForThisAccount(_ configuredElsewhere: Bool) async throws {
         let rig = HydrationRig()
@@ -262,26 +305,104 @@ struct HydrationScanCoordinatorTests {
         #expect(rig.api.patches.isEmpty)
     }
 
-    @Test func failedDrinkSaveOnlyShowsSuccessAfterRetryPersistsIt() async throws {
+    @Test(arguments: [false, true])
+    func failedDrinkSaveOnlyShowsSuccessAfterRetryPersistsIt(fromSticker: Bool) async throws {
         let disk = HydrationDocumentStore()
-        let rig = HydrationRig(online: false, persistence: disk)
+        let rig = HydrationRig(online: fromSticker, persistence: disk)
         let scan = coordinator(rig)
+        let tag = rig.tag()
+        if fromSticker {
+            await rig.seed(tags: [tag])
+            rig.env.connectivityMonitor.update(false)
+        }
+        var tracked: [AnalyticsEvent] = []
+        rig.env.analytics.onTrack = { tracked.append($0) }
         disk.refusesWrites = true
-        scan.quickAdd(volumeMl: 250)
+        if fromSticker {
+            await scan.scanned(tag.tagId)
+        } else {
+            scan.quickAdd(volumeMl: 250)
+        }
         let log = try #require(rig.store.todayLogs.first)
         #expect(scan.banner == nil)
         #expect(scan.hapticTrigger == 0)
         #expect(scan.notice == .saveFailed)
         #expect(rig.store.hasUnsavedWrites)
-        #expect(rig.disk == nil)
+        if fromSticker {
+            #expect(rig.disk?.queue.isEmpty == true)
+        } else {
+            #expect(rig.disk == nil)
+        }
+        #expect(tracked.isEmpty)
 
         disk.refusesWrites = false
+        scan.retrySave()
         scan.retrySave()
         #expect(scan.banner?.logID == log.clientLogId)
         #expect(scan.hapticTrigger == 1)
         #expect(scan.notice == nil)
         #expect(!rig.store.hasUnsavedWrites)
         #expect(rig.disk?.queue.map(\.write.logID) == [log.clientLogId])
+        let event: AnalyticsEvent = fromSticker ? .hydrationAction(.tagScanLogged, source: .nfc)
+            : .hydrationAction(.manualAdded, source: .quickLog)
+        #expect(tracked == [event])
+    }
+
+    @Test(arguments: [AnalyticsHydrationSource.settings, .nfc], [false, true])
+    func setupAndRestoreTrackTheSheetsSource(source: AnalyticsHydrationSource, restoring: Bool) async throws {
+        let rig = HydrationRig(analyticsSink: FakeAnalyticsSink())
+        let tag = rig.tag()
+        if restoring { await rig.seed(tags: [rig.tag(id: tag.tagId, deleted: true)]) }
+        var tracked: [AnalyticsEvent] = []
+        rig.env.analytics.onTrack = { tracked.append($0) }
+        let sheet = NFCTagSetupSheet(store: rig.store, tagID: tag.tagId, mode: restoring ? .restore(1) : .setup,
+                                    source: source, preset: tag)
+            .environment(\.appEnvironment, rig.env)
+            .environment(\.locale, Locale(identifier: "en"))
+
+        try await HostedWindow.run(width: 390, height: 844, sheet) { window in
+            let title = restoring ? "Restore" : "Save"
+            try await window.wait(title) { window.node(title, exactly: true) != nil }
+            let button = try #require(window.node(title, exactly: true))
+            #expect(button.activate())
+            try await window.wait("confirmed sticker") { rig.store.tag(tag.tagId)?.revision == (restoring ? 2 : 1) }
+            try await window.wait("sticker setup event") { !tracked.isEmpty }
+            #expect(tracked == [.hydrationAction(.tagSetUp, source: source)])
+        }
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func anOfflineStickerSetupTracksOnceAfterTheSheetCloses(restoring: Bool, optedOut: Bool) async throws {
+        let sink = FakeAnalyticsSink()
+        let rig = HydrationRig(analyticsSink: sink)
+        let tag = rig.tag()
+        if restoring { await rig.seed(tags: [rig.tag(id: tag.tagId, deleted: true)]) }
+        rig.env.connectivityMonitor.update(false)
+        let source: AnalyticsHydrationSource = restoring ? .nfc : .settings
+        let sheet = NFCTagSetupSheet(store: rig.store, tagID: tag.tagId, mode: restoring ? .restore(1) : .setup,
+                                    source: source, preset: tag)
+            .environment(\.appEnvironment, rig.env)
+            .environment(\.locale, Locale(identifier: "en"))
+        try await HostedWindow.run(width: 390, height: 844, sheet) { window in
+            let title = restoring ? "Restore" : "Save"
+            try await window.wait(title) { window.node(title, exactly: true) != nil }
+            let button = try #require(window.node(title, exactly: true))
+            #expect(button.activate())
+            try await window.wait("durable sticker write") { rig.disk?.queue.first?.write.tagID == tag.tagId }
+            #expect(sink.captures.isEmpty)
+            #expect(rig.disk?.queue.first?.setupAnalytics?.source == source)
+        }
+
+        if optedOut {
+            rig.env.analytics.setOptIn(false)
+            rig.env.analytics.setOptIn(true)
+        }
+        await rig.goOnline()
+        await rig.store.sync()
+        #expect(rig.store.tag(tag.tagId)?.revision == (restoring ? 2 : 1))
+        #expect(rig.disk?.queue.isEmpty == true)
+        let capture = FakeAnalyticsSink.Capture(name: "hydration_action", properties: ["action": "tag_set_up", "source": source.rawValue])
+        #expect(sink.captures == (optedOut ? [] : [capture]))
     }
 
     @Test(arguments: [false, true])

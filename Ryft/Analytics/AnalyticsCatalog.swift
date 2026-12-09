@@ -20,6 +20,16 @@ enum AnalyticsCatalog {
         "quick_log_action": ["action": values(AnalyticsQuickLogAction.self)],
         "feature_used": ["feature": values(AnalyticsFeature.self)],
         "recovery_checkin": ["action": values(AnalyticsRecoveryCheckinAction.self)],
+        "meal_photo": [
+            "step": values(AnalyticsMealPhotoStep.Kind.self),
+            "source": values(AnalyticsMealPhotoSource.self),
+            "outcome": values(AnalyticsMealPhotoOutcome.self),
+            "items": values(AnalyticsSmallCount.self),
+            "edits": values(AnalyticsSmallCount.self),
+        ],
+        "hydration_action": ["action": values(AnalyticsHydrationAction.self), "source": values(AnalyticsHydrationSource.self)],
+        "coach_action": ["action": values(AnalyticsCoachAction.self)],
+        "notification_opened": ["category": values(AnalyticsNotificationGroup.self)],
         "plus": ["action": values(AnalyticsPlusAction.Kind.self), "failure": values(AnalyticsPlusFailure.self)],
         "error_shown": ["status": values(AnalyticsErrorStatus.self), "code": values(AnalyticsErrorCode.self)],
         "nutrition_search_completed": [
@@ -54,21 +64,23 @@ enum AnalyticsCatalog {
     ]
 
     /// Events only a privacy version that names them covers (platform D315, D322), each with the exact versions that
-    /// name it: the sync events (#137) and the Quick log action (#155) are named by §7 of privacy 2026-11-28,
-    /// 2026-12-01 and 2026-12-08. The morning check-in (#153) is named by no version: §7 lists onboarding, screens, the first sync,
-    /// features, errors, food search, Quick log, the per-sync events and the lifecycle events, not the check-in. So its
-    /// set is empty and it never leaves; it stays listed, because an event missing from this list passes. An exact list
-    /// per event, like the platform's `profileBodyPolicyVersions` (a minimum version would also cover a later text that
-    /// drops one). A later policy that names an event appends itself to that event in its app PR; until then the event
-    /// stops, the safe side. Every event not listed is named by every version in force.
+    /// name it; both the account's consent and the policy in force must be one of them. §7 of privacy 2026-11-28,
+    /// 2026-12-01, 2026-12-08 and 2026-12-17 names the sync events and the Quick log action. Privacy 2026-12-17
+    /// (platform PR #345) also names meal photo, hydration, coach, notification opens, the morning check-in, Plus
+    /// and onboarding step results. Until it is in force and consented to, those events are dropped. An
+    /// exact list, like the platform's `profileBodyPolicyVersions`: a later policy that still names an event appends
+    /// itself in its app PR, and until then the event stops (the safe side). Every event not listed passes.
     static let namingPolicyVersions: [String: Set<String>] = [
-        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08"],
-        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08"],
-        "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08"],
-        "recovery_checkin": [],
-        "plus": [],
-        // Published §7 names the step shown. Step results await a policy version.
-        "onboarding_step_result": [],
+        "sync_triggered": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "sync_completed": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "quick_log_action": ["2026-11-28", "2026-12-01", "2026-12-08", "2026-12-17"],
+        "meal_photo": ["2026-12-17"],
+        "hydration_action": ["2026-12-17"],
+        "coach_action": ["2026-12-17"],
+        "notification_opened": ["2026-12-17"],
+        "recovery_checkin": ["2026-12-17"],
+        "plus": ["2026-12-17"],
+        "onboarding_step_result": ["2026-12-17"],
     ]
 
     /// The events `namingPolicyVersions` gates.
@@ -101,11 +113,19 @@ enum AnalyticsCatalog {
     }
 
     /// A value that isn't a token: email-like (an `@` with a dot after it), longer than 40, or not
-    /// `^[a-z0-9_+]{1,40}$`. Every allowed value is safe (a test pins it); this catches what a call site smuggled.
+    /// `^[a-z0-9_+-]{1,40}$`. A hyphen is unsafe unless it is the only one and is between two ASCII digits.
+    /// The allow-list uses a hyphen only for the `2-3` bucket.
     static func isUnsafeValue(_ value: String) -> Bool {
         if let at = value.firstIndex(of: "@"), value[at...].contains(".") { return true }
         let scalars = value.unicodeScalars
-        return scalars.isEmpty || scalars.count > maximumValueLength || !scalars.allSatisfy(tokenScalars.contains)
+        guard !scalars.isEmpty, scalars.count <= maximumValueLength, scalars.allSatisfy(tokenScalars.contains) else {
+            return true
+        }
+        guard let hyphen = scalars.firstIndex(of: "-") else { return false }
+        let next = scalars.index(after: hyphen)
+        guard hyphen != scalars.startIndex, next != scalars.endIndex, !scalars[next...].contains("-") else { return true }
+        let digits: ClosedRange<UInt32> = 48...57
+        return !digits.contains(scalars[scalars.index(before: hyphen)].value) || !digits.contains(scalars[next].value)
     }
 
     /// Why an event didn't reach the sink. Its description names the event and the key, never the value: the value is
@@ -133,7 +153,7 @@ enum AnalyticsCatalog {
 
     /// nil: the event may go on to the gate. In order: an unknown event; then per key (sorted, so the first refusal
     /// is stable): a denied key, an unknown key, an unsafe value, a value off the key's list; then any listed key
-    /// that's missing.
+    /// that's required and missing, then any property that doesn't apply to the step.
     static func check(name: String, properties: [String: String]) -> Refusal? {
         guard let allowed = events[name] else { return .unknownEvent }
         for key in properties.keys.sorted() {
@@ -143,7 +163,8 @@ enum AnalyticsCatalog {
             if isUnsafeValue(value) { return .unsafeValue(event: name, key: key) }
             if !values.contains(value) { return .valueNotAllowed(event: name, key: key) }
         }
-        if let missing = allowed.keys.sorted().first(where: { properties[$0] == nil }) {
+        let optional = optionalKeys[name, default: []]
+        if let missing = allowed.keys.sorted().first(where: { properties[$0] == nil && !optional.contains($0) }) {
             return .missingKey(event: name, key: missing)
         }
         if name == "onboarding_step_result",
@@ -152,20 +173,37 @@ enum AnalyticsCatalog {
            !result.applies(to: step) {
             return .valueNotAllowed(event: name, key: "result")
         }
+        if name == "meal_photo", let step = properties["step"].flatMap(AnalyticsMealPhotoStep.Kind.init(rawValue:)) {
+            let required: Set<String>
+            switch step {
+            case .pickerOpened, .discarded: required = []
+            case .photoTaken: required = ["source"]
+            case .analysisFinished: required = ["source", "outcome"]
+            case .saved: required = ["source", "items", "edits"]
+            }
+            if let missing = required.sorted().first(where: { properties[$0] == nil }) {
+                return .missingKey(event: name, key: missing)
+            }
+            let applicable = step == .discarded ? required.union(["source"]) : required
+            if let extra = optional.subtracting(applicable).sorted().first(where: { properties[$0] != nil }) {
+                return .unknownKey(event: name, key: extra)
+            }
+        }
         return nil
     }
 
     // MARK: private
 
     private static let bools: Set<String> = ["true", "false"]
+    private static let optionalKeys: [String: Set<String>] = ["meal_photo": ["source", "outcome", "items", "edits"]]
     private static let maximumValueLength = 40
     private static let deniedKeys: Set<String> = [
         "food_name", "query", "raw_query", "search", "hrv", "hrv_ms", "rhr", "weight", "kcal", "calories", "protein",
         "email", "name",
     ]
     private static let deniedPrefixes = ["sleep_", "quality"]
-    /// `[a-z0-9_+]`.
-    private static let tokenScalars = Set("abcdefghijklmnopqrstuvwxyz0123456789_+".unicodeScalars)
+    /// `[a-z0-9_+-]`.
+    private static let tokenScalars = Set("abcdefghijklmnopqrstuvwxyz0123456789_+-".unicodeScalars)
 
     private static func values<T: AnalyticsToken>(_: T.Type) -> Set<String> { Set(T.allCases.map(\.rawValue)) }
 }

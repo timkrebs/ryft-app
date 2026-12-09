@@ -48,9 +48,10 @@ struct NFCTagListView: View {
             .frame(maxWidth: SubpageSpec.maxContentWidth)
             .frame(maxWidth: .infinity)
         }
+        .analyticsScreen(.stickers)
         .sheetDetents()
         .sheet(item: $editor) { editor in
-            NFCTagSetupSheet(store: store, tagID: editor.id, mode: editor.mode, preset: editor.tag, writer: writer)
+            NFCTagSetupSheet(store: store, tagID: editor.id, mode: editor.mode, source: .settings, preset: editor.tag, writer: writer)
                 .presentedRoot()
         }
         .confirmationDialog("Delete sticker?", isPresented: Binding(get: { deleting != nil }, set: {

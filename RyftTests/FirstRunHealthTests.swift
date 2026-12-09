@@ -107,6 +107,9 @@ struct FirstRunHealthTests {
         let env = AppEnvironment.test(health: health, online: false)
         let tracked = TrackedEvents()
         env.analytics.onTrack = { tracked.events.append($0) }
+        // Funnel results count only after the analytics opt-in (#218 r1).
+        env.analytics.setOptIn(true)
+        #expect(env.analytics.optIn == .optedIn)
         let state = AppState(env: env)
         state.user = MockData.user
         var model = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}

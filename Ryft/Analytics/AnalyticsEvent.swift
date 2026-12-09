@@ -1,7 +1,8 @@
 import Foundation
 
-/// A value an event may carry: one of a closed list, its raw value the dashboards' word (`^[a-z0-9_+]{1,40}$`; the
-/// `+` is a bucket's open end, `21+`). Besides tokens an event takes only a typed `Bool` (sent as `"true"`/`"false"`),
+/// A value an event may carry: one of a closed list, its raw value the dashboards' word (`^[a-z0-9_+-]{1,40}$`).
+/// A hyphen must be the only one and sit between two ASCII digits. Only the `2-3` bucket uses one.
+/// Besides tokens an event takes only a typed `Bool` (sent as `"true"`/`"false"`),
 /// never a `String`, a number or a `Date`, so no call site can send free text, a health value, a count or an account id
 /// (design.md, Events). Counts and durations reach an event only as a bucket, through its total initialiser.
 /// `AnalyticsCatalog` lists every value again and refuses anything else before the sink.
@@ -18,6 +19,10 @@ enum AnalyticsEvent: Hashable, Sendable {
     case quickLogAction(AnalyticsQuickLogAction)
     case featureUsed(AnalyticsFeature)
     case recoveryCheckin(AnalyticsRecoveryCheckinAction)
+    case mealPhoto(AnalyticsMealPhotoStep)
+    case hydrationAction(AnalyticsHydrationAction, source: AnalyticsHydrationSource)
+    case coachAction(AnalyticsCoachAction)
+    case notificationOpened(AnalyticsNotificationGroup)
     case errorShown(AnalyticsErrorStatus, AnalyticsErrorCode)
     case plus(AnalyticsPlusAction)
     /// A food search's first page, or a barcode's result, arrived (a failure and Load more aren't one). Only the
@@ -45,6 +50,10 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .quickLogAction: return "quick_log_action"
         case .featureUsed: return "feature_used"
         case .recoveryCheckin: return "recovery_checkin"
+        case .mealPhoto: return "meal_photo"
+        case .hydrationAction: return "hydration_action"
+        case .coachAction: return "coach_action"
+        case .notificationOpened: return "notification_opened"
         case .errorShown: return "error_shown"
         case .plus: return "plus"
         case .nutritionSearchCompleted: return "nutrition_search_completed"
@@ -65,6 +74,10 @@ enum AnalyticsEvent: Hashable, Sendable {
         case .quickLogAction(let action): return ["action": action.rawValue]
         case .featureUsed(let feature): return ["feature": feature.rawValue]
         case .recoveryCheckin(let action): return ["action": action.rawValue]
+        case .mealPhoto(let step): return step.properties
+        case .hydrationAction(let action, let source): return ["action": action.rawValue, "source": source.rawValue]
+        case .coachAction(let action): return ["action": action.rawValue]
+        case .notificationOpened(let category): return ["category": category.rawValue]
         case .plus(let action): return action.properties
         case .errorShown(let status, let code): return ["status": status.rawValue, "code": code.rawValue]
         case .nutritionSearchCompleted(let lookup, let queryLength, let results, let latency):
@@ -151,8 +164,14 @@ enum AnalyticsEvent: Hashable, Sendable {
         let stepResults = OnboardingStepName.resultSteps.flatMap { step in
             OnboardingStepResult.allCases.filter { $0.applies(to: step) }.map { AnalyticsEvent.onboardingStepResult(step, $0) }
         }
+        let hydration = AnalyticsHydrationAction.allCases.flatMap { action in
+            AnalyticsHydrationSource.allCases.map { AnalyticsEvent.hydrationAction(action, source: $0) }
+        }
+        let beta = AnalyticsMealPhotoStep.everyCase.map(AnalyticsEvent.mealPhoto) + hydration
+            + AnalyticsCoachAction.allCases.map(AnalyticsEvent.coachAction)
+            + AnalyticsNotificationGroup.allCases.map(AnalyticsEvent.notificationOpened)
         return existing + searches + opened + logged + reopened + checkins + triggered + completed + quickLog + stepResults
-            + AnalyticsPlusAction.everyCase.map(AnalyticsEvent.plus)
+            + AnalyticsPlusAction.everyCase.map(AnalyticsEvent.plus) + beta
     }
 
     /// An error card's failure (`RefreshIssueCard`): its status bucket and code, nothing else of it.
@@ -237,6 +256,9 @@ enum AnalyticsScreen: String, AnalyticsToken {
     case devicesAndSync = "devices_and_sync"
     case syncDetails = "sync_details"
     case reportProblem = "report_problem"
+    case hydration, stickers
+    case mealPhoto = "meal_photo"
+    case coachBrief = "coach_brief"
 
     init(_ tab: AppTab) {
         switch tab {
@@ -279,6 +301,125 @@ enum AnalyticsFeature: String, AnalyticsToken {
 /// `recovery_checkin` → `action`: interactions with the morning check-in.
 enum AnalyticsRecoveryCheckinAction: String, AnalyticsToken {
     case opened, saved, skipped
+}
+
+enum AnalyticsSmallCount: String, AnalyticsToken {
+    case zero = "0", one = "1", twoToThree = "2-3", fourPlus = "4+"
+
+    init(_ count: Int) {
+        switch count {
+        case ...0: self = .zero
+        case 1: self = .one
+        case 2...3: self = .twoToThree
+        default: self = .fourPlus
+        }
+    }
+}
+
+enum AnalyticsMealPhotoSource: String, AnalyticsToken {
+    case camera, library
+
+    init(_ method: NutritionRecognitionInputMethod) {
+        switch method {
+        case .photoCapture: self = .camera
+        case .photoImport: self = .library
+        }
+    }
+}
+
+enum AnalyticsMealPhotoOutcome: String, AnalyticsToken {
+    case recognized
+    case nothingRecognized = "nothing_recognized"
+    case failed
+    case quotaReached = "quota_reached"
+    case offline
+}
+
+/// Each photo step carries just the properties that apply to it.
+enum AnalyticsMealPhotoStep: Hashable, Sendable {
+    enum Kind: String, AnalyticsToken {
+        case pickerOpened = "picker_opened"
+        case photoTaken = "photo_taken"
+        case analysisFinished = "analysis_finished"
+        case saved, discarded
+    }
+
+    case pickerOpened
+    case photoTaken(AnalyticsMealPhotoSource)
+    case analysisFinished(AnalyticsMealPhotoSource, AnalyticsMealPhotoOutcome)
+    case saved(AnalyticsMealPhotoSource, items: AnalyticsSmallCount, edits: AnalyticsSmallCount)
+    case discarded(AnalyticsMealPhotoSource?)
+
+    var properties: [String: String] {
+        switch self {
+        case .pickerOpened:
+            return ["step": Kind.pickerOpened.rawValue]
+        case .photoTaken(let source):
+            return ["step": Kind.photoTaken.rawValue, "source": source.rawValue]
+        case .analysisFinished(let source, let outcome):
+            return ["step": Kind.analysisFinished.rawValue, "source": source.rawValue, "outcome": outcome.rawValue]
+        case .saved(let source, let items, let edits):
+            return ["step": Kind.saved.rawValue, "source": source.rawValue, "items": items.rawValue, "edits": edits.rawValue]
+        case .discarded(let source):
+            var properties = ["step": Kind.discarded.rawValue]
+            properties["source"] = source?.rawValue
+            return properties
+        }
+    }
+
+    static var everyCase: [Self] {
+        var steps: [Self] = [.pickerOpened, .discarded(nil)]
+        for source in AnalyticsMealPhotoSource.allCases {
+            steps += [.photoTaken(source), .discarded(source)]
+            steps += AnalyticsMealPhotoOutcome.allCases.map { .analysisFinished(source, $0) }
+            for items in AnalyticsSmallCount.allCases {
+                for edits in AnalyticsSmallCount.allCases {
+                    steps.append(.saved(source, items: items, edits: edits))
+                }
+            }
+        }
+        return steps
+    }
+}
+
+enum AnalyticsHydrationAction: String, AnalyticsToken {
+    case tagSetUp = "tag_set_up"
+    case tagScanLogged = "tag_scan_logged"
+    case tagScanUnknown = "tag_scan_unknown"
+    case manualAdded = "manual_added"
+    case undone
+    case halfAnswered = "half_answered"
+    case healthWriteOn = "health_write_on"
+    case healthWriteOff = "health_write_off"
+}
+
+enum AnalyticsHydrationSource: String, AnalyticsToken, Codable {
+    case nfc
+    case quickLog = "quick_log"
+    case card, settings
+}
+
+enum AnalyticsCoachAction: String, AnalyticsToken {
+    case briefViewed = "brief_viewed"
+    case whyOpened = "why_opened"
+    case statusSet = "status_set"
+    case recommendationOpened = "recommendation_opened"
+}
+
+enum AnalyticsNotificationGroup: String, AnalyticsToken {
+    case score, sleep, coach, sync, journal
+
+    init?(categoryIdentifier: String) {
+        switch categoryIdentifier {
+        case NotificationCategory.morningScore.rawValue, NotificationCategory.sessionScored.rawValue,
+             NotificationCategory.pr.rawValue, PushCategories.activityScored: self = .score
+        case PushCategories.bedtime, PushCategories.wake: self = .sleep
+        case NotificationCategory.coachGuardrail.rawValue: self = .coach
+        case NotificationCategory.syncStale.rawValue: self = .sync
+        case PushCategories.journalReminder: self = .journal
+        default: return nil
+        }
+    }
 }
 
 /// `error_shown` → `status`: a bucket, never a message.

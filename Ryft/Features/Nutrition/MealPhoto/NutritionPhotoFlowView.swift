@@ -43,6 +43,7 @@ struct NutritionPhotoFlowView: View {
             }
             .animation(Theme.Motion.respecting(reduceMotion), value: isAnalysing)
         }
+        .analyticsScreen(.mealPhoto)
         .modifier(MealPhotoPrivacyCover())
         .onDisappear {
             switch flow.state {
@@ -105,6 +106,7 @@ struct NutritionPhotoFlowView: View {
                     case .tryAgain: await flow.tryAgain()
                     case .tryAnotherPhoto:
                         cameraFailure = nil
+                        flow.sourcePickerOpened()
                         choosesAnotherPhoto = true
                     case .searchInstead:
                         flow.searchInstead()

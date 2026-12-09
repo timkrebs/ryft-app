@@ -303,6 +303,46 @@ struct MealPhotoReviewModelTests {
         #expect(rig.saved.map(\.id) == [rig.meal.id])
     }
 
+    @Test(arguments: [408, 503])
+    func anAmbiguousHTTPAnswerKeepsTheReviewEditableAndReconcilesOnLeave(status: Int) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.http(status, ""))]
+        rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self,
+                                                          "meal_recognition_draft_confirmed"))
+        rig.api.mealResult = .success(rig.meal)
+
+        await rig.model.save()
+        #expect(rig.api.calls == ["confirm"])
+        #expect(rig.model.canEdit)
+
+        await rig.model.leave()
+        #expect(rig.api.calls == ["confirm", "draft", "meal"])
+        #expect(rig.saved.map(\.id) == [rig.meal.id])
+        #expect(rig.model.state == .saved)
+    }
+
+    @Test func aDefiniteRefusalClearsReplayButStillReconcilesTheOriginalSubmission() async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost))), .failure(.http(422, ""))]
+        rig.api.draftResult = .success(rig.draft)
+        let discarded = MealPhotoModelAPI.discardedDraft(from: rig.draft)
+        rig.api.onDiscard = { [api = rig.api] in api.draftResult = .success(discarded) }
+
+        await rig.model.save()
+        #expect(!rig.model.canEdit)
+        await rig.model.save()
+        #expect(rig.model.canEdit)
+        #expect(rig.api.calls == ["confirm", "confirm"])
+        #expect(rig.api.confirms.first == rig.api.confirms.last)
+
+        await rig.model.leave()
+        #expect(rig.api.calls == ["confirm", "confirm", "draft", "discard", "draft"])
+        #expect(rig.saved.isEmpty)
+        #expect(rig.model.state == .discarded)
+    }
+
     @Test(arguments: [false, true])
     func leavingAfterAnUnansweredConfirmRecoversTheMeal(whileSaving: Bool) async throws {
         let rig = try Rig()
@@ -325,18 +365,41 @@ struct MealPhotoReviewModelTests {
     }
 
     @Test(arguments: [false, true])
-    func leavingAfterAnUnansweredConfirmDiscardsWhenTheDraftCannotProveItSaved(readFails: Bool) async throws {
+    func leavingAfterAnUnansweredConfirmRequiresATerminalDraftRead(readFails: Bool) async throws {
         let rig = try Rig()
         rig.model.removeRow(rig.model.rows[2].id)
         rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
         rig.api.draftResult = readFails ? .failure(.transport(URLError(.networkConnectionLost))) : .success(rig.draft)
+        if !readFails {
+            let discarded = MealPhotoModelAPI.discardedDraft(from: rig.draft)
+            rig.api.onDiscard = { [api = rig.api] in api.draftResult = .success(discarded) }
+        }
+
+        await rig.model.save()
+        await rig.model.leave()
+
+        #expect(rig.api.calls == (readFails ? ["confirm", "draft", "discard"] : ["confirm", "draft", "discard", "draft"]))
+        #expect(rig.api.discardedIDs == [rig.draft.id])
+        #expect(rig.saved.isEmpty)
+        #expect(rig.model.state == (readFails ? .discardPending : .discarded))
+    }
+
+    @Test(arguments: [false, true])
+    func leavingAfterAnUnansweredConfirmDeletesAnExpiredOrMissingDraft(missing: Bool) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        rig.api.draftResult = if missing {
+            .failure(.http(404, ""))
+        } else {
+            .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_expired"))
+        }
 
         await rig.model.save()
         await rig.model.leave()
 
         #expect(rig.api.calls == ["confirm", "draft", "discard"])
         #expect(rig.api.discardedIDs == [rig.draft.id])
-        #expect(rig.saved.isEmpty)
         #expect(rig.model.state == .discarded)
     }
 

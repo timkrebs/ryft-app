@@ -87,6 +87,7 @@ struct HydrationDashboardCard: View {
                 }
             }
         }
+        .analyticsScreen(.hydration)
         .accessibilityIdentifier("hydration.dashboard")
         .task(id: AccountBinding(env)) {
             async let externalWater: Void = store.refreshExternalWater()
@@ -134,7 +135,7 @@ struct HydrationDashboardCard: View {
 
     private func quickAdd(_ volume: Int) -> some View {
         let amount = HydrationLabels.volume(volume, locale: locale)
-        return PillButton(amount, style: .secondary) { coordinator.quickAdd(volumeMl: volume) }
+        return PillButton(amount, style: .secondary) { coordinator.quickAdd(volumeMl: volume, source: .card) }
             .accessibilityLabel(Text("Add \(amount) of water"))
     }
 }

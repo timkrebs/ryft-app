@@ -67,15 +67,34 @@ final class Analytics {
         /// The version the account's current consent is to: the stored `GET /v1/me` → `consent.policy_version`; nil with
         /// none, signed out, or after a withdrawal on this phone, answered or not (`consentWithdrawn`).
         var consented: String?
-        /// The version in force as last heard: `GET /v1/config` → `privacy_policy_version` (`ConsentState
-        /// .latestPolicyVersion`), so a server rollback to an older text stops the events at the next config fetch.
+        /// The version in force from a fresh policy answer.
         var inForce: String?
         /// A withdrawal is in flight, recorded (`ConsentState.withdrawnAt`) or unresolved
         /// (`analyticsWithdrawalHoldSince`). This closes the gate for every event. The stored holds survive sign-out
         /// and relaunch until a new agreement or RYFT's word ends them.
         var consentWithdrawn = false
+        var validity: PolicyValidity?
 
         static let unknown = PolicyStanding(consented: nil, inForce: nil)
+    }
+
+    struct PolicyValidity: Codable, Equatable, Sendable {
+        let received: Duration
+        let deadline: Duration
+        let receivedWall: Date
+
+        func contains(_ clock: AppClock) -> Bool {
+            let uptime = clock.uptime()
+            return uptime < deadline && matchesBoot(at: clock.now(), uptime: uptime)
+        }
+
+        /// Both samples estimate the wall time at boot. A reboot or a wall-clock jump can move that estimate.
+        func matchesBoot(at wall: Date, uptime: Duration) -> Bool {
+            guard received >= .zero, received <= uptime else { return false }
+            let bootAtReceipt = receivedWall.addingTimeInterval(-received.timeInterval)
+            let bootNow = wall.addingTimeInterval(-uptime.timeInterval)
+            return abs(bootNow.timeIntervalSince(bootAtReceipt)) <= 5
+        }
     }
 
     nonisolated static let optInKey = "analytics.optIn"
@@ -83,6 +102,8 @@ final class Analytics {
     /// The policy-named events covered at any point since the SDK's queue was last dropped (sorted names), kept across
     /// launches; absent once it was dropped. `queueCovers`.
     nonisolated static let queueCoversKey = "analytics.queueCovers"
+    private static let queueExpiresKey = "analytics.queueExpires"
+    private static let deferredPeriodKey = "analytics.deferredPeriod"
 
     nonisolated static func answerKey(_ account: String) -> String { "analytics.answer.\(account)" }
 
@@ -133,10 +154,13 @@ final class Analytics {
     private let onRefused: @MainActor (AnalyticsCatalog.Refusal) -> Void
     /// Asked for every `AnalyticsCatalog.policyNamedEvents` event; `.unknown` (the default) drops them all.
     private let policy: @MainActor () -> PolicyStanding
+    private let clock: AppClock
+    @ObservationIgnored private var expiryTask: Task<Void, Never>?
+    @ObservationIgnored private var expiry: Duration?
 
     init(sink: AnalyticsSink, flags: FeatureFlagProvider, defaults: UserDefaults,
          isDemo: @escaping @MainActor () -> Bool, accountID: @escaping @MainActor () -> String?,
-         policy: @escaping @MainActor () -> PolicyStanding = { .unknown },
+         policy: @escaping @MainActor () -> PolicyStanding = { .unknown }, clock: AppClock = SystemClock(),
          onRefused: @escaping @MainActor (AnalyticsCatalog.Refusal) -> Void = { assertionFailure("analytics: \($0)") }) {
         self.sink = sink
         self.flags = flags
@@ -144,8 +168,11 @@ final class Analytics {
         self.isDemo = isDemo
         self.accountID = accountID
         self.policy = policy
+        self.clock = clock
         self.onRefused = onRefused
     }
+
+    deinit { expiryTask?.cancel() }
 
     // MARK: the gate
 
@@ -222,33 +249,72 @@ final class Analytics {
         let standing = policy()
         let next = gate(standing)
         let covered = Self.coveredEvents(standing)
-        var held = queueCovers
-        if let running, next == running, !resetOwed {
-            if let held, !held.isSubset(of: covered) {
-                sink.stop()
-                guard sink.start(running, newID: false) else {
-                    self.running = nil
-                    return
-                }
-            }
-            queueCovers = covered
-            return
+        let held = queueCovers
+        let expired = defaults.object(forKey: Self.queueExpiresKey).map { stored in
+            // Older builds stored a wall-clock Date here; their queue has no monotonic evidence.
+            guard let data = stored as? Data,
+                  let validity = try? JSONDecoder().decode(PolicyValidity.self, from: data) else { return true }
+            return !validity.contains(clock)
+        } ?? false
+        let lostCoverage = held.map { !$0.isSubset(of: covered) } ?? false
+        let needsPurge = expired || lostCoverage || resetOwed
+        let changingDestination = running != nil && next != running
+        if next == nil || needsPurge || changingDestination {
+            defaults.removeObject(forKey: Self.deferredPeriodKey)
         }
-        if running != nil {
-            // The old project's queue goes; it never reaches the new one.
-            stopNow()
-            held = nil
+        if (running != nil || held != nil) && (next == nil || needsPurge || changingDestination) {
+            guard stopNow() else { return }
         }
-        guard let next else {
-            if held != nil { stopNow() }
-            return
+        guard let next else { return }
+
+        let validity = covered.isEmpty ? nil : standing.validity
+        if !sink.setBatchValidity(validity, clock: clock) {
+            // The previous fence expired between the queue check and updating the live session.
+            defaults.removeObject(forKey: Self.deferredPeriodKey)
+            guard stopNow(), sink.setBatchValidity(validity, clock: clock) else { return }
         }
-        // A queue an earlier process left, captured under rules that named more: gone before the SDK reads it.
-        if let held, !held.isSubset(of: covered) { sink.stop() }
-        guard sink.start(next, newID: resetOwed) else { return }
-        running = next
+        watchPolicyExpiry(validity?.deadline)
+        if running == nil {
+            guard sink.start(next, newID: resetOwed) else { return }
+            running = next
+            if resetOwed { defaults.removeObject(forKey: Self.resetOwedKey) }
+        }
+        defaults.set(validity.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.queueExpiresKey)
         queueCovers = covered
-        if resetOwed { defaults.removeObject(forKey: Self.resetOwedKey) }
+    }
+
+    private func watchPolicyExpiry(_ deadline: Duration?) {
+        guard deadline != expiry else { return }
+        expiryTask?.cancel()
+        expiry = deadline
+        guard let deadline else { return }
+        expiryTask = Task { [weak self, clock] in
+            do {
+                try await clock.sleep(untilUptime: deadline)
+                try Task.checkCancellation()
+                self?.expiry = nil
+                self?.reevaluate()
+            } catch {}
+        }
+    }
+
+    /// Keep a token for an outcome that may arrive after the initiating screen is gone. It is valid only
+    /// through the same uninterrupted period of eligibility, including across relaunch.
+    func deferredPeriod(for event: AnalyticsEvent) -> UUID? {
+        reevaluate()
+        let standing = policy()
+        guard sink.canSend, gate(standing) != nil, Self.policyCovers(event.name, standing) else { return nil }
+        if let stored = defaults.string(forKey: Self.deferredPeriodKey).flatMap(UUID.init(uuidString:)) { return stored }
+        let id = UUID()
+        defaults.set(id.uuidString, forKey: Self.deferredPeriodKey)
+        return id
+    }
+
+    func track(_ event: AnalyticsEvent, deferredFrom period: UUID?) {
+        guard let period else { return }
+        reevaluate()
+        guard defaults.string(forKey: Self.deferredPeriodKey) == period.uuidString else { return }
+        track(event)
     }
 
     /// Runs `reevaluate()` whenever something the gate reads changes and can be observed (the sign-in and a sign-out
@@ -357,15 +423,22 @@ final class Analytics {
 
     /// The sink drops what it holds, in memory and on disk, also when nothing was started in this process. A purge that
     /// failed keeps `queueCovers`, so the next reevaluation with the gate closed tries it again.
-    private func stopNow() {
+    @discardableResult
+    private func stopNow() -> Bool {
+        watchPolicyExpiry(nil)
         let purged = sink.stop()
         running = nil
-        if purged { queueCovers = nil }
+        if purged {
+            queueCovers = nil
+            defaults.removeObject(forKey: Self.queueExpiresKey)
+        }
+        return purged
     }
 
     /// An opt-out or a sign-out: stopped, and the stored id deleted now, not only at the next start (`resetOwed`
     /// stays as the backstop for a sink that couldn't).
     private func stopAndForget() {
+        defaults.removeObject(forKey: Self.deferredPeriodKey)
         stopNow()
         sink.forgetID()
     }

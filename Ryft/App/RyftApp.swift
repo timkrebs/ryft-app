@@ -82,6 +82,7 @@ struct RyftApp: App {
         AppDelegate.installAtLaunch(PushHandlers(registrar: screens.push, router: screens.router, coordinator: coordinator,
                                                  binding: { AccountBinding(pushEnv) }, restoring: { pushEnv.auth.isRestoring },
                                                  awaitRestore: { await pushEnv.auth.awaitRestore() }, savePendingNow: pushEnv.reads.savePendingNow,
+                                                 analytics: pushEnv.analytics,
                                                  settled: { await state.repository.settledBeforeCompletion() },
                                                  current: { (pushEnv.auth.accountID, pushEnv.isDemo) }))
         // Sign-out first deletes this phone's push registration, while the session still works.

@@ -296,6 +296,7 @@ final class AthleteStatusStore {
     /// RYFT stored a write (its answer, or a re-read that shows it): a read asked before now doesn't overwrite it, and the
     /// brief, today's scores and the trends read again.
     private func stored(_ answer: StatusState, day: String) {
+        env.analytics.track(.coachAction(.statusSet))
         let at = env.clock.now()
         accept(answer, day: day)
         readVersion += 1

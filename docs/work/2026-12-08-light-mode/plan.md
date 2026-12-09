@@ -1,5 +1,9 @@
 # Light mode program: plan (2026-12-08)
 
+> **Cancelled on 2026-12-09.** The owner stopped this plan; no further PR starts under it. Its successor is the Ryft
+> light system: [ADR 0031](../../adr/0031-ryft-light-system.md) and
+> [`docs/work/2026-12-09-ryft-light/`](../2026-12-09-ryft-light/). The tokens and frames in this folder are history.
+
 The owner's instruction of 2026-12-08: implement the Figma design and the light mode 1:1, across the whole app, one
 PR per step. The decisions are in [ADR 0030](../../adr/0030-light-mode-follows-the-system.md). The tokens are in
 [`tokens.md`](tokens.md), the Figma reads in [`variables.md`](variables.md), [`komponenten.md`](komponenten.md) and

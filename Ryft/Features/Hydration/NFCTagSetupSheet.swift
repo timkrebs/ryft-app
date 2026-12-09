@@ -44,6 +44,7 @@ struct NFCTagSetupSheet: View {
     let store: HydrationStore
     let tagID: UUID
     let mode: Mode
+    let source: AnalyticsHydrationSource
     let didSave: ((Bool) -> Void)?
     private let writer: any NFCTagWriter
 
@@ -69,12 +70,13 @@ struct NFCTagSetupSheet: View {
         let account: AccountBinding
     }
 
-    init(store: HydrationStore, tagID: UUID, mode: Mode, preset: HydrationTag? = nil,
+    init(store: HydrationStore, tagID: UUID, mode: Mode, source: AnalyticsHydrationSource, preset: HydrationTag? = nil,
          writer: any NFCTagWriter = NFCTagWriterService(), writeError: NFCTagWriteError? = nil,
          didSave: ((Bool) -> Void)? = nil) {
         self.store = store
         self.tagID = tagID
         self.mode = mode
+        self.source = source
         self.didSave = didSave
         self.writer = writer
         let draft = NFCTagDraft(tag: preset)
@@ -296,9 +298,9 @@ struct NFCTagSetupSheet: View {
         saveFailed = false
         if existingWrite == nil {
             switch mode {
-            case .setup: pendingWrite = store.setUpTag(tagID, input: input)
+            case .setup: pendingWrite = store.setUpTag(tagID, input: input, source: source)
             case .edit: pendingWrite = store.updateTag(tagID, input: input)
-            case .restore: pendingWrite = store.restoreTag(tagID, input: input)
+            case .restore: pendingWrite = store.restoreTag(tagID, input: input, source: source)
             }
         }
         await store.sync()

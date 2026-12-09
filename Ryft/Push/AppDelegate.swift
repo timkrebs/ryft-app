@@ -12,6 +12,7 @@ struct PushHandlers {
     var awaitRestore: @MainActor () async -> Void = {}
     /// The read record: saved before a silent push's completion handler lets iOS suspend the app.
     let savePendingNow: @MainActor () -> Void
+    var analytics: Analytics?
     /// The read-model writes submitted so far are readable (`Repository.settledBeforeCompletion`, at most 2 s): awaited
     /// before that completion too.
     var settled: @MainActor () async -> Void = {}
@@ -187,6 +188,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let request = response.notification.request
         let content = request.content
+        let actionIdentifier = response.actionIdentifier
         let message = PushMessage(userInfo: content.userInfo)
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: content.userInfo)
@@ -194,6 +196,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let now = handlers.current()
             let matches = PushPresentation.accountMatches(category: content.categoryIdentifier, isLocal: isLocal,
                                                           account: account, currentAccount: now.account, isDemo: now.demo)
+            Self.trackNotificationOpen(actionIdentifier: actionIdentifier, categoryIdentifier: content.categoryIdentifier,
+                                       account: account, currentAccount: now.account, isDemo: now.demo,
+                                       isLocal: isLocal, analytics: handlers.analytics)
             switch PushPresentation.route(message: message, category: content.categoryIdentifier, accountMatches: matches) {
             case .todayThenSync:
                 // No URL: Today, and a sync.
@@ -208,6 +213,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
                 completionHandler()
             }
         }
+    }
+
+    /// Local requests carry their owner. Remote alerts need the same proof even when routing allows an unbound alert.
+    @MainActor
+    static func trackNotificationOpen(actionIdentifier: String, categoryIdentifier: String,
+                                      account: String?, currentAccount: String?, isDemo: Bool, isLocal: Bool = true,
+                                      analytics: Analytics?) {
+        guard actionIdentifier == UNNotificationDefaultActionIdentifier, !isDemo,
+              PushPresentation.boundToCurrentAccount(account, currentAccount: currentAccount, isLocal: isLocal),
+              let group = AnalyticsNotificationGroup(categoryIdentifier: categoryIdentifier) else { return }
+        analytics?.track(.notificationOpened(group))
     }
 
     // MARK: queue

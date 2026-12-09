@@ -381,6 +381,11 @@ enum PushPresentation {
         PushRecipient.account(in: userInfo)
     }
 
+    /// The notification names the signed-in account (`PushRecipient.isRecipient`, the one account compare).
+    static func boundToCurrentAccount(_ account: String?, currentAccount: String?, isLocal: Bool = true) -> Bool {
+        PushRecipient.isRecipient(account, current: currentAccount, isLocal: isLocal)
+    }
+
     static func accountMatches(category: String, isLocal: Bool, account: String?, currentAccount: String?,
                                isDemo: Bool) -> Bool {
         // Nobody signed in: nothing here is anyone's (a server alert that arrived after the wipe included).
