@@ -14,11 +14,23 @@
 #     (Today's rows, ui.md §1.6); nightGap scoringSlow (the night hint and "Taking longer than usual")
 #     blockedHRV blockedNoNight blockedOura learningHRV (honest calibration: N1, N2, N1 both signals, S2; design.md §7 rev. 2)
 #     learningRestingHR learningRestingHRScored blockedEarly (F3: S1 counting resting HR, S2 with it, N1 early)
+#   debug screens of the Ryft light system (ADR 0031): ryft-light ryft-light-type feature-flags
 # These screenshot fixtures use US English text and the 12-hour clock.
+#
+# RYFT_DESIGN=ryft: the Figma comparison mode (ADR 0031 §8). `-RyftFlags app.design_ryft,app.structure_v2` for each
+# launch (never saved), German (`de_DE`, the frames' language), the 393 pt wide iPhone 16 by default, and a width check
+# (1179 px at 3x) before a capture is kept; files end in `-ryft-de`. RYFT_FLAGS_OFF=app.structure_v2 adds
+# `-RyftFlagsOff` (the old navigation).
 set -eu
 cd "$(dirname "$0")/.."
 
-DEVICE=${1:-"iPhone 17 Pro"}
+MODE=${RYFT_DESIGN:-nocturne}
+case $MODE in
+  nocturne) DEFAULT_DEVICE="iPhone 17 Pro" ;;
+  ryft) DEFAULT_DEVICE="iPhone 16" ;;
+  *) echo "RYFT_DESIGN must be nocturne or ryft, not $MODE" >&2; exit 2 ;;
+esac
+DEVICE=${1:-$DEFAULT_DEVICE}
 shift 2>/dev/null || true
 TABS=${*:-"today sleep strain insights profile"}
 BUNDLE=dev.timkrebs.ryft
@@ -44,19 +56,39 @@ xcrun simctl status_bar "$DEVICE" override --time "9:41" --batteryState charged 
 xcrun simctl install "$DEVICE" "$APP"
 mkdir -p "$OUT"
 
-# Dark only (ADR 0016): the files keep their `-dark` suffix so existing links still resolve.
+# The width of a PNG in pixels (its IHDR), without sips.
+png_width() {
+  od -An -tu1 -j16 -N4 "$1" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4 }'
+}
+
+# Nocturne (ADR 0016): the files keep their `-dark` suffix so existing links still resolve.
 for tab in $TABS; do
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
   case $tab in
-    notifications|invite|consent|aboutYou|aboutYouSaved|accountHint|signInMethods|syncDetails|baselineSleepNeed|sleepNeed|bedtime|tonight|report-problem*|refresh-details*) set -- -RyftScreen "$tab" ;;
+    notifications|invite|consent|aboutYou|aboutYouSaved|accountHint|signInMethods|syncDetails|baselineSleepNeed|sleepNeed|bedtime|tonight|report-problem*|refresh-details*|ryft-light|ryft-light-type|feature-flags) set -- -RyftScreen "$tab" ;;
     import|pending|calibrating|watch|waitingForSleep|pendingNoPrevious|recalculating|recalculatingYesterday|needsVitals|needsVitalsBaselines|nightGap|scoringSlow|blockedHRV|blockedNoNight|blockedOura|learningHRV|learningRestingHR|learningRestingHRScored|blockedEarly)
       set -- -RyftTab today -RyftScenario "$tab" ;;
     *) set -- -RyftTab "$tab" ;;
   esac
-  name="$tab-dark"
-  xcrun simctl launch "$DEVICE" "$BUNDLE" -demoMode YES "$@" \
-    -AppleLanguages '(en)' -AppleLocale en_US -AppleICUForce12HourTime NO >/dev/null
+  if [ "$MODE" = ryft ]; then
+    name="$tab-ryft-de"
+    set -- "$@" -RyftFlags app.design_ryft,app.structure_v2 -AppleLanguages '(de)' -AppleLocale de_DE
+    [ -z "${RYFT_FLAGS_OFF:-}" ] || set -- "$@" -RyftFlagsOff "$RYFT_FLAGS_OFF"
+  else
+    name="$tab-dark"
+    set -- "$@" -AppleLanguages '(en)' -AppleLocale en_US
+  fi
+  xcrun simctl launch "$DEVICE" "$BUNDLE" -demoMode YES "$@" -AppleICUForce12HourTime NO >/dev/null
   sleep "${SHOT_DELAY:-3}"
   xcrun simctl io "$DEVICE" screenshot --type=png "$OUT/$name.png" >/dev/null 2>&1
+  if [ "$MODE" = ryft ]; then
+    # The Figma frames are 393 pt wide: anything else isn't comparable, so it isn't kept.
+    width=$(png_width "$OUT/$name.png")
+    if [ "$width" != 1179 ]; then
+      rm -f "$OUT/$name.png"
+      echo "$tab: the capture is $width px wide, not 1179 (393 pt at 3x); use an iPhone 16" >&2
+      exit 1
+    fi
+  fi
   echo "$OUT/$name.png"
 done
