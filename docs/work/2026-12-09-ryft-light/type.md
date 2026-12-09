@@ -34,14 +34,18 @@ for Hero 48 (−3 % × 48 = −1.44). The point values below are computed from t
 - **Fonts:** `Inter-Regular`, `Inter-Medium`, `Inter-SemiBold`, `IBMPlexMono-Regular`, `IBMPlexMono-Medium` (static
   files from the upstream releases, SIL OFL 1.1), committed under `Ryft/Resources/Fonts/` with `Inter-OFL.txt` and
   `IBMPlexMono-OFL.txt`, and listed in `Info.plist` → `UIAppFonts`. Unlike Satoshi they are open-licensed, so they are
-  committed, not fetched; `make fonts` is not needed for them. PR 2 checks each PostScript name with `UIFont(name:)` in
+  committed, not fetched; `make fonts` is not needed for them. `.gitignore` ignores every `.otf`/`.ttf` in that folder
+  except Google Sans, so PR 2 adds one `!` exception per new file (Satoshi stays ignored) and checks with
+  `git ls-files Ryft/Resources/Fonts` that all five are tracked. PR 2 checks each PostScript name with `UIFont(name:)` in
   a test. If a name is missing, the fallback is the system font of the same weight (`.default` for Inter,
   `.monospaced` for Plex Mono), so the app never shows a missing glyph.
 - **Tracking** scales with the font: `tracking = size × percent`, computed from the scaled size, so AX3 keeps the
   proportion.
-- **Line height:** SwiftUI has no absolute line height, so `lineSpacing = max(0, size × multiple − UIFont.lineHeight)`.
-  Inter's own line height is about 1.21 × size, so Body and Body Small get extra spacing and the styles at 0.98–1.2 ×
-  get none. Hero numbers are one line, so the tighter 0.98 doesn't change them.
+- **Line height:** where the SDK offers an absolute line height for `Text` (the iOS 26 SDK's line-height API; PR 2
+  confirms the exact symbol), PR 2 uses it behind `if #available`. On iOS 18.6–25 it falls back to
+  `lineSpacing = max(0, size × multiple − UIFont.lineHeight)`: Inter's own line height is about 1.21 × size, so Body
+  and Body Small get the specified spacing and the styles at 0.98–1.2 × keep the font's slightly taller one. PR 2
+  measures that difference on a wrapped heading and a wrapped German button label at AX3 and records it.
 - **Digits:** every Inter style uses tabular digits (`.monospacedDigit()`, Inter's `tnum`); Plex Mono is monospaced.
 - **Dynamic Type:** every style scales to AX3 relative to the text style in the table. Only the wordmark is fixed (it
   is a logo, with the VoiceOver label "ryft"). Hero numbers inside a fixed-size tile use `minimumScaleFactor` rather

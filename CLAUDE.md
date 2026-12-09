@@ -11,7 +11,8 @@ It is the source of truth. Change targets, capabilities and packages in Xcode it
 and do not edit the pbxproj by hand. Sources in `Ryft/`:
 `App/` (entry, state, settings), `Auth/` (Supabase), `Design/` (theme, components),
 `Features/<Tab>/`, `Health/` (HealthKit), `Sync/`, `Networking/`, `Preview/` (mock data),
-`Resources/` (fonts, strings). The visual spec is `design/brand-board.png`. The roadmap
+`Resources/` (fonts, strings). The visual spec is the Figma file of ADR 0031 (page "Ryft Redesign (Light)", read
+into `docs/work/2026-12-09-ryft-light/`); `design/brand-board.png` is the old Nocturne board. The roadmap
 is `../ROADMAP.md`; the user pastes one milestone per session.
 
 ## Rules

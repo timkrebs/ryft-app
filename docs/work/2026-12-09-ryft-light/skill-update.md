@@ -1,8 +1,18 @@
-# Pending: the `ryft-app-conventions` skill, rule 8
+# Pending: the conventions skill and two agent definitions
 
-The session that wrote PR 1 could not edit `.claude/skills/ryft-app-conventions/SKILL.md` (the harness guards
-`.claude/` as a sensitive path). Until someone with that permission applies it, `CLAUDE.md` wins where they differ (the
-skill says so itself). Replace rule 8 with:
+The session that wrote PR 1 could not edit files under `.claude/` (the harness guards it as a sensitive path). Until
+someone with that permission applies these, `CLAUDE.md` wins where they differ (the skill says so itself). Three
+files:
+
+1. `.claude/agents/ui-designer.md`, lines 12–13 and 19: replace "Nocturne's near-black `background` and `surface`,
+   ink text, Satoshi, thin rules, tabular numbers; teal is recovery only and Volt (`signal`) the one marked thing (ADR
+   0016, L27)" with "the Ryft light system (ADR 0031): paper and panel grounds, ink text, Inter and IBM Plex Mono, 1 pt
+   lines, radius 0, five topic colours with primary and tint, tabular numbers", and in the reading list replace
+   `design/brand-board.png` with `docs/work/2026-12-09-ryft-light/` (tokens, type, frames).
+2. `.claude/agents/ui-validator.md`, line 23: compare with "the screen's Figma frame
+   (`docs/work/2026-12-09-ryft-light/figma/frames.md`, `figma/frames/<key>.*`) with `app.design_ryft` on, and with
+   ADR 0031 and `tokens.md`" instead of `design/brand-board.png`.
+3. `.claude/skills/ryft-app-conventions/SKILL.md`: replace rule 8 with:
 
 ```markdown
 8. **Design — the Ryft light system (ADR 0031, superseding ADR 0016, 0029 and 0030):** colours, type and spacing

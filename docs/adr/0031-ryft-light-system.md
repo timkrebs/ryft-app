@@ -35,7 +35,9 @@ The app has one appearance: light. There is no dark variant, no appearance setti
 With the flag on (§8), the root forces `.preferredColorScheme(.light)`, UIKit windows get
 `overrideUserInterfaceStyle = .light`, and no screen forces dark. At cutover (§9) `Info.plist` →
 `UIUserInterfaceStyle` becomes `Light`. Previews are light only. ADR 0030's "follow the system" and its two-mode
-tokens are void.
+tokens are void. **Exception: the Dynamic Island** is always black (the system draws it), so Live Activity content
+in its compact, minimal and expanded regions uses `paper` as its foreground, never `ink` (18.34:1 vs about 1.15:1).
+The Lock Screen presentation follows the light system.
 
 ### 2. Square and flat (owner decision 2)
 
@@ -177,10 +179,13 @@ per account in the admin routes. A test pins both paths.
    system's checks with the flag on. A frame listed in `docs/STATUS.md` as not done (owner: "implemented behind the
    flag or listed … with the reason") is a hand-off result, not readiness: while one is listed, STATUS doesn't say
    "ready to switch on" and the cutover doesn't start.
-3. The **cutover PR** (after the owner has had the flag on) removes the flag and the old path: the Nocturne colour
-   sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, the launch sequence, `UIUserInterfaceStyle` → `Light`, a
-   launch screen on `RyftPaper`, and the widget in the light system. Until then the launch screen and the widget stay
-   as they are, so a flag-off user sees nothing new.
+3. **This program ends at "ready to switch on".** Turning the flag on for accounts is the operator's call. The
+   **cutover PR** is a separate decision, taken by the owner only after the operator has rolled the flag out to every
+   account and confirms the off path can go (until then the flag is the rollback). It removes the flag and the old
+   path: the Nocturne colour sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, the launch sequence,
+   `UIUserInterfaceStyle` → `Light`, a launch screen on `RyftPaper`, and the widget and Live Activities in the light
+   system (with the Dynamic Island exception of §1, checked in the compact and expanded workout and snooze
+   countdowns). Until then the launch screen and the widget stay as they are, so a flag-off user sees nothing new.
 4. **The icon and the archive at cutover.** The shipping icon (ADR 0016 §4) is rendered by `scripts/icon-spec.swift`
    from the `Background` and `TextPrimary` colour sets and `Satoshi-Light.otf`, and `make archive` stops when a
    Satoshi file is missing. The cutover PR moves the icon's inputs out of the app bundle (the icon is committed as
@@ -190,8 +195,9 @@ per account in the admin routes. A test pins both paths.
 5. **Build plumbing at cutover.** The Satoshi fetches leave CI: `.github/actions/setup/action.yml` (`make fonts`)
    and `ci_scripts/ci_post_clone.sh` (`fetch-fonts.sh`) no longer download into `Ryft/Resources/Fonts`; an icon-only
    fetch, if still needed, goes outside the app's resources. The widget moves to the `Ryft*` colour sets, and
-   `scripts/check-shared-types.py` checks those instead of `Signal`/`Brand.signal` and the Nocturne sets, before the
-   Nocturne sets are deleted, so `make lint` stays green.
+   `scripts/check-shared-types.py` checks those instead of `Signal`/`Brand.signal` and the Nocturne sets, and
+   `scripts/check-accent-use.py` drops its Volt allow-list entries and their self-tests (keeping its other colour
+   checks), before the Nocturne sets are deleted, so `make lint` stays green.
 
 ### Frames
 

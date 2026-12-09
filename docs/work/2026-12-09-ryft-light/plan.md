@@ -18,7 +18,8 @@ One PR each, every one behind `app.design_ryft` (compiled default off), each fro
 | 4e | `insights: …` | Insights, coach | i1–i6, c1 |
 | 4f | `profile: …` | Profile, onboarding, sheets | p1–p7, o1–o9 |
 | 5 | `fitness: the muscle map in the Ryft colours` | muscle map | f7, f7b, f8, f11 |
-| — | cutover (after the owner has had the flag on) | ADR 0031 §9 | — |
+| — | "ready to switch on" in STATUS; the program ends here | ADR 0031 §9.2–3 | — |
+| — | cutover: a separate owner decision after the operator's full rollout | ADR 0031 §9.3–5 | — |
 
 Per tab PR: one `get_design_context` and one `get_screenshot` per frame (Codex has the Figma MCP), saved under
 `figma/frames/<key>.*` before any code; that is 122 calls for 61 frames, so at most about 60 frames a day, two Codex
