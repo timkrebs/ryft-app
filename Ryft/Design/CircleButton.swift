@@ -12,6 +12,9 @@ struct CircleButton: View {
     static let borderOpacity = 0.16, disabledIconOpacity = 0.35
     static let pressedFillOpacity = 0.08
 
+    /// Ryft/Kopf/Tab, icon/plus (96:924).
+    static let ryftIconSize: CGFloat = 15
+    @Environment(\.designRyft) private var designRyft
     private let systemImage: String
     private let iconSize: CGFloat
     private let accessibilityLabel: Text
@@ -28,8 +31,13 @@ struct CircleButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: iconSize, weight: .regular))
+            if designRyft {
+                Image(systemName: systemImage).resizable().scaledToFit()
+                    .frame(width: Self.ryftIconSize, height: Self.ryftIconSize)
+            } else {
+                Image(systemName: systemImage)
+                    .font(.system(size: iconSize, weight: .regular))
+            }
         }
         .buttonStyle(CircleButtonStyle())
         .accessibilityLabel(accessibilityLabel)
@@ -58,9 +66,23 @@ extension CircleButton {
 /// highlight instead.
 struct CircleButtonLook: ViewModifier {
     var isPressed = false
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
+        if designRyft {
+            content
+                .foregroundStyle(isEnabled ? Theme.Ryft.ink : Theme.Ryft.muted)
+                .frame(width: CircleButton.hitSize, height: CircleButton.hitSize)
+                .background(isPressed ? Theme.Ryft.line : Theme.Ryft.panel)
+                .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+                .contentShape(Rectangle())
+        } else {
+            existingBody(content)
+        }
+    }
+
+    private func existingBody(_ content: Content) -> some View {
         content
             .foregroundStyle(Theme.textPrimary.opacity(isEnabled ? 1 : CircleButton.disabledIconOpacity))
             .frame(width: CircleButton.diameter, height: CircleButton.diameter)
@@ -99,4 +121,9 @@ struct CircleButtonLook: ViewModifier {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
     .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Ryft icon button", traits: .sizeThatFitsLayout) {
+    CircleButton(systemImage: "chevron.right", accessibilityLabel: Text("Next night")) {}
+        .ryftDesignPreview()
 }

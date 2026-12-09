@@ -12,6 +12,8 @@ enum ScreenHeaderSpec {
     static let height: CGFloat = 40
     /// How far a circle button's 44 pt box reaches past its 40 pt circle on each side: 2.
     static let buttonOverhang: CGFloat = (CircleButton.hitSize - CircleButton.diameter) / 2
+    /// Clear distance between the action targets and the following date row.
+    static let actionsGap = Theme.Ryft.space(2)
     /// The lock-up's mark on Today: 26 pt, the wordmark 15 pt beside it.
     static let lockUpMark: CGFloat = 26
     /// The least space between the slots.
@@ -31,24 +33,48 @@ enum ScreenHeaderSpec {
     }
 }
 
+/// Reserve the whole action target even when a legacy header lays out just its visible circle.
+struct ScreenHeaderStack<Actions: View, Dates: View>: View {
+    @ViewBuilder let actions: () -> Actions
+    @ViewBuilder let dates: () -> Dates
+
+    var body: some View {
+        VStack(spacing: ScreenHeaderSpec.actionsGap) {
+            actions().frame(minHeight: CircleButton.hitSize)
+            dates()
+        }
+    }
+}
+
 /// A screen's title in the header's leading slot: `.title` (26 Light), tracking −0.26, `textPrimary`, a header for VoiceOver;
 /// it wraps rather than truncating at large sizes.
 struct ScreenHeaderTitle: View {
+    @Environment(\.designRyft) private var designRyft
+    @Environment(\.dynamicTypeSize) private var typeSize
     let text: Text
     /// What VoiceOver reads after the title (Strain's shown day, "Yesterday"); nil: the title alone.
     var value: Text?
 
     var body: some View {
-        let title = text
-            .font(.ryft(.title))
-            .tracking(ScreenHeaderSpec.titleTracking)
-            .foregroundStyle(Theme.textPrimary)
+        let title = styledTitle
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
         if let value {
             title.accessibilityValue(value)
         } else {
             title
+        }
+    }
+
+    @ViewBuilder private var styledTitle: some View {
+        if designRyft {
+            text.ryftType(.heading)
+                .foregroundStyle(Theme.Ryft.ink)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+        } else {
+            text.font(.ryft(.title))
+                .tracking(ScreenHeaderSpec.titleTracking)
+                .foregroundStyle(Theme.textPrimary)
         }
     }
 }
@@ -63,6 +89,9 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
     private let leading: Leading
     private let center: Center
     private let trailing: Trailing
+
+    @Environment(\.designRyft) private var designRyft
+    private var minimumHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : ScreenHeaderSpec.height }
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -79,7 +108,7 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
             // From AX1 the control has its own line under the title, full width.
             VStack(alignment: .leading, spacing: ScreenHeaderSpec.stackedGap) {
                 leading
-                    .frame(maxWidth: .infinity, minHeight: ScreenHeaderSpec.height, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: minimumHeight, alignment: .leading)
                 trailing
                     .frame(maxWidth: .infinity)
             }
@@ -114,14 +143,14 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity, minHeight: ScreenHeaderSpec.height)
+        .frame(maxWidth: .infinity, minHeight: minimumHeight)
         .accessibilityElement(children: .contain)
     }
 
     /// A circle button at the row's edge, laid out as its 40 pt circle: the 44 pt box reaches 2 past it on every side, so
     /// the circle's edge is on the inset and the row stays 40 high.
     private func edgeButton(_ button: some View) -> some View {
-        button.padding(-ScreenHeaderSpec.buttonOverhang)
+        button.padding(designRyft ? 0 : -ScreenHeaderSpec.buttonOverhang)
     }
 }
 
@@ -237,4 +266,10 @@ private struct ScreenHeaderTitlePreviews: View {
                 .border(Theme.separator)
         }
     }
+}
+
+#Preview("Ryft screen header", traits: .sizeThatFitsLayout) {
+    ScreenHeader(title: Text(AppTab.insights.title)) { HeaderActions() }
+        .ryftDesignPreview()
+        .previewEnvironment(.preview(flags: [.designRyft: true, .structureV2: true]))
 }

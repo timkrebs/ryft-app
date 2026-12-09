@@ -46,6 +46,15 @@ enum AvatarSyncBadge: Equatable {
         case .none, .syncing: nil
         }
     }
+
+    var squareFill: Color? {
+        switch self {
+        case .upToDate: Theme.Ryft.forest
+        case .error: Theme.Ryft.ink
+        case .syncing: Theme.Ryft.panel
+        case .none: nil
+        }
+    }
 }
 
 @MainActor
@@ -56,13 +65,54 @@ private struct HeaderAvatar: View {
     let open: () -> Void
     let sync: @MainActor () async -> Bool
 
+    @Environment(\.designRyft) private var designRyft
     @State private var impact = 0
     @State private var success = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let badge = AvatarSyncBadge(state: status.state)
+        Group {
+            if designRyft { ryftButton } else { existingButton }
+        }
+        .accessibilityLabel(Text(AppTab.profile.title))
+        .accessibilityValue(Text(verbatim: status.accessibilityValue))
+        .accessibilityHint(Text("Opens Profile. Touch and hold for sync options.",
+                                comment: "VoiceOver hint for the header avatar."))
+        .accessibilityIdentifier("header.avatar")
+        .sensoryFeedback(.impact(weight: .light), trigger: impact)
+        .sensoryFeedback(.success, trigger: success)
+        .contextMenu { status.menu(enabled: canSync, sync: syncNow) }
+    }
+
+    private var ryftButton: some View {
         Button(action: open) {
+            if let initials {
+                Text(verbatim: initials)
+                    .ryftType(.bodySmall)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            } else {
+                Image(systemName: "person").resizable().scaledToFit()
+                    .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
+            }
+        }
+        .buttonStyle(CircleButtonStyle())
+        .overlay(alignment: .topTrailing) {
+            if let fill = AvatarSyncBadge(state: status.state).squareFill {
+                Rectangle()
+                    .fill(fill)
+                    .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
+                    .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
+                    .padding(Theme.Ryft.grid)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var existingButton: some View {
+        let badge = AvatarSyncBadge(state: status.state)
+        return Button(action: open) {
             ZStack {
                 Circle().fill(Theme.surface)
                     .frame(width: CircleButton.diameter, height: CircleButton.diameter)
@@ -100,14 +150,6 @@ private struct HeaderAvatar: View {
                 .accessibilityHidden(true)
             }
         }
-        .accessibilityLabel(Text(AppTab.profile.title))
-        .accessibilityValue(Text(verbatim: status.accessibilityValue))
-        .accessibilityHint(Text("Opens Profile. Touch and hold for sync options.",
-                                comment: "VoiceOver hint for the header avatar."))
-        .accessibilityIdentifier("header.avatar")
-        .sensoryFeedback(.impact(weight: .light), trigger: impact)
-        .sensoryFeedback(.success, trigger: success)
-        .contextMenu { status.menu(enabled: canSync, sync: syncNow) }
     }
 
     private func syncNow() {
@@ -135,4 +177,9 @@ private struct HeaderAvatar: View {
             }
         }
     }
+}
+
+#Preview("Ryft header actions", traits: .sizeThatFitsLayout) {
+    HeaderActions().ryftDesignPreview()
+        .previewEnvironment(.preview(flags: [.designRyft: true, .structureV2: true]))
 }
