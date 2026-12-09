@@ -54,8 +54,9 @@ salvage PR is the head architect's to queue.
   ambiguous.
 
 ### Open
-- **The `ryft-app-conventions` skill** still describes ADR 0030: this session's edit of `.claude/skills/…` was refused
-  as a sensitive path. The replacement text for rule 8 is in `docs/work/2026-12-09-ryft-light/skill-update.md`.
+- **The `ryft-app-conventions` skill and the `ui-designer` and `ui-validator` agents** still describe Nocturne and
+  ADR 0030: this session's edits under `.claude/` were refused as a sensitive path. The exact replacements are in
+  `docs/work/2026-12-09-ryft-light/skill-update.md`; they must land before PR 3's UI review.
 - `docs/CHART_STYLE.md` still says dark only; the first tab PR with a chart rewrites it.
 - Outside this program, found in review: API.md asks for the old navigation when `app.structure_v2` is absent, but
   `FeatureFlag.structureV2.compiledDefault` is `true`. For the head architect to queue if wanted.
