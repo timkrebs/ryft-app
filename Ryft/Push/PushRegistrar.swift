@@ -366,8 +366,8 @@ enum PushCategories {
 
 /// How a notification shows in the foreground and where its tap goes (design.md §7.1–7.2): one pure function for
 /// `willPresent` and `didReceive`. A local request (any trigger but a push's) for another account, or one arriving while
-/// Demo data is shown (but the wake notification), isn't presented and its tap opens Today only. Server alerts get the
-/// same check once API.md carries `ryft.account` (NT1).
+/// Demo data is shown (but the wake notification), isn't presented and its tap opens Today only. Since D429, server alerts
+/// and silent refreshes also carry the recipient’s account.
 enum PushPresentation {
     enum Route: Equatable {
         case today
@@ -376,7 +376,7 @@ enum PushPresentation {
         case open(URL)
     }
 
-    /// `ryft.account` of a notification (the local ones carry it; NT1 asks it of the server's).
+    /// `ryft.account` of a local notification or a server payload since D429.
     static func account(in userInfo: [AnyHashable: Any]) -> String? {
         (userInfo["ryft"] as? [String: Any])?["account"] as? String
     }
@@ -390,6 +390,12 @@ enum PushPresentation {
         // time stays set while Demo data is shown (review N-2).
         if isDemo, category != PushCategories.wake { return false }
         return account != nil && account == currentAccount
+    }
+
+    /// Older servers sent silent refreshes without a recipient.
+    static func refreshAllowed(account: String?, currentAccount: String?, isDemo: Bool) -> Bool {
+        guard let account else { return true }
+        return !isDemo && account == currentAccount
     }
 
     static func options(category: String, isLocal: Bool, accountMatches: Bool) -> UNNotificationPresentationOptions {

@@ -2204,6 +2204,7 @@ struct PushRegistration: Encodable {   // POST /v1/devices/{id}/push
 }
 
 struct RyftPushInfo: Decodable {   // userInfo["ryft"] of a notification
+    let account: String?           // recipient since D429
     let category: String?          // absent on the silent refresh
     let kind: String?              // "refresh" on the silent refresh
     let day: String

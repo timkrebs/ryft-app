@@ -2424,6 +2424,78 @@ struct PullInvalidationTests {
 @Suite("Refresh: the record is saved before the app may be suspended")
 @MainActor
 struct ReadRecordSuspensionTests {
+    private func pushHandlers(current: @escaping @MainActor () -> (account: String?, demo: Bool))
+        -> (PushHandlers, FakeSteps, Calls) {
+        let (env, state, clock) = readGraph(now: Date(timeIntervalSince1970: 0))
+        let steps = FakeSteps(clock: clock)
+        steps.recordsWords = true
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
+                                    strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
+                                    insights: InsightsViewModel(state: state))
+        let settled = Calls()
+        let handlers = PushHandlers(registrar: PushRegistrar(env: env), router: router, coordinator: coordinator,
+                                    reads: env.reads, settled: { settled.count += 1 }, current: current)
+        return (handlers, steps, settled)
+    }
+
+    private func checkSilentPush(account: String?, current: String?, demo: Bool, expected: UIBackgroundFetchResult,
+                                 kind: String = "refresh") async {
+        let (handlers, steps, settled) = pushHandlers { (current, demo) }
+        var info = ["kind": kind, "day": "2026-11-21"]
+        info["account"] = account
+        let result = await AppDelegate.silentPush(userInfo: ["ryft": info], handlers: handlers)
+        #expect(result == expected)
+        if expected == .newData {
+            #expect(steps.events.contains("days:2026-11-21"))
+            #expect(settled.count == 1)
+        } else {
+            #expect(steps.events.isEmpty)
+            #expect(settled.isEmpty)
+        }
+    }
+
+    @Test func matchingSilentPushRefreshesItsDayAndSettlesOnce() async {
+        await checkSilentPush(account: "acct-a", current: "acct-a", demo: false, expected: .newData)
+    }
+
+    @Test func anotherAccountsSilentPushDoesNoWork() async {
+        await checkSilentPush(account: "acct-b", current: "acct-a", demo: false, expected: .noData)
+    }
+
+    @Test func legacySilentPushWithoutAnAccountStillRefreshes() async {
+        await checkSilentPush(account: nil, current: nil, demo: false, expected: .newData)
+    }
+
+    @Test func addressedSilentPushDoesNoWorkWhileSignedOut() async {
+        await checkSilentPush(account: "acct-a", current: nil, demo: false, expected: .noData)
+    }
+
+    @Test func matchingSilentPushDoesNoWorkInDemo() async {
+        await checkSilentPush(account: "acct-a", current: "acct-a", demo: true, expected: .noData)
+    }
+
+    @Test func alertInTheBackgroundFetchCallbackDoesNoWork() async {
+        await checkSilentPush(account: "acct-a", current: "acct-a", demo: false, expected: .noData, kind: "alert")
+    }
+
+    @Test func queuedSilentPushCompletesOnceForTheAccountAtHandlingTime() async {
+        let delegate = AppDelegate()
+        var account = "acct-a"
+        let (handlers, steps, settled) = pushHandlers { (account, false) }
+        let info = ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": account]]
+        let result = await withCheckedContinuation { continuation in
+            delegate.application(UIApplication.shared, didReceiveRemoteNotification: info) { result in
+                continuation.resume(returning: result)
+            }
+            account = "acct-b"
+            delegate.handlers = handlers
+        }
+        #expect(result == .noData)
+        #expect(steps.events.isEmpty)
+        #expect(settled.isEmpty)
+    }
+
     /// Review B: what failed during a silent push is saved before its completion handler (iOS may
     /// suspend or kill the app right after); the coalesced save would come 1.5 s later.
     @Test func aSilentPushSavesTheRecordBeforeItEnds() async {

@@ -67,10 +67,37 @@ struct PushPresentationTests {
         #expect(!matches(account: nil, current: "a"), "an earlier build's, without one")
         #expect(!matches(account: "a", current: nil))
         #expect(matches("MORNING_SCORE", local: false, account: nil, current: "a", demo: true),
-                "until API.md carries ryft.account (NT1)")
-        #expect(!matches("MORNING_SCORE", local: false, account: "a", current: "b"), "once it does, the same check")
+                "legacy server alert without an account")
+        #expect(!matches("MORNING_SCORE", local: false, account: "a", current: "b"), "D429 server alert for another account")
         #expect(!matches("MORNING_SCORE", local: false, account: nil, current: nil),
                 "nobody signed in: an alert that came after the wipe isn't shown")
+    }
+
+    @Test func refreshAllowedRequiresAMatchingLiveAccountWhenAddressed() {
+        #expect(PushPresentation.refreshAllowed(account: "acct-a", currentAccount: "acct-a", isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: "acct-b", currentAccount: "acct-a", isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: "acct-a", currentAccount: nil, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: "acct-a", currentAccount: "acct-a", isDemo: true))
+    }
+
+    @Test func refreshAllowedPreservesUnaddressedPushesFromOlderServers() {
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: false))
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: nil, isDemo: false))
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
+    }
+
+    @Test func anotherAccountsServerAlertIsHiddenAndItsTapOpensToday() throws {
+        let category = "MORNING_SCORE"
+        let userInfo = ["ryft": ["category": category, "day": "2026-11-21",
+                                 "url": "https://ryftlab.de/day/2026-11-21", "account": "acct-b"]]
+        let account = PushPresentation.account(in: userInfo)
+        #expect(account == "acct-b")
+        let matches = PushPresentation.accountMatches(category: category, isLocal: false, account: account,
+                                                       currentAccount: "acct-a", isDemo: false)
+        #expect(!matches)
+        #expect(PushPresentation.options(category: category, isLocal: false, accountMatches: matches) == [])
+        let message = try #require(PushMessage(userInfo: userInfo))
+        #expect(PushPresentation.route(message: message, category: category, accountMatches: matches) == .today)
     }
 
     @Test("The tap: ryft.url, Today then a sync for SYNC_STALE, Today for bedtime and for another account's")

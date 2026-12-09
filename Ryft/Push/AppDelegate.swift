@@ -12,8 +12,9 @@ struct PushHandlers {
     /// The read-model writes submitted so far are readable (`Repository.settledBeforeCompletion`, at most 2 s): awaited
     /// before that completion too.
     var settled: @MainActor () async -> Void = {}
-    /// Who is signed in, and whether Demo data is shown: a local notification for another account (or arriving in Demo data,
-    /// the wake notification excepted) isn't presented and opens Today only (`PushPresentation`).
+    /// Who is signed in, and whether Demo data is shown, read when a notification is handled (after a cold launch too):
+    /// another account's alert isn't presented and opens Today only, and another account's silent refresh does nothing
+    /// (`PushPresentation`).
     var current: @MainActor () -> (account: String?, demo: Bool) = { (nil, false) }
 }
 
@@ -61,13 +62,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// within the background budget. The completion handler is always called.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        guard case .refresh(let day) = PushMessage(userInfo: userInfo) else {
-            completionHandler(.noData)
-            return
-        }
         perform { handlers in
-            completionHandler(await Self.refresh(day: day, handlers: handlers))
+            completionHandler(await Self.silentPush(userInfo: userInfo, handlers: handlers))
         }
+    }
+
+    /// A refresh for the signed-in account (or one without `ryft.account`, from an older server) runs; one for another
+    /// account, while signed out or with Demo data shown, ends `.noData` with no sync, fetch or save (D429).
+    @MainActor
+    static func silentPush(userInfo: [AnyHashable: Any], handlers: PushHandlers) async -> UIBackgroundFetchResult {
+        guard case .refresh(let day) = PushMessage(userInfo: userInfo) else { return .noData }
+        let current = handlers.current()
+        guard PushPresentation.refreshAllowed(account: PushPresentation.account(in: userInfo),
+                                              currentAccount: current.account, isDemo: current.demo) else { return .noData }
+        return await refresh(day: day, handlers: handlers)
     }
 
     /// A silent push's work: the coordinator's run within `silentPushBudget`, then the read record's
