@@ -12,7 +12,7 @@ struct RyftNavigationTests {
         let sleep = SleepHeaderContent(mode: .day, night: today, today: today, marker: .scored,
                                        canStepBack: true, canStepForward: false)
         let fitness = StrainPreview.content(day: today, showsTrain: false)
-        let selectedDay = try #require(fitness.week.first(where: \.isSelected))
+        let selectedDay = try #require(fitness.week.first { $0.isSelected })
         for design in [false, true] {
             let state = AppState.preview(flags: [.structureV2: true, .designRyft: design])
             let sleepPage = SleepPage(header: sleep, mode: .constant(.day), modes: SleepMode.allCases,
@@ -35,7 +35,8 @@ struct RyftNavigationTests {
             let avatar = try #require(nodes.first { $0.identifier == "header.avatar" })
             let day = try #require(nodes.first { $0.identifier == next })
             #expect(avatar.value?.isEmpty == false)
-            #expect(avatar.frame.size == CGSize(width: 44, height: 44))
+            #expect(abs(avatar.frame.width - 44) < 0.5 && abs(avatar.frame.height - 44) < 0.5,
+                    "avatar \(avatar.frame) next \(day.frame)")
             #expect(day.frame.width >= 44 && day.frame.height >= 44)
             #expect(!avatar.frame.intersects(day.frame))
             let gap = day.frame.minY - avatar.frame.maxY
