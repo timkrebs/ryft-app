@@ -32,7 +32,8 @@ and you report the drift.
    the JSON examples. Missing data → `docs/API_REQUESTS.md`, never invented fields.
 3. **The phone computes no scores.** It shows what the platform returns; raw HealthKit totals may be shown
    only when labelled as unscored.
-4. **Dependencies:** only `supabase-swift`. No analytics, crash or tracking SDKs.
+4. **Dependencies:** `supabase-swift`, `posthog-ios` (behind `AnalyticsSink`, ADR 0026) and `sentry-cocoa`
+   (behind `CrashReporting`, ADR 0028), as `CLAUDE.md` lists them. No other analytics, crash or tracking SDKs.
 5. **Concurrency:** UI state is `@MainActor @Observable`; HealthKit reading, mapping, JSON encoding and
    uploads never run on the main actor (the target uses approachable concurrency — nonisolated async runs
    on the caller's actor; use an actor or `@concurrent` for heavy work). No `Task.detached` without a
@@ -44,8 +45,13 @@ and you report the drift.
    both), complete (`make lint`). Never the name of another wearable brand as a comparison;
    data sources (Apple Health, Garmin Connect, Oura …) only factually.
 8. **Design:** colours, type and spacing only from `Design/Theme.swift` / `Typography.swift` /
-   `ChartStyle`; dark only (ADR 0016); contrast ≥ 4.5:1; Dynamic Type to AX3; VoiceOver labels on
-   gauges and charts; reduced motion respected. Every view has dark `#Preview`s with mock data.
+   `ChartStyle`; light and dark, following the system appearance, no in-app switch (ADR 0030, superseding
+   ADR 0016's dark-only rule). Values come from Figma's "Nocturne" collection, modes Dark and Hell
+   (`docs/work/2026-12-08-light-mode/tokens.md`); brand colours are the same in both modes, only the neutrals swap.
+   Contrast ≥ 4.5:1 for text in both modes; Dynamic Type to AX3; VoiceOver labels on gauges and charts; reduced
+   motion respected; hit areas ≥ 44 pt. Every view has `#Preview`s with mock data in dark and light. The rules the
+   variables don't express (light cards, colour tiles, volt outline, filled controls, camera screens and the widget
+   stay dark, Reduce Transparency) are in ADR 0030.
 9. **Honest states:** never a blank screen or a blocking spinner; pending, calibrating, offline, stale and
    gated states say what is happening and what (if anything) the user can do.
 10. **Git:** branch `feat|fix|chore|test|docs|ci/…` from fresh `main`, PR with `gh pr create --fill`,

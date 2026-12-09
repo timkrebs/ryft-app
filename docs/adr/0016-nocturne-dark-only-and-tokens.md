@@ -1,6 +1,13 @@
 # 0016 — Nocturne: dark-only, one value per token, the wordmark icon
 
-- Status: accepted (2026-11-16, Nocturne PR 1 `design: nocturne tokens, type and icon`; `docs/work/2026-11-16-nocturne/brief.md`
+- Status: **superseded by [ADR 0030](0030-light-mode-follows-the-system.md) (2026-12-08)**. The app gets a light
+  mode that follows the system appearance, every neutral token gets a Dark and a Hell value, and the values come
+  from Figma's "Nocturne" collection. §2.2's rule that Signal is never text still holds; its list of five marks is
+  extended by ADR 0030 §5 (the active step marker in first run). §2.3 still describes the asset names, except that `UILaunchScreen` names a fixed dark `LaunchBackground` from
+  ADR 0030's plan PR 2 until PR 6 puts it back on `Background`. §4 (the icon) still describes what ships;
+  §1, the token values in §2 and the type sizes in §3 are replaced by ADR 0030 and
+  `docs/work/2026-12-08-light-mode/tokens.md`. The text below is the decision as first taken.
+- First accepted 2026-11-16 (Nocturne PR 1 `design: nocturne tokens, type and icon`; `docs/work/2026-11-16-nocturne/brief.md`
   §1, §2, §6, `plan.md` D1–D7, `design.md` §PR 1)
 - Deciders: Tim Krebs (NOCTURNE_STYLE v0.2, approved 2026-11-16); ios-lead (D1–D7), on ui-designer's token table; recorded by
   ios-architect

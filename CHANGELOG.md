@@ -219,6 +219,7 @@ Store "What's New".
 - Turning off Demo data now discards the workouts logged with it, after asking. If they can't be read, Demo data stays
   on and Profile says so. Workouts logged with Demo data before this update are discarded too if nobody is signed in
   when it first opens; if you're signed in then, they stay.
+- Light mode is planned: RYFT will follow your iPhone's light or dark appearance. Nothing changes yet; it is not turned on.
 
 ### Fixed
 - With Hydration enabled, sticker scans wait briefly for account setup, confirm when a drink is saved on your iPhone, and show Adjust and Undo during a workout. Nutrition asks what to do when an older drink's sync result is unclear.

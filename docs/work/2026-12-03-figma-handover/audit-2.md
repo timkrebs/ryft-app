@@ -46,7 +46,8 @@ per-difference lists (each with "app moves", "Figma moves" or "owner decides" an
 
 **Across all frames (§0 of every comparison).** The glass look (translucent cards with a rim, soft light behind the
 content; decided 2026-12-03, `tokens.md` → Glass) is in every frame and not built: slice D. Type sizes and the muted
-text colours follow `tokens.md`'s settled mapping (Figma moves). German tab name `Erkenntnisse`, not "Insights" (Figma
+text colours follow `tokens.md`'s settled mapping (Figma moves; **reversed on 2026-12-08**: the app takes Figma's
+sizes and inks, ADR 0030 and `../2026-12-08-light-mode/tokens.md`). German tab name `Erkenntnisse`, not "Insights" (Figma
 moves). Two flags the brief turns on, `today.redesign` and `physiology.card`, change nothing today: no screen reads them.
 
 | Key | Frame | App counterpart today | Verdict | The main differences | → |
@@ -153,13 +154,15 @@ Risks:
   legend, chips and list; dots at 3:1); a floor for fatigued (A-5).
 - **AX3.** The figure keeps its size; legend, chips, date bar and list wrap; the summary strip becomes one column.
 - **Shoulders.** `Schultern` is one group per pose (one path per side) for three served muscles; the mapping needs a
-  rule (A-2). Nacken and Schienbein have no contract key (A-3).
+  rule (A-2). Nacken and Schienbein have no contract key (A-3). **Decided 2026-12-08:** one shape per side with the
+  lowest freshness of the three (A-2); Nacken and Schienbein grey, not tappable (A-3). The shoulder split under
+  "Figma moves" below is dropped. All of A-1 to A-7: `muscle-map/ui.md` §7.
 
 Owner decisions: A-0 to A-7 (§4). Design note first: ios-architect on where the path data lives and how the figure is
 cached and drawn (a new resource and a drawing layer).
 
-Figma moves: remove the anatomy toggle (the profile's sex picks the figure); split the shoulder into front, side and
-rear; the catalog's muscle names (Breiter Rückenmuskel, Vorderer/Hinterer Oberschenkel, Bauchmuskulatur, Trapezmuskel,
+Figma moves: remove the anatomy toggle (the profile's sex picks the figure); ~~split the shoulder into front, side and
+rear~~ (dropped by A-2); the catalog's muscle names (Breiter Rückenmuskel, Vorderer/Hinterer Oberschenkel, Bauchmuskulatur, Trapezmuskel,
 Gesäßmuskulatur, Seitliche Bauchmuskulatur, Vordere/Seitliche/Hintere Schulter); `f1` without "noch 2,8", with the
 two-part load instead of "Diese Woche 620 · üblich 540–660", and without "erwartet 36,8" (it belongs to RYFT Age);
 `f9`/`f13` without "Letzte Einheit", ruler labels 50 and 80 at their values; `f10` without "Verteilung", with "aus
@@ -271,7 +274,8 @@ and soft light behind the content (`tokens.md` → Glass, decided 2026-12-03 for
 Data: none. **Size M.** Risks: contrast (the brief's rule 3 wins over the look), blur cost per frame on long lists,
 sheets on sheets. 13 Dec: not with B0 and C1–C4 in the same three days; first after the beta (D-1), so that A, B and
 the rest are built on the glass components rather than restyled later.
-Owner decisions: D-1, D-2 (§4). Figma moves: nothing (the frames already draw it); app tokens stay (`tokens.md`).
+Owner decisions: D-1, D-2 (§4). Figma moves: nothing (the frames already draw it); app tokens stay (`tokens.md`; reversed on 2026-12-08: the app
+takes Figma's values, ADR 0030).
 
 ### E. Today's sheets and details (`t2`–`t7`)
 
@@ -325,6 +329,10 @@ names. **Size M.** Owner decisions: round 1's Q21–Q26 stand; C-2 (share of nee
 Not built: the eight-step bar as drawn (first run counts the account's own steps, rule 2), category switches on the
 notification step (`o8`, round 1's Q10). **Size M.** Owner decisions: H-1, H-2 (§4). Figma moves: skip on About you
 and Wear, the Health primer before iOS's sheet, no height, neutral progress with a spoken caption.
+
+**Changed 2026-12-08 (light mode program, ADR 0030):** Figma wins, so the progress keeps the frames' look: the active
+step is the volt marker (with the 1 pt ink outline in light), done steps are ink, upcoming ones `ring`. It still counts
+the account's own steps, not a fixed eight, and keeps the spoken caption ("Step 3 of 6").
 
 ### I. Insights and RYFT Age (`i1`–`i6`)
 
@@ -468,13 +476,13 @@ applies where not repeated. Hand these keys to the designer session.
 
 | Key | Change | Rule |
 | --- | --- | --- |
-| all | The glass is kept; type sizes and muted text colours per `tokens.md`; `Erkenntnisse`; 44 pt targets; draw loading, empty, offline/stale, gated and building states | 3, 4, 5 |
+| all | The glass is kept on the dark page `Prototyp` (the light page `Hell · App` has solid cards and no background light, ADR 0030 §5); type sizes and muted text colours per `tokens.md`; `Erkenntnisse`; 44 pt targets; draw loading, empty, offline/stale, gated and building states | 3, 4, 5 |
 | `o1`–`o3` | The catalog's words ("Konto erstellen"); Apple's own button label; the Google button as built; no fixed 8-step bar (first run counts the account's own steps) | 2, 5 |
-| `o4`–`o8` | Skip on About you and Wear; the Health primer before iOS's sheet with the honest write disclosure; neutral progress with a spoken step caption; no height (not served) | 1, 2 |
+| `o4`–`o8` | Skip on About you and Wear; the Health primer before iOS's sheet with the honest write disclosure; ~~neutral progress~~ the frames' progress (volt active step, decided 2026-12-08, §2 H) with a spoken step caption, counting the account's own steps; no height (not served) | 1, 2 |
 | `t1` | `Tagesform`; "Nicht ganz gut drauf? Status setzen"; the variants without a check-in and without a brief; the sync line; what follows the brief | 1, 2, 5 |
 | `t2`, `t3`, `f1` | No "noch …" (not served); the target band only from `strain_target`; no personal recovery range | 1 |
 | `t5`, `t6` | Five statuses incl. "Kein Status", the catalog's words; the 1–10 scales and soreness | 1, 5 |
-| `f1`, `f7`–`f13` | No anatomy toggle; shoulders split into three; the catalog's muscle names; "Diese Woche · üblich" → two-part load; no "erwartet" on Fitness; no "Letzte Einheit"; no "Verteilung"; muscular load "aus protokollierten Sätzen"; contributions from strength sessions only | 1, 5 |
+| `f1`, `f7`–`f13` | No anatomy toggle; ~~shoulders split into three~~ one shoulder shape per side (A-2, 2026-12-08); the catalog's muscle names; "Diese Woche · üblich" → two-part load; no "erwartet" on Fitness; no "Letzte Einheit"; no "Verteilung"; muscular load "aus protokollierten Sätzen"; contributions from strength sessions only | 1, 5 |
 | `f2`–`f6` | No Watch-start promise; no pace; `Ausdauerfitness`; no expected band or watch attribution; two load parts, no 30 % marker | 1, 5 |
 | `n2`–`n11` | Hints as text (no answer chips) or marked as pending a contract change; one analysis screen with honest steps; no plausibility callout; totals only from served values; the balanced consent with Anthropic (USA); the catalog's words; the declined, offline, used-up, expired and no-match states | 1, 2, 5 |
 | `n12`–`n14` | No "Zuletzt"/"Eigene" scopes; `Tägliche Nährstoffziele` as an editable form; no computed breakdown | 1, 5 |
