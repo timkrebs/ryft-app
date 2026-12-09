@@ -28,6 +28,12 @@ struct PushStringsTests {
         "COACH_GUARDRAIL_BODY": ("Open RYFT to see what changed and why.", "Öffne RYFT, um zu sehen, was sich geändert hat und warum."),
     ]
 
+    static let redacted: [String: (en: String, de: String)] = [
+        "PUSH_OTHER_ACCOUNT_TITLE": ("RYFT", "RYFT"),
+        "PUSH_OTHER_ACCOUNT_BODY": ("Open RYFT to see this notification.",
+                                    "Öffne RYFT, um diese Mitteilung zu sehen."),
+    ]
+
     /// The coach's stance words, English and German (`coach.stance.*`): a push never says the stance.
     static let stanceWords = ["build", "hold", "ease", "recover", "paused",
                               "aufbauen", "halten", "leichter", "regenerieren", "pausiert"]
@@ -55,9 +61,9 @@ struct PushStringsTests {
     }
 
     /// iOS reads a push's `loc-key` from the main bundle's table: the built app carries the keys in both languages.
-    @Test(arguments: keys.keys.sorted())
+    @Test(arguments: (Array(keys.keys) + Array(redacted.keys)).sorted())
     func theBuiltAppResolvesThem(_ key: String) throws {
-        let expected = try #require(Self.keys[key])
+        let expected = try #require(Self.keys[key] ?? Self.redacted[key])
         for (language, text) in [("en", expected.en), ("de", expected.de)] {
             let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"), "no \(language).lproj")
             let bundle = try #require(Bundle(path: path))

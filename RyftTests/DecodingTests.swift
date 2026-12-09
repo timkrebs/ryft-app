@@ -100,12 +100,14 @@ struct DecodingTests {
     }
 
     /// The `ryft` object of an alert and of the silent refresh (API.md → Push notifications).
-    @Test func pushInfo() throws {
+    @Test func alertAndSilentRefreshDecodeTheRecipientAccount() throws {
         struct Payload: Decodable { let ryft: RyftPushInfo }
         let alert = try Fixture.decode(Payload.self, "push_alert").ryft
+        #expect(alert.account == "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01")
         #expect(alert.category == "MORNING_SCORE" && alert.day == "2026-10-19")
         #expect(alert.url == "https://ryftlab.de/day/2026-10-19" && alert.kind == nil)
         let refresh = try Fixture.decode(Payload.self, "push_refresh").ryft
+        #expect(refresh.account == "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01")
         #expect(refresh.kind == "refresh" && refresh.category == nil && refresh.url == nil)
     }
 

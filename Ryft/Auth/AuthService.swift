@@ -171,7 +171,7 @@ enum Nonce {
 @Observable
 final class AuthService {
     static let shared = AuthService(client: SupabaseConfig.current.map(SupabaseAuthClient.init(config:)),
-                                    ledger: .live)
+                                    ledger: .live, recipientDefaults: PushRecipient.sharedDefaults)
 
     /// Accounts need at least this many characters (the Supabase project's
     /// minimum must not be higher).
@@ -237,7 +237,35 @@ final class AuthService {
     private(set) var user: Auth.User?
     /// The session's phase (`AuthMachine`): restoring → signedOut / signingIn / signedIn
     /// / refreshing / expired. `state` is the coarser view `RootView` switches on.
-    private(set) var phase: AuthPhase = .restoring
+    private(set) var phase: AuthPhase = .restoring {
+        didSet {
+            if oldValue == .restoring, phase != .restoring {
+                restoreTimeout?.cancel()
+                restoreTimeout = nil
+                let waiters = restoreWaiters.values
+                restoreWaiters.removeAll()
+                for waiter in waiters { waiter.resume() }
+            }
+        }
+    }
+
+    private let recipientDefaults: UserDefaults?
+    @ObservationIgnored private var restoreTimeout: Task<Void, Never>?
+    @ObservationIgnored private var restoreWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+
+    /// The push receipt cancels its wait at its own deadline, including during a background launch.
+    func awaitRestore() async {
+        guard isRestoring else { return }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { waiter in
+                if Task.isCancelled || !isRestoring { waiter.resume() } else { restoreWaiters[id] = waiter }
+            }
+        } onCancel: {
+            Task { @MainActor in self.restoreWaiters.removeValue(forKey: id)?.resume() }
+        }
+    }
+
     @ObservationIgnored private var machine: GKTableMachine<AuthPhase>!
     /// The SDK hasn't reported the stored session yet.
     var isRestoring: Bool { phase == .restoring }
@@ -344,7 +372,9 @@ final class AuthService {
          launchNotificationStep: @escaping @MainActor (Wipe) -> Void = AuthService.liveNotificationStep,
          deleteRemoteAccount: @escaping () async throws -> AccountDeleted = { try await APIClient.shared.deleteMe() },
          postAppleAuthorization: @escaping (String) async throws -> Void = { try await APIClient.shared.postAppleAuthorization(code: $0) },
-         ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }, authEntry: AuthEntry = SupabaseConfig.entry) {
+         ledger: WipeLedger? = nil, now: @escaping () -> Date = { Date() }, authEntry: AuthEntry = SupabaseConfig.entry,
+         recipientDefaults: UserDefaults? = nil, restoreClock: AppClock = SystemClock()) {
+        self.recipientDefaults = recipientDefaults
         self.client = client
         self.authEntry = authEntry
         self.settings = settings
@@ -355,6 +385,9 @@ final class AuthService {
         self.postAppleAuthorization = postAppleAuthorization
         self.ledger = ledger ?? WipeLedger(file: nil)
         self.now = now
+        #if DEBUG
+        if recipientDefaults != nil { observeAPIKeyAccount() }
+        #endif
         machine = AuthMachine.make { [weak self] to, _ in self?.phase = to }
         // Read the Keychain synchronously so a relaunch goes straight to Today; the
         // SDK refreshes an expired token in the background. Without a stored session
@@ -401,8 +434,9 @@ final class AuthService {
             }
         }
         if isRestoring {
-            Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2))
+            let deadline = restoreClock.uptime() + .seconds(2)
+            restoreTimeout = Task { [weak self] in
+                do { try await restoreClock.sleep(untilUptime: deadline) } catch { return }
                 if self?.isRestoring == true { self?.endRestoreSignedOut() }
             }
         }
@@ -413,7 +447,10 @@ final class AuthService {
         return isSignedIn ? .signedIn : .signedOut
     }
 
-    deinit { observation?.cancel() }
+    deinit {
+        observation?.cancel()
+        restoreTimeout?.cancel()
+    }
 
     var isConfigured: Bool { client != nil }
 
@@ -441,6 +478,22 @@ final class AuthService {
         if let email = user?.email, !email.isEmpty { return email }
         return String(localized: "Apple ID")
     }
+
+    #if DEBUG
+    /// API-key mode changes in Settings without an SDK session event.
+    private func observeAPIKeyAccount() {
+        withObservationTracking {
+            _ = settings.apiKeyMode
+            _ = settings.devAPIKey
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if session == nil { PushRecipient.store(accountID, in: recipientDefaults) }
+                observeAPIKeyAccount()
+            }
+        }
+    }
+    #endif
 
     private var staticBearer: String? {
         #if DEBUG
@@ -799,6 +852,7 @@ final class AuthService {
             await beforeSignOut?()
             guard generation == accountChanges else { return }
         }
+        PushRecipient.store(nil, in: recipientDefaults)
         // Leave `signedIn` first, so the SDK's own `.signedOut` event isn't read as an expiry.
         machine.enter(reason == .sessionExpired ? .expired : .signedOut)
         signOutNotice = reason.notice
@@ -1041,6 +1095,7 @@ final class AuthService {
             onAccountWillChange?(session?.user.id.uuidString, newSession?.user.id.uuidString, ending)
         }
         session = newSession
+        PushRecipient.store(accountID, in: recipientDefaults)
         user = newSession?.user
         // The machine follows the session (sign-outs set their phase before getting here).
         if newSession != nil {
@@ -1112,6 +1167,7 @@ final class AuthService {
 
     @discardableResult
     private func perform(_ wipe: Wipe) -> Bool {
+        PushRecipient.store(nil, in: recipientDefaults)
         // The upload hold ends even when the wipe runs before onboarding. Analytics keeps its hold for this account.
         if let account = wipe.account { ConsentState.clearUploadWithdrawalOnAccountChange(of: account, defaults: defaults) }
         // The check-in erasures this iPhone still owes RYFT are kept per account, beside it, through a sign-out and an

@@ -1,6 +1,8 @@
 import UIKit
 import UserNotifications
 
+extension UNMutableNotificationContent: PushAlertContent {}
+
 /// The recovery ring a `MORNING_SCORE` notification carries as its image, drawn
 /// by the Notification Service Extension (`RyftNotificationService`; this file
 /// is a member of both targets). The extension can't read the asset catalog,

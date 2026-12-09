@@ -7,30 +7,139 @@ struct PushHandlers {
     let registrar: PushRegistrar
     let router: DeepLinkRouter
     let coordinator: SyncCoordinator
+    let binding: @MainActor () -> AccountBinding
+    var restoring: @MainActor () -> Bool = { false }
+    var awaitRestore: @MainActor () async -> Void = {}
     /// The read record: saved before a silent push's completion handler lets iOS suspend the app.
-    let reads: ReadScheduler
+    let savePendingNow: @MainActor () -> Void
     var analytics: Analytics?
     /// The read-model writes submitted so far are readable (`Repository.settledBeforeCompletion`, at most 2 s): awaited
     /// before that completion too.
     var settled: @MainActor () async -> Void = {}
-    /// Who is signed in, and whether Demo data is shown: a local notification for another account (or arriving in Demo data,
-    /// the wake notification excepted) isn't presented and opens Today only (`PushPresentation`).
+    /// Who is signed in, and whether Demo data is shown, read when a notification is handled (after a cold launch too):
+    /// another account's alert isn't presented and opens Today only, and another account's silent refresh does nothing
+    /// (`PushPresentation`).
     var current: @MainActor () -> (account: String?, demo: Bool) = { (nil, false) }
+}
+
+/// Races one push callback's work against its deadline, including time spent waiting for launch and auth.
+@MainActor
+private final class PushReceipt<Result> {
+    private let clock: AppClock
+    private let deadline: Duration
+    private var completion: ((Result) -> Void)?
+    private var expiredResult: () -> Result
+    private var timer: Task<Void, Never>?
+    private var work: Task<Void, Never>?
+
+    init(clock: AppClock, deadline: Duration, onExpiry: @escaping () -> Result, completion: @escaping (Result) -> Void) {
+        self.clock = clock
+        self.deadline = deadline
+        expiredResult = onExpiry
+        self.completion = completion
+        timer = Task {
+            do { try await clock.sleep(untilUptime: deadline) } catch { return }
+            expire()
+        }
+    }
+
+    private func expire() {
+        guard completion != nil else { return }
+        work?.cancel()
+        complete(expiredResult())
+    }
+
+    /// Check the absolute deadline even if work and the timer became runnable in the same main-actor turn.
+    private var hasTime: Bool {
+        if clock.uptime() >= deadline { expire() }
+        return completion != nil
+    }
+
+    func start(_ operation: @escaping @MainActor () async -> Void) {
+        guard hasTime else { return }
+        work = Task {
+            if hasTime { await operation() }
+        }
+    }
+
+    func finish(_ result: Result) {
+        if hasTime { complete(result) }
+    }
+
+    private func complete(_ result: Result) {
+        guard let completion else { return }
+        self.completion = nil
+        timer?.cancel()
+        timer = nil
+        work = nil
+        completion(result)
+    }
+}
+
+private extension PushReceipt where Result == UIBackgroundFetchResult {
+    func refresh(day: String, account: String?, handlers: PushHandlers) {
+        start { [self] in
+            if account != nil, handlers.restoring() { await handlers.awaitRestore() }
+            guard hasTime else { return }
+            let current = handlers.current()
+            guard PushPresentation.refreshAllowed(account: account, currentAccount: current.account, isDemo: current.demo) else {
+                finish(.noData)
+                return
+            }
+            let binding = handlers.binding()
+            expiredResult = {
+                if binding == handlers.binding() { handlers.savePendingNow() }
+                return .failed
+            }
+            let outcome = await handlers.coordinator.run(.silentPush(days: [day], binding: binding), pushBudget: deadline - clock.uptime())
+            guard hasTime else { return }
+            guard binding == handlers.binding() else {
+                finish(.noData)
+                return
+            }
+            await handlers.settled()
+            guard hasTime else { return }
+            guard binding == handlers.binding() else {
+                finish(.noData)
+                return
+            }
+            handlers.savePendingNow()
+            expiredResult = { .failed }
+            finish(outcome.error == nil && !outcome.cancelled ? .newData : .failed)
+        }
+    }
 }
 
 /// UIKit's half of push: APNs token callbacks, the silent refresh, and taps
 /// (also the one that launched the app). Events that arrive before `handlers`
 /// is set (a cold launch from a notification) wait for it.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    private static var launchHandlers: PushHandlers?
+    private static weak var launchedDelegate: AppDelegate?
+    var clock: AppClock = SystemClock()
+
+    static func installAtLaunch(_ handlers: PushHandlers) {
+        if let launchedDelegate {
+            launchedDelegate.handlers = handlers
+        } else {
+            launchHandlers = handlers
+        }
+    }
+
     var handlers: PushHandlers? {
         didSet { flush() }
     }
 
-    private var waiting: [(PushHandlers) async -> Void] = []
+    private var waiting: [(PushHandlers) -> Void] = []
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Before launch finishes, or the tap that launched the app is lost.
+        Self.launchedDelegate = self
+        if let launchHandlers = Self.launchHandlers {
+            handlers = launchHandlers
+            Self.launchHandlers = nil
+        }
         UNUserNotificationCenter.current().delegate = self
         return true
     }
@@ -62,34 +171,37 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// within the background budget. The completion handler is always called.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        let deadline = clock.uptime() + Self.silentPushBudget
         guard case .refresh(let day) = PushMessage(userInfo: userInfo) else {
             completionHandler(.noData)
             return
         }
-        perform { handlers in
-            completionHandler(await Self.refresh(day: day, handlers: handlers))
-        }
-    }
-
-    /// A silent push's work: the coordinator's run within `silentPushBudget`, then the read record's
-    /// pending save, since iOS may suspend the app as soon as the completion handler is called.
-    @MainActor
-    static func refresh(day: String, handlers: PushHandlers) async -> UIBackgroundFetchResult {
-        let coordinator = handlers.coordinator
-        let deadline = Task {
-            try? await Task.sleep(for: silentPushBudget)
-            await coordinator.cancel()
-        }
-        // Only the day the platform scored: it may end a wait for that day. Refreshing
-        // always takes today along (`AppState.refreshDays`).
-        let outcome = await coordinator.run(.silentPush(days: [day]))
-        deadline.cancel()
-        await handlers.settled()
-        handlers.reads.savePendingNow()
-        return outcome.error == nil && !outcome.cancelled ? .newData : .failed
+        let account = PushRecipient.account(in: userInfo)
+        let receipt = PushReceipt(clock: clock, deadline: deadline, onExpiry: { .failed }, completion: completionHandler)
+        whenInstalled { [weak receipt] handlers in receipt?.refresh(day: day, account: account, handlers: handlers) }
     }
 
     // MARK: UNUserNotificationCenterDelegate
+
+    static let notificationRestoreBudget: Duration = .seconds(3)
+
+    private func withNotificationHandlers(account: String?, _ handle: @escaping @MainActor (PushHandlers?) async -> Void) {
+        guard account != nil else {
+            perform { await handle($0) }
+            return
+        }
+        let deadline = clock.uptime() + Self.notificationRestoreBudget
+        let receipt = PushReceipt<PushHandlers?>(clock: clock, deadline: deadline, onExpiry: { self.handlers }) { handlers in
+            Task { await handle(handlers) }
+        }
+        whenInstalled { [weak receipt] handlers in
+            guard let receipt else { return }
+            receipt.start {
+                if handlers.restoring() { await handlers.awaitRestore() }
+                receipt.finish(handlers)
+            }
+        }
+    }
 
     /// In the foreground: a banner too, since the score is the news; as `PushPresentation` says per category.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
@@ -98,11 +210,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let category = request.content.categoryIdentifier
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: request.content.userInfo)
-        perform { handlers in
+        willPresent(category: category, isLocal: isLocal, account: account, completion: completionHandler)
+    }
+
+    func willPresent(category: String, isLocal: Bool, account: String?, completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        withNotificationHandlers(account: account) { handlers in
+            guard let handlers else {
+                completion([])
+                return
+            }
             let now = handlers.current()
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal, account: account,
                                                           currentAccount: now.account, isDemo: now.demo)
-            completionHandler(PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches))
+            completion(PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches))
         }
     }
 
@@ -114,25 +234,34 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let message = PushMessage(userInfo: content.userInfo)
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: content.userInfo)
-        perform { handlers in
+        didReceive(message: message, action: actionIdentifier, category: content.categoryIdentifier, isLocal: isLocal,
+                   account: account, completion: completionHandler)
+    }
+
+    func didReceive(message: PushMessage?, action: String, category: String, isLocal: Bool, account: String?, completion: @escaping () -> Void) {
+        withNotificationHandlers(account: account) { handlers in
+            guard let handlers else {
+                completion()
+                return
+            }
             let now = handlers.current()
-            let matches = PushPresentation.accountMatches(category: content.categoryIdentifier, isLocal: isLocal,
+            let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal,
                                                           account: account, currentAccount: now.account, isDemo: now.demo)
-            Self.trackNotificationOpen(actionIdentifier: actionIdentifier, categoryIdentifier: content.categoryIdentifier,
+            Self.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category,
                                        account: account, currentAccount: now.account, isDemo: now.demo,
-                                       analytics: handlers.analytics)
-            switch PushPresentation.route(message: message, category: content.categoryIdentifier, accountMatches: matches) {
+                                       isLocal: isLocal, analytics: handlers.analytics)
+            switch PushPresentation.route(message: message, category: category, accountMatches: matches) {
             case .todayThenSync:
                 // No URL: Today, and a sync.
                 await handlers.router.open(.day(.now))
-                completionHandler()
+                completion()
                 await handlers.coordinator.run(.userInitiated)
             case .open(let url):
                 await handlers.router.open(url)
-                completionHandler()
+                completion()
             case .today:
                 await handlers.router.open(.today)
-                completionHandler()
+                completion()
             }
         }
     }
@@ -140,9 +269,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// Local requests carry their owner. Remote alerts need the same proof even when routing allows an unbound alert.
     @MainActor
     static func trackNotificationOpen(actionIdentifier: String, categoryIdentifier: String,
-                                      account: String?, currentAccount: String?, isDemo: Bool, analytics: Analytics?) {
+                                      account: String?, currentAccount: String?, isDemo: Bool, isLocal: Bool = true,
+                                      analytics: Analytics?) {
         guard actionIdentifier == UNNotificationDefaultActionIdentifier, !isDemo,
-              PushPresentation.boundToCurrentAccount(account, currentAccount: currentAccount),
+              PushPresentation.boundToCurrentAccount(account, currentAccount: currentAccount, isLocal: isLocal),
               let group = AnalyticsNotificationGroup(categoryIdentifier: categoryIdentifier) else { return }
         analytics?.track(.notificationOpened(group))
     }
@@ -150,8 +280,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // MARK: queue
 
     private func perform(_ work: @escaping (PushHandlers) async -> Void) {
+        whenInstalled { handlers in Task { await work(handlers) } }
+    }
+
+    private func whenInstalled(_ work: @escaping (PushHandlers) -> Void) {
         if let handlers {
-            Task { await work(handlers) }
+            work(handlers)
         } else {
             waiting.append(work)
         }
@@ -161,6 +295,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         guard let handlers else { return }
         let queued = waiting
         waiting = []
-        for work in queued { Task { await work(handlers) } }
+        for work in queued { work(handlers) }
     }
 }

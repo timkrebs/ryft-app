@@ -78,6 +78,13 @@ struct RyftApp: App {
         let screens = ScreenModels(state: state, sync: .shared, coordinator: coordinator,
                                    store: .shared, library: .shared, trainSync: .shared, train: .shared)
         _screens = State(initialValue: screens)
+        let pushEnv = state.env
+        AppDelegate.installAtLaunch(PushHandlers(registrar: screens.push, router: screens.router, coordinator: coordinator,
+                                                 binding: { AccountBinding(pushEnv) }, restoring: { pushEnv.auth.isRestoring },
+                                                 awaitRestore: { await pushEnv.auth.awaitRestore() }, savePendingNow: pushEnv.reads.savePendingNow,
+                                                 analytics: pushEnv.analytics,
+                                                 settled: { await state.repository.settledBeforeCompletion() },
+                                                 current: { (pushEnv.auth.accountID, pushEnv.isDemo) }))
         // Sign-out first deletes this phone's push registration, while the session still works.
         AuthService.shared.beforeSignOut = { [push = screens.push] in await push.signOut() }
         // The local reminders follow a successful sync, the notification preferences, `push.enabled`, the journal and the
@@ -200,7 +207,7 @@ struct RyftApp: App {
                 .toggleStyle(.ryft)
                 // Signed out, or a different account: forget the previous user's screens.
                 .onChange(of: auth.accountID) { old, new in
-                    Task { await coordinator.cancel() }
+                    Task { await coordinator.cancel(preservingPushesFor: AccountBinding(env)) }
                     // A workout asked for before, or the previous account's open one, doesn't carry over.
                     WorkoutLauncher.discardPending()
                     trainCoordinator.accountChanged()
@@ -329,15 +336,6 @@ struct RyftApp: App {
                 #if canImport(Sentry) && !DEBUG
                 .task(priority: .utility) { await env.resolveCrashReportingConfiguration() }
                 #endif
-                .task {
-                    appDelegate.handlers = PushHandlers(registrar: screens.push, router: screens.router,
-                                                        coordinator: coordinator, reads: state.env.reads,
-                                                        analytics: env.analytics,
-                                                        settled: { [repository = state.repository] in
-                                                            await repository.settledBeforeCompletion()
-                                                        },
-                                                        current: { [env = state.env] in (env.auth.accountID, env.isDemo) })
-                }
                 // Back online: upload what HealthKit collected meanwhile, then reload.
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }
