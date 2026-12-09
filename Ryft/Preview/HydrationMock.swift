@@ -13,7 +13,7 @@ enum HydrationMock {
 
     static var banner: HydrationScanCoordinator.Banner {
         .init(logID: id(3), tagName: bottle.name, volumeMl: 500, todayTotalMl: 1_250, goalMl: 2_950, shownAt: .now,
-              serving: .init(volumeMl: 500, caffeineMg: nil))
+              serving: .init(volumeMl: 500, caffeineMg: nil), source: .nfc)
     }
 
     private static func id(_ value: UInt8) -> UUID {
@@ -107,7 +107,7 @@ enum HydrationMock {
         let (env, store, _, _) = graph(.deleted)
         let preset = mode.isSetup ? nil : (mode.revision == 2 ? tags(at: .now).mug : bottle)
         return DarkPreview {
-            NFCTagSetupSheet(store: store, tagID: preset?.tagId ?? id(5), mode: mode, preset: preset,
+            NFCTagSetupSheet(store: store, tagID: preset?.tagId ?? id(5), mode: mode, source: .settings, preset: preset,
                              writer: StickerWriter(error: writeError), writeError: writeError)
                 .presentedRoot()
         }

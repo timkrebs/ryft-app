@@ -7,7 +7,7 @@ import Testing
 // `Analytics` the way RootView does: routing picks the screen and `firstRunScreenShown` counts its presentation.
 
 /// What keeps the question from showing although the first run has reached it.
-enum AnalyticsStepBlocker:CaseIterable, Sendable, CustomTestStringConvertible {
+enum AnalyticsStepBlocker: CaseIterable, Sendable, CustomTestStringConvertible {
     case flagOff, analyticsNull, invalidDestination, demo, noopSink, sinkCannotSend
 
     var testDescription: String { "\(self)" }
@@ -115,6 +115,33 @@ struct AnalyticsOnboardingStepTests {
         #expect(rig.sink.captures == [FakeAnalyticsSink.Capture(name: "onboarding_step", properties: ["step": "health"])])
         #expect(rig.sink.calls.count == 2)
         if case .start = rig.sink.calls[0] {} else { Issue.record("the start comes first: \(rig.sink.calls)") }
+    }
+
+    @Test func theOnboardingFunnelOnlyCapturesResultsAfterOptIn() async {
+        let health = MockHealthStore()
+        health.access = .notAsked
+        let rig = StepRig(walk: true, health: health)
+        let version = "2026-12-17"
+        let now = rig.env.clock.now()
+        rig.api.remoteConfig = RemoteConfig(flags: rig.api.remoteConfig.flags, evaluatedAt: now, ttlSec: 60,
+                                            privacyPolicyVersion: version)
+        rig.api.accountConsent = Consent(policyVersion: version, grantedAt: now)
+        rig.api.betaAccess = true
+        await rig.finishTheStepsBeforeTheQuestion()
+        #expect(rig.model.firstRunScreen == .analytics)
+        #expect(rig.tracked.isEmpty)
+        #expect(rig.nothingSent)
+
+        rig.model.answerAnalytics(true, for: AccountBinding(rig.env))
+        #expect(rig.sink.captures.isEmpty)
+        #expect(rig.model.firstRunScreen == .health)
+        rig.model.firstRunScreenShown(.health)
+        rig.model.healthIntroAnswered(.continued)
+        #expect(rig.tracked == [.onboardingStep(.health), .onboardingStepResult(.health, .continued)])
+        #expect(rig.sink.captures == [
+            .init(name: "onboarding_step", properties: ["step": "health"]),
+            .init(name: "onboarding_step_result", properties: ["step": "health", "result": "continued"]),
+        ])
     }
 
     @Test func aNewPolicyOnHealthSendsAnotherConsentStepEvent() async throws {

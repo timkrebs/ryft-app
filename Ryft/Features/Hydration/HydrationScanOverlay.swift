@@ -80,7 +80,7 @@ struct HydrationScanOverlay: ViewModifier {
         switch presentation {
         case .setup(let id, let revision):
             NFCTagSetupSheet(store: store, tagID: id, mode: revision.map { .restore($0) } ?? .setup,
-                             preset: store.deletedTagSnapshot(id), didSave: coordinator.finishSetup)
+                             source: .nfc, preset: store.deletedTagSnapshot(id), didSave: coordinator.finishSetup)
         case .duplicate(let tag, _):
             HydrationDuplicateSheet(tag: tag, logAgain: coordinator.logAgain, changeLast: coordinator.changeLastToHalf,
                                    deleteLast: coordinator.deleteLast, canChangeLast: coordinator.canChangeLastToHalf)

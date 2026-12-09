@@ -33,6 +33,68 @@ struct PushCategoryPlaceholderTests {
 }
 
 struct PushPresentationTests {
+    @Test @MainActor func onlyDefaultTapsWithAKnownCategoryAreTracked() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        let unknown = "A personal category"
+        func open(_ action: String, _ category: String) {
+            AppDelegate.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category, account: "acct-a",
+                                              currentAccount: "acct-a", isDemo: false, analytics: rig.analytics)
+        }
+        open(UNNotificationDefaultActionIdentifier, unknown)
+        open(UNNotificationDismissActionIdentifier, PushCategories.bedtime)
+        open("CUSTOM_ACTION", PushCategories.bedtime)
+        #expect(tracked.isEmpty)
+        #expect(AnalyticsNotificationGroup(categoryIdentifier: unknown) == nil)
+
+        for id in PushCategories.ids { open(UNNotificationDefaultActionIdentifier, id) }
+        let groups = ["score", "score", "score", "sync", "coach", "score", "sleep", "journal", "sleep"]
+        #expect(tracked.map(\.properties) == groups.map { ["category": $0] })
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(!value.contains(unknown))
+            }
+        }
+    }
+
+    @Test @MainActor func tappingAnotherAccountsNotificationDoesNotTrackAnOpen() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                          categoryIdentifier: PushCategories.bedtime, account: "acct-a",
+                                          currentAccount: "acct-b", isDemo: false, analytics: rig.analytics)
+        #expect(tracked.isEmpty)
+    }
+
+    @Test @MainActor func notificationAnalyticsRequireOwnershipEvenWhenRemoteRoutingAllowsAnUnboundAlert() {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: "2026-12-17", inForce: "2026-12-17")
+        rig.optIn()
+        let current = "3E219E20-F901-43D0-B400-40CBE136E605"
+        func open(_ category: String, local: Bool, account: String?, routes: Bool) {
+            let info: [AnyHashable: Any] = ["ryft": account.map { ["account": $0] } ?? [:]]
+            let binding = PushPresentation.account(in: info)
+            #expect(PushPresentation.accountMatches(category: category, isLocal: local, account: binding,
+                                                    currentAccount: current, isDemo: false) == routes)
+            AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                              categoryIdentifier: category, account: binding, currentAccount: current,
+                                              isDemo: false, analytics: rig.analytics)
+        }
+
+        open("PR", local: false, account: nil, routes: true)
+        open("PR", local: false, account: "acct-a", routes: false)
+        #expect(rig.sink.captures.isEmpty)
+        open("PR", local: false, account: current.lowercased(), routes: true)
+        open("WAKE", local: true, account: current, routes: true)
+        #expect(rig.sink.captures == [
+            .init(name: "notification_opened", properties: ["category": "score"]),
+            .init(name: "notification_opened", properties: ["category": "sleep"]),
+        ])
+    }
+
     private let all: UNNotificationPresentationOptions = [.banner, .list, .sound]
     private let quiet: UNNotificationPresentationOptions = [.banner, .list]
 

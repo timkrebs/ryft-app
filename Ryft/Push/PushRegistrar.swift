@@ -381,6 +381,13 @@ enum PushPresentation {
         (userInfo["ryft"] as? [String: Any])?["account"] as? String
     }
 
+    static func boundToCurrentAccount(_ account: String?, currentAccount: String?) -> Bool {
+        guard let account, let currentAccount else { return false }
+        if account == currentAccount { return true }
+        guard let id = UUID(uuidString: account) else { return false }
+        return id == UUID(uuidString: currentAccount)
+    }
+
     static func accountMatches(category: String, isLocal: Bool, account: String?, currentAccount: String?,
                                isDemo: Bool) -> Bool {
         // Nobody signed in: nothing here is anyone's (a server alert that arrived after the wipe included).
@@ -389,7 +396,7 @@ enum PushPresentation {
         // Demo data hides the account's own, but not the wake notification: it carries no data, and the account's wake
         // time stays set while Demo data is shown (review N-2).
         if isDemo, category != PushCategories.wake { return false }
-        return account != nil && account == currentAccount
+        return boundToCurrentAccount(account, currentAccount: currentAccount)
     }
 
     static func options(category: String, isLocal: Bool, accountMatches: Bool) -> UNNotificationPresentationOptions {

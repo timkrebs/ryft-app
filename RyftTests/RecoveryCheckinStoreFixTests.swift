@@ -86,6 +86,10 @@ struct RecoveryCheckinStoreFixTests {
         flags.analytics = AnalyticsFixture.config
         rig.env.consentedPolicyVersion = { PolicySwitch.naming }
         rig.env.consent.consented(to: PolicySwitch.naming, at: rig.clock.now())
+        // A consent POST doesn't put a policy in force for analytics; a fresh config answer does (#218 r1).
+        let config = RemoteConfig(flags: [:], evaluatedAt: rig.clock.now(), ttlSec: 21_600,
+                                  privacyPolicyVersion: PolicySwitch.naming)
+        rig.env.consent.received(config, at: rig.clock.now(), binding: AccountBinding(rig.env))
         rig.env.analytics.setOptIn(true)
         await rig.store.load()
         try #require(rig.store.card == .due)
