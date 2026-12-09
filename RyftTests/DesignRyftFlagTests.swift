@@ -80,6 +80,34 @@ struct DesignRyftFlagTests {
         #expect(!launch().designRyftLatched)
     }
 
+    /// The owner's device check of PR 2 (2026-12-09): a signed-in account with a cached config that lacks the key, so
+    /// the first launch latches off; the override switched on in Feature flags; a full quit and relaunch. Both with the
+    /// session known at init and restored after it (`switchAccount` from nil), the relaunch reads on, and the Feature
+    /// flags screen says so.
+    @Test(arguments: [true, false])
+    func theOwnersSequenceReadsOnAfterRelaunch(sessionKnownAtInit: Bool) {
+        func open() -> FlagStore {
+            let flags = FlagStore(store: store, defaults: defaults, account: sessionKnownAtInit ? "a" : nil)
+            if !sessionKnownAtInit { flags.switchAccount("a") }
+            return flags
+        }
+        let seeded = FlagStore(store: store, defaults: defaults, account: "a")
+        seeded.apply(RemoteConfig(flags: ["train.enabled": true], evaluatedAt: date, ttlSec: 3600), fetchedAt: date)
+        let first = open()
+        #expect(!first.designRyftLatched && first.source(of: flag) == .compiled)
+        first.setOverride(flag, true)
+        #expect(first.isOn(flag) && !first.designRyftLatched)
+        #expect(FeatureFlagsDebugView.designRyftStatus(switchOn: first.isOn(flag), effective: first.designRyftLatched)
+            == "Switch on · effective this launch: off. Quit RYFT completely and open it again to apply.")
+        let relaunched = open()
+        #expect(relaunched.account == "a" && relaunched.evaluatedAt == date, "the account's cached config is shown")
+        #expect(relaunched.designRyftLatched && relaunched.isOn(flag) && relaunched.source(of: flag) == .override)
+        #expect(FeatureFlagsDebugView.designRyftStatus(switchOn: relaunched.isOn(flag), effective: relaunched.designRyftLatched)
+            == "Switch on · effective this launch: on")
+        #expect(RyftDesign.colorScheme(relaunched.designRyftLatched) == .light)
+        #expect(LaunchPolicy.decide(LaunchContext(designRyft: relaunched.designRyftLatched)) == .skip(.designRyft))
+    }
+
     /// Review of PR 2: toggling Demo data (or another account) while Profile is open re-latched the override set since
     /// launch and switched the window's design under the open sheet. The local part is the launch's.
     @Test func anOverrideSetAfterLaunchWaitsThroughScopeSwitches() {

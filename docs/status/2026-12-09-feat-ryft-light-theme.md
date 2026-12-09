@@ -33,6 +33,17 @@ PR `design: Theme, Typography, fonts and app.design_ryft` (`feat/ryft-light-them
 - **Sheets take the ink tint with the flag on** (`presentedRoot()` reads `\.designRyft`).
 - **With the flag on, a background launch still logs `skip-backgroundLaunch`;** the design skip comes after it.
 
+### Device check 1 (owner, iPhone 16 Pro, `f0ac0306`): "nothing changed"
+- **Cause:** the flag worked (reproduced: a signed-in account whose cached config lacks the key, override on, full
+  relaunch → latched on), but PR 2 restyles no screen. Every Nocturne screen draws its own dark colours and custom
+  bars, so the forced light scheme only darkens the clock and system titles, and the launch animation is skipped
+  anyway within 10 minutes of the last use (L9). The only screen in the new look sat three levels deep, and the
+  checklist promised light bars and sheets.
+- **Fix:** Feature flags opens with a "Ryft light design" card: the switch, the value this launch latched ("Switch on ·
+  effective this launch: on", or how to apply it), and a link to the Ryft light preview.
+  `DesignRyftFlagTests.theOwnersSequenceReadsOnAfterRelaunch` runs his sequence, with the session known at launch and
+  restored after it. `-RyftScreen feature-flags` captures the card.
+
 ### Open
 - PR 3: the shared components (card, score tile, buttons, chips, switch, headers, nav bar, pixel R lockup).
 - Nothing reads the new tokens outside the Debug preview yet; with the flag on, the screens keep their Nocturne
