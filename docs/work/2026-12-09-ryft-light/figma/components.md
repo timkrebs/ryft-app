@@ -46,3 +46,29 @@ The section labels these as isometric topic identifiers without measured values.
 | Box/Strain | `96:724` | `96:725` | `96:729` |
 | Box/Workouts | `96:730` | `96:731` | `96:735` |
 | Box/Nutrition · Journal | `96:736` | `96:737` | `96:741` |
+
+## Measured components
+
+Dimensions are Figma canvas units at 1×, expressed in points for iOS. Padding excludes the stroke. Colour names refer to `Theme.Ryft` and text styles to `RyftType`. [Colour and spacing tokens](../tokens.md) · [Type styles](../type.md) · [Design System screenshot, 1144 × 2048](components/design-system.png)
+
+- [Score tiles](components/score-tile.md)
+- [Metric tile](components/metric-tile.md)
+- [Recovery topic pill](components/topic-pill.md)
+- [Buttons](components/button.md)
+- [Chips](components/chip.md)
+- [Switches](components/switch.md)
+- [Docked navigation bar](components/nav-bar.md)
+- [Screen header](components/screen-header.md)
+- [Brand header](components/brand-header.md)
+- [Pixel R and wordmark](components/logo.md)
+- [Today section header, card and status marks](components/section-header-card.md)
+
+## Deviations
+
+- Score tiles use a 6 pt value-to-unit gap. The metric tile uses the same 6 pt gap and 10 pt between rows.
+- The Recovery pill uses 6 pt vertical and 10 pt trailing padding and a 10 pt square mark. Its fill is `paper`, with `recoveryPrimary` confined to the mark.
+- The primary button has 22 pt leading and 6 pt trailing padding and a 15 pt arrow. The secondary label uses `body` and both chip labels use `bodySmall`. The type guide assigns `button` to these controls.
+- Switches have 3 pt padding and 22 pt thumbs. The on thumb starts at x = 21 pt. The off outline is `line` in Figma, while the control-contrast rule specifies `ink`.
+- Tabs have a 5 pt icon-to-label gap. Both headers use a 15 pt plus. The brand header uses a 26 pt mark wrapper, (5, 3) pt mark offsets and a 10 pt gap to the wordmark. Button-arrow, header-plus and Today-chevron export bounds imply 1.2 pt strokes.
+- The Today brief has a 6 pt spacer, 6 pt macro-row and status-label gaps, a 14 pt status wrap gap, a 7 pt protein mark and a 1.6 pt carbohydrate outline. The ruler is 30 pt high with 1.5 pt highlighted ticks and pointer stem, a 10 × 7 pt head and a 21 pt stem. The kcal and gram units share the surrounding `body` or `bodySmall` run.
+- All exposed colour and text-style values map to the collection. All inspected component surfaces and marks with exposed styling have radius 0 and no shadow. SVG path paints that the reference code omits are identified in the group files.
