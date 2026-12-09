@@ -146,28 +146,22 @@ struct StrainPage: View {
     /// Previews and tests; nil follows the system.
     var reduceTransparency: Bool?
 
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScreenScaffold(showsHeader: false, lightArea: .fitness) {
             VStack(spacing: 0) {
-                header
-                if let line = content.dateLine {
-                    Text(verbatim: line)
-                        .font(.ryft(.label))
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, StrainLayout.dateLineGap)
-                        // The header's value says the day.
-                        .accessibilityHidden(true)
+                if structureV2 {
+                    ScreenHeaderStack {
+                        header
+                    } dates: {
+                        dateNavigation
+                    }
+                } else {
+                    header
+                    dateNavigation.padding(.top, legacyDateGap)
                 }
-                if case .issue(let issue) = content.status {
-                    RefreshIssueCard(issue: issue, isDemo: content.isDemo, retry: actions.refresh, signIn: actions.signIn)
-                        .padding(.top, StrainLayout.statusGap)
-                }
-                DateStrip(days: content.week, select: actions.select)
-                    .padding(.top, StrainLayout.stripGap)
                 if case .line(let line) = content.status {
                     SyncStatusLineView(line: line, retry: actions.refresh, alignment: .leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,6 +204,34 @@ struct StrainPage: View {
             // The coach row comes and goes with 250 ms opacity, what is below moving with it; a cut under Reduce Motion.
             .animation(Theme.Motion.respecting(reduceMotion), value: content.coachRow != nil)
         }
+    }
+
+    private var dateNavigation: some View {
+        VStack(spacing: StrainLayout.stripGap) {
+            if let line = content.dateLine {
+                Group {
+                    if designRyft {
+                        Text(verbatim: line).ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+                    } else {
+                        Text(verbatim: line).font(.ryft(.label)).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // The header's value says the day.
+                .accessibilityHidden(true)
+            }
+            if case .issue(let issue) = content.status {
+                RefreshIssueCard(issue: issue, isDemo: content.isDemo, retry: actions.refresh, signIn: actions.signIn)
+            }
+            DateStrip(days: content.week, select: actions.select)
+        }
+    }
+
+    private var legacyDateGap: CGFloat {
+        if content.dateLine != nil { return StrainLayout.dateLineGap }
+        if case .issue = content.status { return StrainLayout.statusGap }
+        return StrainLayout.stripGap
     }
 
     private var header: some View {
@@ -440,4 +462,9 @@ enum StrainPreview {
 #Preview("Fitness · new account") {
     NavigationStack { StrainPage(content: StrainPreview.fitnessContent(detail: MockData.fitnessNewAccount), structureV2: true) }
         .previewEnvironment(.preview(flags: [.structureV2: true]))
+}
+
+#Preview("Ryft Fitness") {
+    StrainView().ryftDesignPreview()
+        .previewEnvironment(.preview(flags: [.designRyft: true, .structureV2: true]))
 }
