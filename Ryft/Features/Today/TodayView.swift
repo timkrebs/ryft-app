@@ -554,7 +554,8 @@ struct TodayView: View {
             BriefCard(card, onWhy: { whyOpening = CoachWhyOpening() },
                       onCheckIn: recovery.sheetStatus == nil ? nil : { openCheckin() },
                       onSetup: setup.map { entry in { openSetup(entry) } },
-                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil)
+                      onStatus: athleteStatus.canSetStatus ? { openStatus() } : nil,
+                      onViewed: coachBrief.trackBriefViewed)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("coach.card")
         }

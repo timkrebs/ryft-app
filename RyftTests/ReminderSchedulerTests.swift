@@ -267,7 +267,7 @@ struct ReminderFallbackTests {
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: rig.state, sync: SyncService.ungated(env: rig.env),
                                                                apiStatus: APIStatus()),
                                           clock: rig.clock)
-        _ = await coordinator.run(.silentPush(days: ["2026-11-21"]))
+        _ = await coordinator.run(.silentPush(days: ["2026-11-21"], binding: AccountBinding(rig.env)))
         await rig.scheduler.rescheduleNow()
         #expect(rig.env.settings.lastSync == nil && rig.notifier.adds == 0)
     }

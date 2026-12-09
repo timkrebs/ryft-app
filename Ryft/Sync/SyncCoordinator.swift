@@ -51,7 +51,8 @@ protocol SyncSteps: AnyObject, Sendable {
     func awaiting(_ days: [String], generation: Int)
     /// A silent push named `days`: scored, whatever an earlier status read said. Before the refresh. Dropped for
     /// anyone but an account that can read the status: the push isn't demo data's, nor a signed-out phone's.
-    func scored(_ days: [String])
+    func scored(_ days: [String], binding: AccountBinding) -> Bool
+    var currentBinding: AccountBinding { get }
     /// The platform took a `.daysChanged` write to `days` (an upload's pages report themselves): a push before this
     /// isn't about it, and one after it keeps its word, however long the run that says the word waits behind another.
     func accepted(_ days: [String])
@@ -87,7 +88,8 @@ extension SyncSteps {
     func syncStatus(userInitiated: Bool) async throws -> SyncStatus { try await syncStatus() }
     /// Fakes that don't record the scoring words.
     func awaiting(_ days: [String], generation: Int) {}
-    func scored(_ days: [String]) {}
+    func scored(_ days: [String], binding: AccountBinding) -> Bool { isCurrent(binding) }
+    func isCurrent(_ binding: AccountBinding) -> Bool { binding == currentBinding }
     func accepted(_ days: [String]) {}
     /// Fakes that don't say: a run that sent nothing asks nothing.
     var readsScoringStatus: Bool { false }
@@ -149,7 +151,7 @@ actor SyncCoordinator {
         /// `BGProcessingTask`: the backfill, with minutes to spare.
         case processing
         /// A silent push: refresh these days, no upload.
-        case silentPush(days: [String])
+        case silentPush(days: [String], binding: AccountBinding)
         /// The platform took a change to these days that didn't come from HealthKit (an activity or a night the
         /// user added, edited or deleted; a training import): no upload, the scoring wait, then the refresh.
         /// Coalesces with a push into one wait for all the days; behind an upload trigger its days ride along.
@@ -162,6 +164,20 @@ actor SyncCoordinator {
             }
         }
 
+    }
+
+    private struct PushDays: Sendable {
+        var days: [AccountBinding: Set<String>] = [:]
+
+        mutating func add(_ trigger: Trigger) {
+            guard case .silentPush(let pushed, let binding) = trigger else { return }
+            days[binding, default: []].formUnion(pushed)
+        }
+
+        @MainActor
+        func current(in steps: SyncSteps) -> (key: AccountBinding, value: Set<String>)? {
+            days.first { steps.isCurrent($0.key) }
+        }
     }
 
     struct Outcome: Equatable, Sendable {
@@ -193,15 +209,37 @@ actor SyncCoordinator {
     private let clock: AppClock
     /// The silent push's "scored" for a pipeline that waits for it.
     private let scoring = ScoringSignal()
-    private var running: Task<Outcome, Never>?
+    /// Only the coordinator mutates a run. A queued run keeps its callers when its pipeline starts.
+    private final class Run {
+        var task: Task<Outcome, Never>
+        var hasOtherCaller = false
+        var pushes: [UUID: AsyncStream<Outcome>.Continuation] = [:]
+        var outcome: Outcome?
+
+        init(_ task: Task<Outcome, Never>) { self.task = task }
+
+        func finish(_ outcome: Outcome) {
+            self.outcome = outcome
+            for push in pushes.values {
+                push.yield(outcome)
+                push.finish()
+            }
+            pushes.removeAll()
+        }
+    }
+
+    private var running: Run?
     private var runningID: UUID?
     /// What `running` runs: a sync button joins only a run that uploads (`runHomeSync`).
     private var runningTrigger: Trigger?
-    private var queued: Task<Outcome, Never>?
+    private var runningPushOwners: Set<AccountBinding> = []
+    private var queued: Run?
     private var queuedTrigger: Trigger?
     /// `.daysChanged` days that joined the queued rerun: awaited and refreshed even when an upload trigger won the
     /// merge (`merge` keeps one trigger).
     private var queuedDays: Set<String> = []
+    /// A push's days keep their owner even when an upload or local write wins the merge.
+    private var queuedPushDays = PushDays()
     /// HealthKit deliveries waiting for the queued rerun's upload.
     private var queuedAfterUpload: [@Sendable () -> Void] = []
     /// Where the app is, from its lifecycle (RyftApp: the scene phase, and the launch state
@@ -230,19 +268,29 @@ actor SyncCoordinator {
     /// A rerun waits behind the running sync.
     var hasQueuedRun: Bool { queued != nil }
     /// What that rerun will run, the triggers merged so far.
-    var queuedRunTrigger: Trigger? { queuedTrigger }
+    var queuedRunTrigger: Trigger? {
+        switch queuedTrigger {
+        case .daysChanged(let changed):
+            return .daysChanged(days: Set(changed).union(queuedPushDays.days.values.flatMap { $0 }).sorted())
+        case .silentPush(_, let binding):
+            return .silentPush(days: (queuedPushDays.days[binding] ?? []).sorted(), binding: binding)
+        default:
+            return queuedTrigger
+        }
+    }
 
     /// Manual and foreground requests share the current run and never queue a second upload.
     func runHomeSync(_ trigger: Trigger, afterUpload: @escaping @Sendable () -> Void) async -> Outcome {
         if let running, let runningTrigger, runningTrigger.uploads {
             // The pull's other reads should go on when the upload ends or its head start expires.
             defer { afterUpload() }
-            return await running.value
+            return await result(of: running, until: nil)
         }
         // A run that sends nothing (a push, an activity's days) or one already queued: Apple Health still has to be
         // read, so this is the one rerun after it, as on every other trigger.
         if running != nil || queued != nil { return await run(trigger, afterUpload: afterUpload) }
-        return await start(trigger, afterUpload: [afterUpload], home: true).value
+        let run = start(trigger, afterUpload: [afterUpload], home: true)
+        return await result(of: run, until: nil)
     }
 
     /// One foreground check when no upload is due. The successful status read may unblock the indicator.
@@ -270,36 +318,77 @@ actor SyncCoordinator {
     /// HealthKit delivery's completion) is called as soon as the upload step is over,
     /// however it ended; a joined rerun calls it after its own upload.
     @discardableResult
-    func run(_ trigger: Trigger, afterUpload: (@Sendable () -> Void)? = nil) async -> Outcome {
+    func run(_ trigger: Trigger, pushBudget: Duration? = nil, afterUpload: (@Sendable () -> Void)? = nil) async -> Outcome {
+        let pushDeadline = pushBudget.map { clock.uptime() + $0 }
         if case .daysChanged(let days) = trigger { await steps.accepted(days) }
-        if case .silentPush(let days) = trigger {
+        if case .silentPush(let days, let binding) = trigger {
             // The platform's word that these days are scored, before any refresh: the waiting run's, or its own.
-            await steps.scored(days)
+            guard !Task.isCancelled, await steps.scored(days, binding: binding), !Task.isCancelled else {
+                return Outcome(cancelled: true)
+            }
             // The push a waiting pipeline was waiting for: it refreshes those days now; nothing to queue.
-            if let current = running, await scoring.signal(Set(days)) {
-                // A sync button's wait only ends on a `current` status (API.md → The sync button): the push makes it
-                // ask now, and refreshes with it. The push doesn't wait for the person's run, so its budget's
-                // `cancel()` can't stop it.
-                if await scoring.waitsForStatus { return Outcome() }
-                return await current.value
+            if let current = running {
+                switch await scoring.signal(Set(days), binding: binding) {
+                case .join: return await result(of: current, until: pushDeadline)
+                // The sync button asks for a current status now. The push can complete while that run continues.
+                case .pollStatus: return Outcome()
+                case nil: break
+                }
             }
         }
-        guard let current = running else { return await start(trigger, afterUpload: afterUpload.map { [$0] } ?? []).value }
+        if pushBudget != nil, Task.isCancelled { return Outcome(cancelled: true) }
+        guard let current = running ?? queued else {
+            var pushes = PushDays()
+            pushes.add(trigger)
+            let run = start(trigger, afterUpload: afterUpload.map { [$0] } ?? [], pushes: pushes)
+            return await result(of: run, until: pushDeadline)
+        }
         // Busy: one rerun after the current one, shared by every trigger meanwhile.
         if let afterUpload { queuedAfterUpload.append(afterUpload) }
         if case .daysChanged(let days) = trigger { queuedDays.formUnion(days) }
+        queuedPushDays.add(trigger)
         if let queued {
             queuedTrigger = merge(queuedTrigger, trigger)
-            return await queued.value
+            return await result(of: queued, until: pushDeadline)
         }
         queuedTrigger = trigger
-        let next = Task(priority: trigger.priority) { [weak self] () -> Outcome in
-            _ = await current.value
+        let next = Task(priority: trigger.priority) { [weak self, previous = current.task] () -> Outcome in
+            _ = await previous.value
             guard let self else { return Outcome(cancelled: true) }
             return await self.startQueued()
         }
-        queued = next
-        return await next.value
+        let run = Run(next)
+        queued = run
+        return await result(of: run, until: pushDeadline)
+    }
+
+    /// Each receipt stops waiting at its own deadline. The last push can cancel a run it owns exclusively.
+    private func result(of run: Run, until deadline: Duration?) async -> Outcome {
+        guard let deadline else {
+            run.hasOtherCaller = true
+            return await run.task.value
+        }
+        let id = UUID()
+        let (results, waiter) = AsyncStream<Outcome>.makeStream()
+        // The run can finish while a push is signalling a scoring wait.
+        if let outcome = run.outcome {
+            waiter.yield(outcome)
+        } else {
+            run.pushes[id] = waiter
+        }
+        let timer = Task {
+            do { try await clock.sleep(untilUptime: deadline) } catch { return }
+            waiter.finish()
+        }
+        var iterator = results.makeAsyncIterator()
+        let outcome = await iterator.next()
+        timer.cancel()
+        run.pushes.removeValue(forKey: id)
+        if let outcome, !Task.isCancelled, clock.uptime() < deadline { return outcome }
+        if run.outcome == nil, !run.hasOtherCaller, run.pushes.isEmpty {
+            if queued === run { dropQueued() } else { run.task.cancel() }
+        }
+        return Outcome(cancelled: true)
     }
 
     /// Runs `trigger` only when no sync is running or queued (checked and started in one step); nil otherwise. For a
@@ -318,10 +407,17 @@ actor SyncCoordinator {
         _ = try? await steps.syncStatus(userInitiated: true)
     }
 
-    /// Stops the running pipeline and drops a queued rerun (its deliveries are completed).
-    func cancel() {
-        running?.cancel()
-        dropQueued()
+    /// On an account switch a push for the incoming session may already be running or queued behind the old one.
+    /// Background expiry cancels all work.
+    func cancel(preservingPushesFor binding: AccountBinding? = nil) {
+        if binding.map(runningPushOwners.contains) != true { running?.task.cancel() }
+        if let binding, let days = queuedPushDays.days[binding] {
+            queuedTrigger = .silentPush(days: days.sorted(), binding: binding)
+            queuedDays = []
+            queuedPushDays.days = [binding: days]
+        } else {
+            dropQueued()
+        }
     }
 
     /// The app went to the background: the page being uploaded finishes and the upload
@@ -334,16 +430,18 @@ actor SyncCoordinator {
         if await steps.isUploading {
             await steps.stopAfterCurrentPage()
         } else {
-            running.cancel()
+            running.task.cancel()
         }
-        _ = await running.value
+        _ = await running.task.value
     }
 
     private func dropQueued() {
-        queued?.cancel()
+        queued?.task.cancel()
+        queued?.finish(Outcome(cancelled: true))
         queued = nil
         queuedTrigger = nil
         queuedDays = []
+        queuedPushDays = PushDays()
         let waiting = queuedAfterUpload
         queuedAfterUpload = []
         waiting.forEach { $0() }
@@ -352,20 +450,28 @@ actor SyncCoordinator {
     private func startQueued() async -> Outcome {
         // Cancelled (dropQueued completed its deliveries): the queue may already hold a
         // replacement, which isn't this task's to take.
-        guard !Task.isCancelled else { return Outcome(cancelled: true) }
+        guard !Task.isCancelled, let queuedRun = queued else { return Outcome(cancelled: true) }
         let trigger = queuedTrigger ?? .background
         let afterUpload = queuedAfterUpload
         let days = queuedDays.sorted()
+        let pushes = queuedPushDays
         queued = nil
         queuedTrigger = nil
         queuedAfterUpload = []
         queuedDays = []
-        return await start(trigger, afterUpload: afterUpload, alsoAwaiting: days).value
+        queuedPushDays = PushDays()
+        let task = start(trigger, afterUpload: afterUpload, alsoAwaiting: days, pushes: pushes, promoting: queuedRun).task
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     /// `alsoAwaiting`: `.daysChanged` days merged into an upload trigger's run.
     private func start(_ trigger: Trigger, afterUpload: [@Sendable () -> Void],
-                       alsoAwaiting extraDays: [String] = [], home: Bool = false) -> Task<Outcome, Never> {
+                       alsoAwaiting extraDays: [String] = [], pushes: PushDays = PushDays(), home: Bool = false,
+                       promoting queuedRun: Run? = nil) -> Run {
         let id = UUID()
         // A BG task only ever runs in the background; everything else follows the app.
         let background = inBackground || trigger == .processing
@@ -379,24 +485,28 @@ actor SyncCoordinator {
                                         if background { return true }
                                         return await self?.inBackground ?? true
                                     },
-                                    afterUpload: afterUpload, alsoAwaiting: extraDays, home: home)
+                                    afterUpload: afterUpload, alsoAwaiting: extraDays, pushes: pushes, home: home)
             }
-            await self?.finished(id, backlog: outcome.backlog && !outcome.cancelled && outcome.error == nil,
-                                 trigger: trigger, background: background, home: home)
+            await self?.finished(id, outcome: outcome, trigger: trigger, background: background, home: home)
             return outcome
         }
-        running = task
+        let run = queuedRun ?? Run(task)
+        run.task = task
+        running = run
         runningID = id
         runningTrigger = trigger
-        return task
+        if case .silentPush = trigger { runningPushOwners = Set(pushes.days.keys) }
+        return run
     }
 
-    private func finished(_ id: UUID, backlog: Bool, trigger: Trigger, background: Bool, home: Bool) {
+    private func finished(_ id: UUID, outcome: Outcome, trigger: Trigger, background: Bool, home: Bool) {
         guard runningID == id else { return }
+        running?.finish(outcome)
         running = nil
         runningID = nil
         runningTrigger = nil
-        guard backlog else { return }
+        runningPushOwners = []
+        guard outcome.backlog, !outcome.cancelled, outcome.error == nil else { return }
         // In the background the backfill task takes the rest (it loops by itself when it's
         // the one running).
         if background || inBackground {
@@ -404,23 +514,21 @@ actor SyncCoordinator {
             return
         }
         // The first score is on screen; the rest of the upload follows.
-        if queued != nil {
+        if let queued {
+            queued.hasOtherCaller = true
             // The queued rerun uploads it, even if all that was queued is a push's refresh.
             queuedTrigger = merge(queuedTrigger, .backlog)
         } else {
             // Started (and registered) now, so a cancel() right after finds it.
-            _ = start(.backlog, afterUpload: [], home: home)
+            start(.backlog, afterUpload: [], home: home).hasOtherCaller = true
         }
     }
 
-    /// A silent push's days join whatever else is waiting; with a `.daysChanged` they're one wait for all the
-    /// days. Any upload trigger wins over both (a `.daysChanged`'s days ride along in `queuedDays`).
+    /// An upload wins over local writes, and local writes win over pushes. Bound days travel in `queuedPushDays`.
     private func merge(_ a: Trigger?, _ b: Trigger) -> Trigger {
         switch (a, b) {
-        case (.silentPush(let x)?, .silentPush(let y)): return .silentPush(days: Array(Set(x + y)).sorted())
-        case (.silentPush(let x)?, .daysChanged(let y)), (.daysChanged(let x)?, .silentPush(let y)),
-             (.daysChanged(let x)?, .daysChanged(let y)):
-            return .daysChanged(days: Array(Set(x + y)).sorted())
+        case (.daysChanged(let x)?, .daysChanged(let y)): return .daysChanged(days: Array(Set(x + y)).sorted())
+        case (.daysChanged(let days)?, .silentPush): return .daysChanged(days: days)
         case (.silentPush?, _), (.daysChanged?, _): return b
         case (let a?, _): return a.priority >= b.priority ? a : b
         case (nil, _): return b
@@ -429,17 +537,18 @@ actor SyncCoordinator {
 
     // MARK: the pipeline
 
-    /// `body`, or `CancellationError` once `limit` passed on the clock (the body is cancelled then;
+    /// `body`, or `CancellationError` once `deadline` passed on the clock (the body is cancelled then;
     /// its scheduled reads let their callers go at once).
-    private static func within(_ limit: Duration, _ clock: AppClock,
+    private static func within(_ deadline: Duration, _ clock: AppClock,
                                _ body: @escaping @Sendable () async throws -> Void) async throws {
         try await withThrowingTaskGroup(of: Bool.self) { group in
             group.addTask {
+                guard clock.uptime() < deadline else { throw CancellationError() }
                 try await body()
                 return true
             }
             group.addTask {
-                try await clock.sleep(for: limit)
+                try await clock.sleep(untilUptime: deadline)
                 return false
             }
             let finished = try await group.next() ?? false
@@ -453,7 +562,7 @@ actor SyncCoordinator {
     private static func pipeline(_ trigger: Trigger, steps: SyncSteps, clock: AppClock, scoring: ScoringSignal,
                                  inBackground: @Sendable () async -> Bool,
                                  afterUpload: [@Sendable () -> Void], alsoAwaiting extraDays: [String],
-                                 home: Bool) async -> Outcome {
+                                 pushes: PushDays, home: Bool) async -> Outcome {
         var outcome = Outcome()
         // A HealthKit delivery's completion follows the upload step, however it ended.
         var uploadReported = false
@@ -464,7 +573,7 @@ actor SyncCoordinator {
         }
         defer { uploadDone() }
         // Whose words this run says: an account change or the demo switch during it forgets them (`awaiting`).
-        let generation = await steps.ledgerGeneration
+        let owner = await MainActor.run { (binding: steps.currentBinding, generation: steps.ledgerGeneration) }
         // An upload that ended early (failed, cancelled) after the platform accepted pages: those days are being
         // scored all the same (`touchedSoFar` is empty once the account is gone). Owed only once this run entered an
         // upload: before that, `touchedSoFar` is an earlier run's.
@@ -476,21 +585,28 @@ actor SyncCoordinator {
             let days = acceptedBefore.union(await steps.touchedSoFar).sorted()
             guard !days.isEmpty else { return }
             await scoring.written(days)
-            await steps.awaiting(days, generation: generation)
+            await steps.awaiting(days, generation: owner.generation)
         }
         do {
+            // Select the current account at run start. Only these pushed days can participate in the wait or refresh.
+            let admitted = await pushes.current(in: steps)
+            let pushed = admitted?.value ?? []
+            var independentlyTouched: Set<String> = []
             let touched: [String]
             switch trigger {
-            case .silentPush(let days):
+            case .silentPush:
                 uploadDone()
-                touched = days
-            case .daysChanged(let days):
+                guard !pushed.isEmpty else { return outcome }
+                touched = pushed.sorted()
+            case .daysChanged(let changed):
                 uploadDone()
+                independentlyTouched = Set(changed)
+                let days = pushed.isEmpty ? changed : pushed.union(changed).sorted()
                 touched = days
                 outcome.touched = days
                 try Task.checkCancellation()
                 await scoring.written(days)
-                await steps.awaiting(days, generation: generation)
+                await steps.awaiting(days, generation: owner.generation)
                 if await inBackground() {
                     // As after an upload in the background: the silent push refreshes once scoring is done.
                     try Task.checkCancellation()
@@ -498,7 +614,7 @@ actor SyncCoordinator {
                     return outcome
                 }
                 await steps.report(.awaitingScores)
-                outcome.polls = try await awaitScoring(days, steps, clock, scoring).polls
+                outcome.polls = try await awaitScoring(days, steps, clock, scoring, owner: owner).polls
             default:
                 let uploaded: [String]
                 (uploaded, outcome.attempts) = try await uploadWithBackoff(steps, clock, home: home,
@@ -512,6 +628,8 @@ actor SyncCoordinator {
                 if home {
                     written += await Set(steps.queuedUploadDays).subtracting(written).sorted()
                 }
+                independentlyTouched = Set(written)
+                written += pushed.subtracting(written).sorted()
                 outcome.touched = written
                 // Only an upload that sent something leaves a backlog to continue (offline,
                 // gated or demo uploads send nothing).
@@ -519,7 +637,7 @@ actor SyncCoordinator {
                 outcome.waitingForUnlock = await steps.isWaitingForUnlock
                 if !written.isEmpty {
                     await scoring.written(written)
-                    await steps.awaiting(written, generation: generation)
+                    await steps.awaiting(written, generation: owner.generation)
                 }
                 try Task.checkCancellation()
                 if await inBackground() {
@@ -534,7 +652,7 @@ actor SyncCoordinator {
                     touched = written
                     let receipt = await steps.lastUploadReceipt ?? SyncUploadReceipt(at: clock.now(), uptime: clock.uptime())
                     await steps.report(.awaitingScores)
-                    let wait = try await awaitScoring(touched, steps, clock, scoring, homeUpload: receipt)
+                    let wait = try await awaitScoring(touched, steps, clock, scoring, owner: owner, homeUpload: receipt)
                     outcome.polls = wait.polls
                     outcome.scoringTimedOut = wait.cutOff
                 } else if written.isEmpty {
@@ -552,12 +670,12 @@ actor SyncCoordinator {
                     touched = listed.days
                     async let stale: Void = steps.refreshStale()
                     await steps.report(.awaitingScores)
-                    outcome.polls = try await awaitScoring(touched, steps, clock, scoring, expected: listed.expected).polls
+                    outcome.polls = try await awaitScoring(touched, steps, clock, scoring, owner: owner, expected: listed.expected).polls
                     await stale
                 } else {
                     touched = written
                     await steps.report(.awaitingScores)
-                    outcome.polls = try await awaitScoring(touched, steps, clock, scoring).polls
+                    outcome.polls = try await awaitScoring(touched, steps, clock, scoring, owner: owner).polls
                 }
             }
             outcome.touched = touched
@@ -570,22 +688,14 @@ actor SyncCoordinator {
             // status, so the button can turn green after a HealthKit delivery's run too); the other days as before.
             let backgrounded = await inBackground()
             let confirmsToday = home || !backgrounded
+            let independent = independentlyTouched
             let refreshing: @Sendable () async throws -> Void = {
-                if confirmsToday {
-                    if !scoringTimedOut { await steps.reloadTodayAfterCurrent() }
-                    try await steps.refreshHomeDays(touched)
-                } else {
-                    try await steps.refreshDays(touched)
-                }
-                // Trends and insights depend on the days, not on each other.
-                try await withThrowingTaskGroup(of: Void.self) { group in
-                    group.addTask { try await steps.refreshTrends() }
-                    group.addTask { try await steps.refreshInsights() }
-                    try await group.waitForAll()
-                }
+                try await refreshAfterScoring(steps, touched: touched, independent: independent, binding: admitted?.key,
+                                              confirmsToday: confirmsToday, reloadToday: !scoringTimedOut)
             }
             if case .silentPush = trigger {
-                try await within(silentPushRefreshDeadline, clock, refreshing)
+                let end = clock.uptime() + silentPushRefreshDeadline
+                try await within(end, clock, refreshing)
             } else {
                 try await refreshing()
             }
@@ -600,6 +710,28 @@ actor SyncCoordinator {
             await steps.report(.failed)
         }
         return outcome
+    }
+
+    @MainActor
+    private static func refreshAfterScoring(_ steps: SyncSteps, touched: [String], independent: Set<String>,
+                                            binding: AccountBinding?, confirmsToday: Bool, reloadToday: Bool) async throws {
+        let owner = binding.flatMap { steps.isCurrent($0) ? $0 : nil }
+        let days = owner == nil && binding != nil ? touched.filter(independent.contains) : touched
+        guard binding == nil || !days.isEmpty else { return }
+        // The individual reads can wait again for a request slot. Carry the owner to the actual fetch as well.
+        try await ReadScheduler.$requiredBinding.withValue(owner) {
+            if confirmsToday, reloadToday { await steps.reloadTodayAfterCurrent() }
+            if let owner, !steps.isCurrent(owner) { return }
+            if confirmsToday {
+                try await steps.refreshHomeDays(days)
+            } else {
+                try await steps.refreshDays(days)
+            }
+            if let owner, !steps.isCurrent(owner) { return }
+            async let trends: Void = steps.refreshTrends()
+            async let insights: Void = steps.refreshInsights()
+            _ = try await (trends, insights)
+        }
     }
 
     /// The upload, retried on transient failures with exponential backoff. The days an attempt touched before it
@@ -661,12 +793,9 @@ actor SyncCoordinator {
     /// are refreshed either way. Home waits for a current status at a fixed interval, for three minutes
     /// from the last accepted page. A push still updates the ledger during that wait.
     private static func awaitScoring(_ days: [String], _ steps: SyncSteps, _ clock: AppClock,
-                                     _ scoring: ScoringSignal, expected override: Int? = nil,
+                                     _ scoring: ScoringSignal, owner: (binding: AccountBinding, generation: Int), expected override: Int? = nil,
                                      homeUpload: SyncUploadReceipt? = nil) async throws -> (polls: Int, cutOff: Bool) {
-        await scoring.begin(Set(days), requiresStatus: homeUpload != nil)
-        // The days it may give up on belong to this phone's word as it is now (an account change or the demo switch
-        // forgets them).
-        let generation = await steps.ledgerGeneration
+        await scoring.begin(Set(days), owner: owner.binding, requiresStatus: homeUpload != nil)
         let signpost = Signposts.sync.beginInterval("score-wait", id: Signposts.sync.makeSignpostID(),
                                                     "\(days.count) days")
         var polls = 0
@@ -722,10 +851,10 @@ actor SyncCoordinator {
                 nextPoll = clock.uptime() + delay
             }
         } catch {
-            await scoring.end(cutOff: false, generation: generation)
+            await scoring.end(cutOff: false, generation: owner.generation)
             throw error
         }
-        await scoring.end(cutOff: cutOff, generation: generation)
+        await scoring.end(cutOff: cutOff, generation: owner.generation)
         return (polls, cutOff)
     }
 
@@ -744,8 +873,8 @@ actor SyncCoordinator {
 /// silent push, or from a `GET /v1/me/sync` answer. A word that comes between two waits
 /// is kept, so the next wait returns at once.
 actor ScoringSignal {
-    /// The days the pipeline waits for; `nil` when none does.
-    private var awaited: Set<String>?
+    /// The run's account and the days it still waits for.
+    private var awaited: (owner: AccountBinding, days: Set<String>)?
     /// Days a wait gave up on at the cut-off while the platform still listed them: a run that sent nothing doesn't
     /// wait for them again, until a write touches them or this phone's word is forgotten (`waitedOutGeneration`).
     private var waitedOut: Set<String> = []
@@ -757,8 +886,8 @@ actor ScoringSignal {
     /// The wait that's open; a parked half that arrives after it closed returns at once.
     private var open: UUID?
 
-    func begin(_ days: Set<String>, requiresStatus: Bool = false) {
-        awaited = days
+    func begin(_ days: Set<String>, owner: AccountBinding, requiresStatus: Bool = false) {
+        awaited = (owner, days)
         done = false
         self.requiresStatus = requiresStatus
     }
@@ -768,7 +897,7 @@ actor ScoringSignal {
     func end(cutOff: Bool, generation: Int) {
         if cutOff, let awaited {
             forget(unless: generation)
-            waitedOut.formUnion(awaited)
+            waitedOut.formUnion(awaited.days)
         }
         awaited = nil
         done = false
@@ -817,20 +946,20 @@ actor ScoringSignal {
         }
     }
 
-    /// A sync button's wait is open: only a `current` status ends it (`confirmCurrentStatus`).
-    var waitsForStatus: Bool { awaited != nil && requiresStatus }
+    enum Match: Sendable {
+        case join, pollStatus
+    }
 
-    /// A push arrived for `days`: `true` when a pipeline waits for one of them. It ends an ordinary wait; a sync
-    /// button's wait stops sleeping and asks for the status at once.
-    func signal(_ days: Set<String>) -> Bool {
-        guard let awaited, !awaited.isDisjoint(with: days) else { return false }
+    /// Only the owner's push for an awaited day can wake this run. Return how it matched before the wait can end.
+    func signal(_ days: Set<String>, binding: AccountBinding) -> Match? {
+        guard let awaited, awaited.owner == binding, !awaited.days.isDisjoint(with: days) else { return nil }
         if requiresStatus {
             waiting?.resume(returning: false)
             waiting = nil
-        } else {
-            finish()
+            return .pollStatus
         }
-        return true
+        finish()
+        return .join
     }
 
     func confirmCurrentStatus() {
@@ -841,8 +970,8 @@ actor ScoringSignal {
     /// `GET /v1/me/sync` answered: the awaited days still pending, and whether a gate stands.
     func answer(pending: Set<String>, gated: Bool) {
         guard let current = awaited, !requiresStatus, !Task.isCancelled else { return }
-        let left = current.intersection(pending)
-        awaited = left
+        let left = current.days.intersection(pending)
+        awaited = (current.owner, left)
         if gated || left.isEmpty { finish() }
     }
 
@@ -1008,11 +1137,14 @@ final class LiveSyncSteps: SyncSteps {
         sync.awaiting(days)
     }
 
-    /// `AppDelegate.refresh` forwards every push and `run` says its word first, so the admission is asked here: a push
-    /// delayed past a sign-out or into demo data is nobody's, and would bring back the ledger the switch cleared.
-    func scored(_ days: [String]) {
-        guard readsScoringStatus else { return }
-        sync.scored(days)
+    var currentBinding: AccountBinding { AccountBinding(state.env) }
+
+    /// The account check and the ledger write run in the same main-actor turn.
+    @discardableResult
+    func scored(_ days: [String], binding: AccountBinding) -> Bool {
+        guard !Task.isCancelled, binding.isCurrent(in: state.env) else { return false }
+        if readsScoringStatus { sync.scored(days) }
+        return true
     }
 
     func accepted(_ days: [String]) {

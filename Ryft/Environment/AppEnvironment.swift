@@ -33,7 +33,7 @@ final class AppEnvironment {
     let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
-    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor)
+    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor, clock: clock)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
     let content: ContentSource
@@ -64,7 +64,7 @@ final class AppEnvironment {
                                        guard let auth = self?.auth, !auth.isLeaving else { return nil }
                                        return auth.session?.user.id.uuidString
                                    },
-                                   policy: { [weak self] in self?.analyticsPolicy ?? .unknown })
+                                   policy: { [weak self] in self?.analyticsPolicy ?? .unknown }, clock: clock)
     private let crashReportingSDK: CrashReportingSDK
     private let initialCrashReportingConfiguration: CrashReportingConfiguration?
     private let crashReportingCacheDirectory: URL?
@@ -95,8 +95,11 @@ final class AppEnvironment {
     /// so does one whose `DELETE` is still out, whatever a `GET /v1/me` stored meanwhile shows.
     var analyticsPolicy: Analytics.PolicyStanding {
         let withdrawn = consentWithdrawn
-        return .init(consented: withdrawn ? nil : consentedPolicyVersion(), inForce: consent.latestPolicyVersion,
-                     consentWithdrawn: withdrawn)
+        let answer = consent.analyticsConfigPolicy
+        let validity = answer?.validity.flatMap { $0.contains(clock) ? $0 : nil }
+        return .init(consented: withdrawn ? nil : consentedPolicyVersion(),
+                     inForce: validity == nil ? nil : answer?.version,
+                     consentWithdrawn: withdrawn, validity: validity)
     }
 
     private var consentWithdrawn: Bool {

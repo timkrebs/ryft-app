@@ -588,6 +588,7 @@ final class AppState {
         auth.onLeaveStart = { [weak self] in
             self?.env.crashReporting.accountWillLeave()
             self?.env.analytics.reevaluate()
+            self?.env.mealPhotoPendingDeletion.forget()
         }
         if let account = auth.accountID {
             env.activities.purge(notBelongingTo: account)

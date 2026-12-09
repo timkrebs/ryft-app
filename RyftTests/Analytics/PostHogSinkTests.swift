@@ -206,7 +206,8 @@ struct PostHogConfigurationTests {
     /// One denied key anywhere drops the whole event: on a catalogue event, and on a lifecycle event.
     @Test(arguments: ["hrv_ms", "sleep_duration", "weight", "food_name", "query", "kcal", "Sleep_Hours", "EMAIL", "quality_score"])
     func aDeniedKeyDropsTheWholeEvent(_ key: String) {
-        #expect(PostHogSink.sanitized(event: "nutrition_search_completed", properties: Self.searchCompleted.merging([key: "1"]) { _, new in new }) == nil, "catalogue: \(key)")
+        let search = Self.searchCompleted.merging([key: "1"]) { _, new in new }
+        #expect(PostHogSink.sanitized(event: "nutrition_search_completed", properties: search) == nil, "catalogue: \(key)")
         #expect(PostHogSink.sanitized(event: "Application Opened", properties: ["$app_version": "1.0", key: "1"]) == nil, "lifecycle: \(key)")
         #expect(PostHogSink.sanitized(event: "screen_viewed", properties: ["screen": "today", key: 1]) == nil, "non-string value: \(key)")
     }
@@ -268,8 +269,8 @@ private final class BatchRecorder: URLProtocol {
         sentEvents.withLock { $0 = [] }
     }
 
-    override nonisolated class func canInit(with request: URLRequest) -> Bool { true }
-    override nonisolated class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override nonisolated static func canInit(with request: URLRequest) -> Bool { true }
+    override nonisolated static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override nonisolated func startLoading() {
         guard let url = request.url,
@@ -402,6 +403,33 @@ struct PostHogFenceTests {
         let batch = try request("https://eu.i.posthog.com/batch")
         #expect(PostHogFence.blocks(batch, session: PostHogFence.self))
         #expect(PostHogFence.blocks(batch, session: PostHogFence.makeSession()), "a session no one authorized")
+    }
+
+    @Test func aBatchCannotLeaveAfterMonotonicExpiryEvenBeforeTheQueueIsPurged() throws {
+        let clock = TestClock()
+        let batch = try request("https://eu.i.posthog.com/batch")
+        let destination = try #require(AnalyticsDestination(AnalyticsFixture.config))
+        let fake = try Fake()
+        try? FileManager.default.removeItem(at: testProject)
+        let sink = sinkWithBuildDropped(root: fake.root, defaults: AnalyticsRig.freshDefaults())
+        defer {
+            sink.stop()
+            fake.remove()
+            try? FileManager.default.removeItem(at: testProject)
+        }
+        let validity = Analytics.PolicyValidity(received: .zero, deadline: .seconds(60), receivedWall: clock.now())
+        #expect(sink.setBatchValidity(validity, clock: clock))
+        #expect(sink.start(destination, newID: false))
+        let session = try #require(sink.fenceSession)
+        #expect(!PostHogFence.blocks(batch, session: session))
+        clock.advance(by: .seconds(30))
+        clock.set(clock.now().addingTimeInterval(-3))
+        #expect(!PostHogFence.blocks(batch, session: session))
+        clock.advance(by: .seconds(30))
+        #expect(PostHogFence.blocks(batch, session: session))
+        let renewed = Analytics.PolicyValidity(received: .seconds(60), deadline: .seconds(120), receivedWall: clock.now())
+        #expect(!sink.setBatchValidity(renewed, clock: clock))
+        #expect(PostHogFence.blocks(batch, session: session))
     }
 
     /// Only the event batch may leave, and only for the authorized session.

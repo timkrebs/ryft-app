@@ -1456,6 +1456,14 @@ struct ResourceState: Codable, Equatable, Sendable {
 final class ReadScheduler {
     /// Scoring polls wait for their next interval before retrying a failed status read.
     @TaskLocal static var automaticRetries = true
+    /// Pushed days retain their admitted session through fan-out, the request budget and retries.
+    @TaskLocal static var requiredBinding: AccountBinding?
+
+    private var bindingIsCurrent: Bool {
+        guard let binding = Self.requiredBinding else { return true }
+        guard let env else { return false }
+        return binding.isCurrent(in: env)
+    }
     /// Not observed: every read changes these (a journal's, config's or Train's too). Screens read
     /// what they need through `onChange` (AppState's stored summary) or `revision` (Sync details).
     @ObservationIgnored private(set) var states: [ReadResource: ResourceState] = [:]
@@ -1690,7 +1698,7 @@ final class ReadScheduler {
     /// when nothing is sent (offline, signed out, held back: `hold`). No await: two callers can't both start one.
     private func enter<T: Sendable>(_ key: ReadKey, mode: ReadMode, userInitiated: Bool, store: Store?,
                                     _ fetch: @escaping @MainActor () async throws -> T) -> Outcome? {
-        guard hold(key, userInitiated: userInitiated) == nil else { return nil }
+        guard bindingIsCurrent, hold(key, userInitiated: userInitiated) == nil else { return nil }
         if let flight = flights[key] {
             let needsFollowUp: Bool
             if case .changed(let since) = mode {
@@ -1800,7 +1808,7 @@ final class ReadScheduler {
                 try await budget.acquire(key.resource.priority, maxHold: policy.retryAfterCap)
             } catch let held as RequestBudget.HeldBack {
                 signposts.endInterval("budget", queued)
-                guard env?.auth.accountID == account, !Task.isCancelled else { throw CancellationError() }
+                guard bindingIsCurrent, env?.auth.accountID == account, !Task.isCancelled else { throw CancellationError() }
                 // The rate limit holds every start back longer than this read may wait: it fails as the
                 // 429 behind the hold would (the busy card, `retryNotBefore` for automatic reads).
                 let error = APIError.http(429, "", retryAfter: held.seconds)
@@ -1815,7 +1823,13 @@ final class ReadScheduler {
                                                   "\(key.resource.rawValue, privacy: .public) try \(attempt + 1)")
             let outcome: Result<T, Error>
             do {
-                outcome = .success(try await APIClient.$singleAttempt.withValue(true) { try await fetch() })
+                outcome = .success(try await APIClient.$singleAttempt.withValue(true) {
+                    guard bindingIsCurrent else { throw CancellationError() }
+                    if let binding = Self.requiredBinding, !binding.demo, binding.account != nil, let env {
+                        return try await env.auth.withBoundAccount(binding, operation: fetch)
+                    }
+                    return try await fetch()
+                })
             } catch {
                 outcome = .failure(error)
             }
@@ -1829,7 +1843,7 @@ final class ReadScheduler {
             await budget.release(holdBack: holdBack)
             // Signed out or another account meanwhile: the answer isn't theirs, and neither is its outcome.
             // Stopped by `cancelAll()` (a reset): nothing is recorded or stored.
-            guard env?.auth.accountID == account, !Task.isCancelled else { throw CancellationError() }
+            guard bindingIsCurrent, env?.auth.accountID == account, !Task.isCancelled else { throw CancellationError() }
             switch outcome {
             case .success(let value):
                 succeeded(key.resource)

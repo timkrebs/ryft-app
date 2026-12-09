@@ -630,7 +630,7 @@ final class OnboardingCoordinator {
     /// `onboarding_step_result` counts the first run only: a gate shown again later as a sheet (a new policy, a warning
     /// invite) isn't part of the new-account funnel (review round 1).
     private func trackFirstRunResult(_ step: OnboardingStepName, _ result: OnboardingStepResult) {
-        guard isFirstRun, !env.isDemo else { return }
+        guard isFirstRun, !env.isDemo, env.analytics.optIn == .optedIn else { return }
         env.analytics.track(.onboardingStepResult(step, result))
     }
 

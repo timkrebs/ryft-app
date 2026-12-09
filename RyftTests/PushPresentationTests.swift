@@ -33,6 +33,68 @@ struct PushCategoryPlaceholderTests {
 }
 
 struct PushPresentationTests {
+    @Test @MainActor func onlyDefaultTapsWithAKnownCategoryAreTracked() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        let unknown = "A personal category"
+        func open(_ action: String, _ category: String) {
+            AppDelegate.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category, account: "acct-a",
+                                              currentAccount: "acct-a", isDemo: false, analytics: rig.analytics)
+        }
+        open(UNNotificationDefaultActionIdentifier, unknown)
+        open(UNNotificationDismissActionIdentifier, PushCategories.bedtime)
+        open("CUSTOM_ACTION", PushCategories.bedtime)
+        #expect(tracked.isEmpty)
+        #expect(AnalyticsNotificationGroup(categoryIdentifier: unknown) == nil)
+
+        for id in PushCategories.ids { open(UNNotificationDefaultActionIdentifier, id) }
+        let groups = ["score", "score", "score", "sync", "coach", "score", "sleep", "journal", "sleep"]
+        #expect(tracked.map(\.properties) == groups.map { ["category": $0] })
+        for event in tracked {
+            for (key, value) in event.properties {
+                #expect(AnalyticsCatalog.events[event.name]?[key]?.contains(value) == true)
+                #expect(!value.contains(unknown))
+            }
+        }
+    }
+
+    @Test @MainActor func tappingAnotherAccountsNotificationDoesNotTrackAnOpen() {
+        let rig = AnalyticsRig()
+        var tracked: [AnalyticsEvent] = []
+        rig.analytics.onTrack = { tracked.append($0) }
+        AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                          categoryIdentifier: PushCategories.bedtime, account: "acct-a",
+                                          currentAccount: "acct-b", isDemo: false, analytics: rig.analytics)
+        #expect(tracked.isEmpty)
+    }
+
+    @Test @MainActor func notificationAnalyticsRequireOwnershipEvenWhenRemoteRoutingAllowsAnUnboundAlert() {
+        let rig = AnalyticsRig()
+        rig.policy.standing = .init(consented: "2026-12-17", inForce: "2026-12-17")
+        rig.optIn()
+        let current = "3E219E20-F901-43D0-B400-40CBE136E605"
+        func open(_ category: String, local: Bool, account: String?, routes: Bool) {
+            let info: [AnyHashable: Any] = ["ryft": account.map { ["account": $0] } ?? [:]]
+            let binding = PushPresentation.account(in: info)
+            #expect(PushPresentation.accountMatches(category: category, isLocal: local, account: binding,
+                                                    currentAccount: current, isDemo: false) == routes)
+            AppDelegate.trackNotificationOpen(actionIdentifier: UNNotificationDefaultActionIdentifier,
+                                              categoryIdentifier: category, account: binding, currentAccount: current,
+                                              isDemo: false, analytics: rig.analytics)
+        }
+
+        open("PR", local: false, account: nil, routes: true)
+        open("PR", local: false, account: "acct-a", routes: false)
+        #expect(rig.sink.captures.isEmpty)
+        open("PR", local: false, account: current.lowercased(), routes: true)
+        open("WAKE", local: true, account: current, routes: true)
+        #expect(rig.sink.captures == [
+            .init(name: "notification_opened", properties: ["category": "score"]),
+            .init(name: "notification_opened", properties: ["category": "sleep"]),
+        ])
+    }
+
     private let all: UNNotificationPresentationOptions = [.banner, .list, .sound]
     private let quiet: UNNotificationPresentationOptions = [.banner, .list]
 
@@ -67,10 +129,82 @@ struct PushPresentationTests {
         #expect(!matches(account: nil, current: "a"), "an earlier build's, without one")
         #expect(!matches(account: "a", current: nil))
         #expect(matches("MORNING_SCORE", local: false, account: nil, current: "a", demo: true),
-                "until API.md carries ryft.account (NT1)")
-        #expect(!matches("MORNING_SCORE", local: false, account: "a", current: "b"), "once it does, the same check")
+                "legacy server alert without an account")
+        #expect(!matches("MORNING_SCORE", local: false, account: "a", current: "b"), "D429 server alert for another account")
         #expect(!matches("MORNING_SCORE", local: false, account: nil, current: nil),
                 "nobody signed in: an alert that came after the wipe isn't shown")
+    }
+
+    @Test func serverAlertsCompareUUIDsAndRejectMalformedRecipients() throws {
+        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let current = try #require(UUID(uuidString: wire)).uuidString
+        #expect(PushPresentation.accountMatches(category: "PR", isLocal: false, account: wire, currentAccount: current, isDemo: false))
+        #expect(!PushPresentation.accountMatches(category: "PR", isLocal: false, account: "acct-b", currentAccount: "acct-b", isDemo: false))
+    }
+
+    @Test func refreshAllowedRequiresAMatchingLiveAccountWhenAddressed() throws {
+        let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let current = try #require(UUID(uuidString: mine)).uuidString
+        #expect(PushPresentation.refreshAllowed(account: mine, currentAccount: current, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: "acct-b", currentAccount: mine, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: nil, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: mine, isDemo: true))
+    }
+
+    @Test func refreshAllowedPreservesUnaddressedPushesFromOlderServers() {
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: false))
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: nil, isDemo: false))
+        #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
+    }
+
+    @Test func lockScreenRedactsOnlyUnverifiedAddressedAlerts() throws {
+        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let mine = try #require(UUID(uuidString: wire)).uuidString
+        let info = ["ryft": ["account": wire]]
+        #expect(!PushRecipient.lockScreenRedacts(userInfo: [:], sharedAccount: .unknown))
+        #expect(!PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(mine)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(UUID().uuidString)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": "acct-b"]], sharedAccount: .account("acct-b")))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": 42]], sharedAccount: .account(mine)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .signedOut))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .unknown))
+    }
+
+    @Test func redactionClearsScoreSubtitleAndAttachmentAndPreservesRouting() throws {
+        let content = UNMutableNotificationContent()
+        let info: [String: Any] = ["aps": ["category": "MORNING_SCORE", "alert": ["title-loc-args": ["82"]]],
+                                   "ryft": ["account": "acct-b", "day": "2026-11-21"]]
+        let ring = try #require(NotificationRing.attachment(for: info))
+        defer { try? FileManager.default.removeItem(at: ring.url) }
+        content.attachments = [ring]
+        content.title = "Recovery 82"
+        content.subtitle = "Day 21"
+        content.body = "Score 78"
+        content.userInfo = info
+        content.categoryIdentifier = "MORNING_SCORE"
+        content.threadIdentifier = "thread"
+        PushRecipient.redact(content)
+        #expect(content.title == "RYFT")
+        let expected = try #require(PushStringsTests.redacted["PUSH_OTHER_ACCOUNT_BODY"])
+        #expect([expected.en, expected.de].contains(content.body))
+        #expect((content.title + content.body).rangeOfCharacter(from: .decimalDigits) == nil)
+        #expect(content.attachments.isEmpty && content.subtitle.isEmpty)
+        #expect(NSDictionary(dictionary: content.userInfo).isEqual(to: info))
+        #expect(content.categoryIdentifier == "MORNING_SCORE" && content.threadIdentifier == "thread")
+    }
+
+    @Test func anotherAccountsServerAlertIsHiddenAndItsTapOpensToday() throws {
+        let category = "MORNING_SCORE"
+        let userInfo = ["ryft": ["category": category, "day": "2026-11-21",
+                                 "url": "https://ryftlab.de/day/2026-11-21", "account": "acct-b"]]
+        let account = PushPresentation.account(in: userInfo)
+        #expect(account == "acct-b")
+        let matches = PushPresentation.accountMatches(category: category, isLocal: false, account: account,
+                                                       currentAccount: "acct-a", isDemo: false)
+        #expect(!matches)
+        #expect(PushPresentation.options(category: category, isLocal: false, accountMatches: matches) == [])
+        let message = try #require(PushMessage(userInfo: userInfo))
+        #expect(PushPresentation.route(message: message, category: category, accountMatches: matches) == .today)
     }
 
     @Test("The tap: ryft.url, Today then a sync for SYNC_STALE, Today for bedtime and for another account's")

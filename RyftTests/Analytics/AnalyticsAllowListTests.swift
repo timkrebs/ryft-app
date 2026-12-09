@@ -41,7 +41,8 @@ struct AnalyticsBadValueRow: Sendable, CustomTestStringConvertible {
         AnalyticsBadValueRow(why: "two words", value: "two words"),
         AnalyticsBadValueRow(why: "empty", value: ""),
         AnalyticsBadValueRow(why: "a trailing newline", value: "1\n"),
-        AnalyticsBadValueRow(why: "a hyphen", value: "oat-meal"),
+        AnalyticsBadValueRow(why: "a hyphenated word", value: "oat-meal"),
+        AnalyticsBadValueRow(why: "an ISO date", value: "2026-12-08"),
     ]
 
     /// Safe words that aren't on `rank_position`'s list.
@@ -51,6 +52,7 @@ struct AnalyticsBadValueRow: Sendable, CustomTestStringConvertible {
         AnalyticsBadValueRow(why: "zero", value: "0"),
         AnalyticsBadValueRow(why: "a spelled-out plus", value: "10_plus"),
         AnalyticsBadValueRow(why: "a plain word", value: "secret_value_x"),
+        AnalyticsBadValueRow(why: "a bucket off this key's list", value: "2-3"),
     ]
 }
 
@@ -81,12 +83,13 @@ struct AnalyticsValueRow: Sendable, CustomTestStringConvertible {
     var testDescription: String { "\(value.debugDescription) ->\(unsafe ? "unsafe" : "safe")" }
 
     static let all: [AnalyticsValueRow] = [
-        "1", "true", "false", "1_2", "3_5", "21+", "10+", "5000+", "lt_250", "profile_button", "a",
+        "1", "true", "false", "1_2", "2-3", "3_5", "21+", "10+", "5000+", "lt_250", "profile_button", "a",
         String(repeating: "a", count: 40), String(repeating: "9", count: 40),
     ].map { AnalyticsValueRow(value: $0, unsafe: false) }
         + [
             "", "someone@example.com", "a@b", AllowListFixture.longLowercase, String(repeating: "a", count: 100), "Haferflocken",
-            "two words", "oat-meal", "a.b", "1\n", "\n", "é", "True", "A", " ", "1 ", "$lib", "a,b", "a/b", "😀",
+            "two words", "a.b", "1\n", "\n", "é", "True", "A", " ", "1 ", "$lib", "a,b", "a/b", "😀",
+            "123e4567-e89b-12d3-a456-426614174000", "2026-12-08", "oat-meal", "-1", "1-",
         ].map { AnalyticsValueRow(value: $0, unsafe: true) }
 }
 
@@ -134,7 +137,6 @@ struct AnalyticsAllowListTests {
             rig.analytics.track(event)
         }
         #expect(rig.refusals.isEmpty)
-        // Every event the policy names: the check-in is named by no version (`namingPolicyVersions`), so it never goes.
         let covered = AnalyticsEvent.everyCase.filter { Analytics.policyCovers($0.name, rig.policy.standing) }
         #expect(!covered.contains { $0.name == "recovery_checkin" || $0.name == "onboarding_step_result" })
         #expect(rig.sink.captures.map(\.name) == covered.map(\.name))
@@ -383,6 +385,49 @@ struct AnalyticsAllowListTests {
                 == .valueNotAllowed(event: name, key: "result"))
         #expect(AnalyticsCatalog.check(name: name, properties: ["step": "done", "result": "continued"])
                 == .valueNotAllowed(event: name, key: "step"))
+    }
+
+    @Test func betaEventsMatchTheWireContract() {
+        let buckets: Set<String> = ["0", "1", "2-3", "4+"]
+        #expect(AnalyticsCatalog.events["meal_photo"] == [
+            "step": ["picker_opened", "photo_taken", "analysis_finished", "saved", "discarded"],
+            "source": ["camera", "library"],
+            "outcome": ["recognized", "nothing_recognized", "failed", "quota_reached", "offline"],
+            "items": buckets, "edits": buckets,
+        ])
+        #expect(AnalyticsCatalog.events["hydration_action"] == [
+            "action": ["tag_set_up", "tag_scan_logged", "tag_scan_unknown", "manual_added", "undone", "half_answered",
+                       "health_write_on", "health_write_off"],
+            "source": ["nfc", "quick_log", "card", "settings"],
+        ])
+        #expect(AnalyticsCatalog.events["coach_action"] == [
+            "action": ["brief_viewed", "why_opened", "status_set", "recommendation_opened"],
+        ])
+        #expect(AnalyticsCatalog.events["notification_opened"] == [
+            "category": ["score", "sleep", "coach", "sync", "journal"],
+        ])
+    }
+
+    @Test func mealPhotoKeysDependOnTheStepAtBothChecks() {
+        let validKeySets: [String: Set<Set<String>>] = [
+            "picker_opened": [[]],
+            "photo_taken": [["source"]],
+            "analysis_finished": [["source", "outcome"]],
+            "saved": [["source", "items", "edits"]],
+            "discarded": [[], ["source"]],
+        ]
+        let fields = [("source", "camera"), ("outcome", "recognized"), ("items", "2-3"), ("edits", "0")]
+        for (step, keySets) in validKeySets {
+            for mask in 0..<(1 << fields.count) {
+                var properties = ["step": step]
+                for (offset, field) in fields.enumerated() where mask & (1 << offset) != 0 {
+                    properties[field.0] = field.1
+                }
+                let accepted = keySets.contains(Set(properties.keys).subtracting(["step"]))
+                #expect((AnalyticsCatalog.check(name: "meal_photo", properties: properties) == nil) == accepted, "\(properties)")
+                #expect((PostHogSink.sanitized(event: "meal_photo", properties: properties) != nil) == accepted, "\(properties)")
+            }
+        }
     }
 
     @Test func theExistingEventsKeepTheirKeys() {

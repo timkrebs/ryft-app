@@ -12,6 +12,7 @@ final class NotificationPrimerModel {
     func allow(in env: AppEnvironment, firstRun: Bool) async {
         guard !isAsking, firstRun ? push.showsPrimer : push.showsPrePrompt else { return }
         let binding = AccountBinding(env)
+        let analyticsPeriod = firstRun ? env.analytics.deferredPeriod(for: .onboardingStepResult(.notifications, .allowed)) : nil
         isAsking = true
         defer { isAsking = false }
         let status = await push.accept()
@@ -21,7 +22,8 @@ final class NotificationPrimerModel {
         if status == .notDetermined { push.dismissPrompt() }
         if firstRun {
             let allowed = PushRegistrar.allowsNotifications(status)
-            env.analytics.track(.onboardingStepResult(.notifications, allowed ? .allowed : .notAllowed))
+            env.analytics.track(.onboardingStepResult(.notifications, allowed ? .allowed : .notAllowed),
+                                deferredFrom: analyticsPeriod)
             push.markPrimerAnswered()
         }
     }
@@ -30,7 +32,7 @@ final class NotificationPrimerModel {
         guard !isAsking, firstRun ? push.showsPrimer : push.showsPrePrompt else { return }
         push.dismissPrompt()
         if firstRun {
-            env.analytics.track(.onboardingStepResult(.notifications, .skipped))
+            if env.analytics.optIn == .optedIn { env.analytics.track(.onboardingStepResult(.notifications, .skipped)) }
             push.markPrimerAnswered()
         }
     }

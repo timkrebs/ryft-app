@@ -14,6 +14,7 @@ struct BriefStatusContent: Equatable, Sendable {
 }
 
 struct BriefCardContent: Equatable, Sendable {
+    let day: String
     /// "Today's brief", or stale "From yesterday · Sun 17 Jan".
     let kicker: String
     /// "Why", beside the kicker while the card opens the Why sheet.
@@ -47,15 +48,21 @@ struct BriefCard<Note: View>: View {
     private let onCheckIn: (() -> Void)?
     private let onSetup: (() -> Void)?
     private let onStatus: (() -> Void)?
+    private let onViewed: ((String) -> Void)?
     private let note: Note
+    @Environment(\.appEnvironment) private var env
+    @State private var isVisible = false
+    @State private var hasTrackedScreenView = false
 
     init(_ content: BriefCardContent, onWhy: (() -> Void)? = nil, onCheckIn: (() -> Void)? = nil,
-         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil, @ViewBuilder note: () -> Note) {
+         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil, onViewed: ((String) -> Void)? = nil,
+         @ViewBuilder note: () -> Note) {
         self.content = content
         self.onWhy = onWhy
         self.onCheckIn = onCheckIn
         self.onSetup = onSetup
         self.onStatus = onStatus
+        self.onViewed = onViewed
         self.note = note()
     }
 
@@ -87,6 +94,27 @@ struct BriefCard<Note: View>: View {
                 }
             }
         }
+        .onGeometryChange(for: Bool.self) { geometry in
+            guard let bounds = geometry.bounds(of: .scrollView) else { return geometry.size.width > 0 && geometry.size.height > 0 }
+            let frame = geometry.frame(in: .scrollView)
+            let intersection = frame.intersection(CGRect(origin: .zero, size: bounds.size))
+            return intersection.width > 0 && intersection.height > 0
+        } action: { visible in
+            isVisible = visible
+            guard visible else { return }
+            if !hasTrackedScreenView {
+                hasTrackedScreenView = true
+                env.analytics.track(.screenViewed(.coachBrief))
+            }
+            onViewed?(content.day)
+        }
+        .onDisappear {
+            isVisible = false
+            hasTrackedScreenView = false
+        }
+        .onChange(of: content.day) { _, day in
+            if isVisible { onViewed?(day) }
+        }
     }
 
     private var rule: some View {
@@ -95,7 +123,10 @@ struct BriefCard<Note: View>: View {
 
     @ViewBuilder private var header: some View {
         if let onWhy {
-            Button(action: onWhy) { BriefCardHeader(content: content, showsWhy: true) }
+            Button {
+                env.analytics.track(.coachAction(.whyOpened))
+                onWhy()
+            } label: { BriefCardHeader(content: content, showsWhy: true) }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: content.headerAccessibilityLabel))
@@ -111,8 +142,10 @@ struct BriefCard<Note: View>: View {
 
 extension BriefCard where Note == EmptyView {
     init(_ content: BriefCardContent, onWhy: (() -> Void)? = nil, onCheckIn: (() -> Void)? = nil,
-         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil) {
-        self.init(content, onWhy: onWhy, onCheckIn: onCheckIn, onSetup: onSetup, onStatus: onStatus) { EmptyView() }
+         onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil, onViewed: ((String) -> Void)? = nil) {
+        self.init(content, onWhy: onWhy, onCheckIn: onCheckIn, onSetup: onSetup, onStatus: onStatus, onViewed: onViewed) {
+            EmptyView()
+        }
     }
 }
 

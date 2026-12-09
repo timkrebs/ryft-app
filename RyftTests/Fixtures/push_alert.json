@@ -2,4 +2,5 @@
                       "loc-key": "MORNING_SCORE_BODY_BALANCED", "loc-args": ["78"] },
            "sound": "default", "category": "MORNING_SCORE", "thread-id": "MORNING_SCORE",
            "mutable-content": 1 },
-  "ryft": { "category": "MORNING_SCORE", "day": "2026-10-19", "url": "https://ryftlab.de/day/2026-10-19" } }
+  "ryft": { "category": "MORNING_SCORE", "day": "2026-10-19", "url": "https://ryftlab.de/day/2026-10-19",
+            "account": "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01" } }
