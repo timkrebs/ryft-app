@@ -127,6 +127,8 @@ struct RyftTabBar: View {
             Text(item.title).ryftType(.micro)
                 .lineLimit(1)
                 .minimumScaleFactor(Self.ryftLabelMinScale)
+                // Air between neighbouring labels when they fill their columns (the column stays the hit area).
+                .padding(.horizontal, Theme.Ryft.grid)
         }
         // As the Nocturne bar: capped, the Large Content Viewer shows the title beyond (a tab bar's system pattern).
         .dynamicTypeSize(...Self.maxLabelSize)

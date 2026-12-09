@@ -981,6 +981,8 @@ enum DebugScreen: String {
     case ryftLight = "ryft-light"
     /// The type scale alone, for a capture without scrolling.
     case ryftLightType = "ryft-light-type"
+    /// The preview's Components section alone (PR 3), for a capture without scrolling.
+    case ryftComponents = "ryft-components"
     /// Profile → Devices and sync → Advanced → Feature flags, with its link to the Ryft light preview.
     case featureFlags = "feature-flags"
     #if targetEnvironment(simulator)
@@ -1042,6 +1044,14 @@ enum DebugScreen: String {
         case .ageCards: AgeCardStatesCapture()
         case .ryftLight: NavigationStack { RyftLightPreviewScreen() }
         case .ryftLightType: ScrollView { RyftTypeScale().padding(Theme.Ryft.screenPadding) }.ryftDesignPreview()
+        case .ryftComponents:
+            ScrollView {
+                VStack(spacing: Theme.Ryft.space(6)) {
+                    RyftComponentsCatalog().padding(.horizontal, Theme.Ryft.screenPadding)
+                    RyftNavigationCatalog()
+                }
+            }
+            .ryftDesignPreview()
         case .featureFlags:
             NavigationStack {
                 FeatureFlagsDebugView()
