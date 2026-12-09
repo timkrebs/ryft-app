@@ -1,0 +1,171 @@
+# 0031 — The Ryft light system: light only, square and flat, five topics, Inter and IBM Plex Mono
+
+- Status: accepted (2026-12-09). **Supersedes** [ADR 0016](0016-nocturne-dark-only-and-tokens.md) (Nocturne, dark
+  only), [ADR 0029](0029-glass-surface.md) (glass surfaces) and [ADR 0030](0030-light-mode-follows-the-system.md)
+  (light mode follows the system).
+- Deciders: Tim Krebs (the owner's instruction of 2026-12-09, decisions 1–7 and the structural changes, verbatim in
+  `docs/work/2026-12-09-ryft-light/owner-prompt.md`); ios-lead (§8 flag, §9 rollout, and the choices marked
+  "decided" below).
+- Applies to: `Ryft/Design/Theme.swift`, `Ryft/Design/Typography.swift`, `Ryft/Resources/Fonts/`, `Ryft/Info.plist`
+  (`UIAppFonts`, `UIUserInterfaceStyle`), the app root's colour scheme, every shared component in `Ryft/Design`, every
+  screen and its previews, the widget at cutover, `CLAUDE.md` and the `ryft-app-conventions` skill.
+- Source of truth: Figma file `MAChpyOXAIV6loMbRtzZx4`, page "Design System" (variable collection "Ryft", one mode
+  Light; text styles "Ryft/\*"; components "Ryft/\*"; the pixel R) and page "Ryft Redesign (Light)" (61 frames). Every
+  other page is ignored: "Prototyp" is the old dark design, "Hell · …" are discarded studies.
+- Tables: `docs/work/2026-12-09-ryft-light/tokens.md` (colours, spacing, contrast) and `type.md` (text styles).
+  What Figma returned is under `docs/work/2026-12-09-ryft-light/figma/`.
+
+## Context
+
+- **ADR 0016 (2026-11-16)** made the app dark only, with the Nocturne palette, Volt as the signal and three metric
+  colours. **ADR 0029 (2026-12-08)** added glass cards behind `app.glass` (merged in #219, off). **ADR 0030
+  (2026-12-08)** planned a light mode that follows the system, behind `app.light_mode`, with the Nocturne collection's
+  Dark and Hell modes (the docs and tokens merged in #221; its code PRs never started).
+- **On 2026-12-09 the owner cancelled that plan** and replaced it with a new design system, drawn in Figma as the
+  "Ryft" collection and the page "Ryft Redesign (Light)". Its decisions are not to be reopened. Step 0 closed #220
+  (Today `t1` from the old dark frame); the branches stay.
+- What is already merged stays in place until this program restyles it: the Nocturne tokens, the glass code behind
+  `app.glass` (off), the `today.redesign` Today. Nothing blocks the build, so nothing is reverted.
+
+## Decision
+
+### 1. Light only (owner decision 1)
+
+The app has one appearance: light. There is no dark variant, no appearance setting and no launch argument for one.
+With the flag on (§8), the root forces `.preferredColorScheme(.light)`, UIKit windows get
+`overrideUserInterfaceStyle = .light`, and no screen forces dark. At cutover (§9) `Info.plist` →
+`UIUserInterfaceStyle` becomes `Light`. Previews are light only. ADR 0030's "follow the system" and its two-mode
+tokens are void.
+
+### 2. Square and flat (owner decision 2)
+
+- Corner radius 0 on every card, tile, button, chip, input, sheet content, image and container. No
+  `cornerRadius`, `RoundedRectangle`, `Capsule` or `Circle` clip on chrome. (A ring or dot that *is* the data, such
+  as a gauge, keeps its geometry; its container is square.) **Decided:** system sheets keep the system's own corner,
+  which the app cannot change; what the app draws inside is square.
+- No shadow, blur, material, glass, vibrancy or gradient, including on the tab bar and in charts. Hierarchy comes from
+  1 pt lines, flat fills and overlap.
+- A 4 pt grid: every padding, gap and fixed size is a multiple of 4, except the 1 pt line and sizes a Figma
+  component draws otherwise (`tokens.md` → Spacing).
+
+### 3. Colour: neutrals and five topics (owner decision 3)
+
+- **Neutrals:** `paper` `#FFFFFF`, `panel` `#F0F5EF`, `line` `#CDD7CD`, `ink` `#101611`, `muted` `#505B52`, `forest`
+  `#154E42`.
+- **Topics, each a primary and a tint:** Recovery green (`#5CC68B` / `#BDF2C5`), Sleep blue (`#B0CDF0` / `#C6E4FF`),
+  Strain orange (`#EDAC65` / `#FFDDB0`), Workouts violet (`#B99BEA` / `#E5D5FF`), Nutrition pink (`#E097BC` /
+  `#FFDAEA`).
+- **Muscle states:** recovered = Recovery primary, recovering = Workouts primary, fatigued = Strain primary.
+- **Gone:** Volt (`signal`, `onSignal`), the metric colours, Sage/Amber/Coral and the score bands. **Decided:** a band
+  (low, moderate, high) or an insight's severity is said in words and with a square `ink` status mark, never by hue;
+  the topic tint stays the same whatever the value.
+- **Contrast** (`tokens.md` → Contrast, computed): every text pair the structure calls for passes 4.5:1 (lowest:
+  muted on Workouts tint, 5.17). Under 4.5:1 are muted on every primary (3.02–4.34), forest on Workouts (4.06) and
+  Nutrition (4.24) primary, every primary on paper or panel (1.48–2.35) and line on paper (1.48). Hence:
+  1. Text on a primary fill is `ink`. A primary is never text.
+  2. No chart, ring, bar or muscle relies on colour: each has an `ink` value or label and a VoiceOver value; a mark
+     whose shape must be seen on paper gets a 1 pt `ink` edge or sits on its tint.
+  3. `line` is decorative. A control without a text label whose edge carries its state (switch off track, checkbox,
+     radio mark, empty field box) draws that edge in `ink`.
+
+### 4. Type: Inter and IBM Plex Mono (owner decision 4)
+
+- Inter for headings and body, IBM Plex Mono for labels, units, timestamps and tags; the 12 "Ryft/\*" styles in
+  `type.md`, with Figma's percent tracking and line-height multiples converted to points.
+- Both families are bundled under `Ryft/Resources/Fonts/` with their SIL OFL 1.1 licence files and registered in
+  `Info.plist` → `UIAppFonts` (a file edit, no Xcode step).
+- **Units (ms, bpm, kcal, min, …) are never upper-cased.** The two caps styles (Utility Caps 11, Micro 10) never
+  carry a unit; a label with a unit is two runs.
+- Dynamic Type to AX3 on every style except the wordmark; tabular digits on numbers.
+
+### 5. Logo: the pixel R and the wordmark "ryft" (owner decision 5)
+
+The mark is the website's pixel R (source: `plattform/web/src/views/atlas/Art.tsx`, `Mark()`, branch
+`web/signal-atlas` at `3667bc23`; recorded here because the app repo can't read `../plattform`):
+
+- An SVG with `viewBox="0 0 4 5"`, filled with the current colour (`fill="currentColor"`).
+- Rows, top to bottom, `1` = a filled 1 × 1 cell: `['1110', '0001', '0110', '1010', '1001']`. These are the owner's
+  cells (x,y): 0,0 1,0 2,0 / 3,1 / 1,2 2,2 / 0,3 2,3 / 0,4 3,4.
+- Each `1` at column x, row y is the path `M x y h1 v1 h-1 z`. The full path:
+  `M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 1h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1z`.
+- The website's animated pixel noise (the second `pixel-strip` path) is **not** used. No animation in the app.
+- The wordmark is lowercase **"ryft"** in Ryft/Wordmark 18 (Inter Semi Bold 18, tracking −8 %), beside the mark as in
+  Figma's `Lockup` (`96:679`: a 16 × 20 R and the word, 52 × 20 overall).
+
+**Decided:** PR 3 draws the R as a SwiftUI `Shape` from these rows (ten square subpaths, crisp at any size because
+each cell is scaled by an integer multiple where Figma uses 16 × 20, 24 × 30, 48 × 60 and 96 × 120), not as an image
+asset. It is filled `ink` on paper, `paper` on ink. VoiceOver reads the lockup as one element, "ryft". The app icon is
+out of scope until the owner asks for it (ADR 0016 §4 stays the shipping icon).
+
+### 6. Nutrition is a journal (owner decision 6)
+
+The "Nutrition · Journal" pill (`Ryft/Topic Pill/Nutrition · Journal`) stays wherever Nutrition appears. Nutrition is
+never a score tile, never a fifth ring or gauge, and never ranked against the four scores.
+
+### 7. Camera screens are light (owner decision 7)
+
+The meal camera (`n4`) and every other capture screen use light chrome: paper bars, ink controls. The camera preview
+itself is the camera's image. ADR 0030 §6's "camera screens stay dark" is void.
+
+### Structural changes (owner, "what changes structurally")
+
+- **Nav bar:** docked, full width, square, a 1 pt `line` on top, paper fill; the active tab is filled `ink` with
+  `paper` icon and label; five tabs as in `Ryft/Tabs/*`: Today, Sleep, Fitness, Nutrition, Insights.
+- **Cards:** `paper` with a 1 pt `line` on the ground; `panel` without a line when nested. Score tiles and highlight
+  cards use the topic tint with a 1 pt line; text on them is `ink`, on the Recovery tint `forest`.
+- **Controls:** square buttons (primary: ink fill, paper label; secondary: paper with a 1 pt ink edge, per the Figma
+  component), chips, switches, checkmarks and status marks. Icon buttons are 44 pt; chips and text links keep their
+  drawn size but get a hit area of at least 44 pt (`contentShape` + padding).
+- **Macro rows** are a three-line table: label left, value right, one row each, 1 pt rules between them.
+
+### 8. The flag: `app.design_ryft` (shipping)
+
+**How flags arrive today:** `GET /v1/config` returns `flags` as an open `{string: bool}` map. API.md (lines 2616 and
+2669–2675 at platform `3c1f7c9b`) says "Keys are **open**: ignore unknown ones, and use the compiled default for one
+that is missing", and the operator sets any key in the admin routes. The app decodes the map as `[String: Bool]`
+(`RemoteConfig.flags`, `Networking/Models.swift`) and reads it by `FeatureFlag.rawValue` (`Environment/Seams.swift`),
+falling back to `compiledDefault`. The key fits the platform's admin pattern
+`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`.
+
+**So the new key needs no contract change.** PR 2 adds `case designRyft = "app.design_ryft"` with compiled default
+**off**; an unknown or absent flag is off (review class 7). Profile → Developer's flag override turns it on for a
+device. Nothing goes into `docs/API_REQUESTS.md`. The operator turns it on per account in the admin routes when
+the owner wants to see it; no PR flips the default.
+
+- One environment value (`\.designRyft`) is read from the flag at the root; components and screens branch on it.
+  The look switches on the next screen, as other UI flags do (`FlagStore.applyPending()`).
+- **`app.glass` is ignored while `app.design_ryft` is on.** Glass stays off and is removed at cutover.
+- Tests that pin the flag count or list (search `RyftTests` for `FeatureFlag` and `allCases`, trap 7) change in PR 2.
+
+### 9. Rollout and cutover
+
+1. PR 1 (this): docs. PR 2: tokens, type, fonts, the flag. PR 3: shared components. PR 4a–4f: Today, Sleep, Fitness,
+   Nutrition, Insights, then Profile + onboarding + sheets. PR 5: the muscle map. Each behind the flag, each compared
+   with its frames.
+2. When every frame is done or listed in `docs/STATUS.md` with its reason, STATUS lists "ready to switch on".
+3. The **cutover PR** (after the owner has had the flag on) removes the flag and the old path: the Nocturne colour
+   sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, `UIUserInterfaceStyle` → `Light`, a `LaunchPaper` launch
+   colour, and the widget in the light system. Until then the launch screen and the widget stay as they are, so a
+   flag-off user sees nothing new.
+
+### Frames
+
+`figma/frames.md` lists 61 top-level frames. **`f12` does not exist; `f7b` · "Muskelgruppen · Filter Ermüdet"
+(`97:7701`) is the 61st frame.** Frame titles are German; the app's strings stay English with German translations,
+and the copy comes from the frames, translated where the frame is German.
+
+## Consequences
+
+- The previous look keeps working with the flag off; nothing visible changes for users until cutover.
+- Two token sets and two type sets coexist until cutover. Reviewers reject any new use of a retired token in code that
+  runs with the flag on (`tokens.md` → Retired tokens).
+- Tab PRs read one design context and one screenshot per frame and save them under `figma/frames/<key>.*`, so the
+  Figma budget (about 200 calls a day) holds: 9 calls so far.
+- Charts and the muscle map need labels and edges that the old dark palette didn't, because the primaries are pale on
+  white (§3).
+
+## Superseded
+
+- ADR 0016: superseded whole. §4 (the app icon) still describes the shipping icon until the owner asks for a new one.
+- ADR 0029: superseded whole. The glass code stays off and is removed at cutover.
+- ADR 0030: superseded whole, never implemented in code beyond docs. `app.light_mode` was never added.

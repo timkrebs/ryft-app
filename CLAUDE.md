@@ -18,10 +18,25 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
 - Swift 5.10, SwiftUI, iOS 18.6+ (ADR 0021), async/await, Swift Charts. Three dependencies are allowed.
   `supabase-swift`, `posthog-ios` (exact version, `Ryft` app target only, behind `AnalyticsSink`, ADR 0026)
   and `sentry-cocoa` (exactly 9.36.1, `Ryft` app target only, behind `CrashReporting`, ADR 0028).
-  Light and dark, following the system appearance, with no in-app switch (ADR 0030, which supersedes ADR 0016's
-  dark-only rule). Palette and type live in `Design/Theme.swift` and `Design/Typography.swift`, with values from the Figma
-  collection "Nocturne", modes "Dark" and "Hell" (`docs/work/2026-12-08-light-mode/tokens.md`). Brand colours are
-  the same in both modes; only the neutrals swap. Camera screens and the widget stay dark.
+- Design: the **Ryft light system** (ADR 0031, which supersedes ADR 0016, 0029 and 0030). Values come from the Figma
+  collection "Ryft" (one mode, Light) and the text styles "Ryft/*" (`docs/work/2026-12-09-ryft-light/tokens.md`,
+  `type.md`), never eyeballed; colours and type only through `Design/Theme.swift` and `Design/Typography.swift`.
+  - **Light only:** the light scheme is forced; no dark variant, no appearance switch. Camera screens use light chrome.
+  - **Square and flat:** corner radius 0 on every card, button, chip, input and container; no shadow, blur, material,
+    glass or gradient. Hierarchy comes from 1 pt lines, flat fills and overlap. **4 pt grid** for every padding, gap
+    and size.
+  - **Colours:** neutrals paper, panel, line, ink, muted, forest. **Topics**, each a primary and a tint: Recovery
+    green, Sleep blue, Strain orange, Workouts violet, Nutrition pink. Muscle states: recovered = Recovery,
+    recovering = Workouts, fatigued = Strain. Volt and the old metric colours are gone. Text on a tint is ink (forest on
+    the Recovery tint); text on a primary is ink; a primary is never text, and no chart relies on colour alone.
+    Nutrition is a journal ("Nutrition · Journal" pill), never a score.
+  - **Type:** Inter for headings and body, IBM Plex Mono for labels, units, timestamps and tags, bundled under
+    `Resources/Fonts` with their licences. **Units (ms, bpm, kcal, min) are never upper-cased.**
+  - **Logo:** the pixel R (4 × 5 cells, ADR 0031 §5) with the lowercase wordmark "ryft"; no animation.
+  - Until every screen is done, the new look ships behind `app.design_ryft` (compiled default off); the old Nocturne
+    path stays as it is with the flag off.
+  - Figma's numbers are sample data: show what the API serves; where a figure isn't served, keep the honest state and
+    file it in `docs/API_REQUESTS.md`.
 - Analytics: events only through `Analytics.track` with token-only `AnalyticsEvent`s; nothing is
   sent before the opt-in. Sentry is the only crash SDK. PostHog is the only analytics SDK. Tracking SDKs are prohibited.
 - Wire models in `Networking/Models.swift` mirror `docs/API.md` exactly (snake_case via
@@ -30,12 +45,12 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   into `docs/API_REQUESTS.md` — do not invent fields.
 - Keep the sync design: anchored HealthKit queries, page → upload → persist anchor,
   background delivery, `BGAppRefreshTask`. Extend `HealthKitManager` only for new types.
-- Every screen and component gets a `#Preview` with mock data in dark and in light (ADR 0030; files that still have
-  dark-only previews get the light one when they are touched).
-  **Before committing UI, capture the screen in both modes and compare it with its Figma frame** (page "Prototyp" for
-  dark, "Hell · App" for light; index in `docs/work/2026-12-08-light-mode/frames.md`): spacing, sizes, radii, type,
-  colours. A screen without a frame is captured in both modes and checked against the tokens, the components and
-  ADR 0030's rules. Fix what differs, then commit. Text contrast is at least 4.5:1 in both modes.
+- Every screen and component gets a `#Preview` with mock data, in light, with `app.design_ryft` on (ADR 0031).
+  **Before committing UI, capture the screen in the simulator and compare it with its Figma frame** (page "Ryft
+  Redesign (Light)"; index in `docs/work/2026-12-09-ryft-light/figma/frames.md`, each frame's read under
+  `figma/frames/<key>.*`): spacing, sizes, type, colours, lines. A screen without a frame is checked against the
+  tokens, the components and ADR 0031. Fix what differs, then commit. Text contrast is at least 4.5:1; icon buttons
+  are 44 pt and chips and text links get a 44 pt hit area.
 - Build must succeed with zero warnings in our code; HealthKit only works on a device,
   so previews and the simulator must work from `Preview/MockData.swift` without a server.
 - Accessibility: dynamic type, VoiceOver labels on rings and charts, reduced motion.
