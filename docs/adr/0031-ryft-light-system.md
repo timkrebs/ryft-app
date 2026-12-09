@@ -179,7 +179,7 @@ per account in the admin routes. A test pins both paths.
    "ready to switch on" and the cutover doesn't start.
 3. The **cutover PR** (after the owner has had the flag on) removes the flag and the old path: the Nocturne colour
    sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, the launch sequence, `UIUserInterfaceStyle` → `Light`, a
-   `LaunchPaper` launch colour, and the widget in the light system. Until then the launch screen and the widget stay
+   launch screen on `RyftPaper`, and the widget in the light system. Until then the launch screen and the widget stay
    as they are, so a flag-off user sees nothing new.
 4. **The icon and the archive at cutover.** The shipping icon (ADR 0016 §4) is rendered by `scripts/icon-spec.swift`
    from the `Background` and `TextPrimary` colour sets and `Satoshi-Light.otf`, and `make archive` stops when a
@@ -187,6 +187,11 @@ per account in the admin routes. A test pins both paths.
    PNGs; its renderer keeps its own copies of the two hex values and reads Satoshi only when re-rendering), switches
    the archive's font check to Inter and IBM Plex Mono, and verifies `make icon` and `make archive` (or their CI
    jobs). A new icon is a separate decision for the owner.
+5. **Build plumbing at cutover.** The Satoshi fetches leave CI: `.github/actions/setup/action.yml` (`make fonts`)
+   and `ci_scripts/ci_post_clone.sh` (`fetch-fonts.sh`) no longer download into `Ryft/Resources/Fonts`; an icon-only
+   fetch, if still needed, goes outside the app's resources. The widget moves to the `Ryft*` colour sets, and
+   `scripts/check-shared-types.py` checks those instead of `Signal`/`Brand.signal` and the Nocturne sets, before the
+   Nocturne sets are deleted, so `make lint` stays green.
 
 ### Frames
 

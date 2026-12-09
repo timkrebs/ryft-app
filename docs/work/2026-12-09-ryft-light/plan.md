@@ -30,5 +30,7 @@ chart.
 - **f12 does not exist; f7b is the 61st frame** (`figma/frames.md`). PR 5 covers it.
 - **Variables:** the collection is the 16 colours (`tokens.md` → Completeness).
 - **Units:** tracking is percent of size, line height a multiple of size (`type.md`).
-- **Tokens as Swift hex constants**, not colour sets (`tokens.md`), with a test pinning them.
+- **Tokens as one-value colour sets** (`Ryft*`), named by `Theme.Ryft` constants and pinned by a test, so the widget
+  and the parity check can share them (ADR 0010; `tokens.md`).
+- **Every height that holds text is a minimum** (button, chip, nav bar, header).
 - **The flag is a remote key** (no contract change, ADR 0031 §8); no DEBUG-only toggle.

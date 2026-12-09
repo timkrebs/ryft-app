@@ -33,10 +33,13 @@ Lookups PR 2 adds next to the constants:
   `.recovering` → `workoutsPrimary`, `.fatigued` → `strainPrimary` (owner decision 3). `FreshnessState` is the decoded
   wire enum (`Models.swift`); its cases are not renamed.
 
-**Where the values live:** as hex constants in `Theme.swift`, not as asset-catalog colour sets. There is one mode, so
-nothing has to adapt to an appearance, and a unit test (`RyftTokenTests`, PR 2) pins every hex to this table. The
-one exception is the launch screen, which needs a named colour set; the cutover PR adds `LaunchPaper` (`#FFFFFF`)
-when the flag goes away (ADR 0031 §8).
+**Where the values live:** as asset-catalog colour sets with one universal value each (`RyftPaper`, `RyftPanel`,
+`RyftLine`, `RyftInk`, `RyftMuted`, `RyftForest`, `RyftRecoveryPrimary`, `RyftRecoveryTint`, … one per row above),
+named by the `Theme.swift` constants. Colour sets because ADR 0010 has colours shared with the widget resolve by
+asset name in both targets, `scripts/check-shared-types.py` compares the widget's literals with the app's colour sets,
+and the launch screen needs a named colour. A unit test (`RyftTokenTests`, PR 2) pins every set's hex to this table.
+At cutover the widget moves to the same names and the parity check moves from the Nocturne sets (`Signal`,
+`Brand.signal`) to these (ADR 0031 §9).
 
 **Completeness:** `get_variable_defs` on the Design System frame (`96:514`) returned these 16 colours and the 12 text
 styles; the Colour section labels the collection "Ryft · Light" with these 16 swatches. A full enumeration through the
@@ -48,7 +51,7 @@ variables; if a tab PR's design context binds a numeric variable, it adds it her
 
 | Rule | Value | `Theme.swift` name (PR 2) |
 | --- | --- | --- |
-| Grid | 4 pt; every padding, gap and fixed size is a multiple of 4 (except the 1 pt line) | `Theme.Ryft.grid` = 4, `Theme.Ryft.space(_ n: Int)` = 4·n |
+| Grid | 4 pt; every padding, gap and size is a multiple of 4, except the 1 pt line and a Figma component's own dimensions (switch 46 × 28, topic pill 25) | `Theme.Ryft.grid` = 4, `Theme.Ryft.space(_ n: Int)` = 4·n |
 | Line | 1 pt | `Theme.Ryft.lineWidth` = 1 |
 | Corner radius | 0 everywhere | none: no radius token exists, and `cornerRadius`/`RoundedRectangle`/`Capsule`/`Circle` clips are review findings |
 | Shadow, blur, material, gradient | none | none |
@@ -57,11 +60,12 @@ variables; if a tab PR's design context binds a numeric variable, it adds it her
 | Button height | 52 pt default and **minimum** (`Ryft/Button/*`); a label that wraps at large Dynamic Type grows the button and its hit area together | `Theme.Ryft.buttonMinHeight` = 52 |
 | Chip height | 36 pt visual minimum, grows with its label; 44 pt hit area (`Ryft/Chip/*`) | `Theme.Ryft.chipMinHeight` = 36 |
 | Switch | 46 × 28 pt visual, 44 pt hit area (`Ryft/Schalter/*`) | `Theme.Ryft.switchSize` |
-| Nav bar | 64 pt + bottom safe area, full width (`Ryft/Tabs/*`) | `Theme.Ryft.tabBarHeight` = 64 |
-| Header | 44 pt (`Ryft/Kopf/*`) | `Theme.Ryft.headerHeight` = 44 |
+| Nav bar | 64 pt **minimum** + bottom safe area, full width (`Ryft/Tabs/*`); grows with large Dynamic Type labels | `Theme.Ryft.tabBarMinHeight` = 64 |
+| Header | 44 pt **minimum** (`Ryft/Kopf/*`); a wrapped title or a control stacked below it at accessibility sizes grows the header (the AX3 title-and-control separation of `ScreenHeader` stays) | `Theme.Ryft.headerMinHeight` = 44 |
 
 20 and 52 are multiples of 4; 46 × 28 (switch) and 25 (topic pill) are Figma component sizes and stay as drawn. The
-tab PRs take every other size from their frame's design context.
+tab PRs take every other size from their frame's design context. Every height in this table is the size at the
+default text size and a minimum: nothing that holds text has a fixed height.
 
 ## Retired tokens
 

@@ -35,8 +35,8 @@ salvage PR is the head architect's to queue.
 - **f12 doesn't exist;** `f7b` (Muskelgruppen · Filter Ermüdet) is the 61st frame and goes with the muscle map (PR 5).
 - **The "Ryft" collection is the 16 colours;** spacing, radius and line width are rules, not variables.
 - **Units:** Figma's tracking is percent of size and its line height a multiple of size (confirmed by design context).
-- **Tokens are Swift hex constants** with a pinning test, not colour sets (one mode); the launch screen gets a colour
-  set at cutover.
+- **Tokens are one-value colour sets** (`Ryft*`) named by `Theme.Ryft` constants and pinned by a test, so the widget,
+  the launch screen and `check-shared-types.py` can use them (ADR 0010). Every height that holds text is a minimum.
 - **Bands and severities** are said in words with an ink status mark, never by hue (no Sage/Amber/Coral).
 - **Contrast:** under 4.5:1 are muted on every topic primary (3.02–4.34), forest on Workouts (4.06) and Nutrition
   (4.24) primary, every primary on paper/panel (1.48–2.35) and line on paper (1.48). Rule: text on primaries is ink,

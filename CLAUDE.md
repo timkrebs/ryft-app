@@ -24,7 +24,8 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   - **Light only:** the light scheme is forced; no dark variant, no appearance switch. Camera screens use light chrome.
   - **Square and flat:** corner radius 0 on every card, button, chip, input and container; no shadow, blur, material,
     glass or gradient. Hierarchy comes from 1 pt lines, flat fills and overlap. **4 pt grid** for every padding, gap
-    and size.
+    and size, except the 1 pt line and a Figma component's own dimensions (ADR 0031 §2). Heights that hold text are
+    minimums and grow with Dynamic Type.
   - **Colours:** neutrals paper, panel, line, ink, muted, forest. **Topics**, each a primary and a tint: Recovery
     green, Sleep blue, Strain orange, Workouts violet, Nutrition pink. Muscle states: recovered = Recovery,
     recovering = Workouts, fatigued = Strain. Volt and the old metric colours are gone. Text on a tint is ink (forest on
