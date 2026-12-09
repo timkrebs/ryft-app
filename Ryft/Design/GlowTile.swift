@@ -216,7 +216,7 @@ struct GlowTile<Content: View>: View {
 
     var body: some View {
         if designRyft {
-            RyftScoreTile(topic: RyftTopic.topic(forMetric: metric)) { content }
+            RyftScoreTile(topic: RyftTopic.topic(forMetric: metric), minHeight: minHeight) { content }
                 .accessibilityElement(children: .contain)
         } else {
             existingBody

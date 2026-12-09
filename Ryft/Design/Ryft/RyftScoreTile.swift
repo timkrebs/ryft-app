@@ -13,17 +13,19 @@ extension RyftTopic {
 
 struct RyftScoreTile<Content: View>: View {
     let topic: RyftTopic?
+    /// nil: the Figma score card's 106. A `GlowTile` passes its own kind's height, so screen layouts keep their rows.
+    var minHeight: CGFloat?
     @ViewBuilder var content: () -> Content
 
-    // Score Card 96:746 / 96:756. The height is a minimum so the content can wrap.
-    static var minimumWidth: CGFloat { 140 }
-    private static var minimumHeight: CGFloat { 106 }
+    // Score Card 96:746 / 96:756 (140 × 106 is the sample's size: the width follows the row, the height is a minimum so
+    // the content can wrap).
+    static var minimumHeight: CGFloat { 106 }
 
     var body: some View {
         content()
             .foregroundStyle(topic.map(Theme.Ryft.textOnTint) ?? Theme.Ryft.ink)
             .padding(Theme.Ryft.space(4) + Theme.Ryft.lineWidth)
-            .frame(minWidth: Self.minimumWidth, maxWidth: .infinity, minHeight: Self.minimumHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: minHeight ?? Self.minimumHeight, alignment: .topLeading)
             .background(topic.map(Theme.Ryft.tint) ?? Theme.Ryft.paper)
             .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
     }

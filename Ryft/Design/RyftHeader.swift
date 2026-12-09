@@ -42,7 +42,8 @@ struct Wordmark: View {
 
     var body: some View {
         if designRyft {
-            RyftLockup()
+            // The word alone: a caller that draws its own mark beside it (the launch stage) keeps one mark.
+            RyftWordmark()
         } else {
             existingBody
         }

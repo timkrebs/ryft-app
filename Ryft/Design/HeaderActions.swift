@@ -87,10 +87,11 @@ private struct HeaderAvatar: View {
     private var ryftButton: some View {
         Button(action: open) {
             if let initials {
+                // Fixed like an icon in its fixed 44 pt square (VoiceOver names Profile and the sync state).
                 Text(verbatim: initials)
                     .ryftType(.bodySmall)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
             } else {
                 Image(systemName: "person").resizable().scaledToFit()
                     .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)

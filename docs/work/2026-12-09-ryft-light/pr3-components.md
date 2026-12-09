@@ -37,3 +37,19 @@ A and B run in parallel in two worktrees from the same base (no shared file); B 
   environment.
 - The score tile's topic is derived from the Nocturne metric colour a `GlowTile` already receives (no caller changes).
 - The header gap fix applies with the flag off too (brief: a bug on main).
+- `actionsGap` = 8 pt (2 × the grid): with 44 pt targets on both rows nothing overlaps, and it matches the header's
+  8 pt action spacing in Figma (`Ryft/Kopf/Tab`).
+- The score tile keeps the caller's row width and minimum height (`GlowTile` kinds); Figma's 140 × 106 is sample size.
+- Nutrition never appears as a score tile, also not in the catalog (ADR 0031 decision 6).
+- Switch off-state outline: Figma's `line` (1 pt); the muted thumb carries the state (≥ 3:1 on panel).
+- Checkmark: not in Figma; a 20 pt square, ink outline, ink fill with a paper check when checked, 44 pt target.
+- Status mark: Figma's 8 pt ink square (Today brief); pending and missing are 1 pt outlines in ink and muted.
+- Header avatar sync dot: an 8 pt square, forest when up to date, ink when failed, panel while syncing; the state
+  stays in VoiceOver's value, never colour alone.
+- Nav bar labels are capped at the Nocturne bar's maximum Dynamic Type size, one line (scaled down to 0.6 in a 75 pt
+  column), with the Large Content Viewer beyond; avatar initials are fixed like an icon.
+- `Wordmark` alone renders only "ryft" with the flag on (the launch stage draws its own mark beside it).
+- Component-internal Figma measurements off the 4 pt grid (3 pt switch inset, 5 pt tab icon gap, 6 pt value–unit gap,
+  15 pt icons, 22/6 pt button insets) are named constants with their node IDs (ADR 0031 §2 exception).
+- Codex hit its usage limit mid-implementation (2026-12-09 ~19:00, resets 2026-12-10 08:57); the lead finished the
+  integration, review fixes and gate.

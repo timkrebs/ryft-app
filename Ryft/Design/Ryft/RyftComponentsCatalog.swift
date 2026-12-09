@@ -2,6 +2,9 @@
 import SwiftUI
 
 struct RyftComponentsCatalog: View {
+    /// Score Card 96:746's sample width, for the catalog's grid only (screens give tiles their row's width).
+    private static let tileSampleWidth: CGFloat = 140
+
     @State private var choice = "Selected"
     @State private var reminder = true
     @State private var alarm = false
@@ -50,7 +53,7 @@ struct RyftComponentsCatalog: View {
     }
 
     private var tiles: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: RyftScoreTile<RyftScoreValue>.minimumWidth), spacing: Theme.Ryft.space(2))],
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.tileSampleWidth), spacing: Theme.Ryft.space(2))],
                   alignment: .leading, spacing: Theme.Ryft.space(2)) {
             score(.recovery, "Recovery", "72", "%")
             score(.strain, "Strain", "8.4", "of 21")
@@ -58,12 +61,7 @@ struct RyftComponentsCatalog: View {
                 .accessibilityLabel(Text(verbatim: "Sleep"))
                 .accessibilityValue(Text(verbatim: "No data"))
             score(.workouts, "Workouts", "40", "min")
-            RyftScoreTile(topic: .nutrition) {
-                VStack(alignment: .leading, spacing: Theme.Ryft.space(5)) {
-                    Text(verbatim: "Nutrition").ryftType(.utilityCaps)
-                    Text(verbatim: "Journal").ryftType(.cardTitle)
-                }.accessibilityElement(children: .combine)
-            }
+            // No Nutrition tile: Nutrition is a journal, never a score (ADR 0031 decision 6).
         }
     }
 

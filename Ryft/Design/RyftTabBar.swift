@@ -24,6 +24,8 @@ struct RyftTabBar: View {
 
     /// Ryft/Tabs/Heute (96:810), icon frames and icon-to-label gap.
     private static let iconSize: CGFloat = 20, iconGap: CGFloat = 5
+    /// "ERNÄHRUNG" / "NUTRITION" in a 75 pt column (iPhone SE) at the capped size.
+    private static let ryftLabelMinScale: CGFloat = 0.6
 
     /// Board: padding 14 top, dot 6, gap 6, an 11 pt label line; 42 above the home-indicator inset (42 + 34 = the
     /// board's 76). Here 44 (bottom padding 4, not 2, D5-3), so an item is a 44 pt target on a phone without an indicator.
@@ -121,10 +123,13 @@ struct RyftTabBar: View {
         VStack(spacing: Self.iconGap) {
             Image(systemName: item.symbol).resizable().scaledToFit()
                 .frame(width: Self.iconSize, height: Self.iconSize)
+            // One line: an upper-cased mono label never breaks mid-word; it scales down in a narrow column instead.
             Text(item.title).ryftType(.micro)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(Self.ryftLabelMinScale)
         }
+        // As the Nocturne bar: capped, the Large Content Viewer shows the title beyond (a tab bar's system pattern).
+        .dynamicTypeSize(...Self.maxLabelSize)
         .foregroundStyle(isSelected ? Theme.Ryft.paper : Theme.Ryft.muted)
         .frame(maxWidth: .infinity, minHeight: Theme.Ryft.tabBarMinHeight, maxHeight: .infinity)
         .background(isSelected ? Theme.Ryft.ink : Theme.Ryft.paper, ignoresSafeAreaEdges: [])
