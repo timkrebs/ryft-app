@@ -427,7 +427,7 @@ struct ProfileDataTests {
             try await w.settle()
             let found = Self.identifiers(in: w.host.view)
             for id in topIDs { #expect(found[id] == 1, "\(id): \(found[id] ?? 0)") }
-            #expect(found[ProfileRows.devCatalog] == nil && found[ProfileRows.devFlags] == nil)
+            #expect(found[ProfileRows.devCatalog] == nil && found[ProfileRows.devFlags] == nil && found[ProfileRows.devRyftLight] == nil)
         }
 
         let pages: [(ProfileRoute, [String])] = [
@@ -445,7 +445,9 @@ struct ProfileDataTests {
                 let found = Self.identifiers(in: w.host.view)
                 for id in rowIDs { #expect(found[id] == 1, "\(id): \(found[id] ?? 0)") }
                 #if DEBUG
-                if route == .devices { #expect(found[ProfileRows.devCatalog] == 1 && found[ProfileRows.devFlags] == 1) }
+                if route == .devices {
+                    #expect(found[ProfileRows.devCatalog] == 1 && found[ProfileRows.devFlags] == 1 && found[ProfileRows.devRyftLight] == 1)
+                }
                 #endif
             }
         }

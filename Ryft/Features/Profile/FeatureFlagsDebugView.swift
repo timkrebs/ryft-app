@@ -16,6 +16,7 @@ struct FeatureFlagsDebugView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
+                designRyftCard
                 remote
                 Card {
                     VStack(alignment: .leading, spacing: 14) {
@@ -96,6 +97,11 @@ struct FeatureFlagsDebugView: View {
                     Text(Self.sourceTitle(source))
                         .font(.ryft(.caption))
                         .foregroundStyle(source == .override ? Theme.warning : Theme.textTertiary)
+                    if flag == .designRyft {
+                        Text(verbatim: Self.designRyftStatus(switchOn: env.flags.isOn(flag), effective: env.flags.designRyftLatched))
+                            .font(.ryft(.caption))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .disabled(store == nil)
@@ -105,6 +111,39 @@ struct FeatureFlagsDebugView: View {
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// The Ryft light design (ADR 0031): the switch below and what this launch latched, at the top of the list, with the
+    /// way to the only screen PR 2 draws in it. Until the tab PRs, the flag alone changes little on the Nocturne screens.
+    private var designRyftCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(verbatim: "Ryft light design")
+                    .font(.ryft(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: Self.designRyftStatus(switchOn: env.flags.isOn(.designRyft), effective: env.flags.designRyftLatched))
+                    .font(.ryft(.body))
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("dev.designRyft.status")
+                NavigationLink(value: ProfileRoute.ryftLight) {
+                    Text(verbatim: "Open the Ryft light preview")
+                        .font(.ryft(.body))
+                        .foregroundStyle(Theme.textPrimary)
+                        .underline()
+                        .frame(minHeight: Theme.Metrics.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("dev.designRyft.preview")
+            }
+        }
+    }
+
+    /// "Override on · effective this launch: on", and how to apply a switch this launch hasn't latched.
+    static func designRyftStatus(switchOn: Bool, effective: Bool) -> String {
+        let status = "Switch \(switchOn ? "on" : "off") · effective this launch: \(effective ? "on" : "off")"
+        guard switchOn != effective else { return status }
+        return status + ". Quit RYFT completely and open it again to apply."
     }
 
     static func sourceTitle(_ source: FlagSource) -> String {
