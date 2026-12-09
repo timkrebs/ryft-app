@@ -140,6 +140,9 @@ final class OnboardingCoordinator {
     private var syncStatusAskedAt: Date?
     /// "Not now" this session; asked again on the next app start.
     private(set) var deferred: Set<Step> = []
+    private var consentOffered = false
+    /// Invalidates a coach tap still resolving when the account leaves or a withdrawal begins.
+    private(set) var consentOfferGeneration = 0
     /// The invite field; a `ryft://invite/<code>` link fills it in.
     var inviteCode = ""
     private(set) var isWorking = false
@@ -207,6 +210,7 @@ final class OnboardingCoordinator {
             _ = self?.account
         }, changed: { [weak self] in self?.recordBodyDetailsAnswer() })
         state.forgetsAccountState { [weak self] in
+            self?.resetConsentOffer()
             self?.showsBodyDetailsNotice = false
             self?.isPresentingBodyDetails = false
         }
@@ -268,7 +272,7 @@ final class OnboardingCoordinator {
     var missing: [Step] {
         guard !env.isDemo, env.auth.isSignedIn else { return [] }
         var steps = Self.missing(facts)
-        if bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
+        if consentOffered || bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
             steps.insert(.consent, at: steps.first == .invite ? 1 : 0)
         }
         return steps
@@ -639,6 +643,18 @@ final class OnboardingCoordinator {
         deferred.remove(step)
     }
 
+    /// Presents consent for the coach without changing the facts used by upload gates.
+    func offerConsent() {
+        guard env.auth.isSignedIn, !env.auth.isLeaving, !env.isDemo, !withdrawalHolds, !consent.withdrawalInFlight else { return }
+        consentOffered = true
+        show(.consent)
+    }
+
+    private func resetConsentOffer() {
+        consentOffered = false
+        consentOfferGeneration += 1
+    }
+
     // MARK: account hint
 
     /// "This is a new RYFT account": once per account, before anything else.
@@ -896,6 +912,7 @@ final class OnboardingCoordinator {
         syncStatus = nil
         syncStatusAskedAt = nil
         agreeTimer = nil
+        resetConsentOffer()
         deferred = []
         lastCheck = nil
         clearError()
@@ -1023,6 +1040,7 @@ final class OnboardingCoordinator {
             self.consent.consented(to: version, at: at, settled: heardInside, list: ConsentState.bodyDetailsList,
                                    grant: grant)
             self.apiStatus.resolved(.consentRequired)
+            self.resetConsentOffer()
             self.deferred.remove(.consent)
             timer?.stepRecorded()
             self.trackFirstRunResult(.consent, .continued)
@@ -1206,6 +1224,7 @@ final class OnboardingCoordinator {
     @discardableResult
     func withdrawConsent(onRecorded: @MainActor () -> Void = {}) async -> Bool {
         guard !isWithdrawing else { return false }
+        resetConsentOffer()
         isWithdrawing = true
         let started = turn
         defer { if started == turn { isWithdrawing = false } }

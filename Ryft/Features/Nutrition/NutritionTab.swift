@@ -26,15 +26,15 @@ struct NutritionTab: View {
 
     /// The brief's Fuel slice (`CoachBriefModel.row`); the diary shows it on today only. Its tap opens the Why sheet at
     /// Fuel, or without a plan what Today's "Set up" opens (`CoachBrief.setupEntry`): the setup sheet, or the consent
-    /// screen while consent is missing and agreeing can help.
+    /// screen when the brief lists consent as missing.
     private var coachRow: CoachRowSlot? {
-        let onboarding = screens.onboarding
         let model = screens.coachBrief
         return model.row(.fuel, locale: locale, structureV2: state.structureV2, displayedDay: model.accountToday)
             .map { content in
                 CoachRowSlot(content: content) {
                     switch content.opens {
-                    case .consent: onboarding.show(.consent)
+                    case .consent:
+                        Task { await screens.coachConsentEntry.open { whyOpening = CoachWhyOpening(section: .fuel) } }
                     case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: state, locale: locale)
                     case .why: whyOpening = CoachWhyOpening(section: .fuel)
                     }

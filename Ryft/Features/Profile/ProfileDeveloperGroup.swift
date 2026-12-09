@@ -8,6 +8,7 @@ import SwiftUI
 struct ProfileDeveloperGroup: View {
     let model: ProfileViewModel
     @Environment(ScreenModels.self) private var screens
+    @Environment(AppState.self) private var state
     @Environment(Settings.self) private var settings
     private let apiStatus = APIStatus.shared
 
@@ -22,6 +23,13 @@ struct ProfileDeveloperGroup: View {
         let held = model.withdrawingConsent
         GroupedCard(GroupTitle(Text(verbatim: "Developer"))) {
             GroupedRow.value(Text(verbatim: "Push registration"), value: Text(verbatim: screens.push.lastResult ?? "—"))
+            Text(verbatim: consentLine)
+                .font(.ryft(.caption))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, GroupedListSpec.rowInset)
+                .padding(.vertical, GroupedListSpec.textPadding)
+                .groupedRowHairline()
             field("API URL override") {
                 TextField(Bundle.configValue("RyftAPIURL") ?? "https://api.ryftlab.de", text: Bindable(settings).devAPIURLOverride)
                     .keyboardType(.URL)
@@ -70,6 +78,17 @@ struct ProfileDeveloperGroup: View {
         }
     }
 
+    private var consentLine: String {
+        let env = state.env
+        let now = env.clock.now()
+        let consent = env.consent
+        let gated = consent.refusals.contains(.consentRequired) || apiStatus.gates.contains(.consentRequired)
+            || screens.coachBrief.lastGate == .consentRequired
+        return ConsentDiagnostics.line(policy: (consent.latestPolicyVersion, consent.isPolicyFresh(at: now)),
+                                       me: state.user?.consent?.policyVersion, confirmed: env.confirmedConsent()?.policyVersion,
+                                       pending: consent.pendingAgreement, now: now, gated: gated)
+    }
+
     /// A text field under its label, in the card's row padding.
     private func field<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -115,6 +134,15 @@ struct ProfileDeveloperGroup: View {
         .padding(.horizontal, GroupedListSpec.rowInset)
         .padding(.vertical, GroupedListSpec.textPadding)
         .groupedRowHairline()
+    }
+}
+
+enum ConsentDiagnostics {
+    static func line(policy: (version: String?, fresh: Bool), me: String?, confirmed: String?, pending: ConsentState.Agreement?,
+                     now: Date, gated: Bool) -> String {
+        let unsettled = pending.map { "\($0.version) (+\(Int(now.timeIntervalSince($0.at)))s)" } ?? "none"
+        return "policy \(policy.version ?? "—") \(policy.fresh ? "fresh" : "stale") · me \(me ?? "—") · confirmed \(confirmed ?? "—")"
+            + " · unsettled \(unsettled) · gate consent_required: \(gated ? "yes" : "no")"
     }
 }
 #endif

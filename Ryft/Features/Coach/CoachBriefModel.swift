@@ -52,6 +52,7 @@ final class CoachBriefModel {
 
     private static let log = Logger(subsystem: "dev.timkrebs.ryft", category: "coach")
 
+    @ObservationIgnored private weak var onboarding: OnboardingCoordinator?
     private let env: AppEnvironment
     private let accountClock: () -> AccountClock
     @ObservationIgnored private var publishedDay: String
@@ -59,6 +60,7 @@ final class CoachBriefModel {
     @ObservationIgnored private var restored = false
     private(set) var cached: Cached?
     private(set) var availability: Availability = .unknown
+    private(set) var lastGate: APIErrorCode?
     /// Lets the load key see a reconnect even if the view never rendered the offline state.
     private(set) var reconnects = 0
     /// The gate as last seen (`noteEnabled`): any change lets a `notLive` verdict go.
@@ -94,6 +96,7 @@ final class CoachBriefModel {
                                         changed: { [weak self] in self?.noteEnabled() })
         consentWatch = ObservationWatch(read: { [weak env] in
                                             _ = env?.confirmedConsent()
+                                            _ = env?.consent.agreement
                                             _ = env?.consent.withdrawnAt
                                         },
                                         changed: { [weak self] in self?.consentChanged() })
@@ -103,11 +106,13 @@ final class CoachBriefModel {
             self.reconnects += 1
         }
         lastGrant = standingGrant
+        lastAgreement = env.consent.agreement
     }
 
     /// The account's time zone from the signed-in user (`AppState.user.tz`), as the recovery store has it.
-    convenience init(state: AppState) {
+    convenience init(state: AppState, onboarding: OnboardingCoordinator? = nil) {
         self.init(env: state.env, accountClock: { [weak state] in AccountClock(accountTimeZone: state?.user?.tz) })
+        self.onboarding = onboarding
     }
 
     var owner: Owner { Owner(binding: AccountBinding(env), generation: generation) }
@@ -151,7 +156,9 @@ final class CoachBriefModel {
 
     /// A withdrawal is on its way or has no answer yet (`ConsentState.withdrawalInFlight`, `withdrawalUnresolvedSince`):
     /// nothing is shown or asked meanwhile, as for RYFT Age and analytics (`AppEnvironment.analyticsPolicy`).
-    var isWithdrawing: Bool { env.consent.withdrawalInFlight || env.consent.withdrawalUnresolvedSince != nil }
+    var isWithdrawing: Bool {
+        onboarding?.isWithdrawing == true || env.consent.withdrawalInFlight || env.consent.withdrawalUnresolvedSince != nil
+    }
 
     /// The brief on screen; nil hides the card and the Why sheet. Shown while enabled and served, this account's, under
     /// the grant it was read under (`grantStands`; no withdrawal on its way), and of the account's today or yesterday.
@@ -220,8 +227,7 @@ final class CoachBriefModel {
     /// tab shows the account's today (Fitness, Sleep and Nutrition can show another day) and the brief is shown (the same
     /// one the card shows: no read of its own). Training → Fitness, Fuel → Nutrition, Recovery → Sleep. `strainSoFar`:
     /// Fitness's own score of the shown day, under `presentation`'s rule (no "so far" on a dated brief or another day's
-    /// score); the rows draw no needle. The no-plan Nutrition row offers the consent screen only when agreeing can help
-    /// (`ConsentState.policyConsentCanHelp`): a brief is shown only under a confirmed grant, so mostly it opens the Why sheet.
+    /// score); the rows draw no needle. The signed-in account can review the consent the brief lists as missing.
     func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
              displayedDay: String) -> CoachRowContent? {
         guard structureV2, displayedDay == accountToday else { return nil }
@@ -232,14 +238,17 @@ final class CoachBriefModel {
         case .recovery: slice = .sleep
         case .yesterday: return nil
         }
-        let consentCanHelp = slice == .nutrition && env.consent.policyConsentCanHelp()
+        let consentCanHelp = slice == .nutrition && canReviewConsent
         return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
     }
 
-    /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): "Set up your
-    /// coach", the consent screen only when agreeing can help (`ConsentState.policyConsentCanHelp`), or nothing.
+    var canReviewConsent: Bool {
+        env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing
+    }
+
+    /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): setup, consent, or neither.
     var setupEntry: CoachSetupEntry? {
-        brief?.setupEntry(consentCanHelp: env.consent.policyConsentCanHelp())
+        brief?.setupEntry(consentCanHelp: canReviewConsent)
     }
 
     /// What a mapping is made from.
@@ -322,7 +331,7 @@ final class CoachBriefModel {
         noteEnabled()
         guard enabled else { return }
         restore()
-        dropIfGrantChanged()
+        consentChanged()
         guard availability != .notLive, !isWithdrawing else { return }
         let owner = self.owner
         let refresh = statusRefresh(for: day.day)
@@ -356,6 +365,7 @@ final class CoachBriefModel {
                     return .notLive
                 }
             }
+            consentChanged()
             // The answer is taken only by the owner that asked, with the gate still open and the grant it was asked
             // under still the account's: anything else drops it, unsaved (a withdrawal also bumps the owner,
             // `consentWithdrawn`). Signed in, a read asked with no confirmed grant is never kept.
@@ -371,9 +381,11 @@ final class CoachBriefModel {
                 availability = .notLive
             }
         } catch {
+            consentChanged()
             guard !Task.isCancelled, owns(owner), since >= (invalidatedAt ?? .distantPast),
                   currentAccountDay == day, statusRefresh(for: day.day) == refresh, !error.isCancellation else { return }
-            if error.gate != nil {
+            if let gate = error.gate {
+                lastGate = gate
                 availability = .gated
             } else if availability == .gated {
                 availability = .unknown
@@ -391,6 +403,7 @@ final class CoachBriefModel {
     /// dropped when it lands, and the next load starts from this side's cache.
     func forget() {
         generation += 1
+        lastGate = nil
         restored = false
         cached = nil
         memo = nil
@@ -458,12 +471,15 @@ final class CoachBriefModel {
     /// The grant standing when the consent watch last looked: nil for none (Demo, a withdrawal recorded here, no grant).
     @ObservationIgnored private var lastGrant: Consent?
 
+    @ObservationIgnored private var lastAgreement: ConsentState.Agreement?
+
     /// The grant a brief may be read and kept under now; nil for none.
     private var standingGrant: Consent? {
         env.isDemo || env.consent.withdrawnAt != nil ? nil : env.confirmedConsent()
     }
 
-    /// The consent watch (any stored `GET /v1/me` or withdrawal marker change). Only a change of the standing grant acts:
+    /// A newly settled agreement re-keys the read even when the grant is identical. Also checked when a read
+    /// lands, in case the observation callback is still queued. On a change of standing grant:
     /// - a brief under another grant goes (`dropIfGrantChanged`);
     /// - nothing in memory (the gate off, no load since launch): a copy on disk under a grant that no longer stands goes
     ///   too, so nothing read under a withdrawn consent is kept;
@@ -475,13 +491,17 @@ final class CoachBriefModel {
         let grant = standingGrant
         let changed = !(grant == nil && lastGrant == nil) && !Self.sameGrant(grant, lastGrant)
         lastGrant = grant
-        guard changed, !env.isDemo else { return }
+        let agreement = env.consent.agreement
+        let settled = agreement?.settled == true && agreement != lastAgreement
+        lastAgreement = agreement
+        guard changed || settled, !env.isDemo else { return }
+        if settled { invalidate(at: now) }
         if cached == nil, let disk = env.accountDocuments?.document(Cached.self, key: Repository.coachBriefKey),
            !grantStands(disk.grant) {
             env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
         }
         generation += 1
-        statusRefresh = nil
+        if changed { statusRefresh = nil }
         availability = .unknown
     }
 

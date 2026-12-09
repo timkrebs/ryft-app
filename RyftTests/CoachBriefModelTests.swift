@@ -1065,36 +1065,15 @@ struct CoachBriefModelTests {
 
     // MARK: PR B review, fix round 1
 
-    /// B1: the no-plan row with `consent` missing offers the consent screen only when agreeing can help (a fresh policy
-    /// in force that the confirmed grant isn't to, `ConsentState.policyConsentCanHelp`); otherwise it opens the Why
-    /// sheet at Fuel, with the Why hint. A brief is shown only under a confirmed grant, so usually it can't.
-    @Test func theNoPlanRowOffersConsentOnlyWhenAgreeingCanHelp() async throws {
+    @Test func aCachedBriefMissingConsentOffersItOffline() async throws {
         let rig = Rig(online: false)
         let base = MockCoach.brief(.notSetUp, day: rig.day(), stale: false, now: rig.clock.now())
         rig.seed(base.with(setup: CoachSetup(state: .notStarted, missing: [.goal, .consent])))
         await rig.model.load()
-        let locale = MockCoach.locale
-        func fuel() throws -> CoachRowContent {
-            try #require(rig.model.row(.fuel, locale: locale, structureV2: true, displayedDay: rig.day()))
-        }
-
-        // No policy answer: never guessed.
-        #expect(try fuel().opens == .why)
-        #expect(try fuel().accessibilityHint == "Opens how today was decided")
-
-        // The account's grant is to the version in force: the consent screen has nothing to add.
-        rig.policy(Rig.grant.policyVersion)
-        #expect(try fuel().opens == .why)
-        #expect(try fuel().accessibilityHint == "Opens how today was decided")
-
-        // A newer version in force: agreeing to it helps.
-        rig.policy("2027-01-15")
-        #expect(try fuel().opens == .consent)
-        #expect(try fuel().accessibilityHint == "Opens your consent")
-
-        // This phone agreed and waits for RYFT's word: showing the screen again would loop.
-        rig.env.consent.consented(to: "2027-01-15", at: rig.clock.now())
-        #expect(try fuel().opens == .why)
+        let fuel = try #require(rig.model.row(.fuel, locale: MockCoach.locale, structureV2: true, displayedDay: rig.day()))
+        #expect(fuel.opens == .consent)
+        #expect(fuel.accessibilityHint == "Opens your consent")
+        #expect(rig.model.setupEntry == .consent)
     }
 
     /// B2: Today → Fitness → Nutrition → Sleep, one after another with nothing newer: one `GET`. A later
@@ -1250,15 +1229,9 @@ private extension Rig {
         store.saveDocument(CoachBriefModel.Cached(account: env.auth.accountID, brief: brief, fetchedAt: clock.now(), grant: grant),
                            key: Repository.coachBriefKey, at: clock.now())
     }
-
-    /// The policy in force, as a fresh `GET /v1/config` answer.
-    func policy(_ version: String) {
-        env.consent.received(RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 21_600, privacyPolicyVersion: version),
-                             at: clock.now(), binding: AccountBinding(env))
-    }
 }
 
-private extension CoachBrief {
+extension CoachBrief {
     /// The same brief with another `setup` (a combination no fixture carries).
     func with(setup: CoachSetup) -> CoachBrief {
         CoachBrief(day: day, asOf: asOf, stale: stale, setup: setup, stance: stance, train: train, fuel: fuel,

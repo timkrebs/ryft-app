@@ -353,6 +353,15 @@ final class ConsentState {
         return agreement
     }
 
+    /// The recheck/retry interval. After it, Check with RYFT and the reconnect have had their turn.
+    nonisolated static let unsettledAgreementWindow: TimeInterval = 60
+
+    /// A recent agreement to the current version gets its confirmation attempt before another offer.
+    var awaitsRecentAgreement: Bool {
+        guard let env, let pendingAgreement, pendingAgreement.version == latestPolicyVersion else { return false }
+        return env.clock.now().timeIntervalSince(pendingAgreement.at) < Self.unsettledAgreementWindow
+    }
+
     /// The standing agreement while RYFT's own word on it is still out.
     var pendingAgreement: Agreement? { standingAgreement.flatMap { $0.settled ? nil : $0 } }
 
@@ -443,7 +452,7 @@ final class ConsentState {
     /// A status `PUT` was refused with `403 consent_required` (design note §1.4, the D306 precedent
     /// `consentCurrentWithoutBodyDetails`): agreeing on the consent screen can help only when the policy in force is a fresh
     /// answer whose version names the status, RYFT's confirmed grant (`env.confirmedConsent()`, the latest `GET /v1/me`) is
-    /// not to that version, and this phone isn't already waiting for RYFT's word on its agreement to it. Otherwise the
+    /// not to that version, and this phone has no recent pending agreement to it. Otherwise the
     /// screen would loop (agree, `PUT`, `403` again): show the inline line instead. False in Demo, signed out, and while
     /// `statusVersions` is empty (every account today, CB10).
     func statusConsentCanHelp() -> Bool {
@@ -453,13 +462,13 @@ final class ConsentState {
     /// Agreeing on the consent screen can give the account a consent to the policy in force (the coach brief's
     /// `setup.missing: consent`, PR B review B1; the rule `statusConsentCanHelp` adds its naming check to): the policy in
     /// force is a fresh answer, RYFT's confirmed grant (`env.confirmedConsent()`) is not to it, and this phone isn't
-    /// already waiting for RYFT's word on its agreement to it. Otherwise the screen has nothing to add, or would loop.
+    /// within the recheck interval for an agreement it just made.
     /// False in Demo and signed out.
     func policyConsentCanHelp() -> Bool {
         guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
               let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now())
         else { return false }
-        if unsettledAgreement == latest { return false }
+        if awaitsRecentAgreement { return false }
         return env.confirmedConsent()?.policyVersion != latest
     }
 
