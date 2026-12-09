@@ -6,7 +6,7 @@ import Foundation
 // MARK: - the strain hero
 
 /// The numeral, its caption, the ruler and what VoiceOver hears for them, for one strain on the 0–21 scale (a day's or a
-/// workout's). The band is `TodayStrainBand`'s (10 / 14 / 18, never "a target": R-N1).
+/// workout's). A day may have a personal target.
 struct StrainHero: Equatable {
     /// The strain; nil: the unlit numeral and no needle.
     let strain: Double?
@@ -20,6 +20,7 @@ struct StrainHero: Equatable {
     var missingCaption: String?
     /// The numeral, its VoiceOver label and the ruler's value are written in this (a view passes its environment's).
     var locale: Locale = .autoupdatingCurrent
+    var strainTargetZone: ClosedRange<Double>? = nil
 
     /// The scale: 0–21, the moderate band 10–14 marked on the ruler.
     nonisolated static let scale: ClosedRange<Double> = 0...21
@@ -66,8 +67,20 @@ struct StrainHero: Equatable {
          "21"]
     }
 
+    var zone: ClosedRange<Double>? { strainTargetZone ?? Self.zone }
+
+    var rulerLabels: [String] {
+        guard let strainTargetZone else { return Self.rulerLabels }
+        return ["0", TodayStrainBand.targetLabel(strainTargetZone, locale: locale), "21"]
+    }
+
     /// "12.4, Moderate strain, on a scale from 0 to 21. The moderate range is 10 to 14."; "No data" without a strain.
     var rulerValue: String {
+        if let strainTargetZone {
+            let target = TodayStrainBand.targetLabel(strainTargetZone, locale: locale)
+            guard let strain, let band else { return target }
+            return "\(Fmt.strain(strain, locale: locale)), \(band.spoken). \(target)"
+        }
         guard let strain, let band else { return String(localized: "No data") }
         // The catalog's key keeps its positional form (Today's tile says the same).
         let format = String(localized: "%1$@, %2$@, on a scale from 0 to 21. The moderate range is 10 to 14.",
@@ -245,7 +258,8 @@ struct StrainBoard: Equatable {
     ///   - isLoading: nothing cached and the day's load hasn't answered yet.
     ///   - scoring: how final the day's numbers are.
     init(detail: DayDetail?, score: DailyScore?, prior: [TrendPoint], split: String?, isLoading: Bool,
-         failure: SleepLoadFailure?, scoring: DayScoring = .final) {
+         failure: SleepLoadFailure?, scoring: DayScoring = .final, targetScore: DailyScore? = nil,
+         brief: CoachBrief? = nil, showsTarget: Bool = true) {
         self.scoring = scoring
         if detail != nil {
             look = .loaded
@@ -259,7 +273,8 @@ struct StrainBoard: Equatable {
         let strain = score?.strain
         hero = StrainHero(strain: strain, delta: StrainHero.delta(strain, day: score?.day ?? "", prior: prior),
                           split: strain == nil ? nil : split,
-                          missingCaption: look == .loaded ? Self.noStrainCaption(scoring) : nil)
+                          missingCaption: look == .loaded ? Self.noStrainCaption(scoring) : nil,
+                          strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: targetScore ?? score, brief: brief) : nil)
         zones = StrainZones(minutes: detail?.strain?.zoneMin.map(Double.init), trimp: detail?.strain?.trimp)
         steps = detail?.strain?.steps ?? score?.steps
         activeKcal = detail?.strain?.activeKcal ?? score?.activeKcal

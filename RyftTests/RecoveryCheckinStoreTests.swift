@@ -54,7 +54,7 @@ struct RecoveryCheckinStoreTests {
         rig.store.skip()
         #expect(rig.api.calls.isEmpty && rig.store.card == nil)
         #expect(rig.diskPending == nil && rig.store.pending.isEmpty)
-        #expect(!FeatureFlag.recoveryCheckin.compiledDefault)
+        #expect(FeatureFlag.recoveryCheckin.compiledDefault)
     }
 
     @Test func wearableAndSupersededAlwaysWin() throws {

@@ -486,9 +486,7 @@ final class APIClient: RyftDataSource {
         try await send("GET", path: "/v1/insights", body: Optional<Int>.none)
     }
 
-    /// `GET /v1/age` (RYFT Age, D336). Its `403 consent_required` is the same gate as on every other route (the privacy
-    /// version in force names RYFT Age, and the gate is an exact match), so it is reported like any other. A `404`
-    /// without a `code` means the flag is off or the server is older: hide RYFT Age.
+    /// `GET /v1/age` (RYFT Age, D336). Consent refusals apply only to Age. A bare `404` also hides Age.
     func age() async throws -> RyftAge {
         try await send("GET", path: "/v1/age", body: Optional<Int>.none)
     }
@@ -554,6 +552,7 @@ final class APIClient: RyftDataSource {
             throw APIError.notConfigured
         }
         let status = await statusSink()
+        let featureLocalConsent = method == "GET" && Self.route(path) == "/v1/age"
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
         // Behind the invite gate only operations the server leaves open go out.
@@ -665,8 +664,10 @@ final class APIClient: RyftDataSource {
             if (200..<300).contains(code) || accepting.contains(code) {
                 if unavailable > 0 { await status.finishedWaiting() }
                 // Served, but a gate in warn mode would have refused it: prompt for what's missing.
-                if reportsGates, let warned = response.map(Self.gates), !warned.isEmpty {
-                    await status.observe(warned, enforced: false, epoch: epoch)
+                if reportsGates, let response {
+                    var warned = Self.gates(response)
+                    if featureLocalConsent { warned.remove(.consentRequired) }
+                    if !warned.isEmpty { await status.observe(warned, enforced: false, epoch: epoch) }
                 }
                 let requestID = response?.value(forHTTPHeaderField: "X-Request-ID")
                 await status.served(.init(date: .now, method: method, path: path, status: code, requestID: requestID,
@@ -718,7 +719,8 @@ final class APIClient: RyftDataSource {
             let error = APIError.http(code, message, requestID: requestID, code: body?.code, retryAfter: retryAfter)
             APIStatus.log.error("\(code) \(body?.rawCode ?? "", privacy: .public) on \(method, privacy: .public) \(signpostRoute(path), privacy: .public), request \(requestID ?? "-", privacy: .public)")
             if reportsGates, let gate = error.gate,
-               !(Self.deferredConsentGate && path.hasPrefix("/v1/hydration/") && gate == .consentRequired) {
+               !(gate == .consentRequired
+                 && (featureLocalConsent || (Self.deferredConsentGate && path.hasPrefix("/v1/hydration/")))) {
                 await status.observe([gate], enforced: true, epoch: epoch)
             }
             await status.record(.init(date: .now, method: method, path: path, status: code,

@@ -26,7 +26,7 @@ struct StructureV2Tests {
     }
 
     @Test func profileOpensInTheCurrentLayout() {
-        let legacy = AppState(env: .test())
+        let legacy = AppState(env: .test(flags: [.structureV2: false]))
         legacy.openProfile()
         #expect(legacy.selectedTab == .profile)
         #expect(!legacy.showsProfile)
@@ -39,7 +39,7 @@ struct StructureV2Tests {
     }
 
     @Test func flagFlipsDropHiddenSelectionsWithoutOpeningProfile() throws {
-        let state = AppState(env: .test())
+        let state = AppState(env: .test(flags: [.structureV2: false]))
         let flags = try #require(state.env.flags as? StaticFlags)
         state.selectedTab = .profile
         flags.overrides[.structureV2] = true
@@ -114,7 +114,7 @@ struct StructureV2Tests {
         #expect(!demo.showsNutritionEntry)
         #expect(live.showsNutritionEntry)
         #expect(!AppEnvironment.test(auth: signedOut, flags: [.nutritionEnabled: true]).showsNutritionEntry)
-        #expect(!AppEnvironment.test().showsNutritionEntry)
+        #expect(!AppEnvironment.test(flags: [.nutritionEnabled: false, .nutritionDiaryEnabled: false]).showsNutritionEntry)
 
         #expect(QuickLogRoute.available(nutrition: demo.showsNutritionEntry, train: true, myDay: false,
                                        canAddActivity: false, journal: false, offersAddSleep: false) == [.workout])

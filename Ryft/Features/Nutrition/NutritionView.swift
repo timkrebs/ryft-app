@@ -73,7 +73,7 @@ struct NutritionEntryView: View {
 
     private func makeDiary(account: String, api: APIClient) -> NutritionDiaryModel {
         NutritionDiaryModel(env: env, api: api, account: account, timezone: state.user?.tz ?? TimeZone.current.identifier,
-                            coachBrief: coachBrief)
+                            coachBrief: coachBrief, repository: state.repository)
     }
 
     @MainActor
@@ -87,8 +87,7 @@ struct NutritionEntryView: View {
         if env.isDemo {
             return String(localized: "Nutrition isn't part of Demo data.", comment: "Empty state of the Nutrition tab in Demo data.")
         }
-        return String(localized: "Nutrition isn't available for this account yet.",
-                      comment: "Empty state of the Nutrition tab when the account cannot use Nutrition.")
+        return NutritionDiaryModel.unavailableMessage
     }
 }
 
@@ -169,7 +168,7 @@ struct NutritionView: View {
     @MainActor
     private func loadDay(force: Bool = false) async {
         await model.load(force: force)
-        guard tabMealEditor != nil, !Task.isCancelled else { return }
+        guard tabMealEditor != nil, !model.diaryUnavailable, !Task.isCancelled else { return }
         if overview == nil { overview = Self.makeOverview(model: model, tabMealEditor: tabMealEditor) }
         await overview?.load(force: force)
     }
@@ -216,7 +215,7 @@ struct NutritionView: View {
                 tabMealEditor.wrappedValue = nil
                 // A saved draft takes precedence, as when opening the editor from Today's Quick log; so does a meal
                 // already being edited (the tab shows it as it was).
-                if model.pending == nil, editor == nil { editor = opening }
+                if model.canLogMeal, editor == nil { editor = opening }
             }
         } else {
             SubpageScaffold(Text("Nutrition")) { diary }
@@ -234,7 +233,7 @@ struct NutritionView: View {
             if model.loading && model.daily == nil { ProgressView().accessibilityLabel(Text("Loading nutrition")) }
             if model.pending != nil { pendingCard }
             mealCard
-            if model.api != nil && model.pending == nil {
+            if model.canLogMeal {
                 PillButton(Text("Log meal"), systemImage: "plus") { editor = NutritionMealEditorRoute() }
                     .accessibilityIdentifier("nutrition.logMeal")
             }

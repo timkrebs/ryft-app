@@ -633,7 +633,8 @@ struct ProfileSubpagesHostedTests {
     private func notificationsPage(quietHours: Bool) -> (AnyView, MockPlatformAPI?) {
         let notifier = MockNotifier()
         notifier.status = .authorized
-        let state = AppState.preview(flags: [.pushEnabled: true], notifier: notifier)
+        // Without the local reminders (on by default since the public beta): two time chips, From and Until.
+        let state = AppState.preview(flags: [.pushEnabled: true, .notificationsReminders: false], notifier: notifier)
         if quietHours, let user = state.user {
             state.user?.notifications = NotificationPrefs(categories: user.notifications.categories,
                                                           quietHours: NotificationSettingsViewModel.defaultQuietHours)

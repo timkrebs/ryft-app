@@ -125,7 +125,7 @@ struct CoachBriefModelTests {
     // MARK: the gate
 
     @Test func flagOffSendsNothingAndShowsNothing() async {
-        let rig = Rig(flags: [:])
+        let rig = Rig(flags: [.todayRecommendation: false])
         rig.seed(day: rig.day())
         await rig.model.load()
         #expect(rig.calls == 0)
@@ -1002,7 +1002,7 @@ struct CoachBriefModelTests {
         #expect(model.row(.yesterday, locale: locale, structureV2: true, displayedDay: rig.day()) == nil)
 
         // The card hidden: the brief's flag off, or a brief too old to show.
-        let off = Rig(flags: [.structureV2: true])
+        let off = Rig(flags: [.structureV2: true, .todayRecommendation: false])
         off.seed(day: off.day())
         await off.model.load()
         #expect(off.model.row(.fuel, locale: locale, structureV2: true, displayedDay: off.day()) == nil, "today.recommendation off")

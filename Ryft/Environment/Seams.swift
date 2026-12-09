@@ -214,23 +214,19 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case pushEnabled = "push.enabled"
     // TODO(physiology.card): reserved; no physiology card yet.
     case physiologyCard = "physiology.card"
-    /// Sync bodies go up gzipped. Off until the platform takes `Content-Encoding: gzip` and
-    /// turns this on (`docs/API_REQUESTS.md`); a refusal falls back to plain JSON.
+    /// A refusal of a gzipped sync page falls back to plain JSON.
     case syncGzip = "sync.gzip"
-    /// "What do you wear?", the setup cards, Profile → Devices & sync, the sync check and the tracker
-    /// catalog's download. Dark until the platform turns it on (design.md §3.3).
+    /// Tracker selection, setup cards, Profile → Devices & sync, and the tracker catalog.
     case devicesSetup = "devices.setup"
-    /// My Day on Today: the card, the full view, Strain's list (design.md §10). On after A1's UI review.
+    /// The My Day card, full view, and activity list in Fitness.
     case todayMyDay = "today.my_day"
-    /// Add activity, Add sleep, edit and delete. On once the platform's Activities contract is live (C1).
+    /// Add activity, Add sleep, edit and delete.
     case activitiesManual = "activities.manual"
-    /// Start activity (GPS), pre-start, the intents. On only in the release PR that adds the location
-    /// background mode (design.md §8.5).
+    /// Reserved for GPS activity recording.
     case activitiesRecording = "activities.recording"
-    /// Connect heart-rate sensor (Bluetooth), a follow-up PR.
+    /// Reserved for Bluetooth heart-rate sensors.
     case activityLiveHR = "activity.live_hr"
-    /// Training import from a CSV file (My Plans, Profile → Data, Open in) and its upload. Off, nothing is sent and a
-    /// saved import waits (the kill switch). On in the PR that ships the import's "Open in" keys.
+    /// CSV import. When disabled, saved imports wait on the device.
     case trainImport = "train.import"
     /// The full Nutrition pilot, including optional HealthKit inputs and coaching.
     case nutritionEnabled = "nutrition.enabled"
@@ -238,45 +234,35 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case nutritionDiaryEnabled = "nutrition.diary_enabled"
     /// Hydration sticker setup, drink logging and the daily guide value.
     case hydrationEnabled = "hydration.enabled"
-    /// Meal recognition from a photo (D370). Dark until enabled for the account alongside diary access.
+    /// Meal recognition from a photo (D370). Requires explicit rollout and diary access.
     case nutritionRecognition = "nutrition.recognition"
-    /// The live session one exercise at a time (Focused). Off or absent, every session is List, whatever Profile says.
-    /// The layout holds while the session is on screen; reopening picks up the flag, which suits a rollback (plan.md, L5).
+    /// Lets a new session use the Focused layout from Profile. Open sessions keep their layout.
     case focusedSession = "train.focused_session"
-    /// Opt-in usage analytics (PostHog EU): the prompt, the Profile row and any sending. The remote `false` is the
-    /// kill switch, read at once (`newest`), not on the next screen (analytics design.md, decisions 3–4).
+    /// The usage analytics opt-in, Profile row and sending. A remote off takes effect immediately.
     case analyticsEnabled = "analytics.enabled"
-    /// The two new local reminders, the morning journal reminder and this iPhone's "not syncing" fallback (bedtime's isn't
-    /// gated): dark until N4's switches ship and the operator opens it (`docs/API_REQUESTS.md`, NT5). Known off removes
-    /// what's scheduled; not known yet (no config for the account, a background launch) keeps it (`known`).
+    /// Local journal and sync reminders. A known off removes them, and an unknown value keeps them scheduled.
     case notificationsReminders = "notifications.reminders"
     /// Fitness and Nutrition tabs, with Profile and Quick log in the tab headers.
     case structureV2 = "app.structure_v2"
-
-    /// Morning check-in and session effort for recovery without a watch. Off until opened for the account.
+    /// Morning check-in and session effort for recovery without a watch.
     case recoveryCheckin = "recovery.checkin"
-
-    /// RYFT Age (`GET /v1/age`, D333–D336): an age in years from the last 91 days. Off until the operator opens it for the
-    /// account; it also needs a consent to a privacy version that names RYFT Age (`403 consent_required` until then). A
-    /// server without the key omits it: the compiled default, off. `404` without a `code` on the route also means off.
+    /// RYFT Age requires a naming privacy version. A bare 404 hides it.
     case ageEnabled = "age.enabled"
-
-    /// The coach's daily brief on Today (`GET /v1/coach/brief`): the brief card and its Why sheet. Dark until the platform
-    /// serves the brief (A2) and the January privacy version names it. A remote off hides the card at once (`newest`);
-    /// `404` without a `code` on the route also hides it.
+    /// The daily brief, strain target and status. A bare 404 hides the brief.
     case todayRecommendation = "today.recommendation"
 
     var id: String { rawValue }
 
-    /// Compiled in, used until (and whenever) the platform's answer is missing.
+    /// Used when the platform omits a flag. The beta shows features by default, with four exceptions that start off:
+    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled` and `push.enabled`.
     var compiledDefault: Bool {
         switch self {
-        case .trainEnabled, .sleepPlanner: return true
-        case .todayRedesign, .coachEnabled, .pushEnabled, .physiologyCard, .syncGzip, .devicesSetup: return false
-        case .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport, .focusedSession: return false
-        case .analyticsEnabled, .notificationsReminders, .nutritionEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
-             .structureV2, .nutritionRecognition, .recoveryCheckin, .ageEnabled, .todayRecommendation, .plusEnabled:
-            return false
+        case .nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled: return false
+        case .trainEnabled, .sleepPlanner, .todayRedesign, .coachEnabled, .physiologyCard, .syncGzip, .devicesSetup,
+             .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport,
+             .nutritionDiaryEnabled, .hydrationEnabled, .focusedSession, .analyticsEnabled, .notificationsReminders,
+             .structureV2, .recoveryCheckin, .ageEnabled, .todayRecommendation:
+            return true
         }
     }
 }
@@ -293,6 +279,8 @@ protocol FeatureFlagProvider: AnyObject {
     func source(of flag: FeatureFlag) -> FlagSource
     /// The newest answer, pending or shown: for what isn't UI and must act at once (analytics' kill switch).
     func newest(_ flag: FeatureFlag) -> Bool
+    /// The latest server value, including pending config. Missing keys and local overrides supply no capability.
+    func remoteValue(_ flag: FeatureFlag) -> Bool?
     /// The newest answer's `analytics`, pending or shown.
     var newestAnalytics: AnalyticsConfig? { get }
     var plusConfig: PlusConfig? { get }
@@ -310,8 +298,10 @@ enum NutritionAccess: Hashable {
 }
 
 extension FeatureFlagProvider {
+    func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }
+
     var nutritionAccess: NutritionAccess {
-        if newest(.nutritionEnabled) { return .full }
+        if remoteValue(.nutritionEnabled) == true && newest(.nutritionEnabled) { return .full }
         return newest(.nutritionDiaryEnabled) ? .diary : .unavailable
     }
 }
@@ -338,6 +328,7 @@ final class StaticFlags: FeatureFlagProvider {
     }
 
     func isOn(_ flag: FeatureFlag) -> Bool { overrides[flag] ?? flag.compiledDefault }
+    func remoteValue(_ flag: FeatureFlag) -> Bool? { overrides[flag] }
     func source(of flag: FeatureFlag) -> FlagSource { overrides[flag] == nil ? .compiled : .override }
     func newest(_ flag: FeatureFlag) -> Bool { isOn(flag) }
     /// Previews and tests: the compiled defaults count as an answer.

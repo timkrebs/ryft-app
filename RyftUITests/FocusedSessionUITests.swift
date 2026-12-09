@@ -1,14 +1,16 @@
 import XCTest
 
 /// The Focused session layout end to end, in demo mode (no server, no HealthKit): today's plan (Upper A, five exercises,
-/// the last two a superset) in the pager under the strip. Forced on with `-flags.overrides` (Debug: saved overrides beat
-/// demo's remote config); without it the flag is absent, which is off. Every wait is on a condition, never a sleep.
+/// the last two a superset) in the pager under the strip. Tests set the layout flag with `-flags.overrides`.
+/// Every wait is on a condition, never a sleep.
 final class FocusedSessionUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
 
     private static let focusedOn = ["-flags.overrides", "<dict><key>train.focused_session</key><true/></dict>"]
+    /// The flag-off picker and List rest-bar tests exercise the legacy layout explicitly.
+    private static let focusedOff = ["-flags.overrides", "<dict><key>train.focused_session</key><false/></dict>"]
     private let patience: TimeInterval = 20
 
     private func launch(extra: [String] = [], reset: Bool = true) -> XCUIApplication {
@@ -92,8 +94,9 @@ final class FocusedSessionUITests: XCTestCase {
 
     // MARK: the flag
 
+    @MainActor
     private func training(in app: XCUIApplication) -> XCUIElement {
-        app.tab("Profile").tap()
+        openProfileSheet(in: app, timeout: patience)
         let page = element(app, "profile.training")
         requireExists(page, "Profile → Training")
         reveal(page, in: app)
@@ -104,19 +107,18 @@ final class FocusedSessionUITests: XCTestCase {
         return toggle
     }
 
-    /// Scrolls until `element` is above the tab bar: the bar floats over the page, so a row under it is "hittable" while a
-    /// tap lands on the bar.
+    /// Scrolls Profile's rows into the sheet's visible area.
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        let bottom = app.tabBar.frame.minY
-        for _ in 0..<12 where !element.isHittable || element.frame.maxY >= bottom { app.swipeUp() }
-        XCTAssertLessThan(element.frame.maxY, bottom, "\(element.identifier) is above the tab bar")
+        let bottom = app.frame.maxY
+        app.reveal(element, above: bottom, maxSwipes: 12)
+        XCTAssertLessThan(element.frame.maxY, bottom, "\(element.identifier) is inside the sheet")
     }
 
     /// T5, L4, L5: the toggle's new name in both states, and the layout's picker only with the flag on, where it decides the
     /// next session.
     @MainActor
     func testProfileOffersTheLayoutOnlyWithTheFlag() throws {
-        var app = launch()
+        var app = launch(extra: Self.focusedOff)
         XCTAssertTrue(training(in: app).label.contains("Advance to the next exercise"), "the setting's new name, flag off too (L22)")
         XCTAssertFalse(element(app, "profile.sessionLayout").exists, "no choice with the flag off")
 
@@ -130,7 +132,7 @@ final class FocusedSessionUITests: XCTestCase {
         let list = app.buttons["List"]
         requireExists(list, "the menu's List")
         list.tap()
-        app.tab("Strain").tap()
+        closeProfileSheet(fromSubpageIn: app, timeout: patience)
         startTodaysPlan(in: app)
         requireExists(element(app, "set.0.1"), "List's first set row")
         XCTAssertFalse(element(app, "session.strip.0").exists, "List was chosen")
@@ -138,7 +140,7 @@ final class FocusedSessionUITests: XCTestCase {
 
     @MainActor
     func testWithTheFlagOffTheSessionIsTheList() throws {
-        let app = launch()
+        let app = launch(extra: Self.focusedOff)
         startTodaysPlan(in: app)
         requireExists(element(app, "set.0.1"), "List's first set row")
         XCTAssertFalse(element(app, "session.strip.0").exists, "no strip with the flag off")
@@ -156,7 +158,7 @@ final class FocusedSessionUITests: XCTestCase {
     /// rest sheet, where −15 s and +15 s are.
     @MainActor
     func testAtAX3ListsRestBarOpensTheRestSheet() throws {
-        let app = launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        let app = launch(extra: Self.focusedOff + ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         startTodaysPlan(in: app)
         let check = element(app, "set.0.1")
         requireExists(check, "List's first set row")

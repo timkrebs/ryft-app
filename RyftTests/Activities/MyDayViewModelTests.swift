@@ -68,7 +68,7 @@ struct MyDayReadTests {
 
     @Test func theFlagDecidesWhetherTheFeatureIsOn() {
         #expect(Graph().vm.isEnabled)
-        #expect(!Graph(flags: [:]).vm.isEnabled)
+        #expect(Graph(flags: [:]).vm.isEnabled)
         #expect(!Graph(flags: [.todayMyDay: false]).vm.isEnabled)
     }
 
@@ -414,7 +414,7 @@ struct MyDayStrainFlagTests {
             [SportActivity(id: id, sport: .running, origin: .recorded, start: run.start, end: run.end,
                            movingSec: run.duration - 240, distanceM: 8_420, clientUpdatedAt: date, strain: 10.1,
                            strainSource: .heartRate, hrSource: run.source, mergedWith: run.id, scoringState: "scored")]
-        }, flags: flag ? [.todayMyDay: true] : [:])
+        }, flags: [.todayMyDay: flag])
         return (StrainViewModel(state: g.state, store: g.store), g.api, run)
     }
 
@@ -458,7 +458,7 @@ struct MyDayStrainFlagTests {
 @MainActor
 struct MyDayReviewFixTests {
     @Test func withTheFlagOffLoadAsksForNoActivities() async {
-        let g = Graph(flags: [:])
+        let g = Graph(flags: [.todayMyDay: false])
         await g.vm.load(g.today)
         #expect(g.api.count("activities") == 0)
         #expect(g.api.count("day") == 1)
@@ -523,7 +523,7 @@ struct MyDayReviewFixTests {
     }
 
     @Test func touchedDaysRefreshNoActivitiesWithTheFlagOff() async throws {
-        let g = Graph(flags: [:])
+        let g = Graph(flags: [.todayMyDay: false])
         try await g.state.refreshDays([DayFormat.string(from: g.today)])
         #expect(g.api.count("activities") == 0)
     }

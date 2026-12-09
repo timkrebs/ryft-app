@@ -106,12 +106,15 @@ struct SessionPageTests {
         #expect(Self.layoutCases.count == 2 * SessionLayout.allCases.count)
     }
 
-    /// The flag as the app asks it: absent (no config yet) is off, so List, with Focused stored.
+    /// An older server uses the stored choice. A server that switches the flag off forces List.
     @MainActor
-    @Test func anAbsentFlagIsOffAndOpensList() {
+    @Test func anAbsentFlagUsesFocusedAndRemoteOffOpensList() {
         let defaults = UserDefaults(suiteName: "ryft.test.layout.\(UUID().uuidString)") ?? .standard
         let flags = FlagStore(store: TrainStore(inMemory: true), defaults: defaults)
-        #expect(!flags.isOn(.focusedSession), "absent means off")
+        #expect(flags.isOn(.focusedSession))
+        #expect(SessionLayout.effective(flagOn: flags.isOn(.focusedSession), stored: .focused) == .focused)
+        flags.apply(RemoteConfig(flags: ["train.focused_session": false], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(!flags.isOn(.focusedSession))
         #expect(SessionLayout.effective(flagOn: flags.isOn(.focusedSession), stored: .focused) == .list)
     }
 
@@ -146,6 +149,6 @@ struct SessionPageTests {
 
     @Test func theFlagsRawKeyIsTheOneTheRemoteConfigSends() {
         #expect(FeatureFlag.focusedSession.rawValue == "train.focused_session")
-        #expect(FeatureFlag.focusedSession.compiledDefault == false, "ships dark")
+        #expect(FeatureFlag.focusedSession.compiledDefault)
     }
 }

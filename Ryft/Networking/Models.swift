@@ -474,6 +474,20 @@ struct MuscleFreshness: Codable, Hashable {
     var known: Muscle? { Muscle(rawValue: muscle) }
 }
 
+/// The daily strain recommendation (D331), served with the day's score.
+struct StrainTarget: Codable, Hashable {
+    enum RecoverySource: String, Codable { case wearable, checkin }
+    enum FormState: String, Codable { case fresh, neutral, fatigued }
+
+    let min: Double
+    let max: Double
+    let recovery: Int
+    let recoverySource: RecoverySource
+    let form: Double?
+    let formState: FormState?
+    let reasons: [String]
+}
+
 struct DailyScore: Codable, Identifiable, Hashable {
     let day: String // YYYY-MM-DD
     var readiness: Int?
@@ -541,6 +555,8 @@ struct DailyScore: Codable, Identifiable, Hashable {
     /// D334, D336: minutes with a heart rate outside the day's main night (0 to 1,440; 1,500 on a 25-hour day); the same
     /// `nil` rule as `heartZoneMinutes`.
     var hrMinutesAwake: Int? = nil
+    /// D331, served behind `today.recommendation`. Absent or null when the day has no target.
+    var strainTarget: StrainTarget? = nil
     /// D331, served behind `today.recommendation`: 0–100, how alike the main sleep windows of the last 8 nights were (an
     /// approximation of the Sleep Regularity Index). Not `sleepConsistency`. `nil` while the flag is off or on too few nights.
     var sleepRegularity: Int? = nil
@@ -573,8 +589,9 @@ struct DailyScore: Codable, Identifiable, Hashable {
          baselineHrvDays: Int? = nil, baselineRhrDays: Int? = nil, calibratingReason: CalibratingReason? = nil,
          trainingLoad: TrainingLoad? = nil, vo2max: Double? = nil, vo2maxDelta7D: Double? = nil,
          hrrBpm: Double? = nil, activeMin: Int? = nil, sleepRegularity: Int? = nil, socialJetlagMin: Int? = nil,
-         athleteStatus: String? = nil) {
+         athleteStatus: String? = nil, strainTarget: StrainTarget? = nil) {
         self.day = day
+        self.strainTarget = strainTarget
         self.sleepRegularity = sleepRegularity
         self.socialJetlagMin = socialJetlagMin
         self.athleteStatus = athleteStatus
@@ -624,7 +641,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
              baselineDays, calibrating, computedAt, sleepNeedBaseMin, sleepNeedStrainMin, sleepNeedDebtMin,
              sleepNeedNapMin, napMin, sleepQuality, sleepEstimated, sleepConsistency, modelVersion, scoringState,
              baselineHrvDays, baselineRhrDays, calibratingReason, trainingLoad, vo2max, vo2maxDelta7D, hrrBpm, activeMin,
-             sleepRegularity, socialJetlagMin
+             strainTarget, sleepRegularity, socialJetlagMin
     }
 
     /// Decoded, never encoded: the synthesized encoder writes the day cache (`CachedDay`), and a withdrawal strips these
@@ -685,6 +702,7 @@ struct DailyScore: Codable, Identifiable, Hashable {
         heartZoneMinutes = (try? zones.decodeLenientInt(.heartZoneMinutes)) ?? nil
         hrMinutesAwake = (try? zones.decodeLenientInt(.hrMinutesAwake)) ?? nil
         // D331, D332: served behind `today.recommendation`; absent or `null` while it is off, and a wrong value costs the field.
+        strainTarget = try? c.decodeIfPresent(StrainTarget.self, forKey: .strainTarget)
         sleepRegularity = (try? c.decodeLenientInt(.sleepRegularity)) ?? nil
         socialJetlagMin = (try? c.decodeLenientInt(.socialJetlagMin)) ?? nil
         athleteStatus = (try? decoder.container(keyedBy: StatusKeys.self).decodeIfPresent(String.self, forKey: .athleteStatus)) ?? nil

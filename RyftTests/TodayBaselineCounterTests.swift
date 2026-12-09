@@ -425,7 +425,8 @@ struct TodayBaselineCounterTests {
         let flags = FlagStore(store: TrainStore(inMemory: true), defaults: defaults)
         var calls = 0
         let watch = ObservationWatch(read: { _ = flags.isOn(.devicesSetup) }, changed: { calls += 1 })
-        let on = !FeatureFlag.devicesSetup.compiledDefault
+        #expect(FeatureFlag.devicesSetup.compiledDefault)
+        let on = false
         flags.apply(RemoteConfig(flags: [FeatureFlag.devicesSetup.rawValue: on], evaluatedAt: .now, ttlSec: 3_600,
                                  privacyPolicyVersion: nil, privacyPolicyUrl: nil), fetchedAt: .now)
         for _ in 0..<200 where calls == 0 { await Task.yield() }

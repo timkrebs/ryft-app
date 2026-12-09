@@ -48,7 +48,9 @@ struct NotificationPrimerTests {
     func thePlanIncludesThePrimerOnlyWhilePushIsEnabledAndIOSCanAsk(enabled: Bool, status: UNAuthorizationStatus) async {
         let notifier = MockNotifier()
         notifier.status = status
-        let env = AppEnvironment.test(notifier: notifier, flags: [.pushEnabled: enabled], online: false)
+        // Analytics' step and "What do you wear?" (on by default since the public beta) would come first.
+        let env = AppEnvironment.test(notifier: notifier, flags: [.pushEnabled: enabled, .analyticsEnabled: false,
+                                                                  .devicesSetup: false], online: false)
         let state = AppState(env: env)
         var user = MockData.user
         user.birthYear = 1990

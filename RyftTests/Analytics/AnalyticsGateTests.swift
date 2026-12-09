@@ -583,9 +583,9 @@ struct AnalyticsGateTests {
         }
     }
 
-    @Test func theFlagIsNamedAsTheContractSaysAndOffByDefault() {
+    @Test func theFlagIsNamedAsTheContractSaysAndOnByDefault() {
         #expect(FeatureFlag.analyticsEnabled.rawValue == "analytics.enabled")
-        #expect(!FeatureFlag.analyticsEnabled.compiledDefault)
+        #expect(FeatureFlag.analyticsEnabled.compiledDefault)
     }
 }
 
@@ -624,7 +624,7 @@ struct AnalyticsFlagSeamTests {
 
     @Test func nothingAnsweredYetNewestIsTheCompiledDefault() {
         let flags = flagStore()
-        #expect(!flags.newest(.analyticsEnabled) && flags.newestAnalytics == nil)
+        #expect(flags.newest(.analyticsEnabled) && flags.newestAnalytics == nil)
     }
 
     @Test func withNothingPendingNewestIsWhatIsShown() {

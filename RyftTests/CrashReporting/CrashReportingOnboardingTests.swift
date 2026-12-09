@@ -21,6 +21,25 @@ struct CrashReportingOnboardingTests {
         #expect(!rig.model.canAgree(healthConsent: false, showsCrashReportsPrompt: showsPrompt))
     }
 
+    @Test(arguments: [CrashReporting.OptIn.optedIn, .optedOut])
+    func reconsentKeepsTheAccountsPriorAnswer(_ answer: CrashReporting.OptIn) async throws {
+        let rig = Rig(earlierVersion: "2026-12-08", policyVersion: "2026-12-17")
+        let account = try #require(rig.env.auth.accountID)
+        let key = CrashReporting.answerKey(account)
+        rig.env.defaults.set(answer.rawValue, forKey: key)
+        rig.model.reachedTabs()
+        await rig.model.check()
+
+        #expect(rig.model.earlierConsent?.policyVersion == "2026-12-08")
+        #expect(!rig.model.showsCrashReportsOnReconsent)
+        #expect(rig.model.canAgree(healthConsent: true, showsCrashReportsPrompt: false))
+        #expect(await rig.model.agree(shown: "2026-12-17"))
+        #expect(rig.state.repository.user()?.consent?.policyVersion == "2026-12-17")
+        #expect(rig.env.defaults.string(forKey: key) == answer.rawValue)
+        #expect(rig.reporting.answer == answer)
+        #expect(!rig.reporting.showsPrompt)
+    }
+
     @Test func firstConsentDoesNotAskInTheConsentCard() async {
         let rig = Rig(earlierVersion: nil)
         await rig.model.check()
@@ -119,7 +138,7 @@ struct CrashReportingOnboardingTests {
             let defaults = UserDefaults(suiteName: "ryft.test.crash-onboarding.\(UUID())") ?? .standard
             let settings = Settings(defaults: defaults)
             let auth = AuthService(client: authClient, settings: settings, defaults: defaults, wipeLocalData: { _ in true })
-            let flags = StaticFlags([.analyticsEnabled: analyticsDue], analytics: AnalyticsFixture.config)
+            let flags = StaticFlags([.analyticsEnabled: analyticsDue, .devicesSetup: false], analytics: AnalyticsFixture.config)
             let clock = TestClock()
             api.now = { clock.now() }
             env = AppEnvironment(settings: settings, health: health, liveAPI: api, demoAPI: api,

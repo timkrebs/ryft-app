@@ -37,8 +37,8 @@ struct AgeHero: View {
                 .font(.ryft(.caption))
                 .foregroundStyle(Theme.textTertiary)
                 .padding(.top, 8)
-            if presentation.isPreliminary {
-                preliminaryProgress.padding(.top, 16)
+            if presentation.isPreliminary, let window = reading.window {
+                preliminaryProgress(weeks: window.validWeeks).padding(.top, 16)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -94,16 +94,19 @@ struct AgeHero: View {
     }
 
     private var captionParts: [String] {
-        let days = reading.window.countedDays
-        let date = copy.date(reading.window.to)
-        var parts = [copy.range(reading.interval, includesUnit: true), String(localized: "\(days) days up to \(date)", locale: locale)]
+        var parts = [copy.range(reading.interval, includesUnit: true)]
+        if let window = reading.window {
+            let date = copy.date(window.to)
+            parts.append(String(localized: "\(window.countedDays) days up to \(date)", locale: locale))
+        } else if let week = reading.heldWeek {
+            parts.append(copy.heldDates(week))
+        }
         if presentation.isStale { parts.append(copy.lastUpdated(presentation.updatedAt)) }
         return parts
     }
 
-    private var preliminaryProgress: some View {
-        let weeks = reading.window.validWeeks
-        return VStack(alignment: .leading, spacing: 6) {
+    private func preliminaryProgress(weeks: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: copy.preliminary(weeks)).font(.ryft(.label))
             ImportProgressBar(fraction: RyftAgeCopy.progress(weeks, toward: RyftAgePresentation.weeksForFull))
             Text(verbatim: copy.weeksToFull(weeks, explainsRange: true)).font(.ryft(.callout))
@@ -114,14 +117,18 @@ struct AgeHero: View {
     private var spokenValue: String {
         var parts: [String] = []
         if reading.confidence != .high { parts.append(copy.confidence(reading.confidence) + ".") }
-        if presentation.isPreliminary {
-            let weeks = reading.window.validWeeks
-            parts.append(String(localized: "Preliminary, \(weeks) of \(RyftAgePresentation.weeksForFull) weeks.", locale: locale))
-        }
         let range = copy.range(reading.interval, includesUnit: true)
-        let days = reading.window.countedDays
-        let date = copy.date(reading.window.to, spoken: true)
-        parts.append(String(localized: "\(range), from \(days) days up to \(date).", locale: locale))
+        if let window = reading.window {
+            if presentation.isPreliminary {
+                parts.append(String(localized: "Preliminary, \(window.validWeeks) of \(RyftAgePresentation.weeksForFull) weeks.", locale: locale))
+            }
+            let date = copy.date(window.to, spoken: true)
+            parts.append(String(localized: "\(range), from \(window.countedDays) days up to \(date).", locale: locale))
+        } else if let week = reading.heldWeek {
+            if presentation.isPreliminary { parts.append(String(localized: "Preliminary", locale: locale) + ".") }
+            parts.append(range + ".")
+            parts.append(copy.heldDates(week, spoken: true) + ".")
+        }
         if presentation.isStale { parts.append(copy.lastUpdated(presentation.updatedAt)) }
         if presentation.answer.floorApplied { parts.append(copy.floor()) }
         return parts.joined(separator: " ")
