@@ -316,9 +316,13 @@ final class MealPhotoReviewModel {
         guard canSave else { return }
         state = .saving
         var attemptedBody: Data?
-        let attempted = submission ?? Submission(
-            items: AnalyticsSmallCount(rows.count), edits: AnalyticsSmallCount(editedRows.count),
-            analyticsPeriod: analytics?.deferredPeriod(for: .mealPhoto(.discarded(analyticsSource))))
+        let analyticsPeriod = if let submission {
+            submission.analyticsPeriod
+        } else {
+            analytics?.deferredPeriod(for: .mealPhoto(.discarded(analyticsSource)))
+        }
+        let attempted = Submission(items: AnalyticsSmallCount(rows.count), edits: AnalyticsSmallCount(editedRows.count),
+                                   analyticsPeriod: analyticsPeriod)
         do {
             let body: Data
             if let replayBody {
@@ -338,11 +342,10 @@ final class MealPhotoReviewModel {
             clearSuggestion()
             onSaved(meal)
         } catch {
-            if let attemptedBody, Self.mayHaveConfirmed(error) {
-                replayBody = attemptedBody
-                submission = attempted
+            if attemptedBody != nil {
+                submission = Self.mayHaveConfirmed(error) ? attempted : nil
             }
-            await handleSaveFailure(error)
+            await handleSaveFailure(error, attemptedBody: attemptedBody)
         }
         if leaveRequested { await discard() }
     }
@@ -411,10 +414,10 @@ final class MealPhotoReviewModel {
 
     private static func mayHaveConfirmed(_ error: Error) -> Bool {
         guard let status = (error as? APIError)?.status else { return true }
-        return status < 400 || status == 408 || status >= 500
+        return status == 408 || (500..<600).contains(status)
     }
 
-    private func handleSaveFailure(_ error: Error) async {
+    private func handleSaveFailure(_ error: Error, attemptedBody: Data?) async {
         let response = error as? APIError
         switch (response?.status, response?.code) {
         case (409?, .recognitionNotOpen?):
@@ -425,6 +428,12 @@ final class MealPhotoReviewModel {
             state = .closed(.gone, requestID: response?.requestID)
             clearSuggestion()
         default:
+            switch error {
+            case APIError.transport, is URLError, is CancellationError:
+                replayBody = attemptedBody ?? replayBody
+            default:
+                replayBody = nil
+            }
             state = error.isCancellation ? .editing : .saveFailed(requestID: response?.requestID)
         }
     }

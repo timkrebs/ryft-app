@@ -318,14 +318,21 @@ struct HydrationScanCoordinatorTests {
         var tracked: [AnalyticsEvent] = []
         rig.env.analytics.onTrack = { tracked.append($0) }
         disk.refusesWrites = true
-        if fromSticker { await scan.scanned(tag.tagId) }
-        else { scan.quickAdd(volumeMl: 250) }
+        if fromSticker {
+            await scan.scanned(tag.tagId)
+        } else {
+            scan.quickAdd(volumeMl: 250)
+        }
         let log = try #require(rig.store.todayLogs.first)
         #expect(scan.banner == nil)
         #expect(scan.hapticTrigger == 0)
         #expect(scan.notice == .saveFailed)
         #expect(rig.store.hasUnsavedWrites)
-        #expect(rig.disk?.queue.isEmpty ?? true)
+        if fromSticker {
+            #expect(rig.disk?.queue.isEmpty == true)
+        } else {
+            #expect(rig.disk == nil)
+        }
         #expect(tracked.isEmpty)
 
         disk.refusesWrites = false

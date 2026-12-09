@@ -206,7 +206,8 @@ struct PostHogConfigurationTests {
     /// One denied key anywhere drops the whole event: on a catalogue event, and on a lifecycle event.
     @Test(arguments: ["hrv_ms", "sleep_duration", "weight", "food_name", "query", "kcal", "Sleep_Hours", "EMAIL", "quality_score"])
     func aDeniedKeyDropsTheWholeEvent(_ key: String) {
-        #expect(PostHogSink.sanitized(event: "nutrition_search_completed", properties: Self.searchCompleted.merging([key: "1"]) { _, new in new }) == nil, "catalogue: \(key)")
+        let search = Self.searchCompleted.merging([key: "1"]) { _, new in new }
+        #expect(PostHogSink.sanitized(event: "nutrition_search_completed", properties: search) == nil, "catalogue: \(key)")
         #expect(PostHogSink.sanitized(event: "Application Opened", properties: ["$app_version": "1.0", key: "1"]) == nil, "lifecycle: \(key)")
         #expect(PostHogSink.sanitized(event: "screen_viewed", properties: ["screen": "today", key: 1]) == nil, "non-string value: \(key)")
     }
@@ -268,8 +269,8 @@ private final class BatchRecorder: URLProtocol {
         sentEvents.withLock { $0 = [] }
     }
 
-    override nonisolated class func canInit(with request: URLRequest) -> Bool { true }
-    override nonisolated class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override nonisolated static func canInit(with request: URLRequest) -> Bool { true }
+    override nonisolated static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
     override nonisolated func startLoading() {
         guard let url = request.url,

@@ -60,7 +60,8 @@ struct CoachRowsTests {
             #expect(tracked == firstView)
 
             scroll.setContentOffset(CGPoint(x: 0, y: 1_180), animated: false)
-            try await window.wait("brief visible again") { tracked == firstView + [.screenViewed(.coachBrief)] }
+            try await window.settle()
+            #expect(tracked == firstView)
         }
     }
 

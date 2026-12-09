@@ -52,6 +52,7 @@ struct BriefCard<Note: View>: View {
     private let note: Note
     @Environment(\.appEnvironment) private var env
     @State private var isVisible = false
+    @State private var hasTrackedScreenView = false
 
     init(_ content: BriefCardContent, onWhy: (() -> Void)? = nil, onCheckIn: (() -> Void)? = nil,
          onSetup: (() -> Void)? = nil, onStatus: (() -> Void)? = nil, onViewed: ((String) -> Void)? = nil,
@@ -100,12 +101,17 @@ struct BriefCard<Note: View>: View {
             return intersection.width > 0 && intersection.height > 0
         } action: { visible in
             isVisible = visible
-            if visible {
+            guard visible else { return }
+            if !hasTrackedScreenView {
+                hasTrackedScreenView = true
                 env.analytics.track(.screenViewed(.coachBrief))
-                onViewed?(content.day)
             }
+            onViewed?(content.day)
         }
-        .onDisappear { isVisible = false }
+        .onDisappear {
+            isVisible = false
+            hasTrackedScreenView = false
+        }
         .onChange(of: content.day) { _, day in
             if isVisible { onViewed?(day) }
         }

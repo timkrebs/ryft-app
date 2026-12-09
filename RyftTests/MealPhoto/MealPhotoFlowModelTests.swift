@@ -498,8 +498,11 @@ struct MealPhotoFlowModelTests {
 
         #expect(rig.bodies.isEmpty)
         #expect(rig.model.photo == nil)
-        if choice == .declined { rig.expectMessage(.declined, [.searchInstead]) }
-        else { rig.expectRoute(.aiConsent) }
+        if choice == .declined {
+            rig.expectMessage(.declined, [.searchInstead])
+        } else {
+            rig.expectRoute(.aiConsent)
+        }
     }
 
     @Test func featureOffHidesEntryAndSignedOutOrCancelledCloseSilently() async throws {

@@ -303,6 +303,43 @@ struct MealPhotoReviewModelTests {
         #expect(rig.saved.map(\.id) == [rig.meal.id])
     }
 
+    @Test(arguments: [408, 503])
+    func anAmbiguousHTTPAnswerKeepsTheReviewEditableAndReconcilesOnLeave(status: Int) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.http(status, ""))]
+        rig.api.draftResult = .success(try Fixture.decode(NutritionRecognitionDraft.self,
+                                                          "meal_recognition_draft_confirmed"))
+        rig.api.mealResult = .success(rig.meal)
+
+        await rig.model.save()
+        #expect(rig.api.calls == ["confirm"])
+        #expect(rig.model.canEdit)
+
+        await rig.model.leave()
+        #expect(rig.api.calls == ["confirm", "draft", "meal"])
+        #expect(rig.saved.map(\.id) == [rig.meal.id])
+        #expect(rig.model.state == .saved)
+    }
+
+    @Test func aDefiniteRefusalClearsReplayAndPendingReconciliation() async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost))), .failure(.http(422, ""))]
+
+        await rig.model.save()
+        #expect(!rig.model.canEdit)
+        await rig.model.save()
+        #expect(rig.model.canEdit)
+        #expect(rig.api.calls == ["confirm", "confirm"])
+        #expect(rig.api.confirms.first == rig.api.confirms.last)
+
+        await rig.model.leave()
+        #expect(rig.api.calls == ["confirm", "confirm", "discard"])
+        #expect(rig.saved.isEmpty)
+        #expect(rig.model.state == .discarded)
+    }
+
     @Test(arguments: [false, true])
     func leavingAfterAnUnansweredConfirmRecoversTheMeal(whileSaving: Bool) async throws {
         let rig = try Rig()

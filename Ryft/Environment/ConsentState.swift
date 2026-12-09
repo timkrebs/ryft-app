@@ -470,9 +470,7 @@ final class ConsentState {
             if let newest = record.lastConfigPolicy?.answeredAt, newest > at { return }
             if let answeredAt = record.answeredAt, answeredAt > at { return }
             let ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : Self.defaultTTL
-            let ageAtReceipt = max(0, at.timeIntervalSince(config.evaluatedAt))
-            record.configPolicy = ConfigPolicy(version: config.privacyPolicyVersion, answeredAt: at,
-                                               ttl: min(ttl, Self.maximumTTL) - ageAtReceipt)
+            record.configPolicy = ConfigPolicy(version: config.privacyPolicyVersion, answeredAt: at, ttl: ttl)
             guard let version = config.privacyPolicyVersion else { return }
             record.policyVersion = version
             record.policyURL = config.privacyPolicyUrl

@@ -258,12 +258,18 @@ struct AnalyticsPolicyGateTests {
         #expect(sink.queued.map(\.name) == [ungated.name])
     }
 
-    @Test func receivingAnAlreadyExpiredConfigDoesNotRenewItsPolicy() {
-        let env = AppEnvironment.test(auth: .preview(signedIn: true))
-        let now = env.clock.now()
-        let config = RemoteConfig(flags: [:], evaluatedAt: now.addingTimeInterval(-60), ttlSec: 60,
+    @Test(arguments: [-3_600, 3_600])
+    func policyExpiryUsesThePhoneClockEvenWhenTheServerClockDiffers(serverOffset: Int) {
+        let clock = TestClock()
+        let env = AppEnvironment.test(clock: clock, auth: .preview(signedIn: true))
+        let now = clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: now.addingTimeInterval(TimeInterval(serverOffset)), ttlSec: 60,
                                   privacyPolicyVersion: Self.december17)
         env.consent.received(config, at: now, binding: AccountBinding(env))
+        #expect(env.analyticsPolicy.inForce == Self.december17)
+        clock.advance(by: .seconds(59))
+        #expect(env.analyticsPolicy.inForce == Self.december17)
+        clock.advance(by: .seconds(1))
         #expect(env.analyticsPolicy.inForce == nil)
     }
 
