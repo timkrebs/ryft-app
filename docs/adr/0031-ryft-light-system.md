@@ -63,8 +63,9 @@ tokens are void.
   muted on Workouts tint, 5.17). Under 4.5:1 are muted on every primary (3.02–4.34), forest on Workouts (4.06) and
   Nutrition (4.24) primary, every primary on paper or panel (1.48–2.35) and line on paper (1.48). Hence:
   1. Text on a primary fill is `ink`. A primary is never text.
-  2. No chart, ring, bar or muscle relies on colour: each has an `ink` value or label and a VoiceOver value; a mark
-     whose shape must be seen on paper gets a 1 pt `ink` edge or sits on its tint.
+  2. No chart, ring, bar or muscle relies on colour: each has an `ink` value or label and a VoiceOver value. A mark
+     whose geometry carries information gets a 1 pt `ink` edge on any ground, because a primary is under 3:1 on paper,
+     panel and its own tint alike.
   3. `line` is decorative. A control without a text label whose edge carries its state (switch off track, checkbox,
      radio mark, empty field box) draws that edge in `ink`.
 

@@ -117,9 +117,9 @@ Recovery tint (7.58); paper on the ink active tab and primary button (18.34).
 
 1. **Text on a primary fill is `ink`.** Never `muted` (3.02–4.34) and never `forest` on Workouts or Nutrition primary.
 2. **A primary is never text,** and it never carries meaning alone: every series, bar, ring and muscle has an `ink`
-   value or label next to it and a VoiceOver value. Where a mark's shape must be seen on paper (a bar, a ring segment,
-   a muscle), it gets a 1 pt `ink` edge or sits on its tint with an `ink` value; 1.5–2.4:1 is below the 3:1 non-text
-   minimum.
+   value or label next to it and a VoiceOver value. Wherever a mark's geometry carries information (a bar's length, a
+   ring segment's extent, a muscle's outline), it gets a 1 pt `ink` edge, on any ground: a primary is under 3:1 on
+   paper and panel (1.48–2.35, above) and on its own tint (1.24–1.77), so neither ground alone shows the shape.
 3. **`line` is decorative only** (1.48:1): it separates cards and rows that are also separated by space or fill. A
    control without text that names it, whose edge or fill is the only thing that shows it and its state (a switch's
    off track, a checkbox, a radio mark, an empty text field's box), draws that edge in `ink`, not `line`. Buttons and
