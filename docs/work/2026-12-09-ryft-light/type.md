@@ -55,7 +55,7 @@ for Hero 48 (−3 % × 48 = −1.44). The point values below are computed from t
 | Screen titles | Heading 28; sheet and section titles Heading 24 |
 | Card titles, row titles | Card Title 18 |
 | Running text, explanations | Body 15 / Body Small 14 |
-| Button and chip labels | Button 14 |
+| Button and chip labels (Ryft controls; provider sign-in buttons keep their own type, ADR 0031 §2) | Button 14 |
 | **Units** (ms, bpm, kcal, min, h, %, g), timestamps, dates in meta lines, values in tables | Utility 11, never upper-cased |
 | Section labels, tile labels, tags, topic pills | Utility Caps 11 or Micro 10 (upper-cased by the style) |
 

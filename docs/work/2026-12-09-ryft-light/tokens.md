@@ -82,8 +82,9 @@ With the flag on, nothing reads these. The cutover PR deletes them.
 
 ## Contrast (WCAG 2.x, computed from the hex values)
 
-Computed with relative luminance in sRGB on 2026-12-09; verdicts use the unrounded ratio. Text needs 4.5:1; large text
-(≥ 18 pt regular or 14 pt bold) and non-text marks need 3:1. **Bold = under 4.5:1.**
+Computed with relative luminance in sRGB on 2026-12-09; verdicts use the unrounded ratio. **The project's floor is
+4.5:1 for all text at every size** (`CLAUDE.md`, the owner's per-PR check), stricter than WCAG's 3:1 for large text.
+3:1 applies only to non-text marks that carry meaning (WCAG 1.4.11). **Bold = under 4.5:1.**
 
 ### Text on fills
 

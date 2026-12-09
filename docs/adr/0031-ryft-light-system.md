@@ -41,9 +41,14 @@ tokens are void.
 
 - Corner radius 0 on every card, tile, button, chip, input, sheet content, image and container. No
   `cornerRadius`, `RoundedRectangle`, `Capsule` or `Circle` clip on chrome. (A ring or dot that *is* the data, such
-  as a gauge, keeps its geometry; its container is square.) Sheets the app presents set
-  `presentationCornerRadius(0)` (iOS 16.4+, in `SheetFrame`). **Decided:** only chrome the app doesn't control (the
+  as a gauge, keeps its geometry; its container is square.) Every sheet, cover and popover the app presents gets
+  `presentationCornerRadius(0)` (iOS 16.4+) from `presentedRoot()`, which every presentation already ends with (trap
+  1, `PresentedRootTests`), so `SheetFrame` sheets, the Profile sheet and `SubpageScaffold` sheets are all covered.
+  PR 3 verifies one `SheetFrame` sheet and the Profile sheet. **Decided:** only chrome the app doesn't control (the
   system share sheet, photo picker, Apple's permission and Sign in with Apple sheets) keeps the system's corner.
+- **Provider buttons are an exception.** Sign in with Apple and the Google sign-in button follow their providers'
+  guidelines (`docs/GOOGLE_SIGN_IN_BRANDING.md`: Google Sans Medium 14); they get the square shape and the light
+  variant where those guidelines allow it (Apple's button takes a corner radius of 0), and keep their own typeface.
 - No shadow, blur, material, glass, vibrancy or gradient, including on the tab bar and in charts. Hierarchy comes from
   1 pt lines, flat fills and overlap.
 - A 4 pt grid: every padding, gap and fixed size is a multiple of 4, except the 1 pt line and sizes a Figma
@@ -92,6 +97,10 @@ The mark is the website's pixel R (source: `plattform/web/src/views/atlas/Art.ts
 - Each `1` at column x, row y is the path `M x y h1 v1 h-1 z`. The full path:
   `M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 1h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1z`.
 - The website's animated pixel noise (the second `pixel-strip` path) is **not** used. No animation in the app.
+- **The launch sequence (ADR 0017) is skipped with the flag on.** `LaunchHost` reads the latched value (§8) before
+  its overlay covers the root and, when it is on, shows no animated mark: the root appears on paper at once, and
+  VoiceOver isn't held back. ADR 0017 stays in force for the flag-off path; the cutover PR removes the sequence. PR 3
+  verifies an eligible cold launch with VoiceOver on.
 - The wordmark is lowercase **"ryft"** in Ryft/Wordmark 18 (Inter Semi Bold 18, tracking −8 %), beside the mark as in
   Figma's `Lockup` (`96:679`: a 16 × 20 R and the word, 52 × 20 overall).
 
@@ -113,10 +122,12 @@ itself is the camera's image. ADR 0030 §6's "camera screens stay dark" is void.
 ### Structural changes (owner, "what changes structurally")
 
 - **Nav bar:** docked, full width, square, a 1 pt `line` on top, paper fill; the active tab is filled `ink` with
-  `paper` icon and label. **Decided:** the light system restyles the tabs that `app.structure_v2` selects; it never
-  adds or removes a tab. With `app.structure_v2` on (its compiled default), those are the five of `Ryft/Tabs/*`:
-  Today, Sleep, Fitness, Nutrition, Insights. With it off (API.md: the old navigation for that account), the old tab
-  set gets the same square, ink-filled style. Reviewing the Figma layout needs both flags on.
+  `paper` icon and label. **Decided:** the light system restyles whatever tab set the app's navigation shows
+  (`app.structure_v2`, `AppState`); it never adds or removes a tab and doesn't change how that flag is resolved. With
+  `app.structure_v2` on, those are the five of `Ryft/Tabs/*`: Today, Sleep, Fitness, Nutrition, Insights; otherwise
+  the old tab set gets the same square, ink-filled style. Reviewing the Figma layout needs both flags on. (API.md asks
+  for the old navigation when `app.structure_v2` is absent, while its compiled default is on: an existing mismatch,
+  outside this program, listed in the status fragment.)
 - **Cards:** `paper` with a 1 pt `line` on the ground; `panel` without a line when nested. Score tiles and highlight
   cards use the topic tint with a 1 pt line; text on them is `ink`, on the Recovery tint `forest`.
 - **Controls:** square buttons (primary: ink fill, paper label; secondary: paper with a 1 pt ink edge, per the Figma
@@ -139,10 +150,13 @@ device. Nothing goes into `docs/API_REQUESTS.md`. The operator turns it on per a
 the owner wants to see it; no PR flips the default.
 
 - One environment value (`\.designRyft`) is set at the root; components and screens branch on it. **Decided: the
-  value is latched once per launch**, from the cached config (or the compiled default, off) when the root first
-  appears. A config answer that arrives later, including the first one on a cold start without a cache, and a
-  Developer override take effect at the next launch, so a visible screen never changes its design. PR 2 tests a cold
-  launch with no cache and a delayed answer that turns the flag on, and the Developer row says "after restart".
+  value is latched per account or demo session**: from that scope's cached config (or the compiled default, off) when
+  its root first appears. A config answer that arrives later in the same session, including the first one on a cold
+  start without a cache, and a Developer override take effect at the next launch, so a visible screen never changes
+  its design. An account switch, sign-out or demo switch (`FlagStore.switchAccount`, `setDemo`) re-reads the new
+  scope's value before its root appears, so account B never keeps account A's design (review class 3). PR 2 tests a
+  cold launch with a delayed answer that turns the flag on, and a switch from an account with the flag on to one
+  without it. The Developer row says "after restart".
 - **`app.glass` is ignored while `app.design_ryft` is on.** Glass stays off and is removed at cutover.
 - Tests that pin the flag count or list (search `RyftTests` for `FeatureFlag` and `allCases`, trap 7) change in PR 2.
 
@@ -153,9 +167,15 @@ the owner wants to see it; no PR flips the default.
    with its frames.
 2. When every frame is done or listed in `docs/STATUS.md` with its reason, STATUS lists "ready to switch on".
 3. The **cutover PR** (after the owner has had the flag on) removes the flag and the old path: the Nocturne colour
-   sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, `UIUserInterfaceStyle` → `Light`, a `LaunchPaper` launch
-   colour, and the widget in the light system. Until then the launch screen and the widget stay as they are, so a
-   flag-off user sees nothing new.
+   sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, the launch sequence, `UIUserInterfaceStyle` → `Light`, a
+   `LaunchPaper` launch colour, and the widget in the light system. Until then the launch screen and the widget stay
+   as they are, so a flag-off user sees nothing new.
+4. **The icon and the archive at cutover.** The shipping icon (ADR 0016 §4) is rendered by `scripts/icon-spec.swift`
+   from the `Background` and `TextPrimary` colour sets and `Satoshi-Light.otf`, and `make archive` stops when a
+   Satoshi file is missing. The cutover PR moves the icon's inputs out of the app bundle (the icon is committed as
+   PNGs; its renderer keeps its own copies of the two hex values and reads Satoshi only when re-rendering), switches
+   the archive's font check to Inter and IBM Plex Mono, and verifies `make icon` and `make archive` (or their CI
+   jobs). A new icon is a separate decision for the owner.
 
 ### Frames
 

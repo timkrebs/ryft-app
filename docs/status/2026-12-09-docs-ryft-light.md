@@ -42,7 +42,10 @@ salvage PR is the head architect's to queue.
   (4.24) primary, every primary on paper/panel (1.48–2.35) and line on paper (1.48). Rule: text on primaries is ink,
   primaries are never text and always carry an ink label or edge, `line` is decorative.
 - **The pixel R** is drawn as a SwiftUI shape from the website's rows, not an asset.
-- **`app.design_ryft` is latched once per launch,** so a late config answer never restyles a visible screen.
+- **`app.design_ryft` is latched per account or demo session,** so a late config answer never restyles a visible
+  screen and account B never keeps account A's design. With it on, the launch animation (ADR 0017) is skipped.
+- **Provider sign-in buttons** keep their providers' type; square where their guidelines allow.
+- **Contrast floor is 4.5:1 for all text,** no 3:1 large-text allowance.
 - **Tabs:** the light system restyles the tabs `app.structure_v2` selects; the five Figma tabs need both flags on.
 - **Sheets** the app presents get `presentationCornerRadius(0)`; only system-owned sheets keep their corner.
 - **New type API is `Font.ryftType(_:)`,** not an overload of `Font.ryft(_:)`, which would make existing calls
@@ -52,6 +55,8 @@ salvage PR is the head architect's to queue.
 - **The `ryft-app-conventions` skill** still describes ADR 0030: this session's edit of `.claude/skills/…` was refused
   as a sensitive path. The replacement text for rule 8 is in `docs/work/2026-12-09-ryft-light/skill-update.md`.
 - `docs/CHART_STYLE.md` still says dark only; the first tab PR with a chart rewrites it.
+- Outside this program, found in review: API.md asks for the old navigation when `app.structure_v2` is absent, but
+  `FeatureFlag.structureV2.compiledDefault` is `true`. For the head architect to queue if wanted.
 - PR 2 onward, as in `plan.md`.
 
 ### Blocked on the owner
