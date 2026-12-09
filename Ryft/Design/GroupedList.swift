@@ -44,12 +44,14 @@ extension View {
 
 private struct GroupedRowHairline: ViewModifier {
     @Environment(\.isInGroupedCard) private var isInGroupedCard
+    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
             if isInGroupedCard {
                 Rectangle()
-                    .fill(Theme.separator)
+                    // tokens.md → Retired tokens: `separator` → `line`.
+                    .fill(designRyft ? Theme.Ryft.line : Theme.separator)
                     .frame(height: Theme.Metrics.hairline)
                     .padding(.horizontal, GroupedListSpec.rowInset)
                     .offset(y: -Theme.Metrics.hairline)
@@ -83,11 +85,11 @@ struct GroupTitle: View {
         self.action = action
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: GroupedListSpec.rowSpacing) {
-            title
-                .font(.ryft(.label))
-                .foregroundStyle(Theme.textTertiary)
+            styledTitle
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
@@ -99,6 +101,16 @@ struct GroupTitle: View {
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+    }
+
+    /// `label` in `textTertiary`; with the Ryft light system a section label's Utility Caps 11 in `muted` (the brief card's
+    /// section labels, 97:535).
+    @ViewBuilder private var styledTitle: some View {
+        if designRyft {
+            title.ryftType(.utilityCaps).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            title.font(.ryft(.label)).foregroundStyle(Theme.textTertiary)
+        }
     }
 }
 
@@ -115,12 +127,21 @@ struct GroupFooter: View {
         self.text = text
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
-        text
-            .font(.ryft(.caption))
-            .foregroundStyle(Theme.textTertiary)
+        styledText
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// `caption` `textTertiary`; with the Ryft light system Body Small 14 in `muted` (the brief card's description, 97:531).
+    @ViewBuilder private var styledText: some View {
+        if designRyft {
+            text.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
+        }
     }
 }
 
@@ -139,22 +160,46 @@ struct GroupedCard<Content: View, Footer: View>: View {
         self.footer = footer()
     }
 
+    @Environment(\.designRyft) private var designRyft
+    @Environment(\.ryftCardDepth) private var ryftCardDepth
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title {
                 title.padding(.bottom, GroupedListSpec.titleGap)
             }
-            let shape = RoundedRectangle(cornerRadius: GroupedListSpec.cardRadius, style: .continuous)
-            VStack(alignment: .leading, spacing: 0) { content }
-                .environment(\.isInGroupedCard, true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassBackground(in: shape)
-                .clipShape(shape)
+            if designRyft {
+                ryftCard
+            } else {
+                let shape = RoundedRectangle(cornerRadius: GroupedListSpec.cardRadius, style: .continuous)
+                VStack(alignment: .leading, spacing: 0) { content }
+                    .environment(\.isInGroupedCard, true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassBackground(in: shape)
+                    .clipShape(shape)
+            }
             if let footer {
                 footer.padding(.top, GroupedListSpec.footerGap)
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The Ryft light system's card (ADR 0031, "Cards"): `paper` with a 1 pt `line` on the ground, `panel` without a line
+    /// when nested (`RyftCardSurface`); square, flat. The clip (a rectangle) hides the first row's rule above it, as the
+    /// round card's clip does.
+    private var ryftCard: some View {
+        let surface = RyftCardSurface(depth: ryftCardDepth)
+        return VStack(alignment: .leading, spacing: 0) { content }
+            .environment(\.isInGroupedCard, true)
+            .environment(\.ryftCardDepth, ryftCardDepth + 1)
+            .foregroundStyle(Theme.Ryft.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(surface.fill)
+            .clipShape(Rectangle())
+            .overlay {
+                if surface.hasLine { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+            }
     }
 }
 
@@ -457,11 +502,19 @@ private struct GroupedRowButtonBody<Label: View>: View {
     let label: Label
     let isPressed: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
         label
-            .background(Theme.textPrimary.opacity(isPressed ? GroupedListSpec.pressedFillOpacity : 0))
+            .background(pressedFill)
             .opacity(isEnabled ? 1 : GroupedListSpec.disabledOpacity)
+    }
+
+    /// `textPrimary` at 8 % while pressed; with the Ryft light system a flat `panel` (the pressed icon button's step, no
+    /// opacity).
+    private var pressedFill: Color {
+        if designRyft { return isPressed ? Theme.Ryft.panel : .clear }
+        return Theme.textPrimary.opacity(isPressed ? GroupedListSpec.pressedFillOpacity : 0)
     }
 }
 
@@ -495,6 +548,7 @@ struct GroupedRowLabel: View {
     private let trailing: AnyView?
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
     /// The accessories grow with the title (`.callout`), as `Card`'s glyphs do: 12 pt at the default size.
     @ScaledMetric(relativeTo: .callout) private var glyphScale: CGFloat = 1
 
@@ -539,6 +593,41 @@ struct GroupedRowLabel: View {
     }
 
     @ViewBuilder private var accessoryView: some View {
+        if designRyft {
+            ryftAccessory
+        } else {
+            existingAccessory
+        }
+    }
+
+    /// The Ryft light system (ADR 0031): the decorations in `muted` (no opacities), the destructive glyph in `ink` (a
+    /// destructive action is said in words, never by hue), the select row's mark a `RyftCheckmark` on every row (an empty
+    /// square on the others: its edge is `ink`, tokens.md → Contrast rule 3), the spinner `muted`.
+    @ViewBuilder private var ryftAccessory: some View {
+        switch accessory {
+        case .none:
+            EmptyView()
+        case .chevron:
+            decoration("chevron.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
+        case .linkOut:
+            decoration("arrow.up.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
+        case .menu:
+            decoration("chevron.up.chevron.down", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
+        case .checkmark(let on):
+            RyftCheckmark(isChecked: on)
+        case .glyph(let name):
+            decoration(name, size: GroupedListSpec.glyphSize, weight: .regular, color: Theme.Ryft.muted)
+        case .destructiveGlyph(let name):
+            decoration(name, size: GroupedListSpec.glyphSize, weight: .regular, color: Theme.Ryft.ink)
+        case .spinner:
+            ProgressView()
+                .controlSize(.small)
+                .tint(Theme.Ryft.muted)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var existingAccessory: some View {
         switch accessory {
         case .none:
             EmptyView()
@@ -586,6 +675,7 @@ private struct GroupedRowText: View {
     /// The row's `detailParts(_:)`.
     @Environment(\.groupedRowDetailParts) private var detailParts
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     /// The detail as drawn: its parts one per line from AX1 (when the row has them; VoiceOver still hears `detail`), else
     /// as given.
@@ -597,17 +687,17 @@ private struct GroupedRowText: View {
     var body: some View {
         HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
             if let icon {
-                IconDisc(systemImage: icon)
+                if designRyft {
+                    RyftRowIcon(systemImage: icon)
+                } else {
+                    IconDisc(systemImage: icon)
+                }
             }
             VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
-                title
-                    .font(.ryft(.callout))
-                    .foregroundStyle(titleColor)
+                styledTitle
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
-                    drawn(detail)
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textTertiary)
+                    styledDetail(drawn(detail))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let value {
@@ -619,6 +709,43 @@ private struct GroupedRowText: View {
         }
         .padding(.vertical, GroupedListSpec.textPadding)
     }
+
+    /// `callout` in the row's colour (`textPrimary`, a destructive row's `alert`); with the Ryft light system a row title's
+    /// Card Title 18 in `ink` for every kind (type.md → Which style; a destructive row says so in words).
+    @ViewBuilder private var styledTitle: some View {
+        if designRyft {
+            title.ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            title.font(.ryft(.callout)).foregroundStyle(titleColor)
+        }
+    }
+
+    /// `caption` `textTertiary`; with the Ryft light system Utility 11 in `muted` (a meta line: facts, dates, units as typed).
+    @ViewBuilder private func styledDetail(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
+        }
+    }
+}
+
+/// A row's leading icon with the Ryft light system: the header action's look (Ryft/Kopf/Tab 96:923–924), a 15 pt `ink`
+/// glyph on `panel` in a square with a 1 pt `line`, at the icon disc's 36 pt. A graphic, not a button; hidden from VoiceOver.
+struct RyftRowIcon: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .resizable()
+            .scaledToFit()
+            .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
+            .foregroundStyle(Theme.Ryft.ink)
+            .frame(width: IconDisc.regularDiameter, height: IconDisc.regularDiameter)
+            .background(Theme.Ryft.panel)
+            .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+            .accessibilityHidden(true)
+    }
 }
 
 /// A row's value: 15 pt in `textTertiary` (4.54:1 on `surface`), tabular digits. A caller's `Text.foregroundStyle` wins (a
@@ -627,18 +754,60 @@ private struct GroupedRowText: View {
 private struct GroupedRowValue: View {
     let text: Text
     var alignment = TextAlignment.trailing
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
-        text
-            .font(.ryft(.callout))
-            .monospacedDigit()
-            .foregroundStyle(Theme.textTertiary)
+        styledText
             .multilineTextAlignment(alignment)
             .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// `callout` `textTertiary` with tabular digits; with the Ryft light system a value's Body 15 in `ink` (the brief card's
+    /// section values, 97:536; Inter's digits are tabular in every Ryft style).
+    @ViewBuilder private var styledText: some View {
+        if designRyft {
+            text.ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            text.font(.ryft(.callout)).monospacedDigit().foregroundStyle(Theme.textTertiary)
+        }
     }
 }
 
 extension EnvironmentValues {
     /// A row's detail as parts (`GroupedRow.detailParts(_:)`), for its text wherever its kind builds the label.
     @Entry var groupedRowDetailParts: [String]?
+}
+
+// MARK: - previews (verbatim: the screens own the strings)
+
+private struct GroupedListRyftPreviewBoard: View {
+    @State private var on = true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
+            GroupedCard(Text(verbatim: "Status"), footer: Text(verbatim: "A status pauses today's training range.")) {
+                GroupedRow.select(Text(verbatim: "No status"), detail: Text(verbatim: "Since Mon 7 Dec"), isSelected: true) {}
+                GroupedRow.select(Text(verbatim: "Sick"), isSelected: false) {}
+            }
+            GroupedCard(Text(verbatim: "Quick log")) {
+                GroupedRow.push(Text(verbatim: "Log meal"), icon: "fork.knife") {}
+                GroupedRow.value(Text(verbatim: "Heart rate variability"), value: Text(verbatim: "52 ms"),
+                                 detail: Text(verbatim: "Usual: 60 ms"))
+                GroupedRow.toggle(Text(verbatim: "Reminder"), isOn: $on)
+                GroupedRow.action(Text(verbatim: "Sync now"), systemImage: "arrow.clockwise") {}
+                GroupedRow.destructive(Text(verbatim: "Delete check-in")) {}
+            }
+        }
+        .padding(Theme.Ryft.screenPadding)
+        .frame(width: 390)
+    }
+}
+
+#Preview("GroupedList · Ryft light", traits: .sizeThatFitsLayout) {
+    GroupedListRyftPreviewBoard().ryftDesignPreview()
+}
+
+#Preview("GroupedList · Ryft light · AX3", traits: .sizeThatFitsLayout) {
+    GroupedListRyftPreviewBoard().ryftDesignPreview()
+        .environment(\.dynamicTypeSize, .accessibility3)
 }

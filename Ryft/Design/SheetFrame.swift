@@ -81,8 +81,7 @@ struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .underPinnedHeader(gap: min(PinnedBarSpec.topPadding, insets.top))
         }
-        .background(Theme.background.ignoresSafeArea())
-        .presentationBackground(Theme.background)
+        .modifier(SheetGround())
         .presentationDragIndicator(grabberVisibility)
     }
 
@@ -138,6 +137,36 @@ extension SheetFrame where Trailing == EmptyView, Pinned == EmptyView {
     }
 }
 
+/// A sheet's ground behind the page and the presentation's own: `background` with the system's corners, or with the Ryft light
+/// system on (ADR 0031 §2, tokens.md → Retired tokens: `background` → `paper`) `paper` and square corners. `SheetFrame` and
+/// `SubpageScaffold`'s sheet roots draw it; `presentation` false gives the page its ground only (a pushed page).
+struct SheetGround: ViewModifier {
+    var presentation = true
+    @Environment(\.designRyft) private var designRyft
+
+    func body(content: Content) -> some View {
+        if designRyft {
+            let page = content.background(Theme.Ryft.paper.ignoresSafeArea())
+            if presentation {
+                page.presentationBackground(Theme.Ryft.paper).presentationCornerRadius(0)
+            } else {
+                page
+            }
+        } else {
+            existingBody(content)
+        }
+    }
+
+    @ViewBuilder private func existingBody(_ content: Content) -> some View {
+        let page = content.background(Theme.background.ignoresSafeArea())
+        if presentation {
+            page.presentationBackground(Theme.background)
+        } else {
+            page
+        }
+    }
+}
+
 // MARK: - previews (dark only; verbatim: the screens own the strings)
 
 #Preview("SheetFrame") {
@@ -171,6 +200,26 @@ extension SheetFrame where Trailing == EmptyView, Pinned == EmptyView {
             .closeHidden()
             .presentationDetents([.medium])
             .presentedRoot()
+        }
+        .previewEnvironment()
+}
+
+#Preview("SheetFrame · Ryft light") {
+    Color.clear
+        .sheet(isPresented: .constant(true)) {
+            SheetFrame(Text(verbatim: "Add exercise")) {
+                PillButton(Text(verbatim: "Done"), size: .compact) {}
+            } pinned: {
+                SearchField(text: .constant(""), prompt: Text(verbatim: "Search exercises"))
+            } content: {
+                GroupedCard(Text(verbatim: "All exercises")) {
+                    GroupedRow.action(Text(verbatim: "Bench press"), detail: Text(verbatim: "Barbell · Chest"),
+                                      systemImage: "plus") {}
+                    GroupedRow.select(Text(verbatim: "Back squat"), isSelected: true) {}
+                }
+            }
+            .presentedRoot()
+            .ryftDesignPreview()
         }
         .previewEnvironment()
 }
