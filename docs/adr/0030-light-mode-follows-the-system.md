@@ -1,6 +1,9 @@
 # 0030 — Light mode: the app follows the system appearance
 
-- Status: accepted (2026-12-08). Supersedes [ADR 0016](0016-nocturne-dark-only-and-tokens.md) (Nocturne, dark only).
+- Status: **Superseded by [ADR 0031](0031-ryft-light-system.md) (2026-12-09).** The owner cancelled this plan before
+  its code PRs started: the app is light only, with the Figma collection "Ryft", and `app.light_mode` was never added.
+  The text below is the decision as first taken.
+- First accepted 2026-12-08. Superseded [ADR 0016](0016-nocturne-dark-only-and-tokens.md) (Nocturne, dark only).
 - Deciders: Tim Krebs (the owner's light mode instruction of 2026-12-08, decisions 1–4); ios-lead (§6–§8, the token
   mapping in `docs/work/2026-12-08-light-mode/tokens.md`)
 - Applies to: `Ryft/Design/Theme.swift`, `Ryft/Design/Typography.swift`, the colour sets in `Ryft/Assets.xcassets`,
