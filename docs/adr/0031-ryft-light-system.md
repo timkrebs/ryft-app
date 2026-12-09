@@ -184,7 +184,9 @@ per account in the admin routes. A test pins both paths.
   navigation), on a simulator without saved overrides, and `scripts/screenshots.sh` gets that mode in PR 2, so a
   clean simulator compares the light system, not Nocturne, with the frames. The frames are German and 393 pt wide, so
   the comparison mode runs in German (`-AppleLanguages '(de)' -AppleLocale de_DE`) on a 393 × 852 pt simulator (the
-  non-Pro iPhone 16; the 16 Pro is 402 pt wide), and the script checks the logical width before it saves; English
+  non-Pro iPhone 16; the 16 Pro is 402 pt wide), and the script checks the logical width before it saves. Frames
+  taller than 852 pt (e.g. `f1` 1702, `i2` 1999) are captured as overlapping scrolled screenshots covering the whole
+  content before they count as verified; English
   captures are a separate check of the same screens. Nutrition isn't part of demo data, so its captures go through
   fixtures, never through a loosened production gate: the diary frames (`n1`, `n2`, `n12`–`n14`) through the existing
   `NutritionSimulatorView` (whose `previewEnvironment(state)` wrapper forces `.dark` and the Nocturne tint today;
@@ -226,7 +228,10 @@ per account in the admin routes. A test pins both paths.
    fetch, if still needed, goes outside the app's resources. Checkouts that ran `make fonts` before still hold the
    git-ignored `Satoshi-*.otf`, which the synchronized folder would keep bundling, so the cutover adds a preflight to
    `make archive` that removes them (or fails while they're there), and a post-archive check that the archived app
-   contains no Satoshi file, so local and CI archives agree. The widget moves to the `Ryft*` colour sets, and
+   contains no Satoshi file, so local and CI archives agree. Xcode's Product → Archive (`docs/TESTFLIGHT.md`, option
+   B) bypasses `make archive`, so the same check also runs as a build-phase script in Release (an Xcode step for the
+   owner, listed then), or the cutover moves the old files out of the synchronized folder; the cutover verifies an
+   Organizer archive from a checkout that still holds them. The widget moves to the `Ryft*` colour sets, and
    `scripts/check-shared-types.py` checks those instead of `Signal`/`Brand.signal` and the Nocturne sets, and
    `scripts/check-accent-use.py` drops its Volt allow-list entries and their self-tests (keeping its other colour
    checks), before the Nocturne sets are deleted, so `make lint` stays green. `AccentColor` is not deleted: the
