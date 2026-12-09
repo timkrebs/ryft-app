@@ -70,7 +70,8 @@ tokens are void.
   muted on Workouts tint, 5.17). Under 4.5:1 are muted on every primary (3.02–4.34), forest on Workouts (4.06) and
   Nutrition (4.24) primary, every primary on paper or panel (1.48–2.35) and line on paper (1.48). Hence:
   1. Text on a primary fill is `ink`. A primary is never text.
-  2. No chart, ring, bar or muscle relies on colour: each has an `ink` value or label and a VoiceOver value. A mark
+  2. No chart, ring, bar or muscle relies on colour: every series has a visible `ink` label *and* value, tied to it
+     by position or text rather than by hue, plus VoiceOver text naming both. A mark
      whose geometry carries information gets a 1 pt `ink` edge on any ground, because a primary is under 3:1 on paper,
      panel and its own tint alike.
   3. `line` is decorative. A control without a text label whose edge carries its state (switch off track, checkbox,
@@ -165,7 +166,10 @@ the owner wants to see it; no PR flips the default.
 1. PR 1 (this): docs. PR 2: tokens, type, fonts, the flag. PR 3: shared components. PR 4a–4f: Today, Sleep, Fitness,
    Nutrition, Insights, then Profile + onboarding + sheets. PR 5: the muscle map. Each behind the flag, each compared
    with its frames.
-2. When every frame is done or listed in `docs/STATUS.md` with its reason, STATUS lists "ready to switch on".
+2. **Ready to switch on** means every screen a user can reach, with a Figma frame or without one, passes the light
+   system's checks with the flag on. A frame listed in `docs/STATUS.md` as not done (owner: "implemented behind the
+   flag or listed … with the reason") is a hand-off result, not readiness: while one is listed, STATUS doesn't say
+   "ready to switch on" and the cutover doesn't start.
 3. The **cutover PR** (after the owner has had the flag on) removes the flag and the old path: the Nocturne colour
    sets and `RyftTextStyle`, Satoshi, glass and `app.glass`, the launch sequence, `UIUserInterfaceStyle` → `Light`, a
    `LaunchPaper` launch colour, and the widget in the light system. Until then the launch screen and the widget stay

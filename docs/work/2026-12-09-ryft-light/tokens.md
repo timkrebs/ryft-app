@@ -118,8 +118,8 @@ Recovery tint (7.58); paper on the ink active tab and primary button (18.34).
 ### Rules from the contrast table (ADR 0031 §3)
 
 1. **Text on a primary fill is `ink`.** Never `muted` (3.02–4.34) and never `forest` on Workouts or Nutrition primary.
-2. **A primary is never text,** and it never carries meaning alone: every series, bar, ring and muscle has an `ink`
-   value or label next to it and a VoiceOver value. Wherever a mark's geometry carries information (a bar's length, a
+2. **A primary is never text,** and it never carries meaning alone: every series, bar, ring and muscle has a visible
+   `ink` label *and* value, tied to it by position or text rather than by hue, plus VoiceOver text naming both. Wherever a mark's geometry carries information (a bar's length, a
    ring segment's extent, a muscle's outline), it gets a 1 pt `ink` edge, on any ground: a primary is under 3:1 on
    paper and panel (1.48–2.35, above) and on its own tint (1.24–1.77), so neither ground alone shows the shape.
 3. **`line` is decorative only** (1.48:1): it separates cards and rows that are also separated by space or fill. A
