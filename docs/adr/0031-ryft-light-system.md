@@ -41,8 +41,9 @@ tokens are void.
 
 - Corner radius 0 on every card, tile, button, chip, input, sheet content, image and container. No
   `cornerRadius`, `RoundedRectangle`, `Capsule` or `Circle` clip on chrome. (A ring or dot that *is* the data, such
-  as a gauge, keeps its geometry; its container is square.) **Decided:** system sheets keep the system's own corner,
-  which the app cannot change; what the app draws inside is square.
+  as a gauge, keeps its geometry; its container is square.) Sheets the app presents set
+  `presentationCornerRadius(0)` (iOS 16.4+, in `SheetFrame`). **Decided:** only chrome the app doesn't control (the
+  system share sheet, photo picker, Apple's permission and Sign in with Apple sheets) keeps the system's corner.
 - No shadow, blur, material, glass, vibrancy or gradient, including on the tab bar and in charts. Hierarchy comes from
   1 pt lines, flat fills and overlap.
 - A 4 pt grid: every padding, gap and fixed size is a multiple of 4, except the 1 pt line and sizes a Figma
@@ -55,7 +56,8 @@ tokens are void.
 - **Topics, each a primary and a tint:** Recovery green (`#5CC68B` / `#BDF2C5`), Sleep blue (`#B0CDF0` / `#C6E4FF`),
   Strain orange (`#EDAC65` / `#FFDDB0`), Workouts violet (`#B99BEA` / `#E5D5FF`), Nutrition pink (`#E097BC` /
   `#FFDAEA`).
-- **Muscle states:** recovered = Recovery primary, recovering = Workouts primary, fatigued = Strain primary.
+- **Muscle states:** recovered = Recovery primary, recovering = Workouts primary, fatigued = Strain primary. On the
+  wire (`FreshnessState`, API.md) "recovered" is `fresh`; the colour lookup takes the decoded state.
 - **Gone:** Volt (`signal`, `onSignal`), the metric colours, Sage/Amber/Coral and the score bands. **Decided:** a band
   (low, moderate, high) or an insight's severity is said in words and with a square `ink` status mark, never by hue;
   the topic tint stays the same whatever the value.
@@ -111,7 +113,10 @@ itself is the camera's image. ADR 0030 §6's "camera screens stay dark" is void.
 ### Structural changes (owner, "what changes structurally")
 
 - **Nav bar:** docked, full width, square, a 1 pt `line` on top, paper fill; the active tab is filled `ink` with
-  `paper` icon and label; five tabs as in `Ryft/Tabs/*`: Today, Sleep, Fitness, Nutrition, Insights.
+  `paper` icon and label. **Decided:** the light system restyles the tabs that `app.structure_v2` selects; it never
+  adds or removes a tab. With `app.structure_v2` on (its compiled default), those are the five of `Ryft/Tabs/*`:
+  Today, Sleep, Fitness, Nutrition, Insights. With it off (API.md: the old navigation for that account), the old tab
+  set gets the same square, ink-filled style. Reviewing the Figma layout needs both flags on.
 - **Cards:** `paper` with a 1 pt `line` on the ground; `panel` without a line when nested. Score tiles and highlight
   cards use the topic tint with a 1 pt line; text on them is `ink`, on the Recovery tint `forest`.
 - **Controls:** square buttons (primary: ink fill, paper label; secondary: paper with a 1 pt ink edge, per the Figma
@@ -133,8 +138,11 @@ falling back to `compiledDefault`. The key fits the platform's admin pattern
 device. Nothing goes into `docs/API_REQUESTS.md`. The operator turns it on per account in the admin routes when
 the owner wants to see it; no PR flips the default.
 
-- One environment value (`\.designRyft`) is read from the flag at the root; components and screens branch on it.
-  The look switches on the next screen, as other UI flags do (`FlagStore.applyPending()`).
+- One environment value (`\.designRyft`) is set at the root; components and screens branch on it. **Decided: the
+  value is latched once per launch**, from the cached config (or the compiled default, off) when the root first
+  appears. A config answer that arrives later, including the first one on a cold start without a cache, and a
+  Developer override take effect at the next launch, so a visible screen never changes its design. PR 2 tests a cold
+  launch with no cache and a delayed answer that turns the flag on, and the Developer row says "after restart".
 - **`app.glass` is ignored while `app.design_ryft` is on.** Glass stays off and is removed at cutover.
 - Tests that pin the flag count or list (search `RyftTests` for `FeatureFlag` and `allCases`, trap 7) change in PR 2.
 

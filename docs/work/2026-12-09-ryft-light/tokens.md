@@ -29,8 +29,9 @@ Lookups PR 2 adds next to the constants:
 
 - `enum RyftTopic { case recovery, sleep, strain, workouts, nutrition }`, with `Theme.Ryft.primary(_:)`,
   `Theme.Ryft.tint(_:)` and `Theme.Ryft.textOnTint(_:)` (`forest` for `.recovery`, `ink` for the others).
-- `Theme.Ryft.muscle(_:)`: `.recovered` → `recoveryPrimary`, `.recovering` → `workoutsPrimary`, `.fatigued` →
-  `strainPrimary` (owner decision 3).
+- `Theme.Ryft.muscle(_ state: FreshnessState)`: `.fresh` ("recovered" in the design) → `recoveryPrimary`,
+  `.recovering` → `workoutsPrimary`, `.fatigued` → `strainPrimary` (owner decision 3). `FreshnessState` is the decoded
+  wire enum (`Models.swift`); its cases are not renamed.
 
 **Where the values live:** as hex constants in `Theme.swift`, not as asset-catalog colour sets. There is one mode, so
 nothing has to adapt to an appearance, and a unit test (`RyftTokenTests`, PR 2) pins every hex to this table. The

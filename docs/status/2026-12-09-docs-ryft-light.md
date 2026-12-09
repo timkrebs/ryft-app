@@ -42,6 +42,11 @@ salvage PR is the head architect's to queue.
   (4.24) primary, every primary on paper/panel (1.48–2.35) and line on paper (1.48). Rule: text on primaries is ink,
   primaries are never text and always carry an ink label or edge, `line` is decorative.
 - **The pixel R** is drawn as a SwiftUI shape from the website's rows, not an asset.
+- **`app.design_ryft` is latched once per launch,** so a late config answer never restyles a visible screen.
+- **Tabs:** the light system restyles the tabs `app.structure_v2` selects; the five Figma tabs need both flags on.
+- **Sheets** the app presents get `presentationCornerRadius(0)`; only system-owned sheets keep their corner.
+- **New type API is `Font.ryftType(_:)`,** not an overload of `Font.ryft(_:)`, which would make existing calls
+  ambiguous.
 
 ### Open
 - **The `ryft-app-conventions` skill** still describes ADR 0030: this session's edit of `.claude/skills/…` was refused

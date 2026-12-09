@@ -26,8 +26,11 @@ for Hero 48 (−3 % × 48 = −1.44). The point values below are computed from t
 
 ## How PR 2 applies them
 
-- **One entry point:** `Font.ryft(_ type: RyftType)` for the font, and `View.ryftType(_:)` for font, tracking, line
-  spacing and case together. The old `RyftTextStyle` stays for the flag-off path until the cutover PR deletes it.
+- **One entry point:** `Font.ryftType(_ type: RyftType)` for the font, and `View.ryftType(_:)` for font, tracking,
+  line spacing and case together. The name differs from the existing `Font.ryft(_: RyftTextStyle)` on purpose: both
+  enums have `.body`, `.button` and `.wordmark`, so an overload of `ryft(_:)` would make every existing
+  `.font(.ryft(.body))` ambiguous. The old `RyftTextStyle` and `Font.ryft(_:)` stay for the flag-off path until the
+  cutover PR deletes them.
 - **Fonts:** `Inter-Regular`, `Inter-Medium`, `Inter-SemiBold`, `IBMPlexMono-Regular`, `IBMPlexMono-Medium` (static
   files from the upstream releases, SIL OFL 1.1), committed under `Ryft/Resources/Fonts/` with `Inter-OFL.txt` and
   `IBMPlexMono-OFL.txt`, and listed in `Info.plist` → `UIAppFonts`. Unlike Satoshi they are open-licensed, so they are
