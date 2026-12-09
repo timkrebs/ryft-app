@@ -35,7 +35,10 @@
 The app has one appearance: light. There is no dark variant, no appearance setting and no launch argument for one.
 With the flag on (§8), the root forces `.preferredColorScheme(.light)`, UIKit windows get
 `overrideUserInterfaceStyle = .light`, and no screen forces dark. At cutover (§9) `Info.plist` →
-`UIUserInterfaceStyle` becomes `Light`. Previews are light only. ADR 0030's "follow the system" and its two-mode
+`UIUserInterfaceStyle` becomes `Light`. Previews are light only. The dark-only gates
+(`NocturneGateTests.noRetiredTokensRemain()`, which rejects `.preferredColorScheme(.light)` anywhere, and
+`SignedOutOnboardingTests.noTealNoOldControls()`) change in PR 2, the first PR with a light root: they keep their
+assertions for the flag-off path and allow, and test, the flag-on path. ADR 0030's "follow the system" and its two-mode
 tokens are void. **Exception: the Dynamic Island** is always black (the system draws it), so Live Activity content
 in its compact, minimal and expanded regions uses `paper` as its foreground, never `ink` (18.34:1 vs about 1.15:1).
 The Lock Screen presentation follows the light system.
@@ -178,9 +181,10 @@ per account in the admin routes. A test pins both paths.
   clean simulator compares the light system, not Nocturne, with the frames. The frames are German and 393 pt wide, so
   the comparison mode runs in German (`-AppleLanguages '(de)' -AppleLocale de_DE`) on a 393 × 852 pt simulator (the
   non-Pro iPhone 16; the 16 Pro is 402 pt wide), and the script checks the logical width before it saves; English
-  captures are a separate check of the same screens. Screens a demo launch can't reach (the meal camera `n4` and the
-  recognition states `n5`–`n11`: `MealPhotoPickerPresentation` is hidden in demo mode) get a Debug-only capture route
-  in PR 4d that presents them over mock data, without loosening the production gate. `-RyftFlags` only turns flags on and
+  captures are a separate check of the same screens. Nutrition isn't part of demo data, so its captures go through
+  fixtures, never through a loosened production gate: the diary frames (`n1`, `n2`, `n12`–`n14`) through the existing
+  `NutritionSimulatorView`, and the consent, camera and recognition frames (`n3`–`n11`, which
+  `MealPhotoPickerPresentation` hides in demo mode) through a Debug-only capture route that PR 4d adds over mock data. `-RyftFlags` only turns flags on and
   `app.structure_v2` defaults on, so PR 2 adds an off form (a `-RyftFlagsOff` launch argument, Debug only, never
   saved); the old-navigation capture sets `app.structure_v2` off explicitly and checks that Profile, not Nutrition, is
   a tab.
@@ -214,7 +218,9 @@ per account in the admin routes. A test pins both paths.
    fetch, if still needed, goes outside the app's resources. The widget moves to the `Ryft*` colour sets, and
    `scripts/check-shared-types.py` checks those instead of `Signal`/`Brand.signal` and the Nocturne sets, and
    `scripts/check-accent-use.py` drops its Volt allow-list entries and their self-tests (keeping its other colour
-   checks), before the Nocturne sets are deleted, so `make lint` stays green.
+   checks), before the Nocturne sets are deleted, so `make lint` stays green. `AccentColor` is not deleted: the
+   target's `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` names it, so it keeps its name and takes `ink`
+   (`#101611`) instead of `#F2F1EC`.
 6. **The widget extension's fonts.** The extension (`RyftWidgets/`, `Shared/`) doesn't see `Ryft/Resources` or the
    app's `UIAppFonts`. The cutover PR bundles Inter and IBM Plex Mono for the extension too (a second target
    membership is an Xcode step for the owner, as ADR 0010 notes; otherwise copies under `RyftWidgets/` with their

@@ -10,7 +10,7 @@ files:
    lines, radius 0, five topic colours with primary and tint, tabular numbers", and in the reading list replace
    `design/brand-board.png` with `docs/work/2026-12-09-ryft-light/` (tokens, type, frames).
    Lines 24–28: deliverables are light only, with `app.design_ryft` on (no dark and light pair).
-2. `.claude/agents/ui-validator.md`, lines 18–24: capture with the flag on (`-RyftFlags app.design_ryft`, or
+2. `.claude/agents/ui-validator.md`, lines 18–24: capture with the flags on (`-RyftFlags app.design_ryft,app.structure_v2`, or
    `scripts/screenshots.sh` in its flag-on mode from PR 2), light only, at default and AX3; compare with "the
    screen's Figma frame (`docs/work/2026-12-09-ryft-light/figma/frames.md`, `figma/frames/<key>.*`), ADR 0031 and
    `tokens.md`" instead of `design/brand-board.png`; take spacing from the frame's design context instead of the old
