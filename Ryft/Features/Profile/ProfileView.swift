@@ -39,7 +39,7 @@ struct ProfileView: View {
     var body: some View {
         @Bindable var prompts = prompts
         NavigationStack(path: $path) {
-            ScreenScaffold(showsHeader: false) {
+            ScreenScaffold(showsHeader: false, lightArea: .profile) {
                 page
             }
             // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound

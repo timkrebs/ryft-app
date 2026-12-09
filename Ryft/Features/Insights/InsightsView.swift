@@ -185,7 +185,7 @@ struct InsightsPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScreenScaffold(showsHeader: false, refresh: actions.retry) {
+        ScreenScaffold(showsHeader: false, refresh: actions.retry, lightArea: .insights) {
             VStack(spacing: 0) {
                 header
                 if content.hasDataSource {

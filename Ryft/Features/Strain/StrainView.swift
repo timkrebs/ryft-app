@@ -149,7 +149,7 @@ struct StrainPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ScreenScaffold(showsHeader: false) {
+        ScreenScaffold(showsHeader: false, lightArea: .fitness) {
             VStack(spacing: 0) {
                 header
                 if let line = content.dateLine {

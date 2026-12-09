@@ -43,7 +43,7 @@ struct FlagStoreTests {
 
     @Test func compiledDefaultsUntilThePlatformAnswers() {
         let flags = FlagStore(store: store, defaults: defaults)
-        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled]
+        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == flag.compiledDefault)

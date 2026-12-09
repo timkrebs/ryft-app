@@ -8,7 +8,7 @@ enum CardSpec {
     static let padding: CGFloat = 16
 }
 
-/// The `surface` card every grouped block sits on: radius 22, 16 inside, no stroke.
+/// The card every grouped block sits on: radius 22 and 16 inside.
 struct Card<Content: View>: View {
     var padding: CGFloat = CardSpec.padding
     @ViewBuilder var content: () -> Content
@@ -17,7 +17,7 @@ struct Card<Content: View>: View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: CardSpec.radius, style: .continuous))
+            .glassBackground(in: RoundedRectangle(cornerRadius: CardSpec.radius, style: .continuous))
     }
 }
 

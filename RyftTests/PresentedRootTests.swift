@@ -143,6 +143,40 @@ struct PresentedRootTests {
         }
     }
 
+    private struct GlassProbe: View {
+        @Environment(\.glassEnabled) private var glassEnabled
+        @Environment(\.glassBlur) private var glassBlur
+
+        var body: some View {
+            Text(verbatim: glassEnabled && glassBlur == .material ? "Glass settings inherited" : "Default glass settings")
+        }
+    }
+
+    private struct GlassProbePresenter: View {
+        let fullScreen: Bool
+
+        var body: some View {
+            // No `presentedRoot()`: the glass settings must cross a presentation on their own (ADR 0029), so a sheet
+            // that forgets it still draws glass.
+            if fullScreen {
+                Color.clear.fullScreenCover(isPresented: .constant(true)) { GlassProbe() }
+            } else {
+                Color.clear.sheet(isPresented: .constant(true)) { GlassProbe() }
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func glassSettingsCrossPresentations(_ fullScreen: Bool) async throws {
+        let presenter = GlassProbePresenter(fullScreen: fullScreen)
+            .environment(\.glassEnabled, true)
+            .environment(\.glassBlur, .material)
+        try await HostedWindow.run(width: 390, height: 844, presenter) { w in
+            _ = try await Self.presented(w, "the glass settings") { $0.contains { $0.label == "Glass settings inherited" } }
+            try await Self.dismiss(w)
+        }
+    }
+
     @Test("What crosses a sheet on iOS 27: the root's tint does, its toggle style doesn't; presentedRoot() brings it back")
     func whatCrossesASheet() async throws {
         try await HostedWindow.run(width: 390, height: 844, Self.appRoot(ProbeSheet(fixed: false))) { w in

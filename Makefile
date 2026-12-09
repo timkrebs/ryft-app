@@ -225,6 +225,27 @@ focused-shots: config
 	TEST_RUNNER_FOCUSED_SHOTS_DIR=$(FOCUSED_SHOTS) xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,$(FOCUSED_DESTINATION)' \
 		-derivedDataPath $(DERIVED) -parallel-testing-enabled NO -only-testing:RyftTests/FocusedSessionShotsTests test
 
+# The glass look (slice D, ADR 0029): every tab from the preview mocks, glass and flat, default and AX3, as PNGs in
+# GLASS_SHOTS/<tab>-<glass|flat>-<default|ax3>-<lang>.png. GLASS_LANG only labels the files: set the simulator's own
+# language for German (simctl spawn <udid> defaults write -g AppleLanguages; never the Mac's). GLASS_DESTINATION='id=<udid>'
+GLASS_DESTINATION ?= name=iPhone 18 Pro
+GLASS_LANG ?= en
+GLASS_SHOTS ?= $(abspath build/glass-shots)
+.PHONY: glass-shots glass-perf
+glass-shots: config
+	mkdir -p $(GLASS_SHOTS)
+	TEST_RUNNER_GLASS_SHOTS_DIR=$(GLASS_SHOTS) TEST_RUNNER_GLASS_SHOTS_LANG=$(GLASS_LANG) xcodebuild -scheme Ryft \
+		-testPlan Unit -destination 'platform=iOS Simulator,$(GLASS_DESTINATION)' -derivedDataPath $(DERIVED) \
+		-parallel-testing-enabled NO -only-testing:RyftTests/GlassShotsTests test
+
+# Scroll cost with the glass on (Train history, Profile, Fitness): XCTOSSignpostMetric's hitch numbers in the log.
+# GLASS_BLUR=material puts the Debug backdrop material under every card.
+GLASS_BLUR ?= none
+glass-perf: config
+	TEST_RUNNER_GLASS_PERF=1 TEST_RUNNER_GLASS_BLUR=$(GLASS_BLUR) xcodebuild -scheme Ryft \
+		-destination 'platform=iOS Simulator,$(GLASS_DESTINATION)' -derivedDataPath $(DERIVED) -parallel-testing-enabled NO \
+		-only-testing:RyftUITests/GlassScrollPerformanceUITests test
+
 # "What shapes your scores?" and its entries on Today (RFT-194) from the preview mocks, dark, default and AX3, as PNGs in
 # GUIDE_SHOTS/<lang>/<screen>-<default|ax3>.png. GUIDE_LANG=de for German. Another device: GUIDE_DESTINATION='id=<udid>'
 GUIDE_DESTINATION ?= name=iPhone 18 Pro

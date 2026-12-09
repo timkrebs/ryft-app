@@ -139,7 +139,7 @@ struct SleepPage<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        ScreenScaffold(showsHeader: false) {
+        ScreenScaffold(showsHeader: false, lightArea: .sleep) {
             VStack(spacing: 0) {
                 if structureV2 {
                     VStack(spacing: 0) {

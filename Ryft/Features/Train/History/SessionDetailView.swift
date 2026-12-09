@@ -428,7 +428,7 @@ private struct SessionExerciseCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .allowsHitTesting(false)
         .background {
-            Button(action: open) { shape.fill(Theme.surface) }
+            Button(action: open) { GlassSurface(shape: shape) }
                 .buttonStyle(PressReportingButtonStyle(pressed: $pressed))
                 .accessibilityHidden(true)
         }

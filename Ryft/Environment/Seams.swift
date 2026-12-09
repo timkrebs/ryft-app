@@ -244,6 +244,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case notificationsReminders = "notifications.reminders"
     /// Fitness and Nutrition tabs, with Profile and Quick log in the tab headers.
     case structureV2 = "app.structure_v2"
+    /// Translucent cards, colour tile rims and soft light behind tab content.
+    case appGlass = "app.glass"
     /// Morning check-in and session effort for recovery without a watch.
     case recoveryCheckin = "recovery.checkin"
     /// RYFT Age requires a naming privacy version. A bare 404 hides it.
@@ -253,8 +255,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    /// Used when the platform omits a flag. The beta shows features by default, with four exceptions that start off:
-    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled` and `push.enabled`.
+    /// Used when the platform omits a flag. The beta shows features by default, with five exceptions that start off:
+    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled`, `push.enabled` and `app.glass`.
     var compiledDefault: Bool {
         switch self {
         case .nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled: return false
@@ -263,6 +265,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
              .nutritionDiaryEnabled, .hydrationEnabled, .focusedSession, .analyticsEnabled, .notificationsReminders,
              .structureV2, .recoveryCheckin, .ageEnabled, .todayRecommendation:
             return true
+        // The glass look (slice D, ADR 0029): off until the owner has seen it on his phone; a later PR turns it on.
+        case .appGlass: return false
         }
     }
 }

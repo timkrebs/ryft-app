@@ -135,7 +135,7 @@ enum NutritionDayLayout {
 }
 
 @MainActor
-private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double], coach: CoachRowContent? = nil) -> some View {
+func nutritionDayPreview(hasEntries: Bool, targets: [String: Double], coach: CoachRowContent? = nil) -> some View {
     let now = Date.now
     let timezone = TimeZone.current.identifier
     let window = NutritionDayLayout.weekWindow(selected: now, today: now, timezone: timezone)
@@ -165,7 +165,7 @@ private func nutritionDayPreview(hasEntries: Bool, targets: [String: Double], co
     let model = NutritionDiaryModel(preview: days.last, meals: hasEntries ? [meal] : [])
     let overview = NutritionOverviewModel(preview: model, targets: targets, week: days)
     return NavigationStack {
-        ScreenScaffold(showsHeader: false, refresh: {}) {
+        ScreenScaffold(showsHeader: false, refresh: {}, lightArea: .nutrition) {
             NutritionTab.header
             NutritionDayLayoutView(model: model, overview: overview, coachRow: coach.map { CoachRowSlot(content: $0) {} },
                                    retry: {}, openEditor: { _ in }, pending: { EmptyView() }, details: { EmptyView() })

@@ -32,7 +32,7 @@ struct NutritionEntryView: View {
                     NutritionView(model: tabDiary.model, tabMealEditor: tabMealEditor, coachRow: coachRow)
                         .id(scope)
                 } else {
-                    ScreenScaffold(showsHeader: false, refresh: { await refreshUnavailableTab() }) {
+                    ScreenScaffold(showsHeader: false, refresh: { await refreshUnavailableTab() }, lightArea: .nutrition) {
                         NutritionTab.header
                         VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
                             if let coachRow {
@@ -182,7 +182,7 @@ struct NutritionView: View {
 
     @ViewBuilder private var page: some View {
         if let tabMealEditor {
-            ScreenScaffold(showsHeader: false, refresh: { await refreshDay() }) {
+            ScreenScaffold(showsHeader: false, refresh: { await refreshDay() }, lightArea: .nutrition) {
                 NutritionTab.header
                 if let screens, screens.hydration.scanAvailable {
                     HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan,

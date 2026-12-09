@@ -528,8 +528,7 @@ struct SleepStageCard: View {
         }
         .padding(EdgeInsets(top: padding.top, leading: padding.sides, bottom: padding.bottom, trailing: padding.sides))
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface,
-                    in: RoundedRectangle(cornerRadius: SleepModesLayout.stageCardRadius, style: .continuous))
+        .glassBackground(in: RoundedRectangle(cornerRadius: SleepModesLayout.stageCardRadius, style: .continuous))
         .accessibilityElement(children: .contain)
     }
 

@@ -191,7 +191,7 @@ struct ActivityListRow: View {
     @ViewBuilder private var surface: some View {
         switch style {
         case .tile:
-            shape.fill(Theme.surface)
+            GlassSurface(shape: shape)
         case .card:
             Color.clear
         case .dashed:

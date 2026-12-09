@@ -145,7 +145,7 @@ struct InsightCard: View {
         }
         .padding(InsightsLayout.insightCardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: InsightsLayout.insightCardRadius, style: .continuous))
+        .glassBackground(in: RoundedRectangle(cornerRadius: InsightsLayout.insightCardRadius, style: .continuous))
     }
 }
 

@@ -148,7 +148,7 @@ struct GroupedCard<Content: View, Footer: View>: View {
             VStack(alignment: .leading, spacing: 0) { content }
                 .environment(\.isInGroupedCard, true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.surface, in: shape)
+                .glassBackground(in: shape)
                 .clipShape(shape)
             if let footer {
                 footer.padding(.top, GroupedListSpec.footerGap)

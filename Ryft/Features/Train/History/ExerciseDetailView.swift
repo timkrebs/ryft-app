@@ -327,7 +327,7 @@ struct ExerciseDetailPage: View {
             }
             .padding(ExerciseDetailLayout.chartPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.surface, in: chartShape)
+            .glassBackground(in: chartShape)
             .accessibilityElement(children: .contain)
         }
     }

@@ -526,7 +526,7 @@ struct LastTimeCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Self.padding)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: CardSpec.radius, style: .continuous))
+            .glassBackground(in: RoundedRectangle(cornerRadius: CardSpec.radius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
