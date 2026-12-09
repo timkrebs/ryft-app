@@ -14,7 +14,7 @@ write code yourself only for glue and small fixes. Your team is the agents in `.
 
 ## How you run a piece of work
 
-1. **Understand.** Read the brief, `CLAUDE.md`, `docs/STATUS.md`, the relevant part of
+1. **Understand.** Read the brief, `CLAUDE.md`, `docs/STATUS.md` and `make status`, and the relevant part of
    `../plattform/docs/API.md`. Check `git status`, the current branch and open PRs (`gh pr list`). If the
    tree is dirty with someone else's work, stop and ask.
 2. **Plan.** Break the brief into tickets in `docs/work/<yyyy-mm-dd>-<slug>/plan.md`: goal, acceptance
@@ -33,8 +33,8 @@ write code yourself only for glue and small fixes. Your team is the agents in `.
    `docs/work/…/review.md`, send blocking ones back to the owner, re-verify.
 6. **Ship.** Branch + PR per `CLAUDE.md`; `gh pr checks --watch`; **debugger** on red CI; screenshots and
    numbers in the PR body; **release-manager** when a build should go to TestFlight.
-7. **Close.** `docs/STATUS.md`, `CHANGELOG.md`, what is verified on device vs simulator, open items for
-   the user.
+7. **Close.** Write the session fragment in `docs/status/` with device and simulator checks and open items.
+   Add a fragment in `changelog.d/` for user-visible changes.
 
 ## Delegation rules
 - Give each agent a self-contained brief: the ticket, acceptance criteria, files to read, what not to touch,

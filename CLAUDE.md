@@ -47,13 +47,13 @@ is `../ROADMAP.md`; the user pastes one milestone per session.
   until the AASA on ryftlab.de lists the app's paths — an empty array once stopped iOS from
   launching the app.
 - Never put keys in Swift: Supabase URL/anon key come from git-ignored xcconfig files.
-- End each session with `docs/STATUS.md` (done / open / blocked-on-Apple-or-Supabase
-  config) and a commit per milestone.
+- End each session with a status fragment in `docs/status/` (done / open / blocked-on-Apple-or-Supabase
+  config, shown by `make status`) and a commit per milestone.
 
 ## Workflow
 Build → run in simulator → open the Preview of the changed view → capture → compare →
-iterate. Device test for HealthKit, push and Sign in with Apple; note in STATUS.md what
-was only simulator-verified.
+iterate. Device test for HealthKit, push and Sign in with Apple. Note in the status fragment
+what was only simulator-verified.
 
 ## Git: branches and pull requests (never push to `main`)
 `main` is protected and always releasable (`docs/RELEASING.md`). Every session:
@@ -67,4 +67,6 @@ was only simulator-verified.
 
 Never commit to `main` directly, never force-push, never bypass the ruleset. An
 unfinished feature ships dark behind a remote flag (`GET /v1/config`), not on a
-long-lived branch. Add a line to `CHANGELOG.md` → Unreleased for anything users notice.
+long-lived branch. Add a fragment in `changelog.d/<branch-slug>.md` for anything users notice.
+Never edit `CHANGELOG.md` or `docs/STATUS.md` in place. `make lint` fails such edits, and the release PR
+folds the fragments into both files.

@@ -1,3 +1,5 @@
+> New entries go in `docs/status/<yyyy-mm-dd>-<branch-slug>.md` (one file per session: date, PR, done / open / blocked), not here. `make status` shows them newest first; the release PR folds them in. `make lint` fails a PR that edits this file.
+
 # Status — 2026-12-07
 
 ## 2026-12-08 · Meal photo recognition memory (M12)
