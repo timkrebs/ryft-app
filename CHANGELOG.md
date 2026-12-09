@@ -119,7 +119,6 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
-- Today has a compact first screen behind `today.redesign`, off by default.
 - Today has a compact header with sync freshness just below it. The readiness orbit shows the score and its seven-day
   change, and the My Day card opens your day.
 - TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.

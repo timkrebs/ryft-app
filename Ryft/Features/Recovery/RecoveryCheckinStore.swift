@@ -594,10 +594,11 @@ final class RecoveryCheckinStore {
         }
     }
 
-    func skip() {
-        guard enabled, availability != .notLive, card == .due else { return }
-        skippedDate = wakeDay
-        env.accountDocuments?.saveDocument(wakeDay, key: Self.skippedKey, at: now)
+    func skip(date: String? = nil) {
+        let day = wakeDay
+        guard date == nil || date == day, enabled, availability != .notLive, card == .due else { return }
+        skippedDate = day
+        env.accountDocuments?.saveDocument(day, key: Self.skippedKey, at: now)
     }
 
     func dismissRejection() { if !rejectedDates.isEmpty { rejectedDates.removeFirst() } }

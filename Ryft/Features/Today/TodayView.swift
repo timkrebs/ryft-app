@@ -305,7 +305,7 @@ struct TodayView: View {
                     ImportCard(progress: progress)
                         .accessibilityIdentifier("today.importCard")
                     if let wakeDay = compactHeroContent(day).checkinBelowRingDay {
-                        TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
+                        TodayOrbitCheckinButton { openCheckin(on: wakeDay) }
                     }
                 }
             case .importing(let progress):
@@ -416,7 +416,7 @@ struct TodayView: View {
                     .modifier(gaugeEntranceConsumer(mode))
                     .overlay {
                         if content.centreIsAction, let wakeDay = content.checkinDay {
-                            TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
+                            TodayOrbitCheckinButton { openCheckin(on: wakeDay) }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -425,7 +425,7 @@ struct TodayView: View {
                     }
             }
             if let wakeDay = content.checkinBelowRingDay {
-                TodayOrbitCheckinButton { openHeroCheckin(on: wakeDay) }
+                TodayOrbitCheckinButton { openCheckin(on: wakeDay) }
             }
             if content.showsPendingCopy { pendingCopy(day) }
             if content.showsNote { noteBlock(day) }
@@ -584,11 +584,7 @@ struct TodayView: View {
             if let state = recovery.card {
                 CheckinCard(state: state, showHistory: {
                     showsCheckinHistory = true
-                }, accountTimeZone: recovery.timeZone) {
-                    guard let status = recovery.sheetStatus else { return }
-                    recovery.isPresentingSheet = true
-                    checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: state == .due)
-                }
+                }, accountTimeZone: recovery.timeZone) { openCheckin() }
             }
             if recovery.offersSheet, let date = recovery.rejectedDate {
                 InlineMessage(message: String(localized: "Your check-in for \(DayFormat.date(from: date).map { Fmt.date($0) } ?? date) couldn't be saved.",
@@ -654,19 +650,10 @@ struct TodayView: View {
         statusSheet = AthleteStatusSheetModel(store: athleteStatus, locale: locale) { onboarding.show(.consent) }
     }
 
-    /// The morning check-in on its wake day, as the check-in card opens it.
-    private func openCheckin() {
-        guard let status = recovery.sheetStatus else { return }
+    private func openCheckin(on heroDay: String? = nil) {
+        guard let sheet = TodayViewModel.makeCheckinSheet(store: recovery, on: heroDay) else { return }
         recovery.isPresentingSheet = true
-        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
-    }
-
-    private func openHeroCheckin(on day: String) {
-        guard let status = recovery.sheetStatus,
-              TodayCompactHeroContent.canOpenCheckin(on: day, card: recovery.card, status: status,
-                                                    ringDay: recovery.ringDay) else { return }
-        recovery.isPresentingSheet = true
-        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: true)
+        checkinSheet = sheet
     }
 
     private func trends(_ day: TodayContent) -> some View {
