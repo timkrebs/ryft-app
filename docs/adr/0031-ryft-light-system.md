@@ -124,7 +124,11 @@ never a score tile, never a fifth ring or gauge, and never ranked against the fo
 ### 7. Camera screens are light (owner decision 7)
 
 The meal camera (`n4`) and every other capture screen use light chrome: paper bars, ink controls. The camera preview
-itself is the camera's image. ADR 0030 §6's "camera screens stay dark" is void.
+itself is the camera's image. ADR 0030 §6's "camera screens stay dark" is void. Today `MealPhotoCamera` presents a
+stock `UIImagePickerController` whose controls the app can't restyle, so PR 4d replaces them with the app's own
+chrome (`showsCameraControls = false` and an overlay, or a capture view of its own), shares that chrome with the
+Debug capture route so only the feed is mocked, and records a device check of `n4` (or the gap) before `n4` counts as
+done.
 
 ### Structural changes (owner, "what changes structurally")
 

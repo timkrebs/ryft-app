@@ -21,6 +21,10 @@ One PR each, every one behind `app.design_ryft` (compiled default off), each fro
 | — | "ready to switch on" in STATUS; the program ends here | ADR 0031 §9.2–3 | — |
 | — | cutover: a separate owner decision after the operator's full rollout | ADR 0031 §9.3–5 | — |
 
+PR 3 first reads the Design System's components (one `get_design_context` and one `get_screenshot` per component
+group: score card, metric tile, topic pills, buttons, chips, switch, tabs, headers, food row, the logo; about 20
+calls) and saves them under `figma/components/<group>.*`, so insets, gaps and thumb positions come from Figma.
+
 Per tab PR: one `get_design_context` and one `get_screenshot` per frame (Codex has the Figma MCP), saved under
 `figma/frames/<key>.*` before any code; that is 122 calls for 61 frames, so at most about 60 frames a day, two Codex
 batches at a time. `docs/CHART_STYLE.md` (still "dark only, ADR 0016") is rewritten by the first tab PR that touches a
