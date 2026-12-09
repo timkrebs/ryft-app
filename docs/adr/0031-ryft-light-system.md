@@ -24,8 +24,9 @@
 - **On 2026-12-09 the owner cancelled that plan** and replaced it with a new design system, drawn in Figma as the
   "Ryft" collection and the page "Ryft Redesign (Light)". Its decisions are not to be reopened. Step 0 closed #220
   (Today `t1` from the old dark frame); the branches stay.
-- What is already merged stays in place until this program restyles it: the Nocturne tokens, the glass code behind
-  `app.glass` (off), the `today.redesign` Today. Nothing blocks the build, so nothing is reverted.
+- What is already merged stays in place until this program restyles it: the Nocturne tokens and the glass code behind
+  `app.glass` (off). Nothing blocks the build, so nothing is reverted. The baseline for Today (PR 4a) is the classic
+  Today on `main`; `today.redesign` is unused there, and #220's compact layout was never merged.
 
 ## Decision
 
@@ -154,8 +155,9 @@ default.
 **Decided: builds from the middle of the program ignore the remote value.** The platform evaluates the flag per
 account, not per build, and nightly `main` builds reach TestFlight. So that an account turned on later never gets a
 half-restyled older build, PR 2 also adds a compile-time constant (`RyftDesign.acceptsRemote = false`): while it is
-false, only the local override (Profile → Devices and sync → Advanced → Feature flags, as for `app.glass`) turns the
-look on, for the owner's and reviewers' devices. The PR
+false, only the local override (Profile → Devices and sync → Advanced → Feature flags, or `-RyftFlags`) turns the
+look on. Both exist only in Debug builds (`#if DEBUG`), so a device review before readiness uses a Debug build
+installed from Xcode; the nightly TestFlight builds (Release) stay Nocturne on purpose. The PR
 that lists "ready to switch on" (§9) sets it to `true`; from that build on, the operator can turn `app.design_ryft` on
 per account in the admin routes. A test pins both paths.
 

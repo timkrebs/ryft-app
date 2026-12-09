@@ -1,7 +1,7 @@
-# Pending: the conventions skill and two agent definitions
+# Pending: the conventions skill and three agent definitions
 
 The session that wrote PR 1 could not edit files under `.claude/` (the harness guards it as a sensitive path). Until
-someone with that permission applies these, `CLAUDE.md` wins where they differ (the skill says so itself). Three
+someone with that permission applies these, `CLAUDE.md` wins where they differ (the skill says so itself). Four
 files:
 
 1. `.claude/agents/ui-designer.md`, lines 12–13 and 19: replace "Nocturne's near-black `background` and `surface`,
@@ -15,7 +15,9 @@ files:
    screen's Figma frame (`docs/work/2026-12-09-ryft-light/figma/frames.md`, `figma/frames/<key>.*`), ADR 0031 and
    `tokens.md`" instead of `design/brand-board.png`; take spacing from the frame's design context instead of the old
    18 pt card spacing.
-3. `.claude/skills/ryft-app-conventions/SKILL.md`: replace rule 8 with:
+3. `.claude/agents/ios-developer.md`, line 19: replace "Liquid Glass where available" with "flat, square chrome (ADR
+   0031: no glass, blur, material or gradient)"; line 26: previews are light only, with `app.design_ryft` on.
+4. `.claude/skills/ryft-app-conventions/SKILL.md`: replace rule 8 with:
 
 ```markdown
 8. **Design — the Ryft light system (ADR 0031, superseding ADR 0016, 0029 and 0030):** colours, type and spacing

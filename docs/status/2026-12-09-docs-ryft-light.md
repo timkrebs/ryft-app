@@ -54,7 +54,7 @@ salvage PR is the head architect's to queue.
   ambiguous.
 
 ### Open
-- **The `ryft-app-conventions` skill and the `ui-designer` and `ui-validator` agents** still describe Nocturne and
+- **The `ryft-app-conventions` skill and the `ui-designer`, `ui-validator` and `ios-developer` agents** still describe Nocturne and
   ADR 0030: this session's edits under `.claude/` were refused as a sensitive path. The exact replacements are in
   `docs/work/2026-12-09-ryft-light/skill-update.md`; they must land before PR 3's UI review.
 - `docs/CHART_STYLE.md` still says dark only; the first tab PR with a chart rewrites it.
