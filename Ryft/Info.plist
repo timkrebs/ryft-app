@@ -104,6 +104,13 @@
 		<string>Satoshi-Medium.otf</string>
 		<string>Satoshi-Bold.otf</string>
 		<string>GoogleSans-Medium.ttf</string>
+		<string>Inter_18pt-Regular.ttf</string>
+		<string>Inter_18pt-Medium.ttf</string>
+		<string>Inter_18pt-SemiBold.ttf</string>
+		<string>Inter_28pt-Medium.ttf</string>
+		<string>Inter_28pt-SemiBold.ttf</string>
+		<string>IBMPlexMono-Regular.otf</string>
+		<string>IBMPlexMono-Medium.otf</string>
 	</array>
 	<key>UIBackgroundModes</key>
 	<array>

@@ -96,6 +96,11 @@ struct FeatureFlagsDebugView: View {
                     Text(Self.sourceTitle(source))
                         .font(.ryft(.caption))
                         .foregroundStyle(source == .override ? Theme.warning : Theme.textTertiary)
+                    if flag == .designRyft {
+                        Text(verbatim: "Takes effect after a restart.")
+                            .font(.ryft(.caption))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
             }
             .disabled(store == nil)

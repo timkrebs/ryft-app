@@ -34,7 +34,6 @@ extension View {
             .environment(TrainPreview.sync)
             .environment(TrainPreview.coordinator)
             .environment(state.env.connectivityMonitor)
-            .preferredColorScheme(.dark)
-            .tint(Theme.textPrimary)
+            .modifier(RyftDesignScope(flags: state.env.flags))
     }
 }

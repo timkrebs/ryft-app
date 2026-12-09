@@ -6,7 +6,7 @@ import Testing
 /// ordered rules of `LaunchPolicy.decide`, one case per row, then the order itself (which row wins when two apply), L9's
 /// boundary, and how `LaunchContext.current` reads what the app wrote. Pure values: nothing here touches the process.
 ///
-/// The order, from the top: skip override, background launch, launch arguments (unless `play`), open workout, L9 recency
+/// The order, from the top: Ryft design, skip override, background launch, launch arguments (unless `play`), open workout, L9 recency
 /// (unless `play`), reduced (Reduce Motion, VoiceOver, Low Power Mode), full.
 @Suite("Launch: the play rules")
 struct LaunchPolicyTests {
@@ -29,6 +29,8 @@ struct LaunchPolicyTests {
     private static let rows: [Row] = [
         Row("1 -RyftLaunchSequence skip", C(override: .skip), .skip(.harness)),
         Row("2 a background launch", C(launchedInBackground: true), .skip(.backgroundLaunch)),
+        Row("2 a background launch with the Ryft look", C(launchedInBackground: true, designRyft: true), .skip(.backgroundLaunch)),
+        Row("Ryft skips even a forced play", C(override: .play, designRyft: true), .skip(.designRyft)),
         Row("3 any launch argument", C(hasLaunchArguments: true), .skip(.harness)),
         Row("3 play overrides the arguments", C(hasLaunchArguments: true, override: .play), .play(.full)),
         Row("4 a workout is open", C(workoutActive: true), .skip(.workoutActive)),

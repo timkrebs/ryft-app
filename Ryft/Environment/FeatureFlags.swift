@@ -23,6 +23,10 @@ final class FlagStore: FeatureFlagProvider {
     static let overridesKey = "flags.overrides"
     /// Debug launch argument: flags turned on for one launch.
     static let launchFlagsKey = "RyftFlags"
+    #if DEBUG
+    /// Debug launch argument: flags forced off for one launch, including flags in `-RyftFlags`.
+    static let launchFlagsOffKey = "RyftFlagsOff"
+    #endif
     /// Until the platform said otherwise (API.md: `ttl_sec` 21600).
     static let defaultTTL: TimeInterval = 6 * 3600
 
@@ -36,6 +40,13 @@ final class FlagStore: FeatureFlagProvider {
 
     private let store: TrainStore
     private let defaults: UserDefaults
+    private let acceptsDesignRemote: Bool
+    /// A late answer or an override takes effect at the next launch. An account or demo switch re-reads the new
+    /// scope's remote value before its root appears (review class 3); the local part (launch arguments, the saved
+    /// override) is fixed for the launch, so a Demo data switch never applies an override set since.
+    private(set) var designRyftLatched = false
+    /// `-RyftFlagsOff`, `-RyftFlags` or the saved override of `app.design_ryft` as read at init; nil: none (Release).
+    @ObservationIgnored private var designRyftLocalAtLaunch: Bool?
 
     private(set) var account: String?
     /// Demo data: the flags shown and cached are demo's own.
@@ -52,6 +63,9 @@ final class FlagStore: FeatureFlagProvider {
     private(set) var overrides: [FeatureFlag: Bool] = [:]
     /// `-RyftFlags`: on for this launch only. Kept apart from `overrides`, so saving those never stores them.
     private(set) var launchFlags: Set<FeatureFlag> = []
+    #if DEBUG
+    private var launchFlagsOff: Set<FeatureFlag> = []
+    #endif
     /// Arrived while screens were showing; applied on the next appearance.
     @ObservationIgnored private(set) var pending: Cached?
     /// Bumped as a pending answer arrives. `newest` reads it, so what a kill switch hides (the check-in's sheet, a
@@ -69,7 +83,8 @@ final class FlagStore: FeatureFlagProvider {
     /// `appAttest`: `.live` for `shared`; it learns the cached mode here, before any request of a cold or background
     /// launch.
     init(store: TrainStore, defaults: UserDefaults, account: String? = nil, demo: Bool = false,
-         appAttest: AppAttestor? = nil) {
+         appAttest: AppAttestor? = nil, acceptsDesignRemote: Bool = RyftDesign.acceptsRemote) {
+        self.acceptsDesignRemote = acceptsDesignRemote
         self.store = store
         self.defaults = defaults
         self.account = account
@@ -81,28 +96,52 @@ final class FlagStore: FeatureFlagProvider {
         let saved = defaults.dictionary(forKey: Self.overridesKey) as? [String: Bool] ?? [:]
         overrides = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in FeatureFlag(rawValue: k).map { ($0, v) } })
         // `-RyftFlags devices.setup,sync.gzip`: these on for this launch (device tests), never saved.
-        launchFlags = Set((defaults.string(forKey: Self.launchFlagsKey) ?? "").split(separator: ",")
-            .compactMap { FeatureFlag(rawValue: $0.trimmingCharacters(in: .whitespaces)) })
+        func launchValues(_ key: String) -> Set<FeatureFlag> {
+            Set((defaults.string(forKey: key) ?? "").split(separator: ",")
+                .compactMap { FeatureFlag(rawValue: $0.trimmingCharacters(in: .whitespaces)) })
+        }
+        launchFlags = launchValues(Self.launchFlagsKey)
+        launchFlagsOff = launchValues(Self.launchFlagsOffKey)
         #endif
+        designRyftLocalAtLaunch = localValue(.designRyft)
+        designRyftLatched = latchDesignRyft()
+    }
+
+    /// The launch's local value, else this scope's remote value (when accepted), else the compiled default (off).
+    private func latchDesignRyft() -> Bool {
+        designRyftLocalAtLaunch ?? remoteValue(.designRyft, in: remote) ?? FeatureFlag.designRyft.compiledDefault
     }
 
     // MARK: FeatureFlagProvider
 
-    func isOn(_ flag: FeatureFlag) -> Bool {
+    private func localValue(_ flag: FeatureFlag) -> Bool? {
+        #if DEBUG
+        if launchFlagsOff.contains(flag) { return false }
         if launchFlags.contains(flag) { return true }
-        return overrides[flag] ?? remote[flag.rawValue] ?? flag.compiledDefault
+        return overrides[flag]
+        #else
+        return nil
+        #endif
+    }
+
+    private func remoteValue(_ flag: FeatureFlag, in flags: [String: Bool]) -> Bool? {
+        if flag == .designRyft && !acceptsDesignRemote { return nil }
+        return flags[flag.rawValue]
+    }
+
+    func isOn(_ flag: FeatureFlag) -> Bool {
+        localValue(flag) ?? remoteValue(flag, in: remote) ?? flag.compiledDefault
     }
 
     func source(of flag: FeatureFlag) -> FlagSource {
-        if launchFlags.contains(flag) || overrides[flag] != nil { return .override }
-        return remote[flag.rawValue] != nil ? .remote : .compiled
+        if localValue(flag) != nil { return .override }
+        return remoteValue(flag, in: remote) != nil ? .remote : .compiled
     }
 
     /// Like `isOn`, but a pending answer counts at once: a kill switch mustn't wait for the next screen.
     func newest(_ flag: FeatureFlag) -> Bool {
         _ = newestRevision
-        if launchFlags.contains(flag) { return true }
-        return overrides[flag] ?? (pending?.config.flags ?? remote)[flag.rawValue] ?? flag.compiledDefault
+        return localValue(flag) ?? remoteValue(flag, in: pending?.config.flags ?? remote) ?? flag.compiledDefault
     }
 
     func remoteValue(_ flag: FeatureFlag) -> Bool? {
@@ -113,8 +152,8 @@ final class FlagStore: FeatureFlagProvider {
     /// `newest`, or nil before any answer for this account (or Demo data) is cached or pending and with no override: a
     /// background launch that never read the config. A known answer without the key is the compiled default.
     func known(_ flag: FeatureFlag) -> Bool? {
-        if launchFlags.contains(flag) { return true }
-        if let value = overrides[flag] { return value }
+        _ = newestRevision
+        if let value = localValue(flag) { return value }
         guard pending != nil || evaluatedAt != nil else { return nil }
         return newest(flag)
     }
@@ -197,6 +236,7 @@ final class FlagStore: FeatureFlagProvider {
         generation += 1
         clear()
         if let cached = store.document(Cached.self, key: cacheKey) { show(cached) }
+        designRyftLatched = latchDesignRyft()
         publishAppAttest()
         onNewest?()
     }

@@ -13,6 +13,14 @@ Ryft/Resources/Fonts/*.otf
 Ryft/Resources/Fonts/*.ttf
 # Google Sans Medium is redistributed under its bundled SIL OFL.
 !Ryft/Resources/Fonts/GoogleSans-Medium.ttf
+# Inter and IBM Plex Mono are SIL OFL 1.1 and committed.
+!Ryft/Resources/Fonts/Inter_18pt-Regular.ttf
+!Ryft/Resources/Fonts/Inter_18pt-Medium.ttf
+!Ryft/Resources/Fonts/Inter_18pt-SemiBold.ttf
+!Ryft/Resources/Fonts/Inter_28pt-Medium.ttf
+!Ryft/Resources/Fonts/Inter_28pt-SemiBold.ttf
+!Ryft/Resources/Fonts/IBMPlexMono-Regular.otf
+!Ryft/Resources/Fonts/IBMPlexMono-Medium.otf
 .build/
 docs/screenshots/*-tmp.png
 # Local overrides; copy Config/*.xcconfig.example. Production.xcconfig is committed.

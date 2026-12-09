@@ -14,9 +14,19 @@ extension View {
     /// sets its own inside. `PresentedRootTests` pins what crosses a sheet, renders presented roots through their real
     /// presenters, and fails for a presentation in `Ryft/` that goes without it.
     func presentedRoot() -> some View {
-        tint(Theme.textPrimary)
+        modifier(PresentedTint())
             .toggleStyle(.ryft)
             .modifier(TrackTabPresentation())
+    }
+}
+
+/// The root's ink: Nocturne's `textPrimary`, or `Theme.Ryft.ink` with the Ryft light system on (ADR 0031,
+/// `RyftDesignScope`), so a sheet never tints its controls near-white on light chrome.
+private struct PresentedTint: ViewModifier {
+    @Environment(\.designRyft) private var designRyft
+
+    func body(content: Content) -> some View {
+        content.tint(designRyft ? Theme.Ryft.ink : Theme.textPrimary)
     }
 }
 
