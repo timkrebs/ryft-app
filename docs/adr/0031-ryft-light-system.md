@@ -183,7 +183,9 @@ per account in the admin routes. A test pins both paths.
   non-Pro iPhone 16; the 16 Pro is 402 pt wide), and the script checks the logical width before it saves; English
   captures are a separate check of the same screens. Nutrition isn't part of demo data, so its captures go through
   fixtures, never through a loosened production gate: the diary frames (`n1`, `n2`, `n12`–`n14`) through the existing
-  `NutritionSimulatorView`, and the consent, camera and recognition frames (`n3`–`n11`, which
+  `NutritionSimulatorView` (whose `previewEnvironment(state)` wrapper forces `.dark` and the Nocturne tint today;
+  PR 2 makes that wrapper follow the flag, light scheme and `ink` tint, and PR 4d checks both in its captures), and the
+  consent, camera and recognition frames (`n3`–`n11`, which
   `MealPhotoPickerPresentation` hides in demo mode) through a Debug-only capture route that PR 4d adds over mock data. `-RyftFlags` only turns flags on and
   `app.structure_v2` defaults on, so PR 2 adds an off form (a `-RyftFlagsOff` launch argument, Debug only, never
   saved); the old-navigation capture sets `app.structure_v2` off explicitly and checks that Profile, not Nutrition, is
@@ -220,7 +222,10 @@ per account in the admin routes. A test pins both paths.
    `scripts/check-accent-use.py` drops its Volt allow-list entries and their self-tests (keeping its other colour
    checks), before the Nocturne sets are deleted, so `make lint` stays green. `AccentColor` is not deleted: the
    target's `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` names it, so it keeps its name and takes `ink`
-   (`#101611`) instead of `#F2F1EC`.
+   (`#101611`) instead of `#F2F1EC`. The morning-score notification ring (`Ryft/Push/NotificationRing.swift`) moves
+   to the Recovery colours with ink text, and its parity test
+   (`PushAndDeepLinkTests.theRingsColoursAreTheAppsTokens()`, which reads `Theme.band(forScore:)`,
+   `Theme.background` and `Theme.surfaceRaised`) moves to the `Ryft*` tokens, before those are deleted.
 6. **The widget extension's fonts.** The extension (`RyftWidgets/`, `Shared/`) doesn't see `Ryft/Resources` or the
    app's `UIAppFonts`. The cutover PR bundles Inter and IBM Plex Mono for the extension too (a second target
    membership is an Xcode step for the owner, as ADR 0010 notes; otherwise copies under `RyftWidgets/` with their
