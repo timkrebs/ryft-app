@@ -1,29 +1,44 @@
+import Foundation
 import UserNotifications
 
-/// Runs for every alert with `mutable-content` (API.md → Push notifications).
-/// iOS has already filled the title and body from the loc-keys in the app's
-/// `Localizable.xcstrings`; this only adds the recovery ring to `MORNING_SCORE`.
-/// Needs `Ryft/Push/NotificationRing.swift` in its target membership.
+/// Requires Ryft/Push/PushRecipient.swift, Ryft/Push/NotificationRing.swift and the app's Localizable.xcstrings
+/// in its target membership, plus the App Group capability for group.dev.timkrebs.ryft.
 final class NotificationService: UNNotificationServiceExtension {
-    private var contentHandler: ((UNNotificationContent) -> Void)?
-    private var bestAttempt: UNMutableNotificationContent?
+    private let lock = NSLock()
+    private var pending: ((UNNotificationContent?) -> Void)?
 
     override func didReceive(_ request: UNNotificationRequest,
                              withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
-        self.contentHandler = contentHandler
-        guard let content = request.content.mutableCopy() as? UNMutableNotificationContent else {
-            contentHandler(request.content)
+        let original = request.content
+        let account = PushRecipient.read(from: PushRecipient.sharedDefaults)
+        if PushRecipient.lockScreenRedacts(userInfo: original.userInfo, sharedAccount: account) {
+            let content = original.mutableCopy() as? UNMutableNotificationContent ?? UNMutableNotificationContent()
+            content.userInfo = original.userInfo
+            content.categoryIdentifier = original.categoryIdentifier
+            content.threadIdentifier = original.threadIdentifier
+            PushRecipient.redact(content)
+            contentHandler(content)
             return
         }
-        bestAttempt = content
-        if let ring = NotificationRing.attachment(for: content.userInfo) {
-            content.attachments = [ring]
+        lock.withLock { pending = { contentHandler($0 ?? original) } }
+        guard let content = original.mutableCopy() as? UNMutableNotificationContent,
+              let ring = NotificationRing.attachment(for: original.userInfo) else {
+            finish(nil)
+            return
         }
-        contentHandler(content)
+        content.attachments = [ring]
+        finish(content)
     }
 
-    /// Out of time: deliver the text without the ring.
     override func serviceExtensionTimeWillExpire() {
-        if let contentHandler, let bestAttempt { contentHandler(bestAttempt) }
+        finish(nil)
+    }
+
+    private func finish(_ content: UNNotificationContent?) {
+        let deliver = lock.withLock {
+            defer { pending = nil }
+            return pending
+        }
+        deliver?(content)
     }
 }

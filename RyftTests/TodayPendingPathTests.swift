@@ -253,7 +253,8 @@ private final class Harness {
     /// The silent push, on its way: queued behind the running upload once its word is said.
     func pushes(_ day: String) async -> Task<SyncCoordinator.Outcome, Never> {
         let pipeline = pipeline
-        let push = Task { await pipeline.run(.silentPush(days: [day])) }
+        let binding = AccountBinding(state.env)
+        let push = Task { await pipeline.run(.silentPush(days: [day], binding: binding)) }
         #expect(await eventually { sync.scoringLedger[day]?.kind == .scored })
         return push
     }
@@ -436,7 +437,7 @@ struct TodayPendingPathTests {
         #expect(h.scoresTheNight)
         // The first week: scored, calibrating, no readiness. The push ends the wait before the next ask.
         h.scores(readiness: nil, calibrating: true)
-        await h.pipeline.run(.silentPush(days: [h.today]))
+        await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         _ = await run.value
         #expect(await eventually { h.vm.hero == .calibrating(nights: 2) }, "\(h.vm.hero)")
         #expect(h.state.repository.widgetFacts.scoringState == .scored)
@@ -453,7 +454,7 @@ struct TodayPendingPathTests {
         _ = await run.value
         #expect(h.scoresTheNight)
         h.scores(readiness: nil, calibrating: true)
-        await h.pipeline.run(.silentPush(days: [h.today]))
+        await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(await eventually { h.vm.hero == .calibrating(nights: 2) }, "\(h.vm.hero)")
         #expect(h.state.repository.widgetFacts.scoringState == .scored)
     }
@@ -561,7 +562,7 @@ struct TodayPendingPathTests {
             Issue.record("expected waiting for sleep: \(before)")
             return
         }
-        await h.pipeline.run(.silentPush(days: [h.today]))
+        await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger[h.today]?.kind == .scored)
         #expect(h.vm.hero == before, "\(h.vm.hero)")
         #expect(h.state.repository.widgetFacts.scoringState == .waitingForSleep)
@@ -722,7 +723,7 @@ struct ScoringLedgerTests {
         }
         #expect(await eventually { clock.pendingSleeps == 1 })
         clock.advance(by: .seconds(5))
-        steps.scored([today])
+        steps.scored([today], binding: AccountBinding(env))
         clock.advance(by: .seconds(10))
         _ = try? await read.value
         #expect(state.syncStatus?.today.state == .pending) // the raw answer is kept as it came
@@ -907,7 +908,7 @@ struct ScoringWordOrderTests {
         _ = await push.value
         #expect(h.sync.scoringLedger[h.today]?.kind == .pending)
         // Its own push answers it.
-        _ = await h.pipeline.run(.silentPush(days: [h.today]))
+        _ = await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger[h.today]?.kind == .scored)
     }
 
@@ -1033,6 +1034,72 @@ struct ScoringWordOrderTests {
 
     // MARK: whose word: an upload that outlives its side
 
+    @Test func switchBeforeScoredDropsTheLedgerWordAndRefresh() async {
+        let world = Switches()
+        let h = Harness(inBackground: true, switches: world)
+        let binding = AccountBinding(h.state.env)
+        await world.signIn(Switches.b)
+        #expect(world.auth.accountID == Switches.b.uuidString)
+        let before = h.api.calls
+        _ = await h.pipeline.run(.silentPush(days: [h.yesterday], binding: binding))
+        #expect(h.sync.scoringLedger.isEmpty)
+        #expect(h.api.calls == before)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func pushReadsWaitingForARequestSlotDropTheOldAccount() async throws {
+        let world = Switches()
+        let h = Harness(inBackground: true, switches: world)
+        let budget = RequestBudget(clock: h.clock, maxInFlight: 1, maxStarts: .max)
+        h.state.env.reads.budget = budget
+        try await budget.acquire(.normal)
+        let binding = AccountBinding(h.state.env)
+        let run = Task { await h.pipeline.run(.silentPush(days: [h.yesterday], binding: binding)) }
+        while await budget.waiting == 0 {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        await world.signIn(Switches.b)
+        await budget.release()
+        _ = await run.value
+        #expect(h.api.calls.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func queuedPushesRefreshOnlyDaysForTheCurrentBinding(includingCurrent: Bool) async throws {
+        let world = Switches()
+        let h = Harness(inBackground: true, switches: world)
+        let entered = Hold(), release = Hold()
+        h.api.beforeSync = {
+            entered.open()
+            await release.wait()
+        }
+        let upload = Task { await h.pipeline.run(.healthKit) }
+        await entered.wait()
+        let first = SyncCoordinator.Trigger.silentPush(days: ["2026-10-12"], binding: AccountBinding(h.state.env))
+        let old = Task { await h.pipeline.run(first) }
+        defer { release.open() }
+        while await h.pipeline.queuedRunTrigger != first {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        await world.signIn(Switches.b)
+        let second = SyncCoordinator.Trigger.silentPush(days: [h.today], binding: AccountBinding(h.state.env))
+        let current = includingCurrent ? Task { await h.pipeline.run(second) } : nil
+        if includingCurrent {
+            while await h.pipeline.queuedRunTrigger != second {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+        }
+        release.open()
+        _ = await upload.value
+        let rerun = await old.value
+        if let current { #expect(await current.value == rerun) }
+        #expect(rerun.touched == (includingCurrent ? [h.today] : []))
+        #expect(h.api.count("day") == (includingCurrent ? 1 : 0))
+        #expect(h.api.count("insights") == (includingCurrent ? 1 : 0))
+    }
+
     /// Finding 2: an upload of A's ends after the switch, however it ends. `LiveSyncSteps.awaiting` checked only that
     /// somebody is signed in, and `SyncService.upload` returns the days on success whoever is signed in by then.
     @Test(arguments: LedgerSwitch.allCases, UploadEnding.allCases)
@@ -1121,7 +1188,7 @@ struct ScoringWordOrderTests {
         let old = world.auth.accountID
         await world.auth.signOut()
         h.accountChanged(from: old)
-        _ = await h.pipeline.run(.silentPush(days: [h.today]))
+        _ = await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger.isEmpty, "\(h.sync.scoringLedger)")
     }
 
@@ -1135,7 +1202,7 @@ struct ScoringWordOrderTests {
         h.state.syncStatus = SyncStatus(gate: nil, lastSyncAt: nil, lastSyncDevice: nil, latest: [:],
                                         today: TodayState(day: h.today, state: .pending, scoredAt: nil, modelVersion: "2026.10.1"),
                                         pendingDays: [h.today], expectedWithinSec: 20, resyncRequestedAt: nil)
-        _ = await h.pipeline.run(.silentPush(days: [h.today]))
+        _ = await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger.isEmpty, "\(h.sync.scoringLedger)")
         #expect(h.state.repository.widgetFacts.scoringState == .pending)
     }
@@ -1148,7 +1215,7 @@ struct ScoringWordOrderTests {
         await h.switches(.demoData, world)
         let run = Task { await h.pipeline.run(.daysChanged(days: [h.today])) }
         #expect(await h.waitsOnTheClock(phase: false))
-        await h.pipeline.run(.silentPush(days: [h.today]))
+        await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(await run.value.polls == 0)
         #expect(h.sync.scoringLedger[h.today]?.kind == .pending)
     }
@@ -1157,12 +1224,12 @@ struct ScoringWordOrderTests {
     @Test func aPushForTheSignedInAccountIsItsWord() async {
         let world = Switches()
         let h = Harness(switches: world)
-        _ = await h.pipeline.run(.silentPush(days: [h.today]))
+        _ = await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger[h.today]?.kind == .scored)
         await h.switches(.demoData, world)
         world.settings.demoMode = false
         h.sync.forgetScoringWords()
-        _ = await h.pipeline.run(.silentPush(days: [h.yesterday]))
+        _ = await h.pipeline.run(.silentPush(days: [h.yesterday], binding: AccountBinding(h.state.env)))
         #expect(h.sync.scoringLedger[h.yesterday]?.kind == .scored)
     }
 
@@ -1177,7 +1244,7 @@ struct ScoringWordOrderTests {
         let run = Task { await h.pipeline.run(.healthKit) }
         #expect(await h.waitsOnTheClock())
         h.scoredCalibrating()
-        await h.pipeline.run(.silentPush(days: [h.today]))
+        await h.pipeline.run(.silentPush(days: [h.today], binding: AccountBinding(h.state.env)))
         _ = await run.value
         #expect(h.state.syncStatus?.today.state == .waitingForSleep) // no poll came
         #expect(await eventually { h.vm.hero == .calibrating(nights: 2) }, "\(h.vm.hero)")

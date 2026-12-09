@@ -78,6 +78,12 @@ struct RyftApp: App {
         let screens = ScreenModels(state: state, sync: .shared, coordinator: coordinator,
                                    store: .shared, library: .shared, trainSync: .shared, train: .shared)
         _screens = State(initialValue: screens)
+        let pushEnv = state.env
+        AppDelegate.installAtLaunch(PushHandlers(registrar: screens.push, router: screens.router, coordinator: coordinator,
+                                                 binding: { AccountBinding(pushEnv) }, restoring: { pushEnv.auth.isRestoring },
+                                                 awaitRestore: { await pushEnv.auth.awaitRestore() }, savePendingNow: pushEnv.reads.savePendingNow,
+                                                 settled: { await state.repository.settledBeforeCompletion() },
+                                                 current: { (pushEnv.auth.accountID, pushEnv.isDemo) }))
         // Sign-out first deletes this phone's push registration, while the session still works.
         AuthService.shared.beforeSignOut = { [push = screens.push] in await push.signOut() }
         // The local reminders follow a successful sync, the notification preferences, `push.enabled`, the journal and the
@@ -329,14 +335,6 @@ struct RyftApp: App {
                 #if canImport(Sentry) && !DEBUG
                 .task(priority: .utility) { await env.resolveCrashReportingConfiguration() }
                 #endif
-                .task {
-                    appDelegate.handlers = PushHandlers(registrar: screens.push, router: screens.router,
-                                                        coordinator: coordinator, reads: state.env.reads,
-                                                        settled: { [repository = state.repository] in
-                                                            await repository.settledBeforeCompletion()
-                                                        },
-                                                        current: { [env = state.env] in (env.auth.accountID, env.isDemo) })
-                }
                 // Back online: upload what HealthKit collected meanwhile, then reload.
                 .onChange(of: connectivity.isOnline) { _, online in
                     guard online else { return }

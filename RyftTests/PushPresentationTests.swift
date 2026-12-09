@@ -73,17 +73,62 @@ struct PushPresentationTests {
                 "nobody signed in: an alert that came after the wipe isn't shown")
     }
 
-    @Test func refreshAllowedRequiresAMatchingLiveAccountWhenAddressed() {
-        #expect(PushPresentation.refreshAllowed(account: "acct-a", currentAccount: "acct-a", isDemo: false))
-        #expect(!PushPresentation.refreshAllowed(account: "acct-b", currentAccount: "acct-a", isDemo: false))
-        #expect(!PushPresentation.refreshAllowed(account: "acct-a", currentAccount: nil, isDemo: false))
-        #expect(!PushPresentation.refreshAllowed(account: "acct-a", currentAccount: "acct-a", isDemo: true))
+    @Test func serverAlertsCompareUUIDsAndRejectMalformedRecipients() throws {
+        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let current = try #require(UUID(uuidString: wire)).uuidString
+        #expect(PushPresentation.accountMatches(category: "PR", isLocal: false, account: wire, currentAccount: current, isDemo: false))
+        #expect(!PushPresentation.accountMatches(category: "PR", isLocal: false, account: "acct-b", currentAccount: "acct-b", isDemo: false))
+    }
+
+    @Test func refreshAllowedRequiresAMatchingLiveAccountWhenAddressed() throws {
+        let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let current = try #require(UUID(uuidString: mine)).uuidString
+        #expect(PushPresentation.refreshAllowed(account: mine, currentAccount: current, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: "acct-b", currentAccount: mine, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: nil, isDemo: false))
+        #expect(!PushPresentation.refreshAllowed(account: mine, currentAccount: mine, isDemo: true))
     }
 
     @Test func refreshAllowedPreservesUnaddressedPushesFromOlderServers() {
         #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: false))
         #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: nil, isDemo: false))
         #expect(PushPresentation.refreshAllowed(account: nil, currentAccount: "acct-a", isDemo: true))
+    }
+
+    @Test func lockScreenRedactsOnlyUnverifiedAddressedAlerts() throws {
+        let wire = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+        let mine = try #require(UUID(uuidString: wire)).uuidString
+        let info = ["ryft": ["account": wire]]
+        #expect(!PushRecipient.lockScreenRedacts(userInfo: [:], sharedAccount: .unknown))
+        #expect(!PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(mine)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .account(UUID().uuidString)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": "acct-b"]], sharedAccount: .account("acct-b")))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: ["ryft": ["account": 42]], sharedAccount: .account(mine)))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .signedOut))
+        #expect(PushRecipient.lockScreenRedacts(userInfo: info, sharedAccount: .unknown))
+    }
+
+    @Test func redactionClearsScoreSubtitleAndAttachmentAndPreservesRouting() throws {
+        let content = UNMutableNotificationContent()
+        let info: [String: Any] = ["aps": ["category": "MORNING_SCORE", "alert": ["title-loc-args": ["82"]]],
+                                   "ryft": ["account": "acct-b", "day": "2026-11-21"]]
+        let ring = try #require(NotificationRing.attachment(for: info))
+        defer { try? FileManager.default.removeItem(at: ring.url) }
+        content.attachments = [ring]
+        content.title = "Recovery 82"
+        content.subtitle = "Day 21"
+        content.body = "Score 78"
+        content.userInfo = info
+        content.categoryIdentifier = "MORNING_SCORE"
+        content.threadIdentifier = "thread"
+        PushRecipient.redact(content)
+        #expect(content.title == "RYFT")
+        let expected = try #require(PushStringsTests.redacted["PUSH_OTHER_ACCOUNT_BODY"])
+        #expect([expected.en, expected.de].contains(content.body))
+        #expect((content.title + content.body).rangeOfCharacter(from: .decimalDigits) == nil)
+        #expect(content.attachments.isEmpty && content.subtitle.isEmpty)
+        #expect(NSDictionary(dictionary: content.userInfo).isEqual(to: info))
+        #expect(content.categoryIdentifier == "MORNING_SCORE" && content.threadIdentifier == "thread")
     }
 
     @Test func anotherAccountsServerAlertIsHiddenAndItsTapOpensToday() throws {

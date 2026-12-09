@@ -7,8 +7,11 @@ struct PushHandlers {
     let registrar: PushRegistrar
     let router: DeepLinkRouter
     let coordinator: SyncCoordinator
+    let binding: @MainActor () -> AccountBinding
+    var restoring: @MainActor () -> Bool = { false }
+    var awaitRestore: @MainActor () async -> Void = {}
     /// The read record: saved before a silent push's completion handler lets iOS suspend the app.
-    let reads: ReadScheduler
+    let savePendingNow: @MainActor () -> Void
     /// The read-model writes submitted so far are readable (`Repository.settledBeforeCompletion`, at most 2 s): awaited
     /// before that completion too.
     var settled: @MainActor () async -> Void = {}
@@ -18,19 +21,110 @@ struct PushHandlers {
     var current: @MainActor () -> (account: String?, demo: Bool) = { (nil, false) }
 }
 
+/// One background delivery, including the time spent waiting for launch and auth.
+@MainActor
+private final class SilentPushCompletion {
+    private let clock: AppClock
+    private let deadline: Duration
+    private var completion: ((UIBackgroundFetchResult) -> Void)?
+    private var timer: Task<Void, Never>?
+    private var work: Task<Void, Never>?
+    private var refresh: (handlers: PushHandlers, binding: AccountBinding)?
+
+    init(clock: AppClock, deadline: Duration, completion: @escaping (UIBackgroundFetchResult) -> Void) {
+        self.clock = clock
+        self.deadline = deadline
+        self.completion = completion
+        timer = Task {
+            do { try await clock.sleep(untilUptime: deadline) } catch { return }
+            expire()
+        }
+    }
+
+    private func expire() {
+        guard completion != nil else { return }
+        work?.cancel()
+        if let refresh, refresh.binding == refresh.handlers.binding() { refresh.handlers.savePendingNow() }
+        finish(.failed)
+    }
+
+    /// Check the absolute deadline even if work and the timer became runnable in the same main-actor turn.
+    private var hasTime: Bool {
+        if clock.uptime() >= deadline { expire() }
+        return completion != nil
+    }
+
+    func start(day: String, account: String?, handlers: PushHandlers) {
+        guard hasTime else { return }
+        work = Task {
+            guard hasTime else { return }
+            if account != nil, handlers.restoring() { await handlers.awaitRestore() }
+            guard hasTime else { return }
+            let current = handlers.current()
+            guard PushPresentation.refreshAllowed(account: account, currentAccount: current.account, isDemo: current.demo) else {
+                finish(.noData)
+                return
+            }
+            let binding = handlers.binding()
+            refresh = (handlers, binding)
+            let outcome = await handlers.coordinator.run(.silentPush(days: [day], binding: binding), pushBudget: deadline - clock.uptime())
+            guard hasTime else { return }
+            guard binding == handlers.binding() else {
+                finish(.noData)
+                return
+            }
+            await handlers.settled()
+            guard hasTime else { return }
+            guard binding == handlers.binding() else {
+                finish(.noData)
+                return
+            }
+            handlers.savePendingNow()
+            refresh = nil
+            if hasTime { finish(outcome.error == nil && !outcome.cancelled ? .newData : .failed) }
+        }
+    }
+
+    private func finish(_ result: UIBackgroundFetchResult) {
+        guard let completion else { return }
+        self.completion = nil
+        timer?.cancel()
+        timer = nil
+        work = nil
+        completion(result)
+    }
+}
+
 /// UIKit's half of push: APNs token callbacks, the silent refresh, and taps
 /// (also the one that launched the app). Events that arrive before `handlers`
 /// is set (a cold launch from a notification) wait for it.
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    private static var launchHandlers: PushHandlers?
+    private static weak var launchedDelegate: AppDelegate?
+    var clock: AppClock = SystemClock()
+
+    static func installAtLaunch(_ handlers: PushHandlers) {
+        if let launchedDelegate {
+            launchedDelegate.handlers = handlers
+        } else {
+            launchHandlers = handlers
+        }
+    }
+
     var handlers: PushHandlers? {
         didSet { flush() }
     }
 
-    private var waiting: [(PushHandlers) async -> Void] = []
+    private var waiting: [(PushHandlers) -> Void] = []
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Before launch finishes, or the tap that launched the app is lost.
+        Self.launchedDelegate = self
+        if let launchHandlers = Self.launchHandlers {
+            handlers = launchHandlers
+            Self.launchHandlers = nil
+        }
         UNUserNotificationCenter.current().delegate = self
         return true
     }
@@ -62,38 +156,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     /// within the background budget. The completion handler is always called.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
                      fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        perform { handlers in
-            completionHandler(await Self.silentPush(userInfo: userInfo, handlers: handlers))
+        let deadline = clock.uptime() + Self.silentPushBudget
+        guard case .refresh(let day) = PushMessage(userInfo: userInfo) else {
+            completionHandler(.noData)
+            return
         }
-    }
-
-    /// A refresh for the signed-in account (or one without `ryft.account`, from an older server) runs; one for another
-    /// account, while signed out or with Demo data shown, ends `.noData` with no sync, fetch or save (D429).
-    @MainActor
-    static func silentPush(userInfo: [AnyHashable: Any], handlers: PushHandlers) async -> UIBackgroundFetchResult {
-        guard case .refresh(let day) = PushMessage(userInfo: userInfo) else { return .noData }
-        let current = handlers.current()
-        guard PushPresentation.refreshAllowed(account: PushPresentation.account(in: userInfo),
-                                              currentAccount: current.account, isDemo: current.demo) else { return .noData }
-        return await refresh(day: day, handlers: handlers)
-    }
-
-    /// A silent push's work: the coordinator's run within `silentPushBudget`, then the read record's
-    /// pending save, since iOS may suspend the app as soon as the completion handler is called.
-    @MainActor
-    static func refresh(day: String, handlers: PushHandlers) async -> UIBackgroundFetchResult {
-        let coordinator = handlers.coordinator
-        let deadline = Task {
-            try? await Task.sleep(for: silentPushBudget)
-            await coordinator.cancel()
-        }
-        // Only the day the platform scored: it may end a wait for that day. Refreshing
-        // always takes today along (`AppState.refreshDays`).
-        let outcome = await coordinator.run(.silentPush(days: [day]))
-        deadline.cancel()
-        await handlers.settled()
-        handlers.reads.savePendingNow()
-        return outcome.error == nil && !outcome.cancelled ? .newData : .failed
+        let account = PushRecipient.account(in: userInfo)
+        let receipt = SilentPushCompletion(clock: clock, deadline: deadline, completion: completionHandler)
+        whenInstalled { [weak receipt] handlers in receipt?.start(day: day, account: account, handlers: handlers) }
     }
 
     // MARK: UNUserNotificationCenterDelegate
@@ -143,8 +213,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     // MARK: queue
 
     private func perform(_ work: @escaping (PushHandlers) async -> Void) {
+        whenInstalled { handlers in Task { await work(handlers) } }
+    }
+
+    private func whenInstalled(_ work: @escaping (PushHandlers) -> Void) {
         if let handlers {
-            Task { await work(handlers) }
+            work(handlers)
         } else {
             waiting.append(work)
         }
@@ -154,6 +228,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         guard let handlers else { return }
         let queued = waiting
         waiting = []
-        for work in queued { Task { await work(handlers) } }
+        for work in queued { work(handlers) }
     }
 }

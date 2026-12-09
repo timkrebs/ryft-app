@@ -160,7 +160,7 @@ struct HomeSyncModelTests {
         try #require(await eventually { clock.pendingSleeps == 1 })
         clock.advance(by: .seconds(12))
 
-        let push = await coordinator.run(.silentPush(days: ["2026-10-19"]))
+        let push = await coordinator.run(.silentPush(days: ["2026-10-19"], binding: FakeSteps.binding))
         #expect(push.error == nil && !push.cancelled, "the push is done without waiting for the button's run")
         try #require(await eventually { steps.statusRequestTimes == [.seconds(12)] })
         #expect(await coordinator.isRunning, "the button's run goes on")

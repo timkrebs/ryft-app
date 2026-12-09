@@ -1,12 +1,14 @@
 import Foundation
 import Testing
 import UIKit
+import UserNotifications
 @testable import Ryft
 
 /// Records every stage with the clock's time; each stage can be slowed down on
 /// the clock or made to fail.
 @MainActor
 final class FakeSteps: SyncSteps {
+    static let binding = AccountBinding(AppEnvironment.test())
     let clock: TestClock
     var touched: [String] = ["2026-10-19"]
     /// Upload failures, one per attempt, before it succeeds.
@@ -89,10 +91,12 @@ final class FakeSteps: SyncSteps {
     }
 
     /// When the touched days were refreshed, on the clock.
+    var onRefreshDays: (() async throws -> Void)?
     private(set) var refreshedAt: Date?
     func refreshDays(_ days: [String]) async throws {
         events.append("days:\(days.joined(separator: ","))")
         refreshedAt = clock.now()
+        try await onRefreshDays?()
     }
     func refreshTrends() async throws { events.append("trends") }
     func refreshInsights() async throws { events.append("insights") }
@@ -114,8 +118,9 @@ final class FakeSteps: SyncSteps {
         awaited.append(days)
         if recordsWords { events.append("awaiting:\(days.joined(separator: ","))") }
     }
-    func scored(_ days: [String]) {
+    func scored(_ days: [String], binding: AccountBinding) -> Bool {
         if recordsWords { events.append("scored:\(days.joined(separator: ","))") }
+        return true
     }
     var readsScoringStatus = true
     /// The phone's unanswered pending words.
@@ -252,7 +257,7 @@ struct SyncCoordinatorTests {
         // Its own refresh.
         let steps = FakeSteps(clock: clock)
         steps.recordsWords = true
-        _ = await SyncCoordinator(steps: steps, clock: clock).run(.silentPush(days: ["2026-10-18"]))
+        _ = await SyncCoordinator(steps: steps, clock: clock).run(.silentPush(days: ["2026-10-18"], binding: FakeSteps.binding))
         #expect(Array(steps.events.prefix(3)) == ["scored:2026-10-18", "phase:refreshing", "days:2026-10-18"])
         // Ending a wait: the word comes before the waiting run refreshes.
         let waiting = FakeSteps(clock: clock)
@@ -260,7 +265,7 @@ struct SyncCoordinatorTests {
         let c = SyncCoordinator(steps: waiting, clock: clock)
         let run = Task { await c.run(.appActive) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        _ = await c.run(.silentPush(days: ["2026-10-19"]))
+        _ = await c.run(.silentPush(days: ["2026-10-19"], binding: FakeSteps.binding))
         _ = await run.value
         let scored = waiting.events.firstIndex(of: "scored:2026-10-19") ?? .max
         let refreshed = waiting.events.firstIndex(of: "days:2026-10-19") ?? -1
@@ -273,7 +278,7 @@ struct SyncCoordinatorTests {
         let b = SyncCoordinator(steps: busy, clock: clock)
         let upload = Task { await b.run(.userInitiated) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        let push = Task { await b.run(.silentPush(days: ["2026-10-17"])) }
+        let push = Task { await b.run(.silentPush(days: ["2026-10-17"], binding: FakeSteps.binding)) }
         #expect(await eventually { busy.events.contains("scored:2026-10-17") })
         #expect(!busy.events.contains("days:2026-10-17"))
         clock.advance(by: .seconds(10))
@@ -613,17 +618,42 @@ struct SyncCoordinatorTests {
     @Test func silentPushRefreshesItsDaysWithoutUploading() async {
         let clock = TestClock()
         let steps = FakeSteps(clock: clock)
-        let outcome = await SyncCoordinator(steps: steps, clock: clock).run(.silentPush(days: ["2026-10-18"]))
+        let outcome = await SyncCoordinator(steps: steps, clock: clock).run(.silentPush(days: ["2026-10-18"], binding: FakeSteps.binding))
         #expect(steps.events.first == "days:2026-10-18")
         #expect(!steps.events.contains("upload") && !steps.events.contains("poll"))
         #expect(outcome.touched == ["2026-10-18"])
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aPushStopsWaitingAtItsDeadlineWhileTheJoinedSyncContinues() async throws {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        let refreshing = Hold(), release = Hold()
+        steps.onRefreshDays = {
+            refreshing.open()
+            await release.wait()
+        }
+        defer { release.open() }
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let sync = Task { await coordinator.run(.appActive) }
+        while clock.pendingSleeps == 0 {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        let days = steps.touched
+        let push = Task { await coordinator.run(.silentPush(days: days, binding: FakeSteps.binding), pushBudget: .seconds(5)) }
+        await refreshing.wait()
+        clock.advance(by: .seconds(5))
+        #expect(await push.value == SyncCoordinator.Outcome(cancelled: true))
+        #expect(await coordinator.isRunning)
+        release.open()
+        #expect(await !sync.value.cancelled)
     }
 
     @Test func prioritiesFollowTheTrigger() {
         #expect(SyncCoordinator.Trigger.userInitiated.priority == .userInitiated)
         #expect(SyncCoordinator.Trigger.reconnect.priority == .userInitiated)
         #expect(SyncCoordinator.Trigger.background.priority == .utility)
-        #expect(SyncCoordinator.Trigger.silentPush(days: []).priority == .utility)
+        #expect(SyncCoordinator.Trigger.silentPush(days: [], binding: FakeSteps.binding).priority == .utility)
     }
 }
 
@@ -1099,7 +1129,7 @@ struct SyncCoordinatorBacklogEdgeTests {
         let c = SyncCoordinator(steps: steps, clock: clock)
         let run = Task { await c.run(.appActive) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        let push = Task { await c.run(.silentPush(days: ["2026-10-20"])) } // queued behind it
+        let push = Task { await c.run(.silentPush(days: ["2026-10-20"], binding: FakeSteps.binding)) } // queued behind it
         var queued = false
         for _ in 0..<10_000 where !queued {
             queued = await c.hasQueuedRun
@@ -1234,7 +1264,7 @@ struct SyncCoordinatorScoringTests {
         let run = Task { await c.run(.appActive) }
         #expect(await eventually { clock.pendingSleeps == 1 })
 
-        let pushed = await c.run(.silentPush(days: ["2026-10-19"])) // scoring finished that day
+        let pushed = await c.run(.silentPush(days: ["2026-10-19"], binding: FakeSteps.binding)) // scoring finished that day
 
         let outcome = await run.value
         #expect(pushed == outcome) // the push joined the run that refreshed
@@ -1248,7 +1278,7 @@ struct SyncCoordinatorScoringTests {
         let c = SyncCoordinator(steps: steps, clock: clock)
         let run = Task { await c.run(.appActive) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        let other = Task { await c.run(.silentPush(days: ["2026-09-01"])) } // queued instead
+        let other = Task { await c.run(.silentPush(days: ["2026-09-01"], binding: FakeSteps.binding)) } // queued instead
         var queued = false
         for _ in 0..<10_000 where !queued {
             queued = await c.hasQueuedRun
@@ -1314,7 +1344,7 @@ struct SyncCoordinatorScoringTests {
         #expect(await run.value.cancelled)
         #expect(clock.pendingSleeps == 0)
         // A push after that finds nothing waiting: it refreshes on its own.
-        let pushed = await c.run(.silentPush(days: ["2026-10-19"]))
+        let pushed = await c.run(.silentPush(days: ["2026-10-19"], binding: FakeSteps.binding))
         #expect(!pushed.cancelled && steps.events.last != nil)
     }
 }
@@ -1843,7 +1873,7 @@ struct PullToRefreshTests {
         api.faults["insights"] = .init(.unavailable)
         let (env, state, clock) = readGraph(api: api)
         let c = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: SyncService.ungated(env: env)), clock: clock)
-        let outcome = await c.run(.silentPush(days: [DayFormat.string(from: clock.now())]))
+        let outcome = await c.run(.silentPush(days: [DayFormat.string(from: clock.now())], binding: AccountBinding(env)))
         #expect(outcome.error == nil && !outcome.cancelled)
         #expect(env.reads.states[.history]?.consecutiveFailures == 1)
         #expect(env.reads.states[.insights]?.consecutiveFailures == 1)
@@ -2062,7 +2092,7 @@ struct ReadSchedulerWaiterTests {
         state.accountChanged(from: account)
         let sent = api.calls.count
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: SyncService.ungated(env: env)), clock: clock)
-        _ = await coordinator.run(.silentPush(days: [DayFormat.string(from: clock.now())]))
+        _ = await coordinator.run(.silentPush(days: [DayFormat.string(from: clock.now())], binding: AccountBinding(env)))
         #expect(api.calls.count == sent)                        // nothing went out signed out
         #expect(env.reads.states.isEmpty)
 
@@ -2316,7 +2346,7 @@ struct RefreshFinalReviewTests {
         let clock = TestClock()
         let steps = HangingRefreshSteps(clock: clock)
         let coordinator = SyncCoordinator(steps: steps, clock: clock)
-        let run = Task { await coordinator.run(.silentPush(days: ["2026-10-21"])) }
+        let run = Task { await coordinator.run(.silentPush(days: ["2026-10-21"], binding: FakeSteps.binding)) }
         #expect(await eventually { clock.pendingSleeps == 2 })  // the days, the deadline
         clock.advance(by: .seconds(19))
         try? await Task.sleep(for: .milliseconds(20))
@@ -2424,8 +2454,11 @@ struct PullInvalidationTests {
 @Suite("Refresh: the record is saved before the app may be suspended")
 @MainActor
 struct ReadRecordSuspensionTests {
+    private let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
+    private let other = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c02"
+
     private func pushHandlers(current: @escaping @MainActor () -> (account: String?, demo: Bool))
-        -> (PushHandlers, FakeSteps, Calls) {
+        -> (PushHandlers, FakeSteps, Calls, Calls) {
         let (env, state, clock) = readGraph(now: Date(timeIntervalSince1970: 0))
         let steps = FakeSteps(clock: clock)
         steps.recordsWords = true
@@ -2433,83 +2466,288 @@ struct ReadRecordSuspensionTests {
         let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
                                     strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
                                     insights: InsightsViewModel(state: state))
-        let settled = Calls()
+        let settled = Calls(), saved = Calls()
         let handlers = PushHandlers(registrar: PushRegistrar(env: env), router: router, coordinator: coordinator,
-                                    reads: env.reads, settled: { settled.count += 1 }, current: current)
-        return (handlers, steps, settled)
+                                    binding: { AccountBinding(env) }, savePendingNow: { saved.count += 1 },
+                                    settled: { settled.count += 1 }, current: current)
+        return (handlers, steps, settled, saved)
     }
 
-    private func checkSilentPush(account: String?, current: String?, demo: Bool, expected: UIBackgroundFetchResult,
-                                 kind: String = "refresh") async {
-        let (handlers, steps, settled) = pushHandlers { (current, demo) }
-        var info = ["kind": kind, "day": "2026-11-21"]
-        info["account"] = account
-        let result = await AppDelegate.silentPush(userInfo: ["ryft": info], handlers: handlers)
-        #expect(result == expected)
-        if expected == .newData {
-            #expect(steps.events.contains("days:2026-11-21"))
-            #expect(settled.count == 1)
-        } else {
-            #expect(steps.events.isEmpty)
-            #expect(settled.isEmpty)
+    private func deliver(_ info: [String: String], handlers: PushHandlers, clock: TestClock) async -> UIBackgroundFetchResult {
+        let delegate = AppDelegate()
+        delegate.clock = clock
+        delegate.handlers = handlers
+        return await withCheckedContinuation { continuation in
+            delegate.application(.shared, didReceiveRemoteNotification: ["ryft": info]) { continuation.resume(returning: $0) }
         }
     }
 
-    @Test func matchingSilentPushRefreshesItsDayAndSettlesOnce() async {
-        await checkSilentPush(account: "acct-a", current: "acct-a", demo: false, expected: .newData)
+    private func checkSilentPush(account: String?, current: String?, demo: Bool, expected: UIBackgroundFetchResult) async {
+        let (handlers, steps, settled, saved) = pushHandlers { (current, demo) }
+        var info = ["kind": "refresh", "day": "2026-11-21"]
+        info["account"] = account
+        let result = await deliver(info, handlers: handlers, clock: steps.clock)
+        #expect(result == expected)
+        if expected == .newData {
+            #expect(steps.events.contains("days:2026-11-21"))
+            #expect(settled.count == 1 && saved.count == 1)
+        } else {
+            #expect(steps.events.isEmpty && settled.isEmpty && saved.isEmpty)
+        }
+    }
+
+    @Test func matchingSilentPushRefreshesItsDayAndSettlesOnce() async throws {
+        let current = try #require(UUID(uuidString: mine)).uuidString
+        await checkSilentPush(account: mine, current: current, demo: false, expected: .newData)
     }
 
     @Test func anotherAccountsSilentPushDoesNoWork() async {
-        await checkSilentPush(account: "acct-b", current: "acct-a", demo: false, expected: .noData)
+        await checkSilentPush(account: other, current: mine, demo: false, expected: .noData)
+    }
+
+    @Test func malformedServerRecipientDoesNoWorkEvenForAnIdenticalLocalID() async {
+        await checkSilentPush(account: "acct-b", current: "acct-b", demo: false, expected: .noData)
     }
 
     @Test func legacySilentPushWithoutAnAccountStillRefreshes() async {
-        await checkSilentPush(account: nil, current: nil, demo: false, expected: .newData)
+        let (initial, steps, settled, saved) = pushHandlers { (nil, false) }
+        var handlers = initial
+        handlers.restoring = { true }
+        handlers.awaitRestore = { Issue.record("An unaddressed push waited for auth restore") }
+        let result = await deliver(["kind": "refresh", "day": "2026-11-21"], handlers: handlers, clock: steps.clock)
+        #expect(result == .newData && steps.count("days:2026-11-21") == 1)
+        #expect(settled.count == 1 && saved.count == 1)
     }
 
     @Test func addressedSilentPushDoesNoWorkWhileSignedOut() async {
-        await checkSilentPush(account: "acct-a", current: nil, demo: false, expected: .noData)
+        await checkSilentPush(account: mine, current: nil, demo: false, expected: .noData)
     }
 
     @Test func matchingSilentPushDoesNoWorkInDemo() async {
-        await checkSilentPush(account: "acct-a", current: "acct-a", demo: true, expected: .noData)
+        await checkSilentPush(account: mine, current: mine, demo: true, expected: .noData)
     }
 
-    @Test func alertInTheBackgroundFetchCallbackDoesNoWork() async {
-        await checkSilentPush(account: "acct-a", current: "acct-a", demo: false, expected: .noData, kind: "alert")
+    @Test func backgroundAlertCompletesSynchronouslyWithoutHandlers() {
+        let delegate = AppDelegate()
+        var results: [UIBackgroundFetchResult] = []
+        delegate.application(.shared, didReceiveRemoteNotification: ["ryft": ["kind": "alert", "day": "2026-11-21"]]) {
+            results.append($0)
+        }
+        #expect(results == [.noData])
     }
 
     @Test func queuedSilentPushCompletesOnceForTheAccountAtHandlingTime() async {
         let delegate = AppDelegate()
-        var account = "acct-a"
-        let (handlers, steps, settled) = pushHandlers { (account, false) }
+        var account = mine
+        let (handlers, steps, settled, saved) = pushHandlers { (account, false) }
+        delegate.clock = steps.clock
         let info = ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": account]]
         let result = await withCheckedContinuation { continuation in
-            delegate.application(UIApplication.shared, didReceiveRemoteNotification: info) { result in
-                continuation.resume(returning: result)
-            }
-            account = "acct-b"
+            delegate.application(.shared, didReceiveRemoteNotification: info) { continuation.resume(returning: $0) }
+            account = other
             delegate.handlers = handlers
         }
         #expect(result == .noData)
-        #expect(steps.events.isEmpty)
-        #expect(settled.isEmpty)
+        #expect(steps.events.isEmpty && settled.isEmpty && saved.isEmpty)
     }
 
-    /// Review B: what failed during a silent push is saved before its completion handler (iOS may
-    /// suspend or kill the app right after); the coalesced save would come 1.5 s later.
-    @Test func aSilentPushSavesTheRecordBeforeItEnds() async {
+    /// The unit host doesn't run `RyftApp.init`. Exercise its `AppDelegate.installAtLaunch` entry point before UIKit launches the delegate.
+    @Test func backgroundLaunchInstallsHandlersWithoutAScene() async {
+        let delegate = AppDelegate()
+        let (handlers, steps, settled, saved) = pushHandlers { (self.mine, false) }
+        delegate.clock = steps.clock
+        AppDelegate.installAtLaunch(handlers)
+        let center = UNUserNotificationCenter.current(), previous = center.delegate
+        defer { center.delegate = previous }
+        #expect(delegate.application(.shared, didFinishLaunchingWithOptions: nil))
+        let completed = Hold()
+        var results: [UIBackgroundFetchResult] = []
+        delegate.application(.shared, didReceiveRemoteNotification: ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": mine]]) {
+            results.append($0)
+            completed.open()
+        }
+        await completed.wait()
+        steps.clock.advance(by: AppDelegate.silentPushBudget)
+        #expect(results == [.newData] && settled.count == 1 && saved.count == 1)
+        #expect(steps.count("days:2026-11-21") == 1)
+    }
+
+    @Test func missingHandlersExpireOnceAndLateInstallationDoesNoWork() async {
+        let delegate = AppDelegate()
+        let (handlers, steps, settled, saved) = pushHandlers { (self.mine, false) }
+        delegate.clock = steps.clock
+        let completed = Hold()
+        var results: [UIBackgroundFetchResult] = []
+        delegate.application(.shared, didReceiveRemoteNotification: ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": mine]]) {
+            results.append($0)
+            completed.open()
+        }
+        steps.clock.advance(by: .seconds(24))
+        #expect(results.isEmpty)
+        steps.clock.advance(by: .seconds(1))
+        await completed.wait()
+        delegate.handlers = handlers
+        #expect(results == [.failed] && steps.events.isEmpty && settled.isEmpty && saved.isEmpty)
+    }
+
+    @Test(arguments: [true, false])
+    func addressedPushUsesTheAccountAfterRestore(signedIn: Bool) async {
+        var restored: String?
+        let (initial, steps, settled, saved) = pushHandlers { (restored, false) }
+        var handlers = initial
+        handlers.restoring = { true }
+        handlers.awaitRestore = { restored = signedIn ? self.mine : nil }
+        let info = ["kind": "refresh", "day": "2026-11-21", "account": mine]
+        let result = await deliver(info, handlers: handlers, clock: steps.clock)
+        #expect(result == (signedIn ? .newData : .noData))
+        #expect(steps.count("days:2026-11-21") == (signedIn ? 1 : 0))
+        #expect(settled.count == (signedIn ? 1 : 0) && saved.count == settled.count)
+    }
+
+    @Test(arguments: [true, false])
+    func receiptDeadlineIncludesRestoreAndSettling(duringRestore: Bool) async {
+        let delegate = AppDelegate()
+        let (initial, steps, _, saved) = pushHandlers { (self.mine, false) }
+        let entered = Hold(), release = Hold(), completed = Hold(), returned = Hold()
+        let wait: @MainActor () async -> Void = {
+            entered.open()
+            await release.wait()
+            returned.open()
+        }
+        var handlers = initial
+        handlers.restoring = { duringRestore }
+        if duringRestore { handlers.awaitRestore = wait } else { handlers.settled = wait }
+        delegate.clock = steps.clock
+        var results: [UIBackgroundFetchResult] = []
+        delegate.application(.shared, didReceiveRemoteNotification: ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": mine]]) {
+            results.append($0)
+            completed.open()
+        }
+        steps.clock.advance(by: .seconds(24))
+        delegate.handlers = handlers
+        await entered.wait()
+        steps.clock.advance(by: .seconds(1))
+        await completed.wait()
+        release.open()
+        await returned.wait()
+        #expect(results == [.failed] && saved.count == (duringRestore ? 0 : 1))
+        #expect(steps.count("days:2026-11-21") == (duringRestore ? 0 : 1))
+    }
+
+    @Test func receiptDeadlineCancelsAnActiveRefreshWithOnlyItsRemainingSecond() async {
+        let delegate = AppDelegate()
+        let (handlers, steps, settled, saved) = pushHandlers { (self.mine, false) }
+        let entered = Hold(), cancelled = Hold(), completed = Hold()
+        steps.onRefreshDays = {
+            entered.open()
+            do {
+                try await steps.clock.sleep(for: .seconds(60))
+            } catch {
+                cancelled.open()
+                throw error
+            }
+        }
+        defer { steps.onRefreshDays = nil }
+        delegate.clock = steps.clock
+        var results: [UIBackgroundFetchResult] = []
+        delegate.application(.shared, didReceiveRemoteNotification: ["ryft": ["kind": "refresh", "day": "2026-11-21", "account": mine]]) {
+            results.append($0)
+            completed.open()
+        }
+        steps.clock.advance(by: .seconds(24))
+        delegate.handlers = handlers
+        await entered.wait()
+        steps.clock.advance(by: .seconds(1))
+        await completed.wait()
+        await cancelled.wait()
+        #expect(results == [.failed] && settled.isEmpty && saved.count == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func expiringOneQueuedPushStillRefreshesTheLaterPushDay() async throws {
+        let (handlers, steps, _, _) = pushHandlers { (self.mine, false) }
+        let coordinator = handlers.coordinator
+        let uploading = Hold(), release = Hold()
+        steps.onUpload = {
+            uploading.open()
+            await release.wait()
+        }
+        steps.touched = []
+        steps.readsScoringStatus = false
+        let upload = Task { await coordinator.run(.healthKit) }
+        defer { release.open() }
+        await uploading.wait()
+
+        let first = "2026-11-20", second = "2026-11-21"
+        let binding = handlers.binding()
+        func push(_ day: String) async -> UIBackgroundFetchResult {
+            await deliver(["kind": "refresh", "day": day, "account": mine], handlers: handlers, clock: steps.clock)
+        }
+        func waitForQueue(_ days: [String]) async throws {
+            while await coordinator.queuedRunTrigger != .silentPush(days: days, binding: binding) {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+        }
+        let earlier = Task { await push(first) }
+        try await waitForQueue([first])
+        steps.clock.advance(by: .seconds(10))
+        let later = Task { await push(second) }
+        try await waitForQueue([first, second])
+        steps.clock.advance(by: .seconds(15))
+        #expect(await earlier.value == .failed)
+        #expect(await coordinator.hasQueuedRun)
+        release.open()
+        #expect(await !upload.value.cancelled)
+        #expect(await later.value == .newData)
+        let refreshedSecond = steps.events.contains { $0.hasPrefix("days:") && $0.contains(second) }
+        #expect(refreshedSecond)
+    }
+
+    /// iOS may suspend the app inside the completion handler. Open the saved record there, even when a refresh is still in flight.
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aSilentPushSavesTheRecordBeforeItEnds(expiresDuringRefresh: Bool) async throws {
         let api = MockPlatformAPI()
         api.faults["insights"] = .init(.status(503, retryAfter: nil))
-        let (env, state, clock) = readGraph(api: api)
+        let refreshing = Hold(), release = Hold()
+        if expiresDuringRefresh {
+            api.beforeTrends = {
+                refreshing.open()
+                await release.wait()
+            }
+        }
+        defer { release.open() }
+        let (env, state, clock) = readGraph(api: api, now: Date(timeIntervalSince1970: 0))
         let coordinator = SyncCoordinator(steps: LiveSyncSteps(state: state, sync: SyncService.ungated(env: env)), clock: clock)
         let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
                                     strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
                                     insights: InsightsViewModel(state: state))
+        let saved = Calls()
         let handlers = PushHandlers(registrar: PushRegistrar(env: env), router: router, coordinator: coordinator,
-                                    reads: env.reads)
-        _ = await AppDelegate.refresh(day: DayFormat.string(from: clock.now()), handlers: handlers)
-        #expect(ReadScheduler(env: env).states[.insights]?.consecutiveFailures == 1)
+                                    binding: { AccountBinding(env) }, savePendingNow: {
+                                        env.reads.savePendingNow()
+                                        saved.count += 1
+                                    })
+        let delegate = AppDelegate()
+        delegate.clock = clock
+        let completed = Hold()
+        let info = ["ryft": ["kind": "refresh", "day": DayFormat.string(from: clock.now())]]
+        delegate.application(.shared, didReceiveRemoteNotification: info) { result in
+            #expect(result == (expiresDuringRefresh ? .failed : .newData))
+            #expect(saved.count == 1)
+            #expect(ReadScheduler(env: env).states[.insights]?.consecutiveFailures == 1)
+            completed.open()
+        }
+        clock.advance(by: .seconds(24))
+        delegate.handlers = handlers
+        if expiresDuringRefresh {
+            await refreshing.wait()
+            while env.reads.states[.insights]?.consecutiveFailures != 1 {
+                try Task.checkCancellation()
+                await Task.yield()
+            }
+            clock.advance(by: .seconds(1))
+        }
+        await completed.wait()
     }
 
     /// ADR 0018: the completion handler comes once the read-model writes submitted so far are readable.
@@ -2520,14 +2758,20 @@ struct ReadRecordSuspensionTests {
                                     strain: StrainViewModel(state: state, store: TrainStore(inMemory: true)),
                                     insights: InsightsViewModel(state: state))
         let (repository, hold) = await repositoryWithAHeldWrite()
+        let settling = Hold()
         let handlers = PushHandlers(registrar: PushRegistrar(env: env), router: router, coordinator: coordinator,
-                                    reads: env.reads, settled: { await repository.settled() })
+                                    binding: { AccountBinding(env) }, savePendingNow: env.reads.savePendingNow,
+                                    settled: {
+                                        settling.open()
+                                        await repository.settled()
+                                    })
         let ended = Recorded<Bool>()
         let refresh = Task {
-            _ = await AppDelegate.refresh(day: DayFormat.string(from: clock.now()), handlers: handlers)
+            _ = await deliver(["kind": "refresh", "day": DayFormat.string(from: clock.now())], handlers: handlers, clock: clock)
             ended.append(true)
         }
-        #expect(await eventually(timeout: .milliseconds(500)) { ended.count == 1 } == false)
+        await settling.wait()
+        #expect(ended.all.isEmpty)
 
         hold.open()
         await refresh.value
@@ -2579,7 +2823,7 @@ struct SyncCoordinatorDaysChangedTests {
         let c = SyncCoordinator(steps: steps, clock: clock)
         let run = Task { await c.run(.daysChanged(days: ["2026-10-17"])) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        let pushed = await c.run(.silentPush(days: ["2026-10-17"]))
+        let pushed = await c.run(.silentPush(days: ["2026-10-17"], binding: FakeSteps.binding))
         let outcome = await run.value
         #expect(pushed == outcome && outcome.polls == 0)
         #expect(steps.events.first == "days:2026-10-17" && !steps.events.contains("poll"))
@@ -2592,8 +2836,8 @@ struct SyncCoordinatorDaysChangedTests {
         let c = SyncCoordinator(steps: steps, clock: clock)
         let first = Task { await c.run(.appActive) }
         #expect(await eventually { clock.pendingSleeps == 1 })
-        let push = Task { await c.run(.silentPush(days: ["2026-10-15"])) }
-        #expect(await queued(c, .silentPush(days: ["2026-10-15"])))
+        let push = Task { await c.run(.silentPush(days: ["2026-10-15"], binding: FakeSteps.binding)) }
+        #expect(await queued(c, .silentPush(days: ["2026-10-15"], binding: FakeSteps.binding)))
         let changed = Task { await c.run(.daysChanged(days: ["2026-10-16"])) }
         #expect(await queued(c, .daysChanged(days: ["2026-10-15", "2026-10-16"])))
         clock.advance(by: .seconds(10))

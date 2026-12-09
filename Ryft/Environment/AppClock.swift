@@ -8,6 +8,13 @@ protocol AppClock: AnyObject, Sendable {
     /// Monotonic time since this clock was made, sleep included: what a lifetime the platform gives in seconds
     /// (`ttl_sec`) is counted on, never `now()`, which the user can set.
     func uptime() -> Duration
+    func sleep(untilUptime deadline: Duration) async throws
+}
+
+extension AppClock {
+    func sleep(untilUptime deadline: Duration) async throws {
+        try await sleep(for: max(.zero, deadline - uptime()))
+    }
 }
 
 /// The real clock.
@@ -18,6 +25,7 @@ final class SystemClock: AppClock {
     func now() -> Date { Date() }
     func sleep(for duration: Duration) async throws { try await Task.sleep(for: duration) }
     func uptime() -> Duration { ContinuousClock.now - origin }
+    func sleep(untilUptime deadline: Duration) async throws { try await ContinuousClock().sleep(until: origin + deadline) }
 }
 
 extension Duration {
@@ -34,7 +42,7 @@ final class TestClock: AppClock, @unchecked Sendable {
     private let lock = NSLock()
     private var current: Date
     private var elapsed: Duration = .zero
-    private var sleepers: [UUID: (deadline: Date, continuation: CheckedContinuation<Void, Error>)] = [:]
+    private var sleepers: [UUID: (deadline: Date, uptime: Duration?, continuation: CheckedContinuation<Void, Error>)] = [:]
 
     init(now: Date = Date(timeIntervalSince1970: 1_792_400_000)) {   // 2026-10-19
         current = now
@@ -43,6 +51,10 @@ final class TestClock: AppClock, @unchecked Sendable {
     func now() -> Date { lock.withLock { current } }
 
     func uptime() -> Duration { lock.withLock { elapsed } }
+
+    func sleep(untilUptime deadline: Duration) async throws {
+        try await wait(uptime: deadline) { $0.addingTimeInterval((deadline - elapsed).timeInterval) }
+    }
 
     /// Waits that haven't ended yet.
     var pendingSleeps: Int { lock.withLock { sleepers.count } }
@@ -64,7 +76,7 @@ final class TestClock: AppClock, @unchecked Sendable {
     }
 
     /// `deadlineFrom`: the deadline, from the clock's time when the wait registers.
-    private func wait(_ deadlineFrom: (Date) -> Date) async throws {
+    private func wait(uptime: Duration? = nil, _ deadlineFrom: (Date) -> Date) async throws {
         let id = UUID()
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
@@ -72,7 +84,7 @@ final class TestClock: AppClock, @unchecked Sendable {
                     if Task.isCancelled { return true }
                     let deadline = deadlineFrom(current)
                     if deadline <= current { return true }
-                    sleepers[id] = (deadline, c)
+                    sleepers[id] = (deadline, uptime, c)
                     return false
                 }
                 if resumeNow {
@@ -90,7 +102,10 @@ final class TestClock: AppClock, @unchecked Sendable {
         let due: [CheckedContinuation<Void, Error>] = lock.withLock {
             current = current.addingTimeInterval(duration.timeInterval)
             elapsed += duration
-            let ready = sleepers.filter { $0.value.deadline <= current }
+            let ready = sleepers.filter { sleeper in
+                if let uptime = sleeper.value.uptime { return uptime <= elapsed }
+                return sleeper.value.deadline <= current
+            }
             for id in ready.keys { sleepers.removeValue(forKey: id) }
             return ready.values.map(\.continuation)
         }

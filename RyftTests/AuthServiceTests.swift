@@ -76,6 +76,45 @@ struct AuthServiceTests {
         #expect(wipes.calls == 0)
     }
 
+    @Test(arguments: [true, false])
+    func authRestoreWaitEndsWithTheInitialSession(signedIn: Bool) async {
+        let client = MockAuthClient()
+        let session = signedIn ? Session.preview() : nil
+        let auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
+                               wipeLocalData: { _ in true }, restoreClock: TestClock())
+        #expect(auth.isRestoring)
+        client.unlock(session)
+        await auth.awaitRestore()
+        #expect(!auth.isRestoring && auth.accountID == session?.user.id.uuidString)
+    }
+
+    @Test func sharedPushRecipientFollowsSignInRestoreWipeAndSignOut() async throws {
+        let suite = "ryft.tests.push.\(UUID().uuidString)"
+        let shared = try #require(UserDefaults(suiteName: suite))
+        defer { shared.removePersistentDomain(forName: suite) }
+        #expect(PushRecipient.read(from: shared) == .unknown)
+        let client = MockAuthClient()
+        let settings = Settings(defaults: defaults)
+        let auth = AuthService(client: client, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
+                               recipientDefaults: shared, restoreClock: TestClock())
+        #expect(await auth.logIn(email: "alex@example.com", password: "secret-password"))
+        let account = try #require(auth.accountID)
+        #expect(PushRecipient.read(from: shared) == .account(account))
+        shared.removePersistentDomain(forName: suite)
+        let next = Session.preview(id: UUID())
+        let restoredClient = MockAuthClient(session: client.currentSession, signInSession: next)
+        let restored = AuthService(client: restoredClient, settings: settings, defaults: defaults, wipeLocalData: { _ in true },
+                                   recipientDefaults: shared, restoreClock: TestClock())
+        #expect(PushRecipient.read(from: shared) == .account(account))
+        var recipientDuringWipe: PushRecipient.SharedRecipient?
+        restored.onWipe = { _ in recipientDuringWipe = PushRecipient.read(from: shared) }
+        #expect(await restored.logIn(email: "next@example.com", password: "secret-password"))
+        #expect(recipientDuringWipe == .signedOut)
+        #expect(PushRecipient.read(from: shared) == .account(next.user.id.uuidString))
+        await restored.signOut()
+        #expect(PushRecipient.read(from: shared) == .signedOut)
+    }
+
     @Test func noSessionMeansWelcome() {
         let auth = make(MockAuthClient())
         #expect(!auth.isSignedIn)
