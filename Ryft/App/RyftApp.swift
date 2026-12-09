@@ -207,7 +207,7 @@ struct RyftApp: App {
                 .toggleStyle(.ryft)
                 // Signed out, or a different account: forget the previous user's screens.
                 .onChange(of: auth.accountID) { old, new in
-                    Task { await coordinator.cancel() }
+                    Task { await coordinator.cancel(preservingPushesFor: AccountBinding(env)) }
                     // A workout asked for before, or the previous account's open one, doesn't carry over.
                     WorkoutLauncher.discardPending()
                     trainCoordinator.accountChanged()

@@ -22,19 +22,20 @@ struct PushHandlers {
     var current: @MainActor () -> (account: String?, demo: Bool) = { (nil, false) }
 }
 
-/// One background delivery, including the time spent waiting for launch and auth.
+/// Races one push callback's work against its deadline, including time spent waiting for launch and auth.
 @MainActor
-private final class SilentPushCompletion {
+private final class PushReceipt<Result> {
     private let clock: AppClock
     private let deadline: Duration
-    private var completion: ((UIBackgroundFetchResult) -> Void)?
+    private var completion: ((Result) -> Void)?
+    private var expiredResult: () -> Result
     private var timer: Task<Void, Never>?
     private var work: Task<Void, Never>?
-    private var refresh: (handlers: PushHandlers, binding: AccountBinding)?
 
-    init(clock: AppClock, deadline: Duration, completion: @escaping (UIBackgroundFetchResult) -> Void) {
+    init(clock: AppClock, deadline: Duration, onExpiry: @escaping () -> Result, completion: @escaping (Result) -> Void) {
         self.clock = clock
         self.deadline = deadline
+        expiredResult = onExpiry
         self.completion = completion
         timer = Task {
             do { try await clock.sleep(untilUptime: deadline) } catch { return }
@@ -45,8 +46,7 @@ private final class SilentPushCompletion {
     private func expire() {
         guard completion != nil else { return }
         work?.cancel()
-        if let refresh, refresh.binding == refresh.handlers.binding() { refresh.handlers.savePendingNow() }
-        finish(.failed)
+        complete(expiredResult())
     }
 
     /// Check the absolute deadline even if work and the timer became runnable in the same main-actor turn.
@@ -55,10 +55,30 @@ private final class SilentPushCompletion {
         return completion != nil
     }
 
-    func start(day: String, account: String?, handlers: PushHandlers) {
+    func start(_ operation: @escaping @MainActor () async -> Void) {
         guard hasTime else { return }
         work = Task {
-            guard hasTime else { return }
+            if hasTime { await operation() }
+        }
+    }
+
+    func finish(_ result: Result) {
+        if hasTime { complete(result) }
+    }
+
+    private func complete(_ result: Result) {
+        guard let completion else { return }
+        self.completion = nil
+        timer?.cancel()
+        timer = nil
+        work = nil
+        completion(result)
+    }
+}
+
+private extension PushReceipt where Result == UIBackgroundFetchResult {
+    func refresh(day: String, account: String?, handlers: PushHandlers) {
+        start { [self] in
             if account != nil, handlers.restoring() { await handlers.awaitRestore() }
             guard hasTime else { return }
             let current = handlers.current()
@@ -67,7 +87,10 @@ private final class SilentPushCompletion {
                 return
             }
             let binding = handlers.binding()
-            refresh = (handlers, binding)
+            expiredResult = {
+                if binding == handlers.binding() { handlers.savePendingNow() }
+                return .failed
+            }
             let outcome = await handlers.coordinator.run(.silentPush(days: [day], binding: binding), pushBudget: deadline - clock.uptime())
             guard hasTime else { return }
             guard binding == handlers.binding() else {
@@ -81,18 +104,9 @@ private final class SilentPushCompletion {
                 return
             }
             handlers.savePendingNow()
-            refresh = nil
-            if hasTime { finish(outcome.error == nil && !outcome.cancelled ? .newData : .failed) }
+            expiredResult = { .failed }
+            finish(outcome.error == nil && !outcome.cancelled ? .newData : .failed)
         }
-    }
-
-    private func finish(_ result: UIBackgroundFetchResult) {
-        guard let completion else { return }
-        self.completion = nil
-        timer?.cancel()
-        timer = nil
-        work = nil
-        completion(result)
     }
 }
 
@@ -163,11 +177,31 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             return
         }
         let account = PushRecipient.account(in: userInfo)
-        let receipt = SilentPushCompletion(clock: clock, deadline: deadline, completion: completionHandler)
-        whenInstalled { [weak receipt] handlers in receipt?.start(day: day, account: account, handlers: handlers) }
+        let receipt = PushReceipt(clock: clock, deadline: deadline, onExpiry: { .failed }, completion: completionHandler)
+        whenInstalled { [weak receipt] handlers in receipt?.refresh(day: day, account: account, handlers: handlers) }
     }
 
     // MARK: UNUserNotificationCenterDelegate
+
+    static let notificationRestoreBudget: Duration = .seconds(3)
+
+    private func withNotificationHandlers(account: String?, _ handle: @escaping @MainActor (PushHandlers?) async -> Void) {
+        guard account != nil else {
+            perform { await handle($0) }
+            return
+        }
+        let deadline = clock.uptime() + Self.notificationRestoreBudget
+        let receipt = PushReceipt<PushHandlers?>(clock: clock, deadline: deadline, onExpiry: { self.handlers }) { handlers in
+            Task { await handle(handlers) }
+        }
+        whenInstalled { [weak receipt] handlers in
+            guard let receipt else { return }
+            receipt.start {
+                if handlers.restoring() { await handlers.awaitRestore() }
+                receipt.finish(handlers)
+            }
+        }
+    }
 
     /// In the foreground: a banner too, since the score is the news; as `PushPresentation` says per category.
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
@@ -176,11 +210,19 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let category = request.content.categoryIdentifier
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: request.content.userInfo)
-        perform { handlers in
+        willPresent(category: category, isLocal: isLocal, account: account, completion: completionHandler)
+    }
+
+    func willPresent(category: String, isLocal: Bool, account: String?, completion: @escaping (UNNotificationPresentationOptions) -> Void) {
+        withNotificationHandlers(account: account) { handlers in
+            guard let handlers else {
+                completion([])
+                return
+            }
             let now = handlers.current()
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal, account: account,
                                                           currentAccount: now.account, isDemo: now.demo)
-            completionHandler(PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches))
+            completion(PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches))
         }
     }
 
@@ -192,25 +234,34 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let message = PushMessage(userInfo: content.userInfo)
         let isLocal = !(request.trigger is UNPushNotificationTrigger)
         let account = PushPresentation.account(in: content.userInfo)
-        perform { handlers in
+        didReceive(message: message, action: actionIdentifier, category: content.categoryIdentifier, isLocal: isLocal,
+                   account: account, completion: completionHandler)
+    }
+
+    func didReceive(message: PushMessage?, action: String, category: String, isLocal: Bool, account: String?, completion: @escaping () -> Void) {
+        withNotificationHandlers(account: account) { handlers in
+            guard let handlers else {
+                completion()
+                return
+            }
             let now = handlers.current()
-            let matches = PushPresentation.accountMatches(category: content.categoryIdentifier, isLocal: isLocal,
+            let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal,
                                                           account: account, currentAccount: now.account, isDemo: now.demo)
-            Self.trackNotificationOpen(actionIdentifier: actionIdentifier, categoryIdentifier: content.categoryIdentifier,
+            Self.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category,
                                        account: account, currentAccount: now.account, isDemo: now.demo,
                                        isLocal: isLocal, analytics: handlers.analytics)
-            switch PushPresentation.route(message: message, category: content.categoryIdentifier, accountMatches: matches) {
+            switch PushPresentation.route(message: message, category: category, accountMatches: matches) {
             case .todayThenSync:
                 // No URL: Today, and a sync.
                 await handlers.router.open(.day(.now))
-                completionHandler()
+                completion()
                 await handlers.coordinator.run(.userInitiated)
             case .open(let url):
                 await handlers.router.open(url)
-                completionHandler()
+                completion()
             case .today:
                 await handlers.router.open(.today)
-                completionHandler()
+                completion()
             }
         }
     }

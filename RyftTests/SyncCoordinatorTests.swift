@@ -4,11 +4,17 @@ import UIKit
 import UserNotifications
 @testable import Ryft
 
+extension SyncSteps {
+    /// Tests with one session share the binding used by their pushes.
+    var currentBinding: AccountBinding { FakeSteps.binding }
+}
+
 /// Records every stage with the clock's time; each stage can be slowed down on
 /// the clock or made to fail.
 @MainActor
 final class FakeSteps: SyncSteps {
     static let binding = AccountBinding(AppEnvironment.test())
+    var currentBinding = FakeSteps.binding
     let clock: TestClock
     var touched: [String] = ["2026-10-19"]
     /// Upload failures, one per attempt, before it succeeds.
@@ -119,6 +125,7 @@ final class FakeSteps: SyncSteps {
         if recordsWords { events.append("awaiting:\(days.joined(separator: ","))") }
     }
     func scored(_ days: [String], binding: AccountBinding) -> Bool {
+        guard isCurrent(binding) else { return false }
         if recordsWords { events.append("scored:\(days.joined(separator: ","))") }
         return true
     }
@@ -1270,6 +1277,39 @@ struct SyncCoordinatorScoringTests {
         #expect(pushed == outcome) // the push joined the run that refreshed
         #expect(outcome.polls == 0 && steps.count("poll") == 0) // no need to ask
         #expect(steps.events.filter { $0.hasPrefix("days:") } == ["days:2026-10-19"]) // refreshed once
+    }
+
+    @Test(.timeLimit(.minutes(1))) func newAccountsPushRefreshesTodayAfterTheOldScoringRunIsCancelled() async throws {
+        let clock = TestClock()
+        let steps = FakeSteps(clock: clock)
+        let coordinator = SyncCoordinator(steps: steps, clock: clock)
+        let today = DayFormat.string(from: clock.now())
+        steps.touched = [today]
+        let old = Task { await coordinator.run(.appActive) }
+        while clock.pendingSleeps == 0 {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+
+        let auth = testAuth(MockAuthClient(session: .preview(id: UUID())))
+        let incoming = AccountBinding(AppEnvironment.test(clock: clock, auth: auth))
+        try #require(incoming.account != steps.currentBinding.account)
+        steps.currentBinding = incoming
+        steps.ledgerGeneration += 1
+        var refreshOwners: [AccountBinding?] = []
+        steps.onRefreshDays = { refreshOwners.append(ReadScheduler.requiredBinding) }
+        let trigger = SyncCoordinator.Trigger.silentPush(days: [today], binding: incoming)
+        let push = Task { await coordinator.run(trigger) }
+        // A day-only match would start A's refresh instead of queuing B.
+        while await coordinator.queuedRunTrigger != trigger && refreshOwners.isEmpty {
+            try Task.checkCancellation()
+            await Task.yield()
+        }
+        #expect(await coordinator.queuedRunTrigger == trigger)
+        await coordinator.cancel(preservingPushesFor: incoming)
+        #expect(await old.value.cancelled)
+        #expect(await push.value == SyncCoordinator.Outcome(touched: [today]))
+        #expect(steps.count("days:\(today)") == 1 && refreshOwners == [incoming])
     }
 
     @Test func aPushForAnotherDayDoesNotEndTheWait() async {
@@ -2457,10 +2497,11 @@ struct ReadRecordSuspensionTests {
     private let mine = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c01"
     private let other = "0f3c9a52-6a1e-4d0b-9c61-6d3f0a1b2c02"
 
-    private func pushHandlers(current: @escaping @MainActor () -> (account: String?, demo: Bool))
+    private func pushHandlers(auth: AuthService? = nil, current: @escaping @MainActor () -> (account: String?, demo: Bool))
         -> (PushHandlers, FakeSteps, Calls, Calls) {
-        let (env, state, clock) = readGraph(now: Date(timeIntervalSince1970: 0))
+        let (env, state, clock) = readGraph(auth: auth, now: Date(timeIntervalSince1970: 0))
         let steps = FakeSteps(clock: clock)
+        steps.currentBinding = AccountBinding(env)
         steps.recordsWords = true
         let coordinator = SyncCoordinator(steps: steps, clock: clock)
         let router = DeepLinkRouter(state: state, sleep: SleepViewModel(state: state),
@@ -2602,6 +2643,78 @@ struct ReadRecordSuspensionTests {
         #expect(result == (signedIn ? .newData : .noData))
         #expect(steps.count("days:2026-11-21") == (signedIn ? 1 : 0))
         #expect(settled.count == (signedIn ? 1 : 0) && saved.count == settled.count)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false], [true, false])
+    func addressedAlertUsesTheAccountAfterRestore(tap: Bool, signedIn: Bool) async throws {
+        try await checkAlertRestore(tap: tap, signedIn: signedIn, expires: false)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+    func addressedAlertCompletesOnceAtTheRestoreBudget(tap: Bool) async throws {
+        try await checkAlertRestore(tap: tap, signedIn: true, expires: true)
+    }
+
+    private func checkAlertRestore(tap: Bool, signedIn: Bool, expires: Bool) async throws {
+        let matches = signedIn && !expires
+        let restored = try #require(UUID(uuidString: mine)).uuidString
+        var account: String?
+        let (initial, steps, _, _) = pushHandlers(auth: .preview(signedIn: matches)) { (account, false) }
+        var handlers = initial
+        let started = Hold(), returned = Hold(), completed = Hold()
+        var restoreWaiter: CheckedContinuation<Void, Never>?
+        handlers.restoring = { true }
+        handlers.awaitRestore = {
+            await withCheckedContinuation {
+                restoreWaiter = $0
+                started.open()
+            }
+            account = signedIn ? restored : nil
+            returned.open()
+        }
+        let analytics = AnalyticsRig()
+        handlers.analytics = analytics.analytics
+        var tracked: [AnalyticsEvent] = []
+        analytics.analytics.onTrack = { tracked.append($0) }
+        let delegate = AppDelegate()
+        delegate.clock = steps.clock
+        delegate.handlers = handlers
+        var calls = 0
+        var options: UNNotificationPresentationOptions?
+        func complete() {
+            calls += 1
+            completed.open()
+            started.open() // An immediate decision also releases the test to check that restore was awaited.
+        }
+        if tap {
+            let url = try #require(URL(string: "https://ryftlab.de/journal/2026-11-21"))
+            delegate.didReceive(message: .alert(category: nil, url: url), action: UNNotificationDefaultActionIdentifier,
+                                category: "JOURNAL_REMINDER", isLocal: false, account: mine, completion: complete)
+        } else {
+            delegate.willPresent(category: "MORNING_SCORE", isLocal: false, account: mine) {
+                options = $0
+                complete()
+            }
+        }
+        await started.wait()
+        let waiter = try #require(restoreWaiter)
+        #expect(calls == 0 && tracked.isEmpty)
+        if expires {
+            steps.clock.advance(by: AppDelegate.notificationRestoreBudget)
+            await completed.wait()
+        }
+        waiter.resume()
+        await returned.wait()
+        await completed.wait()
+        steps.clock.advance(by: AppDelegate.notificationRestoreBudget)
+        #expect(calls == 1)
+        if tap {
+            #expect(handlers.router.requestedJournalDay == (matches ? "2026-11-21" : nil))
+            #expect(handlers.router.pending == (matches ? nil : .today))
+            #expect(tracked == (matches ? [.notificationOpened(.journal)] : []))
+        } else {
+            #expect(options == (matches ? [.banner, .list, .sound] : []))
+        }
     }
 
     @Test(arguments: [true, false])
