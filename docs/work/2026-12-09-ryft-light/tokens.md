@@ -54,8 +54,8 @@ variables; if a tab PR's design context binds a numeric variable, it adds it her
 | Shadow, blur, material, gradient | none | none |
 | Smallest hit area | 44 × 44 pt | `Theme.Metrics.minHitTarget` (kept) |
 | Screen side padding | 20 pt (393 − 353, from the 353 pt components) | `Theme.Ryft.screenPadding` = 20 |
-| Button height | 52 pt (`Ryft/Button/*`) | `Theme.Ryft.buttonHeight` = 52 |
-| Chip height | 36 pt visual, 44 pt hit area (`Ryft/Chip/*`) | `Theme.Ryft.chipHeight` = 36 |
+| Button height | 52 pt default and **minimum** (`Ryft/Button/*`); a label that wraps at large Dynamic Type grows the button and its hit area together | `Theme.Ryft.buttonMinHeight` = 52 |
+| Chip height | 36 pt visual minimum, grows with its label; 44 pt hit area (`Ryft/Chip/*`) | `Theme.Ryft.chipMinHeight` = 36 |
 | Switch | 46 × 28 pt visual, 44 pt hit area (`Ryft/Schalter/*`) | `Theme.Ryft.switchSize` |
 | Nav bar | 64 pt + bottom safe area, full width (`Ryft/Tabs/*`) | `Theme.Ryft.tabBarHeight` = 64 |
 | Header | 44 pt (`Ryft/Kopf/*`) | `Theme.Ryft.headerHeight` = 44 |

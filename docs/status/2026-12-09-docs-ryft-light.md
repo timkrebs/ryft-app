@@ -46,6 +46,8 @@ salvage PR is the head architect's to queue.
   screen and account B never keeps account A's design. With it on, the launch animation (ADR 0017) is skipped.
 - **Provider sign-in buttons** keep their providers' type; square where their guidelines allow.
 - **Contrast floor is 4.5:1 for all text,** no 3:1 large-text allowance.
+- **Mid-program builds ignore the remote `app.design_ryft`;** only the local override turns it on, until the
+  "ready to switch on" PR sets `RyftDesign.acceptsRemote = true`. Buttons and chips have minimum, not fixed, heights.
 - **Tabs:** the light system restyles the tabs `app.structure_v2` selects; the five Figma tabs need both flags on.
 - **Sheets** the app presents get `presentationCornerRadius(0)`; only system-owned sheets keep their corner.
 - **New type API is `Font.ryftType(_:)`,** not an overload of `Font.ryft(_:)`, which would make existing calls

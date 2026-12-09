@@ -146,18 +146,25 @@ falling back to `compiledDefault`. The key fits the platform's admin pattern
 `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`.
 
 **So the new key needs no contract change.** PR 2 adds `case designRyft = "app.design_ryft"` with compiled default
-**off**; an unknown or absent flag is off (review class 7). Profile → Developer's flag override turns it on for a
-device. Nothing goes into `docs/API_REQUESTS.md`. The operator turns it on per account in the admin routes when
-the owner wants to see it; no PR flips the default.
+**off**; an unknown or absent flag is off (review class 7). Nothing goes into `docs/API_REQUESTS.md`. No PR flips the
+default.
+
+**Decided: builds from the middle of the program ignore the remote value.** The platform evaluates the flag per
+account, not per build, and nightly `main` builds reach TestFlight. So that an account turned on later never gets a
+half-restyled older build, PR 2 also adds a compile-time constant (`RyftDesign.acceptsRemote = false`): while it is
+false, only the local override (Profile → Devices and sync → Advanced → Feature flags, as for `app.glass`) turns the
+look on, for the owner's and reviewers' devices. The PR
+that lists "ready to switch on" (§9) sets it to `true`; from that build on, the operator can turn `app.design_ryft` on
+per account in the admin routes. A test pins both paths.
 
 - One environment value (`\.designRyft`) is set at the root; components and screens branch on it. **Decided: the
   value is latched per account or demo session**: from that scope's cached config (or the compiled default, off) when
   its root first appears. A config answer that arrives later in the same session, including the first one on a cold
-  start without a cache, and a Developer override take effect at the next launch, so a visible screen never changes
+  start without a cache, and a local override take effect at the next launch, so a visible screen never changes
   its design. An account switch, sign-out or demo switch (`FlagStore.switchAccount`, `setDemo`) re-reads the new
   scope's value before its root appears, so account B never keeps account A's design (review class 3). PR 2 tests a
   cold launch with a delayed answer that turns the flag on, and a switch from an account with the flag on to one
-  without it. The Developer row says "after restart".
+  without it. The override row says "after restart".
 - **`app.glass` is ignored while `app.design_ryft` is on.** Glass stays off and is removed at cutover.
 - Tests that pin the flag count or list (search `RyftTests` for `FeatureFlag` and `allCases`, trap 7) change in PR 2.
 
