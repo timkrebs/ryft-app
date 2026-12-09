@@ -54,8 +54,30 @@ private struct RyftLinkLabel<Label: View>: View {
     let label: Label
     let isPressed: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (tokens.md: `forest` is the text links' ink, 9.54:1 on paper, 8.64:1 on panel): Body 15 in
+    /// `forest`, underlined in `forest` (the underline, not the hue, marks the link), at least 44 × 44; pressed and disabled
+    /// the `muted` ink (no opacity).
+    private var ryftBody: some View {
+        let ink = isEnabled && !isPressed ? Theme.Ryft.forest : Theme.Ryft.muted
+        return label
+            .ryftType(.body)
+            .foregroundStyle(ink)
+            .underline(true, pattern: .solid, color: ink)
+            .frame(minWidth: InlineLink.minTarget, minHeight: InlineLink.minTarget)
+            .contentShape(Rectangle())
+    }
+
+    private var existingBody: some View {
         label
             .font(.ryft(.callout))
             .foregroundStyle(InlineLink.ink)

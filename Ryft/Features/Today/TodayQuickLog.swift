@@ -25,7 +25,35 @@ enum TodayQuickLogAction: String, Identifiable {
 struct TodayQuickLogButton: View {
     let open: () -> Void
 
+    @Environment(\.designRyft) private var designRyft
+
+    /// The Ryft light system (ADR 0031 §2): the primary button's look as a square, 52 pt (`buttonMinHeight`), `ink` with the
+    /// plus in `paper` (18.34:1); no circle, no shadow.
+    static let ryftSide = Theme.Ryft.buttonMinHeight
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    private var ryftBody: some View {
+        Button(action: open) {
+            Image(systemName: "plus")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Theme.Ryft.paper)
+                .frame(width: Self.ryftSide, height: Self.ryftSide)
+                .background(Theme.Ryft.ink)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(RyftButtonPressStyle())
+        .accessibilityLabel(Text("Quick log"))
+        .accessibilityIdentifier("today.quickLog")
+    }
+
+    private var existingBody: some View {
         Button(action: open) {
             Image(systemName: "plus")
                 .font(.system(size: 22, weight: .semibold))
@@ -45,9 +73,14 @@ struct TodayQuickLogSheet: View {
     let workoutInProgress: Bool
     let select: (TodayQuickLogAction) -> Void
 
+    @Environment(\.designRyft) private var designRyft
+
+    /// The header's row is 40, or the Ryft header's 44 (`SheetHeader`'s); a row is the icon (the disc, or the Ryft row icon
+    /// at the disc's 36) and its padding either way.
     private var compactHeight: CGFloat {
         let rowHeight = IconDisc.regularDiameter + 2 * GroupedListSpec.textPadding
-        return SheetHeaderSpec.topInset + SheetHeaderSpec.height + SheetFrameSpec.bodyGap
+        let headerHeight = designRyft ? Theme.Ryft.headerMinHeight : SheetHeaderSpec.height
+        return SheetHeaderSpec.topInset + headerHeight + SheetFrameSpec.bodyGap
             + CGFloat(actions.count) * rowHeight + SubpageSpec.bottomPadding
     }
 
@@ -64,4 +97,33 @@ struct TodayQuickLogSheet: View {
         }
         .sheetDetents(compact: [.height(compactHeight), .large])
     }
+}
+
+// MARK: - previews (the Ryft light system on; the Nocturne path is the base's)
+
+#Preview("Quick log button · Ryft light", traits: .sizeThatFitsLayout) {
+    TodayQuickLogButton {}
+        .padding(Theme.Ryft.screenPadding)
+        .ryftDesignPreview()
+}
+
+#Preview("Quick log sheet · Ryft light") {
+    Color.clear
+        .sheet(isPresented: .constant(true)) {
+            TodayQuickLogSheet(actions: [.meal, .activity, .workout], workoutInProgress: false) { _ in }
+                .ryftDesignPreview()
+                .presentedRoot()
+        }
+        .ryftDesignPreview()
+}
+
+#Preview("Quick log sheet · Ryft light · AX3") {
+    Color.clear
+        .sheet(isPresented: .constant(true)) {
+            TodayQuickLogSheet(actions: [.meal, .activity, .workout], workoutInProgress: true) { _ in }
+                .ryftDesignPreview()
+                .environment(\.dynamicTypeSize, .accessibility3)
+                .presentedRoot()
+        }
+        .ryftDesignPreview()
 }

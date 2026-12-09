@@ -218,8 +218,9 @@ struct SheetGround: ViewModifier {
                     GroupedRow.select(Text(verbatim: "Back squat"), isSelected: true) {}
                 }
             }
-            .presentedRoot()
             .ryftDesignPreview()
+            .presentedRoot()
         }
         .previewEnvironment()
+        .ryftDesignPreview()
 }
