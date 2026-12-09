@@ -87,6 +87,7 @@ struct ProfilePageCard: View {
             if section.id == .advanced {
                 GroupedRow.push(Text(verbatim: "Component catalog"), identifier: ProfileRows.devCatalog, route: ProfileRoute.catalog)
                 GroupedRow.push(Text(verbatim: "Feature flags"), identifier: ProfileRows.devFlags, route: ProfileRoute.flags)
+                GroupedRow.push(Text(verbatim: "Ryft light preview"), identifier: ProfileRows.devRyftLight, route: ProfileRoute.ryftLight)
             }
             #endif
         }

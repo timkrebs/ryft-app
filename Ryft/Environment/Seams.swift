@@ -246,6 +246,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case structureV2 = "app.structure_v2"
     /// Translucent cards, colour tile rims and soft light behind tab content.
     case appGlass = "app.glass"
+    /// The Ryft light system (ADR 0031): latched per account at the root; until `RyftDesign.acceptsRemote`, only a Debug override turns it on.
+    case designRyft = "app.design_ryft"
     /// Morning check-in and session effort for recovery without a watch.
     case recoveryCheckin = "recovery.checkin"
     /// RYFT Age requires a naming privacy version. A bare 404 hides it.
@@ -255,8 +257,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
-    /// Used when the platform omits a flag. The beta shows features by default, with five exceptions that start off:
-    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled`, `push.enabled` and `app.glass`.
+    /// Used when the platform omits a flag. The beta shows features by default, with six exceptions that start off:
+    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled`, `push.enabled`, `app.glass` and `app.design_ryft`.
     var compiledDefault: Bool {
         switch self {
         case .nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled: return false
@@ -265,8 +267,8 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
              .nutritionDiaryEnabled, .hydrationEnabled, .focusedSession, .analyticsEnabled, .notificationsReminders,
              .structureV2, .recoveryCheckin, .ageEnabled, .todayRecommendation:
             return true
-        // The glass look (slice D, ADR 0029): off until the owner has seen it on his phone; a later PR turns it on.
-        case .appGlass: return false
+        // Appearance rollouts (ADR 0029, ADR 0031) start off.
+        case .appGlass, .designRyft: return false
         }
     }
 }
@@ -278,6 +280,7 @@ enum FlagSource: String, Sendable {
 
 @MainActor
 protocol FeatureFlagProvider: AnyObject {
+    var designRyftLatched: Bool { get }
     /// What the screens show: a newer answer waits for the next screen (`FlagStore.applyPending()`).
     func isOn(_ flag: FeatureFlag) -> Bool
     func source(of flag: FeatureFlag) -> FlagSource
@@ -302,6 +305,8 @@ enum NutritionAccess: Hashable {
 }
 
 extension FeatureFlagProvider {
+    var designRyftLatched: Bool { isOn(.designRyft) }
+
     func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }
 
     var nutritionAccess: NutritionAccess {
