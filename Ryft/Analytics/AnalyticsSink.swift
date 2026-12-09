@@ -11,7 +11,8 @@ protocol AnalyticsSink: AnyObject {
     func start(_ destination: AnalyticsDestination, newID: Bool) -> Bool
     func capture(_ name: String, properties: [String: String])
     /// If this queue can hold policy-named events, its batches can leave only during this window.
-    func setBatchValidity(_ validity: Range<Date>?, clock: AppClock)
+    /// False if the running session expired before the update and its queue needs purging.
+    func setBatchValidity(_ validity: Analytics.PolicyValidity?, clock: AppClock) -> Bool
     /// Stop sending and drop everything queued, in memory and on disk. Keeps the id. True when nothing queued is left
     /// on disk; false when the purge failed (the next start purges first, and refuses while it can't).
     @discardableResult
@@ -24,7 +25,7 @@ protocol AnalyticsSink: AnyObject {
 }
 
 extension AnalyticsSink {
-    func setBatchValidity(_ validity: Range<Date>?, clock: AppClock) {}
+    func setBatchValidity(_ validity: Analytics.PolicyValidity?, clock: AppClock) -> Bool { true }
 }
 
 /// Sends nothing, keeps nothing: previews, tests, the simulator, Debug device builds without `-RyftAnalytics`, and

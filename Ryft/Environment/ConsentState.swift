@@ -98,12 +98,16 @@ final class ConsentState {
     struct ConfigPolicy: Codable, Equatable, Sendable {
         let version: String?
         let answeredAt: Date
-        let ttl: TimeInterval
+        let evaluatedAt: Date?
+        let validity: Analytics.PolicyValidity?
 
-        var validity: Range<Date>? {
-            let duration = min(ttl, ConsentState.maximumTTL)
-            guard version != nil, duration > 0 else { return nil }
-            return answeredAt ..< answeredAt.addingTimeInterval(duration)
+        init(config: RemoteConfig, at: Date, uptime: Duration) {
+            version = config.privacyPolicyVersion
+            answeredAt = at
+            evaluatedAt = config.evaluatedAt
+            let ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : ConsentState.defaultTTL
+            let lifetime = Duration.seconds(min(ttl, ConsentState.maximumTTL))
+            validity = .init(received: uptime, deadline: uptime + lifetime, receivedWall: at)
         }
     }
 
@@ -120,11 +124,6 @@ final class ConsentState {
         var ttl: TimeInterval = ConsentState.defaultTTL
         /// Config evidence for analytics. A consent POST must not renew this window.
         var configPolicy: ConfigPolicy?
-        /// Older records kept both kinds of evidence in one field.
-        var lastConfigPolicy: ConfigPolicy? {
-            configPolicy ?? answeredAt.map { ConfigPolicy(version: policyVersion, answeredAt: $0, ttl: ttl) }
-        }
-
         /// The platform's refusals, from when: `consent_required` in any mode (a `403`, `X-RYFT-Gate`,
         /// `GET /v1/me/sync`) and an enforced `invite_required` (a `403`), each until the platform no longer names it
         /// or the user passes it. A background process behind either sends nothing.
@@ -266,7 +265,20 @@ final class ConsentState {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return nil }
         let binding = AccountBinding(env)
         if let memo, memo.binding == binding { return memo.record }
-        let stored = env.persistence.document(Record.self, key: Self.key(account))
+        var stored = env.persistence.document(Record.self, key: Self.key(account))
+        if var legacy = stored, storeHoldsRecords, legacy.configPolicy?.validity == nil,
+           let cached = env.persistence.document(FlagStore.Cached.self, key: FlagStore.cacheKey(account)),
+           legacy.configPolicy.map({ $0.answeredAt <= cached.fetchedAt }) ?? true {
+            // Legacy records may date a consent POST. Use the config document's receipt once, then persist its
+            // monotonic validity so a later clock rollback cannot give it another window.
+            let now = env.clock.now()
+            let age = now.timeIntervalSince(cached.fetchedAt)
+            let uptime = env.clock.uptime()
+            let receipt = age >= 0 && age <= uptime.timeInterval ? uptime - .seconds(age) : .seconds(-1)
+            legacy.configPolicy = ConfigPolicy(config: cached.config, at: cached.fetchedAt, uptime: receipt)
+            env.persistence.saveDocument(legacy, key: Self.key(account), at: now)
+            stored = legacy
+        }
         // Nothing read while the store may be locked isn't kept: the next read, after the unlock, asks again
         // (privacy review N2). A record read is kept either way. Nothing from a fallback store is kept at all.
         if storeHoldsRecords, stored != nil || isProtectedDataAvailable() { memo = (binding, stored) }
@@ -451,7 +463,7 @@ final class ConsentState {
         return env.confirmedConsent()?.policyVersion != latest
     }
 
-    var analyticsConfigPolicy: ConfigPolicy? { record?.lastConfigPolicy }
+    var analyticsConfigPolicy: ConfigPolicy? { record?.configPolicy }
 
     /// A policy answer younger than its ttl (at most `maximumTTL`), on this phone's clock.
     func isPolicyFresh(at now: Date) -> Bool {
@@ -466,11 +478,21 @@ final class ConsentState {
     /// since or when a newer answer is already stored. Analytics requires a version in the answer.
     func received(_ config: RemoteConfig, at: Date, binding: AccountBinding) {
         guard let env, binding.isCurrent(in: env) else { return }
+        let uptime = env.clock.uptime()
+        let received = ConfigPolicy(config: config, at: at, uptime: uptime)
         write { record in
-            if let newest = record.lastConfigPolicy?.answeredAt, newest > at { return }
+            let previous = record.configPolicy
+            // Order analytics config responses independently of the phone's clock and consent POSTs.
+            let stale = if let previous, let evaluatedAt = previous.evaluatedAt {
+                evaluatedAt > config.evaluatedAt || (evaluatedAt == config.evaluatedAt && previous.answeredAt > at
+                    && previous.validity?.matchesBoot(at: at, uptime: uptime) == true)
+            } else {
+                false
+            }
+            if !stale { record.configPolicy = received }
+            if let newest = previous?.answeredAt, newest > at { return }
             if let answeredAt = record.answeredAt, answeredAt > at { return }
             let ttl = config.ttlSec > 0 ? TimeInterval(config.ttlSec) : Self.defaultTTL
-            record.configPolicy = ConfigPolicy(version: config.privacyPolicyVersion, answeredAt: at, ttl: ttl)
             guard let version = config.privacyPolicyVersion else { return }
             record.policyVersion = version
             record.policyURL = config.privacyPolicyUrl
@@ -491,7 +513,6 @@ final class ConsentState {
         setWithdrawalHolds(upload: nil, analytics: nil)
         write { record in
             if record.answeredAt.map({ $0 <= at }) ?? true {
-                record.configPolicy = record.lastConfigPolicy ?? ConfigPolicy(version: nil, answeredAt: at, ttl: record.ttl)
                 if record.policyVersion != version { record.policyURL = nil }
                 record.policyVersion = version
                 record.answeredAt = at

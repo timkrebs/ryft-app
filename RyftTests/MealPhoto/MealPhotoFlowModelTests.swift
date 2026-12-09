@@ -117,11 +117,10 @@ struct MealPhotoFlowModelTests {
         let rig = Rig()
         let analytics = optedInAnalytics()
         rig.analytics = analytics.analytics
-        let pending = MealPhotoPendingDeletion(connectivity: rig.connectivity)
-        rig.pendingDeletion = pending
+        rig.pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
         rig.outcomes = [.draft(MockMealPhoto.saveReady)]
         rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
-        rig.api.draftResult = .failure(.transport(URLError(.networkConnectionLost)))
+        rig.api.draftResult = .failure(confirmed ? .http(503, "") : .transport(URLError(.timedOut)))
 
         rig.model.sourcePickerOpened()
         try await rig.takePhoto()
@@ -142,7 +141,7 @@ struct MealPhotoFlowModelTests {
 
         // Even a successful DELETE cannot settle the outcome if the draft read failed.
         rig.connectivity.update(true)
-        await pending.retry()
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines == [.seconds(1)] })
         #expect(review.state == .discardPending)
         #expect(rig.api.discardedIDs == [review.draftID])
         #expect(terminalSteps().isEmpty)
@@ -157,12 +156,90 @@ struct MealPhotoFlowModelTests {
             .success(MealPhotoModelAPI.discardedDraft(from: MockMealPhoto.saveReady))
         }
         rig.api.mealResult = .success(try Fixture.decode(NutritionMeal.self, "meal_recognition_meal"))
-        await pending.retry()
-        await pending.retry()
+        rig.clock.advance(by: .seconds(1))
+        try #require(await eventually(timeout: .seconds(5)) { review.state == (confirmed ? .saved : .discarded) })
         await review.leave()
-        #expect(await eventually { review.state == (confirmed ? .saved : .discarded) })
+        #expect(rig.clock.pendingUptimeDeadlines.isEmpty)
         #expect(terminalSteps() == (optedOut ? [] : [confirmed ? "saved" : "discarded"]))
         #expect(rig.api.confirmedIDs == [review.draftID])
+        #expect(rig.api.discardedIDs == (confirmed ? [review.draftID] : [review.draftID, review.draftID]))
+    }
+
+    @Test func aRateLimitedRetryAfterALostConfirmStillReconcilesTheSavedMeal() async throws {
+        let rig = Rig()
+        let analytics = optedInAnalytics()
+        rig.analytics = analytics.analytics
+        rig.pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
+        rig.outcomes = [.draft(MockMealPhoto.saveReady)]
+        let confirmed = try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_confirmed")
+        let meal = try Fixture.decode(NutritionMeal.self, "meal_recognition_meal")
+        rig.api.onConfirm = { [api = rig.api] in
+            // The first request commits before its response is lost. The second is refused before reaching the draft.
+            guard api.confirmedIDs.count == 1 else { return }
+            api.draftResult = .success(confirmed)
+            api.mealResult = .success(meal)
+        }
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost))), .failure(.http(429, ""))]
+
+        try await rig.takePhoto()
+        guard case .review(let review) = rig.model.state else {
+            Issue.record("Expected a photo review")
+            return
+        }
+        let row = try #require(review.rows.first)
+        let last = try #require(review.rows.last)
+        review.setAmount(.init(foodId: row.foodID, quantity: 237, unit: "g"), for: row.id)
+        await review.save()
+        await review.save()
+        #expect(rig.api.confirmedIDs == [review.draftID, review.draftID])
+        #expect(rig.api.confirms.first == rig.api.confirms.last)
+        review.removeRow(last.id)
+
+        rig.connectivity.update(false)
+        await review.leave()
+        rig.model.cancel()
+        let discarded = AnalyticsEvent.mealPhoto(.discarded(.camera))
+        #expect(!analytics.sink.captures.contains { $0.properties == discarded.properties })
+        rig.connectivity.update(true)
+        try #require(await eventually(timeout: .seconds(5)) { review.state == .saved })
+        await review.leave()
+
+        #expect(rig.api.readMealIDs == [meal.id])
+        #expect(rig.api.discardedIDs.isEmpty)
+        let saved = AnalyticsEvent.mealPhoto(.saved(.camera, items: .twoToThree, edits: .one))
+        let terminal = analytics.sink.captures.filter { ["saved", "discarded"].contains($0.properties["step"] ?? "") }
+        #expect(terminal.map(\.properties) == [saved.properties])
+    }
+
+    @Test(arguments: [false, true])
+    func leavingTheAccountCancelsPhotoReconciliationBackoff(signOut: Bool) async throws {
+        let rig = try PlusRig(kit: MockStoreKitClient())
+        rig.state.bindAccountHooks(rig.env.auth, apiStatus: APIStatus())
+        let api = MealPhotoModelAPI()
+        api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        api.draftResult = .failure(.http(503, ""))
+        let review = MealPhotoReviewModel(draft: MockMealPhoto.saveReady, session: MealPhotoSession(api: api, env: rig.env),
+                                         connectivity: rig.env.connectivityMonitor,
+                                         pendingDeletion: rig.env.mealPhotoPendingDeletion)
+        await review.save()
+        await review.leave()
+        try #require(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines == [.seconds(1)] })
+
+        if signOut {
+            let deregistration = RequestHold()
+            rig.env.auth.beforeSignOut = { await deregistration.wait() }
+            let leaving = Task { await rig.env.auth.signOut() }
+            #expect(await eventually(timeout: .seconds(5)) { deregistration.waiting == 1 })
+            #expect(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines.isEmpty })
+            deregistration.release()
+            await leaving.value
+        } else {
+            try await rig.switchAccount()
+            #expect(await eventually(timeout: .seconds(5)) { rig.clock.pendingUptimeDeadlines.isEmpty })
+        }
+        rig.clock.advance(by: .seconds(30))
+        #expect(api.calls == ["confirm", "draft", "discard"])
+        #expect(review.state == .discardPending)
     }
 
     private func optedInAnalytics() -> AnalyticsRig {
@@ -296,7 +373,7 @@ struct MealPhotoFlowModelTests {
         let account = try PlusRig(kit: MockStoreKitClient())
         let rig = Rig()
         rig.session = MealPhotoSession(api: rig.api, env: account.env)
-        let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity)
+        let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
         rig.pendingDeletion = pendingDeletion
         let draft = MockMealPhoto.ready
         rig.outcomes = [.draft(draft)]

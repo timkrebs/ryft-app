@@ -73,9 +73,28 @@ final class Analytics {
         /// (`analyticsWithdrawalHoldSince`). This closes the gate for every event. The stored holds survive sign-out
         /// and relaunch until a new agreement or RYFT's word ends them.
         var consentWithdrawn = false
-        var validity: Range<Date>?
+        var validity: PolicyValidity?
 
         static let unknown = PolicyStanding(consented: nil, inForce: nil)
+    }
+
+    struct PolicyValidity: Codable, Equatable, Sendable {
+        let received: Duration
+        let deadline: Duration
+        let receivedWall: Date
+
+        func contains(_ clock: AppClock) -> Bool {
+            let uptime = clock.uptime()
+            return uptime < deadline && matchesBoot(at: clock.now(), uptime: uptime)
+        }
+
+        /// Both samples estimate the wall time at boot. A reboot or a wall-clock jump can move that estimate.
+        func matchesBoot(at wall: Date, uptime: Duration) -> Bool {
+            guard received >= .zero, received <= uptime else { return false }
+            let bootAtReceipt = receivedWall.addingTimeInterval(-received.timeInterval)
+            let bootNow = wall.addingTimeInterval(-uptime.timeInterval)
+            return abs(bootNow.timeIntervalSince(bootAtReceipt)) <= 5
+        }
     }
 
     nonisolated static let optInKey = "analytics.optIn"
@@ -137,7 +156,7 @@ final class Analytics {
     private let policy: @MainActor () -> PolicyStanding
     private let clock: AppClock
     @ObservationIgnored private var expiryTask: Task<Void, Never>?
-    @ObservationIgnored private var expiry: Date?
+    @ObservationIgnored private var expiry: Duration?
 
     init(sink: AnalyticsSink, flags: FeatureFlagProvider, defaults: UserDefaults,
          isDemo: @escaping @MainActor () -> Bool, accountID: @escaping @MainActor () -> String?,
@@ -231,8 +250,12 @@ final class Analytics {
         let next = gate(standing)
         let covered = Self.coveredEvents(standing)
         let held = queueCovers
-        let now = clock.now()
-        let expired = (defaults.object(forKey: Self.queueExpiresKey) as? Date).map { $0 <= now } ?? false
+        let expired = defaults.object(forKey: Self.queueExpiresKey).map { stored in
+            // Older builds stored a wall-clock Date here; their queue has no monotonic evidence.
+            guard let data = stored as? Data,
+                  let validity = try? JSONDecoder().decode(PolicyValidity.self, from: data) else { return true }
+            return !validity.contains(clock)
+        } ?? false
         let lostCoverage = held.map { !$0.isSubset(of: covered) } ?? false
         let needsPurge = expired || lostCoverage || resetOwed
         let changingDestination = running != nil && next != running
@@ -245,25 +268,29 @@ final class Analytics {
         guard let next else { return }
 
         let validity = covered.isEmpty ? nil : standing.validity
-        sink.setBatchValidity(validity, clock: clock)
-        watchPolicyExpiry(validity?.upperBound)
+        if !sink.setBatchValidity(validity, clock: clock) {
+            // The previous fence expired between the queue check and updating the live session.
+            defaults.removeObject(forKey: Self.deferredPeriodKey)
+            guard stopNow(), sink.setBatchValidity(validity, clock: clock) else { return }
+        }
+        watchPolicyExpiry(validity?.deadline)
         if running == nil {
             guard sink.start(next, newID: resetOwed) else { return }
             running = next
             if resetOwed { defaults.removeObject(forKey: Self.resetOwedKey) }
         }
-        defaults.set(validity?.upperBound, forKey: Self.queueExpiresKey)
+        defaults.set(validity.flatMap { try? JSONEncoder().encode($0) }, forKey: Self.queueExpiresKey)
         queueCovers = covered
     }
 
-    private func watchPolicyExpiry(_ deadline: Date?) {
+    private func watchPolicyExpiry(_ deadline: Duration?) {
         guard deadline != expiry else { return }
         expiryTask?.cancel()
         expiry = deadline
         guard let deadline else { return }
         expiryTask = Task { [weak self, clock] in
             do {
-                try await clock.sleep(for: .seconds(max(0, deadline.timeIntervalSince(clock.now()))))
+                try await clock.sleep(untilUptime: deadline)
                 try Task.checkCancellation()
                 self?.expiry = nil
                 self?.reevaluate()

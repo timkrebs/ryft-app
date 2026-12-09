@@ -19,6 +19,10 @@ import os
 /// `stop()` deletes it and upload it later, after a replacement SDK was authorized, and that request is refused by the
 /// old SDK's own session class. The base class is never authorized: a configuration built with it sends nothing.
 class PostHogFence: URLProtocol {
+    enum Authorization {
+        case authorized, retired, expired
+    }
+
     /// Which session class may send, and the ones that never may again.
     private struct Sessions {
         var authorized: ObjectIdentifier?
@@ -41,14 +45,19 @@ class PostHogFence: URLProtocol {
 
     /// `session` becomes the only one that may send, and the one before it is retired. A retired session, and the base
     /// class, are never authorized (nothing changes). By `PostHogSink.start`, right before the SDK is set up.
-    nonisolated static func authorize(_ session: PostHogFence.Type, whileValid: (@Sendable () -> Bool)? = nil) {
+    @discardableResult
+    nonisolated static func authorize(_ session: PostHogFence.Type,
+                                      whileValid: (@Sendable () -> Bool)? = nil) -> Authorization {
         let id = ObjectIdentifier(session)
-        guard id != ObjectIdentifier(PostHogFence.self) else { return }
-        state.withLock { sessions in
-            guard !sessions.retired.contains(id) else { return }
+        guard id != ObjectIdentifier(PostHogFence.self) else { return .retired }
+        return state.withLock { sessions in
+            guard !sessions.retired.contains(id) else { return .retired }
+            // Renewing an expired session could release a batch that was already queued before expiry.
+            if sessions.authorized == id, sessions.whileValid?() == false { return .expired }
             if let current = sessions.authorized, current != id { sessions.retired.insert(current) }
             sessions.authorized = id
             sessions.whileValid = whileValid
+            return .authorized
         }
     }
 

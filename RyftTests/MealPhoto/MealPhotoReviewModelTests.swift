@@ -322,10 +322,13 @@ struct MealPhotoReviewModelTests {
         #expect(rig.model.state == .saved)
     }
 
-    @Test func aDefiniteRefusalClearsReplayAndPendingReconciliation() async throws {
+    @Test func aDefiniteRefusalClearsReplayButStillReconcilesTheOriginalSubmission() async throws {
         let rig = try Rig()
         rig.model.removeRow(rig.model.rows[2].id)
         rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost))), .failure(.http(422, ""))]
+        rig.api.draftResult = .success(rig.draft)
+        let discarded = MealPhotoModelAPI.discardedDraft(from: rig.draft)
+        rig.api.onDiscard = { [api = rig.api] in api.draftResult = .success(discarded) }
 
         await rig.model.save()
         #expect(!rig.model.canEdit)
@@ -335,7 +338,7 @@ struct MealPhotoReviewModelTests {
         #expect(rig.api.confirms.first == rig.api.confirms.last)
 
         await rig.model.leave()
-        #expect(rig.api.calls == ["confirm", "confirm", "discard"])
+        #expect(rig.api.calls == ["confirm", "confirm", "draft", "discard", "draft"])
         #expect(rig.saved.isEmpty)
         #expect(rig.model.state == .discarded)
     }
@@ -379,6 +382,25 @@ struct MealPhotoReviewModelTests {
         #expect(rig.api.discardedIDs == [rig.draft.id])
         #expect(rig.saved.isEmpty)
         #expect(rig.model.state == (readFails ? .discardPending : .discarded))
+    }
+
+    @Test(arguments: [false, true])
+    func leavingAfterAnUnansweredConfirmDeletesAnExpiredOrMissingDraft(missing: Bool) async throws {
+        let rig = try Rig()
+        rig.model.removeRow(rig.model.rows[2].id)
+        rig.api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
+        rig.api.draftResult = if missing {
+            .failure(.http(404, ""))
+        } else {
+            .success(try Fixture.decode(NutritionRecognitionDraft.self, "meal_recognition_draft_expired"))
+        }
+
+        await rig.model.save()
+        await rig.model.leave()
+
+        #expect(rig.api.calls == ["confirm", "draft", "discard"])
+        #expect(rig.api.discardedIDs == [rig.draft.id])
+        #expect(rig.model.state == .discarded)
     }
 
     @MainActor

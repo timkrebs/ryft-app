@@ -26,3 +26,15 @@ verified it.
 | one event per drink adds up to a drink log | **open**: the spec has it. The policy text says each drink logged sends an event, never the drink, amount or caffeine |
 | `status_set` for every write, `normal` included | open: no status value is sent; the `Models+Status.swift` comment was updated |
 | App Privacy label: Health & Fitness under Product Interaction? | for the owner with #345 |
+
+## Codex review r2 (fix-only)
+
+| finding | outcome |
+|---|---|
+| clock rollback extends an expired policy | fixed: deadline on boot-relative uptime from config receipt, saved with the wall time; a reboot or a wall jump > 5 s reads as unknown until the next config (`aRunningQueueLosesCoverageAtExpiry…(rollback:)`, `aRelaunchKeepsThePolicyWindowOnlyOnTheSameBoot`, `aBatchCannotLeaveAfterMonotonicExpiry…`) |
+| legacy `answeredAt` read as config receipt | fixed: only the cached config's `fetchedAt` dates a legacy policy, else unknown (`aLegacyConsentPostWithoutCachedConfigEvidence…`, `aFreshLegacyConfigKeepsOnlyTheRemainder…`) |
+| a refused retry turns a saved photo into a discard | fixed: the first ambiguous submission stays until a confirm or a terminal draft read (`aRateLimitedRetryAfterALostConfirm…`) |
+| reconciliation stalls after one reconnect | fixed: uptime backoff (1 s → 30 s, `Retry-After` honoured) while the binding is current; cancelled on sign-out and account switch (`closingOfflineAfterALostConfirm…`, `leavingTheAccountCancelsPhotoReconciliationBackoff`) |
+
+Lead decision: Codex first keyed the policy window to the process, which dropped policy-gated events after every cold
+start until a config arrived. The brief asks for "unknown after a reboot", so a relaunch on the same boot keeps the window.

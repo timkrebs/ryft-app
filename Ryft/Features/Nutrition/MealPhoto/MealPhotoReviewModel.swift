@@ -316,13 +316,9 @@ final class MealPhotoReviewModel {
         guard canSave else { return }
         state = .saving
         var attemptedBody: Data?
-        let analyticsPeriod = if let submission {
-            submission.analyticsPeriod
-        } else {
-            analytics?.deferredPeriod(for: .mealPhoto(.discarded(analyticsSource)))
-        }
-        let attempted = Submission(items: AnalyticsSmallCount(rows.count), edits: AnalyticsSmallCount(editedRows.count),
-                                   analyticsPeriod: analyticsPeriod)
+        let attempted = submission ?? Submission(
+            items: AnalyticsSmallCount(rows.count), edits: AnalyticsSmallCount(editedRows.count),
+            analyticsPeriod: analytics?.deferredPeriod(for: .mealPhoto(.discarded(analyticsSource))))
         do {
             let body: Data
             if let replayBody {
@@ -342,8 +338,8 @@ final class MealPhotoReviewModel {
             clearSuggestion()
             onSaved(meal)
         } catch {
-            if attemptedBody != nil {
-                submission = Self.mayHaveConfirmed(error) ? attempted : nil
+            if attemptedBody != nil, submission == nil, Self.mayHaveConfirmed(error) {
+                submission = attempted
             }
             await handleSaveFailure(error, attemptedBody: attemptedBody)
         }
@@ -395,7 +391,7 @@ final class MealPhotoReviewModel {
             } catch {
                 discardRequestID = (error as? APIError)?.requestID
                 state = .discardPending
-                pendingDeletion?.enqueue(id, session: session, reconcile: reconcile, didFinish: didFinish)
+                pendingDeletion?.enqueue(id, session: session, reconcile: reconcile, after: error, didFinish: didFinish)
             }
         }.value
     }

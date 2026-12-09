@@ -405,15 +405,30 @@ struct PostHogFenceTests {
         #expect(PostHogFence.blocks(batch, session: PostHogFence.makeSession()), "a session no one authorized")
     }
 
-    @Test func aBatchCannotLeaveAfterPolicyExpiryEvenBeforeTheQueueIsPurged() throws {
+    @Test func aBatchCannotLeaveAfterMonotonicExpiryEvenBeforeTheQueueIsPurged() throws {
         let clock = TestClock()
-        let deadline = clock.now().addingTimeInterval(60)
         let batch = try request("https://eu.i.posthog.com/batch")
-        let session = PostHogFence.makeSession()
-        defer { PostHogFence.revoke() }
-        PostHogFence.authorize(session) { clock.now() < deadline }
+        let destination = try #require(AnalyticsDestination(AnalyticsFixture.config))
+        let fake = try Fake()
+        try? FileManager.default.removeItem(at: testProject)
+        let sink = sinkWithBuildDropped(root: fake.root, defaults: AnalyticsRig.freshDefaults())
+        defer {
+            sink.stop()
+            fake.remove()
+            try? FileManager.default.removeItem(at: testProject)
+        }
+        let validity = Analytics.PolicyValidity(received: .zero, deadline: .seconds(60), receivedWall: clock.now())
+        #expect(sink.setBatchValidity(validity, clock: clock))
+        #expect(sink.start(destination, newID: false))
+        let session = try #require(sink.fenceSession)
         #expect(!PostHogFence.blocks(batch, session: session))
-        clock.advance(by: .seconds(60))
+        clock.advance(by: .seconds(30))
+        clock.set(clock.now().addingTimeInterval(-3))
+        #expect(!PostHogFence.blocks(batch, session: session))
+        clock.advance(by: .seconds(30))
+        #expect(PostHogFence.blocks(batch, session: session))
+        let renewed = Analytics.PolicyValidity(received: .seconds(60), deadline: .seconds(120), receivedWall: clock.now())
+        #expect(!sink.setBatchValidity(renewed, clock: clock))
         #expect(PostHogFence.blocks(batch, session: session))
     }
 

@@ -87,9 +87,10 @@ final class PostHogSink: AnalyticsSink {
         return true
     }
 
-    func setBatchValidity(_ validity: Range<Date>?, clock: AppClock) {
-        isBatchValid = validity.map { window in { @Sendable in window.contains(clock.now()) } }
-        if let fenceSession { PostHogFence.authorize(fenceSession, whileValid: isBatchValid) }
+    func setBatchValidity(_ validity: Analytics.PolicyValidity?, clock: AppClock) -> Bool {
+        isBatchValid = validity.map { window in { @Sendable in window.contains(clock) } }
+        guard let fenceSession else { return true }
+        return PostHogFence.authorize(fenceSession, whileValid: isBatchValid) != .expired
     }
 
     /// Tests only: send what the SDK holds now (it would on its timer, at `flushAt` or in the background).

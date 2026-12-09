@@ -15,22 +15,34 @@ final class MealPhotoPendingDeletion {
         let session: MealPhotoSession
         let reconcile: Bool
         let didFinish: (Resolution) -> Void
+        var retryAt: Duration?
+        var delay: Duration = .seconds(1)
     }
 
     private let connectivity: ConnectivityMonitor
+    private let clock: AppClock
     private var pending: [UUID: Request] = [:]
     private var retryTask: Task<Void, Never>?
+    private var backoffTask: Task<Void, Never>?
 
-    init(connectivity: ConnectivityMonitor) {
+    init(connectivity: ConnectivityMonitor, clock: AppClock) {
         self.connectivity = connectivity
+        self.clock = clock
         connectivity.onChange { [weak self] online in
-            if online { Task { await self?.retry() } }
+            if online {
+                Task { await self?.retry() }
+            } else {
+                self?.backoffTask?.cancel()
+            }
         }
     }
 
-    func enqueue(_ id: UUID, session: MealPhotoSession, reconcile: Bool, didFinish: @escaping (Resolution) -> Void) {
+    func enqueue(_ id: UUID, session: MealPhotoSession, reconcile: Bool, after error: Error,
+                 didFinish: @escaping (Resolution) -> Void) {
         guard session.isCurrent else { return }
         pending[id] = Request(session: session, reconcile: reconcile, didFinish: didFinish)
+        if connectivity.isOnline { deferRetry(id, after: error) }
+        scheduleBackoff()
     }
 
     static func finish(_ id: UUID, session: MealPhotoSession, reconcile: Bool) async throws -> Resolution {
@@ -79,22 +91,29 @@ final class MealPhotoPendingDeletion {
         }
     }
 
-    func retry() async {
+    func retry() async { await retry(dueOnly: false) }
+
+    private func retry(dueOnly: Bool) async {
         if let retryTask {
             await retryTask.value
             return
         }
         guard connectivity.isOnline, !pending.isEmpty else { return }
+        backoffTask?.cancel()
+        backoffTask = nil
         let task = Task { [weak self] in
             guard let self else { return }
-            defer { retryTask = nil }
-            await retryPending()
+            defer {
+                retryTask = nil
+                scheduleBackoff()
+            }
+            await retryPending(dueOnly: dueOnly)
         }
         retryTask = task
         await task.value
     }
 
-    private func retryPending() async {
+    private func retryPending(dueOnly: Bool) async {
         for id in Array(pending.keys) {
             guard connectivity.isOnline, !Task.isCancelled else { return }
             guard let request = pending[id] else { continue }
@@ -102,18 +121,57 @@ final class MealPhotoPendingDeletion {
                 pending[id] = nil
                 continue
             }
+            if dueOnly, request.retryAt.map({ $0 <= clock.uptime() }) != true { continue }
             do {
                 let outcome = try await Self.finish(id, session: request.session, reconcile: request.reconcile)
                 guard pending[id]?.claim == request.claim else { continue }
                 pending[id] = nil
+                guard request.session.isCurrent, !Task.isCancelled else { continue }
                 request.didFinish(outcome)
             } catch {
-                if !request.session.isCurrent, pending[id]?.claim == request.claim { pending[id] = nil }
+                guard pending[id]?.claim == request.claim else { continue }
+                if request.session.isCurrent {
+                    deferRetry(id, after: error)
+                } else {
+                    pending[id] = nil
+                }
             }
+        }
+    }
+
+    private func deferRetry(_ id: UUID, after error: Error) {
+        guard var request = pending[id] else { return }
+        if error is ResolutionPending || FailureKind.of(error) == .transient {
+            let serverDelay = Duration.seconds(RetryPolicy.retryAfter(error) ?? 0)
+            request.retryAt = clock.uptime() + max(request.delay, serverDelay)
+            request.delay = min(request.delay * 2, .seconds(30))
+        } else {
+            request.retryAt = nil
+        }
+        pending[id] = request
+    }
+
+    private func scheduleBackoff() {
+        backoffTask?.cancel()
+        backoffTask = nil
+        guard retryTask == nil, connectivity.isOnline else { return }
+        pending = pending.filter { $0.value.session.isCurrent }
+        guard let deadline = pending.values.compactMap(\.retryAt).min() else { return }
+        backoffTask = Task { [weak self, clock] in
+            do {
+                try await clock.sleep(untilUptime: deadline)
+                try Task.checkCancellation()
+                self?.backoffTask = nil
+                await self?.retry(dueOnly: true)
+            } catch {}
         }
     }
 
     func forget() {
         pending.removeAll()
+        backoffTask?.cancel()
+        retryTask?.cancel()
     }
+
+    deinit { backoffTask?.cancel() }
 }

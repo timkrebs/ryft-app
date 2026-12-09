@@ -197,14 +197,15 @@ struct AnalyticsPolicyGateTests {
         let config = RemoteConfig(flags: [FeatureFlag.analyticsEnabled.rawValue: true], evaluatedAt: now, ttlSec: 60,
                                   privacyPolicyVersion: Self.december17, analytics: AnalyticsFixture.config)
         disk.saveDocument(FlagStore.Cached(config: config, fetchedAt: now), key: FlagStore.cacheKey(account), at: now)
-        let policy = ConsentState.Record(policyVersion: Self.december17, answeredAt: now, ttl: 60)
+        clock.advance(by: .seconds(60))
+        // A consent POST just answered. Only the config document dates the policy for analytics.
+        let policy = ConsentState.Record(policyVersion: Self.december17, answeredAt: clock.now(), ttl: 60)
         disk.saveDocument(policy, key: ConsentState.key(account), at: now)
         defaults.set(Analytics.OptIn.optedIn.rawValue, forKey: Analytics.answerKey(account))
         defaults.set(gated.map(\.name), forKey: Analytics.queueCoversKey)
         let sink = FakeAnalyticsSink()
         let event = try #require(beta.first)
         sink.capture(event.name, properties: event.properties)
-        clock.advance(by: .seconds(60))
 
         let flags = FlagStore(store: disk, defaults: defaults, account: account)
         let env = AppEnvironment(settings: Settings(defaults: defaults), health: MockHealthStore(), liveAPI: api, demoAPI: api,
@@ -234,7 +235,8 @@ struct AnalyticsPolicyGateTests {
         #expect(sink.captures.map(\.name) == [event.name, ungated.name])
     }
 
-    @Test func aRunningQueueLosesCoverageAtExpiryEvenAfterAnotherConsentAnswer() async throws {
+    @Test(arguments: [0, 3, 25])
+    func aRunningQueueLosesCoverageAtExpiryEvenAfterAnotherConsentAnswer(rollback: Int) async throws {
         let clock = TestClock()
         let sink = FakeAnalyticsSink()
         let env = AppEnvironment.test(clock: clock, auth: .preview(signedIn: true), flags: [.analyticsEnabled: true],
@@ -248,14 +250,108 @@ struct AnalyticsPolicyGateTests {
         let event = try #require(beta.first)
         env.analytics.track(event)
         #expect(sink.queued.map(\.name) == [event.name])
-        try #require(await eventually { clock.pendingDeadlines.contains(now.addingTimeInterval(60)) })
+        try #require(await eventually { clock.pendingUptimeDeadlines == [.seconds(60)] })
         clock.advance(by: .seconds(30))
         env.consent.consented(to: Self.december17, at: clock.now())
-        clock.advance(by: .seconds(30))
+        clock.set(clock.now().addingTimeInterval(-TimeInterval(rollback)))
+        clock.advance(by: .seconds(29))
+        #expect(env.analyticsPolicy.inForce == (rollback == 25 ? nil : Self.december17))
+        clock.advance(by: .seconds(1))
         #expect(await eventually { sink.queued.isEmpty })
         #expect(env.analyticsPolicy.inForce == nil)
+        env.analytics.track(event)
         env.analytics.track(ungated)
         #expect(sink.queued.map(\.name) == [ungated.name])
+    }
+
+    @Test func aLegacyConsentPostWithoutCachedConfigEvidenceDoesNotOpenThePolicyGate() throws {
+        let clock = TestClock()
+        let sink = FakeAnalyticsSink()
+        let env = AppEnvironment.test(clock: clock, auth: .preview(signedIn: true), flags: [.analyticsEnabled: true],
+                                      analyticsSink: sink)
+        try #require(env.flags as? StaticFlags).analytics = AnalyticsFixture.config
+        let account = try #require(env.auth.accountID)
+        let record = ConsentState.Record(policyVersion: Self.current, answeredAt: clock.now())
+        env.persistence.saveDocument(record, key: ConsentState.key(account), at: clock.now())
+        env.consentedPolicyVersion = { Self.current }
+
+        env.analytics.setOptIn(true)
+        for event in earlier + [ungated] { env.analytics.track(event) }
+
+        #expect(env.analyticsPolicy.inForce == nil)
+        #expect(sink.queued.map(\.name) == [ungated.name])
+    }
+
+    @Test func aFreshLegacyConfigKeepsOnlyTheRemainderOfItsOriginalTTL() throws {
+        let clock = TestClock()
+        let env = AppEnvironment.test(clock: clock, auth: .preview(signedIn: true))
+        let account = try #require(env.auth.accountID)
+        let fetchedAt = clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: fetchedAt, ttlSec: 60, privacyPolicyVersion: Self.current)
+        env.persistence.saveDocument(FlagStore.Cached(config: config, fetchedAt: fetchedAt),
+                                     key: FlagStore.cacheKey(account), at: fetchedAt)
+        clock.advance(by: .seconds(59))
+        let record = ConsentState.Record(policyVersion: Self.older, answeredAt: clock.now())
+        env.persistence.saveDocument(record, key: ConsentState.key(account), at: clock.now())
+
+        #expect(env.analyticsPolicy.inForce == Self.current)
+        clock.set(clock.now().addingTimeInterval(-3))
+        clock.advance(by: .seconds(1))
+        env.consent.reload()
+        #expect(env.analyticsPolicy.inForce == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aRelaunchKeepsThePolicyWindowOnlyOnTheSameBoot(reboot: Bool) async throws {
+        let clock = TestClock()
+        let boot = clock.now()
+        let disk = TrainStore(inMemory: true)
+        let defaults = AnalyticsRig.freshDefaults()
+        let auth = AuthService.preview(signedIn: true)
+        let sink = FakeAnalyticsSink()
+        func launch(clock: TestClock) throws -> AppEnvironment {
+            let env = AppEnvironment.test(clock: clock, auth: auth, flags: [.analyticsEnabled: true],
+                                          analyticsSink: sink, persistence: disk, defaults: defaults)
+            try #require(env.flags as? StaticFlags).analytics = AnalyticsFixture.config
+            env.consentedPolicyVersion = { Self.december17 }
+            return env
+        }
+
+        clock.advance(by: .seconds(10))
+        let now = clock.now()
+        let config = RemoteConfig(flags: [:], evaluatedAt: now, ttlSec: 60, privacyPolicyVersion: Self.december17)
+        let event = try #require(beta.first)
+        do {
+            let first = try launch(clock: clock)
+            first.consent.received(config, at: now, binding: AccountBinding(first))
+            first.analytics.setOptIn(true)
+            first.analytics.track(event)
+            #expect(sink.queued.map(\.name) == [event.name])
+        }
+
+        clock.advance(by: .seconds(5))
+        // A separate clock models a new process. Its uptime starts over only if the device rebooted.
+        let restartClock = TestClock(now: reboot ? clock.now() : boot)
+        if !reboot { restartClock.advance(by: clock.uptime()) }
+        let restarted = try launch(clock: restartClock)
+        if !reboot {
+            #expect(restarted.analyticsPolicy.inForce == Self.december17)
+            restarted.analytics.track(event)
+            #expect(sink.queued.map(\.name) == [event.name, event.name])
+            restartClock.advance(by: .seconds(54))
+            #expect(restarted.analyticsPolicy.inForce == Self.december17)
+            restartClock.advance(by: .seconds(1))
+            #expect(await eventually { sink.queued.isEmpty })
+            restarted.analytics.track(event)
+            #expect(sink.queued.isEmpty)
+            return
+        }
+        #expect(restarted.analyticsPolicy.inForce == nil)
+        restarted.analytics.track(event)
+        #expect(sink.queued.isEmpty)
+        restarted.consent.received(config, at: restarted.clock.now(), binding: AccountBinding(restarted))
+        restarted.analytics.track(event)
+        #expect(sink.queued.map(\.name) == [event.name])
     }
 
     @Test(arguments: [-3_600, 3_600])

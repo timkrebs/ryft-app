@@ -33,7 +33,7 @@ final class AppEnvironment {
     let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
-    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor)
+    lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor, clock: clock)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
     let content: ContentSource
@@ -96,7 +96,7 @@ final class AppEnvironment {
     var analyticsPolicy: Analytics.PolicyStanding {
         let withdrawn = consentWithdrawn
         let answer = consent.analyticsConfigPolicy
-        let validity = answer?.validity.flatMap { $0.contains(clock.now()) ? $0 : nil }
+        let validity = answer?.validity.flatMap { $0.contains(clock) ? $0 : nil }
         return .init(consented: withdrawn ? nil : consentedPolicyVersion(),
                      inForce: validity == nil ? nil : answer?.version,
                      consentWithdrawn: withdrawn, validity: validity)
