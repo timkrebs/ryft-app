@@ -167,6 +167,12 @@ per account in the admin routes. A test pins both paths.
   scope's value before its root appears, so account B never keeps account A's design (review class 3). PR 2 tests a
   cold launch with a delayed answer that turns the flag on, and a switch from an account with the flag on to one
   without it. The override row says "after restart".
+- **The local override is device-wide, on purpose.** `FlagStore`'s saved overrides are one dictionary per device and
+  survive an account switch; that is the reviewer's tool, not a rollout, so the account-switch rule above covers
+  remote values only. PR 2 tests the two cases apart: a remote on/off pair across a switch, and an override that stays
+  on across a switch. Captures use the launch argument `-RyftFlags app.design_ryft` (on for that launch, never saved),
+  and `scripts/screenshots.sh` gets a flag-on mode in PR 2, so a clean simulator compares the light system, not
+  Nocturne, with the Figma frames.
 - **`app.glass` is ignored while `app.design_ryft` is on.** Glass stays off and is removed at cutover.
 - Tests that pin the flag count or list (search `RyftTests` for `FeatureFlag` and `allCases`, trap 7) change in PR 2.
 

@@ -9,9 +9,12 @@ files:
    0016, L27)" with "the Ryft light system (ADR 0031): paper and panel grounds, ink text, Inter and IBM Plex Mono, 1 pt
    lines, radius 0, five topic colours with primary and tint, tabular numbers", and in the reading list replace
    `design/brand-board.png` with `docs/work/2026-12-09-ryft-light/` (tokens, type, frames).
-2. `.claude/agents/ui-validator.md`, line 23: compare with "the screen's Figma frame
-   (`docs/work/2026-12-09-ryft-light/figma/frames.md`, `figma/frames/<key>.*`) with `app.design_ryft` on, and with
-   ADR 0031 and `tokens.md`" instead of `design/brand-board.png`.
+   Lines 24–28: deliverables are light only, with `app.design_ryft` on (no dark and light pair).
+2. `.claude/agents/ui-validator.md`, lines 18–24: capture with the flag on (`-RyftFlags app.design_ryft`, or
+   `scripts/screenshots.sh` in its flag-on mode from PR 2), light only, at default and AX3; compare with "the
+   screen's Figma frame (`docs/work/2026-12-09-ryft-light/figma/frames.md`, `figma/frames/<key>.*`), ADR 0031 and
+   `tokens.md`" instead of `design/brand-board.png`; take spacing from the frame's design context instead of the old
+   18 pt card spacing.
 3. `.claude/skills/ryft-app-conventions/SKILL.md`: replace rule 8 with:
 
 ```markdown
