@@ -49,6 +49,7 @@ enum UploadPath: Sendable {
     /// A meal photo's capture and every `POST /v1/nutrition/recognition/image` attempt (`MealPhotoAvailability`, through
     /// `AppEnvironment.mealPhotoGate`): health data, so it waits for the same consent as every other upload.
     case mealPhoto
+    case nutritionDiary
 }
 
 /// What an upload's request does with health data.

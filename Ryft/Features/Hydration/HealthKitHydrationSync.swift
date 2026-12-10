@@ -74,7 +74,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
                     if sync.owner == owner { sync.denied = !sync.health.canWrite(.water) }
                     return
                 }
-                guard sync.owner == owner else { return }
+                guard sync.owner == owner, sync.isAvailable else { return }
                 sync.settings.requestedAccess = true
             }
             let allowed = sync.health.canWrite(.water)

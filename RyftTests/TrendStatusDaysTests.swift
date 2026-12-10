@@ -250,7 +250,7 @@ struct TrendStatusDaysTests {
     /// The marks show only while `today.recommendation` is on, nothing about a withdrawal is open, and RYFT confirms a
     /// grant: derived at read time, whatever the cache holds.
     @Test func gateOffOrWithdrawnShowsNoMarks() async throws {
-        let api = MockPlatformAPI()
+        let api = MockPlatformAPI(flags: ["today.recommendation": true])
         let clock = TestClock()
         let env = AppEnvironment.test(api: api, clock: clock, flags: [.todayRecommendation: true])
         let state = AppState(env: env)

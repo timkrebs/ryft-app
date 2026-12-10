@@ -17,7 +17,7 @@ private struct Graph {
 
     /// Noon on the frozen mock day so clock advances and platform reads use the same fixture day.
     init(seed: @escaping @Sendable (Date) -> [SportActivity] = { _ in [] },
-         flags: [FeatureFlag: Bool] = [.todayMyDay: true], online: Bool = true) {
+         flags: [FeatureFlag: Bool] = [.todayMyDay: true, .activitiesManual: true], online: Bool = true) {
         let day = MockData.today
         clock = TestClock(now: Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day)
         api = MockPlatformAPI(activities: MockActivitiesSource(now: { [clock] in clock.now() }, seed: seed))

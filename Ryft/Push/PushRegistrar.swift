@@ -110,6 +110,14 @@ final class PushRegistrar {
 
     // MARK: lifecycle
 
+    func allowsCategory(_ id: String) -> Bool {
+        id != NotificationCategory.coachGuardrail.rawValue || env.coachBriefEnabled
+    }
+
+    func updateCategories() {
+        env.notifier.setCategories(Set(PushCategories.all.filter { allowsCategory($0.identifier) }))
+    }
+
     func readAuthorizationStatus() async {
         status = await env.notifier.authorizationStatus()
         hasReadAuthorization = true
@@ -120,7 +128,7 @@ final class PushRegistrar {
     /// Not behind the invite gate, where the platform refuses the `POST` (review S-1).
     func refresh() async {
         await readAuthorizationStatus()
-        env.notifier.setCategories(PushCategories.all)
+        updateCategories()
         guard isEnabled, env.auth.isSignedIn, isAllowed, !isInviteBlocked else { return }
         env.notifier.registerForRemoteNotifications()
         await send()

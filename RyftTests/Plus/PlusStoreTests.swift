@@ -267,7 +267,7 @@ struct PlusStoreTests {
         #expect(await kit.syncCount == 0)
     }
 
-    @Test func readsEntitlementWithPurchaseFlagOffAndWarnsForAnAutoRenewingPurchase() throws {
+    @Test func keepsTheEntitlementAndAppStoreRenewalWarningWhilePlusIsOff() throws {
         let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
         rig.seed(rig.active)
         #expect(!rig.store.offersPurchase)

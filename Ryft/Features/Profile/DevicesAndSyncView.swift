@@ -62,7 +62,7 @@ struct DevicesAndSyncView<Header: View, Extra: View>: View {
                 }
                 seen.padding(.top, DevicesSpec.seenGap)
                 health.padding(.top, GroupedListSpec.groupSpacing)
-                if showDirectConnections {
+                if showDirectConnections, direct.current == nil || !direct.providers.isEmpty || direct.loadFailure != nil {
                     directConnections.padding(.top, GroupedListSpec.groupSpacing)
                 }
                 #if DEBUG

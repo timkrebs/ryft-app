@@ -252,23 +252,22 @@ enum FeatureFlag: String, CaseIterable, Identifiable, Sendable {
     case recoveryCheckin = "recovery.checkin"
     /// RYFT Age requires a naming privacy version. A bare 404 hides it.
     case ageEnabled = "age.enabled"
-    /// The daily brief, strain target and status. A bare 404 hides the brief.
+    /// The daily brief and athlete status. A bare 404 hides the brief.
     case todayRecommendation = "today.recommendation"
 
     var id: String { rawValue }
 
-    /// Used when the platform omits a flag. The beta shows features by default, with six exceptions that start off:
-    /// `nutrition.enabled`, `nutrition.recognition`, `plus.enabled`, `push.enabled`, `app.glass` and `app.design_ryft`.
+    /// RFT-220: core features ship on. Features outside the beta await an explicit rollout.
     var compiledDefault: Bool {
         switch self {
-        case .nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled: return false
-        case .trainEnabled, .sleepPlanner, .todayRedesign, .coachEnabled, .physiologyCard, .syncGzip, .devicesSetup,
-             .todayMyDay, .activitiesManual, .activitiesRecording, .activityLiveHR, .trainImport,
-             .nutritionDiaryEnabled, .hydrationEnabled, .focusedSession, .analyticsEnabled, .notificationsReminders,
-             .structureV2, .recoveryCheckin, .ageEnabled, .todayRecommendation:
+        case .trainEnabled, .sleepPlanner, .todayRedesign, .physiologyCard, .syncGzip, .devicesSetup,
+             .todayMyDay, .focusedSession, .analyticsEnabled, .notificationsReminders, .structureV2,
+             .recoveryCheckin, .ageEnabled:
             return true
-        // Appearance rollouts (ADR 0029, ADR 0031) start off.
-        case .appGlass, .designRyft: return false
+        case .todayRecommendation, .coachEnabled, .nutritionEnabled, .nutritionRecognition, .plusEnabled,
+             .nutritionDiaryEnabled, .hydrationEnabled, .activitiesRecording, .activityLiveHR, .activitiesManual,
+             .trainImport, .appGlass, .pushEnabled, .designRyft:
+            return false
         }
     }
 }
@@ -305,6 +304,8 @@ enum NutritionAccess: Hashable {
 }
 
 extension FeatureFlagProvider {
+    func usesGlass(designRyft: Bool) -> Bool { newest(.appGlass) && !designRyft }
+
     var designRyftLatched: Bool { isOn(.designRyft) }
 
     func remoteValue(_ flag: FeatureFlag) -> Bool? { nil }

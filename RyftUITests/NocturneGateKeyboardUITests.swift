@@ -100,7 +100,7 @@ final class NocturneGateKeyboardUITests: XCTestCase {
     /// with the keyboard up in Notes, Save is hittable.
     @MainActor
     func testAddActivitySaveIsHittableWithTheKeyboardUp() throws {
-        let app = launchDemo(openMyDayDaysBack: 0)
+        let app = launchDemo(openMyDayDaysBack: 0, extra: ["-RyftFlags", "activities.manual"])
         let plus = app.buttons["myday.add"]
         XCTAssertTrue(plus.waitForExistence(timeout: wait), "the plus menu")
         plus.tap()

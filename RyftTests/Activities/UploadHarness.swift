@@ -43,7 +43,8 @@ final class UploadHarness {
     let env: AppEnvironment
 
     init(online: Bool = true, signedIn: Bool = true) {
-        env = .test(api: api, clock: clock, auth: signedIn ? nil : .preview(signedIn: false), online: online)
+        env = .test(api: api, clock: clock, auth: signedIn ? nil : .preview(signedIn: false),
+                    flags: [.activitiesManual: true, .activitiesRecording: true], online: online)
         env.uploader.random = { $0.lowerBound }
         // Closed until the app connects the onboarding's gate; these tests are about what happens past it.
         env.uploader.gate = { _ in nil }

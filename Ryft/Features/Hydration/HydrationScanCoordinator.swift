@@ -188,7 +188,7 @@ final class HydrationScanCoordinator {
         showLogged(unsavedBanner)
     }
 
-    private func clearScan() {
+    func clearScan() {
         scanGeneration += 1
         dismissPresentation()
         dismissBanner()

@@ -205,25 +205,9 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
     private let initialRecognitionMemory: RecognitionMemorySetting?
     private var recognitionMemoryRows: [RecognitionMemoryRow]?
     var syncResponse = SyncResponse(samples: 0, sleep: 0, workouts: 0, daysTouched: [])
-    /// Demo data shows the features that ship dark for accounts: the tracker setup (`devices.setup`), My Day and
-    /// activities.
-    var remoteConfig = RemoteConfig(flags: MockPlatformAPI.demoFlags, evaluatedAt: .now, ttlSec: 21_600,
-                                    privacyPolicyVersion: MockData.policyVersion,
-                                    privacyPolicyUrl: "https://ryftlab.de/privacy")
-    static let demoFlags: [String: Bool] = {
-        var on: [FeatureFlag] = [.devicesSetup, .todayMyDay, .activitiesManual]
-        #if DEBUG
-        // Never in a Release demo before the release PR that adds the location background mode and turns
-        // recording on (design.md §8.5, §10 → Flags): App Review can open demo data.
-        on += [.activitiesRecording, .activityLiveHR]
-        // The training import, until the PR that turns it on for accounts.
-        on += [.trainImport]
-        // The coach brief stays on the platform's allow-list until the January privacy version (D358), and App Review
-        // can open demo data in Release.
-        on += [.todayRecommendation]
-        #endif
-        return Dictionary(uniqueKeysWithValues: on.map { ($0.rawValue, true) })
-    }()
+    /// Demo follows the beta scope, with tracker setup and My Day explicitly enabled.
+    var remoteConfig: RemoteConfig
+    static let demoFlags = [FeatureFlag.devicesSetup.rawValue: true, FeatureFlag.todayMyDay.rawValue: true]
     /// The account's stored notification settings. `me()` and `patchNotifications` serve them as the platform does:
     /// `COACH_GUARDRAIL` only while `today.recommendation` is on (`servedPrefs`).
     var prefs = NotificationPrefs.allOn
@@ -342,7 +326,10 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
 
     init(screens: RyftDataSource = MockDataSource.shared, train: TrainDataSource = MockTrainSource.shared,
          activities: MockActivitiesSource = MockActivitiesSource(), trainImport: MockTrainImportSource? = nil,
-         recognitionMemory: RecognitionMemorySetting? = nil, recoveryDemo: RecoveryDemo? = nil) {
+         recognitionMemory: RecognitionMemorySetting? = nil, recoveryDemo: RecoveryDemo? = nil,
+         flags: [String: Bool] = MockPlatformAPI.demoFlags) {
+        remoteConfig = RemoteConfig(flags: flags, evaluatedAt: .now, ttlSec: 21_600, privacyPolicyVersion: MockData.policyVersion,
+                                    privacyPolicyUrl: "https://ryftlab.de/privacy")
         self.screens = screens
         self.recoveryDemo = recoveryDemo
         self.train = train

@@ -428,27 +428,25 @@ struct HydrationStoreTests {
         #expect(!rig.defaultsHaveDeletes)
     }
 
-    @Test(arguments: [true, false])
-    func deletesBypassTheDataGateAndFlag(_ flag: Bool) async throws {
+    @Test func disabledHydrationSendsErasuresAndResumesTheHeldDrink() async throws {
         let rig = HydrationRig()
         let stored = rig.log()
         let tag = rig.tag()
         await rig.seed(tags: [tag], logs: [stored])
         rig.env.connectivityMonitor.update(false)
-        let flags = try #require(rig.env.flags as? StaticFlags)
-        flags.overrides[.hydrationEnabled] = flag
-        rig.env.hydrationGate = { write in flag && write == .data ? .gate(.consentRequired) : nil }
         let id = rig.drink()
         rig.store.undo(stored.clientLogId)
         rig.store.deleteTag(tag.tagId)
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = false
         await rig.goOnline()
-
-        #expect(rig.api.calls.prefix(2) == [.deleteLog(stored.clientLogId), .deleteTag(tag.tagId, tag.revision)])
-        #expect(rig.api.calls.contains(.changes("seed")) == flag)
-        #expect(rig.store.todayLogs.map(\.clientLogId) == [id])
-        #expect(rig.disk?.queue.count == 1)
+        #expect(rig.api.calls == [.deleteLog(stored.clientLogId), .deleteTag(tag.tagId, tag.revision)])
+        #expect(rig.disk?.queue.map(\.write.logID) == [id])
         #expect(!rig.defaultsHaveDeletes)
-        #expect(rig.store.syncState == (flag ? .waitingForConsent : .idle))
+        flags.overrides[.hydrationEnabled] = true
+        await rig.store.sync()
+        #expect(Array(rig.api.calls.suffix(2)) == [.create(id), .changes("seed")])
+        #expect(rig.disk?.queue.isEmpty == true)
     }
 
     @Test func aConfirmedErasureSupersedesAnEarlierHeldEditToThatTag() async throws {
@@ -457,9 +455,10 @@ struct HydrationStoreTests {
         await rig.seed(tags: [tag])
         rig.env.connectivityMonitor.update(false)
         let flags = try #require(rig.env.flags as? StaticFlags)
-        flags.overrides[.hydrationEnabled] = false
+        rig.env.hydrationGate = { write in write == .data ? .gate(.consentRequired) : nil }
         rig.store.updateTag(tag.tagId, input: rig.tagInput.atRevision(tag.revision))
         rig.store.deleteTag(tag.tagId)
+        flags.overrides[.hydrationEnabled] = false
         await rig.goOnline()
         #expect(rig.api.calls == [.deleteTag(tag.tagId, tag.revision)])
         #expect(rig.store.liveTags.isEmpty)

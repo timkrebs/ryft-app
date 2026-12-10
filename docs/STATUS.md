@@ -1,5 +1,27 @@
 # Status — 2026-12-07
 
+## 2026-12-10 · The beta ships the core (RFT-220)
+
+- Done (committed locally on `feat/beta-core-scope`, not pushed: the owner's device check comes first).
+  - Compiled defaults: the coach (`today.recommendation`, `coach.enabled`), `nutrition.diary_enabled`,
+    `hydration.enabled`, `activities.manual`, `activities.recording`, `activity.live_hr` and `train.import` are now off;
+    the pilot, the photo log, Plus, glass, push and Ryft light stay off. Demo data follows the beta.
+  - The strain target (range, needle; reasons on Strain) shows whenever `score.strain_target` is served, without the
+    coach. The platform serves it with `today.recommendation` only until D433 (`today.strain_target`) is deployed.
+  - Every entry point of an off feature is gone. A link to one lands on Today. A request gate in `APIClient`
+    (`FeatureRoute`) refuses an off feature's writes and reads.
+  - Queued writes wait on the phone and go out when the flag returns. Erasures, withdrawals and the account export
+    always go through.
+- Verified on the iOS 27.2 simulator only:
+  - `make lint`, `make style`, and a build for testing with `RYFT_STRICT_WARNINGS=YES`.
+  - The full Unit plan on the pre-final build: 5 failures. Four were tests assuming the old on defaults (fixed), and one
+    was an App Attest timing flake under 3 workers. The 29 suites touched since then pass: 368 tests, including
+    `PresentedRootTests` and `ReduceMotionScanTests`.
+  - Every UI smoke class passes, `NutritionUITests` and `StoreSmokeUITests` re-run after their fixes.
+- Code and security reviews: two rounds each, in `docs/work/2026-12-10-beta-scope/review.md`.
+- Open: the device checklist (owner), then the push and the PR. Platform D433 for the strain target. Collides with
+  Ryft light 4a in `TodayView.swift`, `TodayTiles.swift` and the strings catalog.
+
 ## 2026-12-08 · Meal photo recognition memory (M12)
 
 - Done. The meal photo review marks remembered food choices and uses their proposed portions. Profile → Privacy and

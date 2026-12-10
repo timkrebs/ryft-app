@@ -321,9 +321,42 @@ struct NutritionDayLayoutTests {
 
         NutritionOverviewURLProtocol.release()
         #expect(try await save.value.clientRequestId == oldDraft.clientRequestId)
-        #expect(first.pending == nil)
+        #expect(first.pending == newDraft)
         let relaunched = NutritionDiaryModel(env: env, api: api, account: account, timezone: "UTC")
         #expect(relaunched.pending == newDraft)
+    }
+
+    @Test func pendingMealReadsUseTheCacheUntilTheStoreIsWiped() throws {
+        let env = AppEnvironment.test()
+        let account = try #require(env.auth.accountID)
+        let key = "nutrition.pending.\(account)"
+        let meal = draft(id: UUID())
+        env.persistence.saveDocument(meal, key: key, at: Self.today)
+        #expect(env.mealOutbox.pending(account, in: env) == meal)
+        env.persistence.removeDocument(key: key)
+        #expect(env.mealOutbox.pending(account, in: env) == meal)
+        env.persistence.wipe()
+        #expect(env.mealOutbox.pending(account, in: env) == nil)
+    }
+
+    @Test func aPersistedMealWaitsAcrossRelaunchUntilDiaryReturns() async throws {
+        let env = AppEnvironment.test(clock: TestClock(now: Self.today))
+        let account = try #require(env.auth.accountID)
+        let api = diaryAPI()
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let meal = draft(id: fixture.clientRequestId)
+        env.accountDocuments?.saveDocument(meal, key: "nutrition.pending.\(account)", at: Self.today)
+        let outbox = env.mealOutbox
+        let importer = TrainImportUploader(env: env)
+        ScreenModels.observeRollouts(in: env, importUploader: importer, mealAPI: api, importClosed: {}, updated: {})
+        await outbox.resume(in: env, api: api)
+        #expect(NutritionOverviewURLProtocol.requests.isEmpty)
+        #expect(outbox.pending(account, in: env) == meal)
+        let flags = try #require(env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        #expect(await eventually { outbox.pending(account, in: env) == nil })
+        #expect(NutritionOverviewURLProtocol.requests.map(\.path) == ["/v1/nutrition/meals"])
+        #expect(outbox.pending(account, in: env) == nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -487,7 +520,7 @@ struct NutritionDayLayoutTests {
 
     private func makeCoachedDiary() throws -> (TestClock, MockPlatformAPI, NutritionDiaryModel, CoachBriefModel) {
         let clock = TestClock(now: Self.today)
-        let platform = MockPlatformAPI()
+        let platform = MockPlatformAPI(flags: ["today.recommendation": true])
         let env = AppEnvironment.test(api: platform, clock: clock, flags: [.nutritionEnabled: true, .todayRecommendation: true])
         let grant = Consent(policyVersion: "2026-12-01", grantedAt: clock.now())
         env.confirmedConsent = { grant }

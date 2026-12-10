@@ -58,11 +58,13 @@ final class DeepLinkRouter {
             _ = await state.env.auth.handle(url)
             return
         }
+        // Signed out, the flags are the compiled defaults, not the account's: the link waits as it came, and `route`
+        // checks its feature once it's opened for the account (`openPending`).
         guard canNavigate else {
             pending = link
             return
         }
-        await route(link)?.value
+        await route(link.available(hydration: state.env.flags.newest(.hydrationEnabled)))?.value
     }
 
     /// After sign-in: the link that arrived before it.
@@ -85,7 +87,7 @@ final class DeepLinkRouter {
         profileIsPresented = false
         guard let link = afterProfileDismissal else { return }
         afterProfileDismissal = nil
-        if canNavigate { route(link) } else { pending = link }
+        if canNavigate || link == .closedFeature { route(link) } else { pending = link }
     }
 
     @discardableResult
@@ -99,8 +101,14 @@ final class DeepLinkRouter {
         }
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: state.env.clock.now())
-        switch link {
+        switch link.available(hydration: state.env.flags.newest(.hydrationEnabled)) {
         case .today:
+            state.selectedTab = .today
+        case .closedFeature:
+            requestedJournalDay = nil
+            state.showsQuickLog = false
+            state.quickLogDestination = nil
+            state.reselect(.today)
             state.selectedTab = .today
         case .day(let day):
             // Today's scores live on Today; an earlier day on Strain's week strip.

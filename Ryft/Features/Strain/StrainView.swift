@@ -170,6 +170,14 @@ struct StrainPage: View {
                                numeralStyle: content.numeralStyle,
                                pendingLabel: content.board.look == .loading ? StrainBoard.loadingLabel : nil)
                     .padding(.top, StrainLayout.numeralGap)
+                if !content.board.targetReasons.isEmpty {
+                    GroupedCard(Text("Why this target")) {
+                        ForEach(Array(content.board.targetReasons.enumerated()), id: \.offset) { _, reason in
+                            Text(reason.line).font(.ryft(.body)).frame(maxWidth: .infinity, alignment: .leading).padding()
+                        }
+                    }
+                    .padding(.top, StrainLayout.tilesGap)
+                }
                 zones
                 StrainTiles(board: content.board)
                     .padding(.top, StrainLayout.tilesGap)
@@ -333,6 +341,13 @@ enum StrainPreview {
         }
     }
 
+    static func targetContent() -> StrainPageContent {
+        var detail = MockData.detail(for: today)
+        detail.score.strainTarget = StrainTarget(min: 11.2, max: 15.2, recovery: 72, recoverySource: .wearable,
+                                                form: nil, formState: nil, reasons: ["recovery_high"])
+        return content(mockDetail: detail)
+    }
+
     static func prior(_ day: Date) -> [TrendPoint] {
         (1..<MetricDelta.windowDays).map { offset in
             let key = DayFormat.string(from: DayFormat.shift(day, days: -offset))
@@ -384,7 +399,12 @@ enum StrainPreview {
     StrainView().previewEnvironment(.preview(flags: [.todayMyDay: true]))
 }
 
-#Preview("Strain · loading") {
+#Preview("Strain · target and reasons") {
+    let content = StrainPreview.targetContent()
+    NavigationStack { StrainPage(content: content) }.previewEnvironment()
+}
+
+#Preview("Strain · loading without target") {
     NavigationStack { StrainPage(content: StrainPreview.content(loading: true)) }
         .previewEnvironment()
 }

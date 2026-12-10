@@ -89,18 +89,18 @@ final class PlusStore {
         eligible && flagsAreCurrent && flagAllowsStoreKit
     }
 
-    private var flagAllowsStoreKit: Bool {
+    var flagAllowsStoreKit: Bool {
         env.flags.isOn(.plusEnabled) && env.flags.newest(.plusEnabled)
     }
 
     var warnsBeforeDeletion: Bool {
         guard eligible, let plus = cachedUser?.plus else { return false }
-        return plus.source == .appStore && plus.willRenew
+        return plus.active && plus.source == .appStore && plus.willRenew
     }
 
     func access(_ feature: PlusFeature) -> PlusAccess {
         guard eligible, flagsAreCurrent else { return .notOffered }
-        let flagOn = env.flags.isOn(feature.flag) && (feature != .nutritionPhoto || env.flags.newest(feature.flag))
+        let flagOn = env.flags.isOn(feature.flag) && env.flags.newest(feature.flag)
         return PlusAccess.resolve(feature, flagOn: flagOn, config: env.flags.plusConfig,
                                   plus: cachedUser?.plus, now: env.clock.now())
     }
@@ -336,7 +336,7 @@ final class PlusStore {
 
     func revalidateIfStale() async {
         inBackground = false
-        guard eligible, let plus = cachedUser?.plus, plus.active, !plus.isFreshAndActive(at: env.clock.now()) else { return }
+        guard flagAllowsStoreKit, eligible, let plus = cachedUser?.plus, plus.active, !plus.isFreshAndActive(at: env.clock.now()) else { return }
         try? await repository.refreshUser(mode: .latest)
     }
 

@@ -110,6 +110,7 @@ final class ScreenModels {
         trainImport.gate = { [onboarding] in onboarding.uploadGate(for: .trainImport, write: $0) }
         state.env.recoveryGate = { [onboarding] in onboarding.uploadGate(for: .recovery, write: $0) }
         state.env.hydrationGate = { [onboarding] in onboarding.uploadGate(for: .hydration, write: $0) }
+        state.env.nutritionDiaryGate = { [onboarding] in onboarding.uploadGate(for: .nutritionDiary) }
         state.env.mealPhotoGate = { [onboarding] in onboarding.uploadGate(for: .mealPhoto) }
         // The launch check's sync status reaches the sync (an operator's re-sync request), with when it was asked for: the
         // sync's ledger counts from then (code review round 2, 9).
@@ -248,7 +249,28 @@ final class ScreenModels {
             }
         }
         // Analytics' gate reads the newest config, pending or shown: a kill switch acts now, not on the next screen.
-        env.flags.onNewest = { [weak env] in env?.analytics.reevaluate() }
+        func updateHealthScope(_ env: AppEnvironment) {
+            let account = (env.flags as? FlagStore)?.nutritionPilotAccount
+            (env.health as? HealthKitManager)?.nutritionPilotAccount.withLock { $0 = account }
+        }
+        updateHealthScope(env)
+        var drinks = env.hydrationEnabled
+        Self.observeRollouts(in: env, importUploader: trainImport, importClosed: { [weak importer] in importer?.rolloutClosed() }) {
+            [weak env, weak push, weak importer, weak hydration, weak hydrationScan, weak hydrationHealth] in
+            guard let env else { return }
+            env.analytics.reevaluate()
+            updateHealthScope(env)
+            push?.updateCategories()
+            importer?.configReceived()
+            if drinks != env.hydrationEnabled {
+                drinks = env.hydrationEnabled
+                if !drinks {
+                    hydrationScan?.clearScan()
+                    hydration?.pauseForFlag()
+                    hydrationHealth?.retryPending()
+                }
+            }
+        }
         // And when the sign-in, demo data or the consent standing changes: a withdrawal drops the queue now.
         env.analytics.observeInputs()
         env.crashReporting.observeInputs()
@@ -263,6 +285,37 @@ final class ScreenModels {
         // A gate or the import over the Profile sheet (`app.structure_v2`) keeps it open: a link waits for its Done.
         router.holdsProfile = { [onboarding, importer] in
             onboarding.sheetStep != nil || importer.flow != nil || importer.showsUnavailable
+        }
+    }
+
+    static func observeRollouts(in env: AppEnvironment, importUploader: TrainImportUploader, mealAPI: APIClient? = nil,
+                                importClosed: @escaping () -> Void, updated: @escaping () -> Void) {
+        var manual = env.flags.newest(.activitiesManual)
+        var recording = env.flags.newest(.activitiesRecording)
+        var imports = env.flags.newest(.trainImport)
+        var diary = env.flags.nutritionAccess != .unavailable
+        env.flags.onNewest = { [weak env, weak importUploader] in
+            guard let env else { return }
+            updated()
+            let nextManual = env.flags.newest(.activitiesManual)
+            let nextRecording = env.flags.newest(.activitiesRecording)
+            if manual != nextManual || recording != nextRecording {
+                manual = nextManual
+                recording = nextRecording
+                env.uploader.featuresChanged()
+            }
+            if imports != env.flags.newest(.trainImport) {
+                imports = env.flags.newest(.trainImport)
+                if imports {
+                    Task { await importUploader?.resume() }
+                } else {
+                    importUploader?.pauseForFlag()
+                    importClosed()
+                }
+            }
+            let available = env.flags.nutritionAccess != .unavailable
+            if !diary && available { Task { await env.mealOutbox.resume(in: env, api: mealAPI) } }
+            diary = available
         }
     }
 
@@ -294,7 +347,7 @@ final class ScreenModels {
             // The check-in's outbox replays once the confirmed gate opens (never on the 204 alone).
             let recoveryCheckin = recoveryCheckin
             Task { await recoveryCheckin.load() }
-        case .hydration, .mealPhoto:
+        case .hydration, .mealPhoto, .nutritionDiary:
             break
         }
     }

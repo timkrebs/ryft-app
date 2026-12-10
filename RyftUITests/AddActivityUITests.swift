@@ -16,11 +16,11 @@ final class AddActivityUITests: XCTestCase {
     }
 
     private func launch(extra: [String] = []) -> XCUIApplication {
-        launchDemo(openMyDayDaysBack: 0, extra: extra)
+        launchDemo(openMyDayDaysBack: 0, extra: ["-RyftFlags", "activities.manual"] + extra)
     }
 
     /// `activities.manual` off for this launch (Debug: the saved overrides, which beat demo's remote config).
-    private static let manualOff = ["-flags.overrides", "<dict><key>activities.manual</key><false/></dict>"]
+    private static let manualOff = ["-RyftFlagsOff", "activities.manual"]
 
     private func day(daysBack back: Int) -> String { dayString(daysBack: back) }
 
@@ -32,7 +32,7 @@ final class AddActivityUITests: XCTestCase {
 
     /// Waits for the full screen with today's night loaded.
     private func openMyDay(extra: [String] = []) -> XCUIApplication {
-        let app = launch(extra: extra)
+        let app = launch(extra: ["-RyftFlags", "activities.manual"] + extra)
         XCTAssertTrue(app.otherElements["myday.view"].waitForExistence(timeout: wait), "the full My Day screen")
         XCTAssertTrue(app.buttons["myday.view.row.sleep.\(day(daysBack: 0))"].waitForExistence(timeout: wait), "today's night")
         return app

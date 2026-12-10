@@ -64,6 +64,7 @@ struct AddSleepSheet: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
+        .onChange(of: model.enabled, initial: true) { _, on in if !on { dismiss() } }
         .confirmationDialog(Text("Delete this sleep entry?"), isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button(role: .destructive) {
                 model.delete()

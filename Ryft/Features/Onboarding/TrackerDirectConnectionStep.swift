@@ -2,6 +2,7 @@ import SwiftUI
 
 /// An optional step before Apple Health. The provider catalog decides which selected trackers can be linked.
 struct TrackerDirectConnectionStep: View {
+    var connections = DirectConnectionsModel()
     let providers: [String]
     let account: String
     let api: any DirectConnectionsAPI
@@ -12,14 +13,13 @@ struct TrackerDirectConnectionStep: View {
     let finish: () -> Void
 
     @Environment(\.appEnvironment) private var env
-    @State private var connections = DirectConnectionsModel()
 
     var body: some View {
         OnboardingScreen(title: Text("Connect your tracker"),
                          lead: Text("Sign in with your tracker service to choose what data to share with RYFT."),
                          showsLockup: showsLockup, progress: progress) {
             VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
-                ForEach(providers, id: \.self) { provider in connectionCard(provider) }
+                ForEach(connections.providers.filter { providers.contains($0.id) }) { row in connectionCard(row) }
                 if let failure = connections.actionFailure ?? connections.loadFailure {
                     InlineMessage(message: failure.message, systemImage: "exclamationmark.circle")
                 }
@@ -45,7 +45,7 @@ struct TrackerDirectConnectionStep: View {
         }
         .task(id: account) {
             connections.setAccount(account)
-            await refresh()
+            if connections.current == nil { await refresh() }
         }
         .onChange(of: env.connectivity.isOnline) { _, online in
             if online { Task { await refresh() } }
@@ -53,14 +53,14 @@ struct TrackerDirectConnectionStep: View {
         .onDisappear { connections.setAccount(nil) }
     }
 
-    private func connectionCard(_ provider: String) -> some View {
-        let row = connections.providers.first { $0.id == provider }
+    private func connectionCard(_ row: DirectProviderRow) -> some View {
+        let provider = row.id
         let garmin = provider == "garmin"
         let name = garmin ? Text("Garmin Connect") : Text("Suunto")
         return GroupedCard {
-            GroupedRow.value(name, value: status(row), icon: "applewatch",
+            GroupedRow.value(name, value: Text(verbatim: row.status.title), icon: "applewatch",
                              identifier: "wear.connect.status.\(provider)")
-            if row?.canConnect == true {
+            if row.canConnect {
                 GroupedRow.action(garmin ? Text("Sign in to Garmin Connect") : Text("Sign in to Suunto"),
                                   systemImage: "arrow.up.right", busy: connections.activeProvider == provider,
                                   identifier: "wear.connect.\(provider)") {
@@ -72,11 +72,6 @@ struct TrackerDirectConnectionStep: View {
                 .disabled(!env.connectivity.isOnline || connections.loading || connections.activeProvider != nil)
             }
         }
-    }
-
-    private func status(_ row: DirectProviderRow?) -> Text {
-        if let row { return Text(verbatim: row.status.title) }
-        return connections.loading ? Text("Checking availability") : Text("Currently unavailable")
     }
 
     private func refresh() async {

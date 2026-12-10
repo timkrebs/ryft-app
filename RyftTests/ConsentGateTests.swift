@@ -104,7 +104,7 @@ private final class ConsentHarness {
         api.now = { clock.now() }
         env = AppEnvironment(settings: settings, health: health, liveAPI: api, demoAPI: api, auth: auth,
                              persistence: documents ?? persistence, clock: clock, notifier: MockNotifier(),
-                             flags: StaticFlags([:]), connectivity: .preview(online: online), defaults: defaults,
+                             flags: StaticFlags([.activitiesManual: true]), connectivity: .preview(online: online), defaults: defaults,
                              demoOverride: demo ? nil : false)
         env.reads.random = { $0.lowerBound }
         env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)

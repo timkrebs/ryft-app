@@ -214,6 +214,9 @@ struct MealPhotoFlowModelTests {
     @Test(arguments: [false, true])
     func leavingTheAccountCancelsPhotoReconciliationBackoff(signOut: Bool) async throws {
         let rig = try PlusRig(kit: MockStoreKitClient())
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        flags.overrides[.nutritionRecognition] = true
         rig.state.bindAccountHooks(rig.env.auth, apiStatus: APIStatus())
         let api = MealPhotoModelAPI()
         api.confirmResults = [.failure(.transport(URLError(.networkConnectionLost)))]
@@ -371,6 +374,9 @@ struct MealPhotoFlowModelTests {
     @Test(arguments: ["offline", "transport", "server", "account-switch"])
     func f4_failedDiscardClearsTheSuggestionAndRetriesOnlyForItsAccount(failure: String) async throws {
         let account = try PlusRig(kit: MockStoreKitClient())
+        let flags = try #require(account.env.flags as? StaticFlags)
+        flags.overrides[.nutritionDiaryEnabled] = true
+        flags.overrides[.nutritionRecognition] = true
         let rig = Rig()
         rig.session = MealPhotoSession(api: rig.api, env: account.env)
         let pendingDeletion = MealPhotoPendingDeletion(connectivity: rig.connectivity, clock: rig.clock)
@@ -403,6 +409,15 @@ struct MealPhotoFlowModelTests {
         #expect(review.clarifications.isEmpty)
         #expect(rig.api.discardedIDs == (failure == "offline" ? [] : [draft.id]))
 
+        flags.overrides[.nutritionRecognition] = false
+        let session = try #require(rig.session)
+        let change = AIConsentPost(choice: .granted, policyVersion: "test", appVersion: "test", revision: "test", purpose: .mealPhoto)
+        let priorPosts = rig.api.posts.count
+        do {
+            try await session.perform { try await $0.postAIConsent(change) }
+            Issue.record("A disabled photo flow sent a consent change")
+        } catch is CancellationError {}
+        #expect(rig.api.posts.count == priorPosts)
         rig.api.discardError = nil
         switch failure {
         case "account-switch":
@@ -419,6 +434,11 @@ struct MealPhotoFlowModelTests {
             rig.connectivity.update(true)
             #expect(await eventually(timeout: .seconds(5)) { review.state == .discarded })
             #expect(rig.api.discardedIDs == (failure == "offline" ? [draft.id] : [draft.id, draft.id]))
+        }
+        if failure != "account-switch" {
+            flags.overrides[.nutritionRecognition] = true
+            try await session.perform { try await $0.postAIConsent(change) }
+            #expect(rig.api.posts.count == priorPosts + 1)
         }
     }
 

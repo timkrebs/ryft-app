@@ -80,16 +80,20 @@ enum TodayStrainBand: Equatable, Sendable, CaseIterable {
 
     /// Prefer the brief for the displayed day when it is at least as recent as the score.
     static func targetZone(score: DailyScore?, brief: CoachBrief?) -> ClosedRange<Double>? {
+        target(score: score, brief: brief)?.zone
+    }
+
+    static func target(score: DailyScore?, brief: CoachBrief?) -> (zone: ClosedRange<Double>, reasons: [String])? {
         guard let score, score.athleteStatus == nil else { return nil }
         if let brief, brief.day == score.day, let asOf = brief.asOf,
            score.computedAt.map({ asOf >= $0 }) ?? true {
             if brief.stance == .paused { return nil }
             if let target = brief.train.strainTarget, let zone = targetZone(min: target.min, max: target.max) {
-                return zone
+                return (zone, [])
             }
         }
         guard let target = score.strainTarget else { return nil }
-        return targetZone(min: target.min, max: target.max)
+        return targetZone(min: target.min, max: target.max).map { ($0, target.reasons) }
     }
 
     private static func targetZone(min: Double, max: Double) -> ClosedRange<Double>? {

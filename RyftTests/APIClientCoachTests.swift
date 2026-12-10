@@ -91,7 +91,7 @@ struct MockCoachBriefTests {
     private static let berlinMorning = Date(timeIntervalSince1970: 1_796_288_400)
 
     private func api(now: Date = berlinMorning, timeZone: String = "Europe/Berlin") -> MockPlatformAPI {
-        let api = MockPlatformAPI()
+        let api = MockPlatformAPI(flags: ["today.recommendation": true])
         api.now = { now }
         api.recoveryTimeZone = timeZone
         return api
@@ -291,16 +291,11 @@ struct CoachBriefFlagTests {
         func known(_ flag: FeatureFlag) -> Bool? { newest(flag) }
     }
 
-    @Test func theFlagDefaultsOnAndDebugDemoSendsIt() {
+    @Test func theCoachDefaultsOffInTheAppAndDemo() {
         let flag = FeatureFlag.todayRecommendation
-        #expect(flag.rawValue == "today.recommendation")
-        #expect(flag.compiledDefault)
-        #expect(StaticFlags().isOn(flag))
-        #if DEBUG
-        #expect(MockPlatformAPI.demoFlags[flag.rawValue] == true)
-        #else
+        #expect(!flag.compiledDefault)
+        #expect(!StaticFlags().isOn(flag))
         #expect(MockPlatformAPI.demoFlags[flag.rawValue] == nil)
-        #endif
         #expect(MockPlatformAPI().remoteConfig.flags[flag.rawValue] == MockPlatformAPI.demoFlags[flag.rawValue])
     }
 

@@ -67,12 +67,76 @@ struct APIClientStatusTests {
     let sleeps = SleepLog()
     let base = URL(string: "https://api.test")!
 
-    private func client(sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil) -> APIClient {
+    private func client(sleep: (@Sendable (Int) async throws -> Void)? = nil, status: APIStatus? = nil,
+                        allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) -> APIClient {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [StubURLProtocol.self]
         let sleeps = self.sleeps
         return APIClient(session: URLSession(configuration: config), tokens: tokens,
-                         sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status)
+                         sleep: sleep ?? { sleeps.record($0) }, baseURL: base, status: status, allowsFeature: allowsFeature)
+    }
+
+    @MainActor
+    @Test func transportAllowsDeclinesDeletesAndCoreRoutesWithFeaturesOff() async throws {
+        let c = client(allowsFeature: { _ in false })
+        StubURLProtocol.script([.init(status: 204), .init(status: 204), .init(status: 204), .init(status: 200)])
+        let id = UUID()
+        let path = "/v1/hydration/logs/\(id)"
+        await #expect(throws: CancellationError.self) { _ = try await c.data("POST", path: path, body: ["water": 200]) }
+        await #expect(throws: CancellationError.self) {
+            try await c.postAIConsent(.init(choice: .granted, policyVersion: "policy", appVersion: "test", purpose: .mealPhoto))
+        }
+        try await c.postAIConsent(.init(choice: .declined, policyVersion: "policy", appVersion: "test", purpose: .mealPhoto))
+        _ = try await c.data("DELETE", path: path, body: Optional<Int>.none)
+        try await c.discardMealRecognition(id: id)
+        _ = try await c.data("GET", path: "/v1/days", body: Optional<Int>.none)
+        #expect(StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST", "DELETE", "DELETE", "GET"])
+    }
+
+    @MainActor
+    @Test func anActivityRemovalCanStartACoreCoordinatorRunWithTheManualFlagOff() async throws {
+        let h = UploadHarness()
+        let id = try #require(h.save())
+        await h.uploader.flush()
+        h.env.connectivityMonitor.update(false)
+        h.uploader.deleted(id)
+        let flags = try #require(h.env.flags as? StaticFlags)
+        flags.overrides = [:]
+        let c = client(allowsFeature: { $0.isAvailable(in: flags) })
+        StubURLProtocol.script([.init(status: 200), .init(status: 200)])
+        let steps = FakeSteps(clock: h.clock)
+        steps.touched = []
+        steps.onUpload = {
+            _ = try? await c.data("GET", path: "/v1/days", body: Optional<Int>.none)
+            _ = try? await c.data("POST", path: "/v1/sync", body: ["test": 1], base: self.base)
+        }
+        let coordinator = SyncCoordinator(steps: steps, clock: h.clock)
+        var run: Task<Void, Never>?
+        h.uploader.onRemoved = { _, _ in
+            #expect(APIClient.uploadFeature == nil)
+            run = Task { _ = await coordinator.run(.userInitiated) }
+        }
+        h.env.connectivityMonitor.update(true)
+        await h.uploader.flush()
+        let started = try #require(run)
+        await started.value
+        #expect(StubURLProtocol.requests.compactMap { $0.url?.path } == ["/v1/days", "/v1/sync"])
+    }
+
+    @MainActor
+    @Test func automaticMealRetryRechecksConsentBeforeItsNextAttempt() async throws {
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
+        let account = try #require(env.auth.accountID)
+        let meal = NutritionMealWrite(clientRequestId: UUID(), consumedAt: env.clock.now(), timezone: "UTC", mealType: "dinner",
+                                      inputMethod: "manual_search", name: "", notes: "",
+                                      items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+        env.persistence.saveDocument(meal, key: "nutrition.pending.\(account)", at: env.clock.now())
+        let c = client(sleep: { _ in await MainActor.run { env.nutritionDiaryGate = { .gate(.consentRequired) } } })
+        StubURLProtocol.script([.init(status: 503, headers: ["Retry-After": "1"]), .init(status: 200)])
+        await env.mealOutbox.resume(in: env, api: c)
+        #expect(env.nutritionDiaryGate() == .gate(.consentRequired))
+        #expect(StubURLProtocol.requests.count == 1)
+        #expect(env.mealOutbox.pending(account, in: env) == meal)
     }
 
     private func get(_ c: APIClient) async throws -> Data {
@@ -92,7 +156,7 @@ struct APIClientStatusTests {
     @MainActor
     @Test func glucoseBatchesRequireExplicitPilotAccessAndCurrentConsentAtDispatch() async throws {
         let platform = MockPlatformAPI()
-        let env = AppEnvironment.test(api: platform)
+        let env = AppEnvironment.test(api: platform, flags: [.nutritionDiaryEnabled: true])
         let flags = try #require(env.flags as? StaticFlags)
         let account = try #require(env.auth.accountID)
         let repository = Repository(env: env)
@@ -199,7 +263,8 @@ struct APIClientStatusTests {
         let combined = daily.dropLast() + #","meals":[],"next_offset":null}"#
         let served = StubURLProtocol.Reply(status: 200, body: Data(combined.utf8))
         StubURLProtocol.script([missing, missing])
-        let env = AppEnvironment.test()
+        // The diary is off by default since RFT-220; this test is about a served diary going missing.
+        let env = AppEnvironment.test(flags: [.nutritionDiaryEnabled: true])
         let account = try #require(env.auth.accountID)
         let model = NutritionDiaryModel(env: env, api: client(), account: account, timezone: "UTC")
 

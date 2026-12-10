@@ -13,7 +13,7 @@ final class CoachRowsUITests: XCTestCase {
 
     /// Jonas's brief: its Why sheet is longer than the screen, so opening at a section must scroll to it.
     private func launch(tab: String) -> XCUIApplication {
-        launchDemo(extra: ["-RyftFlags", "app.structure_v2,today.recommendation", "-RyftTab", tab, "-RyftCoachBrief", "jonas"])
+        launchDemo(extra: ["-RyftFlags", "app.structure_v2,today.recommendation,nutrition.diary_enabled", "-RyftTab", tab, "-RyftCoachBrief", "jonas"])
     }
 
     private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
@@ -141,7 +141,7 @@ final class CoachRowsUITests: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         var arguments = ["-demoMode", "YES", "-RyftTab", tab, "-coachMarks.today.done", "YES",
                          "-AppleLanguages", "(\(setting.language))", "-AppleLocale", setting.locale,
-                         "-RyftFlags", "app.structure_v2,today.recommendation", "-RyftCoachBrief", "jonas"]
+                         "-RyftFlags", "app.structure_v2,today.recommendation,nutrition.diary_enabled", "-RyftCoachBrief", "jonas"]
         // A simulator may carry the Mac's "24-Hour Time" off, which outranks the region: the locale's own clock.
         arguments += ["-AppleICUForce12HourTime", "NO"]
         if setting.ax3 {

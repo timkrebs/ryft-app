@@ -119,6 +119,10 @@ Store "What's New".
   ranges, never what you searched or ate.
 
 ### Changed
+- The beta shows the core features. The coach, the food diary, hydration, manual activities, the CSV import and Plus
+  are off for now (RFT-220). Anything you saved with them stays on your iPhone and in your account.
+- Today and Strain show your strain target whenever your daily score includes it, also without the coach. Strain says
+  what shaped it.
 - Today has a compact header with sync freshness just below it. The readiness orbit shows the score and its seven-day
   change, and the My Day card opens your day.
 - TestFlight builds offer Continue with Apple and Continue with Google. Email sign-in and Create account are no longer available in these builds (RFT-195). An account that still signs in by email only is asked to add Apple or Google sign-in before it logs out, so it can get back in.

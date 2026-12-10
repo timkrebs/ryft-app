@@ -6,7 +6,7 @@ import Testing
 /// A repository on an in-memory store of its own, so a test can read the rows as they are on disk.
 @MainActor
 private struct TrendRig {
-    let api = MockPlatformAPI()
+    let api = MockPlatformAPI(flags: ["today.recommendation": true])
     let clock = TestClock()
     let store = TrainStore(inMemory: true)
     let env: AppEnvironment

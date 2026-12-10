@@ -127,7 +127,7 @@ final class MyDayViewModel {
     // MARK: adding and editing (`activities.manual`)
 
     /// Add activity, Add sleep, edit and delete (behind `activities.manual`).
-    var addsManually: Bool { env.flags.isOn(.activitiesManual) }
+    var addsManually: Bool { env.flags.newest(.activitiesManual) }
 
     /// Add activity and Add sleep reach 14 days back (plan D2-1).
     func canAdd(on day: Date) -> Bool {

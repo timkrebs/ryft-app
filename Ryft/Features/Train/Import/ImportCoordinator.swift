@@ -25,6 +25,7 @@ final class ImportCoordinator {
         case upload
     }
     /// E6: opened while signed out; shown after sign-in.
+    private var awaitingConfig: (AccountBinding, [ImportFileAccess.Loaded])?
     private(set) var signedOutFiles: [ImportFileAccess.Loaded]?
 
     /// A workout is running (`TrainCoordinator.active`): never interrupt it (E7). Set by the app.
@@ -61,7 +62,7 @@ final class ImportCoordinator {
     }
 
     /// `train.import`: with it off no entry point shows and an opened file isn't read.
-    var isEnabled: Bool { env.flags.isOn(.trainImport) }
+    var isEnabled: Bool { env.flags.newest(.trainImport) }
     private var hasAccount: Bool { env.isDemo || env.auth.isSignedIn }
 
     /// The name of the file waiting (E7, E9), for the quiet row on My Plans and Profile → Data.
@@ -114,12 +115,16 @@ final class ImportCoordinator {
         guard !hasAccount || isEnabled else {
             // E10: nothing is read, and a copy iOS made for us goes at once (privacy S1).
             ImportFileAccess.removeOwnedCopies(files)
-            showsUnavailable = true
             return true
         }
         let loaded = await ImportFileAccess.load(files)
         await receive(loaded)
         return true
+    }
+
+    func openFile(_ url: URL, router: DeepLinkRouter) async {
+        await open([url])
+        if hasAccount, !isEnabled { await router.open(.closedFeature) }
     }
 
     /// Files already in memory, routed by what the app is doing (ui.md §3.3).
@@ -129,11 +134,7 @@ final class ImportCoordinator {
             signedOutFiles = loaded
             return
         }
-        guard isEnabled else {
-            // E10 after a sign-in: this account doesn't import yet; the file is dropped (Files still has it).
-            showsUnavailable = true
-            return
-        }
+        guard isEnabled else { return }
         if isWorkoutActive() || uploader.hasUnfinishedJob {
             waitingFiles = loaded
             waitingFor = isWorkoutActive() ? .workout : .upload
@@ -171,11 +172,17 @@ final class ImportCoordinator {
     /// Demo data on or off: nothing in memory crosses between demo and the account, a file waiting for a sign-in
     /// included.
     func demoModeChanged() {
+        signedOutFiles = nil
+        awaitingConfig = nil
+        rolloutClosed()
+    }
+
+    func rolloutClosed() {
+        showsUnavailable = false
         flow = nil
         replacement = nil
         waitingFiles = nil
         waitingFor = nil
-        signedOutFiles = nil
     }
 
     /// Signed in, signed out or another account. A file opened while signed out is shown now; anything of a previous
@@ -185,9 +192,24 @@ final class ImportCoordinator {
         replacement = nil
         waitingFiles = nil
         waitingFor = nil
+        awaitingConfig = nil
         guard signedIn, let loaded = signedOutFiles else { return }
         signedOutFiles = nil
-        await receive(loaded)
+        if env.flags.known(.trainImport) == nil {
+            awaitingConfig = (AccountBinding(env), loaded)
+        } else {
+            await receive(loaded)
+        }
+    }
+
+    func configReceived() {
+        guard let (owner, files) = awaitingConfig, let enabled = env.flags.known(.trainImport) else { return }
+        awaitingConfig = nil
+        guard enabled, owner.isCurrent(in: env) else { return }
+        Task {
+            guard owner.isCurrent(in: env) else { return }
+            await receive(files)
+        }
     }
 
     // MARK: Private

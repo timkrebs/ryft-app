@@ -510,7 +510,7 @@ final class ProfileViewModel {
     /// Profile → Training (Advance to the next exercise) only where Train is on, like the other Train surfaces.
     var showsTraining: Bool { env.flags.isOn(.trainEnabled) }
     /// Profile → Training's import rows (`ImportCoordinator.isEnabled`'s flag), with or without Train.
-    var showsImport: Bool { env.flags.isOn(.trainImport) }
+    var showsImport: Bool { env.flags.newest(.trainImport) }
     /// Profile → Training → Session layout. With the flag off a session is always List, so there is nothing to choose (L5).
     var showsSessionLayout: Bool { env.flags.isOn(.focusedSession) }
 
@@ -633,9 +633,7 @@ final class ProfileViewModel {
         @MainActor func fetchMealPage(_ cursor: UUID?) async throws -> NutritionMealExportPage {
             try Task.checkCancellation()
             guard owner.isCurrent(in: self.env) else { throw CancellationError() }
-            let page = try await self.auth.withBoundAccount(owner) {
-                try await api.nutritionMealExport(after: cursor)
-            }
+            let page = try await self.auth.withBoundAccount(owner) { try await api.nutritionMealExport(after: cursor) }
             guard owner.isCurrent(in: self.env) else { throw CancellationError() }
             return page
         }
@@ -657,11 +655,12 @@ final class ProfileViewModel {
         // a failure is said in the file and before sharing (`DataExport.RyftAgeHistory`), never left out silently.
         let ageExport: (@MainActor () async throws -> RyftAge)? = owner.demo ? nil : fetchAge
         // The status periods (D332), on the export's own binding-guarded read, never through the status sheet's store.
-        // `GET` is outside the beta gate and answered whatever the flag, so it is asked whatever this iPhone's flag says.
         @MainActor func fetchStatus() async throws -> StatusState {
             try Task.checkCancellation()
             guard owner.isCurrent(in: self.env) else { throw CancellationError() }
-            let answer = try await self.auth.withBoundAccount(owner) { try await api.status() }
+            let answer = try await self.auth.withBoundAccount(owner) {
+                try await APIClient.$accountExport.withValue(true) { try await api.status() }
+            }
             guard owner.isCurrent(in: self.env) else { throw CancellationError() }
             return answer
         }

@@ -252,7 +252,10 @@ final class NutritionDiaryModel {
     private(set) var daily: NutritionDaily?
     private(set) var meals: [NutritionMeal] = []
     private(set) var nextOffset: Int?
-    private(set) var pending: NutritionMealWrite?
+    var pending: NutritionMealWrite? {
+        guard let env, let account, hasCurrentAccount else { return nil }
+        return env.mealOutbox.pending(account, in: env)
+    }
     private(set) var loading = false
     private(set) var saving = false
     private(set) var error: String?
@@ -298,7 +301,6 @@ final class NutritionDiaryModel {
         self.repository = repository
         binding = AccountBinding(env)
         date = env.clock.now()
-        pending = env.accountDocuments?.document(NutritionMealWrite.self, key: "nutrition.pending.\(account)")
     }
 
     #if DEBUG
@@ -536,21 +538,12 @@ final class NutritionDiaryModel {
 
     func create(_ meal: NutritionMealWrite) async throws -> NutritionMeal {
         try needsCurrentAccount()
-        guard let api, let env, let binding, let account, let store = env.accountDocuments, !saving
-        else { throw CancellationError() }
-        guard pending == nil || pending == meal else { throw NutritionInputError.pendingMeal }
-        guard !meal.items.isEmpty else { throw NutritionInputError.invalidMeal }
+        guard !saving, let api, let env, let binding, let account else { throw CancellationError() }
         saving = true
         defer { saving = false }
-        let key = "nutrition.pending.\(account)"
-        store.saveDocument(meal, key: key, at: env.clock.now())
-        guard store.document(NutritionMealWrite.self, key: key) == meal else { throw NutritionInputError.storage }
-        pending = meal
-        guard online else { throw NutritionInputError.offline }
-        let saved = try await env.auth.withBoundAccount(binding) { try await api.createNutritionMeal(meal) }
+        let saved = try await env.mealOutbox.save(meal, account: account, api: api, env: env, owner: binding)
         try needsCurrentAccount()
         catalogUsageChanged()
-        clearPending(meal, store: store, key: key)
         return saved
     }
 
@@ -574,15 +567,8 @@ final class NutritionDiaryModel {
     }
 
     func discardPending() {
-        guard hasCurrentAccount, !saving, let pending, let account, let store = env?.accountDocuments else { return }
-        clearPending(pending, store: store, key: "nutrition.pending.\(account)")
+        guard hasCurrentAccount, !saving, let env, let account, let pending else { return }
+        env.mealOutbox.remove(pending, account: account, in: env)
     }
 
-    /// Another diary can replace this draft while a save is out. Only remove the request this diary is clearing.
-    private func clearPending(_ meal: NutritionMealWrite, store: Persistence, key: String) {
-        if store.document(NutritionMealWrite.self, key: key)?.clientRequestId == meal.clientRequestId {
-            store.removeDocument(key: key)
-        }
-        pending = nil
-    }
 }

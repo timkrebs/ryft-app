@@ -43,7 +43,7 @@ struct NutritionEntryView: View {
                                 HydrationDashboardCard(store: screens.hydration, coordinator: screens.hydrationScan,
                                                        healthSync: screens.hydrationHealth)
                             }
-                            if scope == nil || api == nil {
+                            if (scope == nil || api == nil) && env.flags.nutritionAccess != .unavailable {
                                 InlineMessage(message: unavailableMessage, systemImage: "fork.knife", announces: false)
                             }
                         }

@@ -46,14 +46,10 @@ struct PlusProfilePresentation: Equatable, Sendable {
         case renews(Date), ends(Date), paymentNeedsAttention, notConfirmed(asOf: Date), activating, pending, notActiveYet
     }
 
-    /// The slot between the identity row and "You": signed in, not Demo data, and either the account has Plus (or a
-    /// purchase in flight, or its failure), whatever `plus.enabled` says, so its plan and Manage stay reachable, or it has
-    /// none and either the offer may open (`PlusIntroduction.canPresent`: `plus.enabled`, something to buy, and a paid
-    /// benefit shipped in this build) or Restore may run (`PlusStore.usesStoreKit`): a returning subscriber whose
-    /// `/v1/me` reads inactive has no other way to Restore. The slot always opens the Plus page, never the offer.
+    /// A signed-in subscriber or returning purchaser can manage Plus while its rollout is open.
     static func showsSlot(state: PlusState, canPresentOffer: Bool, canRestore: Bool, isSignedIn: Bool,
-                          isDemo: Bool) -> Bool {
-        guard isSignedIn, !isDemo else { return false }
+                          isDemo: Bool, plusEnabled: Bool) -> Bool {
+        guard plusEnabled, isSignedIn, !isDemo else { return false }
         switch state {
         case .active, .stale, .activating, .pending, .failed: return true
         case .none: return canPresentOffer || canRestore
@@ -89,10 +85,6 @@ struct PlusProfilePresentation: Equatable, Sendable {
 
     // MARK: the Account page (B5)
 
-    /// "Deleting your account doesn't cancel an App Store subscription." under the card with Delete account: while
-    /// `plus.enabled` is on (an Apple Account may hold a subscription this account doesn't show), when the account has an App
-    /// Store Plus, and with Demo data on: Delete account still deletes the signed-in account there, whose Plus this iPhone
-    /// can't read while the demo's person is shown (`PlusStore` reads nothing in Demo data).
     static func showsDeletionNote(plusEnabled: Bool, state: PlusState, isDemo: Bool) -> Bool {
         if plusEnabled || isDemo { return true }
         switch state {
@@ -117,13 +109,12 @@ struct PlusProfilePresentation: Equatable, Sendable {
         var offersManage: Bool { self != .none }
     }
 
-    /// From the account's cached server `plus` (nil in Demo data or without one), never from `plus.enabled`: only a
-    /// confirmed App Store Plus (active and current, `.active`) says whether it renews; a stale one that renews keeps the
-    /// renewal sentence (the server's last word). Anything else (no Plus, inactive, a grant, a stale one that won't renew,
-    /// Demo data) gets the general sentence.
-    static func deletionWarning(plus: Plus?, now: Date, isDemo: Bool) -> DeletionWarning {
+    /// While Plus is offered, the account's cached entitlement determines the subscription paragraph.
+    static func deletionWarning(plus: Plus?, now: Date, isDemo: Bool, plusEnabled: Bool) -> DeletionWarning {
+        let state = PlusState.derive(plus: plus, userKnown: true, activity: .idle, now: now)
+        guard showsDeletionNote(plusEnabled: plusEnabled, state: state, isDemo: isDemo) else { return .none }
         guard !isDemo else { return .unknown }
-        switch PlusState.derive(plus: plus, userKnown: true, activity: .idle, now: now) {
+        switch state {
         case .active(let plus) where plus.source == .appStore:
             return plus.willRenew ? .renews : .none
         case .stale(let plus, _) where plus.source == .appStore && plus.willRenew:

@@ -5,6 +5,22 @@ import Testing
 @Suite("Hydration in Apple Health")
 @MainActor
 struct HealthKitHydrationSyncTests {
+    @Test func aDrinkErasureRemovesAppleHealthSamplesWithHydrationOff() async throws {
+        let health = Health()
+        let rig = HydrationRig(online: false, healthStore: health)
+        let sync = try #require(rig.healthSync)
+        await sync.setWritesEnabled(true)
+        let id = rig.drink(caffeine: 30)
+        await rig.store.refreshExternalWater()
+        let saved = try #require(health.saved[id])
+        let flags = try #require(rig.env.flags as? StaticFlags)
+        flags.overrides[.hydrationEnabled] = false
+        rig.store.undo(id)
+        sync.retryPending()
+        #expect(await eventually { Set(health.deleted.flatMap { $0 }) == Set(saved.all) })
+        #expect(health.requests == 1 && !sync.writesEnabled)
+    }
+
     @Test func writeAnalyticsOnlyTrackChanges() async throws {
         let rig = HydrationRig(online: false, healthStore: Health())
         let sync = try #require(rig.healthSync)
@@ -804,7 +820,7 @@ struct HealthKitHydrationSyncTests {
     }
 }
 
-private extension HealthKitHydrationSyncTests {
+extension HealthKitHydrationSyncTests {
     @MainActor
     final class Health: HydrationHealthStore {
         struct Save: Equatable {

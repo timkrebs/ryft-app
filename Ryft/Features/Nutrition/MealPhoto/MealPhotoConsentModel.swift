@@ -28,6 +28,7 @@ final class MealPhotoConsentModel {
     private let appVersion: String
     @ObservationIgnored private var currentRevision: String?
     @ObservationIgnored private var pendingRead: Read?
+    @ObservationIgnored private var readingWithdrawal = false
     private(set) var currentChoice: AIConsentState?
     private(set) var state: State
     private(set) var failure: LocalizedStringResource?
@@ -49,7 +50,9 @@ final class MealPhotoConsentModel {
     func open() async {
         switch state {
         case .loading, .submitting: return
-        default: await read(pendingRead ?? .open)
+        default:
+            if pendingRead == nil { readingWithdrawal = false }
+            await read(pendingRead ?? .open)
         }
     }
 
@@ -80,13 +83,14 @@ final class MealPhotoConsentModel {
             guard canDecline else { return }
             revision = nil
         }
+        readingWithdrawal = choice == .declined
         let previousState = state
         state = .submitting(choice)
         clearFailure()
         let post = AIConsentPost(choice: choice, policyVersion: privacyPolicyVersion ?? "", appVersion: appVersion,
                                  revision: revision, purpose: .mealPhoto)
         do {
-            try await session.perform { try await $0.postAIConsent(post) }
+            try await session.perform(forErasure: choice == .declined) { try await $0.postAIConsent(post) }
             await read(.accepted)
         } catch {
             let response = error as? APIError
@@ -111,7 +115,7 @@ final class MealPhotoConsentModel {
         currentChoice = nil
         pendingRead = reason
         do {
-            let consent = try await session.perform { try await $0.me().mealPhotoConsent }
+            let consent = try await session.perform(forErasure: readingWithdrawal) { try await $0.me().mealPhotoConsent }
             currentChoice = consent?.choice
             pendingRead = nil
             switch reason {

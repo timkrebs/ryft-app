@@ -11,9 +11,12 @@ struct ProfilePageView: View {
     private var rowFacts: ProfileRowFacts {
         var facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     showsAnalytics: env.analytics.showsToggle)
-        facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && state?.user?.mealPhotoConsent?.choice != nil
+        let photo = env.mealPhotoEnabled
+        let choice = state?.user?.mealPhotoConsent?.choice
+        facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && MealPhotoPrivacyCard.isVisible(choice: choice, canGrant: photo)
         facts.showsRecognitionMemory = state?.user?.recognitionMemory != nil
-        facts.hasRecognitionMemoryErasure = state?.recognitionMemoryErasure(for: AccountBinding(env)) != nil
+        let erasure = state?.recognitionMemoryErasure(for: AccountBinding(env))
+        facts.hasRecognitionMemoryErasure = erasure != nil && (photo || erasure != .erased)
         facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
         return facts
     }
@@ -25,7 +28,7 @@ struct ProfilePageView: View {
                 ForEach(ProfilePage.sections(page, facts)) { section in
                     if section.id == .mealPhotoConsent {
                         if let consent = state?.user?.mealPhotoConsent, let choice = consent.choice {
-                            MealPhotoPrivacyCard(choice: choice, policy: screens.profile.policyPage, makeModel: {
+                            MealPhotoPrivacyCard(choice: choice, canGrant: env.mealPhotoEnabled, policy: screens.profile.policyPage, makeModel: {
                                 MealPhotoConsentModel(env: env,
                                                       privacyPolicyVersion: env.consent.latestPolicyVersion ?? consent.policyVersion)
                             }, onChange: refreshPhotoChoice)
@@ -40,8 +43,7 @@ struct ProfilePageView: View {
             }
         }
         .task(id: AccountBinding(env)) {
-            if page == .privacyAndData,
-               state?.user?.aiConsents != nil || facts.showsRecognitionMemory || env.flags.newest(.nutritionRecognition) {
+            if page == .privacyAndData, env.mealPhotoEnabled, state?.user?.aiConsents != nil || facts.showsRecognitionMemory {
                 await refreshPhotoChoice()
             }
         }
@@ -66,7 +68,9 @@ struct ProfilePageCard: View {
     /// subscription, and Manage subscription.
     private var showsDeletionNote: Bool {
         section.rows.contains(.deleteAccount)
-            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.isOn(.plusEnabled), state: screens.plus.state,
+            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.newest(.plusEnabled),
+                                                         state: PlusState.derive(plus: model.accountPlus, userKnown: true,
+                                                                                 activity: .idle, now: env.clock.now()),
                                                          isDemo: model.demoMode)
     }
 

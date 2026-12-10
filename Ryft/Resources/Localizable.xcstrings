@@ -7121,16 +7121,6 @@
         }
       }
     },
-    "Checking availability" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbarkeit wird geprüft"
-          }
-        }
-      }
-    },
     "Checking your account…" : {
       "comment" : "Splash screen: shown after three seconds while RYFT checks the signed-in account.",
       "localizations" : {
@@ -32331,17 +32321,6 @@
         }
       }
     },
-    "You can try again when learning from corrections is available on your account." : {
-      "comment" : "Profile privacy: retrying erasure is unavailable while the server omits the learning setting.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst es erneut versuchen, sobald das Lernen aus Korrekturen für dein Konto verfügbar ist."
-          }
-        }
-      }
-    },
     "You have %lld stickers. Delete one to set up another." : {
       "localizations" : {
         "en" : {
@@ -41801,6 +41780,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wohin die Daten gelangen"
+          }
+        }
+      }
+    },
+    "Your recovery is high today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is high today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute hoch."
+          }
+        }
+      }
+    },
+    "Your recovery is moderate today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is moderate today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute mittel."
+          }
+        }
+      }
+    },
+    "Your recovery is low today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is low today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute niedrig."
+          }
+        }
+      }
+    },
+    "Your recent training load is higher than usual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recent training load is higher than usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingsbelastung war zuletzt höher als üblich."
+          }
+        }
+      }
+    },
+    "Your recent training load is lower than usual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recent training load is lower than usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingsbelastung war zuletzt niedriger als üblich."
+          }
+        }
+      }
+    },
+    "Why this target" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why this target"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum dieser Zielbereich"
           }
         }
       }

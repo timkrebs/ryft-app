@@ -38,7 +38,7 @@ struct WithdrawalHoldModelTests {
                                wipeLocalData: { _ in true },
                                deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
                                postAppleAuthorization: { _ in })
-            env = .test(api: api, clock: clock, auth: auth, flags: [.activitiesManual: true])
+            env = .test(api: api, clock: clock, auth: auth, flags: [.activitiesManual: true, .nutritionDiaryEnabled: true])
             // An account's switch, off (the setting falls back to `demoDefault`, on here): a held switch leaves it so.
             env.settings.demoMode = false
             env.uploader.random = { $0.lowerBound }

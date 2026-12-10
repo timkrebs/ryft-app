@@ -7,6 +7,15 @@ struct DirectConnectionsTests {
     private let now = Date(timeIntervalSince1970: 1_795_537_800)
     private let fixtureTicket = String(repeating: "a1", count: 16)
 
+    @Test func firstRunCanContinueBeforeTheProviderCatalogReturns() async {
+        let model = DirectConnectionsModel()
+        model.setAccount("athlete")
+        #expect(!model.offersStep(for: ["garmin"], account: "athlete"))
+        await model.refresh(DirectConnectionTestAPI(response: available()))
+        #expect(model.offersStep(for: ["garmin"], account: "athlete"))
+        #expect(!model.offersStep(for: ["garmin"], account: "another"))
+    }
+
     @Test func decodesProductionCatalogAndKeepsOnboardingDisabled() async throws {
         let raw = """
         {"connections":[],"available":[],"providers":[
@@ -19,8 +28,7 @@ struct DirectConnectionsTests {
         let model = DirectConnectionsModel()
         model.setAccount("athlete")
         await model.refresh(api)
-        #expect(model.providers.map(\.name) == ["Garmin", "Suunto"])
-        #expect(model.providers.allSatisfy { $0.status == .comingSoon && !$0.canConnect && !$0.canDisconnect })
+        #expect(model.providers.isEmpty)
         await model.link("garmin", api: api, browser: DirectConnectionTestBrowser(), now: { now })
         #expect(api.starts == 0)
     }
@@ -132,7 +140,7 @@ struct DirectConnectionsTests {
     }
 }
 
-private final class DirectConnectionTestAPI: DirectConnectionsAPI {
+final class DirectConnectionTestAPI: DirectConnectionsAPI {
     var response: DirectConnectionsResponse
     var listError: Error?
     let now: Date

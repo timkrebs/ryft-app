@@ -23,7 +23,7 @@ struct PlusProfileTests {
                                   isDemo: Bool = false) -> Bool {
         let intro = PlusIntroduction(env: rig.env, store: rig.store, shipped: shipped)
         return Presentation.showsSlot(state: rig.store.state, canPresentOffer: intro.canPresent,
-                                      canRestore: rig.store.usesStoreKit, isSignedIn: true, isDemo: isDemo)
+                                      canRestore: rig.store.usesStoreKit, isSignedIn: true, isDemo: isDemo, plusEnabled: rig.store.flagAllowsStoreKit)
     }
 
     /// The Plus page's presentation as Profile builds it, with the introduction's gate.
@@ -41,15 +41,15 @@ struct PlusProfileTests {
         #expect(!Self.showsSlot(rig, shipped: MockPlus.shipped))
     }
 
-    @Test func slotShowsWithTheFlagOffWhenTheAccountHasPlus() throws {
+    @Test func slotIsHiddenWithTheFlagOffEvenWhenTheAccountHasPlus() throws {
         let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
         rig.seed(rig.active)
         #expect(!rig.store.offersPurchase)
-        #expect(Self.showsSlot(rig))
-        // Stale too: its plan and Manage stay reachable.
+        #expect(!Self.showsSlot(rig))
+        // An older cached subscription also stays hidden.
         let stale = Self.plus(expiresAt: Date(timeIntervalSince1970: 1))
-        #expect(Presentation.showsSlot(state: .stale(stale, asOf: Date(timeIntervalSince1970: 1)), canPresentOffer: false,
-                                       canRestore: false, isSignedIn: true, isDemo: false))
+        #expect(!Presentation.showsSlot(state: .stale(stale, asOf: Date(timeIntervalSince1970: 1)), canPresentOffer: false,
+                                       canRestore: false, isSignedIn: true, isDemo: false, plusEnabled: false))
     }
 
     @Test func slotShowsForAFreeUserWhenTheOfferCanOpen() throws {
@@ -62,14 +62,14 @@ struct PlusProfileTests {
         let demo = try PlusRig(kit: MockStoreKitClient(), demo: true)
         #expect(!Self.showsSlot(demo, shipped: MockPlus.shipped, isDemo: true))
         let active = PlusState.active(Self.plus())
-        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, canRestore: true, isSignedIn: true, isDemo: true))
+        #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, canRestore: true, isSignedIn: true, isDemo: true, plusEnabled: true))
         #expect(!Presentation.showsSlot(state: active, canPresentOffer: true, canRestore: true, isSignedIn: false,
-                                        isDemo: false))
+                                        isDemo: false, plusEnabled: true))
         #expect(!Presentation.showsSlot(state: .unknown, canPresentOffer: true, canRestore: true, isSignedIn: true,
-                                        isDemo: false))
+                                        isDemo: false, plusEnabled: true))
         for state in [PlusState.activating, .pending, .failed(.unavailable)] {
             #expect(Presentation.showsSlot(state: state, canPresentOffer: false, canRestore: false, isSignedIn: true,
-                                           isDemo: false))
+                                           isDemo: false, plusEnabled: true))
         }
     }
 
@@ -325,14 +325,21 @@ struct PlusProfileTests {
 
     // MARK: the Account page and the delete alert (B5)
 
-    @Test func deletionNoteShowsWithTheFlagOnAnAppStorePlusOrDemoData() {
-        #expect(Presentation.showsDeletionNote(plusEnabled: true, state: .none, isDemo: false))
-        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .none, isDemo: false))
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus()), isDemo: false))
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .stale(Self.plus(), asOf: Self.date), isDemo: false))
-        #expect(!Presentation.showsDeletionNote(plusEnabled: false, state: .active(Self.plus(source: .grant)), isDemo: false))
-        // Demo data: the store reads nothing (`.none`), yet Delete account deletes the signed-in account.
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: .none, isDemo: true))
+    @Test func deletionNoteAndAlertFollowTheCachedAppStoreSubscription() throws {
+        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
+        for flag in [false, true] {
+            for demo in [false, true] {
+                #expect(Presentation.showsDeletionNote(plusEnabled: flag, state: .none, isDemo: demo) == (flag || demo))
+                for state: PlusState in [.active(rig.active), .stale(rig.active, asOf: rig.clock.now())] {
+                    #expect(Presentation.showsDeletionNote(plusEnabled: flag, state: state, isDemo: demo))
+                }
+            }
+        }
+        rig.seed(rig.active)
+        #expect(Self.deletionWarning(rig) == .renews)
+        #expect(Self.deletionWarning(rig, isDemo: true) == .unknown)
+        rig.seed(nil)
+        #expect(Self.deletionWarning(rig) == .none)
     }
 
     @Test func deleteAlertAddsTheSubscriptionParagraphOnlyWhenItRenews() throws {
@@ -345,7 +352,7 @@ struct PlusProfileTests {
         #expect(copy.deleteAccountMessage(.unknown)
             == plain + "\n\nDeleting your account doesn't cancel an App Store subscription.")
 
-        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
+        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: true)
         rig.seed(rig.active)
         #expect(Self.deletionWarning(rig) == .renews)
         rig.seed(Self.plus(willRenew: false))
@@ -355,21 +362,21 @@ struct PlusProfileTests {
 
     /// The delete alert's warning as Profile decides it: the account's cached server `plus` on the rig's clock.
     private static func deletionWarning(_ rig: PlusRig, isDemo: Bool = false) -> Presentation.DeletionWarning {
-        Presentation.deletionWarning(plus: rig.state.repository.user()?.plus, now: rig.clock.now(), isDemo: isDemo)
+        Presentation.deletionWarning(plus: rig.state.repository.user()?.plus, now: rig.clock.now(), isDemo: isDemo,
+                                    plusEnabled: rig.env.flags.newest(.plusEnabled))
     }
 
     // MARK: review round 1
 
-    /// Finding 7: Apple took the money but `/v1/me` shows no active App Store Plus (linking failed), with the flag off:
-    /// the general sentence and Manage subscription, which opens Apple's page (no StoreKit with the flag off).
+    /// While Plus is offered, an inactive subscription gets the general Apple billing message.
     @Test func deletionWithAnInactiveAppStorePlusWarnsInGeneral() throws {
-        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
+        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: true)
         rig.seed(Plus(active: false, source: .appStore, product: MockPlus.monthly.id, expiresAt: Date(timeIntervalSince1970: 1),
                       willRenew: false, inGrace: false, environment: .production))
         let warning = Self.deletionWarning(rig)
         #expect(warning == .unknown)
         #expect(warning.offersManage)
-        #expect(PlusManageSubscriptions.route(flags: rig.env.flags) == .appleSubscriptionsPage)
+        #expect(PlusManageSubscriptions.route(flags: rig.env.flags) == .sheet)
         #expect(PlusManageSubscriptions.appleSubscriptionsURL?.absoluteString == "https://apps.apple.com/account/subscriptions")
         #expect(PlusCopy(locale: Locale(identifier: "en_US")).deleteAccountMessage(warning)
             .hasSuffix("\n\nDeleting your account doesn't cancel an App Store subscription."))
@@ -381,12 +388,12 @@ struct PlusProfileTests {
         for flag in [false, true] {
             let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: flag)
             rig.seed(nil)
-            #expect(Self.deletionWarning(rig) == .unknown)
-            #expect(Self.deletionWarning(rig).offersManage)
+            #expect(Self.deletionWarning(rig) == (flag ? .unknown : .none))
+            #expect(Self.deletionWarning(rig).offersManage == flag)
             rig.seed(Self.plus(source: .grant, willRenew: false))
-            #expect(Self.deletionWarning(rig) == .unknown)
+            #expect(Self.deletionWarning(rig) == (flag ? .unknown : .none))
             rig.seed(Self.plus(source: nil))
-            #expect(Self.deletionWarning(rig) == .unknown)
+            #expect(Self.deletionWarning(rig) == (flag ? .unknown : .none))
             let expiry = try #require(rig.active.expiresAt)
             rig.seed(Self.plus(expiresAt: expiry, willRenew: false))
             rig.clock.set(expiry)
@@ -400,7 +407,7 @@ struct PlusProfileTests {
     /// Finding 7: a confirmed App Store Plus keeps today's alert: the renewal paragraph when it renews (also when RYFT can't
     /// confirm it right now), nothing when it won't.
     @Test func deletionWithAConfirmedAppStorePlusIsPersonal() throws {
-        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
+        let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: true)
         rig.seed(rig.active)
         #expect(rig.active.source == .appStore && rig.active.willRenew)
         #expect(Self.deletionWarning(rig) == .renews)
@@ -416,7 +423,8 @@ struct PlusProfileTests {
         let rig = try PlusRig(kit: MockStoreKitClient(), purchaseEnabled: false)
         rig.seed(rig.active)
         let expiry = try #require(rig.active.expiresAt)
-        #expect(Self.showsSlot(rig, shipped: MockPlus.shipped))
+        #expect(!Self.showsSlot(rig, shipped: MockPlus.shipped))
+        #expect(Self.deletionWarning(rig) == .renews)
         #expect(Presentation.slotDetail(rig.store.state) == .renews(expiry))
         let p = Self.page(rig, shipped: MockPlus.shipped)
         #expect(p.plan.term == .renews(expiry))
@@ -513,6 +521,5 @@ struct PlusProfileTests {
         let message = PlusCopy(locale: Locale(identifier: "en_US")).deleteAccountMessage(warning)
         #expect(message.hasSuffix("Deleting your account doesn't cancel an App Store subscription."))
         #expect(!message.contains("keeps renewing"))
-        #expect(Presentation.showsDeletionNote(plusEnabled: false, state: rig.store.state, isDemo: true))
     }
 }

@@ -652,6 +652,16 @@ extension HydrationStore {
         await startSync()?.value
     }
 
+    func pauseForFlag() {
+        for task in dailyTasks.values { task.cancel() }
+        if state.queue.contains(where: { $0.write.isErasure }) {
+            Task { await syncAfterGateChange() }
+        } else {
+            clearRetry()
+            syncTask?.cancel()
+        }
+    }
+
     func retrySync() async {
         guard prepareAccount(), !Task.isCancelled else { return }
         clearRetry()
@@ -683,6 +693,7 @@ extension HydrationStore {
     }
 
     private func startSync() -> Task<Void, Never>? {
+        guard enabled || state.queue.contains(where: { $0.write.isErasure }) else { return nil }
         if let syncTask { return syncTask }
         guard let owner, let api, env.connectivity.isOnline,
               retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return nil }
@@ -787,7 +798,7 @@ extension HydrationStore {
                             canSendData = false
                         }
                         guard owns(owner) else { return false }
-                        if canSendData { try dropObsoleteGrants(comparedTo: env.confirmedConsent()) }
+                        if enabled && canSendData { try dropObsoleteGrants(comparedTo: env.confirmedConsent()) }
                         // The read can change both the gate and which writes are still queued.
                         continue
                     }
@@ -920,12 +931,12 @@ extension HydrationStore {
     }
 
     private func nextWriteIndex(canSendData: Bool, canReadFeed: Bool, deferredErasures: Set<UUID>) -> Int? {
-        let dataAllowed = canSendData && dataRouteAvailable && heldBy(.data) == nil
+        let dataAllowed = enabled && canSendData && dataRouteAvailable && heldBy(.data) == nil
         let erasuresAllowed = heldBy(.erasure) == nil
         let unresolvedIDs = Set(state.queue.compactMap { $0.unresolved == true ? $0.write.logID : nil })
         return state.queue.firstIndex { entry in
             if deferredErasures.contains(entry.id) { return false }
-            if entry.conflict != nil { return canReadFeed && dataRouteAvailable }
+            if entry.conflict != nil { return enabled && canReadFeed && dataRouteAvailable }
             if entry.write.isErasure { return erasuresAllowed }
             return dataAllowed && entry.write.logID.map { !unresolvedIDs.contains($0) } != false
         }
@@ -948,7 +959,7 @@ extension HydrationStore {
     private func send(_ entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
         let write: UploadWrite = entry.write.isErasure ? .erasure : .data
         let allowed: @MainActor @Sendable () -> Bool = {
-            (write == .erasure || self.dataRouteAvailable) && self.heldBy(write) == nil
+            (write == .erasure || (self.enabled && self.dataRouteAvailable)) && self.heldBy(write) == nil
                 && (write == .erasure || entry.grant == self.env.confirmedConsent())
                 && self.state.queue.contains { $0.id == entry.id }
         }

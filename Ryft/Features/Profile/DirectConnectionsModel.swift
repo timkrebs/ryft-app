@@ -78,7 +78,11 @@ final class DirectConnectionsModel {
             DirectProviderRow(id: id, availability: current.providers.first(where: { $0.provider == id })?.availability ?? "unavailable",
                               offer: current.available.first(where: { $0.provider == id }),
                               connection: current.connections.first(where: { $0.provider == id }))
-        }
+        }.filter { $0.connection != nil || $0.offer?.accepting == true }
+    }
+
+    func offersStep(for selected: [String], account: String?) -> Bool {
+        account != nil && account == self.account && providers.contains { selected.contains($0.id) }
     }
 
     func setAccount(_ value: String?) {

@@ -247,6 +247,7 @@ struct StrainBoard: Equatable {
     let look: Look
     let scoring: DayScoring
     let hero: StrainHero
+    let targetReasons: [StrainTargetReason]
     let zones: StrainZones
     let steps: Int?
     let activeKcal: Int?
@@ -270,11 +271,14 @@ struct StrainBoard: Equatable {
         } else {
             look = .loaded
         }
+        let target = showsTarget ? TodayStrainBand.target(score: targetScore ?? score, brief: brief) : nil
         let strain = score?.strain
         hero = StrainHero(strain: strain, delta: StrainHero.delta(strain, day: score?.day ?? "", prior: prior),
                           split: strain == nil ? nil : split,
                           missingCaption: look == .loaded ? Self.noStrainCaption(scoring) : nil,
-                          strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: targetScore ?? score, brief: brief) : nil)
+                          strainTargetZone: target?.zone)
+        targetReasons = (target?.reasons ?? [])
+            .compactMap(StrainTargetReason.init(rawValue:))
         zones = StrainZones(minutes: detail?.strain?.zoneMin.map(Double.init), trimp: detail?.strain?.trimp)
         steps = detail?.strain?.steps ?? score?.steps
         activeKcal = detail?.strain?.activeKcal ?? score?.activeKcal
@@ -455,4 +459,22 @@ enum StrainRows {
 
     /// The parts with " · " between them; a part never breaks inside ("1:05 h", "7.8 km").
     static func join(_ parts: [String]) -> String { MyDayText.join(parts) }
+}
+
+enum StrainTargetReason: String {
+    case high = "recovery_high"
+    case medium = "recovery_medium"
+    case low = "recovery_low"
+    case above = "load_above_usual"
+    case below = "load_below_usual"
+
+    var line: LocalizedStringResource {
+        switch self {
+        case .high: "Your recovery is high today."
+        case .medium: "Your recovery is moderate today."
+        case .low: "Your recovery is low today."
+        case .above: "Your recent training load is higher than usual."
+        case .below: "Your recent training load is lower than usual."
+        }
+    }
 }

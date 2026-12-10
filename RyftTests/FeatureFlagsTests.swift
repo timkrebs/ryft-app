@@ -41,9 +41,23 @@ struct FlagStoreTests {
     private let config = RemoteConfig(flags: ["today.redesign": true, "train.enabled": false, "unknown.key": true],
                                       evaluatedAt: .now, ttlSec: 3600)
 
+    @Test func pilotAuthorizationBelongsToTheAccountWhoseFlagsWereEvaluated() {
+        let flags = FlagStore(store: store, defaults: defaults, account: "first")
+        let now = TestClock().now()
+        flags.apply(.init(flags: ["nutrition.enabled": true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(flags.nutritionPilotAccount == "first")
+        flags.switchAccount("second")
+        #expect(flags.nutritionPilotAccount == nil)
+        flags.setDemo(true)
+        flags.apply(.init(flags: ["nutrition.enabled": true], evaluatedAt: now, ttlSec: 60), fetchedAt: now)
+        #expect(flags.nutritionPilotAccount == nil)
+    }
+
     @Test func compiledDefaultsUntilThePlatformAnswers() {
         let flags = FlagStore(store: store, defaults: defaults)
-        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass, .designRyft]
+        let off: Set<FeatureFlag> = [.nutritionEnabled, .nutritionRecognition, .plusEnabled, .pushEnabled, .appGlass, .designRyft,
+                                     .todayRecommendation, .coachEnabled, .nutritionDiaryEnabled, .hydrationEnabled,
+                                     .activitiesRecording, .activityLiveHR, .activitiesManual, .trainImport]
         #expect(Set(FeatureFlag.allCases.filter { !$0.compiledDefault }) == off)
         for flag in FeatureFlag.allCases {
             #expect(flags.isOn(flag) == flag.compiledDefault)
@@ -56,9 +70,9 @@ struct FlagStoreTests {
         flags.apply(config, fetchedAt: .now)
         #expect(flags.isOn(.todayRedesign) && flags.source(of: .todayRedesign) == .remote)
         #expect(!flags.isOn(.trainEnabled))
-        #expect(flags.nutritionAccess == .diary)
+        #expect(flags.nutritionAccess == .unavailable)
         flags.setOverride(.nutritionEnabled, true)
-        #expect(flags.nutritionAccess == .diary)
+        #expect(flags.nutritionAccess == .unavailable)
         flags.apply(RemoteConfig(flags: ["nutrition.enabled": true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
         #expect(flags.nutritionAccess == .full)
         // Keys the platform didn't send keep the compiled default.
@@ -66,19 +80,19 @@ struct FlagStoreTests {
         #expect(flags.ttl == 3600)
     }
 
-    @Test func hydrationDefaultsOnAndAnExplicitOffWins() {
+    @Test func hydrationDefaultsOffAndAnExplicitOnWins() {
         let flag = FeatureFlag.hydrationEnabled
         let flags = FlagStore(store: store, defaults: defaults)
         #expect(flag.rawValue == "hydration.enabled")
-        #expect(flag.compiledDefault && flags.isOn(flag) && flags.newest(flag))
+        #expect(!flag.compiledDefault && !flags.isOn(flag) && !flags.newest(flag))
 
-        flags.apply(RemoteConfig(flags: [flag.rawValue: false], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
-        #expect(!flags.isOn(flag) && !flags.newest(flag) && flags.source(of: flag) == .remote)
+        flags.apply(RemoteConfig(flags: [flag.rawValue: true], evaluatedAt: .now, ttlSec: 3600), fetchedAt: .now)
+        #expect(flags.isOn(flag) && flags.newest(flag) && flags.source(of: flag) == .remote)
 
         flags.apply(config, fetchedAt: .now)
-        #expect(flags.newest(flag))
+        #expect(!flags.newest(flag))
         flags.applyPending()
-        #expect(flags.isOn(flag) && flags.source(of: flag) == .compiled)
+        #expect(!flags.isOn(flag) && flags.source(of: flag) == .compiled)
 
         flags.setOverride(flag, true)
         #expect(flags.isOn(flag) && flags.source(of: flag) == .override)
@@ -92,9 +106,9 @@ struct FlagStoreTests {
         #expect(FlagStore(store: store, defaults: defaults).source(of: .todayRedesign) == .override)
         flags.setOverride(.todayRedesign, nil)
         #expect(flags.isOn(.todayRedesign) && flags.source(of: .todayRedesign) == .remote)
-        flags.setOverride(.coachEnabled, false)
+        flags.setOverride(.coachEnabled, true)
         flags.clearOverrides()
-        #expect(flags.overrides.isEmpty && flags.isOn(.coachEnabled))
+        #expect(flags.overrides.isEmpty && !flags.isOn(.coachEnabled))
     }
 
     /// `-RyftFlags devices.setup` is on for its launch only: toggling another flag saves the overrides without it, and

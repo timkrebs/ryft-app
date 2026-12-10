@@ -41,7 +41,7 @@ struct ImportCoordinatorTests {
         #expect(on.flow?.step == .pick)
     }
 
-    /// E10: the flag off: a calm sheet, nothing read. A copy iOS put in the app's container (here `tmp`) goes at
+    /// E10: the flag off: no import sheet or file read. A copy iOS put in the app's container (here `tmp`) goes at
     /// once (privacy S1); the user's own file elsewhere is left alone.
     @Test func openInWithTheFlagOff() async throws {
         let importer = coordinator(.test(flags: [.trainImport: false]))
@@ -51,7 +51,7 @@ struct ImportCoordinatorTests {
         try ImportMockData.plans.write(to: own)
         defer { try? FileManager.default.removeItem(at: own) }
         #expect(await importer.open([copy, own]))
-        #expect(importer.showsUnavailable)
+        #expect(!importer.showsUnavailable)
         #expect(importer.flow == nil)
         #expect(!FileManager.default.fileExists(atPath: copy.path))
         #expect(FileManager.default.fileExists(atPath: own.path))
@@ -76,17 +76,19 @@ struct ImportCoordinatorTests {
     }
 
     /// E6: signed out, the file waits in memory; after sign-in the flow opens with it.
-    @Test func signedOutFileWaitsForTheSignIn() async throws {
+    @Test(arguments: [true, false]) func signedOutFileWaitsForTheSignIn(enabledAfterLogin: Bool) async throws {
         let auth = AuthService.preview(signedIn: false)
-        let env = AppEnvironment.test(auth: auth, flags: [.trainImport: true])
+        let env = AppEnvironment.test(auth: auth)
+        let flags = try #require(env.flags as? StaticFlags)
         let importer = coordinator(env)
         let url = try csv()
         #expect(await importer.open([url]))
         #expect(importer.flow == nil)
         #expect(importer.hasFileForSignIn)
         #expect(await auth.logIn(email: "tim@example.com", password: "secret"))
+        flags.overrides[.trainImport] = enabledAfterLogin
         await importer.accountChanged(signedIn: true)
-        #expect(importer.flow?.path == [.detected])
+        #expect((importer.flow?.path == [.detected]) == enabledAfterLogin)
         #expect(!importer.hasFileForSignIn)
     }
 
@@ -200,14 +202,8 @@ struct ImportCoordinatorTests {
         #expect(importer.flow == nil)
     }
 
-    /// `train.import` is on by default, with an explicit value from the Debug demo config.
     @Test func theFlag() {
-        #expect(FeatureFlag.trainImport.rawValue == "train.import")
-        #expect(FeatureFlag.trainImport.compiledDefault)
-        #if DEBUG
-        #expect(MockPlatformAPI.demoFlags["train.import"] == true)
-        #else
+        #expect(!FeatureFlag.trainImport.compiledDefault)
         #expect(MockPlatformAPI.demoFlags["train.import"] == nil)
-        #endif
     }
 }

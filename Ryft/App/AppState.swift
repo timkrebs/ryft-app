@@ -12,12 +12,13 @@ import os
 enum AppTab: String, CaseIterable, Hashable {
     case today, sleep, strain, insights, profile, nutrition
 
-    static func tabs(structureV2: Bool) -> [AppTab] {
-        structureV2 ? [.today, .sleep, .strain, .nutrition, .insights] : [.today, .sleep, .strain, .insights, .profile]
+    static func tabs(structureV2: Bool, nutrition: Bool = false) -> [AppTab] {
+        guard structureV2 else { return [.today, .sleep, .strain, .insights, .profile] }
+        return nutrition ? [.today, .sleep, .strain, .nutrition, .insights] : [.today, .sleep, .strain, .insights]
     }
 
-    static func visible(_ tab: AppTab, structureV2: Bool) -> AppTab {
-        tabs(structureV2: structureV2).contains(tab) ? tab : .today
+    static func visible(_ tab: AppTab, structureV2: Bool, nutrition: Bool = false) -> AppTab {
+        tabs(structureV2: structureV2, nutrition: nutrition).contains(tab) ? tab : .today
     }
 
     /// The tab's name in the tab bar and for VoiceOver (`RyftTabBar`).
@@ -44,8 +45,8 @@ enum AppTab: String, CaseIterable, Hashable {
 final class AppState {
     /// The tab on screen; the single source for the tab bar, deep links and `-RyftTab`.
     var selectedTab: AppTab {
-        get { AppTab.visible(tabSelection, structureV2: structureV2) }
-        set { tabSelection = AppTab.visible(newValue, structureV2: structureV2) }
+        get { AppTab.visible(tabSelection, structureV2: structureV2, nutrition: env.showsNutritionTab) }
+        set { tabSelection = AppTab.visible(newValue, structureV2: structureV2, nutrition: env.showsNutritionTab) }
     }
     private var tabSelection: AppTab
     var structureV2: Bool { env.flags.isOn(.structureV2) }
@@ -167,7 +168,7 @@ final class AppState {
         env.confirmedConsent = { [weak repository = self.repository] in repository?.confirmedConsent() }
         // `-RyftTab sleep` selects the initial tab (handy for screenshots).
         let requestedTab = UserDefaults.standard.string(forKey: "RyftTab").flatMap(AppTab.init(rawValue:)) ?? .today
-        tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2))
+        tabSelection = AppTab.visible(requestedTab, structureV2: env.flags.isOn(.structureV2), nutrition: env.showsNutritionTab)
         #if DEBUG
         // `-RyftScenario import` (or pending, calibrating, watch): screenshots and UI tests, demo mode only.
         if env.isDemo { todayScenario = UserDefaults.standard.string(forKey: "RyftScenario").flatMap(TodayScenario.init) }
@@ -698,6 +699,9 @@ final class AppState {
             }
         } else if patch.carriesBodyDetails, !isDemo {
             patched = try await env.auth.withBoundAccount(AccountBinding(env)) { try await source.patchMe(patch) }
+        } else if patch.recognitionMemory?.enabled == true {
+            guard env.mealPhotoEnabled else { throw CancellationError() }
+            patched = try await APIClient.$uploadFeature.withValue(.photo) { try await source.patchMe(patch) }
         } else {
             patched = try await source.patchMe(patch)
         }
@@ -716,8 +720,8 @@ final class AppState {
     }
 
     func eraseRecognitionMemory(confirmedFor owner: AccountBinding) async {
-        guard (owner.demo || owner.account != nil), owner.isCurrent(in: env), !auth.isLeaving, !auth.isDeletingAccount,
-              user?.recognitionMemory != nil, recognitionMemoryErasure(for: owner) != .erasing else { return }
+        guard owner.demo || owner.account != nil, owner.isCurrent(in: env), !auth.isLeaving, !auth.isDeletingAccount,
+              recognitionMemoryErasure(for: owner) != .erasing else { return }
         let id = UUID()
         guard owner.demo || env.connectivity.isOnline else {
             recognitionMemoryErasure = (owner, id, .failed(.offline, details: nil))

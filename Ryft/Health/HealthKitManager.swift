@@ -73,20 +73,38 @@ final class HealthKitManager {
         try await store.requestAuthorization(toShare: [], read: readTypes)
     }
 
+    // Sync reads off the main actor. Bind the latest pilot allowance to the same account as its opt-in.
+    let nutritionPilotAccount = OSAllocatedUnfairLock<String?>(initialState: nil)
+
     var sharesBodyMass: Bool {
         guard let account = AccountScope.current(defaults) else { return false }
-        return defaults.bool(forKey: bodyMassKey(account))
+        return pilotAllows(account) && optedIntoBodyMass(account)
+    }
+
+    func optedIntoBodyMass(_ account: String) -> Bool {
+        guard let current = AccountScope.current(defaults), current.caseInsensitiveCompare(account) == .orderedSame else { return false }
+        return defaults.bool(forKey: bodyMassKey(current))
+    }
+
+    func pilotAllows(_ account: String) -> Bool {
+        nutritionPilotAccount.withLock { $0?.caseInsensitiveCompare(account) == .orderedSame }
     }
 
     func requestBodyMass(for account: String) async throws {
+        guard pilotAllows(account) else { throw CancellationError() }
         try await store.requestAuthorization(toShare: [], read: [HKQuantityType(.bodyMass)])
-        guard AccountScope.current(defaults)?.caseInsensitiveCompare(account) == .orderedSame,
+        guard pilotAllows(account), AccountScope.current(defaults)?.caseInsensitiveCompare(account) == .orderedSame,
               let current = AccountScope.current(defaults) else { throw CancellationError() }
         defaults.set(true, forKey: bodyMassKey(current))
     }
 
     func stopBodyMass() {
-        if let account = AccountScope.current(defaults) { defaults.removeObject(forKey: bodyMassKey(account)) }
+        if let account = AccountScope.current(defaults) { stopBodyMass(for: account) }
+    }
+
+    func stopBodyMass(for account: String) {
+        guard let current = AccountScope.current(defaults), current.caseInsensitiveCompare(account) == .orderedSame else { return }
+        defaults.removeObject(forKey: bodyMassKey(current))
     }
 
     private func bodyMassKey(_ account: String) -> String { "nutrition.healthkit.bodyMass.\(account)" }

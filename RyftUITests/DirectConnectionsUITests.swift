@@ -48,11 +48,8 @@ final class DirectConnectionsUITests: XCTestCase {
         suunto.tap()
         app.buttons["wear.continue"].tap()
 
-        let status = app.descendants(matching: .any)["wear.connect.status.suunto"]
-        let comingSoon = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Coming soon"), object: status)
-        XCTAssertEqual(XCTWaiter.wait(for: [comingSoon], timeout: 8), .completed)
         XCTAssertFalse(app.buttons["wear.connect.suunto"].exists)
-        app.buttons["wear.connect.continue"].tap()
+        XCTAssertFalse(app.descendants(matching: .any)["wear.connect.status.suunto"].exists)
         XCTAssertTrue(suunto.waitForExistence(timeout: 8))
     }
 
@@ -64,20 +61,11 @@ final class DirectConnectionsUITests: XCTestCase {
                                "-RyftDirectConnectionsFixture", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 
-        let garmin = app.buttons["devices.direct.garmin"]
-        for _ in 0..<6 where !(garmin.exists && garmin.isHittable) { app.swipeUp() }
-        XCTAssertTrue(garmin.waitForExistence(timeout: 12))
-        garmin.tap()
         let status = app.descendants(matching: .any)["devices.direct.status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 8))
-        XCTAssertEqual(status.value as? String, "Coming soon")
-        XCTAssertFalse(app.buttons["devices.direct.connect"].exists)
-        capture(app, name: "Garmin partner onboarding")
-
-        app.buttons["subpage.back"].tap()
         let suunto = app.buttons["devices.direct.suunto"]
         for _ in 0..<6 where !(suunto.exists && suunto.isHittable) { app.swipeUp() }
         XCTAssertTrue(suunto.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["devices.direct.garmin"].exists)
         suunto.tap()
         XCTAssertTrue(status.waitForExistence(timeout: 8))
         XCTAssertEqual(status.value as? String, "Connected")

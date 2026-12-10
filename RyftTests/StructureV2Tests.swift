@@ -10,15 +10,15 @@ struct StructureV2Tests {
         #expect(legacy == [.today, .sleep, .strain, .insights, .profile])
         #expect(legacy.map(\.identifier) == ["tab.today", "tab.sleep", "tab.strain", "tab.insights", "tab.profile"])
 
-        let updated = AppTab.tabs(structureV2: true)
+        let updated = AppTab.tabs(structureV2: true, nutrition: true)
         #expect(updated == [.today, .sleep, .strain, .nutrition, .insights])
         #expect(updated.map(\.identifier) == ["tab.today", "tab.sleep", "tab.strain", "tab.nutrition", "tab.insights"])
-        #expect(RyftTabBar.appTabs(structureV2: true).map(\.identifier) == updated.map(\.identifier))
+        #expect(RyftTabBar.appTabs(structureV2: true, nutrition: true).map(\.identifier) == updated.map(\.identifier))
     }
 
     @Test func onlyHiddenTabsFallBackToToday() {
         for tab in AppTab.allCases {
-            #expect(AppTab.visible(tab, structureV2: true) == (tab == .profile ? .today : tab))
+            #expect(AppTab.visible(tab, structureV2: true, nutrition: true) == (tab == .profile ? .today : tab))
             #expect(AppTab.visible(tab, structureV2: false) == (tab == .nutrition ? .today : tab))
         }
         #expect(String(localized: AppTab.strain.title(structureV2: true)) == "Fitness")
@@ -39,7 +39,7 @@ struct StructureV2Tests {
     }
 
     @Test func flagFlipsDropHiddenSelectionsWithoutOpeningProfile() throws {
-        let state = AppState(env: .test(flags: [.structureV2: false]))
+        let state = AppState(env: .test(flags: [.structureV2: false, .nutritionDiaryEnabled: true]))
         let flags = try #require(state.env.flags as? StaticFlags)
         state.selectedTab = .profile
         flags.overrides[.structureV2] = true
@@ -138,7 +138,7 @@ struct StructureV2Tests {
     @Test func addActivityUsesTheFitnessDateOrToday() {
         let today = Date(timeIntervalSince1970: 1_800_000_000)
         let earlier = DayFormat.shift(today, days: -3)
-        for tab in AppTab.tabs(structureV2: true) {
+        for tab in AppTab.tabs(structureV2: true, nutrition: true) {
             #expect(QuickLogRoute.activityDay(selectedTab: tab, fitnessDay: earlier, today: today)
                     == (tab == .strain ? earlier : today))
         }

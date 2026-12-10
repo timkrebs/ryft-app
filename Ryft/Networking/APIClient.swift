@@ -262,7 +262,9 @@ protocol RyftDataSource {
 }
 
 final class APIClient: RyftDataSource {
-    static let shared = APIClient(appAttest: .live)
+    static let shared = APIClient(appAttest: .live, allowsFeature: { $0.isAvailable(in: FlagStore.shared) })
+
+    private let allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)?
 
     private let settings: Settings
     private let session: URLSession
@@ -326,6 +328,10 @@ final class APIClient: RyftDataSource {
 
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Mixed-use routes inherit the feature of the outbox item that issued the request.
+    @TaskLocal static var uploadFeature: FeatureRoute?
+    @TaskLocal static var accountExport = false
+    @TaskLocal static var reconcilingPhoto = false
     /// Hydration checks the account and its write or read gate again immediately before dispatch.
     @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
     /// The hydration outbox checks which grant a data write's refusal belongs to.
@@ -350,7 +356,9 @@ final class APIClient: RyftDataSource {
          tokens: AccessTokenProvider? = nil,
          sleep: @escaping @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
-         appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild) {
+         appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild,
+         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) {
+        self.allowsFeature = allowsFeature
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
         self.backgroundSession = backgroundSession ?? session
             ?? URLSession(configuration: APIClient.backgroundConfiguration)
@@ -574,6 +582,12 @@ final class APIClient: RyftDataSource {
             req.setValue(contentEncoding, forHTTPHeaderField: "Content-Encoding")
             req.httpBody = encodedBody
         }
+        let feature = FeatureRoute.required(method: method, path: path, origin: Self.uploadFeature,
+                                            accountExport: Self.accountExport, reconcilingPhoto: Self.reconcilingPhoto, body: encodedBody)
+        func checkFeature() async throws {
+            if let feature, let allowsFeature, !(await allowsFeature(feature)) { throw CancellationError() }
+        }
+        try await checkFeature()
         let tokens = await tokenProvider()
         var bearer = try await tokens.accessToken()
         // The app token, after the bearer (ADR 0023): never on the three routes that mint it, nor to a host a caller
@@ -622,6 +636,12 @@ final class APIClient: RyftDataSource {
                     if unavailable > 0 { await status.finishedWaiting() }
                     throw error
                 }
+            }
+            do {
+                try await checkFeature()
+            } catch {
+                if unavailable > 0 { await status.finishedWaiting() }
+                throw error
             }
             // The caller's last word before this attempt leaves (the sync's Not now on Apple Health): nothing awaits
             // between it and the round trip.

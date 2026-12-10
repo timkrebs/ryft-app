@@ -787,6 +787,8 @@ struct ConsentAgreeTests {
           .timeLimit(.minutes(1)))
     func aCachedConsentWaitsForRyftsWordToo() async throws {
         let h = H()
+        // The manual activity below needs its feature (RFT-220: off by default).
+        try #require(h.env.flags as? StaticFlags).overrides[.activitiesManual] = true
         h.api.accountConsent = Consent(policyVersion: H.version, grantedAt: h.clock.now())
         await h.onboarding.check()
         try #require(h.state.repository.user()?.consent?.policyVersion == H.version)

@@ -345,6 +345,19 @@ struct TrainImportUploaderResumeTests {
     }
 
     /// The gate is asked before the first request and before every later one; a held job waits and goes when it opens.
+    @Test func aRolloutHoldsTheSavedImportAndAutomaticallyResumesIt() async throws {
+        let h = H(online: false)
+        ScreenModels.observeRollouts(in: h.env, importUploader: h.uploader, importClosed: {}, updated: {})
+        #expect(await h.run(ImportUploadPlan(exercises: [H.custom(1)], sessions: H.sessions(2))))
+        h.flags.overrides[.trainImport] = false
+        h.connectivity.update(true)
+        await h.uploader.resume()
+        #expect(h.requests.isEmpty && h.jobs().count == 1)
+        h.flags.overrides[.trainImport] = true
+        #expect(await eventually { h.uploader.status?.phase == .finished })
+        #expect(!h.requests.isEmpty)
+    }
+
     @Test func theGateHoldsAndReleases() async throws {
         let h = H()
         h.gate = .gate(.consentRequired)

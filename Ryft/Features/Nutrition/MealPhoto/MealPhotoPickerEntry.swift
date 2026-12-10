@@ -352,6 +352,7 @@ struct MealPhotoPickerPresenter: ViewModifier {
             }
             .onChange(of: presentation.destination) { _, destination in presentation.flowMoved(to: destination) }
             .onChange(of: AccountBinding(env)) { presentation.reset() }
+            .onChange(of: env.mealPhotoEnabled) { _, enabled in if !enabled { presentation.reset() } }
             .onChange(of: presentation.entryHidden) { _, hidden in
                 if hidden, let flags = screens?.featureFlags { Task { await flags.refresh(force: true) } }
             }

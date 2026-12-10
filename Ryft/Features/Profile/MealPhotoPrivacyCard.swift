@@ -2,7 +2,12 @@ import SwiftUI
 
 struct MealPhotoPrivacyCard: View {
     let choice: AIConsentState
+    var canGrant = true
     let policy: LegalPage
+
+    static func isVisible(choice: AIConsentState?, canGrant: Bool) -> Bool {
+        choice == .granted || (canGrant && choice != nil)
+    }
     var makeModel: () -> MealPhotoConsentModel? = { nil }
     var onChange: () async -> Void = {}
 
@@ -32,10 +37,11 @@ struct MealPhotoPrivacyCard: View {
 
     var body: some View {
         Group {
-            if let selected {
+            if let selected, Self.isVisible(choice: selected, canGrant: canGrant) {
                 card(selected)
             }
         }
+        .onChange(of: canGrant) { _, allowed in if !allowed { presentsConsent = false } }
         .onChange(of: choice) { readBack = nil }
         .sheet(isPresented: $presentsConsent, onDismiss: { model = nil }) {
             if let model {
@@ -51,13 +57,15 @@ struct MealPhotoPrivacyCard: View {
 
     private func card(_ selected: AIConsentState) -> some View {
         GroupedCard(GroupTitle(Text("AI meal photos"))) {
-            GroupedRow.select(Text("Allow"), isSelected: selected == .granted,
-                              identifier: ProfileRow.mealPhotoAllow.identifier) {
-                guard selected != .granted, let model = makeModel() else { return }
-                self.model = model
-                presentsConsent = true
+            if canGrant {
+                GroupedRow.select(Text("Allow"), isSelected: selected == .granted,
+                                  identifier: ProfileRow.mealPhotoAllow.identifier) {
+                    guard selected != .granted, let model = makeModel() else { return }
+                    self.model = model
+                    presentsConsent = true
+                }
+                .accessibilityHint(selected == .granted ? Text(verbatim: "") : Text("Shows what is sent first."))
             }
-            .accessibilityHint(selected == .granted ? Text(verbatim: "") : Text("Shows what is sent first."))
             GroupedRow.select(Text("Don't allow"), isSelected: selected == .declined,
                               identifier: ProfileRow.mealPhotoDeny.identifier) {
                 guard selected != .declined else { return }

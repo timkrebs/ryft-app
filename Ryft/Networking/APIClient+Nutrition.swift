@@ -65,8 +65,10 @@ extension APIClient {
         try await send("GET", path: nutritionMealPath(id), body: Optional<Int>.none)
     }
 
-    func createNutritionMeal(_ meal: NutritionMealWrite) async throws -> NutritionMeal {
-        try await send("POST", path: "/v1/nutrition/meals", body: meal)
+    func createNutritionMeal(_ meal: NutritionMealWrite, beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> NutritionMeal {
+        let answer = try await exchange("POST", path: "/v1/nutrition/meals", encodedBody: Self.jsonEncoder.encode(meal),
+                                        beforeAttempt: beforeAttempt)
+        return try Self.decode(NutritionMeal.self, from: answer)
     }
 
     func updateNutritionMeal(_ id: UUID, _ patch: NutritionMealPatch) async throws -> NutritionMeal {

@@ -144,13 +144,18 @@ final class TrainImportUploader {
     /// iPhone" (V5).
     var uploadsAvailable: Bool {
         guard let env, let account = currentAccount else { return false }
-        return client(for: account, env: env).publishesTrainImport && env.flags.isOn(.trainImport) && !notEnabledByPlatform
+        return client(for: account, env: env).publishesTrainImport && env.flags.newest(.trainImport) && !notEnabledByPlatform
     }
 
     /// A pass is sending now.
     var isRunning: Bool { pass != nil }
 
     // MARK: the flow
+
+    private func importRequest<T>(_ operation: () async throws -> T) async throws -> T {
+        guard env?.flags.newest(.trainImport) == true else { throw CancellationError() }
+        return try await APIClient.$uploadFeature.withValue(.flag(.trainImport)) { try await operation() }
+    }
 
     /// What the account already has (design §6): its plans with the import's derived ids (and their current copy),
     /// the derived sessions already there, and the sessions logged in RYFT on the import's days, on the platform and
@@ -162,10 +167,10 @@ final class TrainImportUploader {
         let signpost = ImportLog.signposter.beginInterval("check-existing", id: ImportLog.signposter.makeSignpostID())
         defer { ImportLog.signposter.endInterval("check-existing", signpost) }
         do {
-            let mine = Set(try await api.plans().mine.map(\.id))
+            let mine = Set(try await importRequest({ try await api.plans() }).mine.map(\.id))
             var plans: [UUID: Plan?] = [:]
             for id in query.planIDs where mine.contains(id) {
-                plans[id] = .some(try? await api.plan(id: id))
+                plans[id] = .some(try? await importRequest({ try await api.plan(id: id) }))
             }
             var existingSessions = Set<UUID>()
             var sessionVolumes: [UUID: Double] = [:]
@@ -182,7 +187,7 @@ final class TrainImportUploader {
                 var from = range.lowerBound
                 while from <= range.upperBound {
                     let to = min(from.addingTimeInterval(TimeInterval(Self.sessionChunkDays * 86_400) - 1), range.upperBound)
-                    for summary in try await api.sessions(from: from, to: to) {
+                    for summary in try await importRequest({ try await api.sessions(from: from, to: to) }) {
                         if derived.contains(summary.id) {
                             existingSessions.insert(summary.id)
                             if let volume = summary.volumeKg { sessionVolumes[summary.id] = volume }
@@ -190,7 +195,7 @@ final class TrainImportUploader {
                         }
                         guard summary.status == .completed, let key = dayKey(summary.startedAt),
                               query.days.contains(key) else { continue }
-                        let detail = try await api.session(id: summary.id)
+                        let detail = try await importRequest({ try await api.session(id: summary.id) })
                         logged.append(LoggedSession(id: detail.id, startedAt: detail.startedAt,
                                                     exerciseIDs: Self.performedExercises(detail)))
                     }
@@ -258,6 +263,7 @@ final class TrainImportUploader {
     /// the pass (a running one goes round once more); a pass still backing off isn't started early. A job that
     /// `needsAttention` is left as it is: only `tryAgain()` continues that.
     func resume() async {
+        guard env?.flags.newest(.trainImport) == true else { return }
         await reload()
         guard let pass = startPass(userInitiated: false) else { return }
         await pass.value
@@ -348,6 +354,7 @@ final class TrainImportUploader {
     /// The app became active: old jobs go (unfinished after 30 days, finished once seen or after 7 days), "not
     /// available yet" is asked again, and the current one continues.
     func appBecameActive() async {
+        guard env?.flags.newest(.trainImport) == true else { return }
         purge()
         pause = pause == .notAvailable ? nil : pause
         // `import_not_enabled` is asked again once per activation: the next pass probes, a `403` latches it again.
@@ -480,6 +487,7 @@ final class TrainImportUploader {
     // MARK: the pass
 
     private func startPass(userInitiated: Bool) -> Task<Void, Never>? {
+        guard env?.flags.newest(.trainImport) == true else { return nil }
         // A job past its 30 days is never sent, whichever trigger comes first (the purge may not have run yet).
         purge(unfinishedOnly: true)
         guard env != nil, let current = loaded, current.account == currentAccount else { return nil }
@@ -509,7 +517,7 @@ final class TrainImportUploader {
             var revalidated = false
             repeat {
                 passAgain = false
-                await run(generation, revalidated: &revalidated)
+                await self.run(generation, revalidated: &revalidated)
             } while passAgain && pause == nil && generation == self.generation
             guard passID == id else { return }
             pass = nil
@@ -522,6 +530,12 @@ final class TrainImportUploader {
         passID = id
         refreshStatus()
         return task
+    }
+
+    func pauseForFlag() {
+        retryTask?.cancel()
+        retryTask = nil
+        cancelPass()
     }
 
     private func cancelPass() {
@@ -546,7 +560,7 @@ final class TrainImportUploader {
         purge(unfinishedOnly: true) // a backoff or a repeat round may have outlasted the retention
         guard let env, let current = loaded, let account = generation.account, current.account == account else { return }
         let api = client(for: account, env: env)
-        guard env.flags.isOn(.trainImport), api.publishesTrainImport, !notEnabledByPlatform else {
+        guard env.flags.newest(.trainImport), api.publishesTrainImport, !notEnabledByPlatform else {
             stop(.notAvailable)
             return
         }
@@ -627,7 +641,7 @@ final class TrainImportUploader {
             stop(.gated(hold))
             return false
         }
-        return true
+        return env?.flags.newest(.trainImport) == true && !Task.isCancelled
     }
 
     private func stop(_ reason: ImportPause) {
@@ -736,7 +750,7 @@ final class TrainImportUploader {
         let signpost = ImportLog.signposter.beginInterval("upload-exercise", id: ImportLog.signposter.makeSignpostID())
         defer { ImportLog.signposter.endInterval("upload-exercise", signpost) }
         do {
-            let saved = try await api.createExercise(exercise)
+            let saved = try await importRequest({ try await api.createExercise(exercise) })
             guard isCurrent(generation, job: jobID), var current = loaded else { return false }
             current.progress[exercise.id] = ImportJobProgress.Item(phase: .done, result: ImportStatus.created.rawValue)
             loaded = current
@@ -1103,7 +1117,7 @@ final class TrainImportUploader {
         guard await isOpen(generation, revalidated: &revalidated) else { return false }
         let jobID = current.jobID
         do {
-            _ = try await api.enroll(planID: planID)
+            _ = try await importRequest({ try await api.enroll(planID: planID) })
             guard isCurrent(generation, job: jobID), var updated = loaded else { return false }
             updated.progress.enrolled = true
             updated.progress.enrolledPlanID = planID
@@ -1298,7 +1312,7 @@ final class TrainImportUploader {
 
     /// Why nothing runs, when no pass has said so yet (a job loaded at launch).
     private func livePause(env: AppEnvironment, account: String) -> ImportPause {
-        if !env.flags.isOn(.trainImport) || !client(for: account, env: env).publishesTrainImport || notEnabledByPlatform {
+        if !env.flags.newest(.trainImport) || !client(for: account, env: env).publishesTrainImport || notEnabledByPlatform {
             return .notAvailable
         }
         if !env.connectivity.isOnline { return .offline }

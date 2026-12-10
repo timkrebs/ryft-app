@@ -105,7 +105,7 @@ final class ActivityDetailViewModel {
     /// day, not a recording in progress or an origin this build doesn't know, and only behind `activities.manual`
     /// (with `today.my_day` alone every row opens the detail read-only).
     var isEditable: Bool {
-        env.flags.isOn(.activitiesManual) && (activity?.isEditable ?? false) && (local?.isSaved ?? true)
+        env.flags.newest(.activitiesManual) && (activity?.isEditable ?? false) && (local?.isSaved ?? true)
     }
     var isRecorded: Bool { activity?.origin == .recorded }
     /// A manual Strength activity: suggest Train (D8).

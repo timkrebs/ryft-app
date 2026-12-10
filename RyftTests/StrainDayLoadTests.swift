@@ -81,22 +81,36 @@ private func yield(until condition: () -> Bool) async {
 @Suite("Strain: overlapping day loads (T5.2 review S1)")
 @MainActor
 struct StrainOverlappingLoadTests {
+    @Test func aFreshBriefNeverShowsTheScoresReasonsEvenForAnIdenticalRange() throws {
+        let now = TestClock().now()
+        let day = DayFormat.string(from: now)
+        let brief = MockCoach.brief(.mara, day: day, stale: false, now: now)
+        let range = try #require(brief.train.strainTarget)
+        let score = DailyScore(day: day, strain: 8, strainTarget: .init(min: range.min, max: range.max, recovery: 72,
+                              recoverySource: .wearable, form: -210, formState: .fatigued, reasons: ["recovery_high"]))
+        #expect(TodayStrainBand.target(score: score, brief: nil)?.reasons == ["recovery_high"])
+        let shown = try #require(TodayStrainBand.target(score: score, brief: brief))
+        #expect(shown.reasons.isEmpty)
+    }
+
     @Test func aRangeRefreshClearsAnOlderStrainTarget() async throws {
         let source = ScriptedDays()
-        let state = AppState(env: .test(api: MockPlatformAPI(screens: source), flags: [.todayRecommendation: true]))
+        let state = AppState(env: .test(api: MockPlatformAPI(screens: source), flags: [:]))
         let vm = StrainViewModel(state: state, store: TrainStore(inMemory: true))
         var detail = MockData.todayDetail
         let target = StrainTarget(min: 11.2, max: 15.2, recovery: 72, recoverySource: .wearable,
-                                  form: -210, formState: .fatigued, reasons: [])
+                                  form: -210, formState: .fatigued, reasons: ["recovery_high", "future", "load_above_usual"])
         detail.score = DailyScore(day: vm.selectedDay, strain: 8, strainTarget: target)
         await state.repository.store(detail: detail).committed()
         #expect(vm.board.hero.strainTargetZone == 11.2...15.2)
+        #expect(vm.board.targetReasons == [.high, .above])
 
         source.scriptRange([DailyScore(day: vm.selectedDay, strain: 8, strainTarget: nil)])
         try await state.repository.refreshHistory(from: DayFormat.shift(vm.date, days: -6), to: vm.date, force: true)
 
         #expect(vm.detail?.score.strainTarget == target)
         #expect(vm.board.hero.strainTargetZone == nil)
+        #expect(vm.board.targetReasons.isEmpty)
     }
 
     @Test(arguments: [-60.0, 60.0], [false, true])
