@@ -12,7 +12,10 @@ PR `design: shared components` (`feat/ryft-light-components`, based on `feat/ryf
   nav bar, the square 44 pt icon button, the screen header (title, date navigation, actions).
 - With the flag on, the existing shared components switch: `Card`, `CardHeader`, `GlowTile`, `PillButton`,
   `SegmentedPicker`, `ValueChip`, `NumberChip`, `OutlineTag`, `.toggleStyle(.ryft)`, `RyftTabBar`, `ScreenHeader`,
-  `CircleButton`, the header avatar, `Wordmark`, `WordmarkLockup`, `BrandLockup`, `RyftHeader` and the static marks.
+  `CircleButton`, the header avatar, `StatRow`, `SegmentedMenu`, `Wordmark`, `WordmarkLockup`, `RyftHeader` and the
+  static marks; the status bar, the headers and pushed navigation bars get a paper ground; sheets are square.
+  `BrandLockup` (Welcome, Profile's Legal group) switches with its screens in PR 4f.
+- `design/ryft-r.svg` is generated from the app's `RyftPixelR` (`make mark-svg`) and checked by `make lint` (ADR 0031).
 - **Fix (flag on and off):** Sleep and Fitness with the new navigation stack the header actions over the day
   navigation through one `ScreenHeaderStack` with `ScreenHeaderSpec.actionsGap` (8 pt); the 44 pt targets no longer
   overlap. `RyftNavigationTests` checks it at 375 and 402 pt, default size and AX3, flag on and off (it fails with the

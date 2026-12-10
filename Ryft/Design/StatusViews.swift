@@ -10,25 +10,35 @@ import UIKit
 /// the page starts at the top again: nothing to expose or wire here.
 struct ScreenScaffold<Content: View>: View {
     @Environment(ScreenModels.self) private var screens
+    @Environment(\.designRyft) private var designRyft
     /// The centred `RyftHeader` above the content. Today and Sleep in Nocturne draw their own `ScreenHeader` as the
     /// content's first row and pass `false` (design.md §P4-1, §P4-2); the content then starts at the safe-area top.
     var showsHeader = true
     var refresh: (() async -> Void)?
     var lightArea: LightArea?
+    /// A tab whose PR has moved it to the Ryft light system (Today, PR 4a) gets the paper page with the flag on; the
+    /// others keep their Nocturne ground until their own PR (PR 3: only the status-bar inset is paper).
+    var ryftPage = false
     @ViewBuilder var content: () -> Content
 
-    @Environment(\.designRyft) private var designRyft
-
     var body: some View {
-        if designRyft {
+        if designRyft, ryftPage {
             ryftBody
+        } else if designRyft {
+            existingBody.overlay(alignment: .top) {
+                // Only the status-bar inset is opaque, even as content scrolls underneath it.
+                Color.clear.frame(height: 0)
+                    .background(Theme.Ryft.paper, ignoresSafeAreaEdges: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         } else {
             existingBody
         }
     }
 
-    /// The Ryft light page (ADR 0031): the same scroll, header and refresh on `paper`, the 20 pt screen inset; no light
-    /// behind the content (`app.glass` is off with the flag on).
+    /// The Ryft light page (ADR 0031): the same scroll, header and refresh on `paper` (a Ryft surface), the 20 pt screen
+    /// inset; no light behind the content (`app.glass` is off with the flag on).
     private var ryftBody: some View {
         ScrollView {
             VStack(spacing: Theme.Metrics.sectionSpacing) {
@@ -42,6 +52,7 @@ struct ScreenScaffold<Content: View>: View {
             .padding(.bottom, 32)
         }
         .scrollIndicators(.hidden)
+        .environment(\.ryftSurface, true)
         .background(Theme.Ryft.paper.ignoresSafeArea())
         .refreshable {
             if let refresh { await refresh() } else { await screens.pullToRefresh() }
@@ -54,7 +65,7 @@ struct ScreenScaffold<Content: View>: View {
             VStack(spacing: Theme.Metrics.sectionSpacing) {
                 if showsHeader {
                     RyftHeader()
-                        .padding(.top, 6)
+                        .padding(.top, designRyft ? 0 : 6)
                 }
                 content()
             }
@@ -63,6 +74,7 @@ struct ScreenScaffold<Content: View>: View {
             .backgroundLight(lightArea)
         }
         .scrollIndicators(.hidden)
+        .environment(\.ryftSurface, false)
         .background(Theme.background.ignoresSafeArea())
         .refreshable {
             if let refresh { await refresh() } else { await screens.pullToRefresh() }

@@ -17,10 +17,8 @@ build: config
 test: config
 	xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
 
-# The mark's SVG compiles the app's own geometry (Ryft/Design/RyftMark.swift), so it can't drift from what the app
-# draws. The app icon is the word "RYFT" in Satoshi Light (scripts/render-icon.swift + scripts/icon-spec.swift), not
-# the mark.
-MARK_SOURCES := Ryft/Design/RyftMark.swift
+# Both SVG marks compile the geometry the app draws.
+MARK_SOURCES := Ryft/Design/RyftMark.swift Ryft/Design/Ryft/RyftPixelR.swift
 ICON_SOURCES := scripts/icon-spec.swift
 ICON_PREVIEW := build/icon-preview
 
@@ -41,7 +39,7 @@ icon: .build/render-icon
 	mkdir -p $(ICON_PREVIEW)
 	.build/render-icon --previews $(ICON_PREVIEW)
 
-# design/ryft-mark.svg from the Swift geometry.
+# Generate design/ryft-mark.svg and design/ryft-r.svg.
 mark-svg: .build/mark-svg
 	.build/mark-svg
 

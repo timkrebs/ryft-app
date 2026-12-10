@@ -135,7 +135,7 @@ struct TodayView: View {
         let actions = structureV2 ? [] : quickLogActions
         NavigationStack {
             ScrollViewReader { proxy in
-                ScreenScaffold(showsHeader: false, lightArea: .today) {
+                ScreenScaffold(showsHeader: false, lightArea: .today, ryftPage: true) {
                     if designRyft {
                         ryftContent(day)
                     } else {

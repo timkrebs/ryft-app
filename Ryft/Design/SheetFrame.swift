@@ -212,7 +212,8 @@ struct SheetGround: ViewModifier {
 
     func body(content: Content) -> some View {
         if designRyft {
-            let page = content.background(Theme.Ryft.paper.ignoresSafeArea())
+            // The sheet is paper with the flag on, so shared text, marks and links take their Ryft look (PR 3's surface).
+            let page = content.environment(\.ryftSurface, true).background(Theme.Ryft.paper.ignoresSafeArea())
             if presentation {
                 page.presentationBackground(Theme.Ryft.paper).presentationCornerRadius(0)
             } else {

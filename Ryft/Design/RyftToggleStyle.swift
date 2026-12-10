@@ -45,10 +45,10 @@ private struct RyftToggleRow: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             Button {
                 configuration.isOn.toggle()
             } label: {
@@ -56,7 +56,7 @@ private struct RyftToggleRow: View {
                     configuration.label.ryftType(.body)
                         .foregroundStyle(isEnabled || !dimsLabel ? Theme.Ryft.ink : Theme.Ryft.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    RyftSwitch(isOn: configuration.isOn)
+                    RyftSwitch(isOn: configuration.isOn, isEnabled: isEnabled)
                         .animation(Theme.Motion.respecting(reduceMotion), value: configuration.isOn)
                 }.contentShape(Rectangle())
             }

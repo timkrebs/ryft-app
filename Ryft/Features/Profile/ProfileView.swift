@@ -4,6 +4,7 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(ScreenModels.self) private var screens
     @Environment(\.appEnvironment) private var env
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -180,6 +181,15 @@ struct ProfileView: View {
 
     // MARK: - the page
 
+    @ViewBuilder private var doneLabel: some View {
+        let label = Text("Done", comment: "A button title. Dismisses the keyboard or closes a sheet.")
+        if designRyft {
+            label.ryftType(.button).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            label.font(.ryft(.label)).foregroundStyle(Theme.textPrimary)
+        }
+    }
+
     private var page: some View {
         let facts = ProfileRowFacts(model, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     plus: screens.plusIntroduction)
@@ -187,9 +197,7 @@ struct ProfileView: View {
             if let onDone {
                 ScreenHeader(title: Text(AppTab.profile.title)) {
                     Button(action: onDone) {
-                        Text("Done", comment: "A button title. Dismisses the keyboard or closes a sheet.")
-                            .font(.ryft(.label))
-                            .foregroundStyle(Theme.textPrimary)
+                        doneLabel
                             .frame(minWidth: Theme.Metrics.minHitTarget, minHeight: Theme.Metrics.minHitTarget)
                             .contentShape(Rectangle())
                     }

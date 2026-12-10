@@ -8,7 +8,11 @@ struct RyftHeader: View {
 
     var body: some View {
         if designRyft {
-            RyftLockup().frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+            RyftLockup()
+                .environment(\.ryftSurface, true)
+                .frame(maxWidth: .infinity, minHeight: Theme.Ryft.headerMinHeight)
+                .background { headerPaper }
+                .accessibilityAddTraits(.isHeader)
         } else {
             existingBody
         }
@@ -38,10 +42,10 @@ struct Wordmark: View {
     /// Tracking in em.
     static let tracking: CGFloat = 0.32
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             // The word alone: a caller that draws its own mark beside it (the launch stage) keeps one mark.
             RyftWordmark()
         } else {
@@ -65,10 +69,10 @@ struct WordmarkLockup: View {
     var markSize: CGFloat = 26
     var handOff = false
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             RyftLockup(handOff: handOff).accessibilityAddTraits(.isHeader)
         } else {
             existingBody
@@ -98,21 +102,12 @@ extension View {
 
 /// Logo lock-up with the tagline, for About and empty states.
 struct BrandLockup: View {
-    @Environment(\.designRyft) private var designRyft
-
     var body: some View {
-        if designRyft {
-            RyftLockup()
-        } else {
-            existingBody
-        }
-    }
-
-    private var existingBody: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 RyftMark().frame(width: 44, height: 44)
                 Wordmark(size: 32)
+                    .environment(\.designRyft, false)
             }
             Text("Engineered for peak.", comment: "RYFT's tagline: under the wordmark on the launch screen and in the brand lock-up.")
                 .ryftLabelStyle()

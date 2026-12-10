@@ -171,6 +171,7 @@ extension EnvironmentValues {
 /// decoration: the tile adds no accessibility element and no label.
 struct GlowTile<Content: View>: View {
     private let metric: Color
+    private let topic: RyftTopic?
     private let kind: GlowTileSpec.Kind
     private let radius: CGFloat
     private let padding: EdgeInsets
@@ -185,12 +186,14 @@ struct GlowTile<Content: View>: View {
     /// - Parameters:
     ///   - metric: the legend colour (`Theme.recovery`, `metricSleep`, `metricStrain`).
     ///   - kind: the board's tile; it sets the ellipse, the stops, the radius, the padding and the minimum height.
+    ///   - topic: the Ryft highlight topic when the legacy metric colour serves more than one topic.
     ///   - minHeight: `nil` is the kind's (124, 96, 168, 172, 176, 120).
     ///   - reduceTransparency: previews and tests; `nil` follows the system.
-    init(_ metric: Color, kind: GlowTileSpec.Kind, minHeight: CGFloat? = nil,
+    init(_ metric: Color, kind: GlowTileSpec.Kind, topic: RyftTopic? = nil, minHeight: CGFloat? = nil,
          reduceTransparency: Bool? = nil, @ViewBuilder content: () -> Content) {
         let shape = GlowTileSpec.shape(for: kind)
         self.metric = metric
+        self.topic = topic
         self.kind = kind
         self.radius = shape.radius
         self.padding = GlowTileSpec.padding(for: kind)
@@ -201,9 +204,10 @@ struct GlowTile<Content: View>: View {
 
     /// PR 2's initialiser, kept for the catalog and the component previews: the `panel` ellipse at the given radius
     /// (`tile` 24, `hero` 28), PR 2's padding, content-sized unless `minHeight` is given.
-    init(_ metric: Color, radius: GlowTileSpec.Radius = .tile, minHeight: CGFloat? = nil,
+    init(_ metric: Color, radius: GlowTileSpec.Radius = .tile, topic: RyftTopic? = nil, minHeight: CGFloat? = nil,
          reduceTransparency: Bool? = nil, @ViewBuilder content: () -> Content) {
         self.metric = metric
+        self.topic = topic
         self.kind = .panel
         self.radius = radius.points
         self.padding = GlowTileSpec.padding
@@ -216,7 +220,7 @@ struct GlowTile<Content: View>: View {
 
     var body: some View {
         if designRyft {
-            RyftScoreTile(topic: RyftTopic.topic(forMetric: metric), minHeight: minHeight) { content }
+            RyftScoreTile(topic: topic ?? RyftTopic.topic(forMetric: metric), minHeight: minHeight) { content }
                 .accessibilityElement(children: .contain)
         } else {
             existingBody
@@ -299,28 +303,19 @@ extension View {
 
 private struct GlowLabelStyle: ViewModifier {
     let style: RyftTextStyle
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.glowLabelOpacity) private var tileOpacity
-    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
-        if designRyft {
-            ryftBody(content)
+        if usesRyftSurface {
+            // Legacy callers also pass units and mixed captions. Keep their casing with the score label's type metrics.
+            content.textCase(nil).ryftType(.utilityCaps)
         } else {
-            existingBody(content)
+            content
+                .font(.ryft(style))
+                .foregroundStyle(Theme.textPrimary.opacity(tileOpacity ?? GlowTileSpec.labelOpacity(for: typeSize)))
         }
-    }
-
-    /// Ryft light: Utility (as typed: units are never upper-cased), in the colour around it (`RyftScoreTile`'s `ink`,
-    /// `forest` on Recovery). No opacity: the tints carry `ink` and `forest` at full strength (tokens.md, contrast).
-    private func ryftBody(_ content: Content) -> some View {
-        content.ryftType(.utility)
-    }
-
-    private func existingBody(_ content: Content) -> some View {
-        content
-            .font(.ryft(style))
-            .foregroundStyle(Theme.textPrimary.opacity(tileOpacity ?? GlowTileSpec.labelOpacity(for: typeSize)))
     }
 }
 

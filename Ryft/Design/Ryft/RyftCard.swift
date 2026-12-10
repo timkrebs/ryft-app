@@ -20,6 +20,7 @@ struct RyftCard<Content: View>: View {
     var body: some View {
         let surface = RyftCardSurface(depth: depth)
         content()
+            .environment(\.ryftSurface, true)
             .environment(\.ryftCardDepth, depth + 1)
             .foregroundStyle(Theme.Ryft.ink)
             .frame(maxWidth: .infinity, alignment: .leading)

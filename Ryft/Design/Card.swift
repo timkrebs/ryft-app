@@ -37,10 +37,10 @@ struct CardHeader: View {
     var trailing: LocalizedStringKey?
     var showsChevron = false
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             RyftSectionHeader(title: Text(title)) {
                 if let trailing {
                     HStack(spacing: Theme.Ryft.grid) {
@@ -83,7 +83,31 @@ struct StatRow: View {
     var detail: String?
     var valueColor: Color = Theme.textPrimary
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
     var body: some View {
+        if usesRyftSurface {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)) {
+            Text(title).ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: Theme.Ryft.grid) {
+                Text(value).ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+                if let detail {
+                    Text(detail).ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.ryft(.callout))

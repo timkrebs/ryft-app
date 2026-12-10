@@ -248,7 +248,7 @@ private struct PlanTile: View {
     var body: some View {
         switch content.state {
         case .active:
-            GlowTile(Theme.metricStrain, kind: .panel, minHeight: PlansLayout.tileMinHeight) { inner }
+            GlowTile(Theme.metricStrain, kind: .panel, topic: .workouts, minHeight: PlansLayout.tileMinHeight) { inner }
         case .paused:
             let shape = RoundedRectangle(cornerRadius: PlansLayout.tileRadius, style: .continuous)
             inner

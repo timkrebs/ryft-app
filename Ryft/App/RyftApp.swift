@@ -55,6 +55,19 @@ struct RyftApp: App {
         // Read once: the coordinator and the launch sequence's decision both use it.
         let launchedInBackground = UIApplication.shared.applicationState == .background
         let state = AppState(env: .live)
+        if state.env.flags.designRyftLatched {
+            let appearance = UINavigationBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor(Theme.Ryft.paper)
+            appearance.shadowColor = nil
+            appearance.titleTextAttributes = [.foregroundColor: UIColor(Theme.Ryft.ink)]
+            appearance.largeTitleTextAttributes = appearance.titleTextAttributes
+            let bar = UINavigationBar.appearance()
+            bar.standardAppearance = appearance
+            bar.scrollEdgeAppearance = appearance
+            bar.compactAppearance = appearance
+            bar.compactScrollEdgeAppearance = appearance
+        }
         // The JSON response cache of earlier versions moves into SwiftData once.
         LegacyCacheMigration.runOnce(into: state.repository, train: .shared, defaults: .standard)
         // The store's copy from before the App Group, and export files an earlier run left: off the main actor, at

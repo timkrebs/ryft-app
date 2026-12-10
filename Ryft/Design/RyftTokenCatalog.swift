@@ -76,16 +76,17 @@ struct RyftSwatchCatalog: View {
     /// The colour square beside its names, so the whole palette fits on about one screen.
     private func swatch(_ item: Swatch, label: String? = nil) -> some View {
         HStack(alignment: .top, spacing: Theme.Ryft.space(2)) {
-            Rectangle().fill(item.color)
-                .frame(width: 44, height: 44)
-                .overlay {
-                    if let ink = item.sampleInk {
-                        Text(verbatim: "Aa 72").ryftType(.utility).foregroundStyle(ink)
-                            .lineLimit(1).minimumScaleFactor(0.5)
-                    }
+            ZStack {
+                if let ink = item.sampleInk {
+                    Text(verbatim: "Aa 72").ryftType(.utility).foregroundStyle(ink)
+                        .fixedSize()
+                        .padding(Theme.Ryft.grid)
                 }
-                .overlay(Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth))
-                .accessibilityHidden(true)
+            }
+            .frame(minWidth: Theme.Ryft.space(11), minHeight: Theme.Ryft.space(11))
+            .background(item.color)
+            .overlay(Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth))
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Ryft.space(1)) {
                 if let label { Text(verbatim: label).ryftType(.cardTitle) }
                 Text(verbatim: item.name).ryftType(.bodySmall)
