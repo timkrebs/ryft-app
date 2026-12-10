@@ -78,3 +78,24 @@ serves, and the existing honest states (pending, calibrating, missing) stay.
    on (hosted tests).
 7. Gate: `make lint`, `make style`, strict-warnings build for testing, `PresentedRootTests`, `ReduceMotionScanTests`,
    every touched test class and the new tests.
+
+## Result (2026-12-10, before the frame read)
+
+- Built by three writers in two worktrees (the first two were cut off when the night session ended; their work was
+  committed as WIP, the sheets' flag-off parity was re-proven line by line, and two spots were restored as untouched
+  `existingBody`: `SubpageScaffold`'s modifier order and `SleepDial`'s `ViewThatFits`).
+- No new API request: every figure t1's sample shows (score values, strain target, energy and macros, bedtime, the
+  "measured" marks) is already served (`today.recommendation`, the day's scores).
+- No new strings.
+
+## Decisions
+
+- **Figma unreachable → saved reads only.** t1's layer tree and the brief card's design context are binding; nothing
+  else is eyeballed; t2–t7 are converted by the token table and the PR 3 components.
+- **Gaps:** `TodayRyftLayout` (14 header → content, 16 between blocks and cards, 4 line gap), each from t1's spacer
+  frames; the cards below the brief (not in t1) take t1's 16.
+- **Orbit:** a rule-based recolour (tracks `line`, readiness ticks and marker `ink`, arcs in the topic primaries, flat
+  16 % halos, centre value in Hero 48 `ink`); its frame look is the first item of the morning read.
+- **Tile series on the tints** (sparkline, sleep dots, strain ruler) are `ink`: a primary on its own tint is under 3:1.
+- **Coach marks:** flat `ink` scrim at 40 % (a fill, not a blur), square cut-out, paper bubble with a 1 pt line.
+- **Captures stay local** (about 15 MB); the PR body carries the comparison set.
