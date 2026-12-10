@@ -104,6 +104,238 @@ struct CheckinWakeDayTests {
     }
 }
 
+@MainActor
+struct TodayCheckinDueDayTests {
+    @Test func cardSavesTheAccountDayWhenThePhoneIsAhead() async throws {
+        // Monday 06:20 in Los Angeles, Tuesday 03:20 in Auckland.
+        let rig = WakeDayRig(now: try utc("2026-11-30T14:20:00Z"), account: "America/Los_Angeles")
+        let phone = try zone("Pacific/Auckland")
+        await rig.store.load()
+        let day = try #require(rig.store.sheetStatus).date
+        try #require(day == "2026-11-30")
+
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        #expect(card.wakeDay == day)
+        let accountClock = rig.store.timeZone
+        let accountName = accountClock.localizedName(for: .generic, locale: .current) ?? accountClock.identifier
+        #expect(card.timeZoneName == accountName)
+        let wake = 6 * 60 + 20
+        #expect(card.wake == wake)
+
+        card.quality = 7
+        card.freshness = 6
+        #expect(card.validation == nil && card.canSave)
+        try #require(await card.save())
+        #expect(rig.api.count("putRecoveryCheckin") == 1)
+        let saved = try await rig.api.recoveryCheckin(date: day)
+        let bedtime = try utc("2026-11-30T07:00:00Z")
+        #expect(saved.date == day && saved.tzOffsetSec == -28_800)
+        #expect(saved.bedtime == bedtime && saved.wakeTime == rig.clock.now())
+    }
+
+    @Test func cardLeavesThePreviousDaysDraftAloneWhenThePhoneIsBehind() async throws {
+        // Tuesday 05:20 in Berlin, Monday 20:20 in Los Angeles.
+        let rig = WakeDayRig(now: try utc("2026-12-01T04:20:00Z"), account: "Europe/Berlin")
+        let phone = try zone("America/Los_Angeles")
+        let status = try await rig.api.recoveryStatus()
+        rig.env.persistence.saveDocument(status, key: RecoveryCheckinStore.statusKey, at: rig.clock.now())
+        let previousDay = "2026-11-30"
+        let queued = RecoveryCheckinPut(bedtime: try utc("2026-11-30T07:00:00Z"), wakeTime: try utc("2026-11-30T15:00:00Z"),
+                                        tzOffsetSec: -28_800, perceivedSleepQuality: 4, perceivedFreshness: 4, soreness: true)
+        rig.env.persistence.saveDocument([RecoveryCheckinStore.Pending(date: previousDay, body: queued)],
+                                         key: RecoveryCheckinStore.pendingKey, at: rig.clock.now())
+        rig.env.connectivityMonitor.update(false)
+        await rig.store.load()
+        let day = try #require(rig.store.sheetStatus).date
+        try #require(day == "2026-12-01")
+        try #require(rig.store.pendingAnswer(for: previousDay) == queued)
+
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        #expect(card.wakeDay == day)
+        #expect(card.quality == nil && card.freshness == nil && !card.soreness)
+
+        card.quality = 7
+        card.freshness = 6
+        try #require(await card.save())
+        let saved = try #require(rig.store.pendingAnswer(for: day))
+        #expect(saved.wakeTime == rig.clock.now() && saved.tzOffsetSec == 3_600)
+        #expect(rig.store.pendingAnswer(for: previousDay) == queued)
+        #expect(rig.api.count("putRecoveryCheckin") == 0)
+    }
+
+    @Test func quickLogDefaultStillUsesThePhonesDay() async throws {
+        let rig = WakeDayRig(now: try utc("2026-11-30T14:20:00Z"), account: "America/Los_Angeles")
+        let phone = try zone("Pacific/Auckland")
+        await rig.store.load()
+        let status = try #require(rig.store.sheetStatus)
+        let quickLog = CheckinSheetModel(store: rig.store, status: status, canSkip: true, timeZone: phone)
+        let today = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+
+        #expect(quickLog.wakeDay == "2026-12-01" && quickLog.timeZoneName == nil)
+        #expect(today.wakeDay == "2026-11-30")
+    }
+
+    @Test func cardEditsAndDeletesTheSelectedDaysStoredAnswer() async throws {
+        let rig = WakeDayRig(now: try utc("2026-12-01T04:20:00Z"), account: "America/Los_Angeles")
+        let day = "2026-11-30"
+        // This wake was Monday on the recorded clock and Sunday on the account's clock.
+        let stored = RecoveryCheckinPut(bedtime: try utc("2026-11-29T15:30:00Z"), wakeTime: try utc("2026-11-29T23:30:00Z"),
+                                        tzOffsetSec: 3_600, perceivedSleepQuality: 4, perceivedFreshness: 6, soreness: false)
+        _ = try await rig.api.putRecoveryCheckin(date: day, stored)
+        await rig.store.load()
+        let phone = try zone("Pacific/Auckland")
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        let wake = 15 * 60 + 30
+        #expect(card.wakeDay == day && card.wake == wake && card.quality == 4 && card.canDelete)
+
+        card.quality = 7
+        try #require(await card.save())
+        let saved = try await rig.api.recoveryCheckin(date: day)
+        #expect(saved.bedtime == stored.bedtime && saved.wakeTime == stored.wakeTime && saved.tzOffsetSec == stored.tzOffsetSec)
+        #expect(saved.perceivedSleepQuality == 7)
+
+        let edit = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        edit.wake += 15
+        try #require(await edit.save())
+        let moved = try await rig.api.recoveryCheckin(date: day)
+        let bedtime = try utc("2026-11-30T15:30:00Z"), wakeTime = try utc("2026-11-30T23:45:00Z")
+        #expect(moved.bedtime == bedtime && moved.wakeTime == wakeTime && moved.tzOffsetSec == -28_800)
+
+        try #require(await edit.delete())
+        #expect(rig.api.count("deleteRecoveryCheckin") == 1)
+        #expect((try? await rig.api.recoveryCheckin(date: day)) == nil)
+    }
+
+    @Test func aBedtimeOnlyEditKeepsTheStoredWake() async throws {
+        let rig = WakeDayRig(now: try utc("2026-12-01T04:20:00Z"), account: "America/Los_Angeles")
+        let day = "2026-11-30"
+        let stored = RecoveryCheckinPut(bedtime: try utc("2026-11-29T15:30:00Z"), wakeTime: try utc("2026-11-29T23:30:00Z"),
+                                        tzOffsetSec: 3_600, perceivedSleepQuality: 4, perceivedFreshness: 6, soreness: false)
+        _ = try await rig.api.putRecoveryCheckin(date: day, stored)
+        await rig.store.load()
+        let phone = try zone("Pacific/Auckland")
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        card.bed = 8 * 60
+        try #require(await card.save())
+        let saved = try await rig.api.recoveryCheckin(date: day)
+        let sundayAtEight = try utc("2026-11-29T16:00:00Z")
+        #expect(saved.bedtime == sundayAtEight)
+        #expect(saved.wakeTime == stored.wakeTime && saved.tzOffsetSec == stored.tzOffsetSec)
+    }
+
+    @Test(arguments: [false, true])
+    func aRatingsOnlyEditKeepsTheRecordedOffsetWhenTheDatesAgree(offline: Bool) async throws {
+        let rig = WakeDayRig(now: try utc("2026-11-30T16:00:00Z"), account: "America/Los_Angeles")
+        let day = "2026-11-30"
+        let stored = RecoveryCheckinPut(bedtime: try utc("2026-11-30T04:00:00Z"), wakeTime: try utc("2026-11-30T12:00:00Z"),
+                                        tzOffsetSec: -18_000, perceivedSleepQuality: 4, perceivedFreshness: 6, soreness: false)
+        if offline {
+            rig.env.persistence.saveDocument([RecoveryCheckinStore.Pending(date: day, body: stored)],
+                                             key: RecoveryCheckinStore.pendingKey, at: rig.clock.now())
+            rig.env.connectivityMonitor.update(false)
+        } else {
+            _ = try await rig.api.putRecoveryCheckin(date: day, stored)
+        }
+        await rig.store.load()
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: .gmt))
+        card.freshness = 8
+        try #require(await card.save())
+        if offline {
+            let queued = try #require(rig.store.pendingAnswer(for: day))
+            #expect(queued.tzOffsetSec == -18_000 && queued.wakeTime == stored.wakeTime && queued.bedtime == stored.bedtime)
+            #expect(queued.perceivedFreshness == 8 && rig.api.count("putRecoveryCheckin") == 0)
+        } else {
+            let saved = try await rig.api.recoveryCheckin(date: day)
+            #expect(saved.tzOffsetSec == -18_000 && saved.wakeTime == stored.wakeTime && saved.bedtime == stored.bedtime)
+            #expect(saved.perceivedFreshness == 8)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aStatusReadAcrossAccountMidnightIsNotOfferedForTheNewDay(retryFails: Bool) async throws {
+        // Monday 23:59:30 in Los Angeles, already Tuesday in UTC.
+        let rig = WakeDayRig(now: try utc("2026-12-01T07:59:30Z"), account: "America/Los_Angeles")
+        let api = rig.api, clock = rig.clock, store = rig.store
+        await rig.store.load()
+        let monday = try #require(rig.store.sheetStatus)
+        try #require(monday.date == "2026-11-30")
+        let reads = api.count("recoveryStatus")
+        api.beforeRecoveryStatus = {
+            if api.count("recoveryStatus") == reads + 1 {
+                api.recoveryStatusOverride = monday
+                clock.advance(by: .seconds(60))
+                if retryFails { api.failNext = APIError.http(422, "") }
+            } else {
+                api.recoveryStatusOverride = nil
+            }
+            await MainActor.run {
+                #expect(TodayViewModel.makeCheckinSheet(store: store, phoneTimeZone: .gmt) == nil)
+            }
+        }
+        defer { api.beforeRecoveryStatus = nil }
+        await rig.store.load()
+
+        #expect(api.count("recoveryStatus") == reads + 2)
+        let sheet = TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: .gmt)
+        if retryFails {
+            #expect(sheet == nil && rig.store.card == nil)
+        } else {
+            let card = try #require(sheet)
+            try #require(card.wakeDay == "2026-12-01")
+            card.quality = 7
+            card.freshness = 6
+            try #require(await card.save())
+            #expect(try await api.recoveryCheckin(date: card.wakeDay).date == "2026-12-01")
+        }
+        #expect((try? await api.recoveryCheckin(date: monday.date)) == nil)
+    }
+
+    @Test func theWakePrefillKeepsTheSecondOccurrenceOfARepeatedHour() async throws {
+        let now = try utc("2026-10-25T01:30:00Z")
+        let rig = WakeDayRig(now: now, account: "Europe/Berlin")
+        await rig.store.load()
+        try #require(rig.store.sheetStatus?.suggestedWakeTime == "07:00")
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: .gmt))
+        #expect(card.wake == 2 * 60 + 30)
+        card.quality = 7
+        card.freshness = 6
+        try #require(await card.save())
+        let saved = try await rig.api.recoveryCheckin(date: "2026-10-25")
+        #expect(saved.wakeTime == now && saved.tzOffsetSec == 3_600)
+    }
+
+    @Test func aSheetOpenedYesterdayCannotSkipTheNewDay() async throws {
+        let rig = WakeDayRig(now: try utc("2026-11-30T09:00:00Z"), account: "GMT")
+        await rig.store.load()
+        let oldSheet = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: .gmt))
+        try #require(oldSheet.wakeDay == "2026-11-30" && oldSheet.canSkip)
+        rig.clock.set(try utc("2026-12-01T09:00:00Z"))
+        await rig.store.load()
+        try #require(rig.store.sheetStatus?.date == "2026-12-01" && rig.store.card == .due)
+
+        oldSheet.skip()
+        #expect(rig.store.card == .due)
+        let currentSheet = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: .gmt))
+        currentSheet.skip()
+        #expect(rig.store.card == .skipped)
+    }
+
+    @Test func skipRecordsTheAccountsDueDay() async throws {
+        let rig = WakeDayRig(now: try utc("2026-11-30T14:20:00Z"), account: "America/Los_Angeles")
+        let phone = try zone("Pacific/Auckland")
+        await rig.store.load()
+        let status = try #require(rig.store.sheetStatus)
+        try #require(status.date == "2026-11-30" && rig.store.card == .due)
+
+        let card = try #require(TodayViewModel.makeCheckinSheet(store: rig.store, phoneTimeZone: phone))
+        #expect(card.wakeDay == status.date)
+        card.skip()
+        #expect(rig.store.card == .skipped)
+        let documents = try #require(rig.env.accountDocuments)
+        #expect(documents.document(String.self, key: RecoveryCheckinStore.skippedKey) == status.date)
+    }
+}
+
 @Suite("#180 r1 T1: the check-in sheet is not measured")
 @MainActor
 struct CheckinSheetAnalyticsTests {
