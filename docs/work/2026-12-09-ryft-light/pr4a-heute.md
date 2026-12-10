@@ -96,6 +96,9 @@ serves, and the existing honest states (pending, calibrating, missing) stay.
   frames; the cards below the brief (not in t1) take t1's 16.
 - **Orbit:** a rule-based recolour (tracks `line`, readiness ticks and marker `ink`, arcs in the topic primaries, flat
   16 % halos, centre value in Hero 48 `ink`); its frame look is the first item of the morning read.
+- **Readiness label under the orbit, not in its centre:** t1 puts "Bereitschaft" under the value (97:504), but the served
+  label carries the band ("Readiness · High"), which wraps in the centre slot and squeezed "84" to "8" in the capture.
+  It stays in the row under the gauge (Utility Caps `muted`), with the change and the ⓘ; recheck with t1's read.
 - **Tile series on the tints** (sparkline, sleep dots, strain ruler) are `ink`: a primary on its own tint is under 3:1.
 - **Coach marks:** flat `ink` scrim at 40 % (a fill, not a blur), square cut-out, paper bubble with a 1 pt line.
 - **Captures stay local** (about 15 MB); the PR body carries the comparison set.

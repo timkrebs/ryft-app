@@ -190,13 +190,21 @@ struct TodayOrbitLabelRow: View {
         }
     }
 
-    /// Ryft light: the label is in the orbit's centre (t1 97:504, `OrbitGauge.centreLabel`), so the row keeps the change
-    /// against the week and the guide's ⓘ, centred, 8 under the gauge; stacked at accessibility sizes.
+    /// Ryft light: "Readiness · High" in Utility Caps `muted`, the change against the week and the guide's ⓘ, centred,
+    /// 8 under the gauge; stacked at accessibility sizes. The label stays here, not in the orbit's centre (t1 97:504): the
+    /// served label with its band ("Readiness · High") wraps in the centre slot and squeezes the value (decision
+    /// 2026-12-10, to be checked against t1's read).
     private var ryftBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
         return layout {
+            Text(verbatim: label)
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
             if let delta {
                 DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"))
                     .accessibilityHidden(true)
