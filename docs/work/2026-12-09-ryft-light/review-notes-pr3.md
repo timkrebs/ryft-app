@@ -14,7 +14,8 @@ PR 3. With `app.design_ryft` off nothing of this is visible.
 
 Fixed in PR 3 from round 3: shared text, marks, links and toggle rows take the Ryft look only on a Ryft surface
 (`ryftSurface`: cards, score tiles, paper headers, previews, splash), so nothing draws ink on a Nocturne ground; links on
-a Ryft surface are forest. Round 3 was the last allowed round (brief: at most 3); its fixes were verified by the gate,
+a Ryft surface are forest. Found by the lead's capture after round 3: Today's first-run coach mark drew Nocturne text
+on its now-paper `Card`; it takes ink and muted text and a square cut-out with the flag on. Round 3 was the last allowed round (brief: at most 3); its fixes were verified by the gate,
 not by a fourth review.
 
 Fixed in PR 3 from round 2: Profile's Done and `StatRow` in ink on paper; paper behind `RyftHeader`; `BrandLockup`
