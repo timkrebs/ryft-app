@@ -288,6 +288,7 @@ struct ProfileView: View {
         #if DEBUG
         case .catalog: DebugComponentCatalog()
         case .flags: FeatureFlagsDebugView()
+        case .ryftLight: RyftLightPreviewScreen()
         #endif
         }
     }

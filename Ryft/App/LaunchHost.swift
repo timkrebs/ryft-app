@@ -135,6 +135,7 @@ struct LaunchFullScreen<Content: View>: View {
 #if DEBUG
 /// The real overlay over a stand-in root, on the system clock: it plays as the app does (tap to skip).
 private struct LaunchHostPreview: View {
+    @Environment(\.designRyft) private var designRyft
     @State private var model: LaunchSequenceModel
 
     init(variant: LaunchSequence.Variant) {
@@ -155,7 +156,7 @@ private struct LaunchHostPreview: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.background)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(RyftDesign.colorScheme(designRyft))
     }
 }
 

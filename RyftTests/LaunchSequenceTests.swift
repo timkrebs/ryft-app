@@ -513,7 +513,7 @@ struct LaunchSequenceTests {
     }
 
     @Test("Every decided skip is skipped from the first instant, with its own reason", arguments: [
-        LaunchSkip.backgroundLaunch, .harness, .workoutActive, .recentlyUsed, .lateActivation, .backgrounded, .purposeLaunch,
+        LaunchSkip.designRyft, .backgroundLaunch, .harness, .workoutActive, .recentlyUsed, .lateActivation, .backgrounded, .purposeLaunch,
         .presentation,
     ])
     private func aSkipDecisionKeepsItsReason(_ reason: LaunchSkip) {
@@ -556,6 +556,7 @@ struct LaunchSequenceTests {
         Focus(ending: .interrupted(.presentation), name: "interrupted-presentation", movesFocus: false),
         Focus(ending: .skipped(.presentation), name: "skipped-presentation", movesFocus: false),
         Focus(ending: .skipped(.backgrounded), name: "skipped-backgrounded", movesFocus: false),
+        Focus(ending: .skipped(.designRyft), name: "skipped-designRyft", movesFocus: false),
         Focus(ending: .skipped(.harness), name: "skipped-harness", movesFocus: false),
         Focus(ending: .skipped(.backgroundLaunch), name: "skipped-backgroundLaunch", movesFocus: false),
         Focus(ending: .skipped(.workoutActive), name: "skipped-workoutActive", movesFocus: false),

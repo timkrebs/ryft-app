@@ -125,3 +125,126 @@ enum Theme {
         }
     }
 }
+
+// MARK: - Ryft light system (ADR 0031, behind app.design_ryft)
+
+enum RyftTopic: CaseIterable, Sendable {
+    case recovery, sleep, strain, workouts, nutrition
+}
+
+extension Theme {
+    enum Ryft {
+        /// #FFFFFF — The ground of every screen, top-level cards, content on the active tab and on `ink` fills.
+        static let paper = Color("RyftPaper")
+        /// #F0F5EF — Nested cards (no line), table bands, chip fill, switch-off track.
+        static let panel = Color("RyftPanel")
+        /// #CDD7CD — Every 1 pt line: card edges, row rules, the nav bar's top line. Decorative only (see contrast).
+        static let line = Color("RyftLine")
+        /// #101611 — Text, numbers, icons, the active tab's fill, primary button fill, selected chip, switch-on, control outlines.
+        static let ink = Color("RyftInk")
+        /// #505B52 — Secondary text, labels, units, timestamps, inactive tab content.
+        static let muted = Color("RyftMuted")
+        /// #154E42 — Text on the Recovery tint; text links.
+        static let forest = Color("RyftForest")
+        /// #5CC68B — Recovery data marks; muscle state "recovered".
+        static let recoveryPrimary = Color("RyftRecoveryPrimary")
+        /// #BDF2C5 — Recovery score tile, highlight card, topic pill.
+        static let recoveryTint = Color("RyftRecoveryTint")
+        /// #B0CDF0 — Sleep data marks.
+        static let sleepPrimary = Color("RyftSleepPrimary")
+        /// #C6E4FF — Sleep score tile, highlight card, topic pill.
+        static let sleepTint = Color("RyftSleepTint")
+        /// #EDAC65 — Strain data marks; muscle state "fatigued".
+        static let strainPrimary = Color("RyftStrainPrimary")
+        /// #FFDDB0 — Strain score tile, highlight card, topic pill.
+        static let strainTint = Color("RyftStrainTint")
+        /// #B99BEA — Workout data marks; muscle state "recovering".
+        static let workoutsPrimary = Color("RyftWorkoutsPrimary")
+        /// #E5D5FF — Workouts/Training tile, highlight card, topic pill.
+        static let workoutsTint = Color("RyftWorkoutsTint")
+        /// #E097BC — Nutrition journal marks.
+        static let nutritionPrimary = Color("RyftNutritionPrimary")
+        /// #FFDAEA — "Nutrition · Journal" pill and journal highlight card (never a score tile).
+        static let nutritionTint = Color("RyftNutritionTint")
+
+        static let colourSetNames: [String] = [
+            "RyftPaper", "RyftPanel", "RyftLine", "RyftInk",
+            "RyftMuted", "RyftForest", "RyftRecoveryPrimary", "RyftRecoveryTint",
+            "RyftSleepPrimary", "RyftSleepTint", "RyftStrainPrimary", "RyftStrainTint",
+            "RyftWorkoutsPrimary", "RyftWorkoutsTint", "RyftNutritionPrimary", "RyftNutritionTint",
+        ]
+
+        static func primary(_ topic: RyftTopic) -> Color {
+            switch topic {
+            case .recovery: recoveryPrimary
+            case .sleep: sleepPrimary
+            case .strain: strainPrimary
+            case .workouts: workoutsPrimary
+            case .nutrition: nutritionPrimary
+            }
+        }
+
+        static func tint(_ topic: RyftTopic) -> Color {
+            switch topic {
+            case .recovery: recoveryTint
+            case .sleep: sleepTint
+            case .strain: strainTint
+            case .workouts: workoutsTint
+            case .nutrition: nutritionTint
+            }
+        }
+
+        static func textOnTint(_ topic: RyftTopic) -> Color {
+            topic == .recovery ? forest : ink
+        }
+
+        /// "Recovered" in the design is the wire's `fresh`.
+        static func muscle(_ state: FreshnessState) -> Color {
+            switch state {
+            case .fresh: recoveryPrimary
+            case .recovering: workoutsPrimary
+            case .fatigued: strainPrimary
+            }
+        }
+
+        static let grid: CGFloat = 4
+        static func space(_ n: Int) -> CGFloat { grid * CGFloat(n) }
+        static let lineWidth: CGFloat = 1
+        static let screenPadding: CGFloat = 20
+        static let buttonMinHeight: CGFloat = 52
+        static let chipMinHeight: CGFloat = 36
+        static let switchSize = CGSize(width: 46, height: 28)
+        static let tabBarMinHeight: CGFloat = 64
+        static let headerMinHeight: CGFloat = 44
+    }
+}
+
+enum RyftDesign {
+    /// Mid-program builds ignore the remote value (ADR 0031 §8). The "ready to switch on" PR sets this to true.
+    static let acceptsRemote = false
+
+    static func colorScheme(_ designRyft: Bool) -> ColorScheme {
+        designRyft ? .light : .dark
+    }
+}
+
+extension EnvironmentValues {
+    /// Latched per account or demo scope at the root. Components and screens branch on this value.
+    @Entry var designRyft = false
+}
+
+extension View {
+    /// A preview (or a capture route's root) with `app.design_ryft` on: the light scheme, the ink tint, paper.
+    func ryftDesignPreview() -> some View {
+        ryftDesignContent()
+            .preferredColorScheme(RyftDesign.colorScheme(true))
+    }
+
+    /// The Ryft look for content pushed inside a screen that keeps its own scheme (the Debug preview screen in the Profile
+    /// sheet): a scheme set here would turn the whole presentation light while the screen shows.
+    func ryftDesignContent() -> some View {
+        environment(\.designRyft, true)
+            .tint(Theme.Ryft.ink)
+            .background(Theme.Ryft.paper)
+    }
+}

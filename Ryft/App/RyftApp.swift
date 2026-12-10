@@ -170,7 +170,7 @@ struct RyftApp: App {
         #endif
         let launch = LaunchSequenceModel(
             decision: LaunchPolicy.decide(.current(launchedInBackground: launchedInBackground,
-                                                   workoutActive: workoutActive)),
+                                                   workoutActive: workoutActive, designRyft: state.env.flags.designRyftLatched)),
             clock: AppEnvironment.live.clock, holdForTapTest: holdForTapTest)
         _launch = State(initialValue: launch)
         LaunchInterruptions.post = { [launch] in launch.send(.interrupted($0)) }
@@ -197,11 +197,9 @@ struct RyftApp: App {
                 .environment(trainSync)
                 .environment(trainCoordinator)
                 .environment(connectivity)
-                // Dark only (NOCTURNE_STYLE §1). `UIUserInterfaceStyle` in Info.plist does the same for the
-                // launch screen, alerts, share sheets and the rest of UIKit's chrome.
-                .preferredColorScheme(.dark)
-                // Teal is recovery only (design.md §P5-1): controls, menus, pickers and links take the ink.
-                .tint(Theme.textPrimary)
+                // Dark with the flag off, light with it on (ADR 0031). Controls use the corresponding ink.
+                // UIUserInterfaceStyle keeps the system launch screen dark until cutover.
+                .modifier(RyftDesignScope(flags: env.flags))
                 // Every toggle is the Nocturne switch (§P5-1.4); a screen that needs another style sets its own.
                 // Presented content doesn't inherit the style: every sheet and cover ends with `presentedRoot()`.
                 .toggleStyle(.ryft)
@@ -531,6 +529,7 @@ struct RyftApp: App {
 /// Welcome until there's a session (or demo data); then what onboarding still needs
 /// (invite, consent, about you, what you wear, usage analytics, Apple Health, tracker setup), then the tabs.
 struct RootView: View {
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.appEnvironment) private var env
     @Environment(ScreenModels.self) private var screens
     @Environment(AppState.self) private var state
@@ -564,7 +563,7 @@ struct RootView: View {
             content
             #endif
         }
-        .environment(\.glassEnabled, env.flags.isOn(.appGlass))
+        .environment(\.glassEnabled, env.flags.isOn(.appGlass) && !designRyft)
         .environment(\.glassBlur, Self.glassBlur)
         .environment(\.tabPresentations, env.tabPresentations)
         // "Send to RYFT" on the refresh Details sheet (Today's error card).
@@ -977,6 +976,12 @@ enum DebugScreen: String {
     case ageNoSexWeight = "age-no-sex-weight", ageLimited = "age-limited"
     case ageLockedData = "age-locked-data", ageLockedBirthYear = "age-locked-birth-year", ageCard = "age-card"
     case ageCards = "age-cards"
+    /// Profile → Developer → Ryft light preview: the swatches and the type scale (ADR 0031).
+    case ryftLight = "ryft-light"
+    /// The type scale alone, for a capture without scrolling.
+    case ryftLightType = "ryft-light-type"
+    /// Profile → Devices and sync → Advanced → Feature flags, with its link to the Ryft light preview.
+    case featureFlags = "feature-flags"
     #if targetEnvironment(simulator)
     case nutrition
     #endif
@@ -1034,6 +1039,15 @@ enum DebugScreen: String {
         case .ageLockedBirthYear: RyftAgePreview.screen(MockRyftAge.lockedBirthYearMissing)
         case .ageCard: InsightsAgePreview()
         case .ageCards: AgeCardStatesCapture()
+        case .ryftLight: NavigationStack { RyftLightPreviewScreen() }
+        case .ryftLightType: ScrollView { RyftTypeScale().padding(Theme.Ryft.screenPadding) }.ryftDesignPreview()
+        case .featureFlags:
+            NavigationStack {
+                FeatureFlagsDebugView()
+                    .navigationDestination(for: ProfileRoute.self) { route in
+                        if route == .ryftLight { RyftLightPreviewScreen() }
+                    }
+            }
         #if targetEnvironment(simulator)
         case .nutrition: NutritionSimulatorView()
         #endif

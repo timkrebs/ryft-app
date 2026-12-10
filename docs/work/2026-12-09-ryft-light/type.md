@@ -31,13 +31,30 @@ for Hero 48 (−3 % × 48 = −1.44). The point values below are computed from t
   enums have `.body`, `.button` and `.wordmark`, so an overload of `ryft(_:)` would make every existing
   `.font(.ryft(.body))` ambiguous. The old `RyftTextStyle` and `Font.ryft(_:)` stay for the flag-off path until the
   cutover PR deletes them.
-- **Fonts:** `Inter-Regular`, `Inter-Medium`, `Inter-SemiBold`, `IBMPlexMono-Regular`, `IBMPlexMono-Medium` (static
-  files from the upstream releases, SIL OFL 1.1), committed under `Ryft/Resources/Fonts/` with `Inter-OFL.txt` and
-  `IBMPlexMono-OFL.txt`, and listed in `Info.plist` → `UIAppFonts`. Unlike Satoshi they are open-licensed, so they are
-  committed, not fetched; `make fonts` is not needed for them. `.gitignore` ignores every `.otf`/`.ttf` in that folder
-  except Google Sans, so PR 2 adds one `!` exception per new file (Satoshi stays ignored) and checks with
-  `git ls-files Ryft/Resources/Fonts` that all five are tracked. PR 2 checks each PostScript name with `UIFont(name:)` in
-  a test. If a name is missing, the fallback is the system font of the same weight (`.default` for Inter,
+- **Fonts (as built in PR 2):** seven static files, SIL OFL 1.1, committed under `Ryft/Resources/Fonts/` with
+  `Inter-OFL.txt` and `IBMPlexMono-OFL.txt` and listed in `Info.plist` → `UIAppFonts`:
+
+  | File | PostScript name | Used by |
+  | --- | --- | --- |
+  | `Inter_18pt-Regular.ttf` | `Inter18pt-Regular` | Body 15, Body Small 14 |
+  | `Inter_18pt-Medium.ttf` | `Inter18pt-Medium` | Card Title 18, Button 14 |
+  | `Inter_18pt-SemiBold.ttf` | `Inter18pt-SemiBold` | Wordmark 18 |
+  | `Inter_28pt-Medium.ttf` | `Inter28pt-Medium` | Hero 48, Hero 40 |
+  | `Inter_28pt-SemiBold.ttf` | `Inter28pt-SemiBold` | Heading 28, Heading 24 |
+  | `IBMPlexMono-Regular.otf` | `IBMPlexMono` | Utility 11, Utility Caps 11 |
+  | `IBMPlexMono-Medium.otf` | `IBMPlexMono-Medm` | Micro 10 |
+
+  **Decided (PR 2): two optical cuts of Inter.** Inter 4 has an optical-size axis, and Figma sets it to "auto" (the
+  point size, clamped to 14–32). Google's official static instances of Inter 4.001 come at 18, 24 and 28 pt. PR 2
+  bundles the 18 pt cut for styles under 24 pt and the 28 pt cut for 24 pt and up, rather than the variable font, so
+  each weight is a plain PostScript name. The PostScript names differ from the plan's `Inter-Regular` and
+  `IBMPlexMono-Regular`: IBM names its Regular `IBMPlexMono` and its Medium `IBMPlexMono-Medm`. Every file covers
+  German (ä ö ü ß Ä Ö Ü „ “), `·`, `–`, `—`, `→`, `−`, `×`, `°` and the thin spaces (checked from each `cmap`).
+  Sources: Inter 4.001 (`Version 4.001;git-66647c0bb`, Google Fonts' static set), IBM Plex Mono 2.005 (IBM). This
+  session had no network, so the files came from verified local copies of those releases.
+  Unlike Satoshi they are open-licensed, so they are committed, not fetched; `make fonts` is not needed for them.
+  `.gitignore` gets one `!` exception per file (Satoshi stays ignored). `RyftTypeTests` loads each PostScript name with
+  `UIFont(name:)`. If a name is missing, the fallback is the system font of the same weight (`.default` for Inter,
   `.monospaced` for Plex Mono), so the app never shows a missing glyph.
 - **Tracking** scales with the font: `tracking = size × percent`, computed from the scaled size, so AX3 keeps the
   proportion.

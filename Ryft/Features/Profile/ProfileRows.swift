@@ -205,7 +205,7 @@ enum ProfileRows {
     static let logOutSendFirst = "profile.logOut.sendFirst", logOutAnyway = "profile.logOut.anyway"
     static let demoDiscard = "profile.demo.discard", demoKeep = "profile.demo.keep"
     /// The Advanced card's push rows (Debug builds).
-    static let devCatalog = "dev.catalog", devFlags = "dev.flags"
+    static let devCatalog = "dev.catalog", devFlags = "dev.flags", devRyftLight = "dev.ryftLight"
     /// The Developer group's platform overrides and API key mode, held while a consent withdrawal is on its way.
     static let devAPIURL = "profile.dev.apiURL", devIngestURL = "profile.dev.ingestURL", devAPIKeyMode = "profile.dev.apiKeyMode"
 
@@ -269,7 +269,7 @@ enum ProfileRoute: Hashable, Sendable {
     /// Sign-in methods pushed by Log out: the account has no sign-in this build offers (RFT-195).
     case signInMethodsBeforeLogOut
     #if DEBUG
-    case catalog, flags
+    case catalog, flags, ryftLight
     #endif
 }
 

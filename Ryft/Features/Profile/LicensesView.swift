@@ -44,6 +44,10 @@ struct LicensesView: View {
               url: "https://www.fontshare.com/fonts/satoshi"),
         Entry(name: "Google Sans Medium", license: "SIL Open Font License 1.1", holder: "The Google Sans Project Authors",
               url: "https://github.com/googlefonts/googlesans"),
+        Entry(name: "Inter typeface (Regular, Medium, SemiBold)", license: "SIL Open Font License 1.1", holder: "The Inter Project Authors",
+              url: "https://github.com/rsms/inter"),
+        Entry(name: "IBM Plex Mono (Regular, Medium)", license: "SIL Open Font License 1.1", holder: "IBM Corp.",
+              url: "https://github.com/IBM/plex"),
         Entry(name: "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0",
               license: "CC BY 4.0", holder: nil, url: "https://creativecommons.org/licenses/by/4.0/"),
     ]
