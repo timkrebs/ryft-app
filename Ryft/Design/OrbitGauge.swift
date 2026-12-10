@@ -77,7 +77,7 @@ struct OrbitGauge: View {
     @State private var lowPower: Bool
     /// Previews and tests: draw the entrance frozen at this many seconds; nothing animates.
     private let frozenAt: Double?
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// `entrance: .assemble` plays the launch entrance once for this view instance, from its first frame, into the
     /// real mode (design.md section 10). `frozenAt` is for previews and tests only.

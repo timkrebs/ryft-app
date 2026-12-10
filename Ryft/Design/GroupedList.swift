@@ -44,7 +44,7 @@ extension View {
 
 private struct GroupedRowHairline: ViewModifier {
     @Environment(\.isInGroupedCard) private var isInGroupedCard
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
 
@@ -98,7 +98,7 @@ struct GroupTitle: View {
         self.action = action
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: GroupedListSpec.rowSpacing) {
@@ -140,7 +140,7 @@ struct GroupFooter: View {
         self.text = text
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         styledText
@@ -173,7 +173,7 @@ struct GroupedCard<Content: View, Footer: View>: View {
         self.footer = footer()
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.ryftCardDepth) private var ryftCardDepth
 
     var body: some View {
@@ -515,7 +515,7 @@ private struct GroupedRowButtonBody<Label: View>: View {
     let label: Label
     let isPressed: Bool
     @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         label
@@ -562,7 +562,7 @@ struct GroupedRowLabel: View {
 
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     /// The accessories grow with the title (`.callout`), as `Card`'s glyphs do: 12 pt at the default size.
     @ScaledMetric(relativeTo: .callout) private var glyphScale: CGFloat = 1
 
@@ -697,7 +697,7 @@ private struct GroupedRowText: View {
     @Environment(\.groupedRowDetailParts) private var detailParts
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// The detail as drawn: its parts one per line from AX1 (when the row has them; VoiceOver still hears `detail`), else
     /// as given.
@@ -783,7 +783,7 @@ struct RyftRowIcon: View {
 private struct GroupedRowValue: View {
     let text: Text
     var alignment = TextAlignment.trailing
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         styledText

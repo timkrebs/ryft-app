@@ -154,7 +154,7 @@ struct ActivityListRow: View {
     private var hangs: Bool { !content.badges.isEmpty }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: ActivityListRowSpec.radius, style: .continuous) }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -501,7 +501,7 @@ private struct RowDisc: View {
     let ink: Color
     let dashed: Bool
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

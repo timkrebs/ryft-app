@@ -122,7 +122,7 @@ struct TickRow: View {
         }
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// The Ryft light system (ADR 0031 §3): the label in Utility `muted`, the value in Utility `ink`, the ticks square, lit in
     /// `ink` and unlit in `line` (decorative: the value says the minutes).

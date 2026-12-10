@@ -67,7 +67,7 @@ struct BriefCard<Note: View>: View {
         self.note = note()
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -240,7 +240,7 @@ private struct BriefCardHeader: View {
     let showsWhy: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -335,7 +335,7 @@ private struct BriefCardHeader: View {
 
 /// The card's hairline: `separator`, 1 pt.
 struct BriefRule: View {
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -372,7 +372,7 @@ struct BriefStatusControl: View {
         self.action = action
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

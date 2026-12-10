@@ -24,7 +24,7 @@ struct SourceBadge: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

@@ -19,7 +19,8 @@ struct CoachWhySheet: View {
         if designRyft { ryftBody } else { existingBody }
     }
 
-    private var ryftBody: some View { existingBody.ryftTodaySheet() }
+    // t4 is in the Ryft light system (PR 4a) wherever it opens (Today, Sleep, Fitness, Nutrition).
+    private var ryftBody: some View { existingBody.ryftTodaySheet().environment(\.ryftScope, true) }
 
     @ViewBuilder private var existingBody: some View {
         let words = CoachWhyWords(locale: locale)

@@ -11,7 +11,7 @@ struct PlaceholderOutline<S: InsettableShape>: View {
         self.shape = shape
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.ryftCardDepth) private var depth
 
     var body: some View {

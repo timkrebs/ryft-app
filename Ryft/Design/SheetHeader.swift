@@ -50,7 +50,7 @@ struct SheetHeader<Trailing: View>: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ title: Text, closeLabel: Text? = nil, onClose: (() -> Void)? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
@@ -257,7 +257,7 @@ extension View {
 }
 
 private struct HeaderEdgeButton: ViewModifier {
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     func body(content: Content) -> some View {
         content.padding(designRyft ? 0 : -ScreenHeaderSpec.buttonOverhang)

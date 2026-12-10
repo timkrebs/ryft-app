@@ -21,7 +21,7 @@ struct HealthAccessHint: View {
 
     private var declined: Bool { offersConnection && env.settings.healthIntroDeclined }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

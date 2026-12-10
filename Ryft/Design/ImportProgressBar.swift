@@ -20,7 +20,7 @@ struct ImportProgressBar: View {
     var height: CGFloat = ImportProgressBarSpec.height
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

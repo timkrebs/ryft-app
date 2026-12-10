@@ -327,6 +327,9 @@ struct TodayView: View {
                 if showsNutritionEntry { nutritionCard.padding(.top, TodayRyftLayout.blockGap) }
             }
         }
+        // Today is in the Ryft light system (PR 4a): the shared pieces on it take the light look. What it opens decides
+        // for itself (the converted sheets set the scope; journal, history, bedtime and nutrition keep theirs until their PR).
+        .environment(\.ryftScope, true)
     }
 
     /// While scoring, read the line every 15 s so slow scoring can show up with time alone.

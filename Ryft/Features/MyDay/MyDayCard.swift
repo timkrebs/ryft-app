@@ -199,7 +199,7 @@ struct MyDayCardBody: View {
         }
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// Ryft light: "My Day" in Card Title `ink`, the summary in Utility `muted`; the plus menu beside it.
     private var ryftHeader: some View {
@@ -423,7 +423,7 @@ struct MyDayRowSeparator: View {
     /// The space beside the dashed row.
     nonisolated static let gap: CGFloat = 8
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -464,7 +464,7 @@ struct MyDayRowSeparator: View {
 struct MyDayEmptyLine: View {
     let isToday: Bool
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

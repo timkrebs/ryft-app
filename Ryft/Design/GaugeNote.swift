@@ -9,7 +9,7 @@ struct GaugeNote: View {
     let systemImage: String
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -81,7 +81,7 @@ struct GaugeNoteLink: View {
     /// Above and below the title, scaled with the text: at large sizes the title outgrows the 44 pt minimum, which
     /// then no longer leaves room between the note and the link. At the default size the minimum still decides.
     @ScaledMetric(relativeTo: .callout) private var inset: CGFloat = 6
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

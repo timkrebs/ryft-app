@@ -7,7 +7,8 @@ struct CheckinSheet: View {
     @State private var confirmsDelete = false
 
     var body: some View {
-        if designRyft { ryftBody } else { sheet { existingForm } }
+        // t6 is in the Ryft light system (PR 4a) wherever it opens (Today, the history, the app's root router).
+        if designRyft { ryftBody.environment(\.ryftScope, true) } else { sheet { existingForm } }
     }
 
     private var ryftBody: some View {

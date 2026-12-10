@@ -27,7 +27,7 @@ struct ReasonRow: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ content: ReasonRowContent, onAsk: (() -> Void)? = nil) {
         self.content = content

@@ -20,7 +20,8 @@ struct AthleteStatusSheet: View {
     private var locale: Locale { model.locale }
 
     var body: some View {
-        if designRyft { ryftBody } else { existingBody }
+        // t5 is in the Ryft light system (PR 4a): its shared chrome takes the light look wherever it is presented.
+        if designRyft { ryftBody.environment(\.ryftScope, true) } else { existingBody }
     }
 
     private var ryftBody: some View {

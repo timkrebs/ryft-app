@@ -71,7 +71,7 @@ struct CheckinCard: View {
         return Fmt.time(hour: minutes / 60, minute: minutes % 60, locale: locale)
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private func title(_ text: Text) -> some View {
         if designRyft {

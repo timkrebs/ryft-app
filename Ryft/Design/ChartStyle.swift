@@ -297,7 +297,7 @@ struct ChartHeader: View {
     var valueOverride: String? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -365,7 +365,7 @@ struct MetricValueText: View {
     var override: String? = nil
     var font: Font = .ryft(.metric)
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -422,7 +422,7 @@ struct ScrubReadout: View {
     let date: String
     var delta: String? = nil
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

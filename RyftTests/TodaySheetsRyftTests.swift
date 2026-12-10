@@ -158,8 +158,11 @@ struct TodaySheetsRyftTests {
 @Suite("Today's sheets: the shared components with the flag off")
 struct TodaySheetsFlagOffTests {
     /// The height `view` takes at the SE's content width, with the flag `on` or off.
-    private func height(_ view: some View, on: Bool = false) -> CGFloat {
-        let host = UIHostingController(rootView: view.environment(\.designRyft, on).environment(\.dynamicTypeSize, .large))
+    /// `on`: the flag; `scoped`: inside a part of the app already in the Ryft light system (`ryftScope`).
+    private func height(_ view: some View, on: Bool = false, scoped: Bool? = nil) -> CGFloat {
+        let root = view.environment(\.designRyft, on).environment(\.ryftScope, scoped ?? on)
+            .environment(\.dynamicTypeSize, .large)
+        let host = UIHostingController(rootView: root)
         return host.sizeThatFits(in: CGSize(width: TodaySheetsRyft.width - 40, height: .greatestFiniteMagnitude)).height
     }
 
@@ -168,6 +171,13 @@ struct TodaySheetsFlagOffTests {
         let header = SheetHeader(Text(verbatim: "Notes"))
         #expect(height(header) == SheetHeaderSpec.height)
         #expect(height(header, on: true) == Theme.Ryft.headerMinHeight)
+    }
+
+    @Test("Shared chrome outside the Ryft scope keeps its Nocturne size with the flag on (PR 3's rule)")
+    func sharedChromeOutsideTheScope() {
+        #expect(height(SheetHeader(Text(verbatim: "Notes")), on: true, scoped: false) == SheetHeaderSpec.height)
+        #expect(height(FormField(Text(verbatim: "Name")) { Text(verbatim: "Mara") }, on: true, scoped: false)
+            == FormFieldSpec.minHeight)
     }
 
     @Test("PushedHeader: the 40 pt row off")

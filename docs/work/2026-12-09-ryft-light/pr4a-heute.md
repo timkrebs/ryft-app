@@ -128,3 +128,15 @@ Codex read t1 (screenshot), t2–t7 and the orbit `97:490`: 21 Figma calls (24�
 - **Readiness in the centre without the band** (the served "Readiness · High" wrapped and squeezed the value); "High"
   sits in the row under the orbit.
 - New strings: "Apply" (Übernehmen), the check-in description (en and de).
+
+## Merge of PR 3's review state (093fca30, 2026-12-10)
+
+| Conflict | Resolution |
+| --- | --- |
+| `InlineLink` | PR 3's (links take forest only on a Ryft surface) |
+| `GlowTile` label style | PR 3's (casing kept, Utility Caps metrics); Today's tiles style their titles and units themselves |
+| `ScreenScaffold` | PR 3's status-bar overlay for every tab; Today opts in to the paper page with `ryftPage: true` (a Ryft surface) |
+| `CoachMarks` (auto-merged, duplicate) | PR 3's owner-approved flag-on branches; Heute's separate light body removed |
+| Shared chrome restyled by Heute (sheet grounds, pushed pages, grouped cards, form rows, …) | gated on the new `ryftScope` (`usesRyftScope`) instead of the bare flag: Today and the sheets it converted (t4–t7, the score guide) declare it; everything else keeps PR 3's rule (Nocturne ground until its PR). PR 3's `toggleKeepsNocturneTrackOnNocturneGrounds` passes again; `TodaySheetsFlagOffTests.sharedChromeOutsideTheScope` pins it. |
+
+t2 and t3 go to 4e and 4c (`plan.md`).

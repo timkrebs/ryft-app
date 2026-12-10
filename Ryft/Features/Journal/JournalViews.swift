@@ -97,7 +97,7 @@ struct JournalCardBody: View {
         .accessibilityIdentifier("journal.card")
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private var words: some View {
         if designRyft {

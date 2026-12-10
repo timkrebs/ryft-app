@@ -37,7 +37,7 @@ struct PillarConfidenceLine: View {
 
     init(_ content: PillarConfidenceContent) { self.content = content }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

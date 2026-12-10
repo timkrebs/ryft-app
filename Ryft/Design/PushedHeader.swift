@@ -40,7 +40,7 @@ struct PushedHeader<Trailing: View>: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// The row: 40, or the Ryft header's 44 (`Theme.Ryft.headerMinHeight`).
     private var rowHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : ScreenHeaderSpec.height }

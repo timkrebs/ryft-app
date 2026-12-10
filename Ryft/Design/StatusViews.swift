@@ -186,7 +186,7 @@ struct InlineMessage: View {
         return typeSize.isAccessibilitySize ? InlineMessageSpec.bottomPadding : InlineMessageSpec.bottomPaddingUnderButtons
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -547,7 +547,7 @@ struct SyncStatusLineView: View {
     /// What's drawn: the line held on screen, until the newest one may replace it.
     private var current: SyncLine { shown ?? line }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -996,7 +996,7 @@ private struct RequestIDRow: View {
     /// Something answered (a status came back): a missing ID means a proxy answered first.
     let answered: Bool
     @State private var copied = false
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -1293,7 +1293,7 @@ struct SetupCard: View {
         return devices.trackers.compactMap(env.trackerCatalog.tracker).first { $0.integration == .vendorApp }?.appTitle
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -1849,7 +1849,7 @@ struct NumberedStep: View {
         self.total = total
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

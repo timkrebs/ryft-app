@@ -107,7 +107,7 @@ struct LockScreenMock: View {
 
     // MARK: the notification
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private var notification: some View {
         if designRyft {

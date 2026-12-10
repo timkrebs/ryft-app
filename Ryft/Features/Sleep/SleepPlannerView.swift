@@ -127,7 +127,7 @@ struct TonightView: View {
     /// Bedtime & wake: from the group's row, or from Set up (`.setUp`: leaving without a change sets it up).
     var openSchedule: (SleepScheduleView.Opening) -> Void = { _ in }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -250,7 +250,7 @@ struct TonightTile: View {
         }
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private func goalRow(_ goal: TonightBoard.Goal) -> some View {
         if designRyft {

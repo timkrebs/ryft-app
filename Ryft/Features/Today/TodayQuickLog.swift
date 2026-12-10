@@ -87,7 +87,8 @@ struct TodayQuickLogSheet: View {
     }
 
     var body: some View {
-        if designRyft { ryftBody } else { existingBody }
+        // t7 is in the Ryft light system (PR 4a).
+        if designRyft { ryftBody.environment(\.ryftScope, true) } else { existingBody }
     }
 
     private var ryftBody: some View {

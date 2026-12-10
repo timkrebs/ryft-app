@@ -44,7 +44,7 @@ struct IconDisc: View {
     /// The glyph's ink: `textPrimary`, or `background` on the filled disc (17.35:1 either way).
     static func glyphInk(_ style: Style) -> Color { style == .filled ? Theme.background : Theme.textPrimary }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

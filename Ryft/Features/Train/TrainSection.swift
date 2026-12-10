@@ -278,7 +278,7 @@ struct TrainTodayCard: View {
 
     private var model: TrainTodayViewModel { screens.trainToday }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

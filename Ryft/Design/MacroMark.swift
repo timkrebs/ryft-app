@@ -25,7 +25,7 @@ struct MacroMark: View {
 
     init(_ kind: MacroKind) { self.kind = kind }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -93,7 +93,7 @@ struct MacroCells: View {
     let macros: [MacroContent]
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

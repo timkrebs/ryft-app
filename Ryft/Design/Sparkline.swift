@@ -36,7 +36,7 @@ struct Sparkline: View {
         self.values = values
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

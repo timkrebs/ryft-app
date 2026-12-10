@@ -109,7 +109,7 @@ struct RulerScale: View {
         self.followingGap = followingGap
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

@@ -83,7 +83,7 @@ struct BriefRow: View {
         self.action = action
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -237,7 +237,7 @@ struct BriefValueHeader: View {
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = NeutralTile.valueSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {
@@ -350,7 +350,7 @@ private struct TagAndDelta: View {
         VStack(alignment: .leading, spacing: 6) { parts }
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private var parts: some View {
         if designRyft {

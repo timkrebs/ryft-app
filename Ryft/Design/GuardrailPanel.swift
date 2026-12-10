@@ -26,7 +26,7 @@ struct GuardrailPanel: View {
 
     private let content: GuardrailPanelContent
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.ryftCardDepth) private var ryftCardDepth
 
     init(_ content: GuardrailPanelContent) { self.content = content }

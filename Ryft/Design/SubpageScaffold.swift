@@ -204,7 +204,7 @@ extension SubpageScaffold where Trailing == EmptyView {
 /// `SheetGround`'s.
 private struct SheetPresentation: ViewModifier {
     let isSheet: Bool
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     func body(content: Content) -> some View {
         if designRyft {
@@ -264,7 +264,7 @@ struct PinnedActionBar<Content: View>: View {
         self.content = content()
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         VStack(spacing: PinnedBarSpec.spacing) {
@@ -323,7 +323,7 @@ extension View {
 private struct PinnedHeaderEdge: ViewModifier {
     let gap: CGFloat
     @State private var contentUnder = false
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     func body(content: Content) -> some View {
         content

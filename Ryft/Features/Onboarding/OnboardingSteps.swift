@@ -178,7 +178,7 @@ struct LaterButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

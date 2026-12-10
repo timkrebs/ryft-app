@@ -13,9 +13,9 @@ One PR each, every one behind `app.design_ryft` (compiled default off), each fro
 | 3 | `design: …` | card, score tile, metric tile, topic pill, buttons, chips, switch, headers, nav bar, food row, pixel R lockup | Design System components |
 | 4a | `today: …` | Today | t1–t7 |
 | 4b | `sleep: …` | Sleep | s1–s4 |
-| 4c | `fitness: …` | Fitness (without the muscle map) | f1–f6, f9, f10, f13 |
+| 4c | `fitness: …` | Fitness (without the muscle map); **plus t3 Belastung** (deferred from 4a: Strain detail with today's sessions and HR zones, `figma/frames/t3.*`) | f1–f6, f9, f10, f13, t3 |
 | 4d | `nutrition: …` | Nutrition journal, camera (light chrome) | n1–n14 |
-| 4e | `insights: …` | Insights, coach | i1–i6, c1 |
+| 4e | `insights: …` | Insights, coach; **plus t2 Erholung** (deferred from 4a: Recovery detail with contributors and 14 days, `figma/frames/t2.*`) | i1–i6, c1, t2 |
 | 4f | `profile: …` | Profile, onboarding, sheets | p1–p7, o1–o9 |
 | 5 | `fitness: the muscle map in the Ryft colours` | muscle map | f7, f7b, f8, f11 |
 | — | "ready to switch on" in STATUS; the program ends here | ADR 0031 §9.2–3 | — |

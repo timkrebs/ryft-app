@@ -63,7 +63,7 @@ private struct TodaySheetLayout {
 /// `SheetHeader`'s), `bodyInsets(_:)` for a body that pads itself (`EdgeInsets()`), and `grabber(_:)`: visible by default,
 /// `.automatic` leaves it to the detents (shown only when there are two or more).
 struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.todaySheetLayout) private var todayLayout
     private var header: SheetHeader<Trailing>
     private let pinned: Pinned
@@ -208,7 +208,7 @@ extension View {
 /// `SubpageScaffold`'s sheet roots draw it; `presentation` false gives the page its ground only (a pushed page).
 struct SheetGround: ViewModifier {
     var presentation = true
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     func body(content: Content) -> some View {
         if designRyft {

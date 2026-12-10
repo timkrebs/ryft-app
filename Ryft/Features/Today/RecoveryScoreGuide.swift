@@ -52,6 +52,8 @@ struct RecoveryScoreGuide: View {
             }
             .accessibilityHidden(true)
         }
+        // The guide (t2/t3's explain) is in the Ryft light system (PR 4a) wherever it is pushed from.
+        .environment(\.ryftScope, designRyft)
     }
 
     /// The comparison card, the sections and the footer. Each group carries the gap above it, so a section anchored at the

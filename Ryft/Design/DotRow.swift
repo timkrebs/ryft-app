@@ -37,7 +37,7 @@ struct DotRow: View {
         .accessibilityLabel(accessibilityLabel)
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     @ViewBuilder private func dot(_ mark: Mark) -> some View {
         if designRyft {

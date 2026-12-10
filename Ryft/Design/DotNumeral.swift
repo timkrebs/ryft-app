@@ -105,7 +105,7 @@ struct DotNumeral: View {
         self.accessibilityLabel = accessibilityLabel
     }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft {

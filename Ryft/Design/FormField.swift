@@ -46,7 +46,7 @@ struct FormField<Field: View, Trailing: View>: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @ScaledMetric(relativeTo: .title2) private var largeValue: CGFloat = FormFieldSpec.largeValueSize
 
     init(_ label: Text, isFocused: Bool = false, valueSize: ValueSize = .regular, minHeight: CGFloat = FormFieldSpec.minHeight,
@@ -291,7 +291,7 @@ struct ValueChipRow<Chips: View>: View {
     private let chips: Chips
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ label: Text, role: ValueChipRole = .field, @ViewBuilder chips: () -> Chips) {
         self.label = label

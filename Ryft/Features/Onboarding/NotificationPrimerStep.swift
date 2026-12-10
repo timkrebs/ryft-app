@@ -61,7 +61,7 @@ struct NotificationPrimer: View {
     private var isScreen: Bool { style == .screen }
     private var isBusy: Bool { model.isAsking || showsBusy }
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
         if designRyft, !isScreen {

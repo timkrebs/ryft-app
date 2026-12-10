@@ -119,7 +119,7 @@ struct RyftStepper: View {
     private let value: RyftStepperValue
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ label: Text, value: RyftStepperValue) {
         self.label = label
@@ -173,7 +173,7 @@ struct RyftStepperRow: View {
     private let value: RyftStepperValue
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ title: Text, detail: Text? = nil, quiet: Bool = false, value: RyftStepperValue) {
         self.title = title
