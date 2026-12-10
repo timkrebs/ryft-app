@@ -866,7 +866,84 @@ private struct CalibrationLinkSheet: View {
 /// real counts and days of the window (no percent it can't back).
 struct ImportCard: View {
     let progress: ImportProgress
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: the card (`RyftCard`), the pixel R beside the title in Card Title `ink`, the steps as chips
+    /// (the current one selected, `ink`), the counts as label–value rows, the square bar and the coverage in Utility.
+    private var ryftBody: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                HStack(spacing: Theme.Ryft.space(3)) {
+                    RyftStaticMark()
+                        .frame(width: Theme.Ryft.space(4), height: Theme.Ryft.space(5))
+                        .foregroundStyle(Theme.Ryft.ink)
+                    Text("Setting up RYFT")
+                        .ryftType(.cardTitle)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                ryftSteps
+                VStack(spacing: Theme.Ryft.space(2)) {
+                    ryftRow("Sleep", value: String(localized: "\(progress.nights)\u{00A0}nights"))
+                    ryftRow("Heart rate", value: String(localized: "\(progress.heartRateReadings.formatted()) readings"))
+                    ryftRow("Workouts", value: progress.workouts.formatted())
+                }
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                    ImportProgressBar(fraction: progress.fraction, height: Theme.Ryft.grid)
+                    Text(progress.coverageText)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+                Text("You can leave the app — RYFT keeps going in the background.")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var ryftSteps: some View {
+        FlowLayout(spacing: Theme.Ryft.grid, lineSpacing: Theme.Ryft.grid) {
+            ForEach(ImportProgress.Step.allCases, id: \.self) { step in
+                HStack(spacing: Theme.Ryft.grid) {
+                    ImportStepChip(title: step.title, isCurrent: step == progress.step, ink: Theme.Ryft.ink)
+                    if step != ImportProgress.Step.allCases.last {
+                        Image(systemName: "chevron.right")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Step \(progress.step.rawValue + 1) of 3: \(progress.step.title)"))
+    }
+
+    private func ryftRow(_ title: LocalizedStringKey, value: String) -> some View {
+        HStack {
+            Text(title)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.muted)
+            Spacer()
+            Text(value)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.ink)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
@@ -949,8 +1026,18 @@ private struct ImportStepChip: View {
 
     /// Half a one-line chip at the default size (caption's line and 4 above and below); it scales with the text.
     @ScaledMetric(relativeTo: .caption) private var endRadius: CGFloat = 12
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            // The light system's chip (`RyftChip`): square, the current step selected (`ink` fill, `paper` words).
+            RyftChip(label: Text(title), selected: isCurrent)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Text(title)
             .font(.ryft(.caption))
             .foregroundStyle(ink)
@@ -973,8 +1060,37 @@ private struct ChipShape: Shape {
 /// The import going on after the first score: one slim row under the header.
 struct ImportRow: View {
     let progress: ImportProgress
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: the words in Body Small `muted`, the count in Utility `muted`, the square bar.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Importing your history")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                Spacer()
+                Text("\(progress.coveredDays) of \(ImportProgress.windowDays)\u{00A0}days")
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+            }
+            ImportProgressBar(fraction: progress.fraction, height: Theme.Ryft.grid)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Importing your history"))
+        .accessibilityValue(Text(progress.coverageText))
+        .accessibilityIdentifier("today.importRow")
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text("Importing your history")
@@ -1008,8 +1124,54 @@ struct RawNightCard: View {
     private var wake: String { Fmt.time(night.wake, locale: locale) }
     private var source: String { sourceName ?? night.source }
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: the card (`RyftCard`), the title in Card Title `ink`, "not scored yet" in Utility `muted`, the
+    /// duration in Heading 24 `ink` with "asleep" in Body Small `muted`, the times and source in Utility `muted`.
+    private var ryftBody: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                let header = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Ryft.grid))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                header {
+                    Text("Last night")
+                        .ryftType(.cardTitle)
+                        .foregroundStyle(Theme.Ryft.ink)
+                    if !typeSize.isAccessibilitySize { Spacer() }
+                    Text("From Apple Health · not scored yet")
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)) {
+                    Text(Fmt.duration(minutes: night.asleepMin))
+                        .ryftType(.headingSmall)
+                        .foregroundStyle(Theme.Ryft.ink)
+                    Text("asleep")
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+                Text(verbatim: "\(bedtime) – \(wake) · \(source)")
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Last night, from Apple Health, not scored yet"))
+        .accessibilityValue(Text("\(Fmt.duration(minutes: night.asleepMin)) asleep, \(bedtime) to \(wake), \(source)"))
+        .accessibilityIdentifier("today.rawNight")
+    }
+
+    private var existingBody: some View {
         Card {
             VStack(alignment: .leading, spacing: 10) {
                 // Side by side; stacked at accessibility sizes, where the two squeeze each other.
@@ -1092,7 +1254,65 @@ struct WatchSyncHintCard: View {
         .accessibilityIdentifier(identifier)
     }
 
+    @Environment(\.designRyft) private var designRyft
+
+    @ViewBuilder
     private func card(now: Date, action: WatchSyncHint.Action?) -> some View {
+        if designRyft {
+            ryftCard(now: now, action: action)
+        } else {
+            existingCard(now: now, action: action)
+        }
+    }
+
+    /// The light system: a top-level card (`paper`, 1 pt `line`, square, 16 inside), the glyph `muted`, the sentence in Body
+    /// Small `ink`, its age in Utility `muted`, the action in Body Small `forest`, underlined (a text link's look).
+    private func ryftCard(now: Date, action: WatchSyncHint.Action?) -> some View {
+        HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
+            Image(systemName: hint.systemImage)
+                .font(.system(size: iconSize, weight: .medium))
+                .foregroundStyle(Theme.Ryft.muted)
+                .frame(width: iconColumn)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                    Text(verbatim: hint.text(now: now, locale: locale))
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let caption = hint.caption(locale: locale) {
+                        Text(verbatim: caption)
+                            .ryftType(.utility)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                if let action {
+                    HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)) {
+                        Text(verbatim: hint.title(action))
+                            .ryftType(.bodySmall)
+                            .foregroundStyle(Theme.Ryft.forest)
+                            .underline(true, pattern: .solid, color: Theme.Ryft.forest)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        Image(systemName: action.opensApp ? "arrow.up.forward.app" : "arrow.down.app")
+                            .font(.system(size: iconSize, weight: .medium))
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.Ryft.space(4))
+        .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: .leading)
+        .background(Theme.Ryft.paper)
+        .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+        .contentShape(Rectangle())
+    }
+
+    private func existingCard(now: Date, action: WatchSyncHint.Action?) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: hint.systemImage)
                 .font(.system(size: iconSize, weight: .medium))

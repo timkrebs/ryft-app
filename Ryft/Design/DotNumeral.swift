@@ -105,7 +105,34 @@ struct DotNumeral: View {
         self.accessibilityLabel = accessibilityLabel
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (type.md: values in tiles are Hero): the text in Hero 40 `ink`, no dot matrix; while pending the
+    /// placeholder's dashes in `muted`.
+    private var ryftBody: some View {
+        Group {
+            if let text {
+                Text(verbatim: text).foregroundStyle(Theme.Ryft.ink)
+            } else {
+                Text(verbatim: Self.pendingText(for: placeholder)).foregroundStyle(Theme.Ryft.muted)
+            }
+        }
+        .ryftType(.heroSmall)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+    }
+
+    private var existingBody: some View {
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityLabel)

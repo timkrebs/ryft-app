@@ -107,7 +107,56 @@ struct LockScreenMock: View {
 
     // MARK: the notification
 
-    private var notification: some View {
+    @Environment(\.designRyft) private var designRyft
+
+    @ViewBuilder private var notification: some View {
+        if designRyft {
+            ryftNotification
+        } else {
+            existingNotification
+        }
+    }
+
+    /// The Ryft light system: a nested surface (`panel`, no line, square, 16 inside); the mark in a square `paper` tile with a
+    /// 1 pt `line`; the title in Button 14 `ink`, the time in Utility `muted`, the message in Body Small `muted`.
+    private var ryftNotification: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Ryft.grid))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)))
+        let outer = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Ryft.space(2)))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Ryft.space(3)))
+        return outer {
+            RyftStaticMark()
+                .frame(width: Theme.Ryft.space(4), height: Theme.Ryft.space(5))
+                .foregroundStyle(Theme.Ryft.ink)
+                .frame(width: Theme.Ryft.space(10), height: Theme.Ryft.space(10))
+                .background(Theme.Ryft.paper)
+                .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+            VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                layout {
+                    Text(verbatim: title)
+                        .ryftType(.button)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: Theme.Ryft.space(2)) }
+                    Text(verbatim: timeLabel)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+                Text(verbatim: message)
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(Theme.Ryft.space(4))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Ryft.panel)
+    }
+
+    private var existingNotification: some View {
         let shape = RoundedRectangle(cornerRadius: LockScreenMockSpec.cardRadius, style: .continuous)
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -162,6 +211,12 @@ struct LockScreenMock: View {
 
 #Preview("LockScreenMock · card", traits: .sizeThatFitsLayout) {
     DarkPreview { NotificationPrimerExample.mock(style: .card, on: .now) }
+}
+
+#Preview("LockScreenMock · card · Ryft", traits: .sizeThatFitsLayout) {
+    NotificationPrimerExample.mock(style: .card, on: .now)
+        .padding()
+        .ryftDesignPreview()
 }
 
 #Preview("LockScreenMock · AX3 (card alone)", traits: .sizeThatFitsLayout) {

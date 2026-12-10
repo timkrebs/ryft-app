@@ -61,7 +61,41 @@ struct NotificationPrimer: View {
     private var isScreen: Bool { style == .screen }
     private var isBusy: Bool { model.isAsking || showsBusy }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft, !isScreen {
+            ryftCard
+        } else {
+            existingBody
+        }
+    }
+
+    /// Today's card in the Ryft light system (onboarding's screen is PR 4f's): the card (`RyftCard`), the bell and title in
+    /// Card Title `ink`, the example (`LockScreenMock`'s Ryft notification) with its note in Body Small `muted`, the actions.
+    private var ryftCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                Label { title } icon: { Image(systemName: "bell.badge") }
+                    .ryftType(.cardTitle)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                    NotificationPrimerExample.mock(style: .card, on: env.clock.now())
+                        .accessibilityIdentifier("notifications.example")
+                    Text("An example. What your lock screen shows follows your iOS setting for previews. Change what RYFT sends in Profile → Notifications.")
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(spacing: Theme.Ryft.space(2)) { actions }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("push.prePrompt")
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if isScreen {
             OnboardingScreen(title: title,
                              lead: Text("RYFT can tell you when your morning score is ready, and when your data stops syncing. You choose which in Profile."),
@@ -123,4 +157,12 @@ private func primerPreview(style: NotificationPrimer.Style = .screen, busy: Bool
 #Preview("Notification primer · AX3") { primerPreview(size: .accessibility3) }
 #Preview("Notification primer · AX5") { primerPreview(size: .accessibility5) }
 #Preview("Notification primer · Today") { primerPreview(style: .card) }
+#Preview("Notification primer · Today · Ryft") {
+    let env = AppEnvironment.test(flags: [.pushEnabled: true])
+    NotificationPrimer(style: .card, push: PushRegistrar(env: env))
+        .environment(\.appEnvironment, env)
+        .padding(Theme.Ryft.screenPadding)
+        .ryftDesignPreview()
+}
+
 #Preview("Notification primer · Today AX3") { primerPreview(style: .card, size: .accessibility3) }

@@ -93,10 +93,88 @@ private struct CoachMarkOverlay: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.designRyft) private var designRyft
+
     /// The cut-out: the target and 8 around it.
     static func hole(_ rect: CGRect) -> CGRect { rect.insetBy(dx: -8, dy: -8) }
 
+    /// The light system's scrim: flat `ink`, low (no blur, no material).
+    static let ryftScrimOpacity = 0.4
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (ADR 0031 §2): a flat `ink` scrim with a square cut-out, the card on `paper` with a 1 pt `line`
+    /// (`RyftCard`), its words in `ink` and `muted`, Skip as a text link and Next as the Ryft button.
+    private var ryftBody: some View {
+        ZStack {
+            GeometryReader { proxy in
+                let hole = Self.hole(proxy[anchor])
+                Path { p in
+                    p.addRect(CGRect(origin: .zero, size: proxy.size))
+                    p.addRect(hole)
+                }
+                .fill(Theme.Ryft.ink.opacity(Self.ryftScrimOpacity), style: FillStyle(eoFill: true))
+                .contentShape(Rectangle())
+                .onTapGesture { advance() }
+                .accessibilityHidden(true)
+            }
+            .ignoresSafeArea()
+            GeometryReader { proxy in
+                CoachCardPlacement(hole: Self.hole(proxy[anchor])) { ryftCard }
+            }
+        }
+        .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.slow), value: step)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
+    }
+
+    private var ryftCard: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+                ViewThatFits(in: .vertical) {
+                    ryftWords
+                    ScrollView { ryftWords }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .scrollIndicatorsFlash(trigger: step)
+                        .scrollIndicatorsFlash(onAppear: true)
+                }
+                HStack {
+                    Button("Skip") { marks.finish() }
+                        .ryftLink()
+                        .accessibilityIdentifier("coach.skip")
+                    Spacer()
+                    PillButton(marks.isLast ? Text("Done") : Text("Next"), size: .compact) { advance() }
+                        .accessibilityIdentifier("coach.next")
+                }
+            }
+        }
+        .padding(.horizontal, Theme.Ryft.screenPadding)
+    }
+
+    private var ryftWords: some View {
+        VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+            Text(marks.position)
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+            Text(step.title)
+                .ryftType(.cardTitle)
+                .foregroundStyle(Theme.Ryft.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(step.body)
+                .ryftType(.body)
+                .foregroundStyle(Theme.Ryft.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var existingBody: some View {
         ZStack {
             // The screen dimmed, the target cut out (even-odd), moving between steps.
             GeometryReader { proxy in
@@ -243,6 +321,35 @@ private struct CoachMarksPreview: View {
     }
 }
 
+/// The overlay in the Ryft light system over square stand-ins.
+private struct CoachMarksRyftPreview: View {
+    @State private var marks: CoachMarks
+
+    init(step: Int) {
+        let defaults = UserDefaults(suiteName: "preview.coachMarks.ryft") ?? .standard
+        defaults.removeObject(forKey: CoachMarks.doneKey)
+        let marks = CoachMarks(defaults: defaults)
+        for _ in 0..<step { marks.next() }
+        _marks = State(initialValue: marks)
+    }
+
+    var body: some View {
+        VStack(spacing: Theme.Ryft.space(6)) {
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 220).coachMarkTarget(.gauges)
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 124).coachMarkTarget(.physiology)
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 120).coachMarkTarget(.trends)
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.Ryft.screenPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coachMarks(marks, enabled: true)
+        .ryftDesignPreview()
+    }
+}
+
+#Preview("Coach marks · Ryft · first step") { CoachMarksRyftPreview(step: 0) }
+#Preview("Coach marks · Ryft · last step") { CoachMarksRyftPreview(step: 2) }
+#Preview("Coach marks · Ryft · AX3") { CoachMarksRyftPreview(step: 0).dynamicTypeSize(.accessibility3) }
 #Preview("Coach marks · first step") { CoachMarksPreview(step: 0) }
 #Preview("Coach marks · last step") { CoachMarksPreview(step: 2) }
 #Preview("Coach marks · first step · AX3") {

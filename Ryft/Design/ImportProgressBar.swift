@@ -20,8 +20,48 @@ struct ImportProgressBar: View {
     var height: CGFloat = ImportProgressBarSpec.height
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (ADR 0031 §2–3): square, the fill `ink` on a `line` track (decorative: the count beside it
+    /// says the progress); the paused cap a hollow square with a 1 pt `ink` edge on `paper`.
+    private var ryftBody: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width * min(1, max(0, fraction))
+            let cap = height * ImportProgressBarSpec.capScale
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Theme.Ryft.line)
+                if showsFill {
+                    Rectangle()
+                        .fill(Theme.Ryft.ink)
+                        .frame(width: max(width, fraction > 0 ? height : 0))
+                }
+            }
+            .frame(height: height)
+            .overlay(alignment: .leading) {
+                if showsFill, isPaused, fraction > 0 {
+                    Rectangle()
+                        .strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth)
+                        .background(Rectangle().fill(Theme.Ryft.paper))
+                        .frame(width: cap, height: cap)
+                        .offset(x: max(0, width - cap / 2))
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: isPaused ? height * ImportProgressBarSpec.capScale : height)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: fraction)
+        .accessibilityHidden(true)
+    }
+
+    private var existingBody: some View {
         GeometryReader { geometry in
             let width = geometry.size.width * min(1, max(0, fraction))
             let cap = height * ImportProgressBarSpec.capScale
@@ -50,6 +90,17 @@ struct ImportProgressBar: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: fraction)
         .accessibilityHidden(true)
     }
+}
+
+#Preview("ImportProgressBar · Ryft", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 20) {
+        ImportProgressBar(fraction: 0, showsFill: false, height: Theme.Ryft.grid)
+        ImportProgressBar(fraction: 40 / 120, height: Theme.Ryft.grid)
+        ImportProgressBar(fraction: 8 / 12, isPaused: true, height: Theme.Ryft.grid)
+        ImportProgressBar(fraction: 1, height: Theme.Ryft.grid)
+    }
+    .padding()
+    .ryftDesignPreview()
 }
 
 #Preview("ImportProgressBar", traits: .sizeThatFitsLayout) {

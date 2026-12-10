@@ -178,7 +178,31 @@ struct LaterButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: Button 14 in `muted` (7.10:1 on paper), centred, 44 high, the whole width tappable.
+    private var ryftBody: some View {
+        Button(action: action) {
+            Text(title)
+                .ryftType(.button)
+                .foregroundStyle(Theme.Ryft.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             Text(title)
                 .font(.ryft(.body))

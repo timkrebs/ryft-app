@@ -116,7 +116,158 @@ struct TrendChart: View {
         return data.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (ADR 0031 §2–3): the line and today's square marker in `ink`, gridlines `line`, axis labels in
+    /// Utility `muted`, no glow, gradient or area fill. The header, VoiceOver sentence and audio graph are Nocturne's.
+    @ViewBuilder private var ryftBody: some View {
+        let data = data
+        VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+            if showsHeader {
+                ChartHeader(spec: spec, value: data.last?.value,
+                            delta: data.last?.marked == true ? nil : .vsSevenDayMean(points, excluding: Set(statusNames.keys)),
+                            window: resolvedWindow.title)
+            }
+            Group {
+                if data.count < 2 {
+                    Text("Not enough data yet")
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .frame(maxWidth: .infinity, minHeight: height)
+                } else {
+                    ryftChart(data)
+                        .chartAppear()
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spec.title))
+            .accessibilityValue(Text(accessibilitySummary(data)))
+            .accessibilityChartDescriptor(SeriesChartDescriptor(title: spec.title, valueName: spec.title,
+                                                                points: counted(data).map { ($0.date, $0.value) },
+                                                                valueText: spec.text))
+            if data.count >= 2, !statusSpans.isEmpty {
+                statusStrip
+            }
+        }
+    }
+
+    /// `chart(_:)` in the light system: everything `ink` on paper; references dashed in `muted`, thresholds and the range
+    /// band flat `line` / `panel`; markers square (8 pt, the 4 pt grid), filled for today, hollow with a 1 pt `ink` edge
+    /// for the min / max and a status day.
+    private func ryftChart(_ data: [Plotted]) -> some View {
+        let window = resolvedWindow
+        let xDomain = window.domain(endingAt: endDate)
+        var values = data.map(\.value)
+        if let baseline { values.append(baseline) }
+        if let band { values += [band.lowerBound, band.upperBound] }
+        let scale = ChartStyle.scale(for: values, spec: spec)
+        let selected = nearest(to: selection, in: data)
+        let last = data.last
+        let counted = counted(data)
+        let extremes = counted.count < 3 ? [] : [counted.min { $0.value < $1.value }, counted.max { $0.value < $1.value }]
+            .compactMap { $0 }
+            .filter { $0.date != last?.date }
+
+        return Chart {
+            if let band {
+                RectangleMark(xStart: .value("From", xDomain.lowerBound), xEnd: .value("To", xDomain.upperBound),
+                              yStart: .value("Low", band.lowerBound), yEnd: .value("High", band.upperBound))
+                    .foregroundStyle(Theme.Ryft.panel)
+            }
+            ForEach(spec.thresholds, id: \.self) { v in
+                RuleMark(y: .value("Threshold", v))
+                    .foregroundStyle(Theme.Ryft.line)
+                    .lineStyle(ChartStyle.threshold)
+            }
+            if let baseline {
+                RuleMark(y: .value("Baseline", baseline))
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .lineStyle(ChartStyle.baseline)
+                    .annotation(position: .top, alignment: .leading, spacing: 1) {
+                        Text(String(localized: "baseline \(spec.text(baseline))"))
+                            .font(ChartStyle.ryftAxisFont)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .padding(.horizontal, Theme.Ryft.grid)
+                            .background(Theme.Ryft.paper)
+                    }
+            }
+            ForEach(line(data)) { p in
+                LineMark(x: .value("Day", p.date), y: .value(spec.title, p.value),
+                         series: .value("Segment", p.series))
+                    .interpolationMethod(.linear)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .lineStyle(p.dotted ? ChartStyle.statusLine : ChartStyle.line)
+            }
+            ForEach(extremes) { p in
+                PointMark(x: .value("Day", p.date), y: .value(spec.title, p.value))
+                    .symbol { ryftHollowMarker }
+            }
+            if let s = selected {
+                RuleMark(x: .value("Day", s.date))
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .lineStyle(StrokeStyle(lineWidth: Theme.Ryft.lineWidth))
+                    .annotation(position: .top, spacing: Theme.Ryft.grid,
+                                overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        ScrubReadout(value: spec.text(s.value),
+                                     date: s.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)),
+                                     delta: s.marked ? statusName(s.date) : scrubDelta(s.value, data: data))
+                    }
+                PointMark(x: .value("Day", s.date), y: .value(spec.title, s.value))
+                    .symbol(.square)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .symbolSize(ChartStyle.ryftMarker)
+            } else if let last {
+                if last.marked {
+                    PointMark(x: .value("Day", last.date), y: .value(spec.title, last.value))
+                        .symbol { ryftHollowMarker }
+                        .annotation(position: .top, spacing: Theme.Ryft.grid) { ryftLastLabel(last.value) }
+                } else {
+                    PointMark(x: .value("Day", last.date), y: .value(spec.title, last.value))
+                        .symbol(.square)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .symbolSize(ChartStyle.ryftMarker)
+                        .annotation(position: .top, spacing: Theme.Ryft.grid) { ryftLastLabel(last.value) }
+                }
+            }
+        }
+        .chartXScale(domain: xDomain)
+        .chartYScale(domain: scale.domain)
+        .chartXAxis { ChartStyle.ryftXAxis(window.ticks(endingAt: endDate), format: window.format) }
+        .chartYAxis { ChartStyle.ryftYAxis(scale.ticks, unit: spec.yAxisUnit, label: spec.axis) }
+        .chartXSelection(value: interactive ? $selection : .constant(nil))
+        .sensoryFeedback(.selection, trigger: selected?.date)
+        .chartOverlay { proxy in
+            GeometryReader { geometry in
+                Color.clear.preference(key: StatusBracketPositionsKey.self,
+                                       value: Self.positions(statusSpans, proxy: proxy, geometry: geometry))
+            }
+        }
+        .onPreferenceChange(StatusBracketPositionsKey.self) { bracketPositions = $0 }
+        .frame(height: height)
+    }
+
+    private var ryftHollowMarker: some View {
+        Rectangle()
+            .strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth)
+            .background(Rectangle().fill(Theme.Ryft.paper))
+            .frame(width: ChartStyle.ryftMarker.width, height: ChartStyle.ryftMarker.height)
+    }
+
+    private func ryftLastLabel(_ value: Double) -> some View {
+        Text(spec.number(value))
+            .font(ChartStyle.ryftAxisFont)
+            .foregroundStyle(Theme.Ryft.ink)
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let data = data
         VStack(alignment: .leading, spacing: 10) {
             if showsHeader {
@@ -347,6 +498,19 @@ private struct TrendChartStatusPreview: View {
             chart(.rhr, .quarter, [period(.injured, -40, -40)])
         }
     }
+}
+
+#Preview("TrendChart · Ryft", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 28) {
+        TrendChart(points: MockData.trend(.readiness, range: .week).points, spec: .readiness,
+                   window: .week, interactive: false, height: 110)
+        let hrv = MockData.trend(.hrv, range: .month)
+        TrendChart(points: hrv.points, spec: .hrv, window: .month, baseline: hrv.baseline,
+                   band: hrv.min.flatMap { lo in hrv.max.map { lo...$0 } })
+        TrendChart(points: [], spec: .readiness, window: .week, height: 110)
+    }
+    .padding()
+    .ryftDesignPreview()
 }
 
 #Preview("TrendChart · status days", traits: .sizeThatFitsLayout) {

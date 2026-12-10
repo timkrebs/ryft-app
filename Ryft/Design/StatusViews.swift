@@ -984,8 +984,57 @@ private struct RequestIDRow: View {
     /// Something answered (a status came back): a missing ID means a proxy answered first.
     let answered: Bool
     @State private var copied = false
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: "Request ID" in Body `ink` (a grouped row's title), the ID in Utility `muted`, the copy glyph
+    /// `muted` (`ink` once copied) in its 44 pt box.
+    @ViewBuilder private var ryftBody: some View {
+        if let requestID {
+            VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+                Text("Request ID")
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
+                    Text(verbatim: requestID)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(action: copy) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
+                            .foregroundStyle(copied ? Theme.Ryft.ink : Theme.Ryft.muted)
+                            .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(copied ? "Copied" : "Copy request ID"))
+                    .padding(.vertical, -RequestIDRowSpec.buttonOverhang)
+                    .padding(.trailing, -RequestIDRowSpec.buttonOverhang)
+                }
+            }
+            .padding(.horizontal, GroupedListSpec.rowInset)
+            .padding(.vertical, GroupedListSpec.textPadding)
+            .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
+            .groupedRowHairline()
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: Text("Copy request ID"), copy)
+            .accessibilityIdentifier("refreshDetails.requestID")
+        } else {
+            GroupedRow.value(Text("Request ID"), value: Text("Not available"),
+                             detail: answered ? Text("A proxy answered before RYFT did.") : nil)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if let requestID {
             VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
                 Text("Request ID")
