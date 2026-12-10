@@ -328,6 +328,16 @@
         }
       }
     },
+    "%@ in bed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ im Bett"
+          }
+        }
+      }
+    },
     "%@ in part" : {
       "comment" : "Setup card's features line: features that work only in part, e.g. \"Strain in part\".",
       "localizations" : {
@@ -4121,6 +4131,16 @@
         }
       }
     },
+    "30 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 Tage"
+          }
+        }
+      }
+    },
     "30 D" : {
       "comment" : "Insights' range control: 30 days. A short label; D stands for day.",
       "localizations" : {
@@ -4155,6 +4175,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "50 %"
+          }
+        }
+      }
+    },
+    "7 days" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 Tage"
+          }
+        }
+      }
+    },
+    "7 or 30 nights" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "7 oder 30 Nächte"
           }
         }
       }
@@ -5740,6 +5780,16 @@
         }
       }
     },
+    "Apple Watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Watch"
+          }
+        }
+      }
+    },
     "Apple's guide" : {
       "comment" : "Link to Apple's help page on a setup card.",
       "localizations" : {
@@ -6136,6 +6186,16 @@
         }
       }
     },
+    "Average consistency" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regelmäßigkeit im Mittel"
+          }
+        }
+      }
+    },
     "Average heart rate" : {
       "comment" : "A workout's tile: the label of the mean heart rate.",
       "localizations" : {
@@ -6428,6 +6488,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafens- und Aufstehzeiten"
+          }
+        }
+      }
+    },
+    "Bedtime %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafenszeit %@"
           }
         }
       }
@@ -14612,6 +14682,16 @@
         }
       }
     },
+    "Fitbit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fitbit"
+          }
+        }
+      }
+    },
     "Fitness" : {
       "comment" : "Title of the Fitness tab and screen.",
       "localizations" : {
@@ -15162,6 +15242,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Glukose zu Fruktose"
+          }
+        }
+      }
+    },
+    "Go to bed at" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafenszeiten"
           }
         }
       }
@@ -17807,6 +17897,16 @@
         }
       }
     },
+    "Measured · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemessen · %@"
+          }
+        }
+      }
+    },
     "Medium" : {
       "localizations" : {
         "en" : {
@@ -18034,6 +18134,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bedarf %@"
+          }
+        }
+      }
+    },
+    "Need for a %@ wake time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedarf bei einer Aufwachzeit von %@"
           }
         }
       }
@@ -19402,6 +19512,16 @@
         }
       }
     },
+    "Oura" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oura"
+          }
+        }
+      }
+    },
     "Over the limit" : {
       "comment" : "VoiceOver value of the report's character counter while the text is over 4,000 characters.",
       "localizations" : {
@@ -19409,6 +19529,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limit überschritten"
+          }
+        }
+      }
+    },
+    "Overnight average" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mittel der Nacht"
           }
         }
       }
@@ -20348,6 +20478,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Status aktualisieren"
+          }
+        }
+      }
+    },
+    "Reminder" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnerung"
           }
         }
       }
@@ -21964,6 +22104,16 @@
         }
       }
     },
+    "Sleep duration" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafdauer"
+          }
+        }
+      }
+    },
     "Sleep duration scale" : {
       "comment" : "VoiceOver label of Sleep's ruler, 0 to 10 hours.",
       "localizations" : {
@@ -21971,6 +22121,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Skala für die Schlafdauer"
+          }
+        }
+      }
+    },
+    "Sleep history" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlaf-Verlauf"
           }
         }
       }
@@ -22195,6 +22355,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snacks"
+          }
+        }
+      }
+    },
+    "so you reach %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "damit du %@ erreichst"
           }
         }
       }
@@ -23281,6 +23451,16 @@
         }
       }
     },
+    "Target %@–%@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziel %@–%@"
+          }
+        }
+      }
+    },
     "Target weight (kg)" : {
       "comment" : "Edit targets: the weight to lift.",
       "localizations" : {
@@ -23675,6 +23855,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wechselt nach Abschluss einer Übung zum nächsten Satz."
+          }
+        }
+      }
+    },
+    "minus %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "minus %@"
           }
         }
       }
@@ -24457,6 +24647,16 @@
         }
       }
     },
+    "Last reported" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt gemeldet"
+          }
+        }
+      }
+    },
     "Last requests" : {
       "localizations" : {
         "de" : {
@@ -24814,6 +25014,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maximale Herzfrequenz"
+          }
+        }
+      }
+    },
+    "Measured" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gemessen"
           }
         }
       }
@@ -26506,6 +26716,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Erinnere mich um"
+          }
+        }
+      }
+    },
+    "Remind me %@ before bedtime" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vor dem Schlafengehen erinnern"
           }
         }
       }
@@ -29966,6 +30186,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uhrzeit des Aufwachens"
+          }
+        }
+      }
+    },
+    "Times" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeiten"
           }
         }
       }
@@ -33752,6 +33982,46 @@
         }
       }
     },
+    "%@ asleep." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schlaf."
+          }
+        }
+      }
+    },
+    "%@ asleep. %@ above your need." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schlaf. %@ über deinem Bedarf."
+          }
+        }
+      }
+    },
+    "%@ asleep. %@ below your need." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schlaf. %@ unter deinem Bedarf."
+          }
+        }
+      }
+    },
+    "%@ asleep. Your need was met." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Schlaf. Dein Bedarf ist gedeckt."
+          }
+        }
+      }
+    },
     "%@ baseline" : {
       "comment" : "A sentence that describes the breakdown of a night's sleep need. The argument is the total sleep need, the rest are the individual terms.",
       "isCommentAutoGenerated" : true,
@@ -35290,6 +35560,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafenszeit"
+          }
+        }
+      }
+    },
+    "Bedtime window for your sleep need." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafenszeit, mit der du deinen Bedarf erreichst."
           }
         }
       }
@@ -37072,6 +37352,16 @@
         }
       }
     },
+    "How your need adds up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So setzt sich dein Bedarf zusammen"
+          }
+        }
+      }
+    },
     "HRV" : {
       "comment" : "The name of a trend metric.",
       "isCommentAutoGenerated" : true,
@@ -37165,6 +37455,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "im Bereich"
+          }
+        }
+      }
+    },
+    "Includes sleep estimated from time in bed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthält Schlafzeiten, die anhand der Zeit im Bett geschätzt wurden."
           }
         }
       }
@@ -38118,6 +38418,16 @@
         }
       }
     },
+    "Nap" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nickerchen"
+          }
+        }
+      }
+    },
     "nap %@" : {
       "comment" : "The nap value is optional.",
       "isCommentAutoGenerated" : true,
@@ -38246,6 +38556,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nacht"
+          }
+        }
+      }
+    },
+    "Night details" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Details zur Nacht"
+          }
+        }
+      }
+    },
+    "Night measurements" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Messwerte der Nacht"
+          }
+        }
+      }
+    },
+    "Night to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nacht auf %@"
+          }
+        }
+      }
+    },
+    "Nights" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächte"
           }
         }
       }
@@ -40363,6 +40713,16 @@
         }
       }
     },
+    "Sleep midpoint" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafmitte"
+          }
+        }
+      }
+    },
     "Sleep need" : {
       "comment" : "Label for the sleep need duration. Also the Bedtime tile's title, above tonight's need (\"8:01 h\").",
       "localizations" : {
@@ -40370,6 +40730,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Schlafbedarf"
+          }
+        }
+      }
+    },
+    "Sleep need: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bedarf: %@"
           }
         }
       }
@@ -40406,6 +40776,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Für den Vergleich der Schlafleistung braucht RYFT jeweils 5 Nächte mit und ohne diesen Einfluss."
+          }
+        }
+      }
+    },
+    "Sleep performance unavailable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlafleistung nicht verfügbar"
           }
         }
       }
@@ -41825,6 +42205,16 @@
         }
       }
     },
+    "WHOOP" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WHOOP"
+          }
+        }
+      }
+    },
     "Why this need" : {
       "comment" : "A heading for the reasons behind a sleep plan.",
       "isCommentAutoGenerated" : true,
@@ -42733,6 +43123,16 @@
         }
       }
     },
+    "%@ below your need" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unter deinem Bedarf"
+          }
+        }
+      }
+    },
     "%@ bowl" : {
       "localizations" : {
         "en" : {
@@ -43193,6 +43593,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Geschätzte Menge"
+          }
+        }
+      }
+    },
+    "Estimated · %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschätzt · %@"
           }
         }
       }

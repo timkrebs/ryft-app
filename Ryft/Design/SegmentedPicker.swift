@@ -53,16 +53,19 @@ struct SegmentedPicker<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    private let periodChips: Bool
+
     /// - Parameters:
     ///   - look: `.capsule` (PR 4's, the default while Train and the import use it) or `.inkFill` (§P5-7.1).
     ///   - width: `.inkFill` only; `.capsule` always fills.
     init(selection: Binding<Value>, options: [Value], look: SegmentedPickerSpec.Look = .capsule,
-         width: SegmentedPickerSpec.Width = .fill, spokenTitle: ((Value) -> String)? = nil,
+         width: SegmentedPickerSpec.Width = .fill, periodChips: Bool = false, spokenTitle: ((Value) -> String)? = nil,
          title: @escaping (Value) -> String) {
         _selection = selection
         self.options = options
         self.look = look
         self.width = width
+        self.periodChips = periodChips
         self.spokenTitle = spokenTitle
         self.title = title
     }
@@ -72,14 +75,19 @@ struct SegmentedPicker<Value: Hashable>: View {
 
     var body: some View {
         if designRyft {
-            let gap = isRyftTodaySheet ? Theme.Ryft.space(2) : Theme.Ryft.grid
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap))
-                : AnyLayout(HStackLayout(spacing: gap))
+            let gap = periodChips || isRyftTodaySheet ? Theme.Ryft.space(2) : Theme.Ryft.grid
+            let layout: AnyLayout = if periodChips {
+                AnyLayout(FlowLayout(spacing: gap, lineSpacing: gap))
+            } else if typeSize.isAccessibilitySize {
+                AnyLayout(VStackLayout(spacing: gap))
+            } else {
+                AnyLayout(HStackLayout(spacing: gap))
+            }
             layout {
                 ForEach(options, id: \.self) { option in
                     let selected = option == selection
                     Button { choose(option) } label: {
-                        RyftChip(label: Text(verbatim: title(option)), selected: selected, fillsWidth: fills)
+                        RyftChip(label: Text(verbatim: title(option)), selected: selected, fillsWidth: !periodChips && fills, periodChip: periodChips)
                     }
                     .buttonStyle(RyftButtonPressStyle())
                     .accessibilityLabel(Text(verbatim: spokenTitle?(option) ?? title(option)))

@@ -223,7 +223,7 @@ final class CoachBriefModel {
     /// score); the rows draw no needle. The no-plan Nutrition row offers the consent screen only when agreeing can help
     /// (`ConsentState.policyConsentCanHelp`): a brief is shown only under a confirmed grant, so mostly it opens the Why sheet.
     func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
-             displayedDay: String) -> CoachRowContent? {
+             displayedDay: String, sleepDurationInUnits: Bool = false) -> CoachRowContent? {
         guard structureV2, displayedDay == accountToday else { return nil }
         let slice: CoachRowContent.Slice
         switch section {
@@ -233,7 +233,8 @@ final class CoachBriefModel {
         case .yesterday: return nil
         }
         let consentCanHelp = slice == .nutrition && env.consent.policyConsentCanHelp()
-        return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
+        return presentation(strainSoFar: strainSoFar, locale: locale)?
+            .coachRow(slice, consentCanHelp: consentCanHelp, sleepDurationInUnits: sleepDurationInUnits)
     }
 
     /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): "Set up your

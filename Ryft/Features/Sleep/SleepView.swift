@@ -39,6 +39,7 @@ struct SleepView: View {
     @Environment(AppState.self) private var state
     @Environment(ScreenModels.self) private var screens
     @Environment(\.locale) private var locale
+    @Environment(\.designRyft) private var designRyft
     /// The coach row's Why sheet, open at Recovery.
     @State private var whyOpening: CoachWhyOpening?
 
@@ -47,7 +48,7 @@ struct SleepView: View {
     /// The brief's Recovery slice in Day mode on the account's current day.
     private var coachRow: CoachRowSlot? {
         screens.coachBrief.row(.recovery, locale: locale, structureV2: state.structureV2,
-                               displayedDay: model.selectedDay)
+                               displayedDay: model.selectedDay, sleepDurationInUnits: designRyft)
             .map { CoachRowSlot(content: $0) { whyOpening = CoachWhyOpening(section: .recovery) } }
     }
 
@@ -58,6 +59,32 @@ struct SleepView: View {
         let key = TaskKey(mode: model.mode, night: night, refreshed: refreshed, account: AccountBinding(state.env),
                           schedule: model.mode == .plan ? screens.bedtime.schedule : nil,
                           plannerOnline: model.mode == .plan ? model.isOnline : nil)
+        Group {
+            if designRyft {
+                RyftSleepStack(model: model, coach: coachRow)
+                    .environment(\.ryftScope, true)
+                    .environment(\.ryftLinedRows, true)
+            } else {
+                existingPage
+            }
+        }
+        // Bedtime follows Bedtime & wake: a new schedule loads again (tonight's bedtime, until the picker moves).
+        .task(id: key) {
+            await model.load(bedtime: screens.bedtime)
+            guard !Task.isCancelled else { return }
+            if let announcement = model.takeStepAnnouncement(for: key.night) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        .task(id: state.pickerDayBoundary.scheduleRevision) {
+            await state.pickerDayBoundary.followWhileVisible()
+        }
+        // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
+        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
+        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
+    }
+
+    private var existingPage: some View {
         NavigationStack {
             SleepPage(header: model.header, mode: Bindable(model).mode, modes: model.modes, step: model.step(by:),
                       structureV2: state.structureV2) {
@@ -84,20 +111,6 @@ struct SleepView: View {
                 }
             }
         }
-        // Bedtime follows Bedtime & wake: a new schedule loads again (tonight's bedtime, until the picker moves).
-        .task(id: key) {
-            await model.load(bedtime: screens.bedtime)
-            guard !Task.isCancelled else { return }
-            if let announcement = model.takeStepAnnouncement(for: key.night) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
-        }
-        .task(id: state.pickerDayBoundary.scheduleRevision) {
-            await state.pickerDayBoundary.followWhileVisible()
-        }
-        // The brief behind the coach row: Today's trigger, joining its flight (Sleep first by a deep link reads it too).
-        .coachBriefLoad(screens.coachBrief, state: state, active: state.structureV2)
-        .coachWhySheet($whyOpening, model: screens.coachBrief) { model.coachScoreGuideDisplay }
     }
 
     /// Today's calm card under the picker outside Day, while reads fail or the data is old.
@@ -181,6 +194,8 @@ struct SleepHeader: View {
     let content: SleepHeaderContent
     let step: (Int) -> Void
 
+    var showsTitle = true
+
     var body: some View {
         ScreenHeader {
             nightButton("chevron.left", label: Text("Previous night"), enabled: content.canStepBack,
@@ -190,8 +205,9 @@ struct SleepHeader: View {
             Group {
                 if designRyft {
                     VStack(spacing: Theme.Ryft.grid) {
-                        Text("Sleep").ryftType(.cardTitle)
-                            .foregroundStyle(Theme.Ryft.ink)
+                        if showsTitle {
+                            Text("Sleep").ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+                        }
                         HStack(spacing: Theme.Ryft.grid) {
                             Text(content.subtitle).ryftType(.utility)
                                 .foregroundStyle(Theme.Ryft.muted)

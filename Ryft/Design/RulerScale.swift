@@ -75,6 +75,7 @@ struct RulerScale: View {
     private let accessibilityLabel: Text
     private let accessibilityValue: Text
     private let forcedReduceMotion: Bool?
+    private let sleepWindowMarks: Bool
     private let followingGap: CGFloat?
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -95,7 +96,8 @@ struct RulerScale: View {
     init(range: ClosedRange<Double>, value: Double?, zone: ClosedRange<Double>? = nil,
          zoneStyle: ZoneStyle = .standard, tickCount: Int,
          labels: [String] = [], size: Size = .regular,
-         accessibilityLabel: Text, accessibilityValue: Text, reduceMotion: Bool? = nil, followingGap: CGFloat? = nil) {
+         accessibilityLabel: Text, accessibilityValue: Text, reduceMotion: Bool? = nil, followingGap: CGFloat? = nil,
+         sleepWindowMarks: Bool = false) {
         self.range = range
         self.value = value
         self.zone = zone
@@ -106,6 +108,7 @@ struct RulerScale: View {
         self.accessibilityLabel = accessibilityLabel
         self.accessibilityValue = accessibilityValue
         self.forcedReduceMotion = reduceMotion
+        self.sleepWindowMarks = sleepWindowMarks
         self.followingGap = followingGap
     }
 
@@ -147,9 +150,9 @@ struct RulerScale: View {
         let fraction = Self.needleFraction(value: value, range: range)
         return ZStack {
             RulerTicks(count: count, indices: outside, tick: size.outsideTick, midY: size.tickRowMidY, scale: displayScale)
-                .fill(Theme.Ryft.muted)
+                .fill(sleepWindowMarks ? Theme.Ryft.line : Theme.Ryft.muted)
             RulerTicks(count: count, indices: inZone, tick: size.zoneTick, midY: size.tickRowMidY, scale: displayScale)
-                .fill(Theme.Ryft.ink)
+                .fill(sleepWindowMarks ? Theme.Ryft.sleepPrimary : Theme.Ryft.ink)
             if let fraction {
                 RulerNeedle(fraction: fraction, head: size.needleHead, line: size.needleLine, top: size.tickRowTop)
                     .fill(Theme.Ryft.ink)
@@ -321,13 +324,14 @@ struct RulerScale: View {
 /// Not mirrored for right-to-left: the ticks and the needle run left to right while the labels follow the layout
 /// direction (RYFT is English only).
 struct RulerLabels: View {
+    static let maximumCount = 6
     let labels: [String]
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(labels: [String]) {
         // 2^(n − 1) candidates, each measured by `ViewThatFits`: 6 labels is 32; more would make every layout pass slow.
-        assert(labels.count <= 6, "RulerLabels tries every cut of the labels into lines: keep a ruler to 6 or fewer")
+        assert(labels.count <= Self.maximumCount, "RulerLabels tries every cut of the labels into lines: keep a ruler to 6 or fewer")
         self.labels = labels
     }
 

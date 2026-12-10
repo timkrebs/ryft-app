@@ -3,6 +3,21 @@
 What the iOS app needs that `../plattform/docs/API.md` does not (yet) provide.
 The platform agent owns the contract; the app never invents fields silently.
 
+## Sleep overview, night and history (open, 2026-12-10)
+
+1. **Night onset, latency and lowest resting heart rate (s2).**
+   - **Motivation.** The night boundaries include time in bed. The daily resting HR is the last positive reading and can be carried from yesterday. Neither gives the time the person fell asleep, sleep latency or a timed overnight minimum.
+   - **Desired shape.** Optional sleep onset timestamp, latency in minutes and the lowest overnight resting HR with its timestamp on `GET /v1/days/{day}`. Omit each when the source cannot measure it.
+2. **Fourteen nights and mean need (s1, s4).**
+   - **Motivation.** `GET /v1/sleep` accepts only `week` and `month`. Its duration mean has no matching sleep-need mean.
+   - **Desired shape.** A 14-day range and optional mean need in minutes for the recorded nights of each returned range.
+3. **Midpoint regularity and its reference band (s4).**
+   - **Motivation.** Mean bedtime consistency is a score. The frame measures variation in local sleep midpoint in minutes and shows the earliest and latest midpoint across midnight.
+   - **Desired shape.** Optional range-level midpoint variability in minutes, its reference threshold, and the earliest and latest local midpoint, with defined clock-change and missing-night rules.
+4. **Debt contribution period (s3).**
+   - **Motivation.** The planner gives the debt top-up in minutes. Its contract uses decayed debt and does not attribute that amount to three nights.
+   - **Desired shape.** If the planner can identify contributing nights, return their dates or the attributable window with the debt term.
+
 ## Hydration: the expected consent grant on data writes (open, 2026-12-08)
 
 Follow-up to platform #342.

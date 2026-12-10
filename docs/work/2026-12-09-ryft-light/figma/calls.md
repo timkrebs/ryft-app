@@ -60,3 +60,17 @@ This handover used 14 new calls (10–23). Five existing `get_design_context` re
 | 42 | `get_screenshot` | `97:1330` | Export t2 Erholung at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 878 px |
 | 43 | `get_screenshot` | `97:1514` | Export t3 Belastung at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 852 px |
 | 44 | `get_screenshot` | `97:1701` | Export t4 Warum at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 892 px |
+
+## Schlaf (PR 4b)
+
+| # | Tool | Node ID | Purpose | Result |
+| --- | --- | --- | --- | --- |
+| 45 | `create_session` | — (file) | Open the Schlaf frame read session. | ok |
+| 46 | `get_design_context` | `97:2167` | Capture s1 measurements and text layers. | ok — reference context saved |
+| 47 | `get_screenshot` | `97:2167` | Export s1 at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 882 px |
+| 48 | `get_design_context` | `97:2325` | Capture s2 measurements and text layers. | ok — reference context saved |
+| 49 | `get_screenshot` | `97:2325` | Export s2 at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 1103 px |
+| 50 | `get_design_context` | `97:2542` | Capture s3 measurements and text layers. | ok — reference context saved |
+| 51 | `get_screenshot` | `97:2542` | Export s3 at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 852 px |
+| 52 | `get_design_context` | `97:2663` | Capture s4 measurements and text layers. | ok — reference context saved |
+| 53 | `get_screenshot` | `97:2663` | Export s4 at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 852 px |

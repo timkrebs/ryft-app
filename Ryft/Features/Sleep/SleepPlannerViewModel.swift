@@ -1296,13 +1296,16 @@ final class BedtimeScheduleEditor {
 
     /// The reminder asks for notifications as it's turned on. `false`: iOS said no, the switch stays off.
     @discardableResult
-    func setReminder(_ on: Bool) async -> Bool {
+    func setReminder(_ on: Bool, for owner: BedtimePlanner.Owner? = nil) async -> Bool {
+        if let owner, owner != planner.owner || Task.isCancelled { return false }
         guard !turnedOff else { return true }
         guard on else {
             edit { $0.reminderOn = false }
             return true
         }
-        guard await planner.allowReminders() else {
+        let allowed = await planner.allowReminders()
+        if let owner, owner != planner.owner || Task.isCancelled || turnedOff { return false }
+        guard allowed else {
             reminderRefused = true
             return false
         }

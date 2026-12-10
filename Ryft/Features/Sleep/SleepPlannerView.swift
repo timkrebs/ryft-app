@@ -433,6 +433,7 @@ extension TonightView {
 /// online or not. A switch iOS refuses stays off with an amber row and Open Settings; an alarm iOS stopped allowing goes back
 /// off with the planner's sentence. Turn off asks first, then the page waits, disabled, while the reminders and alarms go.
 struct SleepScheduleView: View {
+    @Environment(\.ryftLinedRows) private var sleepPage
     /// How the page was opened: from a "Set up Bedtime & wake" button, leaving it the first time without a change sets it
     /// up as shown (once: not again after a Turn off elsewhere).
     enum Opening: Hashable, Sendable {
@@ -561,8 +562,8 @@ struct SleepScheduleView: View {
             } else {
                 VStack(alignment: .leading, spacing: GroupedListSpec.rowSpacing) {
                     Text("Remind me before bedtime")
-                        .font(.ryft(.callout))
-                        .foregroundStyle(Theme.textPrimary)
+                        .font(sleepPage ? .ryftType(.body) : .ryft(.callout))
+                        .foregroundStyle(sleepPage ? Theme.Ryft.ink : Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     SegmentedPicker(selection: minutes, options: SleepSchedule.windDownChoices, look: .inkFill) {
                         Self.minutes($0)
@@ -693,6 +694,7 @@ struct SleepScheduleView: View {
 /// only says what's true (the reminder waits for a plan). "Open Settings ↗" on its own line under the sentence when iOS
 /// Settings is where to change it, so the sentence keeps its line. VoiceOver reads the sentence, then the link.
 private struct ScheduleNoticeRow: View {
+    @Environment(\.ryftLinedRows) private var sleepPage
     enum Tone {
         case attention, neutral
     }
@@ -711,11 +713,11 @@ private struct ScheduleNoticeRow: View {
             HStack(alignment: .firstTextBaseline, spacing: InlineMessageSpec.glyphGap) {
                 Image(systemName: systemImage)
                     .font(.system(size: glyphSize))
-                    .foregroundStyle(tone == .attention ? Theme.warning : Theme.textSecondary)
+                    .foregroundStyle(sleepPage ? Theme.Ryft.ink : (tone == .attention ? Theme.warning : Theme.textSecondary))
                     .accessibilityHidden(true)
                 message
-                    .font(.ryft(.callout))
-                    .foregroundStyle(tone == .attention ? Theme.warning : Theme.textPrimary)
+                    .font(sleepPage ? .ryftType(.bodySmall) : .ryft(.callout))
+                    .foregroundStyle(sleepPage ? Theme.Ryft.ink : (tone == .attention ? Theme.warning : Theme.textPrimary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(identifier)
             }
@@ -906,3 +908,7 @@ private extension SleepSchedule {
 #Preview("Bedtime & wake · reminders wait for a plan") { schedulePreview(.withReminder, online: false) }
 #Preview("Bedtime & wake · turning off") { schedulePreview(.withAlarm, turningOff: true) }
 #Preview("Bedtime & wake · AX3") { schedulePreview(.eachDay, size: .accessibility3) }
+
+#Preview("Bedtime & wake · Ryft light") {
+    SleepPreviewDestination(destination: .schedule(.edit)).ryftDesignPreview().previewEnvironment()
+}
