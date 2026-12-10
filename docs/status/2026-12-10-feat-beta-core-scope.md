@@ -18,5 +18,6 @@ PR: `feat/beta-core-scope` (number in the PR).
 - Device-tested by the owner on 2026-12-10 (`838c63b9` merged with `main` `b565098a`). Not tested on the device: the
   first-run Health sheet (needs the app deleted) and the allow-listed nutrition account (moot, the flag is off for all).
 - Code and security reviews: two rounds each, in `docs/work/2026-12-10-beta-scope/review.md`.
+- Open (existed before). A direct provider's page goes blank if the provider has no open offer when you disconnect it.
 - Open. Platform D433 for the strain target. Ryft light (#229) rebases on this in `TodayView.swift`, `TodayTiles.swift`
   and the strings catalog.

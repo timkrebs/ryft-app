@@ -56,3 +56,15 @@ Store billing note dropped, the request gate ignoring the method, a build error,
 - `CLAUDE.md` says English only, while the catalog, `lint-strings.py` and the brief require German. We follow the
   lint and the brief. The owner or the head architect should correct `CLAUDE.md`.
 - The photo-discard retry queue lives in memory for the session (pre-existing); not widened here.
+
+## Round 3 (2026-12-10, after the device test): nightly UI tests
+
+- Code review of `0329c4a8`: no blocking findings.
+  - Fixed: `testNoRowWithTheBetaFlags` checked absence too early (a bare `.exists`, and a 3 s wait started before
+    Today rendered). It now waits for `today.tile.strain` and then for 10 s of absence on both tabs.
+  - Open (pre-existing, not in the beta scope): a provider page goes blank when its provider leaves `providers`
+    after a disconnect without an accepting offer. Follow-up: pop the route or keep the last row, with a fixture
+    for it.
+- `DirectConnectionsUITests.testProviderStatusAndExplicitDisconnect` was red on the nightly run because of an app bug,
+  not timing: the pushed provider page kept a stale `loading`, so Connect stayed disabled after a disconnect.
+  Before the fix it passed 2 of 4 runs; after it, 6 of 6.

@@ -103,10 +103,11 @@ final class CoachRowsUITests: XCTestCase {
     func testNoRowWithTheBetaFlags() throws {
         let app = launchDemo(extra: ["-RyftTab", "strain"])
         XCTAssertTrue(element("strain.activities", in: app).waitForExistence(timeout: wait), "Strain loaded")
-        XCTAssertFalse(element("coach.row.fitness", in: app).exists, "coach off in the beta: no row")
+        // The coach-on tests see their row within seconds of this point: an absence over 10 s means none comes.
+        XCTAssertFalse(element("coach.row.fitness", in: app).waitForExistence(timeout: 10), "coach off in the beta: no row")
         app.tab("today").tap()
-        XCTAssertTrue(app.tab("today").waitForExistence(timeout: wait))
-        XCTAssertFalse(element("coach.card", in: app).waitForExistence(timeout: 3), "coach off in the beta: no brief on Today")
+        XCTAssertTrue(element("today.tile.strain", in: app).waitForExistence(timeout: wait), "Today loaded")
+        XCTAssertFalse(element("coach.card", in: app).waitForExistence(timeout: 10), "coach off in the beta: no brief on Today")
     }
 
     /// `app.structure_v2` is on in the beta, so this forces it off and the coach on: the row needs both.
