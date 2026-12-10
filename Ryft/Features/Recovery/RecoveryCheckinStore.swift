@@ -267,14 +267,7 @@ final class RecoveryCheckinStore {
         // Erasure works while disabled. Refresh the gated status only while it is available.
         guard enabled else { return }
         do {
-            let read = try await readStatus(owner: owner, api: api)
-            guard owns(owner), enabled else { return }
-            guard let fresh = read.status else {
-                availability = .notLive
-                return
-            }
-            availability = .live
-            if isCurrent(read) { cache(fresh) }
+            try await refreshStatus(as: owner, fetch: { try await self.readStatus(owner: owner, api: api) })
         } catch {
             // The erasure succeeded. A later load can refresh the status.
         }
@@ -378,16 +371,18 @@ final class RecoveryCheckinStore {
     private struct StatusRead: Sendable {
         let status: RecoveryStatus?
         let number: Int
+        let day: String
     }
 
     private func readStatus(owner: Owner, api: PlatformAPI) async throws -> StatusRead {
         readsStarted += 1
         let number = readsStarted
+        let day = today
         return try await APIClient.$recoveryRequestAllowed.withValue({ self.owns(owner) && self.enabled }) {
             do {
-                return StatusRead(status: try await api.recoveryStatus(), number: number)
+                return StatusRead(status: try await api.recoveryStatus(), number: number, day: day)
             } catch where error.isEndpointMissing {
-                return StatusRead(status: nil, number: number)
+                return StatusRead(status: nil, number: number, day: day)
             }
         }
     }
@@ -569,28 +564,37 @@ final class RecoveryCheckinStore {
         }
         guard owns(owner), enabled else { return }
 
-        let revision = writes
         do {
-            let result = try await env.reads.run(ReadKey(.recovery, id: String(owner.generation)),
-                                                 userInitiated: userInitiated) { () async throws -> StatusRead in
-                guard self.owns(owner), self.enabled else { throw ReadScheduler.NotSent() }
-                return try await self.readStatus(owner: owner, api: api)
-            }
-            guard owns(owner), enabled, revision == writes else { return }
-            switch result?.status {
-            case .some(let fresh):
-                availability = .live
-                // A read that started before RYFT confirmed an erasure may still carry the erased check-in.
-                if let result, isCurrent(result) { cache(fresh) }
+            try await refreshStatus(as: owner, fetch: {
+                try await self.env.reads.run(ReadKey(.recovery, id: String(owner.generation)), userInitiated: userInitiated) {
+                    guard self.owns(owner), self.enabled else { throw ReadScheduler.NotSent() }
+                    return try await self.readStatus(owner: owner, api: api)
+                }
+            }) { fresh in
                 discardExpired(accountDay: fresh.date)
                 if shouldProbeFirst { _ = await retryPending(owner: owner, api: api) }
-            case .none where result != nil:
-                availability = .notLive
-            case .none:
-                break
             }
         } catch {
             // A failed read leaves today's cached status and the queue available.
+        }
+    }
+
+    private func refreshStatus(as owner: Owner, fetch: @MainActor () async throws -> StatusRead?,
+                               onFresh: @MainActor (RecoveryStatus) async -> Void = { _ in }) async throws {
+        let revision = writes
+        for _ in 0..<2 {
+            guard online, !Task.isCancelled, let read = try await fetch() else { return }
+            guard owns(owner), enabled, revision == writes, isCurrent(read), !Task.isCancelled else { return }
+            // Midnight during the read: ask once for the new day before changing the card or expiring drafts.
+            guard read.day == today else { continue }
+            guard let fresh = read.status else {
+                availability = .notLive
+                return
+            }
+            availability = .live
+            cache(fresh, on: read.day)
+            await onFresh(fresh)
+            return
         }
     }
 
@@ -940,20 +944,21 @@ final class RecoveryCheckinStore {
         removePending(date: date)
         // Remembered for this session, whatever day the card shows (`storedAnswer(for:)`); never a day being erased.
         if !deletes.contains(date) { accepted[date] = answer }
+        let day = today
         guard answer.date == wakeDay, status?.source != .wearable || status?.date != wakeDay else { return }
         availability = .live
         let previous = status?.date == date ? status : nil
         cache(RecoveryStatus(date: answer.date, source: .checkin, confidence: answer.confidence,
                              recoveryScore: answer.recoveryScore, needsCheckin: false, checkin: answer,
                              suggestedBedtime: previous?.suggestedBedtime, suggestedWakeTime: previous?.suggestedWakeTime,
-                             suggestionBasis: previous?.suggestionBasis))
+                             suggestionBasis: previous?.suggestionBasis), on: day)
     }
 
-    private func cache(_ status: RecoveryStatus) {
+    private func cache(_ status: RecoveryStatus, on day: String) {
         // Never a check-in whose erasure is still open: RYFT may already have erased it.
         if let day = status.checkin?.date, deletes.contains(day) { return }
         self.status = status
-        statusReadOnDay = today
+        statusReadOnDay = day
         env.accountDocuments?.saveDocument(status, key: Self.statusKey, at: now)
     }
 }

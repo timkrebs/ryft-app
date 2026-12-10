@@ -34,6 +34,7 @@ final class CheckinSheetModel: Identifiable {
     private let origin: RecoveryCheckinStore.Origin
     private let initialBed: Int
     private let initialWake: Int
+    private let clampedWake: Date?
 
     var bed: Int
     var wake: Int
@@ -96,10 +97,13 @@ final class CheckinSheetModel: Identifiable {
             let clock = self.timeZone
             initialBed = SleepDialMath.minutes(of: stored.bedtime, timeZone: clock)
             initialWake = SleepDialMath.minutes(of: stored.wakeTime, timeZone: clock)
+            clampedWake = nil
         } else {
             initialBed = status.suggestedBedtime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultBed
-            initialWake = Self.prefilledWake(status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake,
-                                             wakeDay: day, now: now, timeZone: self.timeZone)
+            let suggested = status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake
+            let prefill = Self.wakePrefill(suggested, wakeDay: day, now: now, timeZone: self.timeZone)
+            initialWake = prefill.minutes
+            clampedWake = wakeDayClock == nil ? nil : prefill.instant
         }
         bed = initialBed
         wake = initialWake
@@ -111,26 +115,38 @@ final class CheckinSheetModel: Identifiable {
     /// A suggested wake time still ahead of the clock (opened at 06:20, suggested 07:00) would open the sheet refused as
     /// "in the future": it starts at now instead, rounded down to the dial's step.
     static func prefilledWake(_ suggested: Int, wakeDay: String, now: Date, timeZone: TimeZone) -> Int {
+        wakePrefill(suggested, wakeDay: wakeDay, now: now, timeZone: timeZone).minutes
+    }
+
+    private static func wakePrefill(_ suggested: Int, wakeDay: String, now: Date, timeZone: TimeZone) -> (minutes: Int, instant: Date?) {
         guard let wakeTime = SleepDialMath.compose(wakeDay: wakeDay, bed: suggested, wake: suggested, timeZone: timeZone)?.wakeTime,
               wakeTime.timeIntervalSince(now) > 5 * 60,
-              SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now)) == wakeDay else { return suggested }
-        let current = SleepDialMath.minutes(of: now, timeZone: timeZone)
-        return current - current % SleepDialMath.step
+              SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now)) == wakeDay else { return (suggested, nil) }
+        // Round the instant itself so the second occurrence of a repeated minute stays on its side of the clock change.
+        let offset = Double(timeZone.secondsFromGMT(for: now))
+        let step = Double(SleepDialMath.step * 60)
+        let localSeconds = now.timeIntervalSince1970 + offset
+        let instant = Date(timeIntervalSince1970: floor(localSeconds / step) * step - offset)
+        return (SleepDialMath.minutes(of: instant, timeZone: timeZone), instant)
     }
 
     private var times: (bedtime: Date, wakeTime: Date)? {
         // An endpoint the dial didn't move keeps its stored instant: a DST night's second 02:30 stays the second one
         // when only the other handle moves (`compose` takes a repeated hour's first occurrence).
-        if let original, bed == initialBed, wake == initialWake {
-            return (original.bedtime, original.wakeTime)
+        if let original, wake == initialWake {
+            if bed == initialBed { return (original.bedtime, original.wakeTime) }
+            let offset = timeZone.secondsFromGMT(for: original.wakeTime)
+            let day = SleepDialMath.pathDate(original.wakeTime, tzOffsetSec: offset)
+            guard let changed = SleepDialMath.compose(wakeDay: day, bed: bed, wake: wake, timeZone: timeZone) else { return nil }
+            return (changed.bedtime, original.wakeTime)
         }
         guard let composed = SleepDialMath.compose(wakeDay: wakeDay, bed: bed, wake: wake, timeZone: timeZone) else { return nil }
+        if wake == initialWake, let clampedWake { return (composed.bedtime, clampedWake) }
         guard let original else { return composed }
-        // After a dial edit, both endpoints belong to the selected night if the stored wake was on another local day.
+        // A moved wake belongs to the selected night, even if the stored wake was on another local day.
         let offset = SleepDialMath.tzOffset(for: original.wakeTime, timeZone: timeZone)
         if usesExplicitWakeDay, SleepDialMath.pathDate(original.wakeTime, tzOffsetSec: offset) != wakeDay { return composed }
-        return (bed == initialBed ? original.bedtime : composed.bedtime,
-                wake == initialWake ? original.wakeTime : composed.wakeTime)
+        return (bed == initialBed ? original.bedtime : composed.bedtime, composed.wakeTime)
     }
 
     var duration: Int {
@@ -153,14 +169,11 @@ final class CheckinSheetModel: Identifiable {
 
     private var body: RecoveryCheckinPut? {
         guard let quality, let freshness, (1...10).contains(quality), (1...10).contains(freshness), let times else { return nil }
-        let dialOffset = SleepDialMath.tzOffset(for: times.wakeTime, timeZone: timeZone)
-        // A ratings-only edit keeps the stored instants and their date if the account clock puts them on another day.
         let offset: Int
-        if usesExplicitWakeDay, let original, bed == initialBed, wake == initialWake,
-           SleepDialMath.pathDate(times.wakeTime, tzOffsetSec: dialOffset) != wakeDay {
+        if let original, wake == initialWake {
             offset = original.tzOffsetSec
         } else {
-            offset = dialOffset
+            offset = SleepDialMath.tzOffset(for: times.wakeTime, timeZone: timeZone)
         }
         guard SleepDialMath.pathDate(times.wakeTime, tzOffsetSec: offset) == wakeDay else { return nil }
         return RecoveryCheckinPut(bedtime: times.bedtime, wakeTime: times.wakeTime, tzOffsetSec: offset,
