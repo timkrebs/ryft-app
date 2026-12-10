@@ -53,6 +53,7 @@ final class DirectConnectionsUITests: XCTestCase {
         XCTAssertTrue(suunto.waitForExistence(timeout: 8))
     }
 
+    /// The beta lists only providers with an offer or a link: Garmin's partner onboarding has neither, so it's absent.
     @MainActor
     func testProviderStatusAndExplicitDisconnect() throws {
         continueAfterFailure = false
@@ -81,6 +82,10 @@ final class DirectConnectionsUITests: XCTestCase {
         let connect = app.buttons["devices.direct.connect"]
         XCTAssertTrue(connect.waitForExistence(timeout: 8))
         XCTAssertEqual(status.value as? String, "Available to connect")
+        // Connect is disabled during the refresh after the disconnect, then enabled on this page. Before the page read the
+        // model itself, it kept the refresh's snapshot: disabled until reopened (red on the nightly Full plan since 12-07).
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: connect)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 8), .completed, "Connect enabled again on the same page")
         connect.tap()
         XCTAssertTrue(app.staticTexts["The provider couldn't complete the connection. Try again later."].waitForExistence(timeout: 8))
     }

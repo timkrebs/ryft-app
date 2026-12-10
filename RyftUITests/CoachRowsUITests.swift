@@ -98,9 +98,22 @@ final class CoachRowsUITests: XCTestCase {
         openRow("nutrition", expecting: "fuel", in: app)
     }
 
+    /// The beta's compiled flags (RFT-220): the coach is off, so neither Today's brief nor Fitness's row shows.
+    @MainActor
+    func testNoRowWithTheBetaFlags() throws {
+        let app = launchDemo(extra: ["-RyftTab", "strain"])
+        XCTAssertTrue(element("strain.activities", in: app).waitForExistence(timeout: wait), "Strain loaded")
+        XCTAssertFalse(element("coach.row.fitness", in: app).exists, "coach off in the beta: no row")
+        app.tab("today").tap()
+        XCTAssertTrue(app.tab("today").waitForExistence(timeout: wait))
+        XCTAssertFalse(element("coach.card", in: app).waitForExistence(timeout: 3), "coach off in the beta: no brief on Today")
+    }
+
+    /// `app.structure_v2` is on in the beta, so this forces it off and the coach on: the row needs both.
     @MainActor
     func testNoRowWithoutStructureV2() throws {
-        let app = launchDemo(extra: ["-RyftFlags", "today.recommendation", "-RyftTab", "strain"])
+        let app = launchDemo(extra: ["-RyftFlags", "today.recommendation", "-RyftFlagsOff", "app.structure_v2",
+                                     "-RyftTab", "strain"])
         XCTAssertTrue(element("strain.activities", in: app).waitForExistence(timeout: wait), "Strain loaded")
         // Today reads the brief (its card shows): the row still stays away without `app.structure_v2`.
         app.tab("today").tap()

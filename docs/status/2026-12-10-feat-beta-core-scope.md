@@ -12,7 +12,9 @@ PR: `feat/beta-core-scope` (number in the PR).
 - Done. Queued writes wait on the phone and go out when the flag returns. Erasures, withdrawals and the account export
   always go through.
 - Done. The nightly UI tests `CoachRowsUITests.testNoRowWithoutStructureV2` and
-  `DirectConnectionsUITests.testProviderStatusAndExplicitDisconnect` follow the beta flags.
+  `DirectConnectionsUITests.testProviderStatusAndExplicitDisconnect` follow the beta flags. The second was also an app
+  bug: the pushed provider page kept a snapshot of the model, so Connect stayed disabled after a disconnect until the
+  page was reopened. The page now reads the model itself (simulator only, 6 of 6 runs; 2 of 4 before).
 - Device-tested by the owner on 2026-12-10 (`838c63b9` merged with `main` `b565098a`). Not tested on the device: the
   first-run Health sheet (needs the app deleted) and the allow-listed nutrition account (moot, the flag is off for all).
 - Code and security reviews: two rounds each, in `docs/work/2026-12-10-beta-scope/review.md`.
