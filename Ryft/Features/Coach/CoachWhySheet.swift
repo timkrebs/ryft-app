@@ -13,7 +13,15 @@ struct CoachWhySheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    private var ryftBody: some View { existingBody.ryftTodaySheet() }
+
+    @ViewBuilder private var existingBody: some View {
         let words = CoachWhyWords(locale: locale)
         NavigationStack {
             SheetFrame(Text(verbatim: words.title), closeLabel: Text(verbatim: words.close)) {
@@ -133,6 +141,24 @@ private struct CoachWhyBody: View {
     @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    private var ryftBody: some View {
+            VStack(alignment: .leading, spacing: Theme.Ryft.screenPadding) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(verbatim: presentation.stanceWord)
+                        .ryftType(.heading).foregroundStyle(Theme.Ryft.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(verbatim: presentation.line)
+                        .ryftType(.body).foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) { sections }
+            }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let why = presentation.why
         VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
             if why.statusLine != nil || why.staleLine != nil {
@@ -176,6 +202,46 @@ private struct CoachWhyBody: View {
             .ryftLink()
             .accessibilityIdentifier("coach.why.link")
         }
+    }
+
+    @ViewBuilder private var sections: some View {
+        let why = presentation.why
+        if why.statusLine != nil || why.staleLine != nil {
+            VStack(alignment: .leading, spacing: 4) {
+                if let status = why.statusLine { CoachWhyLine(text: status) }
+                if let stale = why.staleLine { CoachWhyLine(text: stale, secondary: true) }
+            }
+        }
+        ForEach(why.sections, id: \.title) { section in
+            CoachWhySectionView(section: section, presentation: presentation, words: words)
+                .whyAnchor(CoachWhySection(section.id))
+        }
+        if let yesterday = why.yesterday, !(yesterday.target + yesterday.happened + yesterday.changed).isEmpty {
+            // "Yesterday", or the day before the brief's own day when that isn't yesterday (a stale brief's).
+            CoachWhyGroup(title: yesterday.title, trailing: nil, identifier: "coach.why.section.yesterday") {
+                block(words.target, yesterday.target)
+                block(words.happened, yesterday.happened)
+                block(words.changed, yesterday.changed)
+            }
+            .whyAnchor(.yesterday)
+        }
+        if !why.levers.isEmpty {
+            CoachWhyGroup(title: words.levers, trailing: nil, identifier: "coach.why.section.levers") {
+                ForEach(Array(why.levers.enumerated()), id: \.offset) { _, lever in
+                    CoachWhyLine(text: lever)
+                }
+            }
+        }
+        NavigationLink {
+            CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin,
+                                briefDay: presentation.brief.day, guide: guide)
+        } label: {
+            Text(verbatim: words.link)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .ryftLink()
+        .accessibilityIdentifier("coach.why.link")
     }
 
     @ViewBuilder
@@ -254,7 +320,22 @@ private struct CoachWhySectionView: View {
     let presentation: CoachBriefPresentation
     let words: CoachWhyWords
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    @ViewBuilder private var ryftBody: some View {
+        let trailing = CoachWhyTrailing(kind: section.confidence.kind, word: words.confidenceWord(section.confidence.kind))
+        CoachWhyGroup(title: section.title, trailing: trailing, identifier: CoachWhySection(section.id).identifier) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                block
+            }
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let trailing = CoachWhyTrailing(kind: section.confidence.kind, word: words.confidenceWord(section.confidence.kind))
         CoachWhyGroup(title: section.title, trailing: trailing, identifier: CoachWhySection(section.id).identifier) {
             VStack(alignment: .leading, spacing: 0) {
@@ -328,7 +409,19 @@ private struct CoachWhyGroup<Content: View>: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: trailing.map { "\(title), \($0.word)" } ?? title))
                 .accessibilityAddTraits(.isHeader)
-            Card { content() }
+            if designRyft {
+                GroupedCard {
+                    ForEach(subviews: content()) { row in
+                        row
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Theme.Ryft.space(4))
+                            .padding(.vertical, 14)
+                            .groupedRowHairline()
+                    }
+                }
+            } else {
+                Card { content() }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)

@@ -5773,6 +5773,16 @@
         }
       }
     },
+    "Apply" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        }
+      }
+    },
     "Apply quantity" : {
       "localizations" : {
         "de" : {
@@ -31755,6 +31765,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Neuigkeiten"
+          }
+        }
+      }
+    },
+    "When you don’t wear a watch overnight, RYFT uses this check-in to estimate sleep and recovery." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Uhr in der Nacht schätzt RYFT aus deinem Check-in Schlaf und Erholung."
           }
         }
       }

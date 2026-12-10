@@ -46,7 +46,20 @@ private struct GroupedRowHairline: ViewModifier {
     @Environment(\.isInGroupedCard) private var isInGroupedCard
     @Environment(\.designRyft) private var designRyft
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
+
     func body(content: Content) -> some View {
+        if isRyftTodaySheet, isInGroupedCard {
+            content.overlay(alignment: .top) {
+                Rectangle().fill(Theme.Ryft.line).frame(height: Theme.Ryft.lineWidth)
+                    .accessibilityHidden(true).allowsHitTesting(false)
+            }
+        } else {
+            existingBody(content)
+        }
+    }
+
+    private func existingBody(_ content: Content) -> some View {
         content.overlay(alignment: .top) {
             if isInGroupedCard {
                 Rectangle()
@@ -547,6 +560,7 @@ struct GroupedRowLabel: View {
     private let titleColor: Color
     private let trailing: AnyView?
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.designRyft) private var designRyft
     /// The accessories grow with the title (`.callout`), as `Card`'s glyphs do: 12 pt at the default size.
@@ -588,7 +602,7 @@ struct GroupedRowLabel: View {
             accessoryView
         }
         .padding(.horizontal, GroupedListSpec.rowInset)
-        .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: isRyftTodaySheet ? Theme.Ryft.buttonMinHeight : GroupedListSpec.rowMinHeight, alignment: .leading)
         .contentShape(Rectangle())
     }
 
@@ -608,13 +622,20 @@ struct GroupedRowLabel: View {
         case .none:
             EmptyView()
         case .chevron:
-            decoration("chevron.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
+            if isRyftTodaySheet {
+                Image(systemName: "chevron.right").resizable().scaledToFit()
+                    .frame(width: 14, height: 14).foregroundStyle(Theme.Ryft.muted).accessibilityHidden(true)
+            } else {
+                decoration("chevron.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
+            }
         case .linkOut:
             decoration("arrow.up.right", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
         case .menu:
             decoration("chevron.up.chevron.down", size: GroupedListSpec.chevronSize, weight: .semibold, color: Theme.Ryft.muted)
         case .checkmark(let on):
             RyftCheckmark(isChecked: on)
+                // The whole row is the button. Align the visible mark with the 16 pt row inset.
+                .frame(width: isRyftTodaySheet ? Theme.Ryft.space(5) : nil)
         case .glyph(let name):
             decoration(name, size: GroupedListSpec.glyphSize, weight: .regular, color: Theme.Ryft.muted)
         case .destructiveGlyph(let name):
@@ -674,6 +695,7 @@ private struct GroupedRowText: View {
 
     /// The row's `detailParts(_:)`.
     @Environment(\.groupedRowDetailParts) private var detailParts
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.designRyft) private var designRyft
 
@@ -687,7 +709,14 @@ private struct GroupedRowText: View {
     var body: some View {
         HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
             if let icon {
-                if designRyft {
+                if isRyftTodaySheet {
+                    Image(systemName: icon).resizable().scaledToFit()
+                        .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .frame(width: Theme.Ryft.space(8), height: Theme.Ryft.space(8))
+                        .background(Theme.Ryft.panel)
+                        .accessibilityHidden(true)
+                } else if designRyft {
                     RyftRowIcon(systemImage: icon)
                 } else {
                     IconDisc(systemImage: icon)
@@ -714,7 +743,7 @@ private struct GroupedRowText: View {
     /// Card Title 18 in `ink` for every kind (type.md → Which style; a destructive row says so in words).
     @ViewBuilder private var styledTitle: some View {
         if designRyft {
-            title.ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+            title.ryftType(isRyftTodaySheet ? .body : .cardTitle).foregroundStyle(Theme.Ryft.ink)
         } else {
             title.font(.ryft(.callout)).foregroundStyle(titleColor)
         }
@@ -723,7 +752,7 @@ private struct GroupedRowText: View {
     /// `caption` `textTertiary`; with the Ryft light system Utility 11 in `muted` (a meta line: facts, dates, units as typed).
     @ViewBuilder private func styledDetail(_ text: Text) -> some View {
         if designRyft {
-            text.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+            text.ryftType(isRyftTodaySheet ? .utilityCaps : .utility).foregroundStyle(Theme.Ryft.muted)
         } else {
             text.font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
         }

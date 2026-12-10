@@ -22,18 +22,24 @@ enum TodaySheetsRyft {
         let page: AnyView
         switch sheet {
         case .status:
-            let model = AthleteStatusSheetModel(store: .preview(.empty), locale: Locale(identifier: "en_GB"))
+            let env = AppEnvironment.test(flags: [.todayRecommendation: true], demo: true)
+            let model = AthleteStatusSheetModel(store: .preview(.empty, env: env), locale: Locale(identifier: "en_GB"))
             page = AnyView(AthleteStatusSheet(model: model.previewing()))
         case .checkin:
-            let store = RecoveryCheckinStore(env: .preview(flags: [.recoveryCheckin: true]))
+            let store = RecoveryCheckinStore(env: .test(flags: [.recoveryCheckin: true], demo: true),
+                                             accountClock: { AccountClock(accountTimeZone: "UTC") })
             let status = RecoveryStatus(date: store.today, source: .none, confidence: nil, recoveryScore: nil, needsCheckin: true,
                                         checkin: nil, suggestedBedtime: "22:10", suggestedWakeTime: "05:40",
                                         suggestionBasis: .checkins7d)
-            page = AnyView(CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true)))
+            page = AnyView(CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true, timeZone: .gmt)))
         case .quickLog:
             page = AnyView(TodayQuickLogSheet(actions: [.meal, .activity, .workout], workoutInProgress: false) { _ in })
         case .coachWhy:
-            let model = await CoachBriefModel.preview(.jonas)
+            let api = MockPlatformAPI()
+            api.coachBriefScenario = .jonas
+            let model = CoachBriefModel(env: .test(api: api, flags: [.todayRecommendation: true], demo: true),
+                                        accountClock: { AccountClock(accountTimeZone: "UTC") })
+            await model.load()
             page = AnyView(CoachWhySheet(model: model, opening: CoachWhyOpening()) { .unavailable })
         case .scoreGuide:
             page = AnyView(NavigationStack {
@@ -54,11 +60,12 @@ enum TodaySheetsRyft {
         }
     }
 
-    /// Hosts `sheet` on the SE's screen in the light scheme and waits until its controls are there and the layout rests.
-    static func host(_ sheet: Sheet, typeSize: DynamicTypeSize, category: UIContentSizeCategory, height: CGFloat = height,
+    /// Hosts the sheet in the light scheme and waits for its controls to finish layout.
+    static func host(_ sheet: Sheet, typeSize: DynamicTypeSize, category: UIContentSizeCategory,
+                     width: CGFloat = width, height: CGFloat = height, bottomInset: CGFloat = 0,
                      body: (HostedWindow) async throws -> Void) async throws {
         let page = await view(sheet)
-        try await HostedWindow.run(width: width, height: height, bottomInset: 0, typeSize: typeSize, category: category,
+        try await HostedWindow.run(width: width, height: height, bottomInset: bottomInset, typeSize: typeSize, category: category,
                                    page) { w in
             w.window.overrideUserInterfaceStyle = .light
             let wanted = controls(sheet)
@@ -75,25 +82,63 @@ enum TodaySheetsRyft {
 @MainActor
 @Suite("Today's sheets in the Ryft light system", .serialized)
 struct TodaySheetsRyftTests {
-    @Test("With the flag on, every sheet fits the SE's width and its close and primary controls have 44 pt hit frames",
-          arguments: TodaySheetsRyft.Sheet.allCases)
-    func fitsAndReaches(sheet: TodaySheetsRyft.Sheet) async throws {
+    @Test("Sheet controls fit the screen and stay reachable at default size and AX3",
+          arguments: TodaySheetsRyft.Sheet.allCases, [CGSize(width: 375, height: 667), CGSize(width: 393, height: 852)])
+    func fitsAndReaches(sheet: TodaySheetsRyft.Sheet, screen: CGSize) async throws {
         for size in TodaySheetsRyft.sizes {
-            try await TodaySheetsRyft.host(sheet, typeSize: size.typeSize, category: size.category) { w in
+            try await TodaySheetsRyft.host(sheet, typeSize: size.typeSize, category: size.category,
+                                          width: screen.width, height: screen.height, bottomInset: screen.width == 393 ? 34 : 0) { w in
                 let nodes = w.nodes()
-                let wide = nodes.filter { $0.frame.minX < -0.5 || $0.frame.maxX > TodaySheetsRyft.width + 0.5 }
+                let wide = nodes.filter { $0.frame.minX < -0.5 || $0.frame.maxX > screen.width + 0.5 }
                 #expect(wide.isEmpty, "\(sheet.rawValue) at \(size.name): wider than the screen: \(wide.map(\.label))")
                 for id in TodaySheetsRyft.controls(sheet) {
                     let control = try #require(nodes.first { $0.identifier == id }, "\(id) at \(size.name)")
                     #expect(control.frame.width >= 44 && control.frame.height >= 44,
                             "\(id) at \(size.name): \(control.frame.size) is under 44 × 44")
                 }
-                // The ground in the side margin, top to bottom, is `paper` (#FFFFFF), never Nocturne's dark background.
-                for y in stride(from: CGFloat(120), to: TodaySheetsRyft.height, by: 180) {
+                if sheet != .scoreGuide { try checkChrome(sheet, in: w, nodes: nodes) }
+                try checkOptions(sheet, nodes: nodes)
+                for y in stride(from: CGFloat(120), to: screen.height, by: 180) {
                     let ground = try #require(w.pixel(at: CGPoint(x: 4, y: y)))
                     #expect(min(ground.r, ground.g, ground.b) > 0.97, "\(sheet.rawValue) at \(size.name): ground at y \(y) is \(ground)")
                 }
             }
+        }
+    }
+
+    private func checkChrome(_ sheet: TodaySheetsRyft.Sheet, in window: HostedWindow, nodes: [HostedWindow.Node]) throws {
+        let safe = window.host.view.safeAreaLayoutGuide.layoutFrame
+        let closeID = sheet == .status ? "status.close" : sheet == .coachWhy ? "coach.why.close" : "sheet.close"
+        let close = try #require(nodes.first { $0.identifier == closeID }).frame
+        #expect(close.size == CGSize(width: 44, height: 44))
+        #expect(abs(close.maxX - (safe.maxX - 20)) <= 1)
+        #expect(abs(close.minY - (safe.minY + 19)) <= 1)
+
+        guard sheet == .status || sheet == .checkin else { return }
+        let saveID = sheet == .status ? "status.save" : "checkin.save"
+        let save = try #require(nodes.first { $0.identifier == saveID }).frame
+        #expect(abs(save.minX - (safe.minX + 20)) <= 1)
+        #expect(abs(save.width - (safe.width - 40)) <= 1)
+        #expect(abs(save.maxY - safe.maxY) <= 1)
+        #expect(save.height >= 52)
+    }
+
+    private func checkOptions(_ sheet: TodaySheetsRyft.Sheet, nodes: [HostedWindow.Node]) throws {
+        let ids: [String]
+        switch sheet {
+        case .status: ids = StatusInput.allCases.map { "status.option.\($0.rawValue)" }
+        case .quickLog: ids = ["today.quickLog.meal", "today.quickLog.activity", "today.quickLog.workout"]
+        case .checkin:
+            for label in ["No", "Yes"] {
+                let option = try #require(nodes.first { $0.label == label && $0.traits.contains(.button) })
+                #expect(option.frame.height >= 44 && option.frame.width >= 44)
+            }
+            return
+        default: return
+        }
+        for id in ids {
+            let option = try #require(nodes.first { $0.identifier == id }, "\(id)")
+            #expect(option.frame.height >= 44 && option.traits.contains(.button), "\(id)")
         }
     }
 

@@ -20,6 +20,14 @@ struct AthleteStatusSheet: View {
     private var locale: Locale { model.locale }
 
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    private var ryftBody: some View {
+        existingBody.ryftTodaySheet(description: Text(verbatim: statusDescription), descriptionGap: 14)
+    }
+
+    private var existingBody: some View {
         SheetFrame(Text(verbatim: title), closeLabel: Text(verbatim: closeTitle)) {
             PillButton(Text(verbatim: saveTitle), size: .compact, systemImage: PillButton.Icon.confirm, busy: model.saving) {
                 await save()
@@ -125,7 +133,34 @@ struct AthleteStatusSheet: View {
         .accessibilityIdentifier("status.now")
     }
 
-    private var statusCard: some View {
+    private func statusIcon(_ option: StatusInput) -> String {
+        switch option {
+        case .normal: "checkmark.circle"
+        case .sick: "heart"
+        case .injured: "bolt"
+        case .travelling: "flag"
+        case .onBreak: "bed.double"
+        }
+    }
+
+    @ViewBuilder private var statusCard: some View {
+        if designRyft { ryftStatusCard } else { existingStatusCard }
+    }
+
+    private var ryftStatusCard: some View {
+        GroupedCard {
+            ForEach(Self.options, id: \.self) { option in
+                GroupedRow.select(Text(verbatim: AthleteStatusWords.name(option, locale: locale)),
+                                  detail: option == .normal ? model.normalDetail.map { Text(verbatim: $0) } : nil,
+                                  icon: statusIcon(option), isSelected: model.selection == option,
+                                  identifier: "status.option.\(option.rawValue)") {
+                    model.select(option)
+                }
+            }
+        }
+    }
+
+    private var existingStatusCard: some View {
         GroupedCard {
             ForEach(Self.options, id: \.self) { option in
                 GroupedRow.select(Text(verbatim: AthleteStatusWords.name(option, locale: locale)),
@@ -173,11 +208,10 @@ struct AthleteStatusSheet: View {
         }
     }
 
-    /// The Ryft light system: both sentences Body Small 14 in `muted` (7.10:1 on paper), as `GroupFooter`'s.
+    /// The first sentence of the original footer introduces the options. The wellness note follows them.
     private var ryftFootnote: some View {
-        VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
-            footnoteLines
-        }
+        Text(verbatim: String(localized: "RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.",
+                              bundle: bundle, locale: locale))
         .ryftType(.bodySmall)
         .foregroundStyle(Theme.Ryft.muted)
         .fixedSize(horizontal: false, vertical: true)
@@ -197,13 +231,10 @@ struct AthleteStatusSheet: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private var footnoteLines: some View {
-        Text(verbatim: String(localized: "status.footer",
-                              defaultValue: "A status pauses today's training range and keeps these days out of your trend averages. RYFT doesn't assess your health.",
-                              bundle: bundle, locale: locale,
-                              comment: "Status sheet: the footnote under the options. Descriptive only, no advice."))
-        Text(verbatim: String(localized: "RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.",
-                              bundle: bundle, locale: locale))
+    private var statusDescription: String {
+        String(localized: "status.footer",
+               defaultValue: "A status pauses today's training range and keeps these days out of your trend averages. RYFT doesn't assess your health.",
+               bundle: bundle, locale: locale)
     }
 
     // MARK: the notice (design-spec §2.4)
@@ -248,12 +279,19 @@ struct AthleteStatusSheet: View {
     // MARK: words
 
     private var title: String {
-        String(localized: "status.sheet.title", defaultValue: "Status", bundle: bundle, locale: locale,
+        if designRyft { return ryftTitle }
+        return String(localized: "status.sheet.title", defaultValue: "Status", bundle: bundle, locale: locale,
                comment: "Status sheet: the title (the user tells RYFT how today is: sick, injured, travelling, on a break).")
     }
 
+    private var ryftTitle: String {
+        String(localized: "coach.status.action", defaultValue: "Set a status", bundle: bundle, locale: locale)
+    }
+
+    private var applyTitle: String { String(localized: "Apply", bundle: bundle, locale: locale) }
+
     private var closeTitle: String { String(localized: "Close", bundle: bundle, locale: locale) }
-    private var saveTitle: String { String(localized: "Save", bundle: bundle, locale: locale) }
+    private var saveTitle: String { designRyft ? applyTitle : String(localized: "Save", bundle: bundle, locale: locale) }
 
     private var consentNotice: String {
         String(localized: "status.consent.notice", defaultValue: "Saving a status needs your consent to a privacy policy that names it.",

@@ -60,6 +60,7 @@ struct EffortScale: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.designRyft) private var designRyft
     @ScaledMetric(relativeTo: .body) private var scaledDiameter: CGFloat = EffortScaleSpec.diameter
     @ScaledMetric(relativeTo: .body) private var scaledNumber: CGFloat = EffortScaleSpec.numberSize
@@ -117,12 +118,12 @@ struct EffortScale: View {
     private var numberSize: CGFloat { min(scaledNumber, diameter * EffortScaleSpec.numberShare) }
 
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 0), count: EffortScaleSpec.columns(for: typeSize))
+        Array(repeating: GridItem(.flexible(), spacing: isRyftTodaySheet ? Theme.Ryft.space(2) : 0), count: EffortScaleSpec.columns(for: typeSize))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: EffortScaleSpec.wordGap) {
-            LazyVGrid(columns: columns, spacing: EffortScaleSpec.rowSpacing) {
+            LazyVGrid(columns: columns, spacing: isRyftTodaySheet ? Theme.Ryft.space(2) : EffortScaleSpec.rowSpacing) {
                 ForEach(Array(Self.range), id: \.self) { n in
                     circle(n)
                 }
@@ -169,7 +170,13 @@ struct EffortScale: View {
     }
 
     @ViewBuilder private func circle(_ n: Int) -> some View {
-        if designRyft {
+        if isRyftTodaySheet {
+            Button { value = value == n ? nil : n } label: {
+                RyftChip(label: Text(verbatim: "\(n)"), selected: value == n, fillsWidth: true)
+            }
+            .buttonStyle(RyftButtonPressStyle())
+            .accessibilityIdentifier("\(identifier).\(n)")
+        } else if designRyft {
             ryftCell(n)
         } else {
             existingCircle(n)

@@ -43,7 +43,7 @@ struct SheetHeader<Trailing: View>: View {
     private let title: Text
     private let closeLabel: Text
     private let onClose: (() -> Void)?
-    private let trailing: Trailing
+    let trailing: Trailing
     private var closeIsHidden = false
     private var closeIsDisabled = false
     private var closeID = "sheet.close"
@@ -61,6 +61,18 @@ struct SheetHeader<Trailing: View>: View {
 
     /// The row: 40, or the Ryft header's 44 (`Theme.Ryft.headerMinHeight`, its 44 pt icon buttons).
     private var rowHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : SheetHeaderSpec.height }
+
+    var ryftTodayHeader: some View {
+        HStack(alignment: .top, spacing: Theme.Ryft.space(3)) {
+            title.ryftType(.cardTitle)
+                .foregroundStyle(Theme.Ryft.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Theme.Ryft.headerMinHeight, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            closeSlot
+        }
+        .accessibilityElement(children: .contain)
+    }
 
     var body: some View {
         if typeSize.isAccessibilitySize {

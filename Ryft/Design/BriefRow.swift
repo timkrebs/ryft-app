@@ -234,6 +234,7 @@ struct BriefValueHeader: View {
     let value: String
     let unit: String?
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = NeutralTile.valueSize
     @Environment(\.designRyft) private var designRyft
@@ -265,8 +266,8 @@ struct BriefValueHeader: View {
 
     private var ryftLabel: some View {
         Text(verbatim: label)
-            .ryftType(.utilityCaps)
-            .foregroundStyle(Theme.Ryft.muted)
+            .ryftType(isRyftTodaySheet ? .body : .utilityCaps)
+            .foregroundStyle(isRyftTodaySheet ? Theme.Ryft.ink : Theme.Ryft.muted)
             .fixedSize(horizontal: false, vertical: true)
     }
 

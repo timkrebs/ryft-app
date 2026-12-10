@@ -37,6 +37,21 @@ private struct SheetDetents: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// Set only inside the four light sheets opened by Today.
+    @Entry var isRyftTodaySheet = false
+    @Entry var isRyftSheetCommit = false
+    @Entry fileprivate var todaySheetLayout: TodaySheetLayout?
+}
+
+private struct TodaySheetLayout {
+    var description: Text?
+    var descriptionGap: CGFloat
+    // 8 pt to the system grabber, its 5 pt height, then 6 pt to the header (t4–t7).
+    static let headerInset: CGFloat = 19
+    static let bodyGap: CGFloat = 10
+}
+
 /// A sheet's frame (PR 6 B §4.8, D6B-13): `SheetHeader` on top (the close circle, the centred title, the trailing slot), 26 under
 /// the sheet's edge and 20 from the sides; an optional pinned part under it, 10 below (Add exercise's search field); then the
 /// scrolling body. Neither the header nor the pinned part scrolls, so the commit and the search stay in reach. `background`
@@ -48,6 +63,8 @@ private struct SheetDetents: ViewModifier {
 /// `SheetHeader`'s), `bodyInsets(_:)` for a body that pads itself (`EdgeInsets()`), and `grabber(_:)`: visible by default,
 /// `.automatic` leaves it to the detents (shown only when there are two or more).
 struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
+    @Environment(\.designRyft) private var designRyft
+    @Environment(\.todaySheetLayout) private var todayLayout
     private var header: SheetHeader<Trailing>
     private let pinned: Pinned
     private let content: Content
@@ -62,6 +79,48 @@ struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
     }
 
     var body: some View {
+        if designRyft, let todayLayout {
+            ryftBody(todayLayout)
+        } else {
+            existingBody
+        }
+    }
+
+    /// The title and commit stay in reach while the description and rows scroll between them.
+    private func ryftBody(_ layout: TodaySheetLayout) -> some View {
+        VStack(spacing: 0) {
+            header.ryftTodayHeader
+                .padding(.top, TodaySheetLayout.headerInset)
+                .accessibilitySortPriority(SheetFrameSpec.headerPriority)
+            pinned
+            ScrollView {
+                VStack(alignment: .leading, spacing: layout.descriptionGap) {
+                    if let description = layout.description {
+                        description.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, TodaySheetLayout.bodyGap)
+                .padding(.bottom, Theme.Ryft.screenPadding)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            header.trailing.environment(\.isRyftSheetCommit, true)
+        }
+        .padding(.horizontal, Theme.Ryft.screenPadding)
+        .environment(\.isRyftTodaySheet, true)
+        .environment(\.todaySheetLayout, nil)
+        .modifier(SheetGround())
+        .overlay {
+            Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth)
+                .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .presentationDragIndicator(.visible)
+    }
+
+    private var existingBody: some View {
         VStack(spacing: 0) {
             VStack(spacing: SheetFrameSpec.pinnedGap) {
                 header
@@ -134,6 +193,13 @@ extension SheetFrame where Trailing == EmptyView, Pinned == EmptyView {
     init(_ title: Text, closeLabel: Text? = nil, onClose: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.init(title, closeLabel: closeLabel, onClose: onClose, trailing: { EmptyView() }, pinned: { EmptyView() },
                   content: content)
+    }
+}
+
+extension View {
+    /// Opt a sheet into the shared layout of t4–t7. The frame consumes the setting at its root.
+    func ryftTodaySheet(description: Text? = nil, descriptionGap: CGFloat = 0) -> some View {
+        environment(\.todaySheetLayout, TodaySheetLayout(description: description, descriptionGap: descriptionGap))
     }
 }
 

@@ -7,6 +7,16 @@ struct CheckinSheet: View {
     @State private var confirmsDelete = false
 
     var body: some View {
+        if designRyft { ryftBody } else { sheet { existingForm } }
+    }
+
+    private var ryftBody: some View {
+        sheet { ryftForm }
+            .ryftTodaySheet(description: Text("When you don’t wear a watch overnight, RYFT uses this check-in to estimate sleep and recovery."),
+                                   descriptionGap: 18)
+    }
+
+    private func sheet<Content: View>(@ViewBuilder form: () -> Content) -> some View {
         SheetFrame(Text("Morning check-in", comment: "Title of the morning check-in sheet."), closeLabel: Text("Cancel")) {
             PillButton(Text("Save"), size: .compact, systemImage: PillButton.Icon.confirm, busy: model.saving) {
                 guard await model.save() else { return }
@@ -28,49 +38,7 @@ struct CheckinSheet: View {
                 InlineMessage(message: validation.message, systemImage: "clock", identifier: "checkin.validation", announces: false)
             }
         } content: {
-            VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
-                SleepDial(bed: $model.bed, wake: $model.wake, duration: model.duration)
-                    .frame(maxWidth: .infinity)
-                if let zone = model.timeZoneName {
-                    note(Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial."))
-                }
-                rating(Text("How well did you sleep?", comment: "Morning check-in sleep quality question."),
-                       value: $model.quality, word: CheckinSheetModel.qualityWord, identifier: "checkin.quality")
-                rating(Text("How recovered do you feel?", comment: "Morning check-in freshness question."),
-                       value: $model.freshness, word: CheckinSheetModel.freshnessWord, identifier: "checkin.freshness")
-                VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
-                    heading(Text("Sore muscles?", comment: "Morning check-in soreness question."))
-                    SegmentedPicker(selection: $model.soreness, options: [false, true], look: .inkFill) { sore in
-                        sore ? String(localized: "Yes", comment: "Yes answer to the soreness question.")
-                            : String(localized: "No", comment: "No answer to the soreness question.")
-                    }
-                    .accessibilityIdentifier("checkin.soreness")
-                }
-                if designRyft {
-                    ryftActions
-                } else {
-                    Button {
-                        model.skip()
-                        dismiss()
-                    } label: {
-                        (model.canSkip ? Text("Skip") : Text("Cancel"))
-                            .font(.ryft(.button))
-                            .foregroundStyle(Theme.textSecondary)
-                            .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("checkin.skip")
-                    if model.canDelete {
-                        Button(role: .destructive) { confirmsDelete = true } label: {
-                            Text("Delete check-in", comment: "Action to delete a saved morning check-in.")
-                                .frame(minHeight: Theme.Metrics.minHitTarget)
-                        }
-                        .accessibilityIdentifier("checkin.edit.delete")
-                    }
-                }
-            }
-            .disabled(model.isWorking || model.consentNotice != nil)
+            form().disabled(model.isWorking || model.consentNotice != nil)
         }
         .closeDisabled(model.isWorking)
         .interactiveDismissDisabled(model.isWorking)
@@ -93,8 +61,75 @@ struct CheckinSheet: View {
         .onChange(of: model.soreness) { _, _ in model.clearError() }
     }
 
+    private var existingForm: some View {
+        VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
+            SleepDial(bed: $model.bed, wake: $model.wake, duration: model.duration)
+                .frame(maxWidth: .infinity)
+            if let zone = model.timeZoneName {
+                note(Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial."))
+            }
+            rating(Text("How well did you sleep?", comment: "Morning check-in sleep quality question."),
+                   value: $model.quality, word: CheckinSheetModel.qualityWord, identifier: "checkin.quality")
+            rating(Text("How recovered do you feel?", comment: "Morning check-in freshness question."),
+                   value: $model.freshness, word: CheckinSheetModel.freshnessWord, identifier: "checkin.freshness")
+            VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
+                heading(Text("Sore muscles?", comment: "Morning check-in soreness question."))
+                SegmentedPicker(selection: $model.soreness, options: [false, true], look: .inkFill) { sore in
+                    sore ? String(localized: "Yes", comment: "Yes answer to the soreness question.")
+                        : String(localized: "No", comment: "No answer to the soreness question.")
+                }
+                .accessibilityIdentifier("checkin.soreness")
+            }
+            Button {
+                model.skip()
+                dismiss()
+            } label: {
+                (model.canSkip ? Text("Skip") : Text("Cancel"))
+                    .font(.ryft(.button))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("checkin.skip")
+            if model.canDelete {
+                Button(role: .destructive) { confirmsDelete = true } label: {
+                    Text("Delete check-in", comment: "Action to delete a saved morning check-in.")
+                        .frame(minHeight: Theme.Metrics.minHitTarget)
+                }
+                .accessibilityIdentifier("checkin.edit.delete")
+            }
+        }
+    }
+
+    private var ryftForm: some View {
+        VStack(alignment: .leading, spacing: Theme.Ryft.space(5)) {
+            GroupedCard(Text("Time in bed")) {
+                SleepDial(bed: $model.bed, wake: $model.wake, duration: model.duration)
+                    .frame(maxWidth: .infinity)
+                    .padding(Theme.Ryft.space(4))
+            }
+            if let zone = model.timeZoneName {
+                note(Text("Times in \(zone)", comment: "The time zone used by the morning check-in's bedtime and wake time dial."))
+            }
+            rating(Text("How well did you sleep?", comment: "Morning check-in sleep quality question."),
+                   value: $model.quality, word: CheckinSheetModel.qualityWord, identifier: "checkin.quality")
+            rating(Text("How recovered do you feel?", comment: "Morning check-in freshness question."),
+                   value: $model.freshness, word: CheckinSheetModel.freshnessWord, identifier: "checkin.freshness")
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                heading(Text("Sore muscles?", comment: "Morning check-in soreness question."))
+                SegmentedPicker(selection: $model.soreness, options: [false, true], look: .inkFill, width: .content) { sore in
+                    sore ? String(localized: "Yes", comment: "Yes answer to the soreness question.")
+                        : String(localized: "No", comment: "No answer to the soreness question.")
+                }
+                .accessibilityIdentifier("checkin.soreness")
+            }
+            ryftActions
+        }
+    }
+
     private func rating(_ title: Text, value: Binding<Int?>, word: @escaping @MainActor (Int) -> String, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
+        VStack(alignment: .leading, spacing: designRyft ? Theme.Ryft.space(2) : Theme.Metrics.itemSpacing) {
             heading(title).accessibilityHidden(true)
             EffortScale(value: value, label: title, word: word, identifier: identifier)
         }
@@ -103,8 +138,8 @@ struct CheckinSheet: View {
     private func heading(_ title: Text) -> some View {
         Group {
             if designRyft {
-                // A question over its control: Card Title 18 `ink` (type.md → Which style).
-                title.ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+                // t6 question labels (97:2056 and 97:2064).
+                title.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
             } else {
                 title.font(.ryft(.headline)).foregroundStyle(Theme.textPrimary)
             }
@@ -127,6 +162,12 @@ struct CheckinSheet: View {
     /// is the same button: a destructive action is said in words and by the confirmation, never by hue (ADR 0031 §3). Same
     /// actions and identifiers as the Nocturne pair.
     @ViewBuilder private var ryftActions: some View {
+        HStack(spacing: 6) {
+            RyftStatusMark(state: .pending)
+            Text("Estimated from your morning check-in.")
+                .ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        }
+        // Keep Skip and the edit-only Delete in the scrolling form above the pinned Save.
         PillButton(model.canSkip ? Text("Skip") : Text("Cancel"), style: .secondary) {
             model.skip()
             dismiss()

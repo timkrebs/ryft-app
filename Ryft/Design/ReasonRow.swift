@@ -26,6 +26,7 @@ struct ReasonRow: View {
     private let onAsk: (() -> Void)?
 
     @Environment(\.locale) private var locale
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.designRyft) private var designRyft
 
     init(_ content: ReasonRowContent, onAsk: (() -> Void)? = nil) {
@@ -39,7 +40,7 @@ struct ReasonRow: View {
             BriefValueHeader(label: content.title, value: content.value, unit: content.unit)
             if let ruler = content.ruler {
                 BriefRuler(content: ruler, followingGap: content.captions.isEmpty ? nil : BriefRow.captionGap)
-                    .padding(.top, BriefRow.graphicGap)
+                    .padding(.top, isRyftTodaySheet ? Theme.Ryft.space(2) : BriefRow.graphicGap)
             }
             if !content.captions.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
@@ -66,7 +67,7 @@ struct ReasonRow: View {
     /// "Your usual 600" and the estimated line are sentences, so they keep their case.
     @ViewBuilder private func styledCaption(_ text: Text) -> some View {
         if designRyft {
-            text.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+            text.ryftType(isRyftTodaySheet ? .utility : .bodySmall).foregroundStyle(Theme.Ryft.muted)
         } else {
             text.font(.ryft(.caption)).foregroundStyle(Theme.textSecondary)
         }
