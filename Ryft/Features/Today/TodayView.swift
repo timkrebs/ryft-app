@@ -603,11 +603,7 @@ struct TodayView: View {
             if let state = recovery.card {
                 CheckinCard(state: state, showHistory: {
                     showsCheckinHistory = true
-                }, accountTimeZone: recovery.timeZone) {
-                    guard let status = recovery.sheetStatus else { return }
-                    recovery.isPresentingSheet = true
-                    checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: state == .due)
-                }
+                }, accountTimeZone: recovery.timeZone) { openCheckin() }
             }
             if recovery.offersSheet, let date = recovery.rejectedDate {
                 InlineMessage(message: String(localized: "Your check-in for \(DayFormat.date(from: date).map { Fmt.date($0) } ?? date) couldn't be saved.",
@@ -666,9 +662,9 @@ struct TodayView: View {
 
     /// The morning check-in on its wake day, as the check-in card opens it.
     private func openCheckin() {
-        guard let status = recovery.sheetStatus else { return }
+        guard let sheet = TodayViewModel.makeCheckinSheet(store: recovery) else { return }
         recovery.isPresentingSheet = true
-        checkinSheet = CheckinSheetModel(store: recovery, status: status, canSkip: recovery.card == .due)
+        checkinSheet = sheet
     }
 
     private func trends(_ day: TodayContent) -> some View {

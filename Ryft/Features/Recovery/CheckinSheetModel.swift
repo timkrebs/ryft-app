@@ -7,9 +7,10 @@ final class CheckinSheetModel: Identifiable {
     let id = UUID()
     let store: RecoveryCheckinStore
     let owner: RecoveryCheckinStore.Owner
-    /// The `{date}` the answer is saved for (API.md: the calendar date of `wake_time + tz_offset_sec`). A new check-in's
-    /// is the phone's current day, its bed and wake composed on the phone's clock (D7); an edit keeps its answer's day.
+    /// The `{date}` saved or deleted, and the day Today can skip. Today supplies the account's due day, history keeps
+    /// the answer's day, and the default is the phone's current day (D7).
     let wakeDay: String
+    private let usesExplicitWakeDay: Bool
     private let explicitCheckin: RecoveryCheckin?
     let canDelete: Bool
     var timeZoneName: String? {
@@ -18,12 +19,13 @@ final class CheckinSheetModel: Identifiable {
     }
     private let phoneTimeZone: TimeZone
     let canSkip: Bool
-    /// The clock the dial shows and composes on: the phone's for a new check-in, the stored offset's for an edit.
+    /// The dial uses the supplied wake day's clock on Today. Otherwise it uses the stored answer's clock or the phone's.
     private let timeZone: TimeZone
     /// What the sheet edits: the queued answer for the day (newer than RYFT's copy), else the stored check-in.
     private struct Stored {
         let bedtime: Date
         let wakeTime: Date
+        let tzOffsetSec: Int
     }
     private let original: Stored?
     /// RYFT's answer as this sheet opened on it (and this phone's own queued ones): the save's basis, carried through
@@ -32,6 +34,7 @@ final class CheckinSheetModel: Identifiable {
     private let origin: RecoveryCheckinStore.Origin
     private let initialBed: Int
     private let initialWake: Int
+    private let clampedWake: Date?
 
     var bed: Int
     var wake: Int
@@ -51,19 +54,21 @@ final class CheckinSheetModel: Identifiable {
         self.init(store: store, status: status, canSkip: false, explicitCheckin: checkin)
     }
 
-    /// `status` is what the card shows (the account's wake day). The sheet opens on the phone's current day and takes
-    /// the status's check-in only when it is that day's; the history editor (`explicitCheckin`) keeps its own day.
-    /// `timeZone` is the phone's.
+    /// Today supplies `wakeDayClock` with the account's day and zone. By default the sheet opens on the phone's day,
+    /// or on `explicitCheckin`'s day in history. The sheet takes the status's check-in only for the chosen day.
+    /// `timeZone` is the phone's zone, also used to decide whether to show the dial's zone label.
     init(store: RecoveryCheckinStore, status: RecoveryStatus, canSkip: Bool,
-         timeZone phoneTimeZone: TimeZone = .autoupdatingCurrent, explicitCheckin: RecoveryCheckin? = nil) {
+         timeZone phoneTimeZone: TimeZone = .autoupdatingCurrent, wakeDayClock: (day: String, timeZone: TimeZone)? = nil,
+         explicitCheckin: RecoveryCheckin? = nil) {
         self.store = store
         owner = store.owner
         self.canSkip = canSkip
         self.explicitCheckin = explicitCheckin
         self.phoneTimeZone = phoneTimeZone
         let now = store.now
-        // The night that ended on the phone's clock (D7): after travel, another day than the account's.
-        let day = explicitCheckin?.date ?? SleepDialMath.pathDate(now, tzOffsetSec: phoneTimeZone.secondsFromGMT(for: now))
+        usesExplicitWakeDay = wakeDayClock != nil
+        let day = wakeDayClock?.day ?? explicitCheckin?.date
+            ?? SleepDialMath.pathDate(now, tzOffsetSec: phoneTimeZone.secondsFromGMT(for: now))
         wakeDay = day
         // An answer still queued for the day is newer than RYFT's copy: the sheet edits that one, so changing one field
         // never sends the server's older times or ratings with it.
@@ -78,14 +83,13 @@ final class CheckinSheetModel: Identifiable {
         // The status the sheet shows is the one it edits, even if the store's copy differs.
         if queued == nil, ownStatus { origin.revision = status.checkin?.updatedAt }
         self.origin = origin
-        let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
-            ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime) }
+        let stored = queued.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
+            ?? checkin.map { Stored(bedtime: $0.bedtime, wakeTime: $0.wakeTime, tzOffsetSec: $0.tzOffsetSec) }
         original = stored
-        // A stored answer keeps its own clock (the one the user saw at that wake) and any endpoint the user leaves
-        // alone; a new one is on the phone's.
-        let offset = queued?.tzOffsetSec ?? checkin?.tzOffsetSec
-        if let offset, let stored {
-            self.timeZone = SleepDialMath.clock(ofCheckinOffset: offset, wakeTime: stored.wakeTime, current: phoneTimeZone)
+        if let wakeDayClock {
+            self.timeZone = wakeDayClock.timeZone
+        } else if let stored {
+            self.timeZone = SleepDialMath.clock(ofCheckinOffset: stored.tzOffsetSec, wakeTime: stored.wakeTime, current: phoneTimeZone)
         } else {
             self.timeZone = phoneTimeZone
         }
@@ -93,10 +97,13 @@ final class CheckinSheetModel: Identifiable {
             let clock = self.timeZone
             initialBed = SleepDialMath.minutes(of: stored.bedtime, timeZone: clock)
             initialWake = SleepDialMath.minutes(of: stored.wakeTime, timeZone: clock)
+            clampedWake = nil
         } else {
             initialBed = status.suggestedBedtime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultBed
-            initialWake = Self.prefilledWake(status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake,
-                                             wakeDay: day, now: now, timeZone: phoneTimeZone)
+            let suggested = status.suggestedWakeTime.flatMap(SleepDialMath.parse) ?? SleepDialMath.defaultWake
+            let prefill = Self.wakePrefill(suggested, wakeDay: day, now: now, timeZone: self.timeZone)
+            initialWake = prefill.minutes
+            clampedWake = wakeDayClock == nil ? nil : prefill.instant
         }
         bed = initialBed
         wake = initialWake
@@ -108,23 +115,38 @@ final class CheckinSheetModel: Identifiable {
     /// A suggested wake time still ahead of the clock (opened at 06:20, suggested 07:00) would open the sheet refused as
     /// "in the future": it starts at now instead, rounded down to the dial's step.
     static func prefilledWake(_ suggested: Int, wakeDay: String, now: Date, timeZone: TimeZone) -> Int {
+        wakePrefill(suggested, wakeDay: wakeDay, now: now, timeZone: timeZone).minutes
+    }
+
+    private static func wakePrefill(_ suggested: Int, wakeDay: String, now: Date, timeZone: TimeZone) -> (minutes: Int, instant: Date?) {
         guard let wakeTime = SleepDialMath.compose(wakeDay: wakeDay, bed: suggested, wake: suggested, timeZone: timeZone)?.wakeTime,
               wakeTime.timeIntervalSince(now) > 5 * 60,
-              SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now)) == wakeDay else { return suggested }
-        let current = SleepDialMath.minutes(of: now, timeZone: timeZone)
-        return current - current % SleepDialMath.step
+              SleepDialMath.pathDate(now, tzOffsetSec: timeZone.secondsFromGMT(for: now)) == wakeDay else { return (suggested, nil) }
+        // Round the instant itself so the second occurrence of a repeated minute stays on its side of the clock change.
+        let offset = Double(timeZone.secondsFromGMT(for: now))
+        let step = Double(SleepDialMath.step * 60)
+        let localSeconds = now.timeIntervalSince1970 + offset
+        let instant = Date(timeIntervalSince1970: floor(localSeconds / step) * step - offset)
+        return (SleepDialMath.minutes(of: instant, timeZone: timeZone), instant)
     }
 
     private var times: (bedtime: Date, wakeTime: Date)? {
         // An endpoint the dial didn't move keeps its stored instant: a DST night's second 02:30 stays the second one
         // when only the other handle moves (`compose` takes a repeated hour's first occurrence).
-        if let original, bed == initialBed, wake == initialWake {
-            return (original.bedtime, original.wakeTime)
+        if let original, wake == initialWake {
+            if bed == initialBed { return (original.bedtime, original.wakeTime) }
+            let offset = timeZone.secondsFromGMT(for: original.wakeTime)
+            let day = SleepDialMath.pathDate(original.wakeTime, tzOffsetSec: offset)
+            guard let changed = SleepDialMath.compose(wakeDay: day, bed: bed, wake: wake, timeZone: timeZone) else { return nil }
+            return (changed.bedtime, original.wakeTime)
         }
         guard let composed = SleepDialMath.compose(wakeDay: wakeDay, bed: bed, wake: wake, timeZone: timeZone) else { return nil }
+        if wake == initialWake, let clampedWake { return (composed.bedtime, clampedWake) }
         guard let original else { return composed }
-        return (bed == initialBed ? original.bedtime : composed.bedtime,
-                wake == initialWake ? original.wakeTime : composed.wakeTime)
+        // A moved wake belongs to the selected night, even if the stored wake was on another local day.
+        let offset = SleepDialMath.tzOffset(for: original.wakeTime, timeZone: timeZone)
+        if usesExplicitWakeDay, SleepDialMath.pathDate(original.wakeTime, tzOffsetSec: offset) != wakeDay { return composed }
+        return (bed == initialBed ? original.bedtime : composed.bedtime, composed.wakeTime)
     }
 
     var duration: Int {
@@ -147,7 +169,12 @@ final class CheckinSheetModel: Identifiable {
 
     private var body: RecoveryCheckinPut? {
         guard let quality, let freshness, (1...10).contains(quality), (1...10).contains(freshness), let times else { return nil }
-        let offset = SleepDialMath.tzOffset(for: times.wakeTime, timeZone: timeZone)
+        let offset: Int
+        if let original, wake == initialWake {
+            offset = original.tzOffsetSec
+        } else {
+            offset = SleepDialMath.tzOffset(for: times.wakeTime, timeZone: timeZone)
+        }
         guard SleepDialMath.pathDate(times.wakeTime, tzOffsetSec: offset) == wakeDay else { return nil }
         return RecoveryCheckinPut(bedtime: times.bedtime, wakeTime: times.wakeTime, tzOffsetSec: offset,
                                  perceivedSleepQuality: quality, perceivedFreshness: freshness, soreness: soreness)
@@ -160,7 +187,7 @@ final class CheckinSheetModel: Identifiable {
 
     func skip() {
         guard canSkip, !saving, store.owns(owner) else { return }
-        store.skip()
+        store.skip(date: usesExplicitWakeDay ? wakeDay : nil)
     }
 
     /// Returns true when the draft can close.

@@ -52,6 +52,13 @@ final class TodayViewModel {
     /// What the user wears (`devices.setup`): the night hint looks only at those trackers' sources.
     private let devices: TrackerSelectionStore?
 
+    static func makeCheckinSheet(store: RecoveryCheckinStore,
+                                 phoneTimeZone: TimeZone = .autoupdatingCurrent) -> CheckinSheetModel? {
+        guard let status = store.sheetStatus else { return nil }
+        return CheckinSheetModel(store: store, status: status, canSkip: store.card == .due, timeZone: phoneTimeZone,
+                                wakeDayClock: (day: status.date, timeZone: store.timeZone))
+    }
+
     private var env: AppEnvironment { state.env }
     /// Today's row, any standing (a demo scenario's in demo mode).
     private var score: DailyScore? { facts.today }
