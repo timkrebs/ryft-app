@@ -31,6 +31,8 @@ enum RyftOrbitRing: CaseIterable {
 
 struct RyftOrbitGauge: View {
     static let side: CGFloat = 236
+    /// The centre stack's width (97:502).
+    static let centreWidth: CGFloat = 84
     let mode: OrbitGaugeMode
     let side: CGFloat
     let reduceMotion: Bool
@@ -90,7 +92,8 @@ struct RyftOrbitGauge: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.35)
-        // Inscribe the text box in the sleep ring, clear of the rotating endpoint at every text size.
-        .frame(width: 90 * side / Self.side, height: 64 * side / Self.side)
+        // Mitte 97:502: an 84 pt wide stack (scaled with the gauge); its height follows the text, so Hero 48 is never cut.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: Self.centreWidth * side / Self.side)
     }
 }
