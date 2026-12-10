@@ -298,6 +298,8 @@ struct TodayView: View {
         VStack(spacing: 0) {
             TodayHeader()
             if day.hasDataSource {
+                // The status line stays under the header in every state (t1 has none; "Demo data" and staleness are
+                // honest state, decision 2026-12-10).
                 syncStatus(day)
                     .padding(.top, TodayRyftLayout.headerToContent)
                 if let row = day.importRow {
@@ -385,8 +387,9 @@ struct TodayView: View {
     @ViewBuilder
     private func gaugeSlot(@ViewBuilder _ gauge: () -> some View) -> some View {
         if Self.gaugeSlotIsEmpty(covers: launchCovers, reveals: launchReveals) {
+            let side = designRyft ? RyftOrbitGauge.side : TodayLayout.heroFrame
             Color.clear
-                .frame(width: TodayLayout.heroFrame, height: TodayLayout.heroFrame)
+                .frame(width: side, height: side)
                 .accessibilityHidden(true)
         } else {
             gauge()
@@ -424,7 +427,8 @@ struct TodayView: View {
     }
 
     private func labelRow(_ day: TodayContent) -> some View {
-        TodayOrbitLabelRow(label: day.readinessLabel, delta: day.readinessDelta) {
+        TodayOrbitLabelRow(label: day.readinessLabel, band: day.orbit.calibratingValue == nil ? day.readinessBandLabel : day.readinessLabel,
+                           delta: day.readinessDelta) {
             guideOpening = .readiness
         }
     }
@@ -433,7 +437,45 @@ struct TodayView: View {
     /// usual; in the label row's place the day it's from, "Scoring your night…" with the guide's ⓘ (RFT-194) and when to
     /// expect it. VoiceOver hears the title and the day in the gauge's value, then "About
     /// Readiness"; the detail is read on its own.
+    @ViewBuilder
     private func pendingHero(_ day: TodayContent) -> some View {
+        if designRyft {
+            ryftPendingHero(day)
+        } else {
+            existingPendingHero(day)
+        }
+    }
+
+    private func ryftPendingHero(_ day: TodayContent) -> some View {
+        VStack(spacing: 0) {
+            gaugeSlot {
+                OrbitGauge(mode: day.orbit, size: .hero, showsCaption: false, accessibilityNote: day.pendingSpokenNote,
+                           identifier: "today.pendingGauge", breathes: !day.pendingIsStatic, numeral: numeral,
+                           entrance: gaugeEntrance(day.orbit))
+                    .modifier(gaugeEntranceConsumer(day.orbit))
+            }
+            VStack(spacing: TodayLayout.pendingLineGap) {
+                if let scored = day.pendingScoredDay {
+                    Text(scored)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .accessibilityHidden(true)
+                }
+                TodayPendingTitleLine(title: day.pendingTitle) { guideOpening = .readiness }
+                if !day.pendingDetail.isEmpty {
+                    Text(day.pendingDetail)
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
+            .padding(.top, TodayLayout.gaugeToLabel)
+        }
+    }
+
+    private func existingPendingHero(_ day: TodayContent) -> some View {
         VStack(spacing: 0) {
             gaugeSlot {
                 OrbitGauge(mode: day.orbit, size: .hero, showsCaption: false, accessibilityNote: day.pendingSpokenNote,

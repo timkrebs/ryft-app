@@ -274,8 +274,64 @@ struct TodayTiles: View {
     let explain: (ScoreGuideSection) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
+    @Environment(\.locale) private var locale
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    private var ryftBody: some View {
+        let gap = Theme.Ryft.space(2)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap)) : AnyLayout(HStackLayout(spacing: gap))
+        return layout {
+            ryftTile(.recovery, words: recoveryWords, spoken: content.recoverySpoken, hint: String(localized: "Opens Insights"),
+                     section: .recovery, tab: .insights)
+            ryftTile(.sleep, words: sleepWords, spoken: content.sleepSpoken, hint: String(localized: "Opens Sleep"),
+                     section: .sleep, tab: .sleep)
+            ryftTile(.strain, words: TodayTwoUpWords(title: String(localized: "Strain"), value: content.strainText,
+                                                     unit: content.strain == nil ? nil : TodayStrainBand.scaleOnly),
+                     spoken: content.strainSpoken(locale: locale), hint: String(localized: "Opens Strain"), section: .strain, tab: .strain)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func ryftTile(_ topic: RyftTopic, words: TodayTwoUpWords, spoken: String, hint: String,
+                          section: ScoreGuideSection, tab: AppTab) -> some View {
+        Button { open(tab) } label: {
+            RyftScoreTile(topic: topic, minHeight: 92, inset: Theme.Ryft.space(3)) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: words.title)
+                        .ryftType(.utilityCaps)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Theme.Ryft.grid)
+                    HStack(alignment: .firstTextBaseline, spacing: TodayLayout.unitGap) {
+                        Text(verbatim: words.value)
+                            .ryftType(.heroSmall)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.4)
+                        if let unit = words.unit {
+                            Text(verbatim: unit).ryftType(.utility).fixedSize()
+                        }
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: words.title))
+        .accessibilityValue(Text(verbatim: spoken))
+        .accessibilityHint(Text(verbatim: hint))
+        .accessibilityIdentifier("today.tile.\(section.rawValue)")
+        .accessibilityAction(named: Text(verbatim: section.about)) { explain(section) }
+    }
+
+    private var existingBody: some View {
         VStack(spacing: TodayLayout.tilesToStrain) {
             if typeSize.isAccessibilitySize {
                 VStack(spacing: TodayLayout.tileGap) {

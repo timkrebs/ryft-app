@@ -15,6 +15,7 @@ struct BriefStatusContent: Equatable, Sendable {
 
 struct BriefCardContent: Equatable, Sendable {
     let day: String
+    let isStale: Bool
     /// "Today's brief", or stale "From yesterday · Sun 17 Jan".
     let kicker: String
     /// "Why", beside the kicker while the card opens the Why sheet.
@@ -251,21 +252,21 @@ private struct BriefCardHeader: View {
 
     /// Haltung 97:524 and the description 97:531, 4 apart: the stance in Card Title `ink` (97:525) leading, "Why" in Utility
     /// Caps `muted` with a 12 pt chevron 4 after it (97:526–528) trailing, vertically centred; the line in Body Small `muted`.
-    /// The kicker ("Today's brief", or a stale brief's "From yesterday · …") stays above it in Utility Caps `muted`: t1 has
-    /// no kicker, but a stale brief must say so. From AX1 "Why" goes under the line, leading.
     private var ryftBody: some View {
         VStack(alignment: .leading, spacing: BriefCard<EmptyView>.ryftGap) {
-            Text(verbatim: content.kicker)
-                .ryftType(.utilityCaps)
-                .foregroundStyle(Theme.Ryft.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            if content.isStale {
+                Text(verbatim: content.kicker)
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack(alignment: .center, spacing: Theme.Ryft.space(3)) {
                 Text(verbatim: content.stance)
                     .ryftType(.cardTitle)
                     .foregroundStyle(Theme.Ryft.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if showsWhy && !typeSize.isAccessibilitySize { ryftWhy }
+                if showsWhy { ryftWhy.fixedSize(horizontal: true, vertical: false) }
             }
             if !content.line.isEmpty {
                 Text(verbatim: content.line)
@@ -273,10 +274,9 @@ private struct BriefCardHeader: View {
                     .foregroundStyle(Theme.Ryft.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if showsWhy && typeSize.isAccessibilitySize { ryftWhy.padding(.top, Theme.Ryft.grid) }
         }
         .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: showsWhy ? Theme.Metrics.minHitTarget : nil, alignment: .leading)
         .contentShape(Rectangle())
     }
 
@@ -382,22 +382,15 @@ struct BriefStatusControl: View {
         }
     }
 
-    /// Status setzen 97:640: a row at least 44 high, its words centred (97:641 sits 48 in from either side, 12 from the
-    /// top) in Body Small: the prompt `muted`, the link words `forest` underlined (text links, tokens.md). The whole row is
-    /// the button; it wraps at large sizes and grows with the text.
-    nonisolated static var ryftInset: CGFloat { 12 }
-
+    /// One underlined sentence in the centred 44 pt status row (97:640).
     private var ryftBody: some View {
         Button(action: action) {
-            (Text(verbatim: content.prompt).foregroundStyle(Theme.Ryft.muted)
-                + Text(verbatim: " ")
-                + Text(verbatim: content.action)
-                    .foregroundStyle(Theme.Ryft.forest)
-                    .underline())
+            Text(verbatim: "\(content.prompt) \(content.action)")
+                .underline()
                 .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.muted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, Self.ryftInset)
                 .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: .center)
                 .contentShape(Rectangle())
         }

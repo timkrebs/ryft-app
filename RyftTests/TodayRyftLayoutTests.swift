@@ -93,6 +93,30 @@ struct TodayRyftLayoutTests {
         }
     }
 
+    @Test("Flag on: three equal tiles span the row, or stack at accessibility sizes", arguments: [0, 1, 2, 3])
+    func tileArrangement(_ index: Int) async throws {
+        let screen = Self.screens[index / 2], (typeSize, category) = Self.sizes[index % 2]
+        try await today(ryft: true, width: screen.width, height: screen.height, typeSize: typeSize, category: category) { w in
+            let tiles = try Self.tiles.map { try node(w, $0).frame }
+            let width = screen.width - 2 * Self.padding
+            let expectedWidth = typeSize.isAccessibilitySize ? width : (width - 16) / 3
+            for tile in tiles {
+                #expect(abs(tile.width - expectedWidth) < 1)
+                #expect(tile.height >= 92 - 0.5)
+                #expect(tile.minX >= Self.padding - 0.5 && tile.maxX <= screen.width - Self.padding + 0.5)
+            }
+            for (first, next) in zip(tiles, tiles.dropFirst()) {
+                if typeSize.isAccessibilitySize {
+                    #expect(abs(next.minX - first.minX) < 0.5)
+                    #expect(abs(next.minY - first.maxY - 8) < 1)
+                } else {
+                    #expect(abs(next.minY - first.minY) < 0.5 && abs(next.maxY - first.maxY) < 0.5)
+                    #expect(abs(next.minX - first.maxX - 8) < 1)
+                }
+            }
+        }
+    }
+
     @Test("Flag off: the Nocturne 2-up tiles keep their 124 pt minimum, side by side 12 apart")
     func nocturneTilesKeepTheirLayout() async throws {
         try await today(ryft: false, width: 393, height: 2600, typeSize: .large, category: .large) { w in

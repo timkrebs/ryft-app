@@ -101,8 +101,14 @@ struct BriefRow: View {
         VStack(alignment: .leading, spacing: 0) {
             BriefValueHeader(label: content.label, value: content.value, unit: content.unit)
             if let ruler = content.ruler {
-                BriefRuler(content: ruler, followingGap: hasFooter ? Self.captionGap : nil)
-                    .padding(.top, Self.ryftGraphicGap)
+                Group {
+                    if content.pillar == .train {
+                        RyftTrainRuler(content: ruler)
+                    } else {
+                        BriefRuler(content: ruler, followingGap: hasFooter ? Self.captionGap : nil)
+                    }
+                }
+                .padding(.top, Self.ryftGraphicGap)
             }
             if !content.macros.isEmpty {
                 MacroCells(macros: content.macros)

@@ -50,7 +50,7 @@ struct CoachBriefPresentation: Sendable {
     /// The card with the no-plan Fuel row's link for `setup` (`CoachBrief.setupEntry`): "Set up" or "Review consent"
     /// (design-spec §7.1); the card draws it only with an action.
     func card(setup: CoachSetupEntry?) -> BriefCardContent {
-        BriefCardContent(day: brief.day, kicker: kicker, why: whyTitle, stance: stanceWord, line: line,
+        BriefCardContent(day: brief.day, isStale: brief.stale, kicker: kicker, why: whyTitle, stance: stanceWord, line: line,
                          headerAccessibilityLabel: headerAccessibilityLabel, headerAccessibilityHint: whyHint,
                          train: trainRow, fuel: fuelRow(setup: setup), recover: recoverRow, guardrail: guardrail,
                          confidence: confidence, status: status)

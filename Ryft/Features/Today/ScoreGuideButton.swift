@@ -176,6 +176,7 @@ extension View {
 /// The label and the delta are hidden from VoiceOver (the gauge says both); the ⓘ is its own element.
 struct TodayOrbitLabelRow: View {
     let label: String
+    var band: String?
     let delta: MetricDelta?
     let explain: () -> Void
 
@@ -190,21 +191,20 @@ struct TodayOrbitLabelRow: View {
         }
     }
 
-    /// Ryft light: "Readiness · High" in Utility Caps `muted`, the change against the week and the guide's ⓘ, centred,
-    /// 8 under the gauge; stacked at accessibility sizes. The label stays here, not in the orbit's centre (t1 97:504): the
-    /// served label with its band ("Readiness · High") wraps in the centre slot and squeezes the value (decision
-    /// 2026-12-10, to be checked against t1's read).
+    /// The gauge names Readiness. This row adds its band (or the calibration count's caption), delta and guide.
     private var ryftBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
         return layout {
-            Text(verbatim: label)
-                .ryftType(.utilityCaps)
-                .foregroundStyle(Theme.Ryft.muted)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
+            if let band {
+                Text(verbatim: band)
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
             if let delta {
                 DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"))
                     .accessibilityHidden(true)
@@ -286,7 +286,7 @@ struct TodayPendingTitleLine: View {
 #Preview("Today pending title and orbit label · Ryft light") {
     VStack(spacing: 40) {
         TodayPendingTitleLine(title: "Scoring your night…") {}
-        TodayOrbitLabelRow(label: "Readiness · High", delta: .vsSevenDayMean(MockData.trend(.readiness, range: .week).points)) {}
+        TodayOrbitLabelRow(label: "Readiness · High", band: "High", delta: .vsSevenDayMean(MockData.trend(.readiness, range: .week).points)) {}
     }
     .padding(20)
     .ryftDesignPreview()

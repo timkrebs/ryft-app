@@ -445,6 +445,40 @@ private struct RulerNeedle: Shape {
     }
 }
 
+/// The Train section of t1's brief (97:538–606). Both sets of ticks share the same 61 positions.
+struct RyftTrainRuler: View {
+    let content: BriefRulerContent
+
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let count = 61
+        let target = RulerScale.zoneTickIndices(count: count, range: content.range, zone: content.zone)
+        let fraction = RulerScale.needleFraction(value: content.needle, range: content.range)
+        VStack(spacing: Theme.Ryft.grid) {
+            ZStack {
+                RulerTicks(count: count, indices: Array(0..<count), tick: CGSize(width: 1, height: 8), midY: 18, scale: displayScale)
+                    .fill(Theme.Ryft.line)
+                RulerTicks(count: count, indices: target, tick: CGSize(width: 1.5, height: 16), midY: 18, scale: displayScale)
+                    .fill(Theme.Ryft.strainPrimary)
+                if let fraction {
+                    RulerNeedle(fraction: fraction, head: CGSize(width: 10, height: 7), line: CGSize(width: 1.5, height: 21), top: 7)
+                        .fill(Theme.Ryft.ink)
+                }
+            }
+            .padding(.horizontal, Theme.Ryft.lineWidth)
+            .frame(height: 30)
+            .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick), value: fraction)
+            RulerLabels(labels: [0, 7, 14, 21].map { Fmt.integer($0, locale: locale) })
+                .ryftType(.utility)
+                .foregroundStyle(Theme.Ryft.muted)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 #Preview("RulerScale", traits: .sizeThatFitsLayout) {
     DarkPreview {
         VStack(alignment: .leading, spacing: 24) {

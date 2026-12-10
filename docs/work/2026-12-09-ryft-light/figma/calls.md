@@ -34,3 +34,29 @@ Total: 9 attempted calls (7 successful, 1 blocked before execution, 1 selection 
 | 23 | `get_screenshot` | `96:513` | Export Design System at maxDimension 2048. | ok |
 
 This handover used 14 new calls (10–23). Five existing `get_design_context` responses for `96:746`, `96:756`, `96:766`, `96:773` and `96:792` were copied from the worktree cache. Call 23 supplied the 1144 × 2048 PNG inline. The hosted URL failed DNS resolution, so the saved file uses the inline bytes from that same call.
+
+## PR 4a frame reads (2026-12-10)
+
+| # | Tool | Node ID | Purpose | Result |
+| --- | --- | --- | --- | --- |
+| 24 | `create_session` | — (file) | Open the Today frame read session. | ok |
+| 25 | `get_design_context` | `97:1330` | Capture t2 Erholung for SwiftUI. | ok — reference code and 28 text layers |
+| 26 | `get_screenshot` | `97:1330` | Export t2 Erholung at maxDimension 2048. | ok — 393 × 878 PNG URL returned. Download failed (curl exit 6, DNS). |
+| 27 | `get_design_context` | `97:1514` | Capture t3 Belastung for SwiftUI. | ok — reference code and 26 text layers |
+| 28 | `get_screenshot` | `97:1514` | Export t3 Belastung at maxDimension 2048. | ok — 393 × 852 PNG URL returned. Download failed (curl exit 6, DNS). |
+| 29 | `get_design_context` | `97:1701` | Capture t4 Warum for SwiftUI. | ok — reference code and 20 text layers |
+| 30 | `get_screenshot` | `97:1701` | Export t4 Warum at maxDimension 2048. | ok — 393 × 892 PNG URL returned. Download failed (curl exit 6, DNS). |
+| 31 | `create_session` | — (file) | Open the Today frame read session for t5–t7. | ok |
+| 32 | `get_design_context` | `97:1957` | Capture t5 Status setzen for SwiftUI. | ok — reference code and 8 text layers |
+| 33 | `get_screenshot` | `97:1957` | Export t5 Status setzen at maxDimension 2048. | ok — inline PNG saved and verified, 393 × 852 px |
+| 34 | `get_design_context` | `97:2022` | Capture t6 Morgen-Check-in for SwiftUI. | ok — reference code and 18 text layers |
+| 35 | `get_screenshot` | `97:2022` | Export t6 Morgen-Check-in at maxDimension 2048. | ok — inline PNG saved and verified, 393 × 852 px |
+| 36 | `get_design_context` | `97:2099` | Capture t7 Schnell-Log for SwiftUI. | ok — reference code and 8 text layers |
+| 37 | `get_screenshot` | `97:2099` | Export t7 Schnell-Log at maxDimension 2048. | ok — inline PNG saved and verified, 393 × 852 px |
+| 38 | `create_session` | — (file) | Read the Today orbit and the remaining Today screenshots. | ok |
+| 39 | `get_design_context` | `97:490` | Capture the t1 Orbit for SwiftUI. | ok — reference code, one ring SVG reference and two text layers |
+| 40 | `get_screenshot` | `97:490` | Export Orbit at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 353 × 236 px |
+| 41 | `get_screenshot` | `97:484` | Export t1 Heute at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 1052 px |
+| 42 | `get_screenshot` | `97:1330` | Export t2 Erholung at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 878 px |
+| 43 | `get_screenshot` | `97:1514` | Export t3 Belastung at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 852 px |
+| 44 | `get_screenshot` | `97:1701` | Export t4 Warum at maxDimension 2048 with enableBase64Response true. | ok — inline PNG saved and verified, 393 × 892 px |
