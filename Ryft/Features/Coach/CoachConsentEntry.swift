@@ -25,11 +25,6 @@ final class CoachConsentEntry {
             return
         }
 
-        // The server's word that made the row offer consent. The re-read below may drop the brief: it is bound to the
-        // grant exactly (`CoachBriefModel.grantStands`), and a fresh `/v1/me` carries `granted_at`'s fraction of a second
-        // that the store's copy lost. A dropped brief isn't the server taking it back, so its word stands until a read
-        // under the new grant says otherwise (the owner's device test of 4d348d2b).
-        let askedMissing = brief.brief?.setup.missing.contains(.consent) == true
         resolving = generation
         defer { if resolving == generation { resolving = nil } }
         let binding = AccountBinding(env)
@@ -46,12 +41,10 @@ final class CoachConsentEntry {
             }
         }
         guard stillCurrent() else { return }
-        let shown = brief.brief
-        let serverMissing = shown.map { $0.setup.missing.contains(.consent) } ?? askedMissing
+        let serverMissing = brief.brief?.setup.missing.contains(.consent) == true
         if !consent.awaitsRecentAgreement, serverMissing || consent.policyConsentCanHelp() {
             onboarding.offerConsent()
-        } else if shown != nil {
-            // Never over a brief that just went: the Why sheet closes itself when the brief's owner moves.
+        } else {
             onWhy()
         }
     }
