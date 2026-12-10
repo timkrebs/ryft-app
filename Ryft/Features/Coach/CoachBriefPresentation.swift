@@ -24,13 +24,15 @@ struct CoachBriefPresentation: Sendable {
     let scoreIsOtherDay: Bool
     /// Today's status from `AthleteStatusStore.isSet`, or nil while unknown.
     let statusIsSet: Bool?
+    let waitsForPolicy: Bool
 
     init(_ brief: CoachBrief, strainSoFar: Double?, now: Date, calendar: Calendar = .current, locale: Locale = .current,
-         scoreIsOtherDay: Bool = false, statusIsSet: Bool? = nil) {
+         scoreIsOtherDay: Bool = false, statusIsSet: Bool? = nil, waitsForPolicy: Bool = false) {
         self.brief = brief
         self.strainSoFar = strainSoFar
         self.scoreIsOtherDay = scoreIsOtherDay
         self.statusIsSet = statusIsSet
+        self.waitsForPolicy = waitsForPolicy
         self.now = now
         self.calendar = calendar
         self.locale = locale
@@ -371,8 +373,8 @@ struct CoachBriefPresentation: Sendable {
     func fuelRow(setup: CoachSetupEntry?) -> BriefRowContent {
         let label = String(localized: "coach.fuel.label", defaultValue: "Fuel", bundle: bundle, locale: locale,
                            comment: "Coach card: the Fuel row's label.")
-        guard let fuel = brief.fuel else {
-            let captions = [noPlanLine, setupLine].compactMap { $0 }
+        guard !waitsForPolicy, let fuel = brief.fuel else {
+            let captions = noPlanCaptions
             return BriefRowContent(pillar: .fuel, label: label, value: Fmt.placeholder, unit: nil, ruler: nil, macros: [],
                                    tag: nil, delta: nil, captions: captions, actionTitle: setup.map(setupActionTitle),
                                    accessibilityLabel: Self.sentences([label] + captions))
@@ -461,6 +463,11 @@ struct CoachBriefPresentation: Sendable {
     var notCountedLine: String {
         String(localized: "coach.fuel.notCounted", defaultValue: "Fuel counts once 2 of your last 3 days are logged.",
                bundle: bundle, locale: locale, comment: "Coach Fuel row: why fuel does not count yet (too few logged days).")
+    }
+
+    var noPlanCaptions: [String] {
+        if waitsForPolicy { return [NutritionCoachingAccess.policyMessage(locale: locale)] }
+        return [noPlanLine, setupLine].compactMap { $0 }
     }
 
     var noPlanLine: String {

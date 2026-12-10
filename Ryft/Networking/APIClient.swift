@@ -396,6 +396,16 @@ final class APIClient: RyftDataSource {
         method == "POST" && route(path) == "/v1/sync" ? ingest : api
     }
 
+    static let coachingConsentRoutes: Set<String> = ["/v1/coaching/daily-briefing", "/v1/nutrition/guidance/current"]
+
+    /// These reads require a policy that covers the feature. Their consent warning or refusal stays local,
+    /// while an invite gate still applies to the whole account.
+    private static let featureLocalConsentRoutes = coachingConsentRoutes.union(["/v1/age"])
+
+    static func hasFeatureLocalConsent(_ method: String, path: String) -> Bool {
+        method == "GET" && featureLocalConsentRoutes.contains(route(path))
+    }
+
     /// The path without its query.
     static func route(_ path: String) -> String {
         path.split(separator: "?", maxSplits: 1).first.map(String.init) ?? path
@@ -560,7 +570,7 @@ final class APIClient: RyftDataSource {
             throw APIError.notConfigured
         }
         let status = await statusSink()
-        let featureLocalConsent = method == "GET" && Self.route(path) == "/v1/age"
+        let featureLocalConsent = Self.hasFeatureLocalConsent(method, path: path)
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
         // Behind the invite gate only operations the server leaves open go out.

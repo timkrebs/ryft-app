@@ -47,8 +47,7 @@ extension CoachSetupField {
 
 extension CoachBrief {
     /// The setup the no-plan Fuel row offers, or nil (design note §6, spec §7.1). Only without a fuel plan and while setup
-    /// isn't ready. Consent missing wins: the consent screen, and only when agreeing can help (`consentCanHelp`,
-    /// `ConsentState.policyConsentCanHelp`); otherwise nothing in the app can fix it. Without nutrition access no write can
+    /// isn't ready. Missing consent takes precedence when this account can review it. Without nutrition access no write can
     /// make a plan, so the sheet isn't offered; nor when no step is left (only unknown codes).
     func setupEntry(consentCanHelp: Bool) -> CoachSetupEntry? {
         guard fuel == nil, setup.state.resolved != .ready else { return nil }
