@@ -57,7 +57,7 @@ struct ScreenHeaderStack<Actions: View, Dates: View>: View {
 }
 
 /// Extend the paint to the scaffold's edges without moving the header's controls.
-private var headerPaper: some View {
+var headerPaper: some View {
     Theme.Ryft.paper.padding(.horizontal, -Theme.Metrics.screenPadding)
 }
 

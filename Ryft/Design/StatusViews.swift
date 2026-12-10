@@ -37,7 +37,7 @@ struct ScreenScaffold<Content: View>: View {
             VStack(spacing: Theme.Metrics.sectionSpacing) {
                 if showsHeader {
                     RyftHeader()
-                        .padding(.top, 6)
+                        .padding(.top, designRyft ? 0 : 6)
                 }
                 content()
             }

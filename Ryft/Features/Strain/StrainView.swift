@@ -146,7 +146,6 @@ struct StrainPage: View {
     /// Previews and tests; nil follows the system.
     var reduceTransparency: Bool?
 
-    @Environment(\.designRyft) private var designRyft
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -209,17 +208,13 @@ struct StrainPage: View {
     private var dateNavigation: some View {
         VStack(spacing: StrainLayout.stripGap) {
             if let line = content.dateLine {
-                Group {
-                    if designRyft {
-                        Text(verbatim: line).ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
-                    } else {
-                        Text(verbatim: line).font(.ryft(.label)).foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // The header's value says the day.
-                .accessibilityHidden(true)
+                Text(verbatim: line)
+                    .font(.ryft(.label))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // The header's value says the day.
+                    .accessibilityHidden(true)
             }
             if case .issue(let issue) = content.status {
                 RefreshIssueCard(issue: issue, isDemo: content.isDemo, retry: actions.refresh, signIn: actions.signIn)

@@ -31,6 +31,7 @@ A and B run in parallel in two worktrees from the same base (no shared file); B 
 
 ## Decisions
 
+- BrandLockup switches with its screens (Welcome, Profile) in PR 4f; on today's dark grounds an ink lockup is 1.07:1.
 - The existing components switch their look on `@Environment(\.designRyft)`; the Ryft pieces are new views under
   `Design/Ryft/`, so the flag-off path keeps today's code untouched.
 - A `Card` inside a `Card` draws the nested panel (panel fill, no line) with the flag on; the depth travels in the

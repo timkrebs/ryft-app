@@ -1,16 +1,16 @@
-// Writes (or checks) the RYFT mark's SVG from RyftMarkGeometry, the same numbers the app draws. Compiled together
-// with Ryft/Design/RyftMark.swift; `make mark-svg` writes, `make check-mark-svg` (part of `make lint`) checks:
+// Writes (or checks) the two RYFT marks from the app's RyftMarkGeometry and RyftPixelR.
+// `make mark-svg` writes, `make check-mark-svg` (part of `make lint`) checks:
 //
 //   .build/mark-svg [--check] [dir]      # default dir: design
 //
-// File, the nominal mark (no optical-size bump):
-//   ryft-mark.svg               viewBox 0 0 100 100, currentColor
+//   ryft-mark.svg               viewBox 0 0 100 100, nominal orbit mark in currentColor
+//   ryft-r.svg                  viewBox 0 0 4 5, square cells in Ryft ink
 //
 // The app icon is no longer the mark (Nocturne, 2026-11-16): it is the word "RYFT" in Satoshi Light, drawn by
 // scripts/render-icon.swift. design/ryft-app-icon-{light,dark}.svg are gone; outlining the word would need the
 // git-ignored font file in `make lint`.
 //
-// --check exits 1 if the file on disk differs from what the Swift geometry produces.
+// --check exits 1 if either file differs from what the Swift geometry produces.
 import Foundation
 
 @main
@@ -62,12 +62,24 @@ struct MarkSVG {
         """
     }
 
+    static func pixelRSVG() -> String {
+        let rects = RyftPixelR.cells.map { cell in
+            "  <rect x=\"\(Int(cell.x))\" y=\"\(Int(cell.y))\" width=\"1\" height=\"1\"/>"
+        }
+        return """
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5" fill="#101611" role="img" aria-label="RYFT">
+        \(rects.joined(separator: "\n"))
+        </svg>
+
+        """
+    }
+
     static func main() {
         var args = Array(CommandLine.arguments.dropFirst())
         let check = args.contains("--check")
         args.removeAll { $0 == "--check" }
         let dir = URL(fileURLWithPath: args.first ?? "design")
-        let files = [("ryft-mark.svg", markSVG())]
+        let files = [("ryft-mark.svg", markSVG()), ("ryft-r.svg", pixelRSVG())]
         var stale = false
         for (name, out) in files {
             let url = dir.appendingPathComponent(name)

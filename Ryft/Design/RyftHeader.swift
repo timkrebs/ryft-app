@@ -8,7 +8,10 @@ struct RyftHeader: View {
 
     var body: some View {
         if designRyft {
-            RyftLockup().frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+            RyftLockup()
+                .frame(maxWidth: .infinity, minHeight: Theme.Ryft.headerMinHeight)
+                .background { headerPaper }
+                .accessibilityAddTraits(.isHeader)
         } else {
             existingBody
         }
@@ -98,21 +101,12 @@ extension View {
 
 /// Logo lock-up with the tagline, for About and empty states.
 struct BrandLockup: View {
-    @Environment(\.designRyft) private var designRyft
-
     var body: some View {
-        if designRyft {
-            RyftLockup()
-        } else {
-            existingBody
-        }
-    }
-
-    private var existingBody: some View {
         VStack(spacing: 14) {
             HStack(spacing: 14) {
                 RyftMark().frame(width: 44, height: 44)
                 Wordmark(size: 32)
+                    .environment(\.designRyft, false)
             }
             Text("Engineered for peak.", comment: "RYFT's tagline: under the wordmark on the launch screen and in the brand lock-up.")
                 .ryftLabelStyle()

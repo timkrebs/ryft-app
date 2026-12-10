@@ -19,11 +19,12 @@ struct RyftNavigationCatalog: View {
                 RyftTabBar(items: items, selection: active.tab, select: { _ in })
             }
         }
-        .previewEnvironment(.preview(flags: [.structureV2: true, .designRyft: true]))
     }
 }
 
 #Preview("Ryft navigation") {
-    ScrollView { RyftNavigationCatalog() }.ryftDesignPreview()
+    ScrollView { RyftNavigationCatalog() }
+        .previewEnvironment(.preview(flags: [.structureV2: true, .designRyft: true]))
+        .ryftDesignPreview()
 }
 #endif
