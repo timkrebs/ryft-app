@@ -11,27 +11,40 @@ private final class ConsentEntryRig {
     let brief: CoachBriefModel
     let entry: CoachConsentEntry
     let grant: Consent
+    let policyVersion: String
     var whyCount = 0
 
-    init(demo: Bool = false, policyKnown: Bool = true, auth: AuthService? = nil) async {
+    init(grantVersion: String = "2026-12-01", policyVersion: String = "2026-12-08",
+         demo: Bool = false, policyKnown: Bool = true, auth: AuthService? = nil) async {
+        self.policyVersion = policyVersion
         let env = AppEnvironment.test(api: api, clock: clock, auth: auth, flags: [.todayRecommendation: true], demo: demo)
         state = AppState(env: env)
         onboarding = OnboardingCoordinator(state: state, apiStatus: APIStatus()) {}
         brief = CoachBriefModel(state: state, onboarding: onboarding)
         entry = CoachConsentEntry(state: state, onboarding: onboarding, brief: brief)
-        grant = Consent(policyVersion: "2026-12-01", grantedAt: clock.now())
+        grant = Consent(policyVersion: grantVersion, grantedAt: clock.now())
         api.accountConsent = grant
         api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 3600,
                                       privacyPolicyVersion: grant.policyVersion)
         if !policyKnown { api.faults["config"] = .init(.status(400, retryAfter: nil)) }
         await onboarding.check()
         onboarding.reachedTabs()
+        // The policy advances after the account check. The next sync status will see the new version too.
+        api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 3600, privacyPolicyVersion: policyVersion)
+        if policyKnown { env.consent.received(api.remoteConfig, at: clock.now(), binding: AccountBinding(env)) }
         serve([.consent])
         await brief.load()
     }
 
     var row: CoachRowContent? {
         brief.row(.fuel, locale: MockCoach.locale, structureV2: true, displayedDay: brief.accountToday)
+    }
+
+    /// A cached profile write says current while the last confirmed GET still shows the older grant.
+    func cacheCurrentConsent() async {
+        var user = MockData.user
+        user.consent = Consent(policyVersion: policyVersion, grantedAt: clock.now())
+        _ = await state.repository.store(user: user).committed()
     }
 
     func serve(_ missing: [CoachSetupNeed]) {
@@ -47,9 +60,91 @@ private final class ConsentEntryRig {
 @MainActor
 @Suite("Coach consent entry", .timeLimit(.minutes(1)))
 struct CoachConsentEntryTests {
+    @Test func currentConsentWaitsWithoutOpeningAnything() async throws {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let env = r.state.env
+        let refusal = APIError.http(403, "", code: .consentRequired)
+        let configs = r.api.count("config")
+        await NutritionCoachingAccess.refreshPolicyIfNeeded(for: refusal, in: env)
+        #expect(r.api.count("config") == configs)
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, consentIsCurrent: env.consent.consentIsCurrent(env.confirmedConsent())))
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: APIError.http(403, "", code: .inviteRequired), consentIsCurrent: true))
+        #expect(!r.brief.canReviewConsent && r.brief.setupEntry == nil)
+        for (language, message) in [("en", "Coaching opens with the next privacy update."),
+                                    ("de", "Coaching startet mit der nächsten Aktualisierung der Datenschutzerklärung.")] {
+            let locale = Locale(identifier: language)
+            let row = try #require(r.brief.row(.fuel, locale: locale, structureV2: true, displayedDay: r.brief.accountToday))
+            #expect(row.opens == .nothing && row.accessibilityHint.isEmpty)
+            #expect(row.captions == [message] && row.accessibilityLabel.contains(message))
+            let card = try #require(r.brief.presentation(strainSoFar: nil, locale: locale)?.card(setup: r.brief.setupEntry))
+            #expect(card.fuel.captions == [message] && card.fuel.actionTitle == nil)
+            #expect(card.fuel.accessibilityLabel.contains(message))
+        }
+        let reads = r.api.count("me")
+        await r.tap()
+        #expect(r.api.count("me") == reads && r.whyCount == 0)
+        #expect(!r.onboarding.missing.contains(.consent) && r.onboarding.sheetStep == nil)
+    }
+
+    @Test(arguments: ["2026-12-01", "2026-12-08"])
+    func voiceOverReadsTheCoachRowAndOffersOnlyAvailableActions(grantVersion: String) async throws {
+        let r = await ConsentEntryRig(grantVersion: grantVersion)
+        let content = try #require(r.row)
+        let actionable = grantVersion != r.policyVersion
+        try await HostedWindow.run(width: 390, height: 300, CoachRow(content) {}) { window in
+            try await window.settle()
+            let row = try #require(window.nodes().first { $0.identifier == "coach.row.nutrition" })
+            #expect(row.label == content.accessibilityLabel)
+            #expect(row.traits.contains(.button) == actionable)
+            #expect((row.hint ?? "") == (actionable ? "Opens your consent" : ""))
+        }
+    }
+
+    @Test func newerPolicyRestoresTheConsentAction() async throws {
+        let r = await ConsentEntryRig(policyVersion: "2026-12-01")
+        #expect(r.row?.opens == .nothing)
+        r.clock.advance(by: .seconds(3600))
+        r.api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: r.clock.now(), ttlSec: 3600, privacyPolicyVersion: "2026-12-08")
+        let configs = r.api.count("config")
+        let refusal = APIError.http(403, "", code: .consentRequired)
+        await NutritionCoachingAccess.refreshPolicyIfNeeded(for: refusal, in: r.state.env)
+        #expect(r.api.count("config") == configs + 1)
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, consentIsCurrent: r.state.env.consent.consentIsCurrent(r.grant)))
+        #expect(r.row?.opens == .consent && r.brief.setupEntry == .consent)
+        let card = try #require(r.brief.presentation(strainSoFar: nil, locale: MockCoach.locale)?.card(setup: r.brief.setupEntry))
+        #expect(card.fuel.actionTitle == "Review consent")
+        r.onboarding.later(.consent)
+        await r.tap()
+        #expect(r.onboarding.sheetStep == .consent && r.whyCount == 0)
+    }
+
+    @Test(arguments: [true, false])
+    func failedConfigReadUsesTheLastKnownPolicy(policyKnown: Bool) async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08", policyKnown: policyKnown)
+        r.clock.advance(by: .seconds(3600))
+        r.api.faults["config"] = .init(.status(503, retryAfter: nil))
+        let configs = r.api.count("config")
+        let refusal = APIError.http(403, "", code: .consentRequired)
+        await NutritionCoachingAccess.refreshPolicyIfNeeded(for: refusal, in: r.state.env)
+        #expect(r.api.count("config") == configs + 1)
+        let current = r.state.env.consent.consentIsCurrent(r.state.env.confirmedConsent())
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, consentIsCurrent: current) == policyKnown)
+    }
+
+    @Test func rereadFindingCurrentConsentStopsBeforeEitherPresentation() async {
+        let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
+        r.api.accountConsent = Consent(policyVersion: r.policyVersion, grantedAt: r.clock.now())
+        let reads = r.api.count("me")
+        await r.tap()
+        #expect(r.api.count("me") == reads + 1 && r.whyCount == 0)
+        #expect(!r.onboarding.missing.contains(.consent) && r.onboarding.sheetStep == nil)
+    }
+
     @Test(arguments: [true, false])
     func serverMissingRereadsMeOnceAndOffersConsent(stillGranted: Bool) async {
         let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
         #expect(r.state.env.confirmedConsent() == r.grant)
         #expect(r.onboarding.sheetStep == nil)
         #expect(r.row?.opens == .consent && r.row?.accessibilityHint == "Opens your consent")
@@ -72,7 +167,7 @@ struct CoachConsentEntryTests {
         await second.value
         #expect(r.api.count("me") == reads + 1 && r.api.count("config") == configs)
         #expect(r.state.env.confirmedConsent() == r.api.accountConsent)
-        #expect(r.state.env.consent.policyConsentCanHelp() == !stillGranted)
+        #expect(r.state.env.consent.policyConsentCanHelp())
         #expect(r.onboarding.sheetStep == .consent && r.whyCount == 0)
     }
 
@@ -90,6 +185,7 @@ struct CoachConsentEntryTests {
 
     @Test func offlineTapOffersFromTheShownBrief() async {
         let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
         let reads = r.api.count("me")
         r.state.env.connectivityMonitor.update(false)
         await r.tap()
@@ -99,6 +195,7 @@ struct CoachConsentEntryTests {
 
     @Test func aSupersededUserReadPreservesTheNewerWrite() async throws {
         let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
         let reads = r.api.count("me")
         r.api.accountConsent = nil
         let gate = Gate()
@@ -112,7 +209,7 @@ struct CoachConsentEntryTests {
         await gate.open()
         await pending.value
         #expect(r.api.count("me") == reads + 1)
-        #expect(r.state.user?.consent == r.grant && r.state.env.confirmedConsent() == r.grant)
+        #expect(r.state.user?.consent == current.consent && r.state.env.confirmedConsent() == r.grant)
         #expect(r.onboarding.sheetStep == .consent)
     }
 
@@ -120,18 +217,17 @@ struct CoachConsentEntryTests {
     func pendingAgreementBlocksOnlyInsideTheWindow(age: Int) async {
         let r = await ConsentEntryRig()
         let consent = r.state.env.consent
-        consent.consented(to: r.grant.policyVersion, at: r.clock.now())
+        consent.consented(to: r.policyVersion, at: r.clock.now())
         r.clock.advance(by: .seconds(age))
         let reads = r.api.count("me")
         r.api.faults["me"] = .init(.status(503, retryAfter: nil))
         await r.tap()
         let young = age < 60
         #expect(r.api.count("me") == reads + 1)
-        #expect(consent.unsettledAgreement == r.grant.policyVersion)
+        #expect(consent.unsettledAgreement == r.policyVersion)
         #expect((r.onboarding.sheetStep == .consent) == !young)
         #expect(r.whyCount == (young ? 1 : 0))
-        // With a different confirmed grant, the policy rule uses the same boundary.
-        r.state.env.confirmedConsent = { nil }
+        // The confirmed grant is still the older one.
         #expect(consent.policyConsentCanHelp() == !young)
     }
 
@@ -152,7 +248,7 @@ struct CoachConsentEntryTests {
         #expect(await r.onboarding.agree())
         #expect(r.api.count("consent") == 2 && r.state.env.consent.agreement?.settled == true)
         #expect(!r.onboarding.missing.contains(.consent) && r.onboarding.errorMessage == nil)
-        #expect(r.state.env.confirmedConsent() == r.grant)
+        #expect(r.state.env.confirmedConsent() == Consent(policyVersion: r.policyVersion, grantedAt: r.clock.now()))
         // The visible tab's task is keyed by this owner.
         #expect(await eventually { r.brief.owner != before })
         await r.brief.load()
@@ -168,13 +264,13 @@ struct CoachConsentEntryTests {
         #expect(r.onboarding.policyRead == .failed && !r.onboarding.canAgree)
         r.api.faults["config"] = nil
         await r.onboarding.loadPolicyIfMissing()
-        #expect(r.onboarding.policyVersion == r.grant.policyVersion && r.onboarding.canAgree)
+        #expect(r.onboarding.policyVersion == r.policyVersion && r.onboarding.canAgree)
         #expect(await r.onboarding.agree())
         #expect(r.onboarding.sheetStep == nil)
     }
 
     @Test func settlementDropsAnOutstandingBriefWithoutChangingTheGrant() async throws {
-        let r = await ConsentEntryRig()
+        let r = await ConsentEntryRig(policyVersion: "2026-12-01")
         let original = try #require(r.brief.cached)
         let before = r.brief.owner
         let reads = r.api.count("coachBrief")
@@ -202,8 +298,10 @@ struct CoachConsentEntryTests {
         let auth = AuthService(client: client, settings: Settings(defaults: defaults), defaults: defaults,
                                wipeLocalData: { _ in true }, launchNotificationStep: { _ in })
         let r = await ConsentEntryRig(auth: auth)
+        await r.cacheCurrentConsent()
         await r.tap()
         #expect(r.onboarding.sheetStep == .consent)
+        r.clock.advance(by: .seconds(3600))
         let reads = r.api.count("me")
         let gate = Gate()
         r.api.beforeMe = { await gate.wait() }
@@ -224,6 +322,7 @@ struct CoachConsentEntryTests {
 
     @Test func withdrawalPreventsBothAnOfferAndALatePresentation() async {
         let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
         let reads = r.api.count("me")
         let gate = Gate()
         r.api.beforeMe = { await gate.wait() }
@@ -244,11 +343,13 @@ struct CoachConsentEntryTests {
 
     @Test func offerPreservesOpenAndClosedUploadGates() async {
         let r = await ConsentEntryRig()
+        await r.cacheCurrentConsent()
         #expect(r.onboarding.uploadGate(for: .healthKit) == nil)
+        r.api.faults["me"] = .init(.status(400, retryAfter: nil))
         await r.tap()
         #expect(r.onboarding.sheetStep == .consent && r.onboarding.uploadGate(for: .healthKit) == nil)
         r.onboarding.switchAccount(r.state.env.auth.accountID)
-        r.state.env.consent.consented(to: r.grant.policyVersion, at: r.clock.now())
+        r.state.env.consent.consented(to: r.policyVersion, at: r.clock.now())
         #expect(r.onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
         r.onboarding.offerConsent()
         #expect(r.onboarding.missing.contains(.consent) && r.onboarding.uploadGate(for: .healthKit) == .gate(.consentRequired))
@@ -265,13 +366,14 @@ struct CoachConsentEntryTests {
         await r.tap()
         #expect(r.onboarding.sheetStep == .consent && r.api.count("me") == reads)
         let demo = await ConsentEntryRig(demo: true)
+        #expect(!demo.state.env.consent.consentIsCurrent(demo.grant))
         #expect(demo.row?.opens == .why)
         await demo.tap()
         #expect(demo.onboarding.sheetStep == nil && demo.api.count("me") == 0)
     }
 
     @Test func developerLineShowsOnlyVersionsFreshnessAgeAndGate() async throws {
-        let r = await ConsentEntryRig()
+        let r = await ConsentEntryRig(policyVersion: "2026-12-01")
         let account = try #require(r.state.env.auth.accountID)
         let empty = ConsentDiagnostics.line(policy: (nil, false), me: nil, confirmed: nil, pending: nil, now: r.clock.now(), gated: false)
         #expect(empty == "policy — stale · me — · confirmed — · unsettled none · gate consent_required: no")

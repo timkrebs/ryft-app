@@ -1,2 +1,2 @@
 ### Fixed
-- Nutrition's coach row offers the health consent when RYFT says it's missing, even if this phone thought it was given, and the consent screen always completes or offers a retry.
+- Nutrition’s coaching screen now explains when coaching opens with the next privacy update, eliminating the consent sheet flash. The coach row offers consent only when agreeing can grant access.

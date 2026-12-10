@@ -36,6 +36,7 @@ struct NutritionTab: View {
                     case .consent:
                         Task { await screens.coachConsentEntry.open { whyOpening = CoachWhyOpening(section: .fuel) } }
                     case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: state, locale: locale)
+                    case .nothing: break
                     case .why: whyOpening = CoachWhyOpening(section: .fuel)
                     }
                 }

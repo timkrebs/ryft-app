@@ -205,7 +205,7 @@ final class CoachBriefModel {
     /// no needle) and without a strain so far. The needle is drawn only from a strain of the brief's own day: one of
     /// another day (the tiles still on an earlier score, or already on a later one) goes as `scoreIsOtherDay`, the range
     /// alone. Mapped again only when the brief, the strain so far and its day, the locale or the account's day (and
-    /// zone) changed: the mapper reads `now` only for the day.
+    /// zone), status or policy wait changes. The mapper reads `now` only for the day.
     func presentation(strainSoFar: DayStrain?, locale: Locale, statusIsSet: Bool? = nil) -> CoachBriefPresentation? {
         guard let brief else { return nil }
         let today = accountToday
@@ -214,11 +214,12 @@ final class CoachBriefModel {
         let calendar = calendar
         let key = PresentationKey(brief: brief, strainSoFar: !dated && sameDay ? strainSoFar?.value : nil,
                                   scoreIsOtherDay: strainSoFar != nil && !sameDay, locale: locale.identifier,
-                                  accountToday: today, timeZone: calendar.timeZone.identifier, statusIsSet: statusIsSet)
+                                  accountToday: today, timeZone: calendar.timeZone.identifier, statusIsSet: statusIsSet,
+                                  waitsForPolicy: brief.setup.missing.contains(.consent) && env.consent.consentIsCurrent(confirmedGrant))
         if let memo, memo.key == key { return memo.value }
         let value = CoachBriefPresentation(dated ? brief.markedStale : brief, strainSoFar: key.strainSoFar,
                                            now: now, calendar: calendar, locale: locale,
-                                           scoreIsOtherDay: key.scoreIsOtherDay, statusIsSet: key.statusIsSet)
+                                           scoreIsOtherDay: key.scoreIsOtherDay, statusIsSet: key.statusIsSet, waitsForPolicy: key.waitsForPolicy)
         memo = (key, value)
         return value
     }
@@ -243,7 +244,7 @@ final class CoachBriefModel {
     }
 
     var canReviewConsent: Bool {
-        env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing
+        env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing && !env.consent.consentIsCurrent(confirmedGrant)
     }
 
     /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): setup, consent, or neither.
@@ -260,6 +261,7 @@ final class CoachBriefModel {
         let accountToday: String
         let timeZone: String
         let statusIsSet: Bool?
+        let waitsForPolicy: Bool
     }
 
     // MARK: the read

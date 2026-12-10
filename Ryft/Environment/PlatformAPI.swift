@@ -645,7 +645,7 @@ final class MockPlatformAPI: PlatformAPI, @unchecked Sendable {
             guard policyVersion == remoteConfig.privacyPolicyVersion else { throw APIError.http(422, "outdated policy") }
             consentPosts.append(policyVersion)
             if accountConsent?.policyVersion != policyVersion {
-                accountConsent = Consent(policyVersion: policyVersion, grantedAt: .now)
+                accountConsent = Consent(policyVersion: policyVersion, grantedAt: now())
             }
         }
     }

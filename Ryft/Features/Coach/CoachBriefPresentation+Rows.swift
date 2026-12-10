@@ -7,7 +7,7 @@ import Foundation
 extension CoachBriefPresentation {
     /// The row for `slice`. Kicker "Today's brief · Ease" (a stance the app doesn't know reads Hold), or the card's dated
     /// kicker on a stale brief. Pure: the gate (flag, `app.structure_v2`, the tab's day) is `CoachBriefModel.row`'s, and so
-    /// is `consentCanHelp` (`ConsentState.policyConsentCanHelp`): the no-plan Nutrition row offers the consent screen only
+    /// is `consentCanHelp`: the no-plan Nutrition row offers the consent screen only
     /// when agreeing can help.
     func coachRow(_ slice: CoachRowContent.Slice, consentCanHelp: Bool = false) -> CoachRowContent {
         switch slice {
@@ -76,10 +76,10 @@ extension CoachBriefPresentation {
     /// delta line (the rest-day rule from served deltas only, dated on a stale brief) and, while fuel isn't counted yet,
     /// why. Without a plan: "–", the no-plan line and what to add, and the whole row opens what Today's "Set up" link opens
     /// (`CoachBrief.setupEntry`): "Set up your coach", or with consent missing the consent screen, but only when agreeing
-    /// can help (`consentCanHelp`). Otherwise the Why sheet at Fuel, as every other row.
+    /// can help (`consentCanHelp`). A policy wait has no destination. Other rows without setup open Why at Fuel.
     private func nutritionCoachRow(consentCanHelp: Bool) -> CoachRowContent {
-        guard let fuel = brief.fuel else {
-            let captions = [noPlanLine, setupLine].compactMap { $0 }
+        guard !waitsForPolicy, let fuel = brief.fuel else {
+            let captions = noPlanCaptions
             let opens: CoachRowContent.Opens
             let hint: String
             switch brief.setupEntry(consentCanHelp: consentCanHelp) {
@@ -91,6 +91,9 @@ extension CoachBriefPresentation {
                 opens = .setup
                 hint = String(localized: "coach.row.setup.hint", defaultValue: "Opens setup", bundle: bundle, locale: locale,
                               comment: "VoiceOver hint on the Nutrition tab's coach row without a fuel plan: it opens Set up your coach.")
+            case nil where waitsForPolicy:
+                opens = .nothing
+                hint = ""
             case nil:
                 opens = .why
                 hint = whyHint

@@ -1,16 +1,37 @@
 import SwiftUI
 
+enum NutritionCoachingAccess {
+    static func waitsForPolicy(error: any Error, consentIsCurrent: Bool) -> Bool {
+        error.gate == .consentRequired && consentIsCurrent
+    }
+
+    @MainActor static func refreshPolicyIfNeeded(for error: any Error, in env: AppEnvironment) async {
+        guard error.gate == .consentRequired, !env.isDemo, env.auth.accountID != nil,
+              !env.consent.isPolicyFresh(at: env.clock.now()) else { return }
+        await ReadScheduler.$automaticRetries.withValue(false) {
+            _ = try? await env.consent.fetchConfig()
+        }
+    }
+
+    static func policyMessage(locale: Locale) -> String {
+        String(localized: "coach.consent.waitsForPolicy", defaultValue: "Coaching opens with the next privacy update.",
+               bundle: .strings(for: locale), locale: locale,
+               comment: "Nutrition coaching is waiting for a privacy policy that covers it. The user has already agreed to the current policy.")
+    }
+}
+
 struct NutritionCoachingView: View {
     let model: NutritionDiaryModel
     let api: APIClient
 
+    @Environment(\.locale) private var locale
     @Environment(AppState.self) private var appState
     @State private var refreshID = UUID()
     @State private var flight: BriefingFlight?
     @State private var briefing: NutritionBriefing?
     @State private var fallback: NutritionGuidance?
     @State private var selected: NutritionSuggestedMealRoute?
-    @State private var failure: String?
+    @State private var failure: (any Error)?
     @State private var loading = false
 
     private struct BriefingFlight {
@@ -28,9 +49,15 @@ struct NutritionCoachingView: View {
                 }
                 let cards = briefing?.cards ?? fallback?.cards ?? []
                 ForEach(Array(cards.enumerated()), id: \.offset) { _, card in advice(card) }
-                if let failure { InlineMessage(message: failure, systemImage: "exclamationmark.circle") }
-                PillButton(Text("Refresh briefing"), style: .secondary, busy: loading) { await load() }
-                    .disabled(!model.online)
+                if let failure, NutritionCoachingAccess.waitsForPolicy(
+                    error: failure, consentIsCurrent: appState.env.consent.consentIsCurrent(appState.env.confirmedConsent() ?? appState.user?.consent)
+                ) {
+                    InlineMessage(message: NutritionCoachingAccess.policyMessage(locale: locale), systemImage: "clock")
+                } else {
+                    if let failure { InlineMessage(message: failure.localizedDescription, systemImage: "exclamationmark.circle") }
+                    PillButton(Text("Refresh briefing"), style: .secondary, busy: loading) { await load() }
+                        .disabled(!model.online)
+                }
             }
         }
         .task { await load() }
@@ -128,7 +155,6 @@ struct NutritionCoachingView: View {
 
     private func fetchBriefing() async -> Bool {
         loading = true
-        failure = nil
         defer { loading = false }
         do {
             try model.needsFullAccess()
@@ -144,9 +170,17 @@ struct NutritionCoachingView: View {
                 fallback = response
                 briefing = nil
             }
+            failure = nil
             return true
         } catch {
-            if !error.isCancellation { failure = error.localizedDescription }
+            guard !error.isCancellation, model.hasFullAccess, !Task.isCancelled else { return false }
+            if error.gate == .consentRequired {
+                briefing = nil
+                fallback = nil
+                await NutritionCoachingAccess.refreshPolicyIfNeeded(for: error, in: appState.env)
+                guard model.hasFullAccess, !Task.isCancelled else { return false }
+            }
+            failure = error
             return false
         }
     }

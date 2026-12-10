@@ -30,7 +30,7 @@ final class CoachConsentEntry {
         let binding = AccountBinding(env)
         func stillCurrent() -> Bool {
             !Task.isCancelled && binding.isCurrent(in: env) && generation == onboarding.consentOfferGeneration
-                && brief.canReviewConsent && !onboarding.withdrawalHolds && consent.withdrawnAt == nil
+                && !env.auth.isLeaving && !brief.isWithdrawing && !onboarding.withdrawalHolds && consent.withdrawnAt == nil
         }
 
         // One user read through the repository's normal ordering and consent settlement.
@@ -40,7 +40,7 @@ final class CoachConsentEntry {
                 _ = try? await consent.fetchConfig(userInitiated: true)
             }
         }
-        guard stillCurrent() else { return }
+        guard stillCurrent(), brief.canReviewConsent else { return }
         let serverMissing = brief.brief?.setup.missing.contains(.consent) == true
         if !consent.awaitsRecentAgreement, serverMissing || consent.policyConsentCanHelp() {
             onboarding.offerConsent()

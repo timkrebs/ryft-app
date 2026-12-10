@@ -302,6 +302,13 @@ final class ConsentState {
     /// what opens a gate on its own (`isPolicyFresh`).
     var latestPolicyVersion: String? { record?.policyVersion }
 
+    /// API.md (RYFT Age, `403 consent_required`): if the grant already matches the policy in force, that version
+    /// does not name the refused feature. Asking for the same consent again cannot give access.
+    func consentIsCurrent(_ consent: Consent?) -> Bool {
+        guard let latestPolicyVersion else { return false }
+        return consent?.policyVersion == latestPolicyVersion
+    }
+
     /// Where the latest policy heard of is published.
     var policyURL: String? { record?.policyURL }
 
@@ -466,10 +473,10 @@ final class ConsentState {
     /// False in Demo and signed out.
     func policyConsentCanHelp() -> Bool {
         guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
-              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now())
+              isPolicyFresh(at: env.clock.now())
         else { return false }
         if awaitsRecentAgreement { return false }
-        return env.confirmedConsent()?.policyVersion != latest
+        return !consentIsCurrent(env.confirmedConsent())
     }
 
     var analyticsConfigPolicy: ConfigPolicy? { record?.configPolicy }

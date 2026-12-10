@@ -7816,6 +7816,24 @@
         }
       }
     },
+    "coach.consent.waitsForPolicy" : {
+      "comment" : "Nutrition coaching is waiting for a privacy policy that covers it. The user has already agreed to the current policy.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching startet mit der nächsten Aktualisierung der Datenschutzerklärung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching opens with the next privacy update."
+          }
+        }
+      }
+    },
     "coach.deficit.halved" : {
       "comment" : "Coach Why sheet, Fuel: the deficit is halved (no reason the app knows).",
       "extractionState" : "extracted_with_value",

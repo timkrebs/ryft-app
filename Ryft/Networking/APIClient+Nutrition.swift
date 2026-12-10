@@ -107,12 +107,18 @@ extension APIClient {
         _ = try await data("DELETE", path: "/v1/nutrition/n2r/profile", body: Optional<Int>.none)
     }
 
+    /// A `403 consent_required` asks for the coaching pilot's consent (`nutritionGate`). Keep it local so it never
+    /// opens the account consent screen. The account learns `invite_required` from `GET /v1/me/sync`.
     func nutritionGuidance() async throws -> NutritionGuidance {
-        try await send("GET", path: "/v1/nutrition/guidance/current", body: Optional<Int>.none)
+        let answer = try await exchange("GET", path: "/v1/nutrition/guidance/current", body: Optional<Int>.none, reportsGates: false)
+        return try Self.decode(NutritionGuidance.self, from: answer)
     }
 
+    /// A `403 consent_required` asks for the coaching pilot's consent (`nutritionGate`). Keep it local so it never
+    /// opens the account consent screen. The account learns `invite_required` from `GET /v1/me/sync`.
     func nutritionBriefing() async throws -> NutritionBriefing {
-        try await send("GET", path: "/v1/coaching/daily-briefing", body: Optional<Int>.none)
+        let answer = try await exchange("GET", path: "/v1/coaching/daily-briefing", body: Optional<Int>.none, reportsGates: false)
+        return try Self.decode(NutritionBriefing.self, from: answer)
     }
 
     static let goalProfilePath = "/v1/users/goal-profile"
