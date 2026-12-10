@@ -70,7 +70,7 @@ structure_v2() {
 for tab in $TABS; do
   xcrun simctl terminate "$DEVICE" "$BUNDLE" 2>/dev/null || true
   case $tab in
-    notifications|invite|consent|aboutYou|aboutYouSaved|accountHint|signInMethods|syncDetails|baselineSleepNeed|sleepNeed|bedtime|tonight|report-problem*|refresh-details*|ryft-light|ryft-light-type|feature-flags) set -- -RyftScreen "$tab" ;;
+    notifications|invite|consent|aboutYou|aboutYouSaved|accountHint|signInMethods|syncDetails|baselineSleepNeed|sleepNeed|bedtime|tonight|report-problem*|refresh-details*|ryft-light|ryft-light-type|ryft-components|feature-flags) set -- -RyftScreen "$tab" ;;
     import|pending|calibrating|watch|waitingForSleep|pendingNoPrevious|recalculating|recalculatingYesterday|needsVitals|needsVitalsBaselines|nightGap|scoringSlow|blockedHRV|blockedNoNight|blockedOura|learningHRV|learningRestingHR|learningRestingHRScored|blockedEarly)
       set -- -RyftTab today -RyftScenario "$tab" ;;
     *) set -- -RyftTab "$tab" ;;

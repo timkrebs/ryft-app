@@ -4,7 +4,21 @@ import SwiftUI
 struct RyftHeader: View {
     var markSize: CGFloat = 20
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftLockup()
+                .environment(\.ryftSurface, true)
+                .frame(maxWidth: .infinity, minHeight: Theme.Ryft.headerMinHeight)
+                .background { headerPaper }
+                .accessibilityAddTraits(.isHeader)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(spacing: markSize * 0.45) {
             RyftMark().frame(width: markSize, height: markSize)
             Wordmark(size: markSize * 0.85)
@@ -28,7 +42,18 @@ struct Wordmark: View {
     /// Tracking in em.
     static let tracking: CGFloat = 0.32
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
     var body: some View {
+        if usesRyftSurface {
+            // The word alone: a caller that draws its own mark beside it (the launch stage) keeps one mark.
+            RyftWordmark()
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Text(verbatim: "RYFT")
             .font(.ryftNumber(size: size, weight: .light))
             .tracking(size * tracking)
@@ -44,7 +69,17 @@ struct WordmarkLockup: View {
     var markSize: CGFloat = 26
     var handOff = false
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
     var body: some View {
+        if usesRyftSurface {
+            RyftLockup(handOff: handOff).accessibilityAddTraits(.isHeader)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(spacing: markSize * 10 / 26) {
             RyftMark().frame(width: markSize, height: markSize)
                 .handOffTarget(.mark, if: handOff)
@@ -58,7 +93,7 @@ struct WordmarkLockup: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func handOffTarget(_ role: LaunchHandOffRole, if active: Bool) -> some View {
         if active { launchHandOffTarget(role) } else { self }
@@ -72,6 +107,7 @@ struct BrandLockup: View {
             HStack(spacing: 14) {
                 RyftMark().frame(width: 44, height: 44)
                 Wordmark(size: 32)
+                    .environment(\.designRyft, false)
             }
             Text("Engineered for peak.", comment: "RYFT's tagline: under the wordmark on the launch screen and in the brand lock-up.")
                 .ryftLabelStyle()

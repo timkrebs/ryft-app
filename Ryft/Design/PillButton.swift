@@ -126,7 +126,23 @@ struct PillButton: View {
         }
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            Button(action: run) {
+                RyftButtonLabel(title: title, style: style, size: size, glyph: systemImage, busy: busy, enabled: isEnabled)
+            }
+            .buttonStyle(RyftButtonPressStyle())
+            .disabled(busy)
+            .accessibilityLabel(title)
+            .accessibilityValue(busy ? Text("In progress") : Text(verbatim: ""))
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Button(action: run) { label }
             .buttonStyle(PillButtonStyle(style: style, size: size, dimmed: !isEnabled))
             .disabled(busy)

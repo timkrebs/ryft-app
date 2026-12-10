@@ -71,7 +71,7 @@ struct MisconfiguredBuildView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            RyftMark()
+            RyftStaticMark()
                 .frame(width: MisconfiguredBuildSpec.markSide, height: MisconfiguredBuildSpec.markSide)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityHidden(true)

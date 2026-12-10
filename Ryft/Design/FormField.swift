@@ -169,7 +169,17 @@ struct ValueChip: View {
         }
     }
 
-    private func chip(_ text: Text) -> some View {
+    @Environment(\.designRyft) private var designRyft
+
+    @ViewBuilder private func chip(_ text: Text) -> some View {
+        if designRyft {
+            RyftChip(label: text)
+        } else {
+            existingChip(text)
+        }
+    }
+
+    private func existingChip(_ text: Text) -> some View {
         text
             .font(.ryft(.callout))
             .monospacedDigit()

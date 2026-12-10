@@ -34,7 +34,9 @@ struct InsightTile: View {
 
     var body: some View {
         if let tint = Self.tint(for: insight) {
-            GlowTile(tint, kind: .idea, reduceTransparency: reduceTransparency) { rows }
+            let metric = insight.trendMetric
+            let training = metric == .strengthMin || metric == .volumeKg
+            GlowTile(tint, kind: .idea, topic: training ? .workouts : nil, reduceTransparency: reduceTransparency) { rows }
         } else {
             NeutralInsightTile { rows }
         }

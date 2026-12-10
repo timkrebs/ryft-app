@@ -22,6 +22,11 @@ struct RyftTabBar: View {
         let identifier: String
     }
 
+    /// Ryft/Tabs/Heute (96:810), icon frames and icon-to-label gap.
+    private static let iconSize: CGFloat = 20, iconGap: CGFloat = 5
+    /// "ERNÄHRUNG" / "NUTRITION" in a 75 pt column (iPhone SE) at the capped size.
+    private static let ryftLabelMinScale: CGFloat = 0.6
+
     /// Board: padding 14 top, dot 6, gap 6, an 11 pt label line; 42 above the home-indicator inset (42 + 34 = the
     /// board's 76). Here 44 (bottom padding 4, not 2, D5-3), so an item is a 44 pt target on a phone without an indicator.
     nonisolated static let topPadding: CGFloat = 14, dot: CGFloat = 6, dotGap: CGFloat = 6
@@ -53,23 +58,43 @@ struct RyftTabBar: View {
     /// Tapping the selected item: back to the root, scrolled to the top (the system bar did both).
     var reselect: (Tab) -> Void = { _ in }
 
+    @Environment(\.designRyft) private var designRyft
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                tabButton(item, index: index)
-            }
+        Group {
+            if designRyft { ryftBody } else { existingBody }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Tab bar", comment: "VoiceOver: the container of the five tabs."))
+        .accessibilityIdentifier(Self.identifier)
+    }
+
+    private var existingBody: some View {
+        buttons
         .padding(.horizontal, Self.sidePadding)
         .frame(maxWidth: .infinity)
         .background(alignment: .top) {
             Theme.background.ignoresSafeArea(edges: .bottom)
                 .overlay(alignment: .top) { Theme.separator.frame(height: Theme.Metrics.hairline) }
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Tab bar", comment: "VoiceOver: the container of the five tabs."))
-        .accessibilityIdentifier(Self.identifier)
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                tabButton(item, index: index)
+            }
+        }
+    }
+
+    private var ryftBody: some View {
+        buttons
+        .fixedSize(horizontal: false, vertical: true)
+        .background { Theme.Ryft.paper.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) {
+            Theme.Ryft.line.frame(height: Theme.Ryft.lineWidth).allowsHitTesting(false)
+        }
     }
 
     private func tabButton(_ item: Item, index: Int) -> some View {
@@ -77,18 +102,13 @@ struct RyftTabBar: View {
         return Button {
             if isSelected { reselect(item.tab) } else { select(item.tab) }
         } label: {
-            VStack(spacing: Self.dotGap) {
-                Circle()
-                    .fill(isSelected ? Theme.signal : Theme.textPrimary.opacity(Self.unselectedDotOpacity))
-                    .frame(width: Self.dot, height: Self.dot)
-                TabItemLabel(title: Text(item.title), selected: isSelected)
-                    .dynamicTypeSize(...Self.maxLabelSize)
+            Group {
+                if designRyft {
+                    ryftLabel(item, selected: isSelected)
+                } else {
+                    existingLabel(item, selected: isSelected)
+                }
             }
-            .padding(.top, Self.topPadding)
-            .padding(.bottom, Self.bottomPadding)
-            .frame(maxWidth: .infinity, minHeight: Self.minItemSize)
-            .frame(minWidth: Self.minItemSize)
-            .contentShape(Rectangle())
             .animation(Self.selectionAnimation(reduceMotion: reduceMotion), value: isSelected)
         }
         .buttonStyle(TabItemStyle())
@@ -97,6 +117,54 @@ struct RyftTabBar: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(item.identifier)
         .accessibilityShowsLargeContentViewer { Text(item.title) }
+    }
+
+    private func ryftLabel(_ item: Item, selected isSelected: Bool) -> some View {
+        VStack(spacing: Self.iconGap) {
+            Image(systemName: item.symbol).resizable().scaledToFit()
+                .frame(width: Self.iconSize, height: Self.iconSize)
+            // One line: an upper-cased mono label never breaks mid-word; it scales down in a narrow column instead.
+            Text(item.title).ryftType(.micro)
+                .lineLimit(1)
+                .minimumScaleFactor(Self.ryftLabelMinScale)
+                // Air between neighbouring labels when they fill their columns (the column stays the hit area).
+                .padding(.horizontal, Theme.Ryft.grid)
+        }
+        // As the Nocturne bar: capped, the Large Content Viewer shows the title beyond (a tab bar's system pattern).
+        .dynamicTypeSize(...Self.maxLabelSize)
+        .foregroundStyle(isSelected ? Theme.Ryft.paper : Theme.Ryft.muted)
+        .frame(maxWidth: .infinity, minHeight: Theme.Ryft.tabBarMinHeight, maxHeight: .infinity)
+        .background(isSelected ? Theme.Ryft.ink : Theme.Ryft.paper, ignoresSafeAreaEdges: [])
+        .contentShape(Rectangle())
+    }
+
+    private func existingLabel(_ item: Item, selected isSelected: Bool) -> some View {
+        VStack(spacing: Self.dotGap) {
+            Circle()
+                .fill(isSelected ? Theme.signal : Theme.textPrimary.opacity(Self.unselectedDotOpacity))
+                .frame(width: Self.dot, height: Self.dot)
+            TabItemLabel(title: Text(item.title), selected: isSelected)
+                .dynamicTypeSize(...Self.maxLabelSize)
+        }
+        .padding(.top, Self.topPadding)
+        .padding(.bottom, Self.bottomPadding)
+        .frame(maxWidth: .infinity, minHeight: Self.minItemSize)
+        .frame(minWidth: Self.minItemSize)
+        .contentShape(Rectangle())
+    }
+}
+
+private extension RyftTabBar.Item {
+    var symbol: String {
+        switch AppTab(rawValue: tab) {
+        case .today: "circle.inset.filled"
+        case .sleep: "moon"
+        case .strain: "dumbbell"
+        case .nutrition: "fork.knife"
+        case .insights: "chart.bar.fill"
+        case .profile: "person.fill"
+        case nil: "circle"
+        }
     }
 }
 
@@ -252,3 +320,8 @@ private struct RyftTabBarKeyboardPreview: View {
 }
 
 #Preview("RyftTabBar · keyboard up") { RyftTabBarKeyboardPreview() }
+
+#Preview("Ryft docked tabs", traits: .sizeThatFitsLayout) {
+    RyftTabBar(items: RyftTabBar.appTabs(structureV2: true), selection: AppTab.sleep.rawValue, select: { _ in })
+        .ryftDesignPreview()
+}

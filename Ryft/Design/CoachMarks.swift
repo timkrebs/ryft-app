@@ -92,6 +92,8 @@ private struct CoachMarkOverlay: View {
     let anchor: Anchor<CGRect>
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// With the Ryft light system the card is paper (`Card`), so its words are ink and muted and the cut-out is square.
+    @Environment(\.designRyft) private var designRyft
 
     /// The cut-out: the target and 8 around it.
     static func hole(_ rect: CGRect) -> CGRect { rect.insetBy(dx: -8, dy: -8) }
@@ -103,7 +105,11 @@ private struct CoachMarkOverlay: View {
                 let hole = Self.hole(proxy[anchor])
                 Path { p in
                     p.addRect(CGRect(origin: .zero, size: proxy.size))
-                    p.addRoundedRect(in: hole, cornerSize: CGSize(width: 20, height: 20))
+                    if designRyft {
+                        p.addRect(hole)
+                    } else {
+                        p.addRoundedRect(in: hole, cornerSize: CGSize(width: 20, height: 20))
+                    }
                 }
                 .fill(Color.black.opacity(0.6), style: FillStyle(eoFill: true))
                 .contentShape(Rectangle())
@@ -137,8 +143,7 @@ private struct CoachMarkOverlay: View {
                 }
                 HStack {
                     Button("Skip") { marks.finish() }
-                        .font(.ryft(.callout))
-                        .foregroundStyle(Theme.textSecondary)
+                        .modifier(CoachTextStyle(role: .action, designRyft: designRyft))
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("coach.skip")
                     Spacer()
@@ -152,14 +157,16 @@ private struct CoachMarkOverlay: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(marks.position).ryftLabelStyle()
+            if designRyft {
+                Text(marks.position).ryftType(.utilityCaps).foregroundStyle(Theme.Ryft.muted)
+            } else {
+                Text(marks.position).ryftLabelStyle()
+            }
             Text(step.title)
-                .font(.ryft(.headline))
-                .foregroundStyle(Theme.textPrimary)
+                .modifier(CoachTextStyle(role: .title, designRyft: designRyft))
                 .accessibilityAddTraits(.isHeader)
             Text(step.body)
-                .font(.ryft(.callout))
-                .foregroundStyle(Theme.textSecondary)
+                .modifier(CoachTextStyle(role: .body, designRyft: designRyft))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -167,6 +174,23 @@ private struct CoachMarkOverlay: View {
 
     private func advance() {
         withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.slow)) { marks.next() }
+    }
+}
+
+/// The coach card's text: Nocturne's on the dark card, Ryft ink and muted on the paper one.
+private struct CoachTextStyle: ViewModifier {
+    enum Role { case title, body, action }
+    let role: Role
+    let designRyft: Bool
+
+    func body(content: Content) -> some View {
+        switch (role, designRyft) {
+        case (.title, true): content.ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+        case (.title, false): content.font(.ryft(.headline)).foregroundStyle(Theme.textPrimary)
+        case (.body, true): content.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+        case (.action, true): content.ryftType(.button).foregroundStyle(Theme.Ryft.muted)
+        case (.body, false), (.action, false): content.font(.ryft(.callout)).foregroundStyle(Theme.textSecondary)
+        }
     }
 }
 

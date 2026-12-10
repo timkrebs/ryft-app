@@ -13,7 +13,17 @@ struct Card<Content: View>: View {
     var padding: CGFloat = CardSpec.padding
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftCard(content: content)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
@@ -27,7 +37,28 @@ struct CardHeader: View {
     var trailing: LocalizedStringKey?
     var showsChevron = false
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
     var body: some View {
+        if usesRyftSurface {
+            RyftSectionHeader(title: Text(title)) {
+                if let trailing {
+                    HStack(spacing: Theme.Ryft.grid) {
+                        Text(trailing)
+                        if showsChevron {
+                            Image(systemName: "chevron.right").resizable().scaledToFit()
+                                .frame(width: Theme.Ryft.space(3), height: Theme.Ryft.space(3))
+                                .accessibilityHidden(true)
+                        }
+                    }
+                }
+            }
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.ryft(.headline))
@@ -52,7 +83,31 @@ struct StatRow: View {
     var detail: String?
     var valueColor: Color = Theme.textPrimary
 
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
     var body: some View {
+        if usesRyftSurface {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)) {
+            Text(title).ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: Theme.Ryft.grid) {
+                Text(value).ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+                if let detail {
+                    Text(detail).ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
                 .font(.ryft(.callout))

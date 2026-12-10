@@ -142,14 +142,7 @@ struct SleepPage<Content: View>: View {
         ScreenScaffold(showsHeader: false, lightArea: .sleep) {
             VStack(spacing: 0) {
                 if structureV2 {
-                    VStack(spacing: 0) {
-                        HeaderActions()
-                            .headerEdgeButton()
-                            .frame(maxWidth: .infinity, minHeight: ScreenHeaderSpec.height, alignment: .trailing)
-                        SleepHeader(content: header, step: step)
-                            .accessibilitySortPriority(1)
-                    }
-                    .accessibilityElement(children: .contain)
+                    SleepPageHeader(header: header, step: step)
                 } else {
                     SleepHeader(content: header, step: step)
                 }
@@ -162,9 +155,29 @@ struct SleepPage<Content: View>: View {
     }
 }
 
+struct SleepPageHeader: View {
+    let header: SleepHeaderContent
+    let step: (Int) -> Void
+    @Environment(\.designRyft) private var designRyft
+
+    var body: some View {
+        ScreenHeaderStack {
+            HeaderActions()
+                .padding(.horizontal, designRyft ? 0 : -ScreenHeaderSpec.buttonOverhang)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } dates: {
+            SleepHeader(content: header, step: step)
+                .frame(minHeight: CircleButton.hitSize)
+                .accessibilitySortPriority(1)
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 /// Sleep's header row (§P4-2 row 1): Previous night · "Sleep" and the night · Next night. Outside Day mode the buttons
 /// keep their places, hidden and disabled. A disabled button stays labelled and says why in its hint.
 struct SleepHeader: View {
+    @Environment(\.designRyft) private var designRyft
     let content: SleepHeaderContent
     let step: (Int) -> Void
 
@@ -174,15 +187,35 @@ struct SleepHeader: View {
                         hint: Text("No older night to show", comment: "VoiceOver hint on Sleep's disabled Previous night button."),
                         identifier: "sleep.header.previous") { step(-1) }
         } center: {
-            VStack(spacing: 2) {
-                Text("Sleep")
-                    .font(.ryft(.callout))
-                    .foregroundStyle(Theme.textPrimary)
-                HStack(spacing: 5) {
-                    Text(content.subtitle)
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textTertiary)
-                    if let marker = content.marker { DayMarker(kind: marker) }
+            Group {
+                if designRyft {
+                    VStack(spacing: Theme.Ryft.grid) {
+                        Text("Sleep").ryftType(.cardTitle)
+                            .foregroundStyle(Theme.Ryft.ink)
+                        HStack(spacing: Theme.Ryft.grid) {
+                            Text(content.subtitle).ryftType(.utility)
+                                .foregroundStyle(Theme.Ryft.muted)
+                            if let marker = content.marker {
+                                Rectangle()
+                                    .fill(marker == .scored ? Theme.Ryft.ink : Theme.Ryft.paper)
+                                    .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
+                                    .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
+                            }
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    VStack(spacing: 2) {
+                        Text("Sleep")
+                            .font(.ryft(.callout))
+                            .foregroundStyle(Theme.textPrimary)
+                        HStack(spacing: 5) {
+                            Text(content.subtitle)
+                                .font(.ryft(.caption))
+                                .foregroundStyle(Theme.textTertiary)
+                            if let marker = content.marker { DayMarker(kind: marker) }
+                        }
+                    }
                 }
             }
             .multilineTextAlignment(.center)
@@ -477,4 +510,9 @@ struct ProgressBar: View {
         .onChange(of: value) { _, v in shown = min(max(v ?? 0, 0), 1) }
         .accessibilityHidden(true)
     }
+}
+
+#Preview("Ryft Sleep") {
+    SleepView().ryftDesignPreview()
+        .previewEnvironment(.preview(flags: [.designRyft: true, .structureV2: true]))
 }

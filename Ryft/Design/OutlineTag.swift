@@ -14,7 +14,17 @@ struct OutlineTag: View {
 
     init(_ text: String) { self.text = text }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            RyftChip(label: Text(verbatim: text))
+        } else {
+            existingBody
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let wraps = dynamicTypeSize.isAccessibilitySize
         Text(verbatim: text)
             .font(.ryft(.caption))

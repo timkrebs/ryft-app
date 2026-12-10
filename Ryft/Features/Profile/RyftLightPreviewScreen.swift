@@ -20,6 +20,11 @@ struct RyftLightPreviewScreen: View {
                 }
                 RyftSwatchCatalog()
                 RyftTypeScale()
+                Text(verbatim: "Components").ryftType(.headingSmall).accessibilityAddTraits(.isHeader)
+                RyftComponentsCatalog()
+                // Headers and the docked nav bar, full width like on a screen (the catalog insets its headers itself).
+                RyftNavigationCatalog()
+                    .padding(.horizontal, -Theme.Ryft.screenPadding)
             }
             .foregroundStyle(Theme.Ryft.ink)
             .padding(Theme.Ryft.screenPadding)

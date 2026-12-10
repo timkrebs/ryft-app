@@ -145,7 +145,8 @@ struct LockScreenMock: View {
     private var appTile: some View {
         let shape = RoundedRectangle(cornerRadius: LockScreenMockSpec.tileRadius * tile / LockScreenMockSpec.tileSide,
                                      style: .continuous)
-        return RyftMark()
+        return RyftStaticMark()
+            .environment(\.ryftSurface, false)
             .frame(width: mark, height: mark)
             .foregroundStyle(Theme.textPrimary)
             .frame(width: tile, height: tile)

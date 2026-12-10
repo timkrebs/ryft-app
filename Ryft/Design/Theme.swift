@@ -231,6 +231,10 @@ enum RyftDesign {
 extension EnvironmentValues {
     /// Latched per account or demo scope at the root. Components and screens branch on this value.
     @Entry var designRyft = false
+    /// The nearest background uses the Ryft palette (paper, panel or a topic tint).
+    @Entry var ryftSurface = false
+
+    var usesRyftSurface: Bool { designRyft && ryftSurface }
 }
 
 extension View {
@@ -244,6 +248,7 @@ extension View {
     /// sheet): a scheme set here would turn the whole presentation light while the screen shows.
     func ryftDesignContent() -> some View {
         environment(\.designRyft, true)
+            .environment(\.ryftSurface, true)
             .tint(Theme.Ryft.ink)
             .background(Theme.Ryft.paper)
     }

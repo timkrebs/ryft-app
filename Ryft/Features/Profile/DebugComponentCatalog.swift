@@ -172,8 +172,8 @@ struct DebugComponentCatalog: View {
             RyftHeader()
             BrandLockup()
             HStack(spacing: 16) {
-                RyftMark().frame(width: 24, height: 24)
-                RyftMark().frame(width: 48, height: 48)
+                RyftStaticMark().frame(width: 24, height: 24)
+                RyftStaticMark().frame(width: 48, height: 48)
             }
             .foregroundStyle(Theme.textPrimary)
             HealthIllustration()

@@ -22,10 +22,11 @@ struct SplashView: View {
     var firstRun = false
     @Environment(\.appEnvironment) private var env
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.designRyft) private var designRyft
     @State var waiting = false
 
     var body: some View {
-        RyftMark()
+        RyftStaticMark()
             .frame(width: SplashSpec.markSide, height: SplashSpec.markSide)
             .foregroundStyle(Theme.textPrimary)
             .accessibilityElement(children: .ignore)
@@ -40,8 +41,8 @@ struct SplashView: View {
                     Color.clear.overlay(alignment: .top) {
                         if waiting {
                             Text("Checking your account…")
-                                .font(.ryft(.label))
-                                .foregroundStyle(Theme.textSecondary)
+                                .modifier(SplashCaptionStyle(designRyft: designRyft))
+                                .foregroundStyle(designRyft ? Theme.Ryft.muted : Theme.textSecondary)
                                 .multilineTextAlignment(.center)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .padding(.horizontal, Theme.Metrics.screenPadding)
@@ -53,7 +54,8 @@ struct SplashView: View {
                 }
                 .allowsHitTesting(false)
             }
-            .background(Theme.background.ignoresSafeArea())
+            .environment(\.ryftSurface, designRyft)
+            .background((designRyft ? Theme.Ryft.paper : Theme.background).ignoresSafeArea())
             .task(id: firstRun) {
                 guard !waiting else { return }
                 do { try await env.clock.sleep(for: SplashSpec.captionDelay(firstRun: firstRun)) } catch { return }
@@ -61,6 +63,14 @@ struct SplashView: View {
                 withAnimation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick)) { waiting = true }
                 AccessibilityNotification.Announcement(String(localized: "Checking your account…")).post()
             }
+    }
+}
+
+private struct SplashCaptionStyle: ViewModifier {
+    let designRyft: Bool
+
+    func body(content: Content) -> some View {
+        if designRyft { content.ryftType(.utility) } else { content.font(.ryft(.label)) }
     }
 }
 

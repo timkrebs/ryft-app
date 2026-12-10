@@ -26,6 +26,8 @@ struct NocturneHeaderTests {
     nonisolated static let titledHeaderFiles: Set = [
         "Ryft/Design/ScreenHeader.swift", "Ryft/Features/Strain/StrainView.swift", "Ryft/Features/Insights/InsightsView.swift",
         "Ryft/Features/Profile/ProfileView.swift", "Ryft/Features/Profile/NocturneStructuresCatalog.swift",
+        // The Ryft light preview's navigation section (Debug, ADR 0031 PR 3).
+        "Ryft/Design/Ryft/RyftNavigationCatalog.swift",
         // The Nutrition tab's root (`app.structure_v2`).
         "Ryft/Features/Nutrition/NutritionTab.swift",
     ]
