@@ -93,6 +93,40 @@ struct TodayRyftLayoutTests {
         }
     }
 
+    @Test("The My Day title without a summary still has a 44 pt hit area")
+    func myDayTitleHitFrame() async throws {
+        let content = MyDayContent(day: MockMyDay.today, isToday: true, phase: .offline, items: [])
+        let card = MyDayCardBody(content: content, actions: .preview).ryftDesignPreview()
+        try await HostedWindow.run(width: 375, height: 667, card) { w in
+            try await w.settle()
+            let title = try node(w, "myday.title")
+            #expect(title.traits.contains(.button))
+            #expect(title.frame.width >= Theme.Metrics.minHitTarget && title.frame.height >= Theme.Metrics.minHitTarget)
+        }
+    }
+
+    @Test("The light gauge coach mark explains the mode at AX3", arguments: [false, true])
+    func gaugeCoachMark(calibrating: Bool) async throws {
+        let nights = OrbitGaugeCalibration(nights: 3)
+        let mode: OrbitGaugeMode = calibrating ? .calibrating(nights) : .scored(.init(readiness: 72), learning: nights)
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let page = VStack {
+            Color.clear.frame(height: 200).coachMarkTarget(.gauges)
+            Spacer()
+        }
+        .coachMarks(CoachMarks(defaults: defaults), enabled: true, gaugeMode: mode)
+        .ryftDesignPreview()
+        try await HostedWindow.run(width: 375, height: 667, typeSize: .accessibility3, category: .accessibilityExtraLarge, page) { w in
+            try await w.settle()
+            let title = calibrating ? "Baselines" : "Your readiness"
+            let copy = calibrating
+                ? "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress."
+                : "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep."
+            #expect(w.node(title, exactly: true) != nil)
+            #expect(w.node(copy, exactly: true) != nil)
+        }
+    }
+
     @Test("Flag on: three equal tiles span the row, or stack at accessibility sizes", arguments: [0, 1, 2, 3])
     func tileArrangement(_ index: Int) async throws {
         let screen = Self.screens[index / 2], (typeSize, category) = Self.sizes[index % 2]

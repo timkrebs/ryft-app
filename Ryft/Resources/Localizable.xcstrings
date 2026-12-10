@@ -23471,6 +23471,22 @@
         }
       }
     },
+    "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anzeige zählt die Nächte, die zu deinen Basiswerten beitragen. Der äußere Ring zeigt den Fortschritt beim Aufbau deiner Basiswerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress."
+          }
+        }
+      }
+    },
     "The formula comes from a published preprint that has not yet been peer reviewed: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. It turns figures from earlier studies into years. RYFT uses its published parameters unchanged." : {
       "localizations" : {
         "en" : {
@@ -33254,18 +33270,18 @@
         }
       }
     },
-    "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep." : {
+    "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bereitschaft steht in der Mitte. Von außen nach innen zeigen die Ringe Belastung, Erholung und Schlaf."
+            "value" : "Deine Tagesform liegt auf einer Skala von 0 bis 100. Von außen nach innen zeigen die Ringe Belastung, Erholung und Schlaf."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep."
+            "value" : "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep."
           }
         }
       }

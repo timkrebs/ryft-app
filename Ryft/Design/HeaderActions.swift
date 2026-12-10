@@ -55,6 +55,18 @@ enum AvatarSyncBadge: Equatable {
         case .none: nil
         }
     }
+
+    @ViewBuilder var square: some View {
+        if let fill = squareFill {
+            Rectangle()
+                .fill(fill)
+                .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
+                .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
+                .padding(Theme.Ryft.grid)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
 }
 
 @MainActor
@@ -99,15 +111,7 @@ private struct HeaderAvatar: View {
         }
         .buttonStyle(CircleButtonStyle())
         .overlay(alignment: .topTrailing) {
-            if let fill = AvatarSyncBadge(state: status.state).squareFill {
-                Rectangle()
-                    .fill(fill)
-                    .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
-                    .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
-                    .padding(Theme.Ryft.grid)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            AvatarSyncBadge(state: status.state).square
         }
     }
 

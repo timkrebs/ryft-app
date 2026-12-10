@@ -150,7 +150,7 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
-                .coachMarks(model.coachMarks, enabled: model.showsCoachMarks)
+                .coachMarks(model.coachMarks, enabled: model.showsCoachMarks, gaugeMode: day.orbit)
                 .onAppear { LaunchSignpost.todayAppeared(cached: day.readiness != nil || model.lastUpdated != nil) }
                 // Last night from Apple Health and the newest record per source, after each sync.
                 .task(id: model.healthFactsKey) { await model.loadHealthFacts() }

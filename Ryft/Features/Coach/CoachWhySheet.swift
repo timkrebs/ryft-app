@@ -146,17 +146,22 @@ private struct CoachWhyBody: View {
     }
 
     private var ryftBody: some View {
-            VStack(alignment: .leading, spacing: Theme.Ryft.screenPadding) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(verbatim: presentation.stanceWord)
-                        .ryftType(.heading).foregroundStyle(Theme.Ryft.ink)
-                        .accessibilityAddTraits(.isHeader)
+        let why = presentation.why
+        return VStack(alignment: .leading, spacing: Theme.Ryft.screenPadding) {
+            VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                if let status = why.statusLine { CoachWhyLine(text: status) }
+                if let stale = why.staleLine { CoachWhyLine(text: stale, secondary: true) }
+                Text(verbatim: presentation.stanceWord)
+                    .ryftType(.heading).foregroundStyle(Theme.Ryft.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if why.staleLine == nil {
                     Text(verbatim: presentation.line)
                         .ryftType(.body).foregroundStyle(Theme.Ryft.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) { sections }
             }
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) { sections(why) }
+        }
     }
 
     @ViewBuilder private var existingBody: some View {
@@ -205,14 +210,7 @@ private struct CoachWhyBody: View {
         }
     }
 
-    @ViewBuilder private var sections: some View {
-        let why = presentation.why
-        if why.statusLine != nil || why.staleLine != nil {
-            VStack(alignment: .leading, spacing: 4) {
-                if let status = why.statusLine { CoachWhyLine(text: status) }
-                if let stale = why.staleLine { CoachWhyLine(text: stale, secondary: true) }
-            }
-        }
+    @ViewBuilder private func sections(_ why: CoachWhyContent) -> some View {
         ForEach(why.sections, id: \.title) { section in
             CoachWhySectionView(section: section, presentation: presentation, words: words)
                 .whyAnchor(CoachWhySection(section.id))

@@ -55,11 +55,12 @@ struct RyftOrbitRingTests {
     }
 
     @MainActor
-    @Test("Ink follows the trimmed extent of each arc, including the gaps in an estimated Recovery arc",
+    @Test("Ink follows the trimmed extent of each arc, including the gaps in estimated Recovery and Sleep arcs",
           arguments: [0.0, 0.5, 1.0], [false, true])
     func arcEdges(fraction: Double, estimated: Bool) throws {
         var values = OrbitGaugeValues(recovery: fraction, sleep: fraction, strain: fraction * OrbitGaugeValues.strainScale)
         values.recoveryEstimated = estimated
+        values.sleepEstimated = !estimated
         let side = RyftOrbitGauge.side
         let gauge = RyftOrbitGauge(mode: .scored(values), side: side, reduceMotion: true, animatesEntrance: false)
             .background(Theme.Ryft.paper)
@@ -81,11 +82,41 @@ struct RyftOrbitRingTests {
                 let count = inkSamples(start...start + 90)
                 if fraction == 0 || (fraction == 0.5 && start == 220) {
                     #expect(count == 0)
-                } else if estimated && ring == .recovery {
+                } else if (estimated && ring == .recovery) || (!estimated && ring == .sleep) {
                     #expect(count > 10 && count < 80)
                 } else {
                     #expect(count > 80)
                 }
+            }
+        }
+    }
+
+    @MainActor
+    @Test("The orbit qualifies the displayed night's sleep, including the previous night while pending",
+          arguments: [false, true], [false, true])
+    func sleepEstimate(pending: Bool, estimated: Bool) async throws {
+        let today = MockData.todayScore
+        var shown = DailyScore(day: pending ? DayFormat.string(from: DayFormat.shift(today.date, days: -1)) : today.day,
+                               readiness: 70, recovery: 71, strain: 11, sleepPerformance: 84)
+        shown.sleepEstimated = estimated
+        let facts = TodayScoreFacts(day: today.day, today: pending ? nil : shown, scoringState: pending ? .pending : .scored,
+                                    prior: pending ? [shown] : [])
+        let mode = OrbitGaugeMode(TodayPresentation.decide(facts))
+        #expect(mode.isPending == pending)
+        #expect(RyftOrbitRing.sleep.isEstimated(in: mode) == estimated)
+        #expect(!RyftOrbitRing.recovery.isEstimated(in: mode))
+        let page = VStack {
+            OrbitGauge(mode: mode, identifier: "light").ryftDesignPreview()
+            OrbitGauge(mode: mode, identifier: "classic").environment(\.designRyft, false)
+        }
+        try await HostedWindow.run(width: 375, height: 852, page) { w in
+            try await w.settle()
+            let estimate = String(localized: "Estimated from time in bed")
+            for id in ["light", "classic"] {
+                let value = try #require(w.nodes().first { $0.identifier == id }?.value)
+                #expect(value.contains("Sleep 84"))
+                #expect(value.contains(estimate) == (id == "light" && estimated))
+                #expect(value.contains("Last scored") == pending)
             }
         }
     }

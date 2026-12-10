@@ -110,6 +110,30 @@ struct TodaySheetsRyftTests {
         }
     }
 
+    @Test("The Why sheet introduces the brief in visual and VoiceOver order", arguments: [MockCoach.Scenario.paused, .stale])
+    func briefIntroduction(_ scenario: MockCoach.Scenario) async throws {
+        let locale = MockCoach.locale
+        let model = await CoachBriefModel.preview(scenario)
+        let brief = try #require(model.presentation(strainSoFar: nil, locale: locale))
+        let page = CoachWhySheet(model: model, opening: CoachWhyOpening()) { .unavailable }
+            .environment(\.locale, locale)
+            .ryftDesignPreview()
+        try await HostedWindow.run(width: 375, height: 667, page) { w in
+            try await w.settle()
+            let nodes = w.nodes()
+            let notice = try #require(scenario == .paused ? brief.why.statusLine : brief.why.staleLine)
+            let first = try #require(nodes.firstIndex { $0.label == notice })
+            let stance = try #require(nodes.firstIndex { $0.label == brief.stanceWord && $0.traits.contains(.header) })
+            #expect(first < stance && nodes[first].frame.maxY <= nodes[stance].frame.minY)
+            if scenario == .stale {
+                #expect(!nodes.contains { $0.label == brief.line })
+            } else {
+                let summary = try #require(nodes.firstIndex { $0.label == brief.line })
+                #expect(stance < summary && nodes[stance].frame.maxY <= nodes[summary].frame.minY)
+            }
+        }
+    }
+
     private func checkChrome(_ sheet: TodaySheetsRyft.Sheet, in window: HostedWindow, nodes: [HostedWindow.Node]) throws {
         let safe = window.host.view.safeAreaLayoutGuide.layoutFrame
         let closeID = sheet == .status ? "status.close" : sheet == .coachWhy ? "coach.why.close" : "sheet.close"

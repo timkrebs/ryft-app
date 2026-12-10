@@ -20,6 +20,14 @@ enum RyftOrbitRing: CaseIterable {
         }
     }
 
+    func isEstimated(in mode: OrbitGaugeMode) -> Bool {
+        switch self {
+        case .sleep: mode.drawnValues?.sleepEstimated == true
+        case .recovery: mode.drawnValues?.recoveryEstimated == true
+        case .strain: false
+        }
+    }
+
     func fraction(in mode: OrbitGaugeMode) -> Double? {
         if case .calibrating(let count) = mode {
             guard self == .strain, count.required > 0 else { return nil }
@@ -71,13 +79,12 @@ struct RyftOrbitGauge: View {
             ForEach(RyftOrbitRing.allCases, id: \.self) { ring in
                 let diameter = ring.diameter * side / Self.side
                 let color = mode.isPending ? Theme.Ryft.muted : Theme.Ryft.primary(ring.topic)
-                let estimated = ring == .recovery && mode.drawnValues?.recoveryEstimated == true
                 ZStack {
                     Circle().stroke(Theme.Ryft.line, lineWidth: 2)
                     if let value = ring.fraction(in: mode) {
                         let fraction = appeared || !animatesEntrance || reduceMotion ? value : 0
                         // Outline the same trimmed, dashed stroke. Each dash keeps its ink edge and its gap.
-                        let dash: [CGFloat] = estimated ? [4, 8] : []
+                        let dash: [CGFloat] = ring.isEstimated(in: mode) ? [4, 8] : []
                         let arc = Circle().trim(from: 0, to: fraction)
                         let width = Theme.Ryft.grid
                         arc.stroke(Theme.Ryft.ink, style: StrokeStyle(lineWidth: width, lineCap: .round, dash: dash))

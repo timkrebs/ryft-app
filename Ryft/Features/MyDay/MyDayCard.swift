@@ -215,7 +215,7 @@ struct MyDayCardBody: View {
                             .foregroundStyle(Theme.Ryft.muted)
                     }
                 }
-                .frame(maxWidth: .infinity, minHeight: MyDayLayout.headerHeight, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressableButtonStyle())

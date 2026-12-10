@@ -13,11 +13,14 @@ enum CoachMarkTarget: Int, CaseIterable, Hashable, Sendable {
         }
     }
 
-    func body(designRyft: Bool) -> String {
+    func body(designRyft: Bool, gaugeMode: OrbitGaugeMode) -> String {
         switch self {
         case .gauges:
             if designRyft {
-                return String(localized: "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep.")
+                if case .calibrating = gaugeMode {
+                    return String(localized: "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress.")
+                }
+                return String(localized: "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep.")
             }
             return String(localized: "Recovery and last night's sleep, against your own baseline. The ticks mark the usual ranges; the line underneath compares with the 7\u{00A0}days before.")
         case .physiology:
@@ -82,10 +85,10 @@ extension View {
 
     /// Draws `marks` over this view: a dimmed screen with the target cut out, and a card. The dim covers the whole screen;
     /// the card is laid out in the safe area (`CoachCardPlacement`), never under the status bar or the home indicator.
-    func coachMarks(_ marks: CoachMarks, enabled: Bool) -> some View {
+    func coachMarks(_ marks: CoachMarks, enabled: Bool, gaugeMode: OrbitGaugeMode = .scored(.empty)) -> some View {
         overlayPreferenceValue(CoachMarkAnchors.self) { anchors in
             if enabled, let step = marks.step, let anchor = anchors[step] {
-                CoachMarkOverlay(marks: marks, step: step, anchor: anchor)
+                CoachMarkOverlay(marks: marks, step: step, anchor: anchor, gaugeMode: gaugeMode)
                     .transition(.opacity)
             }
         }
@@ -96,6 +99,7 @@ private struct CoachMarkOverlay: View {
     let marks: CoachMarks
     let step: CoachMarkTarget
     let anchor: Anchor<CGRect>
+    let gaugeMode: OrbitGaugeMode
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// With the Ryft light system the card is paper (`Card`), so its words are ink and muted and the cut-out is square.
@@ -172,10 +176,10 @@ private struct CoachMarkOverlay: View {
             } else {
                 Text(marks.position).ryftLabelStyle()
             }
-            Text(step.title)
+            Text(designRyft && step == .gauges && gaugeMode.calibratingValue != nil ? String(localized: "Baselines") : step.title)
                 .modifier(CoachTextStyle(role: .title, designRyft: designRyft))
                 .accessibilityAddTraits(.isHeader)
-            Text(step.body(designRyft: designRyft))
+            Text(step.body(designRyft: designRyft, gaugeMode: gaugeMode))
                 .modifier(CoachTextStyle(role: .body, designRyft: designRyft))
                 .fixedSize(horizontal: false, vertical: true)
         }
