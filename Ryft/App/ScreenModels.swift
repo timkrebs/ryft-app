@@ -31,6 +31,7 @@ final class ScreenModels {
     let hydrationScan: HydrationScanCoordinator
     /// The coach's daily brief (`today.recommendation`): Today's card and the Why sheet, later the tabs' coach rows.
     let coachBrief: CoachBriefModel
+    let coachConsentEntry: CoachConsentEntry
     /// The status the user sets for the coach (`today.recommendation`): the brief card's control and its sheet. Memory only.
     let athleteStatus: AthleteStatusStore
     let router: DeepLinkRouter
@@ -170,8 +171,9 @@ final class ScreenModels {
         })
         // The brief is the account's (or demo data's): it goes with the account-state forgetters, and a read in flight is
         // dropped when it lands.
-        let coachBrief = CoachBriefModel(state: state)
+        let coachBrief = CoachBriefModel(state: state, onboarding: onboarding)
         self.coachBrief = coachBrief
+        coachConsentEntry = CoachConsentEntry(state: state, onboarding: onboarding, brief: coachBrief)
         state.forgetsAccountState { [weak coachBrief] in coachBrief?.forget() }
         // The status (design note §1): the account's, memory only. A write stored makes the brief read again (it comes back
         // paused or not), today's scores and the 90 days (`strain_target`, `athlete_status` changed; that moves

@@ -560,7 +560,8 @@ struct TodayView: View {
     /// "Set up" opens the setup sheet over Today; "Review consent" the consent screen.
     private func openSetup(_ entry: CoachSetupEntry) {
         switch entry {
-        case .consent: screens.onboarding.show(.consent)
+        case .consent:
+            Task { await screens.coachConsentEntry.open { whyOpening = CoachWhyOpening(section: .fuel) } }
         case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: appState, locale: locale)
         }
     }

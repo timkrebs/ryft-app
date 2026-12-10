@@ -1,15 +1,14 @@
 // One slice of the brief as a tile (RFT-171, design-spec §10): Fitness (the strain range), Nutrition (the fuel plan) or Sleep
 // (the window), for the screens that show one pillar. `NeutralTile`'s anatomy (radius 22, padding 14 / 16 / 12, `surface`),
-// not a glow tile; the whole tile is one button that opens the Why sheet at the slice's section.
+// with one action when the slice has a destination.
 import SwiftUI
 
 struct CoachRowContent: Equatable, Sendable {
     enum Slice: String, Equatable, Sendable { case fitness, nutrition, sleep }
 
     /// What a tap opens: the Why sheet at the slice's section, or, for Nutrition without a plan (`CoachBrief.setupEntry`),
-    /// "Set up your coach" or the consent screen (consent missing and agreeing can help:
-    /// `ConsentState.policyConsentCanHelp`).
-    enum Opens: Equatable, Sendable { case why, setup, consent }
+    /// setup or consent. While coaching waits for a new policy the row is static.
+    enum Opens: Equatable, Sendable { case why, setup, consent, nothing }
 
     let slice: Slice
     /// "Today's brief · Ease" (a no-break space before the "·", so a wrap never starts a line with it), or stale
@@ -54,78 +53,87 @@ struct CoachRow: View {
     }
 
     var body: some View {
-        Button {
-            if content.opens == .why { env.analytics.track(.coachAction(.recommendationOpened)) }
-            action()
-        } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(verbatim: content.kicker)
-                        .font(.ryft(.label))
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+        Group {
+            if content.opens == .nothing {
+                tile
+            } else {
+                Button {
+                    if content.opens == .why { env.analytics.track(.coachAction(.recommendationOpened)) }
+                    action()
+                } label: { tile }
+                    .buttonStyle(PressableButtonStyle())
+                    .accessibilityHint(Text(verbatim: content.accessibilityHint))
+            }
+        }
+        .accessibilityIdentifier("coach.row.\(content.slice.rawValue)")
+    }
+
+    private var tile: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: content.kicker)
+                    .font(.ryft(.label))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if content.opens != .nothing {
                     Image(systemName: "chevron.right")
                         .imageScale(.small)
                         .font(.ryft(.caption))
                         .foregroundStyle(Theme.textSecondary)
                 }
-                valueLine.padding(.top, NeutralTile.labelGap)
-                if let ruler = content.ruler {
-                    BriefRuler(content: ruler, followingGap: content.captions.isEmpty ? nil : BriefRow.captionGap)
-                        .padding(.top, BriefRow.graphicGap)
-                }
-                if !content.macros.isEmpty {
-                    // One wrapping line; one macro per line at the accessibility sizes (design-spec §5, AX3).
-                    let layout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                        : AnyLayout(FlowLayout(spacing: Theme.Metrics.itemSpacing, lineSpacing: 4))
-                    layout {
-                        ForEach(Array(content.macros.enumerated()), id: \.offset) { _, macro in
-                            HStack(spacing: 6) {
-                                MacroMark(macro.kind)
-                                MacroValue(macro: macro)
-                            }
-                        }
-                    }
-                    .padding(.top, BriefRow.graphicGap)
-                }
-                // The noun first, then the tag, then the other captions: each on its own line (AX3 too).
-                if let noun = content.noun {
-                    Text(verbatim: noun)
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, BriefRow.captionGap)
-                }
-                if let tag = content.tag {
-                    OutlineTag(tag).padding(.top, BriefRow.captionGap)
-                }
-                if !content.captions.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(content.captions.enumerated()), id: \.offset) { _, caption in
-                            Text(verbatim: caption)
-                                .font(.ryft(.caption))
-                                .foregroundStyle(Theme.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    // Under the noun with no tag between: the caption stack's own line gap.
-                    .padding(.top, content.noun != nil && content.tag == nil ? 2 : BriefRow.captionGap)
-                }
             }
-            .multilineTextAlignment(.leading)
-            .padding(NeutralTile.padding)
-            .frame(maxWidth: .infinity, minHeight: NeutralTile.height, alignment: .topLeading)
-            .glassBackground(in: RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
+            valueLine.padding(.top, NeutralTile.labelGap)
+            if let ruler = content.ruler {
+                BriefRuler(content: ruler, followingGap: content.captions.isEmpty ? nil : BriefRow.captionGap)
+                    .padding(.top, BriefRow.graphicGap)
+            }
+            if !content.macros.isEmpty {
+                // One wrapping line; one macro per line at the accessibility sizes (design-spec §5, AX3).
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                    : AnyLayout(FlowLayout(spacing: Theme.Metrics.itemSpacing, lineSpacing: 4))
+                layout {
+                    ForEach(Array(content.macros.enumerated()), id: \.offset) { _, macro in
+                        HStack(spacing: 6) {
+                            MacroMark(macro.kind)
+                            MacroValue(macro: macro)
+                        }
+                    }
+                }
+                .padding(.top, BriefRow.graphicGap)
+            }
+            // The noun first, then the tag, then the other captions: each on its own line (AX3 too).
+            if let noun = content.noun {
+                Text(verbatim: noun)
+                    .font(.ryft(.caption))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, BriefRow.captionGap)
+            }
+            if let tag = content.tag {
+                OutlineTag(tag).padding(.top, BriefRow.captionGap)
+            }
+            if !content.captions.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(content.captions.enumerated()), id: \.offset) { _, caption in
+                        Text(verbatim: caption)
+                            .font(.ryft(.caption))
+                            .foregroundStyle(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                // Under the noun with no tag between: the caption stack's own line gap.
+                .padding(.top, content.noun != nil && content.tag == nil ? 2 : BriefRow.captionGap)
+            }
         }
-        .buttonStyle(PressableButtonStyle())
+        .multilineTextAlignment(.leading)
+        .padding(NeutralTile.padding)
+        .frame(maxWidth: .infinity, minHeight: NeutralTile.height, alignment: .topLeading)
+        .glassBackground(in: RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: NeutralTile.radius, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
-        .accessibilityHint(Text(verbatim: content.accessibilityHint))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier("coach.row.\(content.slice.rawValue)")
     }
 
     private var valueLine: some View {

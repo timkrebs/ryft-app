@@ -1,16 +1,45 @@
 import SwiftUI
 
+enum NutritionCoachingAccess {
+    @MainActor static func waitsForPolicy(error: any Error, refusedUnder grant: Consent?, reconciled: Bool, in env: AppEnvironment) -> Bool {
+        let confirmed = env.confirmedConsent()
+        return reconciled && error.gate == .consentRequired && grant == confirmed && env.consent.consentIsCurrent(confirmed)
+    }
+
+    @MainActor static func reconcileConsent(in state: AppState) async -> Bool {
+        let env = state.env
+        let binding = AccountBinding(env)
+        guard !binding.demo, binding.account != nil else { return false }
+        let refusedAt = env.clock.now()
+        return await ReadScheduler.$automaticRetries.withValue(false) {
+            if !env.consent.isPolicyFresh(at: refusedAt) {
+                _ = try? await env.consent.fetchConfig()
+            }
+            guard binding.isCurrent(in: env), !Task.isCancelled,
+                  (try? await state.repository.refreshUser(since: refusedAt)) == true else { return false }
+            return binding.isCurrent(in: env) && !Task.isCancelled
+        }
+    }
+
+    static func policyMessage(locale: Locale) -> String {
+        String(localized: "coach.consent.waitsForPolicy", defaultValue: "Coaching opens with the next privacy update.",
+               bundle: .strings(for: locale), locale: locale,
+               comment: "Nutrition coaching is waiting for a privacy policy that covers it. The user has already agreed to the current policy.")
+    }
+}
+
 struct NutritionCoachingView: View {
     let model: NutritionDiaryModel
     let api: APIClient
 
+    @Environment(\.locale) private var locale
     @Environment(AppState.self) private var appState
     @State private var refreshID = UUID()
     @State private var flight: BriefingFlight?
     @State private var briefing: NutritionBriefing?
     @State private var fallback: NutritionGuidance?
     @State private var selected: NutritionSuggestedMealRoute?
-    @State private var failure: String?
+    @State private var failure: (error: any Error, grant: Consent?, reconciled: Bool)?
     @State private var loading = false
 
     private struct BriefingFlight {
@@ -28,14 +57,23 @@ struct NutritionCoachingView: View {
                 }
                 let cards = briefing?.cards ?? fallback?.cards ?? []
                 ForEach(Array(cards.enumerated()), id: \.offset) { _, card in advice(card) }
-                if let failure { InlineMessage(message: failure, systemImage: "exclamationmark.circle") }
-                PillButton(Text("Refresh briefing"), style: .secondary, busy: loading) { await load() }
-                    .disabled(!model.online)
+                if let failure, NutritionCoachingAccess.waitsForPolicy(
+                    error: failure.error, refusedUnder: failure.grant, reconciled: failure.reconciled, in: appState.env
+                ) {
+                    InlineMessage(message: NutritionCoachingAccess.policyMessage(locale: locale), systemImage: "clock")
+                } else {
+                    if let failure { InlineMessage(message: failure.error.localizedDescription, systemImage: "exclamationmark.circle") }
+                    PillButton(Text("Refresh briefing"), style: .secondary, busy: loading) { await load() }
+                        .disabled(!model.online)
+                }
             }
         }
         .task { await load() }
+        .onChange(of: appState.env.confirmedConsent()) {
+            Task { _ = await reloadAfterChange() }
+        }
         .onAppear {
-            appState.activeNutritionBriefing = (refreshID, reloadAfterSync)
+            appState.activeNutritionBriefing = (refreshID, reloadAfterChange)
         }
         .onDisappear {
             if appState.activeNutritionBriefing?.id == refreshID { appState.activeNutritionBriefing = nil }
@@ -103,8 +141,8 @@ struct NutritionCoachingView: View {
         }
     }
 
-    private func reloadAfterSync() async -> Bool {
-        // The current status may have arrived while a briefing requested before it was in flight.
+    private func reloadAfterChange() async -> Bool {
+        // A status or grant change needs a request started after the change.
         if let flight {
             _ = await finish(flight)
         }
@@ -127,8 +165,8 @@ struct NutritionCoachingView: View {
     }
 
     private func fetchBriefing() async -> Bool {
+        var grant = appState.env.confirmedConsent()
         loading = true
-        failure = nil
         defer { loading = false }
         do {
             try model.needsFullAccess()
@@ -139,14 +177,24 @@ struct NutritionCoachingView: View {
                 fallback = nil
             } catch let error as APIError where error.isNotFound {
                 try model.needsFullAccess()
+                grant = appState.env.confirmedConsent()
                 let response = try await api.nutritionGuidance()
                 try model.needsFullAccess()
                 fallback = response
                 briefing = nil
             }
+            failure = nil
             return true
         } catch {
-            if !error.isCancellation { failure = error.localizedDescription }
+            guard !error.isCancellation, model.hasFullAccess, !Task.isCancelled else { return false }
+            var reconciled = false
+            if error.gate == .consentRequired {
+                briefing = nil
+                fallback = nil
+                reconciled = await NutritionCoachingAccess.reconcileConsent(in: appState)
+                guard model.hasFullAccess, !Task.isCancelled else { return false }
+            }
+            failure = (error, grant, reconciled)
             return false
         }
     }
