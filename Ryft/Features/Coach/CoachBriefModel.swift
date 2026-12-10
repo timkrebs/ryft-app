@@ -215,7 +215,7 @@ final class CoachBriefModel {
         let key = PresentationKey(brief: brief, strainSoFar: !dated && sameDay ? strainSoFar?.value : nil,
                                   scoreIsOtherDay: strainSoFar != nil && !sameDay, locale: locale.identifier,
                                   accountToday: today, timeZone: calendar.timeZone.identifier, statusIsSet: statusIsSet,
-                                  waitsForPolicy: brief.setup.missing.contains(.consent) && env.consent.consentIsCurrent(confirmedGrant))
+                                  waitsForPolicy: brief.setup.missing.contains(.consent) && hasCurrentPolicyConsent)
         if let memo, memo.key == key { return memo.value }
         let value = CoachBriefPresentation(dated ? brief.markedStale : brief, strainSoFar: key.strainSoFar,
                                            now: now, calendar: calendar, locale: locale,
@@ -243,8 +243,12 @@ final class CoachBriefModel {
         return presentation(strainSoFar: strainSoFar, locale: locale)?.coachRow(slice, consentCanHelp: consentCanHelp)
     }
 
+    private var hasCurrentPolicyConsent: Bool {
+        env.consent.isPolicyFresh(at: now) && env.consent.consentIsCurrent(confirmedGrant)
+    }
+
     var canReviewConsent: Bool {
-        env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing && !env.consent.consentIsCurrent(confirmedGrant)
+        env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing && !hasCurrentPolicyConsent
     }
 
     /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): setup, consent, or neither.
@@ -379,6 +383,12 @@ final class CoachBriefModel {
                 availability = .live
                 store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant, statusRefreshDay: refresh?.day))
                 answered = (owner, day, read.asked)
+                if !env.isDemo, brief.setup.missing.contains(.consent), !env.consent.isPolicyFresh(at: now) {
+                    await ReadScheduler.$automaticRetries.withValue(false) {
+                        guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant) else { return }
+                        _ = try? await env.consent.fetchConfig()
+                    }
+                }
             case .notLive:
                 availability = .notLive
             }

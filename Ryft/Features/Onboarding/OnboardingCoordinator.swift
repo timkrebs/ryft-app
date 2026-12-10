@@ -272,7 +272,8 @@ final class OnboardingCoordinator {
     var missing: [Step] {
         guard !env.isDemo, env.auth.isSignedIn else { return [] }
         var steps = Self.missing(facts)
-        if consentOffered || bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
+        let needsOffer = consentOffered && !consent.consentIsCurrent(env.confirmedConsent())
+        if needsOffer || bodySettings.needsBodyDetailsConsent, !steps.contains(.consent) {
             steps.insert(.consent, at: steps.first == .invite ? 1 : 0)
         }
         return steps
