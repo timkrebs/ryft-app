@@ -552,11 +552,38 @@ struct TodayView: View {
         }
     }
 
-    private var nutritionCard: some View {
-        GroupedCard {
-            GroupedRow.push(Text("Nutrition"), detail: env.flags.nutritionAccess == .full
-                            ? Text("Meal log, scores and coaching") : Text("Meal log and nutrient totals"), icon: "fork.knife",
-                            identifier: "today.nutrition") { nutritionOpening = .diary }
+    @ViewBuilder private var nutritionCard: some View {
+        if designRyft {
+            Button { nutritionOpening = .diary } label: {
+                RyftCard {
+                    VStack(alignment: .leading, spacing: Theme.Ryft.space(2)) {
+                        HStack(spacing: Theme.Ryft.space(2)) {
+                            Rectangle().fill(Theme.Ryft.nutritionPrimary).frame(width: 10, height: 10)
+                                .accessibilityHidden(true)
+                            Text("Nutrition · Journal").ryftType(.micro)
+                        }
+                        // Topic pill 96:785 uses the same insets and 25 pt minimum as 96:773.
+                        .padding(.leading, 8).padding(.trailing, 10)
+                        .frame(minHeight: 25)
+                        .background(Theme.Ryft.paper)
+                        .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+                        HStack {
+                            Text("Open food journal").ryftType(.body)
+                            Spacer()
+                            Image(systemName: "chevron.right").ryftType(.utility).accessibilityHidden(true)
+                        }
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("today.nutrition")
+        } else {
+            GroupedCard {
+                GroupedRow.push(Text("Nutrition"), detail: env.flags.nutritionAccess == .full
+                                ? Text("Meal log, scores and coaching") : Text("Meal log and nutrient totals"), icon: "fork.knife",
+                                identifier: "today.nutrition") { nutritionOpening = .diary }
+            }
         }
     }
 

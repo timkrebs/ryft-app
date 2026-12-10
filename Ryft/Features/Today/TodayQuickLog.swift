@@ -75,14 +75,13 @@ struct TodayQuickLogSheet: View {
 
     @Environment(\.designRyft) private var designRyft
 
-    /// The header's row is 40, or the Ryft header's 44 (`SheetHeader`'s); a row is the icon (the disc, or the Ryft row icon
-    /// at the disc's 36) and its padding either way.
+    /// t7's compact sheet is 522 pt including the 34 pt bottom safe area.
+    static let ryftCompactHeight: CGFloat = 488
+
     private var compactHeight: CGFloat {
-        // t7's compact sheet is 522 pt including the 34 pt bottom safe area.
-        if designRyft { return 488 }
+        if designRyft { return Self.ryftCompactHeight }
         let rowHeight = IconDisc.regularDiameter + 2 * GroupedListSpec.textPadding
-        let headerHeight = designRyft ? Theme.Ryft.headerMinHeight : SheetHeaderSpec.height
-        return SheetHeaderSpec.topInset + headerHeight + SheetFrameSpec.bodyGap
+        return SheetHeaderSpec.topInset + SheetHeaderSpec.height + SheetFrameSpec.bodyGap
             + CGFloat(actions.count) * rowHeight + SubpageSpec.bottomPadding
     }
 

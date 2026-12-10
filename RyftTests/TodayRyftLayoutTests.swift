@@ -117,6 +117,67 @@ struct TodayRyftLayoutTests {
         }
     }
 
+    @Test("At 375 pt, English and German units fit beside or below full-size values", arguments: ["en_US", "de_DE"])
+    func localizedTileContents(_ language: String) async throws {
+        let locale = Locale(identifier: language)
+        let content = TodayTilesContent(recovery: 100, recoveryCaption: RecoveryRing.estimatedCaption, hrvWeek: [],
+                                       sleepMinutes: 420, sleepPerformance: 84, caption: nil, sleepWeek: TodaySleepWeek(nights: []),
+                                       strain: 21, isEarlierDay: false, recoveryConfidence: .medium)
+        let strain = content.ryftStrainWords(locale: locale)
+        #expect(strain.unit == (language == "de_DE" ? "von 21" : "of 21"))
+        let labels = HStack(spacing: Theme.Ryft.space(2)) {
+            TodayRyftTileLabel(topic: .recovery, words: content.ryftRecoveryWords)
+            TodayRyftTileLabel(topic: .sleep, words: content.ryftSleepWords)
+            TodayRyftTileLabel(topic: .strain, words: strain)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, Self.padding)
+        .environment(\.locale, locale)
+        .ryftDesignPreview()
+        try await HostedWindow.run(width: 375, height: 480, labels) { w in
+            try await w.settle()
+            let values = try ["100", "84", strain.value].map { try #require(w.node($0, exactly: true)).frame }
+            let reference = UIHostingController(rootView: Text(verbatim: "100").ryftType(.headingSmall).fixedSize())
+            let heading = reference.sizeThatFits(in: CGSize(width: 375, height: 100))
+            #expect(abs(values[0].width - heading.width) <= 1)
+            for value in values {
+                #expect(abs(value.height - values[0].height) < 1)
+            }
+            let scale = try #require(strain.unit)
+            let unit = try #require(w.node(scale, exactly: true)).frame
+            #expect(!values[2].intersects(unit))
+            #expect(unit.maxX <= 375 - Self.padding - Theme.Ryft.space(3) + 1)
+            let estimated = try #require(w.node(RecoveryRing.estimatedCaption, exactly: true)).frame
+            let source = try #require(w.node(RecoveryRing.source(.medium), exactly: true)).frame
+            #expect(estimated.minY >= values[0].maxY && source.minY >= estimated.maxY)
+        }
+    }
+
+    @Test("The light Sleep tile reads the displayed performance, including missing and earlier-day states")
+    func sleepPerformanceAndQualifiers() {
+        let today = MockData.todayScore
+        let yesterday = DayFormat.string(from: DayFormat.shift(today.date, days: -1))
+        let previous = DailyScore(day: yesterday, readiness: 70, recovery: 71, strain: 11,
+                                  sleepPerformance: 84, sleepActualMin: 420)
+        let facts = TodaySyncFacts(now: today.date, today: today, prior: [previous])
+        let presentation = TodayPresentation.decide(TodayScoreFacts(day: today.day, today: nil,
+                                                                    scoringState: .pending, prior: [previous]))
+        let day = TodayContent(facts: facts, presentation: presentation, hero: TodayStates.hero(facts, presentation: presentation),
+                               hasDataSource: true, readinessWeek: [], detailSleepMin: nil)
+        var content = TodayTilesContent(day)
+        #expect(RyftOrbitRing.sleep.fraction(in: day.orbit) == 0.84)
+        #expect(content.ryftSleepWords.value == "84" && content.ryftSleepWords.unit == "%")
+        #expect(content.sleepPerformanceSpoken.contains("84") && content.sleepPerformanceSpoken.contains("Yesterday"))
+        #expect(content.ryftRecoveryWords.caption == "Yesterday")
+        #expect(content.ryftStrainWords(locale: .current).caption == "Yesterday")
+        content.sleepPerformance = nil
+        content.isEarlierDay = false
+        content.caption = "calibrating"
+        #expect(content.ryftSleepWords.value == Fmt.placeholder && content.ryftSleepWords.unit == nil)
+        #expect(content.ryftSleepWords.caption == "calibrating")
+        #expect(content.sleepPerformanceSpoken.hasPrefix("No data, calibrating"))
+    }
+
     @Test("Flag off: the Nocturne 2-up tiles keep their 124 pt minimum, side by side 12 apart")
     func nocturneTilesKeepTheirLayout() async throws {
         try await today(ryft: false, width: 393, height: 2600, typeSize: .large, category: .large) { w in

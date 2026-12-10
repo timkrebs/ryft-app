@@ -20,8 +20,13 @@ enum RyftOrbitRing: CaseIterable {
         }
     }
 
-    func fraction(in values: OrbitGaugeValues?) -> Double? {
-        switch self {
+    func fraction(in mode: OrbitGaugeMode) -> Double? {
+        if case .calibrating(let count) = mode {
+            guard self == .strain, count.required > 0 else { return nil }
+            return Double(count.counted) / Double(count.required)
+        }
+        let values = mode.drawnValues
+        return switch self {
         case .strain: values?.strainFraction
         case .recovery: values?.recoveryFraction
         case .sleep: values?.sleepFraction
@@ -45,12 +50,13 @@ struct RyftOrbitGauge: View {
             ForEach(RyftOrbitRing.allCases, id: \.self) { ring in
                 let diameter = ring.diameter * side / Self.side
                 let color = mode.isPending ? Theme.Ryft.muted : Theme.Ryft.primary(ring.topic)
+                let estimated = ring == .recovery && mode.drawnValues?.recoveryEstimated == true
                 ZStack {
                     Circle().stroke(Theme.Ryft.line, lineWidth: 2)
-                    if let value = ring.fraction(in: mode.drawnValues) {
+                    if let value = ring.fraction(in: mode) {
                         let fraction = appeared || !animatesEntrance || reduceMotion ? value : 0
                         Circle().trim(from: 0, to: fraction)
-                            .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .stroke(color, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: estimated ? [4, 8] : []))
                             .rotationEffect(.degrees(-90))
                         // ADR 0031 §3 rule 2: the endpoint marks the arc's extent, so its edge is ink.
                         Circle().fill(color)
@@ -61,7 +67,7 @@ struct RyftOrbitGauge: View {
                     }
                 }
                 .frame(width: diameter, height: diameter)
-                .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.slow), value: ring.fraction(in: mode.drawnValues))
+                .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.slow), value: ring.fraction(in: mode))
                 .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.slow), value: appeared)
             }
             if side >= OrbitGauge.minDialForNumber {

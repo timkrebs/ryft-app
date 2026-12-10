@@ -18828,6 +18828,22 @@
         }
       }
     },
+    "Nutrition · Journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung · Journal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition · Journal"
+          }
+        }
+      }
+    },
     "Nutrition coaching" : {
       "localizations" : {
         "de" : {
@@ -23923,6 +23939,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Abonnement verlängert sich automatisch um jeweils einen Zeitraum, bis du es kündigst. Dein Apple-Account wird bei der Bestätigung belastet und danach zu Beginn jedes Zeitraums. Um die nächste Abbuchung zu vermeiden, kündige mindestens 24 Stunden vor Ende des Zeitraums in den Einstellungen deines App-Store-Kontos."
+          }
+        }
+      }
+    },
+    "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kacheln zeigen Erholung und Schlaf in Prozent und Belastung auf einer Skala von 0 bis 21. Tippe auf eine Kachel, um mehr zu erfahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details."
           }
         }
       }
@@ -33222,6 +33254,22 @@
         }
       }
     },
+    "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bereitschaft steht in der Mitte. Von außen nach innen zeigen die Ringe Belastung, Erholung und Schlaf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep."
+          }
+        }
+      }
+    },
     "Your recovery was below your usual range." : {
       "comment" : "Coaching detail for a lower recovery reading without a check-in drop reason.",
       "localizations" : {
@@ -38662,6 +38710,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eine Seite nach der anderen"
+          }
+        }
+      }
+    },
+    "Open food journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährungstagebuch öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open food journal"
           }
         }
       }

@@ -13,11 +13,17 @@ enum CoachMarkTarget: Int, CaseIterable, Hashable, Sendable {
         }
     }
 
-    var body: String {
+    func body(designRyft: Bool) -> String {
         switch self {
         case .gauges:
+            if designRyft {
+                return String(localized: "Your readiness is in the centre. From the outside in, the rings show strain, recovery and sleep.")
+            }
             return String(localized: "Recovery and last night's sleep, against your own baseline. The ticks mark the usual ranges; the line underneath compares with the 7\u{00A0}days before.")
         case .physiology:
+            if designRyft {
+                return String(localized: "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details.")
+            }
             return String(localized: "Tap a tile for the details. The word under recovery is its level, so the colour is never the only cue.")
         case .trends:
             return String(localized: "The last 7\u{00A0}days. Tap for every metric over 7, 30 or 90\u{00A0}days.")
@@ -169,7 +175,7 @@ private struct CoachMarkOverlay: View {
             Text(step.title)
                 .modifier(CoachTextStyle(role: .title, designRyft: designRyft))
                 .accessibilityAddTraits(.isHeader)
-            Text(step.body)
+            Text(step.body(designRyft: designRyft))
                 .modifier(CoachTextStyle(role: .body, designRyft: designRyft))
                 .fixedSize(horizontal: false, vertical: true)
         }

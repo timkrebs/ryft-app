@@ -7,7 +7,7 @@ import UIKit
 @MainActor
 enum TodaySheetsRyft {
     enum Sheet: String, CaseIterable {
-        case status, checkin, quickLog, coachWhy, scoreGuide
+        case status, checkin, quickLog, structureQuickLog, coachWhy, scoreGuide
     }
 
     /// The smallest iPhone (SE 3rd generation).
@@ -34,6 +34,9 @@ enum TodaySheetsRyft {
             page = AnyView(CheckinSheet(model: CheckinSheetModel(store: store, status: status, canSkip: true, timeZone: .gmt)))
         case .quickLog:
             page = AnyView(TodayQuickLogSheet(actions: [.meal, .activity, .workout], workoutInProgress: false) { _ in })
+        case .structureQuickLog:
+            page = AnyView(QuickLogSheet(actions: QuickLogRoute.allCases, workoutInProgress: true) { _ in }
+                .previewEnvironment(.preview(flags: [.hydrationEnabled: true])))
         case .coachWhy:
             let api = MockPlatformAPI()
             api.coachBriefScenario = .jonas
@@ -46,7 +49,7 @@ enum TodaySheetsRyft {
                 RecoveryScoreGuide(content: ScoreGuideContent(score: MockData.todayScore), opening: nil)
             })
         }
-        return AnyView(page.environment(\.locale, Locale(identifier: "en_US")).ryftDesignPreview())
+        return AnyView(page.environment(\.locale, Locale(identifier: "en_US")).presentedRoot().ryftDesignPreview())
     }
 
     /// The close (or back) control and the primary controls: each needs a 44 pt hit frame.
@@ -55,6 +58,7 @@ enum TodaySheetsRyft {
         case .status: ["status.close", "status.save"]
         case .checkin: ["sheet.close", "checkin.save", "checkin.skip"]
         case .quickLog: ["sheet.close", "today.quickLog.meal"]
+        case .structureQuickLog: ["sheet.close", "quickLog.meal"]
         case .coachWhy: ["coach.why.close", "coach.why.link"]
         case .scoreGuide: ["subpage.back"]
         }
@@ -127,6 +131,7 @@ struct TodaySheetsRyftTests {
         let ids: [String]
         switch sheet {
         case .status: ids = StatusInput.allCases.map { "status.option.\($0.rawValue)" }
+        case .structureQuickLog: ids = QuickLogRoute.allCases.map { "quickLog.\($0.id)" } + ["quickLog.water"]
         case .quickLog: ids = ["today.quickLog.meal", "today.quickLog.activity", "today.quickLog.workout"]
         case .checkin:
             for label in ["No", "Yes"] {
@@ -139,6 +144,50 @@ struct TodaySheetsRyftTests {
         for id in ids {
             let option = try #require(nodes.first { $0.identifier == id }, "\(id)")
             #expect(option.frame.height >= 44 && option.traits.contains(.button), "\(id)")
+        }
+    }
+
+    private struct Presenter<Sheet: View>: View {
+        @State private var showsSheet = false
+        @ViewBuilder let sheet: () -> Sheet
+
+        var body: some View {
+            Button { showsSheet = true } label: { Text(verbatim: "Open") }
+                .sheet(isPresented: $showsSheet) { sheet().presentedRoot() }
+                .ryftDesignPreview()
+        }
+    }
+
+    @Test("A scoped presentation resets Add Sleep chrome and lets Quick Log opt back in and dismiss itself",
+          arguments: [false, true])
+    func presentationFromToday(quickLog: Bool) async throws {
+        let presenter = Presenter {
+            if quickLog {
+                QuickLogSheet(actions: [.activity], workoutInProgress: false) { _ in }
+            } else {
+                AddSleepSheet(model: AddSleepModel(env: .test(), day: MockData.todayScore.date))
+            }
+        }
+        try await HostedWindow.run(width: 375, height: 667, presenter) { w in
+            try await w.wait("the presenter") { w.node("Open", exactly: true) != nil }
+            #expect(try #require(w.node("Open", exactly: true)).activate())
+            try await w.wait("the presented header") {
+                guard let sheet = w.host.presentedViewController, !sheet.isBeingPresented,
+                      sheet.transitionCoordinator == nil else { return false }
+                return w.nodes(in: sheet.view).contains { $0.identifier == "sheet.close" }
+            }
+            let sheet = try #require(w.presentedView)
+            let close = try #require(w.nodes(in: sheet).first { $0.identifier == "sheet.close" })
+            let bounds = sheet.convert(sheet.safeAreaLayoutGuide.layoutFrame, to: w.window)
+            if quickLog {
+                #expect(abs(close.frame.maxX - (bounds.maxX - Theme.Ryft.screenPadding)) <= 1)
+                #expect(close.activate())
+                try await w.wait("Close dismisses Quick Log") { w.host.presentedViewController == nil }
+            } else {
+                // In the Nocturne header the 40 pt icon is on the inset, with the 44 pt hit box extending past it.
+                let leading = bounds.minX + SheetHeaderSpec.sidePadding - ScreenHeaderSpec.buttonOverhang
+                #expect(abs(close.frame.minX - leading) <= 1)
+            }
         }
     }
 

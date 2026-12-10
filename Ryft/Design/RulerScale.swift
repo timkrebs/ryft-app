@@ -461,8 +461,9 @@ struct RyftTrainRuler: View {
             ZStack {
                 RulerTicks(count: count, indices: Array(0..<count), tick: CGSize(width: 1, height: 8), midY: 18, scale: displayScale)
                     .fill(Theme.Ryft.line)
-                RulerTicks(count: count, indices: target, tick: CGSize(width: 1.5, height: 16), midY: 18, scale: displayScale)
-                    .fill(Theme.Ryft.strainPrimary)
+                let ticks = RulerTicks(count: count, indices: target, tick: CGSize(width: 1.5, height: 16), midY: 18, scale: displayScale)
+                ticks.stroke(Theme.Ryft.ink, lineWidth: 2 * Theme.Ryft.lineWidth)
+                ticks.fill(Theme.Ryft.strainPrimary)
                 if let fraction {
                     RulerNeedle(fraction: fraction, head: CGSize(width: 10, height: 7), line: CGSize(width: 1.5, height: 21), top: 7)
                         .fill(Theme.Ryft.ink)
