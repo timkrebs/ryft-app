@@ -10,6 +10,7 @@ import UIKit
 /// the page starts at the top again: nothing to expose or wire here.
 struct ScreenScaffold<Content: View>: View {
     @Environment(ScreenModels.self) private var screens
+    @Environment(\.designRyft) private var designRyft
     /// The centred `RyftHeader` above the content. Today and Sleep in Nocturne draw their own `ScreenHeader` as the
     /// content's first row and pass `false` (design.md §P4-1, §P4-2); the content then starts at the safe-area top.
     var showsHeader = true
@@ -18,6 +19,20 @@ struct ScreenScaffold<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
+        if designRyft {
+            existingBody.overlay(alignment: .top) {
+                // Only the status-bar inset is opaque, even as content scrolls underneath it.
+                Color.clear.frame(height: 0)
+                    .background(Theme.Ryft.paper, ignoresSafeAreaEdges: .top)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         ScrollView {
             VStack(spacing: Theme.Metrics.sectionSpacing) {
                 if showsHeader {

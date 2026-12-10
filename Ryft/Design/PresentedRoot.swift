@@ -27,6 +27,7 @@ private struct PresentedTint: ViewModifier {
 
     func body(content: Content) -> some View {
         content.tint(designRyft ? Theme.Ryft.ink : Theme.textPrimary)
+            .presentationCornerRadius(designRyft ? 0 : nil)
     }
 }
 

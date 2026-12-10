@@ -35,15 +35,30 @@ enum ScreenHeaderSpec {
 
 /// Reserve the whole action target even when a legacy header lays out just its visible circle.
 struct ScreenHeaderStack<Actions: View, Dates: View>: View {
+    @Environment(\.designRyft) private var designRyft
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let dates: () -> Dates
 
     var body: some View {
-        VStack(spacing: ScreenHeaderSpec.actionsGap) {
-            actions().frame(minHeight: CircleButton.hitSize)
-            dates()
+        if designRyft {
+            VStack(spacing: 0) {
+                actions().frame(maxWidth: .infinity, minHeight: CircleButton.hitSize)
+                    .padding(.bottom, ScreenHeaderSpec.actionsGap)
+                    .background { headerPaper }
+                dates()
+            }
+        } else {
+            VStack(spacing: ScreenHeaderSpec.actionsGap) {
+                actions().frame(minHeight: CircleButton.hitSize)
+                dates()
+            }
         }
     }
+}
+
+/// Extend the paint to the scaffold's edges without moving the header's controls.
+private var headerPaper: some View {
+    Theme.Ryft.paper.padding(.horizontal, -Theme.Metrics.screenPadding)
 }
 
 /// A screen's title in the header's leading slot: `.title` (26 Light), tracking −0.26, `textPrimary`, a header for VoiceOver;
@@ -104,6 +119,14 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
     }
 
     var body: some View {
+        if designRyft {
+            header.background { headerPaper }
+        } else {
+            header
+        }
+    }
+
+    @ViewBuilder private var header: some View {
         if style == .title(.wide), typeSize.isAccessibilitySize {
             // From AX1 the control has its own line under the title, full width.
             VStack(alignment: .leading, spacing: ScreenHeaderSpec.stackedGap) {

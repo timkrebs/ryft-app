@@ -41,10 +41,52 @@ struct RyftComponentTests {
         }
     }
 
+    @Test func tileTopicOverridesOnlyTheRyftSurface() throws {
+        let strain = GlowTile(Theme.metricStrain, kind: .panel) { Color.clear }
+        let training = GlowTile(Theme.metricStrain, kind: .panel, topic: .workouts) { Color.clear }
+        for enabled in [false, true] {
+            let original = try #require(ControlRender(strain.frame(width: 140, height: 172).environment(\.designRyft, enabled)))
+            let override = try #require(ControlRender(training.frame(width: 140, height: 172).environment(\.designRyft, enabled)))
+            if enabled {
+                #expect(original.at(70, 86).near(NocturneTokenTests.resolve(Theme.Ryft.tint(.strain))))
+                #expect(override.at(70, 86).near(NocturneTokenTests.resolve(Theme.Ryft.tint(.workouts))))
+            } else {
+                #expect(original.bytes == override.bytes)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func disabledSwitchKeepsItsPositionOnAnOutlinedPanel(isOn: Bool) throws {
+        let toggle = Toggle(isOn: .constant(isOn)) { Text(verbatim: "Held") }
+            .toggleStyle(.ryft)
+            .disabled(true)
+            .frame(width: 160)
+            .ryftDesignPreview()
+        let image = try #require(ControlRender(toggle))
+        let right = image.size.width, middle = image.size.height / 2
+        let line = NocturneTokenTests.resolve(Theme.Ryft.line)
+        let panel = NocturneTokenTests.resolve(Theme.Ryft.panel)
+        #expect(image.at(right - 0.5, middle).near(line))
+        #expect(image.at(right - 10, middle).near(isOn ? line : panel))
+        #expect(image.at(right - 36, middle).near(isOn ? panel : line))
+    }
+
     @Test func controlsHaveMinimumHitAreas() {
         #expect(RyftChip.hitTarget >= 44)
         #expect(RyftSwitch.hitTarget >= 44 && Theme.Ryft.switchSize.width >= 44)
         #expect(RyftCheckmark.hitTarget >= 44)
+    }
+
+    @Test func menuAtAX3AnnouncesItsSelectionAndKeepsItsTarget() async throws {
+        let menu = SegmentedMenu(selection: .constant("Week"), options: ["Day", "Week"], label: Text(verbatim: "Range")) { $0 }
+            .ryftDesignPreview()
+        try await HostedWindow.run(width: 350, height: 300, typeSize: .accessibility3, category: .accessibilityExtraLarge, menu) { window in
+            try await window.settle()
+            let range = try #require(window.node("Range", exactly: true))
+            #expect(range.value == "Week")
+            #expect(range.frame.width >= 44 && range.frame.height >= 44)
+        }
     }
 
     @Test func flagDefaultsOffAndLockupKeepsItsSpokenName() async throws {

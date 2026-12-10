@@ -56,7 +56,7 @@ private struct RyftToggleRow: View {
                     configuration.label.ryftType(.body)
                         .foregroundStyle(isEnabled || !dimsLabel ? Theme.Ryft.ink : Theme.Ryft.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    RyftSwitch(isOn: configuration.isOn)
+                    RyftSwitch(isOn: configuration.isOn, isEnabled: isEnabled)
                         .animation(Theme.Motion.respecting(reduceMotion), value: configuration.isOn)
                 }.contentShape(Rectangle())
             }

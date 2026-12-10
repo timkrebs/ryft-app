@@ -186,6 +186,7 @@ struct SegmentedPicker<Value: Hashable>: View {
 /// checkmark on the current one. Sleep's modes (T5.5) and any other picker that must not wrap use it. VoiceOver hears what the
 /// menu picks, then the current value ("Range, Week"), not the value alone.
 struct SegmentedMenu<Value: Hashable>: View {
+    @Environment(\.designRyft) private var designRyft
     @Binding var selection: Value
     let options: [Value]
     /// What the menu picks ("Range"): its VoiceOver label; the current value is its VoiceOver value.
@@ -200,7 +201,6 @@ struct SegmentedMenu<Value: Hashable>: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: SegmentedPickerSpec.menuRadius, style: .continuous)
         Menu {
             ForEach(options, id: \.self) { option in
                 Button {
@@ -214,21 +214,37 @@ struct SegmentedMenu<Value: Hashable>: View {
                 }
             }
         } label: {
-            HStack(spacing: 6) {
-                Text(title(selection))
-                Image(systemName: "chevron.down")
-                    .imageScale(.small)
-                    .accessibilityHidden(true)
+            if designRyft {
+                selectedLabel(spacing: Theme.Ryft.space(2))
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .padding(.horizontal, Theme.Ryft.space(3))
+                    .frame(maxWidth: .infinity, minHeight: SegmentedPickerSpec.menuHeight)
+                    .background(Theme.Ryft.panel)
+                    .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+                    .contentShape(Rectangle())
+            } else {
+                let shape = RoundedRectangle(cornerRadius: SegmentedPickerSpec.menuRadius, style: .continuous)
+                selectedLabel(spacing: 6)
+                    .font(.ryft(.label))
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, SegmentedPickerSpec.segmentInset)
+                    .frame(maxWidth: .infinity, minHeight: SegmentedPickerSpec.menuHeight)
+                    .background(Theme.surface, in: shape)
+                    .contentShape(shape)
             }
-            .font(.ryft(.label))
-            .foregroundStyle(Theme.textPrimary)
-            .padding(.horizontal, SegmentedPickerSpec.segmentInset)
-            .frame(maxWidth: .infinity, minHeight: SegmentedPickerSpec.menuHeight)
-            .background(Theme.surface, in: shape)
-            .contentShape(shape)
         }
         .accessibilityLabel(label)
         .accessibilityValue(Text(title(selection)))
+    }
+
+    private func selectedLabel(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            Text(title(selection))
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
     }
 }
 
