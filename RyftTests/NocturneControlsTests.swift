@@ -277,8 +277,9 @@ struct NocturneControlsTests {
     @Test("The link look: textPrimary, underline at 50 %, a 44 pt target")
     func linkConstants() {
         #expect(InlineLink.underlineOpacity == 0.5 && InlineLink.minTarget == 44)
-        #expect(InlineLink.ink == Theme.textPrimary)
-        #expect(InlineLink.underline == Text.LineStyle(pattern: .solid, color: Theme.textPrimary.opacity(0.5)))
+        let environment = EnvironmentValues()
+        #expect(InlineLink.ink.resolve(in: environment) == Theme.textPrimary.resolve(in: environment))
+        #expect(InlineLink.underline == Text.LineStyle(pattern: .solid, color: InlineLink.ink.opacity(0.5)))
     }
 
     @Test("Spec 18: ryftLink is a button at least 44 × 44 with its title as label; a tap runs it, disabled does not")
@@ -361,7 +362,7 @@ struct NocturneControlsTests {
         for run in styled.runs {
             if run.link != nil {
                 links += 1
-                #expect(run.swiftUI.foregroundColor == Theme.textPrimary)
+                #expect(run.swiftUI.foregroundColor == InlineLink.ink)
                 #expect(run.swiftUI.underlineStyle == InlineLink.underline)
             } else {
                 #expect(run.swiftUI.foregroundColor == nil && run.swiftUI.underlineStyle == nil)

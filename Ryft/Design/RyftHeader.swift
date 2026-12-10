@@ -9,6 +9,7 @@ struct RyftHeader: View {
     var body: some View {
         if designRyft {
             RyftLockup()
+                .environment(\.ryftSurface, true)
                 .frame(maxWidth: .infinity, minHeight: Theme.Ryft.headerMinHeight)
                 .background { headerPaper }
                 .accessibilityAddTraits(.isHeader)
@@ -41,10 +42,10 @@ struct Wordmark: View {
     /// Tracking in em.
     static let tracking: CGFloat = 0.32
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             // The word alone: a caller that draws its own mark beside it (the launch stage) keeps one mark.
             RyftWordmark()
         } else {
@@ -68,10 +69,10 @@ struct WordmarkLockup: View {
     var markSize: CGFloat = 26
     var handOff = false
 
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             RyftLockup(handOff: handOff).accessibilityAddTraits(.isHeader)
         } else {
             existingBody

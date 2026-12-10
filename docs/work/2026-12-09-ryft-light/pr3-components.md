@@ -18,9 +18,9 @@ A and B run in parallel in two worktrees from the same base (no shared file); B 
 ## Acceptance criteria
 
 1. Flag **off**: every screen renders as on the base branch, except the header gap fix (3).
-2. Flag **on**: every use of `Card`, the score tiles, `PillButton`, the chips, `.toggleStyle(.ryft)`, the tab bar, the
-   screen header and the logo draws the Ryft piece: radius 0, no shadow/blur/glass/gradient, 1 pt `line`, tokens from
-   `Theme.Ryft`, type from `RyftType`.
+2. With the flag **on**, cards, score tiles, filled buttons, chips, tab bars and screen headers paint their Ryft
+   backgrounds. Shared foreground components adopt the Ryft look on those surfaces as described in Decisions.
+   Ryft chrome uses square corners, flat fills, 1 pt `line`, tokens from `Theme.Ryft` and type from `RyftType`.
 3. Sleep and Fitness with `structureV2`: the header-actions row and the day-navigation row are separated by
    `ScreenHeaderSpec.actionsGap` (named, on the 4 pt grid); the 44 pt hit boxes don't overlap. Tested at AX3 on the
    iPhone SE (3rd generation, 375 pt) and the default size, flag on and off.
@@ -32,8 +32,9 @@ A and B run in parallel in two worktrees from the same base (no shared file); B 
 ## Decisions
 
 - BrandLockup switches with its screens (Welcome, Profile) in PR 4f; on today's dark grounds an ink lockup is 1.07:1.
-- The existing components switch their look on `@Environment(\.designRyft)`; the Ryft pieces are new views under
-  `Design/Ryft/`, so the flag-off path keeps today's code untouched.
+- With `designRyft` on, a shared component that paints its own Ryft background can adopt the new look on any tab.
+  Its content inherits `ryftSurface`. Shared text, marks, links and toggle rows use the Ryft look only on that surface.
+  On Nocturne backgrounds they keep the Nocturne look until the tab migrates.
 - A `Card` inside a `Card` draws the nested panel (panel fill, no line) with the flag on; the depth travels in the
   environment.
 - The score tile's topic is derived from the Nocturne metric colour a `GlowTile` already receives (no caller changes).

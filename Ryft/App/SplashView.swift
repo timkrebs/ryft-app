@@ -54,6 +54,7 @@ struct SplashView: View {
                 }
                 .allowsHitTesting(false)
             }
+            .environment(\.ryftSurface, designRyft)
             .background((designRyft ? Theme.Ryft.paper : Theme.background).ignoresSafeArea())
             .task(id: firstRun) {
                 guard !waiting else { return }

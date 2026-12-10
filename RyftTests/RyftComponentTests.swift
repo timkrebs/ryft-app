@@ -72,6 +72,64 @@ struct RyftComponentTests {
         #expect(image.at(right - 36, middle).near(isOn ? panel : line))
     }
 
+    @Test func standaloneTitleWrapsInNocturneAndHeaderUsesInk() throws {
+        let title = Text(verbatim: "A longer title that wraps")
+        let standalone = ScreenHeaderTitle(text: title).dynamicTypeSize(.large).frame(width: 120).background(Theme.background)
+        let legacy = try #require(ControlRender(standalone))
+        let outside = try #require(ControlRender(standalone.environment(\.designRyft, true)))
+        let header = ScreenHeader(title: title).frame(width: 120).environment(\.designRyft, true)
+        let inside = try #require(ControlRender(header.dynamicTypeSize(.large)))
+
+        #expect(outside.bytes == legacy.bytes)
+        #expect(outside.size.height > inside.size.height)
+        #expect(contains(Theme.textPrimary, in: outside))
+        #expect(contains(Theme.Ryft.ink, in: inside))
+    }
+
+    private func contains(_ color: Color, in image: ControlRender) -> Bool {
+        let expected = NocturneTokenTests.resolve(color)
+        return image.bounds(xs: 0...image.size.width, ys: 0...image.size.height) { $0.a == 1 && $0.near(expected) } != nil
+    }
+
+    @Test func toggleKeepsNocturneTrackOnNocturneGrounds() throws {
+        let row = Toggle(isOn: .constant(true)) { Text(verbatim: "Reminder") }
+            .toggleStyle(.ryft).frame(width: 160)
+        let legacy = try #require(ControlRender(row))
+        let outside = try #require(ControlRender(row.environment(\.designRyft, true)))
+        #expect(outside.bytes == legacy.bytes)
+
+        let group = GroupedCard { row }.frame(width: 200)
+        let legacyGroup = try #require(ControlRender(group))
+        let nestedGroup = try #require(ControlRender(group.environment(\.designRyft, true).environment(\.ryftSurface, true)))
+        #expect(nestedGroup.bytes == legacyGroup.bytes)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func staticMarkUsesPixelROnlyOnAnEnabledSurface(design: Bool, surface: Bool) throws {
+        let mark = RyftStaticMark().environment(\.designRyft, design).environment(\.ryftSurface, surface)
+        let actual = try #require(ControlRender(mark.frame(width: 40, height: 40)))
+        if design && surface {
+            let pixel = RyftPixelR().fill(Theme.Ryft.ink).frame(width: 40, height: 40)
+            #expect(try #require(ControlRender(pixel)).bytes == actual.bytes)
+        } else {
+            let orbit = RyftMark().frame(width: 40, height: 40)
+            #expect(try #require(ControlRender(orbit)).bytes == actual.bytes)
+        }
+    }
+
+    @Test func linksUseTheForegroundOfTheirSurface() throws {
+        let sentence = Text(InlineLink.styled(try AttributedString(markdown: "Read the [policy](https://example.com).")))
+        let link = Button {} label: { Text(verbatim: "Policy") }.ryftLink()
+        let inline = try #require(ControlRender(sentence.ryftDesignPreview()))
+        let standalone = try #require(ControlRender(link.ryftDesignPreview()))
+        #expect(contains(Theme.Ryft.forest, in: inline))
+        #expect(contains(Theme.Ryft.forest, in: standalone))
+        #expect(standalone.size.width >= 44 && standalone.size.height >= 44)
+
+        let outside = try #require(ControlRender(link.background(Theme.background).environment(\.designRyft, true)))
+        #expect(contains(Theme.textPrimary, in: outside))
+    }
+
     @Test func controlsHaveMinimumHitAreas() {
         #expect(RyftChip.hitTarget >= 44)
         #expect(RyftSwitch.hitTarget >= 44 && Theme.Ryft.switchSize.width >= 44)
@@ -90,9 +148,10 @@ struct RyftComponentTests {
     }
 
     @Test func flagDefaultsOffAndLockupKeepsItsSpokenName() async throws {
-        #expect(!EnvironmentValues().designRyft)
+        #expect(!EnvironmentValues().designRyft && !EnvironmentValues().ryftSurface)
         for enabled in [false, true] {
-            try await HostedWindow.run(width: 350, height: 300, WordmarkLockup().environment(\.designRyft, enabled)) { window in
+            let lockup = WordmarkLockup().environment(\.designRyft, enabled).environment(\.ryftSurface, true)
+            try await HostedWindow.run(width: 350, height: 300, lockup) { window in
                 try await window.settle()
                 #expect(window.nodes().map(\.label) == ["RYFT"])
             }

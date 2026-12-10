@@ -23,6 +23,7 @@ struct RyftScoreTile<Content: View>: View {
 
     var body: some View {
         content()
+            .environment(\.ryftSurface, true)
             .foregroundStyle(topic.map(Theme.Ryft.textOnTint) ?? Theme.Ryft.ink)
             .padding(Theme.Ryft.space(4) + Theme.Ryft.lineWidth)
             .frame(maxWidth: .infinity, minHeight: minHeight ?? Self.minimumHeight, alignment: .topLeading)

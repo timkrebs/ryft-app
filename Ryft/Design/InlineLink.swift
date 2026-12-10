@@ -1,18 +1,23 @@
-// Links (Nocturne, docs/work/2026-11-16-nocturne/design.md §P5-1.4): ink, underlined at 50 %. The ink is the body text's, so
-// colour alone would not mark a link (17.35 against `textSecondary`'s 6.95 is 2.5:1, under WCAG 1.4.1's 3:1): the underline
-// does. One look for a link on its own line (`ryftLink()`) and a link inside a sentence (`InlineLink.styled`).
 import SwiftUI
 
+/// Resolve at the point of display, including link runs inside attributed text.
+private struct LinkInk: ShapeStyle, Hashable {
+    func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+        let color = environment.usesRyftSurface ? Theme.Ryft.forest : Theme.textPrimary
+        return color.resolve(in: environment)
+    }
+}
+
 enum InlineLink {
-    /// The underline: `textPrimary` at 50 %.
+    /// The underline uses the link foreground at 50 %.
     static let underlineOpacity = 0.5
     /// A link on its own line is at least 44 × 44 (`Theme.Metrics.minHitTarget`).
     static let minTarget = Theme.Metrics.minHitTarget
     /// A standalone link while pressed, and disabled (the whole control, as the pills).
     static let pressedOpacity = 0.6, disabledOpacity = 0.35
 
-    static var ink: Color { Theme.textPrimary }
-    static var underline: Text.LineStyle { Text.LineStyle(pattern: .solid, color: Theme.textPrimary.opacity(underlineOpacity)) }
+    static let ink = Color(LinkInk())
+    static var underline: Text.LineStyle { Text.LineStyle(pattern: .solid, color: ink.opacity(underlineOpacity)) }
 
     /// `text` with every link run (`[words](url)`) in the link ink and underlined; the rest keeps the caller's style. As
     /// `Text(InlineLink.styled(…))` a tap goes through the environment's `openURL` (so `safariSheet` keeps it in the app),
@@ -29,7 +34,7 @@ enum InlineLink {
 
 extension Text {
     /// Running text with Markdown links (`"… the [Privacy Policy](https://ryftlab.de/privacy)."`), looked up in the string
-    /// catalog. The links are `textPrimary`, underlined at 50 %; the other words take the caller's font and colour. A tap goes
+    /// catalog. The links are underlined at 50 %; the other words take the caller's font and colour. A tap goes
     /// through the environment's `openURL` (so `safariSheet` keeps them in the app), and VoiceOver's Links rotor reaches each.
     init(inlineLinks resource: LocalizedStringResource) {
         self.init(InlineLink.styled(AttributedString(localized: resource)))
@@ -37,7 +42,7 @@ extension Text {
 }
 
 extension View {
-    /// A text control on its own line: apply to a `Button` or a `Link`. Callout, `textPrimary`, underlined at 50 %, at least
+    /// A text control on its own line: apply to a `Button` or a `Link`. Underlined at 50 %, at least
     /// 44 × 44 and all of it tappable; pressed 60 %, disabled 35 %.
     func ryftLink() -> some View {
         buttonStyle(RyftLinkButtonStyle())
@@ -54,10 +59,18 @@ private struct RyftLinkLabel<Label: View>: View {
     let label: Label
     let isPressed: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
+
+    @ViewBuilder private var styledLabel: some View {
+        if usesRyftSurface {
+            label.ryftType(.bodySmall)
+        } else {
+            label.font(.ryft(.callout))
+        }
+    }
 
     var body: some View {
-        label
-            .font(.ryft(.callout))
+        styledLabel
             .foregroundStyle(InlineLink.ink)
             .underline(true, pattern: .solid, color: InlineLink.ink.opacity(InlineLink.underlineOpacity))
             .frame(minWidth: InlineLink.minTarget, minHeight: InlineLink.minTarget)

@@ -303,12 +303,12 @@ extension View {
 
 private struct GlowLabelStyle: ViewModifier {
     let style: RyftTextStyle
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.glowLabelOpacity) private var tileOpacity
 
     func body(content: Content) -> some View {
-        if designRyft {
+        if usesRyftSurface {
             // Legacy callers also pass units and mixed captions. Keep their casing with the score label's type metrics.
             content.textCase(nil).ryftType(.utilityCaps)
         } else {

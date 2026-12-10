@@ -46,6 +46,7 @@ struct ScreenScaffold<Content: View>: View {
             .backgroundLight(lightArea)
         }
         .scrollIndicators(.hidden)
+        .environment(\.ryftSurface, false)
         .background(Theme.background.ignoresSafeArea())
         .refreshable {
             if let refresh { await refresh() } else { await screens.pullToRefresh() }

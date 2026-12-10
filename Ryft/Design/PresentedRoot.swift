@@ -14,7 +14,8 @@ extension View {
     /// sets its own inside. `PresentedRootTests` pins what crosses a sheet, renders presented roots through their real
     /// presenters, and fails for a presentation in `Ryft/` that goes without it.
     func presentedRoot() -> some View {
-        modifier(PresentedTint())
+        environment(\.ryftSurface, false)
+            .modifier(PresentedTint())
             .toggleStyle(.ryft)
             .modifier(TrackTabPresentation())
     }

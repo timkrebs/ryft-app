@@ -74,7 +74,8 @@ struct GlassSurface<SurfaceShape: InsettableShape>: View {
 
 extension View {
     func glassBackground(in shape: some InsettableShape) -> some View {
-        background { GlassSurface(shape: shape) }
+        environment(\.ryftSurface, false)
+            .background { GlassSurface(shape: shape) }
     }
 }
 

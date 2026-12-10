@@ -42,7 +42,9 @@ struct ScreenHeaderStack<Actions: View, Dates: View>: View {
     var body: some View {
         if designRyft {
             VStack(spacing: 0) {
-                actions().frame(maxWidth: .infinity, minHeight: CircleButton.hitSize)
+                actions()
+                    .environment(\.ryftSurface, true)
+                    .frame(maxWidth: .infinity, minHeight: CircleButton.hitSize)
                     .padding(.bottom, ScreenHeaderSpec.actionsGap)
                     .background { headerPaper }
                 dates()
@@ -64,7 +66,7 @@ var headerPaper: some View {
 /// A screen's title in the header's leading slot: `.title` (26 Light), tracking −0.26, `textPrimary`, a header for VoiceOver;
 /// it wraps rather than truncating at large sizes.
 struct ScreenHeaderTitle: View {
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
     @Environment(\.dynamicTypeSize) private var typeSize
     let text: Text
     /// What VoiceOver reads after the title (Strain's shown day, "Yesterday"); nil: the title alone.
@@ -82,7 +84,7 @@ struct ScreenHeaderTitle: View {
     }
 
     @ViewBuilder private var styledTitle: some View {
-        if designRyft {
+        if usesRyftSurface {
             text.ryftType(.heading)
                 .foregroundStyle(Theme.Ryft.ink)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -120,7 +122,9 @@ struct ScreenHeader<Leading: View, Center: View, Trailing: View>: View {
 
     var body: some View {
         if designRyft {
-            header.background { headerPaper }
+            header
+                .environment(\.ryftSurface, true)
+                .background { headerPaper }
         } else {
             header
         }

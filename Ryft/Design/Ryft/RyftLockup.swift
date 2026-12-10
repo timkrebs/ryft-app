@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The static brand mark. The animated launch stage owns its own orbit geometry.
 struct RyftStaticMark: View {
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftSurface) private var usesRyftSurface
 
     var body: some View {
-        if designRyft {
+        if usesRyftSurface {
             RyftPixelR().fill(Theme.Ryft.ink).accessibilityHidden(true)
         } else {
             RyftMark()
