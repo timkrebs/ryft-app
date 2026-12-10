@@ -8,6 +8,7 @@ struct SleepDial: View {
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.designRyft) private var designRyft
 
     /// The dial's inks: Nocturne's, or the Ryft light system's (tokens.md → Retired tokens: `textPrimary` → `ink`,
@@ -199,6 +200,20 @@ struct SleepDial: View {
     private func bedRadius(_ radius: CGFloat) -> CGFloat {
         let a = point(bed, at: radius, around: .zero)
         let b = point(wake, at: radius, around: .zero)
+        if usesRyftScope {
+            let side = Theme.Metrics.minHitTarget
+            let dx = a.x - b.x, dy = a.y - b.y
+            guard abs(dx) < side && abs(dy) < side else { return radius }
+            // Slide along the bed hand until the squares separate on either axis. Round outward to the grid.
+            func inset(offset: CGFloat, component: CGFloat) -> CGFloat {
+                if component > 0 { return (side + offset) / component }
+                if component < 0 { return (side - offset) / -component }
+                return .infinity
+            }
+            let direction = point(bed, at: 1, around: .zero)
+            let clearance = min(inset(offset: dx, component: direction.x), inset(offset: dy, component: direction.y))
+            return radius - ceil(clearance / Theme.Ryft.grid) * Theme.Ryft.grid
+        }
         return hypot(a.x - b.x, a.y - b.y) < Theme.Metrics.minHitTarget ? radius - Theme.Metrics.minHitTarget : radius
     }
 

@@ -313,7 +313,7 @@ struct TodayView: View {
                 attentionCards(day)
                 if day.showsTiles {
                     TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
-                               reduceTransparency: reduceTransparency,
+                               reduceTransparency: reduceTransparency, structureV2: structureV2,
                                open: { model.open($0) }, explain: { guideOpening = $0 })
                     .padding(.top, TodayRyftLayout.blockGap)
                     .coachMarkTarget(.physiology)

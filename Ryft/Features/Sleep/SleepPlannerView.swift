@@ -44,6 +44,7 @@ struct NeedDisclosure: View {
     let plan: SleepPlan
     let identifier: String
 
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOpen = false
     /// The chevron grows as the grouped rows' does.
@@ -54,20 +55,25 @@ struct NeedDisclosure: View {
             withAnimation(Theme.Motion.respecting(reduceMotion)) { isOpen.toggle() }
         } label: {
             HStack(spacing: GroupedListSpec.rowSpacing) {
-                Text("Why this need")
-                    .font(.ryft(.callout))
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                let title = Text("Why this need")
+                Group {
+                    if usesRyftScope {
+                        title.ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+                    } else {
+                        title.font(.ryft(.callout)).foregroundStyle(Theme.textPrimary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: GroupedListSpec.chevronSize * glyphScale, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
+                    .font(usesRyftScope ? .ryftType(.utility) : .system(size: GroupedListSpec.chevronSize * glyphScale, weight: .semibold))
+                    .foregroundStyle(usesRyftScope ? Theme.Ryft.muted : Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, GroupedListSpec.rowInset)
-            .padding(.vertical, GroupedListSpec.textPadding)
-            .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
+            .padding(.vertical, usesRyftScope ? Theme.Ryft.space(2) : GroupedListSpec.textPadding)
+            .frame(maxWidth: .infinity, minHeight: usesRyftScope ? Theme.Metrics.minHitTarget : GroupedListSpec.rowMinHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

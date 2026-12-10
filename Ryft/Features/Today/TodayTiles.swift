@@ -140,6 +140,7 @@ struct TodayTilesContent: Equatable {
     var hrvWeek: [Double?]
     var sleepMinutes: Int?
     var sleepPerformance: Int?
+    var sleepEstimated = false
     /// The day or "calibrating" (`TodayContent.tileCaption`), also the strain tile's.
     var caption: String?
     var sleepWeek: TodaySleepWeek
@@ -171,9 +172,13 @@ struct TodayTilesContent: Equatable {
                                caption: qualifier, detail: recoverySource)
     }
 
+    private var sleepEstimateQualifier: String? {
+        sleepEstimated && sleepPerformance != nil ? String(localized: "Estimated from time in bed") : nil
+    }
+
     var ryftSleepWords: TodayTwoUpWords {
         TodayTwoUpWords(title: String(localized: "Sleep"), value: sleepPerformance.map(String.init) ?? Fmt.placeholder,
-                        unit: sleepPerformance == nil ? nil : "%", caption: caption)
+                        unit: sleepPerformance == nil ? nil : "%", caption: caption, detail: sleepEstimateQualifier)
     }
 
     func ryftStrainWords(locale: Locale) -> TodayTwoUpWords {
@@ -233,7 +238,9 @@ struct TodayTilesContent: Equatable {
     }
 
     var sleepPerformanceSpoken: String {
-        sleepSpoken(value: sleepPerformance.map { String(localized: "\($0)\u{00A0}percent") })
+        guard let sleepPerformance else { return sleepSpoken(value: nil) }
+        let percent = String(localized: "\(sleepPerformance)\u{00A0}percent")
+        return sleepSpoken(value: [percent, sleepEstimateQualifier].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func sleepSpoken(value: String?) -> String {
@@ -283,8 +290,9 @@ struct TodayTilesContent: Equatable {
 extension TodayTilesContent {
     /// The tiles of one `TodayContent`: the same day for all three.
     init(_ day: TodayContent, brief: CoachBrief? = nil, showsTarget: Bool = true) {
+        let score = day.presentation.tiles.source
         self.init(recovery: day.recovery, recoveryCaption: day.recoveryCaption, hrvWeek: day.hrvWeek,
-                  sleepMinutes: day.sleepMinutes, sleepPerformance: day.presentation.tiles.source?.sleepPerformance,
+                  sleepMinutes: day.sleepMinutes, sleepPerformance: score?.sleepPerformance, sleepEstimated: score?.sleepEstimated == true,
                   caption: day.tileCaption, sleepWeek: day.sleepWeek, strain: day.strain,
                   isEarlierDay: day.tilesDimmed, recoveryConfidence: day.recoveryConfidence,
                   strainTargetZone: showsTarget ? TodayStrainBand.targetZone(score: day.strainScore, brief: brief) : nil)
@@ -298,11 +306,12 @@ struct TodayTiles: View {
     let content: TodayTilesContent
     /// Previews and tests; `nil` follows the system.
     var reduceTransparency: Bool?
+    var structureV2 = false
     let open: (AppTab) -> Void
     let explain: (ScoreGuideSection) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.designRyft) private var designRyft
+    @Environment(\.usesRyftScope) private var designRyft
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -322,7 +331,7 @@ struct TodayTiles: View {
             ryftTile(.sleep, words: content.ryftSleepWords, spoken: content.sleepPerformanceSpoken, hint: String(localized: "Opens Sleep"),
                      section: .sleep, tab: .sleep)
             ryftTile(.strain, words: content.ryftStrainWords(locale: locale), spoken: content.strainSpoken(locale: locale),
-                     hint: String(localized: "Opens Strain"),
+                     hint: structureV2 ? String(localized: "Opens Fitness") : String(localized: "Opens Strain"),
                      section: .strain, tab: .strain)
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -426,7 +435,6 @@ struct TodayRyftTileLabel: View {
 
     private func qualifier(_ text: String) -> some View {
         Text(verbatim: text).ryftType(.utility)
-            .foregroundStyle(Theme.Ryft.muted)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }

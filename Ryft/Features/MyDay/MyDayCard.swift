@@ -586,6 +586,7 @@ struct MyDayStaleLine: View {
     var offersRetry = false
     var retry: () async -> Void = {}
 
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var retrying = false
@@ -596,12 +597,16 @@ struct MyDayStaleLine: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: MyDayLayout.staleRetryGap))
         layout {
-            Text("Showing the list from \(Fmt.time(since, locale: locale))",
-                 comment: "My Day: the list is the last one loaded; the time it was loaded.")
-                .font(.ryft(.caption))
-                .monospacedDigit()
-                .foregroundStyle(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            let timestamp = Text("Showing the list from \(Fmt.time(since, locale: locale))",
+                                 comment: "My Day: the list is the last one loaded; the time it was loaded.")
+            Group {
+                if usesRyftScope {
+                    timestamp.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+                } else {
+                    timestamp.font(.ryft(.caption)).monospacedDigit().foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
             if offersRetry {
                 Button {
                     Task {

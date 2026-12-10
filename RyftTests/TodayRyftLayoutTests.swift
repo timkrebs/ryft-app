@@ -150,15 +150,21 @@ struct TodayRyftLayoutTests {
             let estimated = try #require(w.node(RecoveryRing.estimatedCaption, exactly: true)).frame
             let source = try #require(w.node(RecoveryRing.source(.medium), exactly: true)).frame
             #expect(estimated.minY >= values[0].maxY && source.minY >= estimated.maxY)
+            let pixels = try WindowPixels(w)
+            let forest = NocturneTokenTests.resolve(Theme.Ryft.textOnTint(.recovery))
+            for qualifier in [estimated, source] {
+                #expect(pixels.count(in: qualifier) { NocturneTokenTests.matches($0, forest) } > 0)
+            }
         }
     }
 
-    @Test("The light Sleep tile reads the displayed performance, including missing and earlier-day states")
-    func sleepPerformanceAndQualifiers() {
+    @Test("The light tiles qualify the displayed sleep performance and name the active Strain destination", arguments: [false, true])
+    func sleepPerformanceAndQualifiers(structureV2: Bool) async throws {
         let today = MockData.todayScore
         let yesterday = DayFormat.string(from: DayFormat.shift(today.date, days: -1))
-        let previous = DailyScore(day: yesterday, readiness: 70, recovery: 71, strain: 11,
+        var previous = DailyScore(day: yesterday, readiness: 70, recovery: 71, strain: 11,
                                   sleepPerformance: 84, sleepActualMin: 420)
+        previous.sleepEstimated = true
         let facts = TodaySyncFacts(now: today.date, today: today, prior: [previous])
         let presentation = TodayPresentation.decide(TodayScoreFacts(day: today.day, today: nil,
                                                                     scoringState: .pending, prior: [previous]))
@@ -168,6 +174,30 @@ struct TodayRyftLayoutTests {
         #expect(RyftOrbitRing.sleep.fraction(in: day.orbit) == 0.84)
         #expect(content.ryftSleepWords.value == "84" && content.ryftSleepWords.unit == "%")
         #expect(content.sleepPerformanceSpoken.contains("84") && content.sleepPerformanceSpoken.contains("Yesterday"))
+        let estimate = String(localized: "Estimated from time in bed")
+        #expect(content.ryftSleepWords.detail == estimate && content.ryftSleepWords.caption == "Yesterday")
+        let tiles = TodayTiles(content: content, structureV2: structureV2, open: { _ in }, explain: { _ in })
+        let sample = VStack {
+            TodayRyftTileLabel(topic: .sleep, words: content.ryftSleepWords)
+            tiles
+        }
+        .padding(.horizontal, Self.padding)
+        .ryftDesignPreview()
+        try await HostedWindow.run(width: 375, height: 667, sample) { w in
+            try await w.settle()
+            let detail = try #require(w.node(estimate, exactly: true)).frame
+            let date = try #require(w.node("Yesterday", exactly: true)).frame
+            #expect(detail.height > 0 && detail.minY >= date.maxY)
+            let spoken = try #require(try node(w, "today.tile.sleep").value)
+            #expect(spoken.contains(estimate) && spoken.contains("Yesterday") && spoken.contains("84"))
+            let hint = structureV2 ? String(localized: "Opens Fitness") : String(localized: "Opens Strain")
+            #expect(try node(w, "today.tile.strain").hint == hint)
+            let pixels = try WindowPixels(w)
+            let ink = NocturneTokenTests.resolve(Theme.Ryft.textOnTint(.sleep))
+            #expect(pixels.count(in: detail) { NocturneTokenTests.matches($0, ink) } > 0)
+        }
+        content.sleepEstimated = false
+        #expect(content.ryftSleepWords.detail == nil && !content.sleepPerformanceSpoken.contains(estimate))
         #expect(content.ryftRecoveryWords.caption == "Yesterday")
         #expect(content.ryftStrainWords(locale: .current).caption == "Yesterday")
         content.sleepPerformance = nil
