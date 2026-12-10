@@ -18,10 +18,9 @@ Behind `app.design_ryft` (compiled default off); with the flag off nothing chang
   flag off), plus env-var shot tests for captures.
 
 ### Open
-- **Figma frames t1–t7 not read** (2026-12-09 night: the Figma MCP was refused for the lead and subagents, and Codex
-  was out of quota until 2026-12-10 08:57). The build follows t1's saved layer tree, the brief card's saved design
-  context, the component reads and the token table. The frame-by-frame comparison (the orbit's light look first) runs
-  after the reads and before the push.
+- Frames read on 2026-12-10 (21 Figma calls through Codex, `figma/frames/`); Today and the sheets t4–t7 compared and
+  matched (`pr4a-heute.md` → Frame comparison). **t2 Erholung and t3 Belastung are not built here:** Figma pushes a
+  detail screen from a tile, the app switches tab; their content goes with the Insights (4e) and Fitness (4c) PRs.
 - Captures are local (`captures/pr4a/`, about 15 MB, not committed); the PR body gets the comparison set.
 
 ### Verified

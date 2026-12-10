@@ -102,3 +102,29 @@ serves, and the existing honest states (pending, calibrating, missing) stay.
 - **Tile series on the tints** (sparkline, sleep dots, strain ruler) are `ink`: a primary on its own tint is under 3:1.
 - **Coach marks:** flat `ink` scrim at 40 % (a fill, not a blur), square cut-out, paper bubble with a 1 pt line.
 - **Captures stay local** (about 15 MB); the PR body carries the comparison set.
+
+## Frame comparison (2026-12-10, after the reads)
+
+Codex read t1 (screenshot), t2–t7 and the orbit `97:490`: 21 Figma calls (24–44 in `figma/calls.md`), saved under
+`figma/frames/` (`t1.png` … `t7.png`, `t2.md` … `t7.md`, `orbit.md`, `orbit.png`).
+
+| Frame | Difference found | Fixed |
+| --- | --- | --- |
+| t1 orbit | recoloured Nocturne gauge (ticks, halos, shared inner orbit) vs three concentric rings Ø216/168/120, 2 pt `line` tracks, 4 pt arcs from 12 o'clock, Ø12 end dots, no ticks or halo | new `RyftOrbitGauge` (flag on); end dots get a 1 pt `ink` edge (ADR 0031 §3 rule 2, decision) |
+| t1 centre | value alone vs "72" over "BEREITSCHAFT" (Mitte 97:502, 84 wide) | the word Readiness in the centre; the band word moves to the row under the orbit with the change and the ⓘ |
+| t1 tiles | 2-up + full-width strain with series, ⓘ and band vs three equal tiles (label, value, unit) | one row of three, 8 apart, min 92; stacked at accessibility sizes; band and trend stay in VoiceOver |
+| t1 brief | kicker row, Why on its own row, ink ruler band vs title + WARUM on one row, target ticks in Strain orange | as Figma; the dated kicker stays only on a stale brief |
+| t4–t7 | close left / centred title, top-right Save, separate cards vs title left + 44 pt close right, description, one lined option card with icon tiles, full-width bottom action | shared sheet layout (`ryftTodaySheet`), Apply/Save at the bottom, check-in Skip kept as a secondary button |
+
+## Decisions (frame pass)
+
+- **t2 Erholung and t3 Belastung are not built in 4a.** In Figma a tile pushes a detail screen; in the app the tiles
+  switch to Insights and Fitness. A new pushed detail would change navigation; their content is matched by the
+  Insights (4e) and Fitness (4c) PRs. The score guide (pushed from an ⓘ) keeps its token-level conversion.
+- **t6 keeps the app's controls** (sleep dial, the 1–10 scales, sore muscles): the frame's chips (Schlecht … Sehr gut)
+  are another data model; only the look follows the frame. Check-in logic unchanged.
+- **The status line stays under the header** in every state (Codex had moved "Up to date" below the cards; reverted:
+  "Demo data" and staleness are honest state).
+- **Readiness in the centre without the band** (the served "Readiness · High" wrapped and squeezed the value); "High"
+  sits in the row under the orbit.
+- New strings: "Apply" (Übernehmen), the check-in description (en and de).
