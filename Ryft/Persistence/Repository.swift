@@ -560,6 +560,15 @@ final class Repository {
         try await refreshUser(mode: force ? .latest : .ifStale)
     }
 
+    /// One refresh for a consent decision. A skipped read or an answer superseded before storage confirms nothing.
+    func refreshUser(since: Date, userInitiated: Bool = false) async throws -> Bool {
+        let scope = userChange()
+        let previous = acceptedUserRead?.scope.fetched
+        try await refreshUser(mode: .changed(since: since), userInitiated: userInitiated)
+        guard let accepted = acceptedUserRead, isCurrent(scope), isCurrent(accepted.scope) else { return false }
+        return accepted.scope.fetched != previous && accepted.askedAt >= since
+    }
+
     /// Confirms a save only when a `GET /v1/me` asked at or after `since` is accepted into the original, still-current
     /// account, store and epoch. A superseded or discarded answer cannot confirm it. If an answer came back without an
     /// accepted read, ask once more. Returns false if nothing was sent or no read was accepted, and propagates read errors.

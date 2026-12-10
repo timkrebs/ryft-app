@@ -4,6 +4,18 @@
 // rule), the tag is the Fuel row's. Fitness draws no needle (Strain's hero ruler is right above it).
 import Foundation
 
+extension CoachRowContent {
+    /// The account withdrew elsewhere. The Nutrition row can open consent without displaying any brief data.
+    static func reviewConsent(locale: Locale) -> Self {
+        let bundle = Bundle.strings(for: locale)
+        let kicker = String(localized: "coach.card.kicker", defaultValue: "Today's brief", bundle: bundle, locale: locale)
+        let review = String(localized: "coach.consent.review", defaultValue: "Review consent", bundle: bundle, locale: locale)
+        let hint = String(localized: "coach.row.consent.hint", defaultValue: "Opens your consent", bundle: bundle, locale: locale)
+        return Self(slice: .nutrition, kicker: kicker, value: Fmt.placeholder, unit: nil, ruler: nil, macros: [], noun: nil, tag: nil,
+                    captions: [review], accessibilityLabel: "\(kicker). \(review).", accessibilityHint: hint, opens: .consent)
+    }
+}
+
 extension CoachBriefPresentation {
     /// The row for `slice`. Kicker "Today's brief · Ease" (a stance the app doesn't know reads Hold), or the card's dated
     /// kicker on a stale brief. Pure: the gate (flag, `app.structure_v2`, the tab's day) is `CoachBriefModel.row`'s, and so

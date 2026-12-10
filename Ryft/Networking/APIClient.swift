@@ -388,9 +388,11 @@ final class APIClient: RyftDataSource {
         method == "POST" && route(path) == "/v1/sync" ? ingest : api
     }
 
+    static let coachingConsentRoutes: Set<String> = ["/v1/coaching/daily-briefing", "/v1/nutrition/guidance/current"]
+
     /// These reads require a policy that covers the feature. Their consent warning or refusal stays local,
     /// while an invite gate still applies to the whole account.
-    private static let featureLocalConsentRoutes: Set<String> = ["/v1/age", "/v1/coaching/daily-briefing", "/v1/nutrition/guidance/current"]
+    private static let featureLocalConsentRoutes = coachingConsentRoutes.union(["/v1/age"])
 
     static func hasFeatureLocalConsent(_ method: String, path: String) -> Bool {
         method == "GET" && featureLocalConsentRoutes.contains(route(path))

@@ -20,7 +20,7 @@ final class CoachConsentEntry {
         let env = state.env
         let consent = env.consent
         guard consent.withdrawnAt == nil else { return }
-        if consent.policyConsentCanHelp(), onboarding.missing.contains(.consent) {
+        if brief.offersConsentAfterWithdrawal || (consent.policyConsentCanHelp() && onboarding.missing.contains(.consent)) {
             onboarding.offerConsent()
             return
         }
@@ -34,14 +34,21 @@ final class CoachConsentEntry {
         }
 
         // One user read through the repository's normal ordering and consent settlement.
-        await ReadScheduler.$automaticRetries.withValue(false) {
-            try? await state.repository.refreshUser(mode: .changed(since: env.clock.now()), userInitiated: true)
-            if stillCurrent(), !consent.isPolicyFresh(at: env.clock.now()) {
-                _ = try? await consent.fetchConfig(userInitiated: true)
+        await brief.recheckPolicyWait {
+            await ReadScheduler.$automaticRetries.withValue(false) {
+                let accepted = try? await state.repository.refreshUser(since: env.clock.now(), userInitiated: true)
+                if stillCurrent(), !consent.isPolicyFresh(at: env.clock.now()) {
+                    _ = try? await consent.fetchConfig(userInitiated: true)
+                }
+                return accepted == true && stillCurrent()
             }
         }
         guard stillCurrent(), brief.canReviewConsent else { return }
-        let serverMissing = brief.brief?.setup.missing.contains(.consent) == true
+        if consent.consentIsCurrent(env.confirmedConsent()) {
+            if brief.isShown { onWhy() }
+            return
+        }
+        let serverMissing = brief.offersConsentAfterWithdrawal || brief.brief?.setup.missing.contains(.consent) == true
         if !consent.awaitsRecentAgreement, serverMissing || consent.policyConsentCanHelp() {
             onboarding.offerConsent()
         } else {

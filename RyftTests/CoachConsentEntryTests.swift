@@ -63,12 +63,23 @@ struct CoachConsentEntryTests {
     @Test func currentConsentWaitsWithoutOpeningAnything() async throws {
         let r = await ConsentEntryRig(grantVersion: "2026-12-08")
         let env = r.state.env
+        let before = r.api.count("me")
+        let gate = Gate()
+        r.api.beforeMe = { await gate.wait() }
+        let load = Task { await r.brief.load(userInitiated: true) }
+        #expect(await eventually { r.api.count("me") == before + 1 })
+        #expect(r.row?.opens == .consent && r.brief.setupEntry == .consent)
+        await gate.open()
+        await load.value
+        #expect(r.api.count("me") == before + 1 && r.row?.opens == .nothing)
         let refusal = APIError.http(403, "", code: .consentRequired)
         let configs = r.api.count("config")
-        await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(reconciled)
         #expect(r.api.count("config") == configs)
-        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, in: env))
-        #expect(!NutritionCoachingAccess.waitsForPolicy(error: APIError.http(403, "", code: .inviteRequired), refusedUnder: r.grant, in: env))
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: env))
+        let invite = APIError.http(403, "", code: .inviteRequired)
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: invite, refusedUnder: r.grant, reconciled: reconciled, in: env))
         #expect(!r.brief.canReviewConsent && r.brief.setupEntry == nil)
         for (language, message) in [("en", "Coaching opens with the next privacy update."),
                                     ("de", "Coaching startet mit der nächsten Aktualisierung der Datenschutzerklärung.")] {
@@ -86,6 +97,87 @@ struct CoachConsentEntryTests {
         #expect(!r.onboarding.missing.contains(.consent) && r.onboarding.sheetStep == nil)
     }
 
+    @Test func briefReadFindsRemoteWithdrawalAndOffersAccountConsent() async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let reads = r.api.count("me")
+        r.api.accountConsent = nil
+        let gate = Gate()
+        r.api.beforeMe = { await gate.wait() }
+        let load = Task { await r.brief.load(userInitiated: true) }
+        #expect(await eventually { r.api.count("me") == reads + 1 })
+        #expect(r.row?.opens == .consent)
+        await gate.open()
+        await load.value
+        #expect(r.api.count("me") == reads + 1 && r.state.env.confirmedConsent() == nil)
+        #expect(r.brief.policyWaitConfirmed == nil && r.brief.canReviewConsent)
+        #expect(await eventually { r.row?.opens == .consent && r.brief.brief == nil })
+        #expect(r.brief.cached == nil && r.row?.captions == ["Review consent"])
+        #expect(r.onboarding.sheetStep == .consent)
+        r.onboarding.later(.consent)
+        await r.tap()
+        #expect(r.onboarding.sheetStep == .consent && r.whyCount == 0)
+        r.brief.forget()
+        #expect(r.row == nil)
+    }
+
+    @Test func failedGrantReadKeepsTheCoachRowActionable() async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let reads = r.api.count("me")
+        r.api.faults["me"] = .init(.status(503, retryAfter: nil))
+        await r.brief.load(userInitiated: true)
+        #expect(r.api.count("me") == reads + 1 && r.state.env.confirmedConsent() == r.grant)
+        #expect(r.row?.opens == .consent && r.brief.setupEntry == .consent)
+        await r.tap()
+        #expect(r.whyCount == 1 && r.onboarding.sheetStep == nil)
+        r.api.faults["me"] = nil
+        await r.tap()
+        #expect(r.row?.opens == .nothing && r.onboarding.sheetStep == nil && r.whyCount == 1)
+    }
+
+    @Test func failedGrantReadAfterCoachingRefusalKeepsRefresh() async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let reads = r.api.count("me")
+        let refusal = APIError.http(403, "", code: .consentRequired)
+        r.api.faults["me"] = .init(.status(503, retryAfter: nil))
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(!reconciled && r.api.count("me") == reads + 1)
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: r.state.env))
+    }
+
+    @Test func supersededGrantReadCannotConfirmAPolicyWait() async throws {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let user = try #require(r.state.user)
+        let gate = Gate()
+        r.api.beforeMe = { await gate.wait() }
+        let reads = r.api.count("me")
+        let load = Task { await r.brief.load(userInitiated: true) }
+        #expect(await eventually { r.api.count("me") == reads + 1 })
+        r.clock.advance(by: .seconds(1))
+        let repository = r.state.repository
+        _ = await repository.store(user: user, asOf: repository.userChange()).committed()
+        await gate.open()
+        await load.value
+        #expect(r.state.env.confirmedConsent() == r.grant)
+        #expect(r.row?.opens == .consent && r.brief.policyWaitConfirmed == nil)
+    }
+
+    @Test func joinedBriefLoadsCheckTheGrantOnce() async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        let briefs = r.api.count("coachBrief"), users = r.api.count("me")
+        let gate = Gate()
+        r.api.beforeCoachBrief = { await gate.wait() }
+        let first = Task { await r.brief.load(userInitiated: true) }
+        #expect(await eventually { r.api.count("coachBrief") == briefs + 1 })
+        let second = Task { await r.brief.load(userInitiated: true) }
+        let reads = r.state.env.reads
+        #expect(await eventually { reads.inFlight.contains { $0.resource == .coachBrief && reads.joiners(for: $0) == 1 } })
+        await gate.open()
+        await first.value
+        await second.value
+        #expect(r.api.count("coachBrief") == briefs + 1 && r.api.count("me") == users + 1)
+        #expect(r.row?.opens == .nothing)
+    }
+
     @Test func coachingRefusalReconcilesAWithdrawalOnAnotherDevice() async {
         let r = await ConsentEntryRig(grantVersion: "2026-12-08")
         let env = r.state.env
@@ -94,26 +186,28 @@ struct CoachConsentEntryTests {
         #expect(requestGrant == r.grant && r.onboarding.sheetStep == nil)
         r.api.accountConsent = nil
         let reads = r.api.count("me")
-        await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(reconciled)
         #expect(r.api.count("me") == reads + 1 && env.confirmedConsent() == nil)
         #expect(r.onboarding.sheetStep == .consent)
-        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: requestGrant, in: env))
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: requestGrant, reconciled: reconciled, in: env))
 
         await r.cacheCurrentConsent()
         #expect(r.state.user?.consent == requestGrant && env.confirmedConsent() == nil)
-        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: requestGrant, in: env))
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: requestGrant, reconciled: reconciled, in: env))
     }
 
     @Test func coachingRefusalExpiresWhenTheGrantChangesAtTheSameVersion() async throws {
         let r = await ConsentEntryRig(grantVersion: "2026-12-08")
         let env = r.state.env
         let refusal = APIError.http(403, "", code: .consentRequired)
-        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, in: env))
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: env))
         r.clock.advance(by: .seconds(1))
         r.api.accountConsent = Consent(policyVersion: r.policyVersion, grantedAt: r.clock.now())
         try await r.state.repository.refreshUser(mode: .latest)
-        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, in: env))
-        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.api.accountConsent, in: env))
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: env))
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.api.accountConsent, reconciled: reconciled, in: env))
     }
 
     @Test(arguments: ["2026-12-01", "2026-12-08"])
@@ -137,9 +231,10 @@ struct CoachConsentEntryTests {
         r.api.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: r.clock.now(), ttlSec: 3600, privacyPolicyVersion: "2026-12-08")
         let configs = r.api.count("config")
         let refusal = APIError.http(403, "", code: .consentRequired)
-        await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(reconciled)
         #expect(r.api.count("config") == configs + 1)
-        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, in: r.state.env))
+        #expect(!NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: r.state.env))
         #expect(r.row?.opens == .consent && r.brief.setupEntry == .consent)
         let card = try #require(r.brief.presentation(strainSoFar: nil, locale: MockCoach.locale)?.card(setup: r.brief.setupEntry))
         #expect(card.fuel.actionTitle == "Review consent")
@@ -177,9 +272,10 @@ struct CoachConsentEntryTests {
         r.api.faults["config"] = .init(.status(503, retryAfter: nil))
         let configs = r.api.count("config")
         let refusal = APIError.http(403, "", code: .consentRequired)
-        await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        let reconciled = await NutritionCoachingAccess.reconcileConsent(in: r.state)
+        #expect(reconciled)
         #expect(r.api.count("config") == configs + 1)
-        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, in: r.state.env) == policyKnown)
+        #expect(NutritionCoachingAccess.waitsForPolicy(error: refusal, refusedUnder: r.grant, reconciled: reconciled, in: r.state.env) == policyKnown)
     }
 
     @Test func rereadFindingCurrentConsentStopsBeforeEitherPresentation() async {
@@ -190,6 +286,17 @@ struct CoachConsentEntryTests {
         await r.tap()
         #expect(r.api.count("me") == reads + 1 && r.whyCount == 0)
         #expect(!r.onboarding.missing.contains(.consent) && r.onboarding.sheetStep == nil)
+    }
+
+    @Test func stalePolicyTapOpensWhyWhenConfigFails() async {
+        let r = await ConsentEntryRig(grantVersion: "2026-12-08")
+        r.clock.advance(by: .seconds(3600))
+        r.api.faults["config"] = .init(.status(503, retryAfter: nil))
+        let configs = r.api.count("config")
+        #expect(r.row?.opens == .consent)
+        await r.tap()
+        #expect(r.api.count("config") == configs + 1 && r.row?.opens == .consent)
+        #expect(r.whyCount == 1 && r.onboarding.sheetStep == nil)
     }
 
     @Test(arguments: [true, false])
@@ -447,6 +554,8 @@ struct CoachConsentEntryTests {
             ConsentDiagnostics.line(policy: (nil, false), grants: (nil, nil), pending: nil, now: r.clock.now(),
                                     gated: status.gates.contains(.consentRequired), failures: status.failures)
         }
+        record("GET", "/v1/age", 403, .consentRequired)
+        #expect(line().hasSuffix("coaching 403: no"))
         record("GET", "/v1/me", 403, .consentRequired)
         record("POST", path, 403, .consentRequired)
         record("GET", path, 500, .consentRequired)

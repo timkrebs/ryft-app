@@ -54,6 +54,7 @@ final class CoachBriefModel {
 
     @ObservationIgnored private weak var onboarding: OnboardingCoordinator?
     private let env: AppEnvironment
+    private let refreshGrant: (Date) async -> Bool
     private let accountClock: () -> AccountClock
     @ObservationIgnored private var publishedDay: String
     private var generation = 0
@@ -61,6 +62,8 @@ final class CoachBriefModel {
     private(set) var cached: Cached?
     private(set) var availability: Availability = .unknown
     private(set) var lastGate: APIErrorCode?
+    private(set) var policyWaitConfirmed: (owner: Owner, day: String)?
+    private var withdrawnBriefDay: (owner: Owner, day: String)?
     /// Lets the load key see a reconnect even if the view never rendered the offline state.
     private(set) var reconnects = 0
     /// The gate as last seen (`noteEnabled`): any change lets a `notLive` verdict go.
@@ -73,7 +76,7 @@ final class CoachBriefModel {
     @ObservationIgnored private var consentWatch: ObservationWatch?
     /// The identity and start time of the read that put the shown brief in memory. A later trigger for the same day
     /// and zone with nothing newer is answered by it. A restored copy is read again once.
-    @ObservationIgnored private var answered: (owner: Owner, day: AccountDay, askedAt: Date)?
+    @ObservationIgnored private var answered: (id: UUID, owner: Owner, day: AccountDay, askedAt: Date)?
     /// A confirmed Nutrition write or a reconnect requires a read started at or after this time.
     @ObservationIgnored private var invalidatedAt: Date?
     /// The last mapping and what it was made from: Today redraws often, the mapper's lookups needn't run each time.
@@ -87,8 +90,10 @@ final class CoachBriefModel {
         let id = UUID()
     }
 
-    init(env: AppEnvironment, accountClock: @escaping () -> AccountClock = { AccountClock(accountTimeZone: nil) }) {
+    init(env: AppEnvironment, refreshGrant: @escaping (Date) async -> Bool = { _ in false },
+         accountClock: @escaping () -> AccountClock = { AccountClock(accountTimeZone: nil) }) {
         self.env = env
+        self.refreshGrant = refreshGrant
         self.accountClock = accountClock
         publishedDay = accountClock().day(at: env.clock.now())
         lastEnabled = env.coachBriefEnabled
@@ -111,7 +116,9 @@ final class CoachBriefModel {
 
     /// The account's time zone from the signed-in user (`AppState.user.tz`), as the recovery store has it.
     convenience init(state: AppState, onboarding: OnboardingCoordinator? = nil) {
-        self.init(env: state.env, accountClock: { [weak state] in AccountClock(accountTimeZone: state?.user?.tz) })
+        self.init(env: state.env, refreshGrant: { [weak state] since in
+            (try? await state?.repository.refreshUser(since: since)) == true
+        }, accountClock: { [weak state] in AccountClock(accountTimeZone: state?.user?.tz) })
         self.onboarding = onboarding
     }
 
@@ -232,6 +239,7 @@ final class CoachBriefModel {
     func row(_ section: CoachWhySection, strainSoFar: DayStrain? = nil, locale: Locale, structureV2: Bool,
              displayedDay: String) -> CoachRowContent? {
         guard structureV2, displayedDay == accountToday else { return nil }
+        if section == .fuel, offersConsentAfterWithdrawal { return .reviewConsent(locale: locale) }
         let slice: CoachRowContent.Slice
         switch section {
         case .training: slice = .fitness
@@ -244,16 +252,23 @@ final class CoachBriefModel {
     }
 
     private var hasCurrentPolicyConsent: Bool {
-        env.consent.isPolicyFresh(at: now) && env.consent.consentIsCurrent(confirmedGrant)
+        policyWaitConfirmed?.owner == owner && policyWaitConfirmed?.day == accountToday
+            && env.consent.isPolicyFresh(at: now) && env.consent.consentIsCurrent(confirmedGrant)
     }
 
     var canReviewConsent: Bool {
         env.auth.isSignedIn && !env.auth.isLeaving && !env.isDemo && !isWithdrawing && !hasCurrentPolicyConsent
     }
 
+    /// Only the consent action survives a remote withdrawal. No content from the old brief is shown or kept.
+    var offersConsentAfterWithdrawal: Bool {
+        withdrawnBriefDay?.owner == owner && withdrawnBriefDay?.day == accountToday && enabled && canReviewConsent
+            && confirmedGrant == nil && env.consent.withdrawnAt == nil && !env.consent.awaitsRecentAgreement
+    }
+
     /// What the no-plan Fuel row offers on Today and in Nutrition (`CoachBrief.setupEntry`, design note §6): setup, consent, or neither.
     var setupEntry: CoachSetupEntry? {
-        brief?.setupEntry(consentCanHelp: canReviewConsent)
+        offersConsentAfterWithdrawal ? .consent : brief?.setupEntry(consentCanHelp: canReviewConsent)
     }
 
     /// What a mapping is made from.
@@ -365,7 +380,7 @@ final class CoachBriefModel {
                 guard self.currentAccountDay == day, self.statusRefresh(for: day.day) == refresh
                 else { throw CancellationError() }
                 do {
-                    return .brief(try await api.coachBrief(day: refresh?.day))
+                    return .brief(try await api.coachBrief(day: refresh?.day), id: UUID())
                 } catch where Self.isNotServed(error) {
                     // Inside the flight: the scheduler records a success, not a failure (as the recovery status).
                     return .notLive
@@ -379,17 +394,20 @@ final class CoachBriefModel {
                   read.asked >= (invalidatedAt ?? .distantPast),
                   currentAccountDay == day, statusRefresh(for: day.day) == refresh else { return }
             switch read.value {
-            case .brief(let brief):
+            case .brief(let brief, let id):
+                // Multiple tabs can receive the same flight. Store it and check its consent once.
+                guard answered?.id != id else { return }
+                lastGate = nil
+                policyWaitConfirmed = nil
                 availability = .live
                 store(Cached(account: currentAccount, brief: brief, fetchedAt: now, grant: grant, statusRefreshDay: refresh?.day))
-                answered = (owner, day, read.asked)
-                if !env.isDemo, brief.setup.missing.contains(.consent), !env.consent.isPolicyFresh(at: now) {
-                    await ReadScheduler.$automaticRetries.withValue(false) {
-                        guard !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant) else { return }
-                        _ = try? await env.consent.fetchConfig()
-                    }
+                answered = (id, owner, day, read.asked)
+                if !env.isDemo, brief.setup.missing.contains(.consent) {
+                    await confirmPolicyWait(id: id, owner: owner, day: day, grant: grant, askedAt: read.asked)
                 }
             case .notLive:
+                lastGate = nil
+                policyWaitConfirmed = nil
                 availability = .notLive
             }
         } catch {
@@ -411,10 +429,37 @@ final class CoachBriefModel {
         }
     }
 
+    private func confirmPolicyWait(id: UUID, owner: Owner, day: AccountDay, grant: Consent?, askedAt: Date) async {
+        func stillCurrent() -> Bool {
+            !Task.isCancelled && owns(owner) && enabled && mayAsk(under: grant) && currentAccountDay == day
+                && availability == .live && answered?.id == id
+        }
+        await ReadScheduler.$automaticRetries.withValue(false) {
+            guard stillCurrent() else { return }
+            if !env.consent.isPolicyFresh(at: now) { _ = try? await env.consent.fetchConfig() }
+            guard stillCurrent(), env.consent.consentIsCurrent(confirmedGrant) else { return }
+            await recheckPolicyWait { await refreshGrant(askedAt) }
+        }
+    }
+
+    /// Both the automatic check and a later tap can resolve the shown brief.
+    func recheckPolicyWait(_ resolve: () async -> Bool) async {
+        let owner = self.owner
+        let day = currentAccountDay
+        let grant = confirmedGrant
+        let id = answered?.id
+        policyWaitConfirmed = nil
+        guard await resolve(), !Task.isCancelled, owns(owner), enabled, mayAsk(under: grant), currentAccountDay == day,
+              answered?.id == id, brief?.setup.missing.contains(.consent) == true, env.consent.consentIsCurrent(confirmedGrant) else { return }
+        policyWaitConfirmed = (owner, day.day)
+    }
+
     /// Another account, a sign-out or Demo data (`AppState.forgetsAccountState`): memory goes, a read in flight is
     /// dropped when it lands, and the next load starts from this side's cache.
     func forget() {
         generation += 1
+        policyWaitConfirmed = nil
+        withdrawnBriefDay = nil
         lastGate = nil
         restored = false
         cached = nil
@@ -445,7 +490,7 @@ final class CoachBriefModel {
     // MARK: private
 
     private enum Read: Sendable {
-        case brief(CoachBrief)
+        case brief(CoachBrief, id: UUID)
         case notLive
     }
 
@@ -499,8 +544,13 @@ final class CoachBriefModel {
     ///   leave (Codex r2, 2), and Today's load key asks again once a grant stands;
     /// - the old grant's verdict on the route goes (`notLive`, `gated`): a new grant asks again (Codex r2, 4).
     private func consentChanged() {
-        dropIfGrantChanged()
         let grant = standingGrant
+        var offerDay: String?
+        if grant == nil, env.consent.withdrawnAt == nil, !isWithdrawing, availability == .live,
+           let answered, answered.owner == owner, cached?.brief.setup.missing.contains(.consent) == true {
+            offerDay = answered.day.day
+        }
+        dropIfGrantChanged()
         let changed = !(grant == nil && lastGrant == nil) && !Self.sameGrant(grant, lastGrant)
         lastGrant = grant
         let agreement = env.consent.agreement
@@ -513,6 +563,8 @@ final class CoachBriefModel {
             env.accountDocuments?.removeDocument(key: Repository.coachBriefKey)
         }
         generation += 1
+        policyWaitConfirmed = nil
+        withdrawnBriefDay = offerDay.map { (owner, $0) }
         if changed { statusRefresh = nil }
         availability = .unknown
     }

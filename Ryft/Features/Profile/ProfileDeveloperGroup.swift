@@ -141,7 +141,8 @@ enum ConsentDiagnostics {
     static func line(policy: (version: String?, fresh: Bool), grants: (me: String?, confirmed: String?),
                      pending: ConsentState.Agreement?, now: Date, gated: Bool, failures: [APIStatus.RequestFailure]) -> String {
         let coachingRefused = failures.contains {
-            $0.status == 403 && $0.code == APIErrorCode.consentRequired.rawValue && APIClient.hasFeatureLocalConsent($0.method, path: $0.path)
+            $0.status == 403 && $0.code == APIErrorCode.consentRequired.rawValue
+                && $0.method == "GET" && APIClient.coachingConsentRoutes.contains(APIClient.route($0.path))
         }
         let unsettled = pending.map { "\($0.version) (+\(Int(now.timeIntervalSince($0.at)))s)" } ?? "none"
         return "policy \(policy.version ?? "—") \(policy.fresh ? "fresh" : "stale") · me \(grants.me ?? "—") · confirmed \(grants.confirmed ?? "—")"

@@ -565,18 +565,23 @@ struct CoachBriefModelTests {
             == "de_DE")
     }
 
-    @Test func aGateHidesTheBriefWithoutWritingOverTheCache() async throws {
+    @Test(arguments: [true, false])
+    func aGateHidesTheBriefWithoutWritingOverTheCache(routeLive: Bool) async throws {
         let rig = Rig()
         await rig.model.load()
         let cached = try #require(rig.document)
         rig.api.failure = APIError.http(403, "", code: .inviteRequired)
         await rig.model.load(userInitiated: true)
         #expect(rig.model.availability == .gated)
+        #expect(rig.model.lastGate == .inviteRequired)
         #expect(rig.model.brief == nil)
         #expect(rig.document == cached)
         rig.api.failure = nil
+        rig.api.coachBriefLive = routeLive
         await rig.model.load(userInitiated: true)
-        #expect(rig.model.brief != nil)
+        #expect(rig.model.lastGate == nil)
+        #expect(rig.model.availability == (routeLive ? .live : .notLive))
+        #expect((rig.model.brief != nil) == routeLive)
     }
 
     // MARK: the account's consent as RYFT has it (review round 2, 1)
