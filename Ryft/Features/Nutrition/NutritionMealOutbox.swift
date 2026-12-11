@@ -8,14 +8,17 @@ final class NutritionMealOutbox {
     private struct Entry: Codable, Equatable {
         let meal: NutritionMealWrite
         let grant: Consent?
+        let withdrawalGeneration: Int?
 
-        init(meal: NutritionMealWrite, grant: Consent?) {
+        init(meal: NutritionMealWrite, grant: Consent?, withdrawalGeneration: Int) {
             self.meal = meal
             self.grant = grant
+            self.withdrawalGeneration = withdrawalGeneration
         }
 
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: CodingKeys.self)
+            withdrawalGeneration = try fields.decodeIfPresent(Int.self, forKey: .withdrawalGeneration)
             if fields.contains(.meal) {
                 meal = try fields.decode(NutritionMealWrite.self, forKey: .meal)
                 grant = try fields.decodeIfPresent(Consent.self, forKey: .grant)
@@ -46,7 +49,11 @@ final class NutritionMealOutbox {
 
     func needsResubmission(_ account: String, in env: AppEnvironment) -> Bool {
         guard let entry = entry(account, in: env) else { return false }
-        return entry.grant == nil || entry.grant != env.confirmedConsent()
+        return !isBound(entry, in: env)
+    }
+
+    private func isBound(_ entry: Entry, in env: AppEnvironment) -> Bool {
+        entry.grant != nil && entry.grant == env.confirmedConsent() && (entry.withdrawalGeneration ?? 0) == env.consent.withdrawalRevision
     }
 
     func isSending(_ meal: NutritionMealWrite, owner: AccountBinding) -> Bool {
@@ -76,7 +83,7 @@ final class NutritionMealOutbox {
 
     func consentWithdrawn(in env: AppEnvironment) {
         guard let account = env.auth.accountID, let entry = entry(account, in: env), entry.grant != nil else { return }
-        persist(Entry(meal: entry.meal, grant: nil), account: account, in: env)
+        persist(Entry(meal: entry.meal, grant: nil, withdrawalGeneration: env.consent.withdrawalRevision), account: account, in: env)
     }
 
     /// An explicit Save binds the draft to the current grant. Automatic replay never changes that binding.
@@ -84,11 +91,12 @@ final class NutritionMealOutbox {
               owner: AccountBinding) async throws -> NutritionMeal {
         guard owner.isCurrent(in: env), owner.account == account, env.accountDocuments != nil,
               env.flags.nutritionAccess != .unavailable, !isSending(meal, owner: owner) else { throw CancellationError() }
+        guard !discardFailed(account, in: env) else { throw NutritionInputError.discardFailed }
         guard !meal.items.isEmpty else { throw NutritionInputError.invalidMeal }
         if let prior = pending(account, in: env), prior != meal { throw NutritionInputError.pendingMeal }
         let gate = env.nutritionDiaryGate()
         let withdrawn = env.consentWithdrawn || gate == .gate(.consentRequired)
-        let draft = Entry(meal: meal, grant: withdrawn ? nil : env.confirmedConsent())
+        let draft = Entry(meal: meal, grant: withdrawn ? nil : env.confirmedConsent(), withdrawalGeneration: env.consent.withdrawalRevision)
         persist(draft, account: account, in: env)
         guard entry(account, in: env) == draft else { throw NutritionInputError.storage }
         guard env.connectivity.isOnline else { throw NutritionInputError.offline }
@@ -108,8 +116,10 @@ final class NutritionMealOutbox {
         let saved = try await env.auth.withBoundAccount(owner) {
             try await api.createNutritionMeal(meal) { @MainActor in
                 try Task.checkCancellation()
+                self.cache = nil
                 guard owner.isCurrent(in: env), !env.auth.isLeaving, !env.auth.isDeletingAccount, env.flags.nutritionAccess != .unavailable,
-                      env.nutritionDiaryGate() == nil, let grant = draft.grant, grant == env.confirmedConsent(),
+                      env.nutritionDiaryGate() == nil, self.isBound(draft, in: env),
+                      !self.discardFailed(account, in: env),
                       self.entry(account, in: env) == draft else { throw CancellationError() }
                 self.dispatched[owner] = meal.clientRequestId
             }
@@ -123,9 +133,41 @@ final class NutritionMealOutbox {
         return saved
     }
 
+    private func discardKey(_ account: String) -> String { "nutrition.discard.\(account)" }
+
+    func discardFailed(_ account: String, in env: AppEnvironment) -> Bool {
+        _ = revision
+        return env.defaults.string(forKey: discardKey(account)) != nil
+    }
+
     func discard(_ meal: NutritionMealWrite, account: String, in env: AppEnvironment) {
+        cache = nil
         guard pending(account, in: env) == meal, !isDispatched(meal, owner: AccountBinding(env)) else { return }
-        remove(account, in: env)
+        // Store only the request ID, before touching SwiftData. Even a failed removal followed by a relaunch cancels replay.
+        env.defaults.set(meal.clientRequestId.uuidString, forKey: discardKey(account))
+        retryDiscard(account, in: env)
+    }
+
+    func retryDiscard(_ account: String, in env: AppEnvironment) {
+        guard let id = env.defaults.string(forKey: discardKey(account)), let store = env.accountDocuments else { return }
+        let key = "nutrition.pending.\(account)"
+        cache = nil
+        revision += 1
+        do {
+            // A retry can find a replacement draft. Only remove the request that was discarded.
+            let live = store.document(Entry.self, key: key)
+            // A row that doesn't decode can never be sent: remove it rather than keep the marker (and block Save) forever.
+            let committed = try store.committedDocumentData(key: key).flatMap { try? APIClient.jsonDecoder.decode(Entry.self, from: $0) }
+            if [live, committed].compactMap({ $0 }).allSatisfy({ $0.meal.clientRequestId.uuidString == id }) {
+                store.removeDocument(key: key)
+                guard store.document(Entry.self, key: key) == nil, try store.committedDocumentData(key: key) == nil else { return }
+            } else if live?.meal.clientRequestId.uuidString == id || committed?.meal.clientRequestId.uuidString == id {
+                return
+            }
+            env.defaults.removeObject(forKey: discardKey(account))
+        } catch {
+            // Couldn't verify durable removal. The marker keeps the retry visible and the draft unsendable.
+        }
     }
 
     private func remove(_ account: String, in env: AppEnvironment) {
@@ -137,7 +179,7 @@ final class NutritionMealOutbox {
         let owner = AccountBinding(env)
         guard !owner.demo, let account = owner.account, env.flags.nutritionAccess != .unavailable, env.nutritionDiaryGate() == nil,
               env.connectivity.isOnline, let api = api ?? (env.api as? APIClient), let draft = entry(account, in: env),
-              let grant = draft.grant, grant == env.confirmedConsent() else { return }
+              !discardFailed(account, in: env), isBound(draft, in: env) else { return }
         _ = try? await send(draft, account: account, api: api, env: env, owner: owner)
     }
 }

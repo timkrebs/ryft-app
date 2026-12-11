@@ -12338,6 +12338,22 @@
         }
       }
     },
+    "Couldn't discard this draft. It won't be sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Entwurf konnte nicht verworfen werden. Er wird nicht gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't discard this draft. It won't be sent."
+          }
+        }
+      }
+    },
     "Couldn't load My Day." : {
       "comment" : "My Day: nothing cached and the read failed.",
       "localizations" : {
@@ -20810,6 +20826,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ wiederhergestellt. Die neue Übung bleibt im Plan."
+          }
+        }
+      }
+    },
+    "Retry discard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry discard"
           }
         }
       }

@@ -661,7 +661,7 @@ struct ScoringLedgerTests {
     /// (`touchedSoFar` is empty once the account is gone): cancelled by the account change, failed, or finished.
     /// #230 r1: no page leaves after the account went, so every ending stops before the third page.
     @Test(arguments: UploadEnding.allCases)
-    func anUploadThatEndsAfterTheAccountWentKeepsNoneOfItsDays(ending: UploadEnding) async {
+    func anUploadThatEndsAfterTheAccountWentKeepsNoneOfItsDays(ending: UploadEnding) async throws {
         let clock = TestClock(now: t0)
         let stream = HealthStream.quantity(.heartRate)
         let health = MockHealthStore(streams: [stream])
@@ -669,23 +669,43 @@ struct ScoringLedgerTests {
         health.pages = [stream: [Harness.night(), Harness.night(), Harness.night()]]
         let api = MockPlatformAPI()
         api.syncResponse = SyncResponse(samples: 2, sleep: 0, workouts: 0, daysTouched: [today])
-        // The second page is slow to answer.
-        api.beforeSync = { [api, clock] in if api.count("sync") == 2 { try? await clock.sleep(for: .seconds(1)) } }
-        let env = AppEnvironment.test(api: api, health: health, clock: clock)
+        let secondPage = RequestHold()
+        defer { secondPage.release() }
+        api.beforeSync = { [weak api] in
+            if api?.count("sync") == 2 { await secondPage.wait() }
+        }
+        let refused = Counter()
+        api.refuses = { [weak api] _ in
+            guard ending == .failed, api?.count("sync") == 2 else { return nil }
+            refused.add()
+            return APIError.http(422, "bad")
+        }
+        let authClient = MockAuthClient(session: .preview())
+        let defaults = try #require(UserDefaults(suiteName: "ryft.test.late-sync.\(UUID().uuidString)"))
+        let auth = AuthService(client: authClient, defaults: defaults, wipeLocalData: { _ in true },
+                               deleteRemoteAccount: { AccountDeleted(status: "deleted", authUserDeleted: true) },
+                               postAppleAuthorization: { _ in }, now: { clock.now() })
+        let env = AppEnvironment.test(api: api, health: health, clock: clock, auth: auth, defaults: defaults)
         let sync = SyncService.ungated(env: env)
         let run = Task { try await sync.upload() }
-        #expect(await eventually { clock.pendingSleeps == 1 && api.count("sync") == 2 }) // the first page accepted
-        await env.auth.signOut()
-        switch ending {
-        case .cancelled: sync.accountChanged() // cancels the upload
-        case .failed: api.failNext = APIError.http(422, "bad") // the third page
-        case .finished: break // the second and third pages are accepted
+        try #require(await eventually { secondPage.waiting == 1 })
+        await auth.signOut()
+        if ending == .cancelled { sync.accountChanged() }
+        let next = UUID()
+        authClient.emit(.signedIn, .preview(id: next))
+        try #require(await eventually { auth.accountID == next.uuidString })
+        secondPage.release()
+        if ending == .failed {
+            await #expect {
+                _ = try await run.value
+            } throws: { ($0 as? APIError)?.status == 422 }
+            #expect(refused.value == 1 && api.syncRequests.count == 1)
+        } else {
+            await #expect(throws: CancellationError.self) { _ = try await run.value }
+            #expect(api.count("sync") == 2)
         }
-        clock.advance(by: .seconds(1))
-        let touched = try? await run.value
-        #expect(api.count("sync") == 2)
-        #expect(touched == nil)
-        #expect(sync.lastDaysTouched.isEmpty)
+        #expect(sync.lastDaysTouched.isEmpty && sync.scoringLedger.isEmpty)
+        #expect(sync.lastError == nil && sync.lastErrorDetails == nil && sync.uploadFailure == nil && sync.phase == .idle)
     }
 
     @Test func aStatusReadAnswersTheWordsItWasRequestedAfter() {

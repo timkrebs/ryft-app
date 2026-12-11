@@ -181,7 +181,7 @@ final class TrainImportUploader {
             stop(.gated(hold))
             return false
         }
-        guard generation.demo || row.matches(env.confirmedConsent()) else {
+        guard generation.demo || row.matches(env.confirmedConsent(), generation: env.consent.withdrawalRevision) else {
             stop(.needsConfirmation)
             return false
         }
@@ -276,7 +276,7 @@ final class TrainImportUploader {
         let row = PendingImport(account: account, source: source, createdAt: env.clock.now(), timeZoneID: zone.identifier,
                                 duplicatesChecked: duplicatesChecked, payload: encoded.payload,
                                 progressData: encoded.progress, sessionsPerRequest: Self.sessionsPerRequest)
-        row.bind(to: withdrawal == env.consent.withdrawalRevision ? grant : nil)
+        row.bind(to: grant, generation: withdrawal)
         env.persistence.context.insert(row)
         env.persistence.save()
         loaded = Loaded(jobID: row.id, account: account, plan: plan, progress: ImportJobProgress())
@@ -316,8 +316,8 @@ final class TrainImportUploader {
         }
         guard isCurrent(owner, job: jobID), env.flags.newest(.trainImport), let row = job(id: jobID), row.finishedAt == nil else { return }
         if !owner.demo, withdrawal == env.consent.withdrawalRevision, !env.consentWithdrawn, gate(.data) == nil,
-           let grant = env.confirmedConsent(), !row.matches(grant) {
-            row.bind(to: grant)
+           let grant = env.confirmedConsent(), !row.matches(grant, generation: withdrawal) {
+            row.bind(to: grant, generation: withdrawal)
             env.persistence.save()
         }
         await clearNeedsAttention()
@@ -433,7 +433,7 @@ final class TrainImportUploader {
     static func consentWithdrawn(in env: AppEnvironment) {
         guard !env.isDemo, let account = env.auth.accountID,
               let row = jobs(account: account, in: env).first, row.finishedAt == nil else { return }
-        row.bind(to: nil)
+        row.bind(to: nil, generation: env.consent.withdrawalRevision)
         env.persistence.save()
     }
 

@@ -24,6 +24,10 @@ PR: `feat/beta-core-scope` (number in the PR).
   before each attempt; queued meals and imports are bound to their grant. A rollout teardown no longer deletes a
   photo draft. The Garmin page keeps the disconnect result (the open item from 2026-12-10). Simulator only; device
   check pending.
+- Done (2026-12-11, fix round r2, the last). A sticker lookup's 404 never confirms an erasure, only the DELETE does; a
+  weigh-in leaves only with an unchanged grant and no withdrawal in flight; a per-account withdrawal generation keeps
+  meals and imports from before a withdrawal unsendable across a relaunch; a discard that fails is shown with Retry
+  and the draft is never sent; the sign-out sync test delivers its 422. Simulator only; device check pending.
 - Open for the platform: deleting a sticker and reading it for that deletion must work while hydration is off for
   the account (see the review log).
 - Open. Platform D433 for the strain target. Ryft light (#229) rebases on this in `TodayView.swift`, `TodayTiles.swift`

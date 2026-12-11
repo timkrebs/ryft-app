@@ -42,7 +42,7 @@ enum NutritionDay {
 }
 
 enum NutritionInputError: LocalizedError, Equatable {
-    case invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, storage, offline
+    case invalidNumber, invalidGlucoseFile, glucoseConsent, mealConsent, invalidMeal, pendingMeal, discardFailed, storage, offline
 
     var errorDescription: String? {
         switch self {
@@ -51,6 +51,7 @@ enum NutritionInputError: LocalizedError, Equatable {
         case .glucoseConsent, .mealConsent: String(localized: "RYFT needs your consent first.")
         case .invalidMeal: String(localized: "Add at least one food and review its quantity before saving.")
         case .pendingMeal: String(localized: "Finish or discard your pending meal before saving a new one.")
+        case .discardFailed: String(localized: "Couldn't discard this draft. It won't be sent.")
         case .storage: String(localized: "RYFT couldn't save this meal draft on the device.")
         case .offline: String(localized: "You're offline. Connect to the internet to update Nutrition.")
         }
@@ -259,6 +260,14 @@ final class NutritionDiaryModel {
     var pendingNeedsResubmission: Bool {
         guard hasCurrentAccount, let env, let account else { return false }
         return env.mealOutbox.needsResubmission(account, in: env)
+    }
+    var discardFailed: Bool {
+        guard hasCurrentAccount, let env, let account else { return false }
+        return env.mealOutbox.discardFailed(account, in: env)
+    }
+    func retryDiscard() {
+        guard hasCurrentAccount, let env, let account else { return }
+        env.mealOutbox.retryDiscard(account, in: env)
     }
     var sendingPending: Bool {
         guard let env, let binding, let pending else { return false }

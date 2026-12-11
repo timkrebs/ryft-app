@@ -979,6 +979,10 @@ extension HydrationStore {
                     if error.isCancellation, !entry.write.isErasure,
                        !dataRouteAvailable || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
                     guard let response, let code = response.status else { throw error }
+                    if case .deleteTag(let id, let revision) = entry.write, response.code == .hydrationTagDeleted {
+                        try confirmTagErasure(entry, id: id, revision: revision)
+                        continue
+                    }
                     if entry.write.isErasure, code == 404 || code == 403 {
                         if let seconds = response.retryAfter, seconds > 0 { throw error }
                         // The server returns 204 even for an unknown ID. Keep the erasure owed and try the others.
@@ -1007,7 +1011,12 @@ extension HydrationStore {
                         continue
                     }
                     if code == 409, let conflict = response.code, try recordConflict(conflict, for: entry) { continue }
-                    guard Self.isDefinitive(response, write: entry.write) else { throw error }
+                    guard Self.isDefinitive(response) else { throw error }
+                    if case .deleteTag = entry.write {
+                        deferredErasures.insert(entry.id)
+                        rejected = error
+                        continue
+                    }
                     try remove(entry)
                     rejected = error
                 }
@@ -1195,10 +1204,10 @@ extension HydrationStore {
         try persist()
     }
 
-    private static func isDefinitive(_ error: APIError, write: HydrationWrite) -> Bool {
+    private static func isDefinitive(_ error: APIError) -> Bool {
         guard let status = error.status, (400..<500).contains(status), ![401, 408, 429].contains(status) else { return false }
         if status == 403 && (error.code == .appAttestRequired || error.code == .inviteRequired) { return false }
-        if status == 404 && error.code == nil && !write.isErasure { return false }
+        if status == 404 && error.code == nil { return false }
         return true
     }
 
@@ -1236,16 +1245,26 @@ extension HydrationStore {
             tag = try await request(as: owner, allowed: allowed) {
                 try await APIClient.$hydrationDeletionLookup.withValue(tagID) { try await api.hydrationTag(id: tagID) }
             }
-        } catch let error as APIError where error.status == 404 {
+        } catch let error as APIError where error.status == 404 || error.code == .hydrationTagDeleted {
             guard owns(owner), allowed(), case .deleteTag(_, let revision) = entry.write else { throw CancellationError() }
+            if error.code == .hydrationTagDeleted {
+                try confirmTagErasure(entry, id: tagID, revision: state.tags[tagID]?.revision ?? revision)
+                return
+            }
+            // A disabled route and an absent sticker both answer 404, even while the phone still has the old flag, so
+            // the 404 never confirms the erasure.
             refreshDeletionLookupFlag()
             guard deletionLookupFlag == true else {
                 deletionsWaitingForRollout.insert(entry.id)
                 return
             }
-            // After reopening, only a lookup made under the new flag can establish absence.
-            guard flagGeneration == deletionLookupFlagGeneration else { return }
-            try confirmTagErasure(entry, id: tagID, revision: state.tags[tagID]?.revision ?? revision)
+            // After reopening, only a lookup made under the new flag counts.
+            guard flagGeneration == deletionLookupFlagGeneration,
+                  let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+            // The confirmed DELETE settles it: 204 for a sticker that is gone, `409 revision_conflict` (the decision
+            // is asked again) for one that still exists behind a rollback.
+            state.queue[index].conflict = nil
+            try persist()
             return
         }
         guard allowed(), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }

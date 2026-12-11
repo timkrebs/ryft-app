@@ -325,16 +325,18 @@ final class SyncService {
             // Reads check the account and Apple Health choice. A send also names its already-read stream, so a
             // weigh-in waiting for credentials or another attempt still needs this account's sharing permission.
             let grant = env.confirmedConsent()
+            let withdrawal = env.consent.withdrawalRevision
             let declined: @Sendable (HealthStream?) async throws -> Bool = { @MainActor [weak self] stream in
                 guard let self, owner.isCurrent(in: self.env) else { throw CancellationError() }
                 if self.settings.healthIntroDeclined { return true }
                 guard stream == .quantity(.bodyMass) else { return false }
                 if let hold = self.gate() { throw SyncEngine.HeldAtGate(gate: hold) }
                 return env.flags.nutritionAccess != .full || !health.allowsBodyMassUpload(for: account)
-                    || env.confirmedConsent() != grant
+                    || grant == nil || env.confirmedConsent() != grant || env.consent.withdrawalRevision != withdrawal
+                    || env.consent.withdrawalUnresolvedSince != nil || env.consent.withdrawalInFlight
             }
             let result = try await engine.run(context, gate: gate, declined: declined) { [weak self] event in
-                await self?.apply(event, for: account)
+                await self?.apply(event, for: owner)
             }
             // The previous account's run: its days aren't the next account's (as on the error and cancel paths).
             guard owner.isCurrent(in: env) else { throw CancellationError() }
@@ -378,15 +380,17 @@ final class SyncService {
             advance(to: .idle)
             throw CancellationError()
         } catch {
+            let soFar = await engine.touchedSoFar
+            guard owner.isCurrent(in: env) else {
+                advance(to: .idle)
+                throw error
+            }
             lastError = error.localizedDescription
             lastErrorDetails = error.diagnosticDetails
-            let soFar = await engine.touchedSoFar
-            if auth.accountID == account {
-                lastDaysTouched = soFar
-                if let healthError = error as? HKError,
-                   healthError.code == .errorAuthorizationDenied || healthError.code == .errorAuthorizationNotDetermined {
-                    healthAccessDenied = true
-                }
+            lastDaysTouched = soFar
+            if let healthError = error as? HKError,
+               healthError.code == .errorAuthorizationDenied || healthError.code == .errorAuthorizationNotDetermined {
+                healthAccessDenied = true
             }
             advance(to: .failed)
             throw error
@@ -400,9 +404,9 @@ final class SyncService {
         return []
     }
 
-    private func apply(_ event: SyncEngine.Event, for account: String) {
+    private func apply(_ event: SyncEngine.Event, for owner: AccountBinding) {
         // A run of the previous account: its news isn't this account's.
-        guard auth.accountID == account else { return }
+        guard owner.isCurrent(in: env) else { return }
         switch event {
         case .reading(let stream):
             // A page read ahead while another uploads: the upload is what's happening.

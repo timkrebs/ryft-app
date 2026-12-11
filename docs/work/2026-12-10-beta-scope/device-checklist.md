@@ -45,3 +45,8 @@ Account: one of yours **not** on the nutrition allow-list, plus one that is (for
    "Disconnected" (and, if Garmin hasn't confirmed, "Revoking access at the provider is still pending").
 5. Rare, you'll likely not see it: a sticker you deleted offline that changed on another device shows a card in Privacy
    & data with Delete anyway (asks first) / Keep.
+
+## Fix round r2 (2026-12-11): what is new
+6. Nothing new to try by hand. If discarding a pending meal draft ever fails, Nutrition says "Couldn't discard this
+   draft. It won't be sent." with **Retry discard**. You can't trigger this on purpose (it needs a storage failure),
+   and Nutrition is off for the beta.

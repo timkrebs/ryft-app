@@ -288,7 +288,7 @@ struct TrainImportUploaderResumeTests {
         try #require(await h.run(ImportUploadPlan(sessions: sessions)))
         let row = try #require(h.jobs().first)
         if legacy {
-            row.bind(to: nil)
+            row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
             h.persistence.save()
         } else {
             let newGrant = Consent(policyVersion: MockData.policyVersion, grantedAt: h.clock.now().addingTimeInterval(1))
@@ -312,7 +312,7 @@ struct TrainImportUploaderResumeTests {
         consent.consented(to: grant.policyVersion, at: h.clock.now(), settled: true, grant: grant.grantedAt)
         try #require(await h.run(ImportUploadPlan(sessions: sessions)))
         let row = try #require(h.jobs().first)
-        try #require(row.matches(grant))
+        try #require(row.matches(grant, generation: h.env.consent.withdrawalRevision))
         consent.withdrawalUnresolved(since: h.clock.now())
         h.live.accountConsent = grant
         let user = try await h.live.me()
@@ -321,10 +321,10 @@ struct TrainImportUploaderResumeTests {
         let uploader = h.relaunch()
         h.flags.overrides[.trainImport] = true
         await uploader.resume()
-        #expect(h.requests.isEmpty && !row.matches(grant) && row.finishedAt == nil)
+        #expect(h.requests.isEmpty && !row.matches(grant, generation: h.env.consent.withdrawalRevision) && row.finishedAt == nil)
         #expect(uploader.status?.phase == .paused(.needsConfirmation))
         await uploader.tryAgain()
-        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)] && row.matches(grant))
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)] && row.matches(grant, generation: h.env.consent.withdrawalRevision))
     }
 
     @Test func oneRetryRevalidatesThePolicyBeforeBindingTheImport() async throws {
@@ -332,7 +332,7 @@ struct TrainImportUploaderResumeTests {
         let sessions = H.sessions(2)
         try #require(await h.run(ImportUploadPlan(sessions: sessions)))
         let row = try #require(h.jobs().first)
-        row.bind(to: nil)
+        row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
         h.persistence.save()
         let grant = try #require(h.env.confirmedConsent())
         let consent = h.env.consent
@@ -344,7 +344,7 @@ struct TrainImportUploaderResumeTests {
         h.uploader.gate = { _ in consent.isPolicyFresh(at: clock.now()) ? nil : .policyUnknown }
         h.flags.overrides[.trainImport] = true
         await h.uploader.tryAgain()
-        #expect(h.live.count("config") == 1 && row.matches(grant))
+        #expect(h.live.count("config") == 1 && row.matches(grant, generation: h.env.consent.withdrawalRevision))
         #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)])
     }
 
@@ -353,7 +353,7 @@ struct TrainImportUploaderResumeTests {
         let sessions = H.sessions(1)
         try #require(await h.run(ImportUploadPlan(sessions: sessions)))
         let row = try #require(h.jobs().first)
-        row.bind(to: nil)
+        row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
         h.persistence.save()
         await h.uploader.tryAgain()
         #expect(row.consentGrant == nil && h.requests.isEmpty)

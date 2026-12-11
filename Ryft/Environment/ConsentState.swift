@@ -89,7 +89,7 @@ enum UploadWrite: Sendable {
 ///   A `204` records the withdrawal and ends both holds. A refusal in the same session restores any earlier holds.
 ///   A new agreement ends both. So does a stored `GET /v1/me` asked for at or after the hold, or any stored
 ///   answer if the hold is dated after now. An answer that ends a hold without showing consent to the latest policy
-///   first records the withdrawal (`withdrawnAt`). Analytics keeps its hold while the `DELETE` is in flight.
+///   first records the withdrawal (`withdrawnAt`). Both holds stay while the `DELETE` is in flight.
 ///   Sign-out, expiry and account switches end the upload hold. The analytics hold stays for that account until
 ///   reconciliation, a new agreement or confirmed account deletion.
 /// - **Demo data** reads and writes nothing: the gate decides demo before the record (design.md §3.2).
@@ -210,11 +210,22 @@ final class ConsentState {
     /// Bumped by every write: whoever reads the record reads again.
     private(set) var revision = 0
     /// A Save or Try again that started before a withdrawal cannot bind the job after it.
-    private(set) var withdrawalRevision = 0
+    var withdrawalRevision: Int {
+        _ = revision
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return 0 }
+        return env.defaults.integer(forKey: Self.withdrawalGenerationKey(account))
+    }
+
+    // Zero is the original generation. A legacy binding without a generation can resume until the first withdrawal.
+    private static func withdrawalGenerationKey(_ account: String) -> String { "consent.withdrawal.generation.\(account)" }
+
+    private func advanceWithdrawalGeneration(in env: AppEnvironment, account: String) {
+        env.defaults.set(withdrawalRevision + 1, forKey: Self.withdrawalGenerationKey(account))
+    }
 
     /// A withdrawal's `DELETE` is out and its outcome isn't recorded on this phone yet (`withdrawalRequestStarted`,
     /// `withdrawalRequestEnded`): usage analytics counts it as withdrawn meanwhile (`AppEnvironment.analyticsPolicy`),
-    /// whatever a `GET /v1/me` stored during the flight shows (`heard` may end `withdrawalUnresolvedSince` then). In
+    /// whatever a `GET /v1/me` stored during the flight shows. In
     /// memory only: a relaunch while it's out forgets the count, and the stored holds still apply.
     /// Counted, not a flag: an earlier account's attempt that ends late (after a sign-out and another withdrawal) never
     /// ends a later one's.
@@ -590,13 +601,13 @@ final class ConsentState {
                 $0.agreement?.grantedAt = nil
             }
         }
-        if let env {
+        if !withdrawalInFlight, let env {
             let upload = withdrawalUnresolvedSince
             let analytics = analyticsWithdrawalHoldSince
             let now = env.clock.now()
             let resolvesUpload = upload.map { askedAt >= $0 || $0 > now } ?? false
             // A read while the DELETE is out may still show the consent it is about to remove.
-            let resolvesAnalytics = !withdrawalInFlight && (analytics.map { askedAt >= $0 || $0 > now } ?? false)
+            let resolvesAnalytics = analytics.map { askedAt >= $0 || $0 > now } ?? false
             if resolvesUpload || resolvesAnalytics {
                 if latestPolicyVersion == nil || user.consent?.policyVersion != latestPolicyVersion {
                     recordWithdrawal(at: askedAt)
@@ -613,9 +624,9 @@ final class ConsentState {
     /// `withdrawnAt`, kept per account in `env.defaults` outside the store.
     private func recordWithdrawal(at: Date) {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        advanceWithdrawalGeneration(in: env, account: account)
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
-        withdrawalRevision += 1
         env.mealOutbox.consentWithdrawn(in: env)
         TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()
@@ -633,9 +644,9 @@ final class ConsentState {
 
     /// Both holds start before the `DELETE` leaves. An unanswered attempt moves them to when it ended.
     func withdrawalUnresolved(since: Date) {
-        guard let env, !env.isDemo, env.auth.accountID != nil else { return }
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        advanceWithdrawalGeneration(in: env, account: account)
         setWithdrawalHolds(upload: since, analytics: since)
-        withdrawalRevision += 1
         env.mealOutbox.consentWithdrawn(in: env)
         TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()

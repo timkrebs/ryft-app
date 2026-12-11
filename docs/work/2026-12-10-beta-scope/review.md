@@ -97,3 +97,35 @@ even when none exists; the Apple Health opt-out's analytics source stays `settin
 Open for the platform: `docs/API_REQUESTS.md` → "Erasing a sticker while hydration is off": while off, the tag GET is
 404, so a conflicted offline deletion can only finish when stickers are back. A recognition draft left by a rollout
 expires after 24 h (`API.md`), so the rollout teardown leaves nothing lasting.
+
+## Round r2 (2026-12-11): the head architect's fix-only Codex review, the last round
+
+r1 #1, #6, #7, #8, #10, #11, #12 confirmed fixed. Codex wrote the fixes; its usage limit ran out during its self-review
+(locked until 2026-12-17), so the lead did the diff review against the classes and the gate.
+
+| Finding | Fix | Test (fails without the fix) |
+|---|---|---|
+| A stale flag's 404 marked a live sticker erased | A lookup 404 never confirms. Flag off: waits for the rollout. Flag on: the confirmed DELETE is sent with the known revision (204 = gone; 409 = asked again). A bare 404 on the DELETE, or another definitive 4xx, keeps the erasure queued. `hydration_tag_deleted` confirms. Lead change: Codex parked every flag-on 404 forever, which stranded a sticker deleted on another device. | `HydrationStoreTests.aLookup404WhileTheLocalFlagStaysOnNeverConfirmsTheErasure(stickerGone:)`, `explicitDeletionCodeConfirmsStickerErasure(onDelete:)` |
+| A prefetched weigh-in outlasted an in-flight withdrawal | `heard` resolves no hold while a withdrawal DELETE is out. At dispatch: non-nil grant, same grant, same withdrawal generation as at the run's start, no hold, nothing in flight. | `APIClientSyncDeclineTests` weigh-in cases `.withdrawal`, `.resolvedWithdrawal` |
+| Withdrawal and old bindings across a relaunch | A per-account withdrawal generation in `defaults`, written before the hold. Meals and imports record theirs. Older generations stay unsendable after the hold clears, until Save or Try again. A legacy record without one counts as generation 0. | `APIClientStatusTests.oldMealAndImportBindingsSurviveACrashButRequireExplicitResubmission(legacy:)` |
+| A failed discard left the meal eligible for POST | A per-account discard marker is written before the removal, checked before every dispatch and kept until a re-read of the live and committed store shows the draft gone. Nutrition shows "Couldn't discard this draft. It won't be sent." with Retry discard (EN + DE). | `APIClientStatusTests.refusedMealDiscardBlocksReplayUntilDurableRemoval(memoryOnlyRemoval:)` |
+| The sync failure test delivered no failure | The held second page answers 422 after sign-out and another sign-in. The test asserts the 422 arrived and that no days, error or phase reach the next account. `SyncService`'s catch keeps nothing for a previous account. | `ScoringLedgerTests.anUploadThatEndsAfterTheAccountWentKeepsNoneOfItsDays(ending:)` |
+
+Review classes: 1, 2 tested (weigh-in cases, generation test). 3 tested (sign-out sync test). 5, 6, 7 tested (sticker
+404 cases, refused discard). 10: the new strings are lint-checked (EN + DE), and Retry discard is a standard
+`GroupedRow` (44 pt). 4, 8 and 9 don't apply: no paid or notifying call, no logging, no versions.
+
+Code and security re-review of `5db8e9c9` (read-only): no blocking findings. Fixed: a stored draft that doesn't decode
+kept the discard marker forever and blocked Save; it is now removed.
+
+Residuals (the last round; for the head architect):
+- Delete anyway can't finish a conflicted deletion while hydration is off (platform).
+- Security, pre-existing, same class as the weigh-in: heart-rate, sleep and workout pages check the gate once per
+  page. A page waiting out a 503 `Retry-After` while the user withdraws can still leave before the platform commits
+  the `DELETE`. Fix: check `gate()` and `withdrawalInFlight` in `declined` for every stream (core sync, so not in
+  this round).
+- Pre-existing: a definitive 4xx (400, 410, 422) still drops a queued *log* erasure. A *sticker* erasure is now kept
+  instead, and retried at every flush with the failure line. The user has nothing that ends it.
+- `consent.withdrawal.generation.<id>` and `nutrition.discard.<id>` stay in defaults after account deletion
+  (tidiness; never logged). A discard marker that outlives a sign-out wipe shows a "Couldn't discard" card with no
+  draft until Retry discard clears it (rare: only after a failed removal).

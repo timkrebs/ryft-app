@@ -104,7 +104,7 @@ struct APIClientSyncDeclineTests {
     }
 
     enum WeighInChange: CaseIterable, Sendable {
-        case pilot, optOut, gate, account, grant
+        case pilot, optOut, gate, account, grant, withdrawal, resolvedWithdrawal
     }
 
     @MainActor
@@ -134,10 +134,35 @@ struct APIClientSyncDeclineTests {
         let sync = SyncService.ungated(env: env)
         let upload = Task { try await sync.upload() }
         try #require(await eventually { credentials.hold.waiting == 1 })
+        let platform = MockPlatformAPI()
+        platform.now = { clock.now() }
+        platform.accountConsent = grant
+        let deletion = RequestHold()
+        defer { deletion.release() }
+        var revoke: Task<Void, Error>?
         switch change {
         case .pilot: flags.overrides[.nutritionEnabled] = false
         case .optOut: health.bodyMassSharingAccount = nil
         case .gate: sync.gate = { .gate(.consentRequired) }
+        case .withdrawal, .resolvedWithdrawal:
+            env.consent.consented(to: grant.policyVersion, at: clock.now(), settled: true, grant: grant.grantedAt)
+            env.consent.withdrawalUnresolved(since: clock.now())
+            env.consent.withdrawalRequestStarted()
+            platform.beforeRevokeConsent = { await deletion.wait() }
+            revoke = Task { try await platform.revokeConsent() }
+            try #require(await eventually { deletion.waiting == 1 })
+            let user = try await platform.me()
+            try #require(user.consent == grant)
+            env.consent.heard(user, askedAt: clock.now())
+            #expect(env.consent.withdrawalUnresolvedSince != nil)
+            if change == .resolvedWithdrawal {
+                // Even if reconciliation finishes before credentials return, this page predates the withdrawal.
+                deletion.release()
+                try await revoke?.value
+                env.consent.withdrawalRequestEnded()
+                env.consent.heard(user, askedAt: clock.now())
+                #expect(env.consent.withdrawalUnresolvedSince == nil)
+            }
         case .account:
             let next = UUID()
             authClient.emit(.signedIn, .preview(id: next))
@@ -159,6 +184,12 @@ struct APIClientSyncDeclineTests {
         #expect(health.committed.isEmpty)
         let pending = try await health.nextPage(stream, after: nil, limit: 1)
         #expect(pending.delta.samples.map(\.value) == [sample.value])
+        if change == .withdrawal {
+            deletion.release()
+            try await revoke?.value
+            env.consent.withdrawalRequestEnded()
+            env.consent.consented(to: grant.policyVersion, at: clock.now(), settled: true, grant: grant.grantedAt)
+        }
         guard change != .account else { return }
         sync.gate = { nil }
         flags.overrides[.nutritionEnabled] = true

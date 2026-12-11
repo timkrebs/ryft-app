@@ -119,6 +119,15 @@ enum WireCoding {
     }
 }
 
+extension Persistence {
+    /// A fresh context reads committed documents even when the writer has unsaved changes.
+    func committedDocumentData(key: String) throws -> Data? {
+        var query = FetchDescriptor<CachedDocument>(predicate: #Predicate { $0.key == key })
+        query.fetchLimit = 1
+        return try ModelContext(container).fetch(query).first?.data
+    }
+}
+
 extension TrainStore {
     /// The read-model tables (wiped on sign-out with the rest of the store).
     static let readModels: [any PersistentModel.Type] = [CachedDay.self, CachedTrend.self, CachedInsight.self,

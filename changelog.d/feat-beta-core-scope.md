@@ -15,3 +15,4 @@
 - After you disconnect Garmin, its page keeps the result, including "Revoking access at the provider is still
   pending", instead of going blank.
 - Turning off meal recognition while a photo review is open no longer deletes the draft you were looking at.
+- If discarding a pending meal draft fails, Nutrition says so and offers Retry discard; the draft is never sent.

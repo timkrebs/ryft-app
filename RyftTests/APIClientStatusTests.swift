@@ -204,8 +204,9 @@ struct APIClientStatusTests {
     }
 
     @MainActor
-    private func queuedMeal(credentials: HeldCredentials) async throws -> (AppEnvironment, NutritionDiaryModel, NutritionMealWrite, APIClient) {
-        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), flags: [.nutritionDiaryEnabled: true], online: false)
+    private func queuedMeal(credentials: HeldCredentials, persistence: Persistence? = nil) async throws
+        -> (AppEnvironment, NutritionDiaryModel, NutritionMealWrite, APIClient) {
+        let env = AppEnvironment.test(clock: TestClock(now: MockData.today), flags: [.nutritionDiaryEnabled: true], online: false, persistence: persistence)
         let grant = Consent(policyVersion: MockData.policyVersion, grantedAt: env.clock.now())
         env.confirmedConsent = { grant }
         let api = client(credentials: credentials, status: APIStatus())
@@ -281,6 +282,100 @@ struct APIClientStatusTests {
         #expect(StubURLProtocol.requests.isEmpty)
         let account = try #require(env.auth.accountID)
         #expect(NutritionMealOutbox().pending(account, in: env) == nil)
+    }
+
+    @MainActor
+    @Test(arguments: [false, true])
+    func refusedMealDiscardBlocksReplayUntilDurableRemoval(memoryOnlyRemoval: Bool) async throws {
+        let documents = DocumentRefusingPersistence(base: TrainStore(inMemory: true))
+        let credentials = HeldCredentials()
+        defer { credentials.hold.release() }
+        let (env, diary, meal, api) = try await queuedMeal(credentials: credentials, persistence: documents)
+        let account = try #require(env.auth.accountID)
+        let replay = Task { await env.mealOutbox.resume(in: env, api: api) }
+        try #require(await eventually { credentials.hold.waiting == 1 })
+        documents.refuses = true
+        documents.hidesRefusedRemoval = memoryOnlyRemoval
+        diary.discardPending(meal)
+        #expect(diary.discardFailed)
+        credentials.hold.release()
+        await replay.value
+        #expect(StubURLProtocol.requests.isEmpty)
+
+        let reopened = AppEnvironment.test(clock: TestClock(now: env.clock.now()), auth: env.auth, flags: [.nutritionDiaryEnabled: true],
+                                          persistence: documents.base, defaults: env.defaults)
+        reopened.confirmedConsent = env.confirmedConsent
+        let next = NutritionDiaryModel(env: reopened, api: api, account: account, timezone: "UTC")
+        await reopened.mealOutbox.resume(in: reopened, api: api)
+        #expect(next.pending == meal && next.discardFailed)
+        await #expect(throws: NutritionInputError.discardFailed) { try await next.create(meal) }
+        #expect(StubURLProtocol.requests.isEmpty)
+        next.retryDiscard()
+        #expect(next.pending == nil && !next.discardFailed)
+        #expect(try documents.base.committedDocumentData(key: "nutrition.pending.\(account)") == nil)
+    }
+
+    @MainActor
+    @Test(arguments: [false, true])
+    func oldMealAndImportBindingsSurviveACrashButRequireExplicitResubmission(legacy: Bool) async throws {
+        let clock = TestClock(now: MockData.today)
+        let h = ImportUploadHarness(flag: false, clock: clock)
+        let account = h.account
+        let grant = try #require(h.env.confirmedConsent())
+        h.env.consent.consented(to: grant.policyVersion, at: clock.now(), settled: true, grant: grant.grantedAt)
+        let sessions = ImportUploadHarness.sessions(2)
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let row = try #require(h.jobs().first)
+        if legacy {
+            row.withdrawalGeneration = nil
+            try #require(h.persistence.save())
+        }
+
+        let api = client(status: APIStatus())
+        let fixture = try APIClient.jsonDecoder.decode(NutritionMeal.self, from: Data(NutritionDiaryFixtures.meal.utf8))
+        let meal = NutritionMealWrite(clientRequestId: fixture.clientRequestId, consumedAt: clock.now(), timezone: "UTC", mealType: "dinner",
+                                      inputMethod: "manual_search", name: "", notes: "",
+                                      items: [.init(foodId: NutritionDiaryFixtures.foodID, quantity: 150, unit: "g")])
+        h.flags.overrides[.nutritionDiaryEnabled] = true
+        h.env.nutritionDiaryGate = { nil }
+        h.connectivity.update(false)
+        let editor = NutritionDiaryModel(env: h.env, api: api, account: account, timezone: "UTC")
+        await #expect(throws: NutritionInputError.offline) { try await editor.create(meal) }
+        if legacy {
+            struct LegacyEntry: Encodable {
+                let meal: NutritionMealWrite
+                let grant: Consent
+            }
+            h.persistence.saveDocument(LegacyEntry(meal: meal, grant: grant), key: "nutrition.pending.\(account)", at: clock.now())
+        }
+
+        // Simulate exit after the defaults write: neither document store write reaches the surviving store.
+        let interrupted = AppEnvironment.test(clock: clock, auth: h.auth, defaults: h.env.defaults)
+        interrupted.consent.withdrawalUnresolved(since: clock.now())
+        let reopened = AppEnvironment.test(api: h.live, clock: clock, auth: h.auth, flags: [.nutritionDiaryEnabled: true, .trainImport: true],
+                                          persistence: h.persistence, defaults: h.env.defaults)
+        reopened.confirmedConsent = { grant }
+        try #require(reopened.consent.withdrawalUnresolvedSince != nil)
+        h.live.accountConsent = grant
+        reopened.consent.heard(try await h.live.me(), askedAt: clock.now())
+        try #require(reopened.consent.withdrawalUnresolvedSince == nil && !reopened.consentWithdrawn)
+        let uploader = TrainImportUploader(env: reopened)
+        uploader.gate = { _ in nil }
+        StubURLProtocol.script([.init(status: 200, body: Data(NutritionDiaryFixtures.meal.utf8))])
+        await reopened.mealOutbox.resume(in: reopened, api: api)
+        await uploader.resume()
+        let diary = NutritionDiaryModel(env: reopened, api: api, account: account, timezone: "UTC")
+        #expect(diary.pending == meal && diary.pendingNeedsResubmission && StubURLProtocol.requests.isEmpty)
+        #expect(uploader.status?.phase == .paused(.needsConfirmation) && h.requests.isEmpty)
+
+        clock.advance(by: .seconds(1))
+        let fresh = Consent(policyVersion: grant.policyVersion, grantedAt: clock.now())
+        reopened.consent.consented(to: fresh.policyVersion, at: clock.now(), settled: true, grant: fresh.grantedAt)
+        reopened.confirmedConsent = { fresh }
+        _ = try await diary.create(meal)
+        await uploader.tryAgain()
+        #expect(diary.pending == nil && StubURLProtocol.requests.compactMap(\.httpMethod) == ["POST"])
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)] && uploader.status?.phase == .finished)
     }
 
     @MainActor

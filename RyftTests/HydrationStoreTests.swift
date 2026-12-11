@@ -349,17 +349,44 @@ struct HydrationStoreTests {
         return (rig, tag, conflict.id, drink)
     }
 
-    @Test func aMissingConfirmedStickerFinishesItsErasure() async throws {
+    /// The lookup's 404 can mean "hydration off" (a server rollback the phone hasn't heard of) or "gone". It never
+    /// confirms the erasure: only the confirmed DELETE does, which answers 204 for a gone sticker and
+    /// `409 revision_conflict` for one that still exists.
+    @Test(arguments: [false, true])
+    func aLookup404WhileTheLocalFlagStaysOnNeverConfirmsTheErasure(stickerGone: Bool) async throws {
         let (rig, tag, decision, drink) = try await queuedStickerConflict()
         (rig.env.flags as? StaticFlags)?.overrides[.hydrationEnabled] = true
         rig.env.hydrationGate = { $0 == .erasure ? nil : .gate(.consentRequired) }
-        rig.api.getTag = { _ in throw APIError.http(404, "", retryAfter: 30) }
+        rig.api.getTag = { _ in throw APIError.http(404, "") }
+        if stickerGone { rig.api.delete = nil }
         rig.store.resolveDeletion(decision, deleteAnyway: true)
         await rig.store.sync()
-        #expect(rig.api.calls == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .changes("seed")])
-        #expect(rig.store.deletionConflicts.isEmpty && !rig.defaultsHaveDeletes)
-        #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == 1 && rig.disk?.tags[tag.tagId] == nil)
-        #expect(rig.disk?.queue.map(\.write.logID) == [drink])
+        try #require(rig.env.knownHydrationFlag == true)
+        #expect(Array(rig.api.calls.prefix(3)) == [.deleteTag(tag.tagId, 1), .getTag(tag.tagId), .deleteTag(tag.tagId, 1)])
+        if stickerGone {
+            #expect(rig.store.isTombstoned(tag.tagId) && !rig.defaultsHaveDeletes)
+            #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == 1 && rig.disk?.queue.map(\.write.logID) == [drink])
+        } else {
+            // The server still has it: the deletion stays queued and the user is asked again.
+            #expect(rig.defaultsHaveDeletes)
+            #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == nil && rig.disk?.queue.map(\.write.logID) == [nil, drink])
+            #expect(rig.store.deletionConflicts.first?.decided == false)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func explicitDeletionCodeConfirmsStickerErasure(onDelete: Bool) async throws {
+        let (rig, tag, decision, _) = try await queuedStickerConflict()
+        let gone = APIError.http(409, "", code: .hydrationTagDeleted)
+        rig.api.getTag = { _ in
+            if !onDelete { throw gone }
+            return rig.tag(id: tag.tagId, revision: 4)
+        }
+        rig.api.delete = { _ in throw gone }
+        rig.store.resolveDeletion(decision, deleteAnyway: true)
+        await rig.store.sync()
+        #expect(!rig.defaultsHaveDeletes && rig.store.isTombstoned(tag.tagId))
+        #expect(rig.disk?.confirmedTagDeletes[tag.tagId] == (onDelete ? 4 : 1))
     }
 
     private func accountFlagEnvironment(_ rig: HydrationRig) -> (AppEnvironment, FlagStore) {

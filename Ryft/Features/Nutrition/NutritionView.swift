@@ -99,7 +99,7 @@ struct NutritionQuickLogView: View {
 
     init(model: NutritionDiaryModel, api: APIClient, closeMealEditor: @escaping () -> Void) {
         _model = State(initialValue: model)
-        _showsDiary = State(initialValue: model.pending != nil)
+        _showsDiary = State(initialValue: model.pending != nil || model.discardFailed)
         self.api = api
         self.closeMealEditor = closeMealEditor
     }
@@ -233,7 +233,7 @@ struct NutritionView: View {
             }
             if let daily = model.daily { dayTotals(daily) }
             if model.loading && model.daily == nil { ProgressView().accessibilityLabel(Text("Loading nutrition")) }
-            if model.pending != nil { pendingCard }
+            if model.pending != nil || model.discardFailed { pendingCard }
             mealCard
             if model.canLogMeal {
                 PillButton(Text("Log meal"), systemImage: "plus") { editor = NutritionMealEditorRoute() }
@@ -301,7 +301,17 @@ struct NutritionView: View {
         }
     }
 
-    private var pendingCard: some View {
+    @ViewBuilder private var pendingCard: some View {
+        if model.discardFailed {
+            GroupedCard(Text("Pending meal"), footer: Text("Couldn't discard this draft. It won't be sent.")) {
+                GroupedRow.action(Text("Retry discard"), systemImage: "trash", action: model.retryDiscard)
+            }
+        } else {
+            pendingSaveCard
+        }
+    }
+
+    private var pendingSaveCard: some View {
         let needsSave = model.pendingNeedsResubmission
         let footer = needsSave ? Text("This draft is on this device. Save it again to log the meal.")
             : Text("Your draft is saved on this device. Retry to finish logging it.")

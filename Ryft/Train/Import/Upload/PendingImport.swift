@@ -15,6 +15,7 @@ final class PendingImport {
     /// Absent on older jobs. Only an explicit retry can bind them to a confirmed grant.
     var consentVersion: String?
     var consentGrant: String?
+    var withdrawalGeneration: Int?
 
     /// The zone the preview named.
     var timeZoneID: String
@@ -46,14 +47,15 @@ final class PendingImport {
         resultSeen = false
     }
 
-    func bind(to consent: Consent?) {
+    func bind(to consent: Consent?, generation: Int) {
+        withdrawalGeneration = generation
         consentVersion = consent?.policyVersion
         consentGrant = consent?.grant
     }
 
-    func matches(_ consent: Consent?) -> Bool {
+    func matches(_ consent: Consent?, generation: Int) -> Bool {
         guard let consent else { return false }
-        return consentVersion == consent.policyVersion && consentGrant == consent.grant
+        return (withdrawalGeneration ?? 0) == generation && consentVersion == consent.policyVersion && consentGrant == consent.grant
     }
 }
 
