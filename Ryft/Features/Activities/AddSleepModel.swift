@@ -109,7 +109,8 @@ final class AddSleepModel: Identifiable {
         let existing = targetDay == editedDay ? Night.none : night(targetDay)
         return Self.issues(bed: bed, wake: wake, now: now, earliestWake: earliestWake, existing: existing)
     }
-    var canSave: Bool { issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
+    var enabled: Bool { env.flags.newest(.activitiesManual) }
+    var canSave: Bool { enabled && issues.isEmpty && !isSaving && !didSave && !trackerHasNight }
 
     /// Loads the wake day's detail when it isn't on this iPhone, so its night can be checked (the sheet runs this
     /// whenever the wake day changes). Offline it stays unchecked, and Save waits.
@@ -175,6 +176,7 @@ final class AddSleepModel: Identifiable {
 
     /// Delete this entry (after the confirmation).
     func delete() {
+        guard enabled else { return }
         guard let editedDay else { return }
         env.uploader.sleepDeleted(day: editedDay)
     }

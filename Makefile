@@ -19,7 +19,7 @@ test: config
 
 # Both SVG marks compile the geometry the app draws.
 MARK_SOURCES := Ryft/Design/RyftMark.swift Ryft/Design/Ryft/RyftPixelR.swift
-ICON_SOURCES := scripts/icon-spec.swift
+ICON_SOURCES := scripts/icon-spec.swift Ryft/Design/Ryft/RyftPixelR.swift
 ICON_PREVIEW := build/icon-preview
 
 .build/render-icon: scripts/render-icon.swift $(ICON_SOURCES)
@@ -30,11 +30,11 @@ ICON_PREVIEW := build/icon-preview
 	mkdir -p .build
 	swiftc -parse-as-library -o $@ $^
 
-# The app icon "M1" (Nocturne): "RYFT" in Satoshi Light, #F2F1EC on #0A0C0B, 0.02 em tracking, 27.3 % of the tile
-# (about 279 px on 1024), no mark. Light, Dark and Tinted are the same image, written as the three 1024 PNGs into the
-# asset catalog; the icon also scaled to 180, 120, 60 and 40 px into build/icon-preview/ for review. Needs
-# Ryft/Resources/Fonts/Satoshi-Light.otf (make fonts) and fails without it, never falling back to another face. The
-# tools read the colours from Ryft/Assets.xcassets, so they run from the repo root.
+# The app icon (Ryft light, ADR 0031 §5): the pixel R from RyftPixelR.cells, 90 px cells (360 x 450 px, 43.9 % of the
+# tile's height), centred at (332, 287) on a full-bleed 1024 px square. Light is RyftInk on RyftPaper, Dark RyftPaper on
+# RyftInk, Tinted white on black; written as the three 1024 PNGs into the asset catalog, plus each scaled to 180, 120,
+# 60 and 40 px into build/icon-preview/ for review. No fonts needed. The tool reads the colours from
+# Ryft/Assets.xcassets, so it runs from the repo root. RyftTests/AppIconTests.swift checks the committed PNGs.
 icon: .build/render-icon
 	mkdir -p $(ICON_PREVIEW)
 	.build/render-icon --previews $(ICON_PREVIEW)

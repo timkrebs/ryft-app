@@ -162,7 +162,7 @@ struct MockStatusSwitchTests {
     private static let berlinMorning = Date(timeIntervalSince1970: 1_796_288_400)
 
     private func api(now: Date = berlinMorning) -> MockPlatformAPI {
-        let api = MockPlatformAPI()
+        let api = MockPlatformAPI(flags: ["today.recommendation": true])
         api.now = { now }
         api.recoveryTimeZone = "Europe/Berlin"
         return api

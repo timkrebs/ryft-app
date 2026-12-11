@@ -62,7 +62,7 @@ struct DevicesAndSyncView<Header: View, Extra: View>: View {
                 }
                 seen.padding(.top, DevicesSpec.seenGap)
                 health.padding(.top, GroupedListSpec.groupSpacing)
-                if showDirectConnections {
+                if showDirectConnections, direct.current == nil || !direct.providers.isEmpty || direct.loadFailure != nil {
                     directConnections.padding(.top, GroupedListSpec.groupSpacing)
                 }
                 #if DEBUG
@@ -87,6 +87,9 @@ struct DevicesAndSyncView<Header: View, Extra: View>: View {
             direct.setAccount(account)
             if case .provider = route { route = nil }
         }
+        .onChange(of: route) { old, new in
+            if case .provider = old, old != new { direct.clearActionFeedback() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await refreshDirectConnections() } }
         }
@@ -109,20 +112,9 @@ struct DevicesAndSyncView<Header: View, Extra: View>: View {
         case .check:
             if let check { TrackerCheckView(model: check, placement: placement.pushed) }
         case .provider(let id):
-            if let api = directAPI, direct.account == directAccount, let row = direct.providers.first(where: { $0.id == id }) {
-                DirectProviderDetailView(row: row, placement: placement.pushed, online: env.connectivity.isOnline,
-                                         loading: direct.loading, working: direct.activeProvider == id,
-                                         busy: direct.activeProvider != nil, failure: direct.actionFailure ?? direct.loadFailure,
-                                         revocationPending: direct.revocationPending,
-                                         refresh: { await refreshDirectConnections() },
-                                         connect: {
-                                             guard direct.account == directAccount else { return }
-                                             await direct.link(id, api: api, browser: DirectConnectionWebSession(), now: { env.clock.now() })
-                                         },
-                                         disconnect: {
-                                             guard direct.account == directAccount else { return }
-                                             await direct.unlink(id, api: api)
-                                         })
+            if let api = directAPI {
+                DirectProviderPage(id: id, direct: direct, api: api, account: directAccount, placement: placement.pushed,
+                                   refresh: { await refreshDirectConnections() })
             }
         case .syncDetails:
             SyncDetailsView(model: screens.profile.syncDetails, placement: placement.pushed)
@@ -420,12 +412,43 @@ private struct SourceRowView: View {
     }
 }
 
+/// A pushed provider page. It reads the model in its own body, so it follows every change: values handed over in the
+/// destination closure were a snapshot, and after a disconnect the page kept the refresh's "loading", Connect disabled.
+private struct DirectProviderPage: View {
+    @Environment(\.appEnvironment) private var env
+    let id: String
+    let direct: DirectConnectionsModel
+    let api: any DirectConnectionsAPI
+    let account: String?
+    let placement: DevicesPagePlacement
+    let refresh: () async -> Void
+
+    var body: some View {
+        if let row = direct.detailRow(for: id, account: account) {
+            DirectProviderDetailView(row: row, placement: placement, online: env.connectivity.isOnline,
+                                     loading: direct.loading, working: direct.activeProvider == id,
+                                     busy: direct.activeProvider != nil, failure: direct.actionFailure ?? direct.loadFailure,
+                                     revocationPending: direct.revocationPending(for: id),
+                                     refresh: refresh,
+                                     connect: {
+                                         guard direct.account == account else { return }
+                                         await direct.link(id, api: api, browser: DirectConnectionWebSession(), now: { env.clock.now() })
+                                     },
+                                     disconnect: {
+                                         guard direct.account == account else { return }
+                                         await direct.unlink(id, api: api)
+                                     })
+        }
+    }
+}
+
 // Previews only: `MockDevicesStates` is a debug type, and a Release build has no previews.
 #if DEBUG
 #Preview("Devices & sync · two trackers") {
     let g = MockDevicesStates.graph(later: ["oura"])
     NavigationStack { DevicesAndSyncView(model: g.devices) }
         .previewEnvironment(g.state)
+        .preferredColorScheme(.dark)
 }
 
 #Preview("Devices & sync · none chosen") {

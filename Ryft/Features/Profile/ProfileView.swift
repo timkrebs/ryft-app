@@ -10,7 +10,7 @@ struct ProfileView: View {
 
     @State private var prompts = ProfilePrompts()
     @State private var legal: LegalPage?
-    @State private var path: NavigationPath
+    @State private var path: [ProfileRoute]
 
     private var model: ProfileViewModel { screens.profile }
     private let onDone: (() -> Void)?
@@ -24,9 +24,7 @@ struct ProfileView: View {
     /// Previews and hosted tests can start with a page already on the stack.
     init(initialRoute: ProfileRoute? = nil, onDone: (() -> Void)? = nil) {
         self.onDone = onDone
-        var path = NavigationPath()
-        if let initialRoute { path.append(initialRoute) }
-        _path = State(initialValue: path)
+        _path = State(initialValue: initialRoute.map { [$0] } ?? [])
     }
 
     #if DEBUG
@@ -45,7 +43,12 @@ struct ProfileView: View {
             }
             // Every page goes on `path`, Sync details too: a `navigationDestination(isPresented:)` in this path-bound
             // stack re-rendered the pushed page on every frame (thousands of body passes after one tap, 2026-12-04).
-            .navigationDestination(for: ProfileRoute.self) { destination($0) }
+            .navigationDestination(for: ProfileRoute.self) { route in
+                if route.isAvailable(in: env.flags) { destination(route) }
+            }
+        }
+        .onChange(of: path.firstIndex(where: { !$0.isAvailable(in: env.flags) }), initial: true) { _, unavailable in
+            if let unavailable { path.removeSubrange(unavailable...) }
         }
         // Log out's Sign-in methods, from the pill or from the Account page's row: on top of whatever is shown.
         .onChange(of: prompts.pushedRoute) { _, route in
@@ -174,9 +177,10 @@ struct ProfileView: View {
         }
     }
 
-    /// What the delete alert says about RYFT Plus: from the account's cached server `plus`, whatever `plus.enabled` says.
+    /// What the delete alert says about RYFT Plus: from the account's cached subscription while Plus is available.
     private var deletionWarning: PlusProfilePresentation.DeletionWarning {
-        PlusProfilePresentation.deletionWarning(plus: model.accountPlus, now: env.clock.now(), isDemo: model.demoMode)
+        PlusProfilePresentation.deletionWarning(plus: model.accountPlus, now: env.clock.now(), isDemo: model.demoMode,
+                                               plusEnabled: env.flags.newest(.plusEnabled))
     }
 
     // MARK: - the page
@@ -325,7 +329,7 @@ extension ProfileRowFacts {
         let showsPlus = plus.map {
             PlusProfilePresentation.showsSlot(state: $0.store.state, canPresentOffer: $0.canPresent,
                                               canRestore: $0.store.usesStoreKit, isSignedIn: model.isSignedIn,
-                                              isDemo: model.demoMode)
+                                              isDemo: model.demoMode, plusEnabled: $0.store.flagAllowsStoreKit)
         } ?? false
         // Profile's own Health rows show only without tracker setup, so `canAskForHealth` is the model's.
         self.init(isSignedIn: model.isSignedIn, showsPlus: showsPlus, devicesEnabled: model.devices.isEnabled,

@@ -20,7 +20,7 @@ final class CoachSetupUITests: XCTestCase {
     }
 
     private func launch(_ scenario: String, tab: String = "today") -> XCUIApplication {
-        launchDemo(extra: ["-RyftFlags", "app.structure_v2,today.recommendation", "-RyftTab", tab, "-RyftCoachBrief", scenario])
+        launchDemo(extra: ["-RyftFlags", "app.structure_v2,today.recommendation,nutrition.diary_enabled", "-RyftTab", tab, "-RyftCoachBrief", scenario])
     }
 
     /// Polls `condition` (a tenth of a second apart) until it holds or `timeout` passes; true when it held.
@@ -174,7 +174,7 @@ final class CoachSetupUITests: XCTestCase {
         }
     }
 
-    private func launchForShots(_ setting: ShotSetting, scenario: String, flags: String = "app.structure_v2,today.recommendation",
+    private func launchForShots(_ setting: ShotSetting, scenario: String, flags: String = "app.structure_v2,today.recommendation,nutrition.diary_enabled",
                                 extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
         var arguments = ["-demoMode", "YES", "-coachMarks.today.done", "YES",
@@ -255,7 +255,7 @@ final class CoachSetupUITests: XCTestCase {
     /// account's `GET /v1/me` serves it while `today.recommendation` is on.
     @MainActor
     private func shootTheNotifications(_ setting: ShotSetting) {
-        let app = launchForShots(setting, scenario: "mara", flags: "app.structure_v2,today.recommendation,notifications.reminders")
+        let app = launchForShots(setting, scenario: "mara", flags: "app.structure_v2,today.recommendation,nutrition.diary_enabled,notifications.reminders")
         openProfileSheet(in: app, timeout: wait)
         let notifications = app.buttons["profile.notifications"]
         XCTAssertTrue(notifications.waitForExistence(timeout: wait), "Profile's Notifications row")

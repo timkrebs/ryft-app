@@ -25,6 +25,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     private var generation = 0
     private var externalWater: [String: Int] = [:]
     private var denied = false
+    private var stopFailed = false
     private(set) var isRequestingAccess = false
     @ObservationIgnored private weak var store: HydrationStore?
     @ObservationIgnored private var tail: Task<Void, Never>?
@@ -44,25 +45,46 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     nonisolated static func stateKey(_ account: String) -> String { "hydration.health.\(account)" }
 
     var isAvailable: Bool { env.hydrationEnabled && activeBinding != nil && health.isAvailable }
-    var writesEnabled: Bool { owner != nil && isAvailable && settings.writesEnabled && health.canWrite(.water) }
+    var hasStoredWriteOptIn: Bool { owner != nil && settings.writesEnabled }
+    var offersPrivacyOptOut: Bool { !env.hydrationEnabled && hasStoredWriteOptIn }
+    var optOutError: String? {
+        owner != nil && stopFailed ? String(localized: "RYFT couldn't save this change. Try again.") : nil
+    }
+    var writesEnabled: Bool { hasStoredWriteOptIn && isAvailable && !stopFailed && health.canWrite(.water) }
     var writeAccessDenied: Bool {
         owner != nil && isAvailable && (denied || (settings.writesEnabled && !health.canWrite(.water)))
     }
 
-    func setWritesEnabled(_ on: Bool) async {
-        guard let owner = prepareAccount(), isAvailable else { return }
-        guard on else {
-            let wasEnabled = settings.writesEnabled
-            cancelSaves()
-            settings.writesEnabled = false
-            settings.writeSession = nil
-            denied = false
-            persist()
-            if wasEnabled { env.analytics.track(.hydrationAction(.healthWriteOff, source: .settings)) }
-            retryPending()
+    func stopWriting() {
+        guard let owner = prepareAccount(), let account = owner.binding.account else { return }
+        cancelPending()
+        var updated = settings
+        updated.writesEnabled = false
+        updated.writeSession = nil
+        do {
+            try journal.cancelSaves(account: journal.accountKey(account))
+        } catch {
+            stopFailed = true
             return
         }
-        guard !isRequestingAccess else { return }
+        let key = Self.stateKey(account)
+        guard let disk = env.accountDocuments, let data = WireCoding.encode(updated) else { stopFailed = true; return }
+        disk.saveDocumentData(data, key: key, at: env.clock.now())
+        guard disk.save(), !env.isLive || disk.isDurable, disk.document(Settings.self, key: key)?.writesEnabled == false else {
+            stopFailed = true
+            return
+        }
+        let wasEnabled = settings.writesEnabled
+        settings = updated
+        stopFailed = false
+        denied = false
+        if wasEnabled { env.analytics.track(.hydrationAction(.healthWriteOff, source: .settings)) }
+        retryPending()
+    }
+
+    func setWritesEnabled(_ on: Bool) async {
+        guard on else { stopWriting(); return }
+        guard let owner = prepareAccount(), isAvailable, !isRequestingAccess else { return }
         isRequestingAccess = true
         await enqueue(as: owner) { sync in
             defer { if sync.owner == owner { sync.isRequestingAccess = false } }
@@ -74,7 +96,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
                     if sync.owner == owner { sync.denied = !sync.health.canWrite(.water) }
                     return
                 }
-                guard sync.owner == owner else { return }
+                guard sync.owner == owner, sync.isAvailable else { return }
                 sync.settings.requestedAccess = true
             }
             let allowed = sync.health.canWrite(.water)
@@ -91,6 +113,7 @@ final class HealthKitHydrationSync: HydrationHealthSink, HydrationExternalWater 
     func accountChanged() {
         cancelSaves()
         denied = false
+        stopFailed = false
         externalWater = [:]
         restoreAccount()
         retryPending()

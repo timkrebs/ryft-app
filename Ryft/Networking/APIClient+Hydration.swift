@@ -14,6 +14,8 @@ protocol HydrationAPI {
 }
 
 extension APIClient: HydrationAPI {
+    @TaskLocal static var hydrationDeletionLookup: UUID?
+
     private static let hydrationCursorCharacters = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
 

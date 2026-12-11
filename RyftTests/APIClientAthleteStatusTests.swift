@@ -84,6 +84,29 @@ struct APIClientAthleteStatusTests {
         #expect(AthleteStatusURLProtocol.requests.count == 1, "one attempt: a 403 is never retried")
     }
 
+    @Test(arguments: [true, false], [APIErrorCode.consentRequired, .inviteRequired])
+    func nutritionCoaching403OnlyReportsInviteRequired(briefing: Bool, code: APIErrorCode) async throws {
+        let status = APIStatus()
+        let log = observed(status)
+        let api = client(status)
+        AthleteStatusURLProtocol.script(status: 403, body: codeBody(code.rawValue))
+        await #expect {
+            if briefing {
+                _ = try await api.nutritionBriefing()
+            } else {
+                _ = try await api.nutritionGuidance()
+            }
+        } throws: { error in error.gate == code }
+        if code == .inviteRequired {
+            #expect(status.gates == [.inviteRequired] && status.inviteBlocked)
+            #expect(log.calls.map(\.0) == [.inviteRequired] && log.calls.map(\.1) == [true])
+        } else {
+            #expect(status.gates.isEmpty && !status.inviteBlocked && log.calls.isEmpty)
+        }
+        let path = briefing ? "/v1/coaching/daily-briefing" : "/v1/nutrition/guidance/current"
+        #expect(AthleteStatusURLProtocol.requests.map { $0.url?.path } == [path])
+    }
+
     /// `invite_required` on `PUT` is learned from `GET /v1/me/sync`, not from the status write.
     @Test func putStatusInviteRequiredDoesNotReportGates() async throws {
         let status = APIStatus()

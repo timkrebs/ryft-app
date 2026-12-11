@@ -74,6 +74,7 @@ struct AddActivitySheet: View {
                 }
             }
             .background(Theme.background.ignoresSafeArea())
+        .onChange(of: model.enabled, initial: true) { _, on in if !on { dismiss() } }
             .toolbar(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {

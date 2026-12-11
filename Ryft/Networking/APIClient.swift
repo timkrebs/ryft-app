@@ -262,7 +262,9 @@ protocol RyftDataSource {
 }
 
 final class APIClient: RyftDataSource {
-    static let shared = APIClient(appAttest: .live)
+    static let shared = APIClient(appAttest: .live, allowsFeature: { $0.isAvailable(in: FlagStore.shared) })
+
+    private let allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)?
 
     private let settings: Settings
     private let session: URLSession
@@ -326,6 +328,10 @@ final class APIClient: RyftDataSource {
 
     /// Recovery can be turned off while a request waits for a bearer or App Attest token, or before a retry.
     @TaskLocal static var recoveryRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
+    /// Mixed-use routes inherit the feature of the outbox item that issued the request.
+    @TaskLocal static var uploadFeature: FeatureRoute?
+    @TaskLocal static var accountExport = false
+    @TaskLocal static var reconcilingPhoto = false
     /// Hydration checks the account and its write or read gate again immediately before dispatch.
     @TaskLocal static var hydrationRequestAllowed: (@MainActor @Sendable () -> Bool)? = nil
     /// The hydration outbox checks which grant a data write's refusal belongs to.
@@ -350,7 +356,9 @@ final class APIClient: RyftDataSource {
          tokens: AccessTokenProvider? = nil,
          sleep: @escaping @Sendable (Int) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
          baseURL: URL? = nil, ingestURL: URL? = nil, status: APIStatus? = nil, settings: Settings? = nil,
-         appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild) {
+         appAttest: AppAttestor? = nil, build: String? = AppInfo.bundleBuild,
+         allowsFeature: (@MainActor @Sendable (FeatureRoute) -> Bool)? = nil) {
+        self.allowsFeature = allowsFeature
         self.session = session ?? URLSession(configuration: APIClient.defaultConfiguration)
         self.backgroundSession = backgroundSession ?? session
             ?? URLSession(configuration: APIClient.backgroundConfiguration)
@@ -386,6 +394,16 @@ final class APIClient: RyftDataSource {
     /// host, which answers it `404`), every other route to `api`.
     static func root(method: String, path: String, api: URL?, ingest: URL?) -> URL? {
         method == "POST" && route(path) == "/v1/sync" ? ingest : api
+    }
+
+    static let coachingConsentRoutes: Set<String> = ["/v1/coaching/daily-briefing", "/v1/nutrition/guidance/current"]
+
+    /// These reads require a policy that covers the feature. Their consent warning or refusal stays local,
+    /// while an invite gate still applies to the whole account.
+    private static let featureLocalConsentRoutes = coachingConsentRoutes.union(["/v1/age"])
+
+    static func hasFeatureLocalConsent(_ method: String, path: String) -> Bool {
+        method == "GET" && featureLocalConsentRoutes.contains(route(path))
     }
 
     /// The path without its query.
@@ -433,9 +451,9 @@ final class APIClient: RyftDataSource {
     /// every attempt leaves: the first, after the bearer and App Attest awaits, and each retry, after its wait. Declined:
     /// `SyncEngine.HealthDeclined` is thrown and the page is never sent, so its anchor stays (Codex r3 on #181).
     func sync(encoded body: Data, contentEncoding: String?,
-              declined: @escaping @Sendable () async -> Bool = { false }) async throws -> SyncResponse {
+              declined: @escaping @Sendable () async throws -> Bool = { false }) async throws -> SyncResponse {
         let answer = try await exchange("POST", path: "/v1/sync", encodedBody: body, contentEncoding: contentEncoding,
-                                        beforeAttempt: { if await declined() { throw SyncEngine.HealthDeclined() } })
+                                        beforeAttempt: { if try await declined() { throw SyncEngine.HealthDeclined() } })
         return try Self.decode(SyncResponse.self, from: answer)
     }
 
@@ -499,8 +517,9 @@ final class APIClient: RyftDataSource {
 
     // MARK: plumbing
 
-    func send<B: Encodable, R: Decodable>(_ method: String, path: String, body: B?, base: URL? = nil) async throws -> R {
-        try Self.decode(R.self, from: try await exchange(method, path: path, body: body, base: base))
+    func send<B: Encodable, R: Decodable>(_ method: String, path: String, body: B?, base: URL? = nil,
+                                          beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> R {
+        try Self.decode(R.self, from: try await exchange(method, path: path, body: body, base: base, beforeAttempt: beforeAttempt))
     }
 
     /// The answer's body, or — when this build can't read it — an `APIError` that keeps the status
@@ -527,9 +546,10 @@ final class APIClient: RyftDataSource {
                                 headers: [String: String] = [:],
                                 accepting: Set<Int> = [],
                                 unavailableRetries: Int = APIClient.maxUnavailableRetries,
-                                reportsGates: Bool = true) async throws -> Answer {
+                                reportsGates: Bool = true, beforeAttempt: (@Sendable () async throws -> Void)? = nil) async throws -> Answer {
         try await exchange(method, path: path, encodedBody: body.map { try Self.jsonEncoder.encode($0) }, base: base,
-                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates)
+                           headers: headers, accepting: accepting, unavailableRetries: unavailableRetries, reportsGates: reportsGates,
+                           beforeAttempt: beforeAttempt)
     }
 
     /// The request with an already encoded JSON body (or none). It goes to the route's host (`root`), or to
@@ -552,7 +572,7 @@ final class APIClient: RyftDataSource {
             throw APIError.notConfigured
         }
         let status = await statusSink()
-        let featureLocalConsent = method == "GET" && Self.route(path) == "/v1/age"
+        let featureLocalConsent = Self.hasFeatureLocalConsent(method, path: path)
         // What comes back belongs to the account this started for (`APIStatus.forgetRequests`).
         let epoch = await status.epoch
         // Behind the invite gate only operations the server leaves open go out.
@@ -574,6 +594,12 @@ final class APIClient: RyftDataSource {
             req.setValue(contentEncoding, forHTTPHeaderField: "Content-Encoding")
             req.httpBody = encodedBody
         }
+        let feature = FeatureRoute.required(method: method, path: path, origin: Self.uploadFeature,
+                                            accountExport: Self.accountExport, reconcilingPhoto: Self.reconcilingPhoto, body: encodedBody)
+        func checkFeature() async throws {
+            if let feature, let allowsFeature, !(await allowsFeature(feature)) { throw CancellationError() }
+        }
+        try await checkFeature()
         let tokens = await tokenProvider()
         var bearer = try await tokens.accessToken()
         // The app token, after the bearer (ADR 0023): never on the three routes that mint it, nor to a host a caller
@@ -612,9 +638,6 @@ final class APIClient: RyftDataSource {
             if let allowed = Self.recoveryRequestAllowed, Self.isRecoveryRoute(path), !(await allowed()) {
                 throw CancellationError()
             }
-            if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
-                throw CancellationError()
-            }
             if let check = Self.bodyDetailsCheck, Self.isBodyDetailsRoute(method, path) {
                 do {
                     try await check()
@@ -622,6 +645,15 @@ final class APIClient: RyftDataSource {
                     if unavailable > 0 { await status.finishedWaiting() }
                     throw error
                 }
+            }
+            do {
+                try await checkFeature()
+                if let allowed = Self.hydrationRequestAllowed, path.hasPrefix("/v1/hydration/"), !(await allowed()) {
+                    throw CancellationError()
+                }
+            } catch {
+                if unavailable > 0 { await status.finishedWaiting() }
+                throw error
             }
             // The caller's last word before this attempt leaves (the sync's Not now on Apple Health): nothing awaits
             // between it and the round trip.

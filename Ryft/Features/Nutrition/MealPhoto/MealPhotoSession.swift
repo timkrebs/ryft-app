@@ -27,6 +27,11 @@ struct MealPhotoSession {
         binding = env.map(AccountBinding.init)
     }
 
+    var featureAvailable: Bool {
+        guard let env else { return binding == nil }
+        return env.mealPhotoEnabled
+    }
+
     var isCurrent: Bool {
         guard let binding else { return true }
         guard let env else { return false }
@@ -45,17 +50,19 @@ struct MealPhotoSession {
         binding = AccountBinding(env)
     }
 
-    func perform<Result>(_ operation: (any MealPhotoAPI) async throws -> Result) async throws -> Result {
+    func perform<Result>(forErasure: Bool = false, _ operation: (any MealPhotoAPI) async throws -> Result) async throws -> Result {
         try Task.checkCancellation()
         guard let binding else { return try await operation(api) }
-        guard let env, isCurrent else { throw CancellationError() }
+        guard let env, isCurrent, forErasure || featureAvailable else { throw CancellationError() }
         let result = if binding.demo || api is MockMealPhoto.API {
             try await operation(api)
         } else {
-            try await env.auth.withBoundAccount(binding) { try await operation(api) }
+            try await env.auth.withBoundAccount(binding) {
+                try await APIClient.$reconcilingPhoto.withValue(forErasure) { try await operation(api) }
+            }
         }
         try Task.checkCancellation()
-        guard isCurrent else { throw CancellationError() }
+        guard isCurrent, forErasure || featureAvailable else { throw CancellationError() }
         return result
     }
 }

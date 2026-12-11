@@ -136,6 +136,19 @@ struct MealPhotoConsentModelTests {
         #expect(model.state == .finished(.choice(.declined)))
     }
 
+    @Test func aStoredPhotoGrantCanBeWithdrawnWithRecognitionOff() async throws {
+        let env = AppEnvironment.test()
+        let api = MealPhotoModelAPI()
+        api.users = [.success(Self.user(.declined, revision: "after"))]
+        let model = MealPhotoConsentModel(session: MealPhotoSession(api: api, env: env), privacyPolicyVersion: nil)
+        #expect(MealPhotoPrivacyCard.isVisible(choice: .granted, canGrant: false))
+        #expect(!MealPhotoPrivacyCard.isVisible(choice: .declined, canGrant: false))
+        #expect(!MealPhotoPrivacyCard.isVisible(choice: nil, canGrant: false))
+        await model.decline()
+        #expect(api.posts.map(\.choice) == [.declined])
+        #expect(model.state == .finished(.choice(.declined)))
+    }
+
     @Test func declineCanBeTheFirstRequestWithoutConfig() async {
         let api = MealPhotoModelAPI()
         api.users = [.success(Self.user(.declined, revision: "after-choice"))]

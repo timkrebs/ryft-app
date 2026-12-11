@@ -67,7 +67,8 @@ struct RepositoryRecognitionMemoryTests {
 
     @Test func overlappingLearningPatchUsesTheFreshGetForTheSwitch() async throws {
         let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
-        let state = AppState(env: .test(api: api))
+        // Turning learning on needs the photo log (RFT-220: off by default).
+        let state = AppState(env: .test(api: api, flags: [.nutritionRecognition: true, .nutritionDiaryEnabled: true]))
         let repository = state.repository
         try await repository.refreshUser()
         let model = RecognitionMemorySettings(state: state)
@@ -159,7 +160,9 @@ struct RepositoryRecognitionMemoryTests {
     @Test func supersededLearningReadbackWithFailedReplacementLeavesTheSwitchUnconfirmedAndStale() async throws {
         let api = MockPlatformAPI(recognitionMemory: .init(enabled: false, applies: true))
         let clock = TestClock()
-        let state = AppState(env: .test(api: api, clock: clock, auth: signedInForPlus(clock: clock)))
+        // Turning learning on needs the photo log (RFT-220: off by default).
+        let state = AppState(env: .test(api: api, clock: clock, auth: signedInForPlus(clock: clock),
+                                        flags: [.nutritionRecognition: true, .nutritionDiaryEnabled: true]))
         let repo = state.repository
         let model = RecognitionMemorySettings(state: state)
         let plus = try Fixture.decode(Plus.self, "plus_grant")

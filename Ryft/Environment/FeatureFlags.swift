@@ -51,6 +51,7 @@ final class FlagStore: FeatureFlagProvider {
     private(set) var account: String?
     /// Demo data: the flags shown and cached are demo's own.
     private(set) var demo = false
+    var nutritionPilotAccount: String? { !demo && nutritionAccess == .full ? account : nil }
     /// Bumped by every account or demo switch: an answer asked for before it isn't applied after it.
     @ObservationIgnored private(set) var generation = 0
     private(set) var remote: [String: Bool] = [:]
@@ -96,16 +97,21 @@ final class FlagStore: FeatureFlagProvider {
         let saved = defaults.dictionary(forKey: Self.overridesKey) as? [String: Bool] ?? [:]
         overrides = Dictionary(uniqueKeysWithValues: saved.compactMap { k, v in FeatureFlag(rawValue: k).map { ($0, v) } })
         // `-RyftFlags devices.setup,sync.gzip`: these on for this launch (device tests), never saved.
-        func launchValues(_ key: String) -> Set<FeatureFlag> {
-            Set((defaults.string(forKey: key) ?? "").split(separator: ",")
-                .compactMap { FeatureFlag(rawValue: $0.trimmingCharacters(in: .whitespaces)) })
-        }
-        launchFlags = launchValues(Self.launchFlagsKey)
-        launchFlagsOff = launchValues(Self.launchFlagsOffKey)
+        launchFlags = Self.launchValues(Self.launchFlagsKey, in: defaults)
+        launchFlagsOff = Self.launchValues(Self.launchFlagsOffKey, in: defaults)
         #endif
         designRyftLocalAtLaunch = localValue(.designRyft)
         designRyftLatched = latchDesignRyft()
     }
+
+    #if DEBUG
+    /// A launch argument's flags (`-RyftFlags a,b`). Static, so the live environment can read them without creating
+    /// `FlagStore.shared`, whose store must not open before `AuthService.shared` (`TrainStore`'s wipe-ledger check).
+    nonisolated static func launchValues(_ key: String, in defaults: UserDefaults) -> Set<FeatureFlag> {
+        Set((defaults.string(forKey: key) ?? "").split(separator: ",")
+            .compactMap { FeatureFlag(rawValue: $0.trimmingCharacters(in: .whitespaces)) })
+    }
+    #endif
 
     /// The launch's local value, else this scope's remote value (when accepted), else the compiled default (off).
     private func latchDesignRyft() -> Bool {

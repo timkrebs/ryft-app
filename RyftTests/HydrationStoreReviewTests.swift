@@ -15,9 +15,15 @@ struct HydrationStoreReviewTests {
         rig.store.undo(erased.clientLogId)
         try #require(rig.disk?.queue.map(\.write.logID) == [drink, erased.clientLogId])
 
-        let flags = try #require(rig.env.flags as? StaticFlags)
-        flags.overrides.removeValue(forKey: .hydrationEnabled)
-        let store = HydrationStore(env: rig.env, api: rig.api, refreshConsent: {
+        let original = rig.env
+        let flags = FlagStore(store: TrainStore(inMemory: true), defaults: original.defaults)
+        flags.setOverride(.hydrationEnabled, true)
+        let env = AppEnvironment(settings: original.settings, health: original.health, liveAPI: rig.platform, demoAPI: rig.platform,
+                                 auth: original.auth, persistence: original.persistence, clock: rig.clock, notifier: original.notifier,
+                                 flags: flags, connectivity: original.connectivityMonitor, defaults: original.defaults, demoOverride: false)
+        env.confirmedConsent = original.confirmedConsent
+        env.hydrationGate = original.hydrationGate
+        let store = HydrationStore(env: env, api: rig.api, refreshConsent: {
             try await rig.repository.readUserBack(since: $0)
         })
         try #require(store.enabled && flags.remoteValue(.hydrationEnabled) == nil)

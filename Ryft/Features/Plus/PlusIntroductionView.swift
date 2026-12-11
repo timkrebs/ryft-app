@@ -22,6 +22,12 @@ private struct PlusIntroductionPresenter: ViewModifier {
                 shown = wants && screens.plusIntroduction.canPresent
                 if wants, !shown { isPresented = false }
             }
+            .onChange(of: env.flags.newest(.plusEnabled)) { _, enabled in
+                if !enabled {
+                    shown = false
+                    isPresented = false
+                }
+            }
             .sheet(isPresented: Binding(get: { shown }, set: { value in
                 shown = value
                 if !value { isPresented = false }

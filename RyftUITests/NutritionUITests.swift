@@ -5,7 +5,7 @@ final class NutritionUITests: XCTestCase {
     func testNutritionTabSavesDinnerChosenOnServingPreview() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionTab",
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionTab",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 
@@ -28,7 +28,8 @@ final class NutritionUITests: XCTestCase {
     func testReviewScoreSearchAndSaveMeal() throws {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition",
+                               "-RyftFlags", "nutrition.diary_enabled", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Logged nutrients"].waitForExistence(timeout: 12))
@@ -55,7 +56,7 @@ final class NutritionUITests: XCTestCase {
     func testGermanDiaryFindsApfelAndPreviewsMeasuredPortion() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionDiaryOnly",
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionDiaryOnly",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
 
@@ -162,7 +163,8 @@ final class NutritionUITests: XCTestCase {
     func testAddFoodFromAnUnsavedReviewKeepsTheDraftOnSwipeAndBack() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition",
+                               "-RyftFlags", "nutrition.diary_enabled", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         let log = app.buttons["nutrition.logMeal"]
         XCTAssertTrue(log.waitForExistence(timeout: 12))
@@ -213,7 +215,7 @@ final class NutritionUITests: XCTestCase {
     @MainActor
     private func openGermanMealPicker() -> XCUIApplication {
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionDiaryOnly",
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionDiaryOnly",
                                "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         let log = app.buttons["nutrition.logMeal"]
@@ -336,7 +338,7 @@ final class NutritionUITests: XCTestCase {
     func testPendingMealCanBeRetriedAndRestoresLogMealAction() {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "dev.timkrebs.ryft")
-        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftNutritionPendingMeal",
+        app.launchArguments = ["-demoMode", "YES", "-RyftScreen", "nutrition", "-RyftFlags", "nutrition.diary_enabled", "-RyftNutritionPendingMeal",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
 

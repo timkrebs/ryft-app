@@ -36,9 +36,11 @@ private final class CountingPersistence: Persistence {
 /// `Persistence` over a `TrainStore` whose document saves can be refused, as a store that takes no save at all
 /// (T0.6 did on iOS 17 after demo data; a failed save still can): the consent record on disk stays as it was.
 @MainActor
-private final class DocumentRefusingPersistence: Persistence {
+final class DocumentRefusingPersistence: Persistence {
     let base: TrainStore
     var refuses = false
+    var hidesRefusedRemoval = false
+    private var hiddenKey: String?
 
     init(base: TrainStore) { self.base = base }
 
@@ -48,7 +50,9 @@ private final class DocumentRefusingPersistence: Persistence {
     var epoch: StoreEpoch { base.epoch }
     func save() -> Bool { base.save() }
     func wipe() -> Bool { base.wipe() }
-    func document<T: Decodable>(_ type: T.Type, key: String) -> T? { base.document(type, key: key) }
+    func document<T: Decodable>(_ type: T.Type, key: String) -> T? {
+        key == hiddenKey ? nil : base.document(type, key: key)
+    }
     func saveDocument<T: Encodable>(_ value: T, key: String, at date: Date) {
         if !refuses { base.saveDocument(value, key: key, at: date) }
     }
@@ -56,7 +60,12 @@ private final class DocumentRefusingPersistence: Persistence {
         if !refuses { base.saveDocumentData(data, key: key, at: date) }
     }
     func removeDocument(key: String) {
-        if !refuses { base.removeDocument(key: key) }
+        if refuses {
+            if hidesRefusedRemoval { hiddenKey = key }
+        } else {
+            base.removeDocument(key: key)
+            hiddenKey = nil
+        }
     }
 }
 
@@ -104,7 +113,7 @@ private final class ConsentHarness {
         api.now = { clock.now() }
         env = AppEnvironment(settings: settings, health: health, liveAPI: api, demoAPI: api, auth: auth,
                              persistence: documents ?? persistence, clock: clock, notifier: MockNotifier(),
-                             flags: StaticFlags([:]), connectivity: .preview(online: online), defaults: defaults,
+                             flags: StaticFlags([.activitiesManual: true]), connectivity: .preview(online: online), defaults: defaults,
                              demoOverride: demo ? nil : false)
         env.reads.random = { $0.lowerBound }
         env.reads.budget = RequestBudget(clock: clock, maxStarts: .max)

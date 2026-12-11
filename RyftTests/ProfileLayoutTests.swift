@@ -64,6 +64,33 @@ struct ProfileLayoutTests {
         try #require(w.nodes().first { $0.identifier == id }, "\(id)")
     }
 
+    @Test func hydrationPrivacyActionsNameTheStickerAndMeetTheTouchTarget() async throws {
+        let view = VStack {
+            HydrationPrivacyRows(showsOptOut: true, conflicts: [.init(id: UUID(), name: "Blue bottle")],
+                                 stopWriting: {}, resolve: { _, _ in })
+        }
+        try await HostedWindow.run(width: 390, height: 900, view) { window in
+            try await window.settle()
+            for id in ["stopWriting", "deleteAnyway", "keep"] {
+                let action = try node(window, id: "privacy.hydration.\(id)")
+                #expect(action.frame.height >= 44 && action.traits.contains(.button))
+                if id != "stopWriting" { #expect(action.value == "Blue bottle") }
+            }
+        }
+    }
+
+    @Test func confirmedStickerRowsDisableBothActions() async throws {
+        let view = HydrationPrivacyRows(showsOptOut: false, conflicts: [.init(id: UUID(), name: "Blue bottle", decided: true)],
+                                        stopWriting: {}, resolve: { _, _ in })
+        try await HostedWindow.run(width: 390, height: 900, view) { window in
+            try await window.settle()
+            for id in ["deleteAnyway", "keep"] {
+                let action = try node(window, id: "privacy.hydration.\(id)")
+                #expect(action.traits.contains(.notEnabled))
+            }
+        }
+    }
+
     @Test("Hosted: header → identity 18, the avatar 72 on the inset, → the first group's title 24, its card 8 below")
     func hostedTop() async throws {
         try await page { w in

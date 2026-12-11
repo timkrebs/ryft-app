@@ -14,15 +14,34 @@ struct RecognitionMemorySettingTests {
 
         init(_ setting: RecognitionMemorySetting?, demo: Bool = false) async throws {
             api = MockPlatformAPI(recognitionMemory: setting)
-            state = AppState(env: .test(api: api, demo: demo))
+            state = AppState(env: .test(api: api, flags: [.nutritionDiaryEnabled: true, .nutritionRecognition: true], demo: demo))
             state.user = try await api.me()
             model = RecognitionMemorySettings(state: state)
         }
     }
 
+    @Test func disabledRecognitionAllowsOnlyTurnOffAndDeletion() async throws {
+        let s = try await Setup(.init(enabled: true, applies: true))
+        let flags = try #require(s.state.env.flags as? StaticFlags)
+        flags.overrides[.nutritionRecognition] = false
+        #expect(s.model.offersSwitch)
+        await s.model.setEnabled(false)
+        let turnOff = try #require(s.model.confirm())
+        await turnOff.value
+        #expect(s.model.setting?.enabled == false && !s.model.offersSwitch)
+        await s.model.setEnabled(true)
+        #expect(s.api.count("patchMe") == 1 && s.model.confirmation == nil)
+        s.model.askToDelete()
+        let deletion = try #require(s.model.confirm())
+        await deletion.value
+        #expect(s.model.erasure == .erased)
+    }
+
     @Test(arguments: [nil, false, true] as [Bool?])
     func profileShowsRecognitionMemoryOnlyWhenServed(_ applies: Bool?) async throws {
         let s = try await Setup(applies.map { .init(enabled: true, applies: $0) })
+        // Exercise an account without separate photo-consent rows requiring their own refresh.
+        s.state.user?.aiConsents = nil
         let page = NavigationStack {
             ProfilePageView(page: .privacyAndData)
                 .environment(ProfilePrompts())
@@ -158,7 +177,7 @@ struct RecognitionMemorySettingTests {
     @Test(arguments: [false, true])
     func reopenedPrivacyShowsErasureFailureAndRetryConfirmsDeletion(_ timedOut: Bool) async throws {
         let api = MockPlatformAPI(recognitionMemory: .init(enabled: true, applies: true))
-        let state = AppState(env: .test(api: api))
+        let state = AppState(env: .test(api: api, flags: [.nutritionDiaryEnabled: true, .nutritionRecognition: true]))
         state.user = try await api.me()
         let gate = Gate()
         defer { Task { await gate.open() } }
@@ -233,8 +252,7 @@ struct RecognitionMemorySettingTests {
         let reopened = RecognitionMemorySettings(state: s.state)
         #expect(reopened.setting == nil && !reopened.isWriting)
         #expect(reopened.erasure == .failed(timedOut ? .noAnswer : .refused, details: timedOut ? nil : "HTTP 403"))
-        await reopened.retryErasure()
-        #expect(s.api.count("deleteRecognitionMemory") == 1)
+        (s.state.env.flags as? StaticFlags)?.overrides[.nutritionRecognition] = false
 
         let page = NavigationStack {
             ProfilePageView(page: .privacyAndData)
@@ -247,13 +265,13 @@ struct RecognitionMemorySettingTests {
             let message = timedOut ? "RYFT couldn't confirm whether your saved corrections were deleted."
                 : "RYFT couldn't delete your saved corrections."
             try await w.wait("the erasure failure") { w.node(message, exactly: true) != nil }
-            let reason = "You can try again when learning from corrections is available on your account."
-            #expect(w.node(reason, exactly: true) != nil)
+            #expect(w.nodes().contains { $0.identifier == "profile.recognitionMemoryErasure.retry" })
             let identifiers = w.nodes().map(\.identifier)
-            #expect(!identifiers.contains("profile.recognitionMemoryErasure.retry"))
             #expect(!identifiers.contains(ProfileRow.recognitionMemory.identifier))
             #expect(!identifiers.contains(ProfileRow.deleteRecognitionMemory.identifier))
         }
+        await reopened.retryErasure()
+        #expect(s.api.count("deleteRecognitionMemory") == 2 && reopened.erasure == .erased)
     }
 
     @Test func erasureOutcomeDoesNotFollowTheNextAccount() async throws {
@@ -265,7 +283,7 @@ struct RecognitionMemorySettingTests {
                                postAppleAuthorization: { _ in })
         let setting = RecognitionMemorySetting(enabled: true, applies: true)
         let api = MockPlatformAPI(recognitionMemory: setting)
-        let state = AppState(env: .test(api: api, auth: auth))
+        let state = AppState(env: .test(api: api, auth: auth, flags: [.nutritionDiaryEnabled: true, .nutritionRecognition: true]))
         state.bindAccountHooks(auth, apiStatus: APIStatus())
         state.user = try await api.me()
         let original = RecognitionMemorySettings(state: state)

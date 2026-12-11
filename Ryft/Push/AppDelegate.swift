@@ -222,7 +222,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let now = handlers.current()
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal, account: account,
                                                           currentAccount: now.account, isDemo: now.demo)
-            completion(PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches))
+            let options = PushPresentation.options(category: category, isLocal: isLocal, accountMatches: matches)
+            completion(handlers.registrar.allowsCategory(category) ? options : [])
         }
     }
 
@@ -247,6 +248,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             let now = handlers.current()
             let matches = PushPresentation.accountMatches(category: category, isLocal: isLocal,
                                                           account: account, currentAccount: now.account, isDemo: now.demo)
+            guard handlers.registrar.allowsCategory(category) else {
+                await handlers.router.open(.closedFeature)
+                completion()
+                return
+            }
             Self.trackNotificationOpen(actionIdentifier: action, categoryIdentifier: category,
                                        account: account, currentAccount: now.account, isDemo: now.demo,
                                        isLocal: isLocal, analytics: handlers.analytics)

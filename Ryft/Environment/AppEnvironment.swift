@@ -33,6 +33,7 @@ final class AppEnvironment {
     let tabPresentations = TabPresentations()
     /// Concrete so SwiftUI can observe it; services read it as `Connectivity`.
     let connectivityMonitor: ConnectivityMonitor
+    let mealOutbox = NutritionMealOutbox()
     lazy var mealPhotoPendingDeletion = MealPhotoPendingDeletion(connectivity: connectivityMonitor, clock: clock)
     /// ryftlab.de's static files (the tracker catalog): no auth, outside the read pipeline (ADR 0002).
     /// Only the live graph reaches the web; every other graph answers like a phone without a connection.
@@ -102,7 +103,7 @@ final class AppEnvironment {
                      consentWithdrawn: withdrawn, validity: validity)
     }
 
-    private var consentWithdrawn: Bool {
+    var consentWithdrawn: Bool {
         consent.withdrawnAt != nil || consent.analyticsWithdrawalHoldSince != nil || consent.withdrawalInFlight
     }
     /// Previews and tests pin Demo data by default; live follows the switch.
@@ -119,6 +120,10 @@ final class AppEnvironment {
         return DayFormat.date(from: day, calendar: calendar) ?? window.lastDay
     }
 
+    var mealPhotoEnabled: Bool { flags.newest(.nutritionRecognition) && flags.nutritionAccess != .unavailable }
+
+    var showsNutritionTab: Bool { flags.nutritionAccess != .unavailable || hydrationEnabled }
+
     var showsNutritionEntry: Bool {
         !isDemo && auth.accountID != nil && flags.nutritionAccess != .unavailable
     }
@@ -133,6 +138,10 @@ final class AppEnvironment {
     }
     var hydrationEnabled: Bool {
         flags.newest(.hydrationEnabled) && (isDemo || auth.isSignedIn)
+    }
+    var knownHydrationFlag: Bool? {
+        if let flags = flags as? FlagStore, flags.account != auth.accountID || flags.demo != isDemo { return nil }
+        return flags.known(.hydrationEnabled)
     }
     var ageEnabled: Bool {
         flags.isOn(.ageEnabled) && flags.newest(.ageEnabled) && (isDemo || auth.isSignedIn)
@@ -163,6 +172,7 @@ final class AppEnvironment {
     }
 
     /// The shared health-data upload gate for meal photos. Closed until `ScreenModels` wires it.
+    var nutritionDiaryGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     var mealPhotoGate: @MainActor () -> UploadGate? = { .gate(.consentRequired) }
     /// Where a feature keeps its small cached documents (`CachedDocument`: the journal, tonight's plan): the account's
     /// store, or `nil` with Demo data on, whose documents live in that feature's memory only. Demo data never reads the
@@ -218,10 +228,16 @@ final class AppEnvironment {
         #else
         let recoveryDemo: MockPlatformAPI.RecoveryDemo = .wearable
         #endif
+        var demoFlags = MockPlatformAPI.demoFlags
+        #if DEBUG
+        // The simulated server serves a feature explicitly requested for a UI test, including guardrail preferences.
+        // Parsed directly: `FlagStore.shared` mustn't open the store before `AuthService.shared` below.
+        for flag in FlagStore.launchValues(FlagStore.launchFlagsKey, in: .standard) { demoFlags[flag.rawValue] = true }
+        #endif
         let env = AppEnvironment(
             settings: .shared, health: HealthKitManager.shared, liveAPI: APIClient.shared,
             demoAPI: MockPlatformAPI(activities: .demoSource(), recognitionMemory: .init(enabled: true, applies: true),
-                                     recoveryDemo: recoveryDemo),
+                                     recoveryDemo: recoveryDemo, flags: demoFlags),
             auth: .shared, persistence: TrainStore.shared, clock: SystemClock(), notifier: SystemNotifier(),
             flags: FlagStore.shared, connectivity: .shared, content: WebContentSource(),
             contentDirectory: URL.applicationSupportDirectory.appendingPathComponent("Content", isDirectory: true),
@@ -260,7 +276,9 @@ final class AppEnvironment {
                         flags: [FeatureFlag: Bool] = [:], coachMarks: Bool = false,
                         notifier: MockNotifier? = nil, background: BackgroundAvailability? = nil,
                         defaults: UserDefaults? = nil, demo: Bool = true) -> AppEnvironment {
-        let api = MockPlatformAPI(activities: .demoSource())
+        var demoFlags = MockPlatformAPI.demoFlags
+        for (flag, enabled) in flags { demoFlags[flag.rawValue] = enabled }
+        let api = MockPlatformAPI(activities: .demoSource(), flags: demoFlags)
         let defaults = defaults ?? UserDefaults(suiteName: "ryft.preview") ?? .standard
         // Coach marks only in the preview that asks for them.
         defaults.set(!coachMarks, forKey: CoachMarks.doneKey)
@@ -272,6 +290,7 @@ final class AppEnvironment {
         // Uploads as the app shows them once the gate is known to be open (ScreenModels connects the real one); a
         // gated preview closes it again.
         env.uploader.gate = { _ in nil }
+        env.nutritionDiaryGate = { nil }
         env.recoveryGate = { _ in nil }
         env.hydrationGate = { _ in nil }
         return env
@@ -297,6 +316,7 @@ final class AppEnvironment {
             defaults: defaults, demoOverride: demo,
             content: content, analyticsSink: analyticsSink, background: background, storeKit: storeKit)
         // The recovery writes' gate open, as previews' (`ScreenModels` wires the real one): suites about the gate close it.
+        env.nutritionDiaryGate = { nil }
         env.recoveryGate = { _ in nil }
         env.hydrationGate = { _ in nil }
         // Time moves only when a test advances it: retries wait no jitter, and the starts-per-second

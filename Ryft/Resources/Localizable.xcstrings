@@ -4451,6 +4451,26 @@
         }
       }
     },
+    "A sticker deletion needs your decision in Profile → Privacy and data." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für das Löschen eines Stickers ist deine Entscheidung unter Profil → Datenschutz und Daten nötig."
+          }
+        }
+      }
+    },
+    "A sticker you deleted was changed on another device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Sticker, den du gelöscht hast, wurde auf einem anderen Gerät geändert."
+          }
+        }
+      }
+    },
     "A value here is too large to be right and was left out" : {
       "comment" : "Import warning, after \"Line N\": over 1,000 kg, 1,000 reps or 24 hours.",
       "localizations" : {
@@ -7131,16 +7151,6 @@
         }
       }
     },
-    "Checking availability" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbarkeit wird geprüft"
-          }
-        }
-      }
-    },
     "Checking your account…" : {
       "comment" : "Splash screen: shown after three seconds while RYFT checks the signed-in account.",
       "localizations" : {
@@ -7822,6 +7832,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Review consent"
+          }
+        }
+      }
+    },
+    "coach.consent.waitsForPolicy" : {
+      "comment" : "Nutrition coaching is waiting for a privacy policy that covers it. The user has already agreed to the current policy.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching startet mit der nächsten Aktualisierung der Datenschutzerklärung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coaching opens with the next privacy update."
           }
         }
       }
@@ -12320,6 +12348,22 @@
         }
       }
     },
+    "Couldn't discard this draft. It won't be sent." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Entwurf konnte nicht verworfen werden. Er wird nicht gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't discard this draft. It won't be sent."
+          }
+        }
+      }
+    },
     "Couldn't load My Day." : {
       "comment" : "My Day: nothing cached and the read failed.",
       "localizations" : {
@@ -12827,6 +12871,16 @@
         }
       }
     },
+    "Delete anyway" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem löschen"
+          }
+        }
+      }
+    },
     "Delete check-in" : {
       "comment" : "Action to delete a saved morning check-in.",
       "localizations" : {
@@ -12887,6 +12941,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Meine Korrekturen löschen?"
+          }
+        }
+      }
+    },
+    "Delete recovery profile" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsprofil löschen"
           }
         }
       }
@@ -12988,6 +13052,16 @@
         }
       }
     },
+    "Delete this sticker?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Sticker löschen?"
+          }
+        }
+      }
+    },
     "Delete “%@”?" : {
       "comment" : "Journal settings: the title of the dialog that deletes one of your own habits.",
       "localizations" : {
@@ -12995,6 +13069,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "„%@“ löschen?"
+          }
+        }
+      }
+    },
+    "Deletes when you're back online." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gelöscht, sobald du wieder online bist."
           }
         }
       }
@@ -13017,6 +13101,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deine gespeicherten Korrekturen werden gelöscht …"
+          }
+        }
+      }
+    },
+    "Deleting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird gelöscht …"
           }
         }
       }
@@ -13286,6 +13380,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anbieter trennen?"
+          }
+        }
+      }
+    },
+    "Disconnected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Getrennt"
           }
         }
       }
@@ -16825,6 +16929,16 @@
         }
       }
     },
+    "It was changed on another device. Deleting removes it everywhere." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Er wurde auf einem anderen Gerät geändert. Wenn du ihn löschst, wird er überall entfernt."
+          }
+        }
+      }
+    },
     "It's missing %@. Install the latest version of RYFT." : {
       "comment" : "Misconfigured build (Release only): the build settings it lacks, by their xcconfig names.",
       "localizations" : {
@@ -20318,6 +20432,16 @@
         }
       }
     },
+    "Recovery profile deleted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erholungsprofil gelöscht."
+          }
+        }
+      }
+    },
     "Recreational athlete" : {
       "localizations" : {
         "de" : {
@@ -20732,6 +20856,22 @@
         }
       }
     },
+    "Retry discard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwerfen erneut versuchen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry discard"
+          }
+        }
+      }
+    },
     "Retry save" : {
       "localizations" : {
         "de" : {
@@ -20945,6 +21085,16 @@
         }
       }
     },
+    "RYFT can't delete this sticker right now. Try again later." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT kann diesen Sticker gerade nicht löschen. Versuche es später erneut."
+          }
+        }
+      }
+    },
     "RYFT couldn't confirm whether your saved corrections were deleted." : {
       "comment" : "Profile privacy: the erasure may have happened, but the result is uncertain.",
       "localizations" : {
@@ -21007,6 +21157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT konnte die Änderung nicht speichern und hat den vorherigen Zustand wiederhergestellt."
+          }
+        }
+      }
+    },
+    "RYFT couldn't save this change. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT konnte diese Änderung nicht speichern. Versuche es erneut."
           }
         }
       }
@@ -21288,6 +21448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "RYFT entfernt die für dieses Konto gespeicherten Glukosewerte."
+          }
+        }
+      }
+    },
+    "RYFT will retry when stickers are available again. You can also try deleting this sticker on another device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "RYFT versucht es erneut, sobald Sticker wieder verfügbar sind. Du kannst auch versuchen, diesen Sticker auf einem anderen Gerät zu löschen."
           }
         }
       }
@@ -22391,6 +22561,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gewichtsfreigabe beenden"
+          }
+        }
+      }
+    },
+    "Stop writing water and caffeine to Apple Health" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wasser und Koffein nicht mehr in Apple Health schreiben"
           }
         }
       }
@@ -24104,6 +24284,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dies löscht dein Erholungsprofil und die daraus abgeleiteten Nachtdaten."
+          }
+        }
+      }
+    },
+    "This draft is on this device. Save it again to log the meal." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Entwurf ist auf diesem Gerät gespeichert. Speichere ihn erneut, um die Mahlzeit zu erfassen."
           }
         }
       }
@@ -26802,6 +26992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lesen und zustimmen"
+          }
+        }
+      }
+    },
+    "Revoking access at the provider is still pending." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Widerruf beim Anbieter steht noch aus."
           }
         }
       }
@@ -32399,17 +32599,6 @@
         }
       }
     },
-    "You can try again when learning from corrections is available on your account." : {
-      "comment" : "Profile privacy: retrying erasure is unavailable while the server omits the learning setting.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst es erneut versuchen, sobald das Lernen aus Korrekturen für dein Konto verfügbar ist."
-          }
-        }
-      }
-    },
     "You have %lld stickers. Delete one to set up another." : {
       "localizations" : {
         "en" : {
@@ -32621,6 +32810,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Du bist offline. Versuche es erneut, sobald du wieder online bist."
+          }
+        }
+      }
+    },
+    "You're offline. Connect to delete your recovery profile." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Stelle eine Internetverbindung her, um dein Erholungsprofil zu löschen."
+          }
+        }
+      }
+    },
+    "You're offline. Connect to load or delete your meals." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist offline. Stelle eine Internetverbindung her, um deine Mahlzeiten zu laden oder zu löschen."
           }
         }
       }
@@ -41918,6 +42127,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wohin die Daten gelangen"
+          }
+        }
+      }
+    },
+    "Your recovery is high today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is high today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute hoch."
+          }
+        }
+      }
+    },
+    "Your recovery is moderate today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is moderate today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute mittel."
+          }
+        }
+      }
+    },
+    "Your recovery is low today." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recovery is low today."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung ist heute niedrig."
+          }
+        }
+      }
+    },
+    "Your recent training load is higher than usual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recent training load is higher than usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingsbelastung war zuletzt höher als üblich."
+          }
+        }
+      }
+    },
+    "Your recent training load is lower than usual." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your recent training load is lower than usual."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Trainingsbelastung war zuletzt niedriger als üblich."
+          }
+        }
+      }
+    },
+    "Why this target" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Why this target"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum dieser Zielbereich"
           }
         }
       }

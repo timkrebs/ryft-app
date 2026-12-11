@@ -281,6 +281,108 @@ struct TrainImportUploaderResumeTests {
         #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)])
     }
 
+    @Test(arguments: [false, true])
+    func aChangedOrMissingGrantHoldsTheSavedImportUntilExplicitRetry(legacy: Bool) async throws {
+        let h = H(flag: false, clock: TestClock(now: MockData.today))
+        let sessions = H.sessions(2)
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let row = try #require(h.jobs().first)
+        if legacy {
+            row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
+            h.persistence.save()
+        } else {
+            let newGrant = Consent(policyVersion: MockData.policyVersion, grantedAt: h.clock.now().addingTimeInterval(1))
+            h.env.confirmedConsent = { newGrant }
+        }
+        let uploader = h.relaunch()
+        h.flags.overrides[.trainImport] = true
+        await uploader.resume()
+        #expect(h.requests.isEmpty && row.finishedAt == nil)
+        #expect(uploader.status?.phase == .paused(.needsConfirmation))
+        await uploader.tryAgain()
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)])
+        #expect(uploader.status?.phase == .finished)
+    }
+
+    @Test func anUnansweredWithdrawalRequiresRetryEvenIfTheServerStillHasTheSameGrant() async throws {
+        let h = H(flag: false, clock: TestClock(now: MockData.today))
+        let sessions = H.sessions(2)
+        let grant = try #require(h.env.confirmedConsent())
+        let consent = h.env.consent
+        consent.consented(to: grant.policyVersion, at: h.clock.now(), settled: true, grant: grant.grantedAt)
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let row = try #require(h.jobs().first)
+        try #require(row.matches(grant, generation: h.env.consent.withdrawalRevision))
+        consent.withdrawalUnresolved(since: h.clock.now())
+        h.live.accountConsent = grant
+        let user = try await h.live.me()
+        consent.heard(user, askedAt: h.clock.now())
+        try #require(user.consent == grant && consent.withdrawalUnresolvedSince == nil)
+        let uploader = h.relaunch()
+        h.flags.overrides[.trainImport] = true
+        await uploader.resume()
+        #expect(h.requests.isEmpty && !row.matches(grant, generation: h.env.consent.withdrawalRevision) && row.finishedAt == nil)
+        #expect(uploader.status?.phase == .paused(.needsConfirmation))
+        await uploader.tryAgain()
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)] && row.matches(grant, generation: h.env.consent.withdrawalRevision))
+    }
+
+    @Test func oneRetryRevalidatesThePolicyBeforeBindingTheImport() async throws {
+        let h = H(flag: false, clock: TestClock(now: MockData.today))
+        let sessions = H.sessions(2)
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let row = try #require(h.jobs().first)
+        row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
+        h.persistence.save()
+        let grant = try #require(h.env.confirmedConsent())
+        let consent = h.env.consent
+        let clock = h.clock
+        let config = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 60, privacyPolicyVersion: grant.policyVersion)
+        consent.received(config, at: clock.now(), binding: AccountBinding(h.env))
+        clock.advance(by: .seconds(61))
+        h.live.remoteConfig = RemoteConfig(flags: [:], evaluatedAt: clock.now(), ttlSec: 60, privacyPolicyVersion: grant.policyVersion)
+        h.uploader.gate = { _ in consent.isPolicyFresh(at: clock.now()) ? nil : .policyUnknown }
+        h.flags.overrides[.trainImport] = true
+        await h.uploader.tryAgain()
+        #expect(h.live.count("config") == 1 && row.matches(grant, generation: h.env.consent.withdrawalRevision))
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)])
+    }
+
+    @Test func tryingAgainWithImportOffLeavesTheJobUnbound() async throws {
+        let h = H(flag: false, clock: TestClock(now: MockData.today))
+        let sessions = H.sessions(1)
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let row = try #require(h.jobs().first)
+        row.bind(to: nil, generation: h.env.consent.withdrawalRevision)
+        h.persistence.save()
+        await h.uploader.tryAgain()
+        #expect(row.consentGrant == nil && h.requests.isEmpty)
+        h.flags.overrides[.trainImport] = true
+        await h.uploader.resume()
+        #expect(row.finishedAt == nil && h.requests.isEmpty && h.uploader.status?.phase == .paused(.needsConfirmation))
+    }
+
+    @Test func reopeningImportDuringBackoffRetriesAtTheOriginalDeadline() async throws {
+        let h = H(clock: TestClock(now: MockData.today))
+        ScreenModels.observeRollouts(in: h.env, importUploader: h.uploader, importClosed: {}, updated: {})
+        let sessions = H.sessions(2)
+        h.live.failNext = APIError.http(503, "busy")
+        try #require(await h.run(ImportUploadPlan(sessions: sessions)))
+        let due = h.clock.now().addingTimeInterval(30)
+        try #require(await eventually { h.clock.pendingDeadlines == [due] })
+        h.flags.overrides[.trainImport] = false
+        try #require(await eventually { h.clock.pendingSleeps == 0 })
+        h.clock.advance(by: .seconds(10))
+        h.flags.overrides[.trainImport] = true
+        try #require(await eventually { h.clock.pendingDeadlines == [due] })
+        h.clock.advance(by: .seconds(19))
+        #expect(h.requests.isEmpty && h.live.count("importTraining") == 1)
+        h.clock.advance(by: .seconds(1))
+        try #require(await eventually { h.uploader.status?.phase == .finished })
+        #expect(h.requests.map(\.sessionIDs) == [sessions.map(\.id)])
+        #expect(h.live.count("importTraining") == 2)
+    }
+
     @Test func retryAfterIsHonoured() async throws {
         let h = H()
         h.live.failNext = APIError.http(429, "slow down", requestID: "req-429", retryAfter: 90)
@@ -345,6 +447,19 @@ struct TrainImportUploaderResumeTests {
     }
 
     /// The gate is asked before the first request and before every later one; a held job waits and goes when it opens.
+    @Test func aRolloutHoldsTheSavedImportAndAutomaticallyResumesIt() async throws {
+        let h = H(online: false)
+        ScreenModels.observeRollouts(in: h.env, importUploader: h.uploader, importClosed: {}, updated: {})
+        #expect(await h.run(ImportUploadPlan(exercises: [H.custom(1)], sessions: H.sessions(2))))
+        h.flags.overrides[.trainImport] = false
+        h.connectivity.update(true)
+        await h.uploader.resume()
+        #expect(h.requests.isEmpty && h.jobs().count == 1)
+        h.flags.overrides[.trainImport] = true
+        #expect(await eventually { h.uploader.status?.phase == .finished })
+        #expect(!h.requests.isEmpty)
+    }
+
     @Test func theGateHoldsAndReleases() async throws {
         let h = H()
         h.gate = .gate(.consentRequired)

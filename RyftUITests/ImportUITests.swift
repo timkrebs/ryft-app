@@ -13,7 +13,7 @@ final class ImportUITests: XCTestCase {
 
     /// `-RyftResetTrain YES`: no saved import job and no remembered matches from an earlier run.
     private func launch(files: String) -> XCUIApplication {
-        launchDemo(extra: ["-uiTestImportFiles", files, "-RyftResetTrain", "YES"])
+        launchDemo(extra: ["-RyftFlags", "train.import", "-uiTestImportFiles", files, "-RyftResetTrain", "YES"])
     }
 
     /// Strain → My plans → New plan → Import from file, with both menu items there.
@@ -125,7 +125,7 @@ final class ImportUITests: XCTestCase {
 
     /// V5 and I9: before the platform takes imports, step 5 offers to keep the import on this iPhone.
     func testUploadsNotAvailableKeepTheImportOnThisIPhone() {
-        let app = launchDemo(extra: ["-uiTestImportFiles", "plans.csv,workouts.csv", "-RyftResetTrain", "YES",
+        let app = launchDemo(extra: ["-RyftFlags", "train.import", "-uiTestImportFiles", "plans.csv,workouts.csv", "-RyftResetTrain", "YES",
                                      "-importUploadsUnavailable", "YES"])
         openImport(app)
         app.buttons["import.choose"].tap()

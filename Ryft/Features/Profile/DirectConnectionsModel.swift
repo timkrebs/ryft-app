@@ -3,7 +3,7 @@ import Observation
 
 struct DirectProviderRow: Identifiable {
     enum Status: Equatable {
-        case comingSoon, unavailable, full, available, waitingForData, connected, reauthorize, revoked
+        case comingSoon, unavailable, full, available, waitingForData, connected, reauthorize, revoked, disconnected
 
         var title: String {
             switch self {
@@ -14,6 +14,7 @@ struct DirectProviderRow: Identifiable {
             case .waitingForData: String(localized: "Connected · Waiting for data")
             case .connected: String(localized: "Connected")
             case .reauthorize: String(localized: "Reconnect required")
+            case .disconnected: String(localized: "Disconnected")
             case .revoked: String(localized: "Authorization revoked")
             }
         }
@@ -24,6 +25,8 @@ struct DirectProviderRow: Identifiable {
     let offer: DirectConnectionOffer?
     let connection: DirectConnection?
 
+    var disconnected = false
+
     var name: String {
         switch id {
         case "garmin": "Garmin"
@@ -33,6 +36,7 @@ struct DirectProviderRow: Identifiable {
     }
 
     var status: Status {
+        if disconnected { return .disconnected }
         switch connection?.status {
         case "connected": return connection?.lastDataAt == nil ? .waitingForData : .connected
         case "needs_reauth": return .reauthorize
@@ -65,7 +69,9 @@ final class DirectConnectionsModel {
     private(set) var loadFailure: DirectConnectionFailure?
     private(set) var actionFailure: DirectConnectionFailure?
     private(set) var activeProvider: String?
-    private(set) var revocationPending = false
+    private var providerRevocationPending = false
+    private var disconnectedProvider: String?
+    @ObservationIgnored private var feedbackGeneration = UUID()
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var activeBrowser: DirectConnectionBrowser?
 
@@ -78,7 +84,23 @@ final class DirectConnectionsModel {
             DirectProviderRow(id: id, availability: current.providers.first(where: { $0.provider == id })?.availability ?? "unavailable",
                               offer: current.available.first(where: { $0.provider == id }),
                               connection: current.connections.first(where: { $0.provider == id }))
-        }
+        }.filter { $0.connection != nil || $0.offer?.accepting == true }
+    }
+
+    func detailRow(for provider: String, account: String?) -> DirectProviderRow? {
+        guard account != nil, self.account == account else { return nil }
+        let row = providers.first { $0.id == provider }
+        guard disconnectedProvider == provider else { return row }
+        if let row { return row }
+        return DirectProviderRow(id: provider, availability: "unavailable", offer: nil, connection: nil, disconnected: true)
+    }
+
+    func revocationPending(for provider: String) -> Bool {
+        disconnectedProvider == provider && providerRevocationPending
+    }
+
+    func offersStep(for selected: [String], account: String?) -> Bool {
+        account != nil && account == self.account && providers.contains { selected.contains($0.id) }
     }
 
     func setAccount(_ value: String?) {
@@ -96,7 +118,9 @@ final class DirectConnectionsModel {
 
     func clearActionFeedback() {
         actionFailure = nil
-        revocationPending = false
+        disconnectedProvider = nil
+        providerRevocationPending = false
+        feedbackGeneration = UUID()
     }
 
     func refresh(_ api: any DirectConnectionsAPI) async {
@@ -144,14 +168,18 @@ final class DirectConnectionsModel {
         let scope = generation
         activeProvider = provider
         clearActionFeedback()
+        let feedback = feedbackGeneration
         do {
             let result = try await api.deleteDirectConnection(provider)
             try check(scope)
             guard result.status == "disconnected", result.dataDeleted else { throw DirectConnectionFailure.invalidResponse }
             apply(nil, to: provider)
-            revocationPending = result.deregistered == false
+            if feedback == feedbackGeneration {
+                disconnectedProvider = provider
+                providerRevocationPending = result.deregistered == false
+            }
         } catch {
-            if generation == scope, !error.isCancellation { actionFailure = .from(error) }
+            if generation == scope, feedback == feedbackGeneration, !error.isCancellation { actionFailure = .from(error) }
         }
         guard generation == scope else { return }
         activeProvider = nil

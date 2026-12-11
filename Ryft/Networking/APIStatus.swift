@@ -288,7 +288,8 @@ func redactedPath(_ path: String) -> String {
 /// `{day}` too. Sync details and Copy diagnostics keep the day (`redactedPath`); a trace or a log line only needs the
 /// route (security review S-1, round 2).
 func signpostRoute(_ path: String) -> String {
-    redactedPath(path).split(separator: "/", omittingEmptySubsequences: false)
+    if path.hasPrefix("/v1/hydration/") { return "{private}" }
+    return redactedPath(path).split(separator: "/", omittingEmptySubsequences: false)
         .map { isDaySegment($0) ? "{day}" : String($0) }
         .joined(separator: "/")
 }

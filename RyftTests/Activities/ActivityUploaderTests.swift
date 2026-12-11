@@ -7,6 +7,28 @@ import Testing
 @Suite("Activity uploader: idempotency and confirmation")
 @MainActor
 struct ActivityUploaderIdempotencyTests {
+    @Test func aHeldManualEditLetsARecordingThroughAndResumesAtItsNewestRevision() async throws {
+        let h = UploadHarness()
+        let id = try #require(h.save())
+        let flags = try #require(h.env.flags as? StaticFlags)
+        flags.overrides[.activitiesManual] = false
+        let now = h.clock.now()
+        let recording = LocalActivity(account: try #require(h.account), sport: .running, origin: .recorded,
+                                      start: now.addingTimeInterval(-600), end: now, movingSec: 600,
+                                      localRevision: 1, createdAt: now.addingTimeInterval(1))
+        h.env.persistence.context.insert(recording)
+        h.env.persistence.save()
+        await h.uploader.flush()
+        #expect(h.puts() == 1)
+        #expect(h.store.snapshot(id: recording.id)?.confirmedRevision == 1)
+        #expect(h.store.snapshot(id: id)?.confirmedRevision == 0)
+        let edited = try #require(h.store.update(id, h.draft(notes: "latest")))
+        flags.overrides[.activitiesManual] = true
+        await h.uploader.flush()
+        #expect(h.puts() == 2)
+        #expect(h.store.snapshot(id: id)?.confirmedRevision == edited.localRevision)
+    }
+
     @Test func twoFlushesOfOneRevisionSendOnePut() async throws {
         let h = UploadHarness()
         let id = try #require(h.save())
@@ -347,7 +369,7 @@ struct ActivityUploaderScopeTests {
         let settings = Settings(defaults: defaults)
         let env = AppEnvironment(settings: settings, health: MockHealthStore(), liveAPI: live, demoAPI: demo,
                                  auth: .preview(), persistence: TrainStore(inMemory: true), clock: clock,
-                                 notifier: MockNotifier(), flags: StaticFlags([:]), connectivity: .preview(online: true),
+                                 notifier: MockNotifier(), flags: StaticFlags([.activitiesManual: true]), connectivity: .preview(online: true),
                                  defaults: defaults)
         env.uploader.gate = { _ in nil }
         let end = clock.now().addingTimeInterval(-3_600)

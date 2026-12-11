@@ -9,7 +9,7 @@ struct MockStatusMarksTests {
     private let clock = TestClock()
 
     private func api() -> MockPlatformAPI {
-        let api = MockPlatformAPI()
+        let api = MockPlatformAPI(flags: ["today.recommendation": true])
         api.now = { [clock] in clock.now() }
         return api
     }

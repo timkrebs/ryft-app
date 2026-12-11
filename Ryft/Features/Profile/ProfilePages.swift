@@ -11,9 +11,12 @@ struct ProfilePageView: View {
     private var rowFacts: ProfileRowFacts {
         var facts = ProfileRowFacts(screens.profile, journalLive: screens.journal.isLive, bedtimeEnabled: screens.bedtime.isEnabled,
                                     showsAnalytics: env.analytics.showsToggle)
-        facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && state?.user?.mealPhotoConsent?.choice != nil
+        let photo = env.mealPhotoEnabled
+        let choice = state?.user?.mealPhotoConsent?.choice
+        facts.showsMealPhotoConsent = facts.isSignedIn && !env.isDemo && MealPhotoPrivacyCard.isVisible(choice: choice, canGrant: photo)
         facts.showsRecognitionMemory = state?.user?.recognitionMemory != nil
-        facts.hasRecognitionMemoryErasure = state?.recognitionMemoryErasure(for: AccountBinding(env)) != nil
+        let erasure = state?.recognitionMemoryErasure(for: AccountBinding(env))
+        facts.hasRecognitionMemoryErasure = erasure != nil && (photo || erasure != .erased)
         facts.showsCheckinHistory = screens.recoveryCheckin.offersHistory
         return facts
     }
@@ -22,10 +25,21 @@ struct ProfilePageView: View {
         let facts = rowFacts
         SubpageScaffold(page.title) {
             VStack(alignment: .leading, spacing: GroupedListSpec.groupSpacing) {
+                if page == .privacyAndData, facts.isSignedIn, !env.isDemo {
+                    let owner = AccountBinding(env)
+                    HydrationPrivacyRows(showsOptOut: screens.hydrationHealth?.offersPrivacyOptOut == true,
+                                         conflicts: screens.hydration.deletionConflicts, optOutError: screens.hydrationHealth?.optOutError,
+                                         stopWriting: {
+                                             if owner.isCurrent(in: env) { screens.hydrationHealth?.stopWriting() }
+                                         }, resolve: { id, deleteAnyway in
+                                             if owner.isCurrent(in: env) { screens.hydration.resolveDeletion(id, deleteAnyway: deleteAnyway) }
+                                         })
+                        .id(owner)
+                }
                 ForEach(ProfilePage.sections(page, facts)) { section in
                     if section.id == .mealPhotoConsent {
                         if let consent = state?.user?.mealPhotoConsent, let choice = consent.choice {
-                            MealPhotoPrivacyCard(choice: choice, policy: screens.profile.policyPage, makeModel: {
+                            MealPhotoPrivacyCard(choice: choice, canGrant: env.mealPhotoEnabled, policy: screens.profile.policyPage, makeModel: {
                                 MealPhotoConsentModel(env: env,
                                                       privacyPolicyVersion: env.consent.latestPolicyVersion ?? consent.policyVersion)
                             }, onChange: refreshPhotoChoice)
@@ -40,8 +54,7 @@ struct ProfilePageView: View {
             }
         }
         .task(id: AccountBinding(env)) {
-            if page == .privacyAndData,
-               state?.user?.aiConsents != nil || facts.showsRecognitionMemory || env.flags.newest(.nutritionRecognition) {
+            if page == .privacyAndData, env.mealPhotoEnabled, state?.user?.aiConsents != nil || facts.showsRecognitionMemory {
                 await refreshPhotoChoice()
             }
         }
@@ -51,6 +64,49 @@ struct ProfilePageView: View {
         guard !env.isDemo, env.auth.accountID != nil, let state else { return }
         _ = try? await state.repository.readUserBack(since: env.clock.now())
     }
+}
+
+struct HydrationPrivacyRows: View {
+    let showsOptOut: Bool
+    let conflicts: [HydrationStore.DeletionConflict]
+    var optOutError: String?
+    let stopWriting: () -> Void
+    let resolve: (UUID, Bool) -> Void
+
+    @State private var confirming: HydrationStore.DeletionConflict?
+
+    var body: some View {
+        if showsOptOut {
+            GroupedCard(Text("Apple Health"), footer: optOutError.map { Text(verbatim: $0) }) {
+                GroupedRow.action(Text("Stop writing water and caffeine to Apple Health"), identifier: "privacy.hydration.stopWriting",
+                                  action: stopWriting)
+            }
+        }
+        ForEach(conflicts) { conflict in
+            GroupedCard(Text("A sticker you deleted was changed on another device."), footer: conflict.message.map { Text(verbatim: $0) }) {
+                GroupedRow.destructive(Text("Delete anyway"), detail: conflict.name.map { Text(verbatim: $0) },
+                                       identifier: "privacy.hydration.deleteAnyway") { confirming = conflict }
+                GroupedRow.action(Text("Keep"), detail: conflict.name.map { Text(verbatim: $0) },
+                                  identifier: "privacy.hydration.keep") { resolve(conflict.id, false) }
+            }
+            .disabled(conflict.decided)
+            .confirmationDialog("Delete this sticker?",
+                                isPresented: Binding(get: { confirming?.id == conflict.id }, set: { if !$0 { confirming = nil } }),
+                                titleVisibility: .visible, presenting: confirming) { selected in
+                Button("Delete anyway", role: .destructive) { resolve(selected.id, true) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("It was changed on another device. Deleting removes it everywhere.")
+            }
+        }
+    }
+}
+
+#Preview("Hydration privacy · saved opt-in and changed sticker") {
+    VStack {
+        HydrationPrivacyRows(showsOptOut: true, conflicts: [.init(id: UUID(), name: "Bottle")], stopWriting: {}, resolve: { _, _ in })
+    }
+    .preferredColorScheme(.dark)
 }
 
 /// A page's card and its own footer. A card with no notice or sentence has no footer gap.
@@ -66,7 +122,9 @@ struct ProfilePageCard: View {
     /// subscription, and Manage subscription.
     private var showsDeletionNote: Bool {
         section.rows.contains(.deleteAccount)
-            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.isOn(.plusEnabled), state: screens.plus.state,
+            && PlusProfilePresentation.showsDeletionNote(plusEnabled: env.flags.newest(.plusEnabled),
+                                                         state: PlusState.derive(plus: model.accountPlus, userKnown: true,
+                                                                                 activity: .idle, now: env.clock.now()),
                                                          isDemo: model.demoMode)
     }
 
@@ -235,7 +293,7 @@ struct ProfilePageCard: View {
 #Preview("Units and display · AX3") { ProfilePreview.page(.signedIn, route: .display, ax3: true) }
 #Preview("Training") { ProfilePreview.page(.signedIn, route: .training) }
 #Preview("Training · AX3") { ProfilePreview.page(.signedIn, route: .training, ax3: true) }
-#Preview("Privacy and data") { ProfilePreview.page(.signedIn, route: .privacyAndData) }
+#Preview("Privacy and data") { ProfilePreview.page(.signedIn, route: .privacyAndData).preferredColorScheme(.dark) }
 #Preview("Privacy and data · AX3") { ProfilePreview.page(.signedIn, route: .privacyAndData, ax3: true) }
 #Preview("What's new") { ProfilePreview.page(.signedIn, route: .whatsNew) }
 #Preview("What's new · AX3") { ProfilePreview.page(.signedIn, route: .whatsNew, ax3: true) }

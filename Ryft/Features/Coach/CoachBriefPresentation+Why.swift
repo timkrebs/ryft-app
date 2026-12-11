@@ -104,13 +104,12 @@ extension CoachBriefPresentation {
 
     private var fuelSection: CoachWhyContent.Section {
         var lines: [String] = []
-        if let fuel = brief.fuel {
+        if !waitsForPolicy, let fuel = brief.fuel {
             if let deficit = deficitSentence(fuel) { lines.append(deficit) }
             if let delta = deltaLine(fuel) { lines.append(delta) }
             if Self.confidenceKind(brief.confidence.fuel) == .missing { lines.append(notCountedLine) }
         } else {
-            lines.append(noPlanLine)
-            if let setup = setupLine { lines.append(setup) }
+            lines += noPlanCaptions
         }
         return .init(id: .fuel, title: sectionTitle(.fuel), confidence: confidence.items[2], lines: lines,
                      reasons: reasons(.fuel), progress: [], guardrail: guardrail)

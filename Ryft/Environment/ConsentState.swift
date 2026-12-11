@@ -49,6 +49,7 @@ enum UploadPath: Sendable {
     /// A meal photo's capture and every `POST /v1/nutrition/recognition/image` attempt (`MealPhotoAvailability`, through
     /// `AppEnvironment.mealPhotoGate`): health data, so it waits for the same consent as every other upload.
     case mealPhoto
+    case nutritionDiary
 }
 
 /// What an upload's request does with health data.
@@ -88,7 +89,7 @@ enum UploadWrite: Sendable {
 ///   A `204` records the withdrawal and ends both holds. A refusal in the same session restores any earlier holds.
 ///   A new agreement ends both. So does a stored `GET /v1/me` asked for at or after the hold, or any stored
 ///   answer if the hold is dated after now. An answer that ends a hold without showing consent to the latest policy
-///   first records the withdrawal (`withdrawnAt`). Analytics keeps its hold while the `DELETE` is in flight.
+///   first records the withdrawal (`withdrawnAt`). Both holds stay while the `DELETE` is in flight.
 ///   Sign-out, expiry and account switches end the upload hold. The analytics hold stays for that account until
 ///   reconciliation, a new agreement or confirmed account deletion.
 /// - **Demo data** reads and writes nothing: the gate decides demo before the record (design.md §3.2).
@@ -208,10 +209,23 @@ final class ConsentState {
 
     /// Bumped by every write: whoever reads the record reads again.
     private(set) var revision = 0
+    /// A Save or Try again that started before a withdrawal cannot bind the job after it.
+    var withdrawalRevision: Int {
+        _ = revision
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return 0 }
+        return env.defaults.integer(forKey: Self.withdrawalGenerationKey(account))
+    }
+
+    // Zero is the original generation. A legacy binding without a generation can resume until the first withdrawal.
+    private static func withdrawalGenerationKey(_ account: String) -> String { "consent.withdrawal.generation.\(account)" }
+
+    private func advanceWithdrawalGeneration(in env: AppEnvironment, account: String) {
+        env.defaults.set(withdrawalRevision + 1, forKey: Self.withdrawalGenerationKey(account))
+    }
 
     /// A withdrawal's `DELETE` is out and its outcome isn't recorded on this phone yet (`withdrawalRequestStarted`,
     /// `withdrawalRequestEnded`): usage analytics counts it as withdrawn meanwhile (`AppEnvironment.analyticsPolicy`),
-    /// whatever a `GET /v1/me` stored during the flight shows (`heard` may end `withdrawalUnresolvedSince` then). In
+    /// whatever a `GET /v1/me` stored during the flight shows. In
     /// memory only: a relaunch while it's out forgets the count, and the stored holds still apply.
     /// Counted, not a flag: an earlier account's attempt that ends late (after a sign-out and another withdrawal) never
     /// ends a later one's.
@@ -302,6 +316,13 @@ final class ConsentState {
     /// what opens a gate on its own (`isPolicyFresh`).
     var latestPolicyVersion: String? { record?.policyVersion }
 
+    /// API.md (RYFT Age, `403 consent_required`): if the grant already matches the policy in force, that version
+    /// does not name the refused feature. Asking for the same consent again cannot give access.
+    func consentIsCurrent(_ consent: Consent?) -> Bool {
+        guard let latestPolicyVersion else { return false }
+        return consent?.policyVersion == latestPolicyVersion
+    }
+
     /// Where the latest policy heard of is published.
     var policyURL: String? { record?.policyURL }
 
@@ -351,6 +372,15 @@ final class ConsentState {
     var standingAgreement: Agreement? {
         guard let env, let agreement, agreement.at <= env.clock.now() else { return nil }
         return agreement
+    }
+
+    /// The recheck/retry interval. After it, Check with RYFT and the reconnect have had their turn.
+    nonisolated static let unsettledAgreementWindow: TimeInterval = 60
+
+    /// A recent agreement to the current version gets its confirmation attempt before another offer.
+    var awaitsRecentAgreement: Bool {
+        guard let env, let pendingAgreement, pendingAgreement.version == latestPolicyVersion else { return false }
+        return env.clock.now().timeIntervalSince(pendingAgreement.at) < Self.unsettledAgreementWindow
     }
 
     /// The standing agreement while RYFT's own word on it is still out.
@@ -443,7 +473,7 @@ final class ConsentState {
     /// A status `PUT` was refused with `403 consent_required` (design note §1.4, the D306 precedent
     /// `consentCurrentWithoutBodyDetails`): agreeing on the consent screen can help only when the policy in force is a fresh
     /// answer whose version names the status, RYFT's confirmed grant (`env.confirmedConsent()`, the latest `GET /v1/me`) is
-    /// not to that version, and this phone isn't already waiting for RYFT's word on its agreement to it. Otherwise the
+    /// not to that version, and this phone has no recent pending agreement to it. Otherwise the
     /// screen would loop (agree, `PUT`, `403` again): show the inline line instead. False in Demo, signed out, and while
     /// `statusVersions` is empty (every account today, CB10).
     func statusConsentCanHelp() -> Bool {
@@ -453,14 +483,14 @@ final class ConsentState {
     /// Agreeing on the consent screen can give the account a consent to the policy in force (the coach brief's
     /// `setup.missing: consent`, PR B review B1; the rule `statusConsentCanHelp` adds its naming check to): the policy in
     /// force is a fresh answer, RYFT's confirmed grant (`env.confirmedConsent()`) is not to it, and this phone isn't
-    /// already waiting for RYFT's word on its agreement to it. Otherwise the screen has nothing to add, or would loop.
+    /// within the recheck interval for an agreement it just made.
     /// False in Demo and signed out.
     func policyConsentCanHelp() -> Bool {
         guard let env, !env.isDemo, env.auth.accountID != nil, isRecordReadable,
-              let latest = latestPolicyVersion, isPolicyFresh(at: env.clock.now())
+              isPolicyFresh(at: env.clock.now())
         else { return false }
-        if unsettledAgreement == latest { return false }
-        return env.confirmedConsent()?.policyVersion != latest
+        if awaitsRecentAgreement { return false }
+        return !consentIsCurrent(env.confirmedConsent())
     }
 
     var analyticsConfigPolicy: ConfigPolicy? { record?.configPolicy }
@@ -571,13 +601,13 @@ final class ConsentState {
                 $0.agreement?.grantedAt = nil
             }
         }
-        if let env {
+        if !withdrawalInFlight, let env {
             let upload = withdrawalUnresolvedSince
             let analytics = analyticsWithdrawalHoldSince
             let now = env.clock.now()
             let resolvesUpload = upload.map { askedAt >= $0 || $0 > now } ?? false
             // A read while the DELETE is out may still show the consent it is about to remove.
-            let resolvesAnalytics = !withdrawalInFlight && (analytics.map { askedAt >= $0 || $0 > now } ?? false)
+            let resolvesAnalytics = analytics.map { askedAt >= $0 || $0 > now } ?? false
             if resolvesUpload || resolvesAnalytics {
                 if latestPolicyVersion == nil || user.consent?.policyVersion != latestPolicyVersion {
                     recordWithdrawal(at: askedAt)
@@ -594,8 +624,11 @@ final class ConsentState {
     /// `withdrawnAt`, kept per account in `env.defaults` outside the store.
     private func recordWithdrawal(at: Date) {
         guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        advanceWithdrawalGeneration(in: env, account: account)
         env.defaults.set(at, forKey: Self.withdrawalKey(account))
         revision += 1
+        env.mealOutbox.consentWithdrawn(in: env)
+        TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()
         // Usage analytics closes and drops its queue now, not a runloop later through observation.
         env.crashReporting.reevaluate()
@@ -611,8 +644,11 @@ final class ConsentState {
 
     /// Both holds start before the `DELETE` leaves. An unanswered attempt moves them to when it ended.
     func withdrawalUnresolved(since: Date) {
-        guard let env, !env.isDemo, env.auth.accountID != nil else { return }
+        guard let env, !env.isDemo, let account = env.auth.accountID else { return }
+        advanceWithdrawalGeneration(in: env, account: account)
         setWithdrawalHolds(upload: since, analytics: since)
+        env.mealOutbox.consentWithdrawn(in: env)
+        TrainImportUploader.consentWithdrawn(in: env)
         withdrawalRecorded?()
         // Before the `DELETE` leaves: usage analytics closes and drops its queue now (`Analytics.PolicyStanding`).
         env.crashReporting.reevaluate()

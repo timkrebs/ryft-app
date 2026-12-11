@@ -35,10 +35,11 @@ private struct NoHydrationExternalWater: HydrationExternalWater {
 @Observable
 final class HydrationStore {
     enum SyncState: Equatable {
-        case idle, sending, waitingOffline, waitingForConsent, unavailable, failed(String)
+        case idle, queued, sending, waitingOffline, waitingForConsent, waitingForDecision, unavailable, failed(String)
 
         var issueMessage: String? {
             switch self {
+            case .waitingForDecision: String(localized: "A sticker deletion needs your decision in Profile → Privacy and data.")
             case .unavailable: String(localized: "Hydration sync isn’t available yet.")
             case .failed(let message): message
             default: nil
@@ -125,6 +126,12 @@ final class HydrationStore {
     private var status: SyncState = .idle
     // The change feed can confirm support. A bare 404 on a route with no record lookup suspends data writes.
     private var serviceAvailable: Bool?
+    private var deletingEntry: UUID?
+    private var refusedDeletes: Set<UUID> = []
+    // A rollout-gated lookup cannot establish absence. Only the decision is persisted across launches.
+    private var deletionsWaitingForRollout: Set<UUID> = []
+    @ObservationIgnored private var deletionLookupFlag: Bool?
+    @ObservationIgnored private var deletionLookupFlagGeneration = 0
     private var problem: Problem?
     private var failureDetails: String?
     private var confirmedTagWrites: [UUID: HydrationTag] = [:]
@@ -166,6 +173,12 @@ final class HydrationStore {
     var syncState: SyncState {
         guard hasSignedInAccount else { return .idle }
         if !env.connectivity.isOnline && (!state.queue.isEmpty || status != .idle) { return .waitingOffline }
+        if status == .idle {
+            if state.queue.contains(where: { $0.conflictedDeletion != nil && ($0.decisionToken != nil || env.knownHydrationFlag == false) && !$0.rebased }) {
+                return .waitingForDecision
+            }
+            if state.queue.contains(where: { $0.decisionToken != nil }) { return .queued }
+        }
         if enabled, serviceAvailable == false, !needsSave { return .unavailable }
         return status
     }
@@ -213,6 +226,67 @@ final class HydrationStore {
         state.tags[tag.tagId]?.deletedAt
             ?? state.queue.last { $0.write.tagID == tag.tagId && $0.write.isErasure }?.queuedAt
             ?? tag.updatedAt ?? .distantPast
+    }
+
+    struct DeletionConflict: Identifiable {
+        let id: UUID
+        let name: String?
+        var decided = false
+        var message: String?
+    }
+
+    var deletionConflicts: [DeletionConflict] {
+        guard hasSignedInAccount else { return [] }
+        return state.queue.compactMap { entry in
+            guard case .deleteTag(let tagID, _) = entry.write,
+                  entry.decisionToken != nil || (entry.conflictedDeletion != nil && env.knownHydrationFlag == false) else { return nil }
+            let name = state.deletedTagSnapshots[tagID]?.name ?? state.tags[tagID]?.name
+            return DeletionConflict(id: entry.decisionToken ?? entry.id, name: name, decided: entry.rebased,
+                                    message: deletionMessage(for: entry))
+        }
+    }
+
+    private func deletionMessage(for entry: Entry) -> String? {
+        guard entry.rebased else {
+            if case .failed(let message) = status { return message }
+            return nil
+        }
+        if deletionsWaitingForRollout.contains(entry.id), deletionLookupFlag == env.knownHydrationFlag {
+            return String(localized: "RYFT will retry when stickers are available again. You can also try deleting this sticker on another device.")
+        }
+        if !env.connectivity.isOnline { return String(localized: "Deletes when you're back online.") }
+        if deletingEntry == entry.id { return String(localized: "Deleting…") }
+        if refusedDeletes.contains(entry.id) { return String(localized: "RYFT can't delete this sticker right now. Try again later.") }
+        if case .failed(let message) = status { return message }
+        return String(localized: "Waiting to sync")
+    }
+
+    /// Ignore actions from a prompt superseded by a second revision conflict.
+    func resolveDeletion(_ id: UUID, deleteAnyway: Bool) {
+        guard hasSignedInAccount, let index = state.queue.firstIndex(where: { ($0.decisionToken ?? $0.id) == id }),
+              !state.queue[index].rebased, let tagID = state.queue[index].conflictedDeletion,
+              state.queue[index].decisionToken != nil || env.knownHydrationFlag == false else { return }
+        if deleteAnyway {
+            state.queue[index].decisionToken = id
+            state.queue[index].rebased = true
+        } else {
+            // The erasure ledger survives even a failed document save or an account wipe.
+            let entryID = state.queue[index].id
+            guard let account = binding?.account else { return }
+            do {
+                try storeErasures(savedErasures(account).filter { $0.id != entryID }, account: account)
+            } catch {
+                showFailure(error)
+                return
+            }
+            state.queue.remove(at: index)
+            state.deletedTagSnapshots[tagID] = nil
+            if !enabled && !state.queue.contains(where: { $0.write.isErasure }) {
+                status = .idle
+                failureDetails = nil
+            }
+        }
+        staged()
     }
 
     func restoreRevision(for id: UUID) -> Int? {
@@ -467,6 +541,9 @@ final class HydrationStore {
         serviceAvailable = nil
         problem = nil
         failureDetails = nil
+        refusedDeletes = []
+        deletionsWaitingForRollout = []
+        deletingEntry = nil
         confirmedTagWrites = [:]
         needsSave = false
         restoreAccount()
@@ -511,6 +588,15 @@ final class HydrationStore {
             state = .init()
         }
         durableState = state
+        holdDeletionConflictsAfterRollback()
+    }
+
+    func holdDeletionConflictsAfterRollback() {
+        guard hasSignedInAccount, env.knownHydrationFlag == false else { return }
+        let pending = state.queue.indices.filter { state.queue[$0].conflictedDeletion != nil && state.queue[$0].decisionToken == nil }
+        guard !pending.isEmpty else { return }
+        for index in pending { state.queue[index].decisionToken = state.queue[index].id }
+        do { try persist() } catch { showFailure(error) }
     }
 
     private func sortedLogs(where includes: (HydrationLog, Date?) -> Bool) -> [HydrationLog] {
@@ -591,8 +677,7 @@ final class HydrationStore {
         guard let data = WireCoding.encode(state) else { throw StorageFailure() }
         disk.saveDocumentData(data, key: Self.stateKey(account), at: now)
         guard disk.save(), !env.isLive || disk.isDurable else { throw StorageFailure() }
-        let previous = Dictionary(uniqueKeysWithValues: (saved + added).map { ($0.id, $0.write) })
-        if erasures.count != previous.count || erasures.contains(where: { previous[$0.id] != $0.write }) {
+        if erasures != saved + added {
             try storeErasures(erasures, account: account)
         }
         needsSave = false
@@ -652,6 +737,25 @@ extension HydrationStore {
         await startSync()?.value
     }
 
+    func pauseForFlag() {
+        holdDeletionConflictsAfterRollback()
+        for task in dailyTasks.values { task.cancel() }
+        if state.queue.contains(where: { $0.write.isErasure }) {
+            Task { await syncAfterGateChange() }
+        } else {
+            clearRetry()
+            syncTask?.cancel()
+        }
+    }
+
+    func refreshDeletionLookupFlag() {
+        let flag = env.knownHydrationFlag
+        guard deletionLookupFlag != flag else { return }
+        deletionLookupFlag = flag
+        deletionLookupFlagGeneration += 1
+        deletionsWaitingForRollout.removeAll()
+    }
+
     func retrySync() async {
         guard prepareAccount(), !Task.isCancelled else { return }
         clearRetry()
@@ -683,6 +787,8 @@ extension HydrationStore {
     }
 
     private func startSync() -> Task<Void, Never>? {
+        holdDeletionConflictsAfterRollback()
+        guard enabled || state.queue.contains(where: { $0.write.isErasure }) else { return nil }
         if let syncTask { return syncTask }
         guard let owner, let api, env.connectivity.isOnline,
               retryUntil.map({ env.clock.uptime() >= $0 }) != false else { return nil }
@@ -772,6 +878,23 @@ extension HydrationStore {
                 guard let index = nextWriteIndex(canSendData: canSendData, canReadFeed: probeFailure == nil,
                                                  deferredErasures: deferredErasures) else { break }
                 var entry = state.queue[index]
+                if entry.decisionToken != nil, entry.rebased { deletingEntry = entry.id }
+                defer { if deletingEntry == entry.id { deletingEntry = nil } }
+                if let tagID = entry.conflictedDeletion, entry.decisionToken != nil {
+                    do {
+                        try await refreshDeletionRevision(entry: entry, tagID: tagID, as: owner, api: api)
+                    } catch {
+                        if error.isCancellation || Task.isCancelled { throw CancellationError() }
+                        guard owns(owner) else { return false }
+                        guard state.queue.contains(where: { $0.id == entry.id }) else { continue }
+                        if (error as? APIError)?.status == 403 { refusedDeletes.insert(entry.id) }
+                        if error is StorageFailure { throw error }
+                        deferredErasures.insert(entry.id)
+                        rejected = error
+                        if let seconds = (error as? APIError)?.retryAfter, seconds > 0 { throw error }
+                    }
+                    continue
+                }
                 if let conflict = entry.conflict {
                     try await resolve(conflict, entry: entry, as: owner, api: api)
                     feedIsCurrent = true
@@ -787,7 +910,7 @@ extension HydrationStore {
                             canSendData = false
                         }
                         guard owns(owner) else { return false }
-                        if canSendData { try dropObsoleteGrants(comparedTo: env.confirmedConsent()) }
+                        if enabled && canSendData { try dropObsoleteGrants(comparedTo: env.confirmedConsent()) }
                         // The read can change both the gate and which writes are still queued.
                         continue
                     }
@@ -825,6 +948,9 @@ extension HydrationStore {
                     if error is StorageFailure { throw error }
                     let entryIsQueued = state.queue.contains { $0.id == entry.id }
                     let response = error as? APIError
+                    if entryIsQueued, entry.decisionToken != nil, entry.rebased, response?.status == 403 {
+                        refusedDeletes.insert(entry.id)
+                    }
                     if response?.gate == .consentRequired, entryIsQueued || !entry.write.isErasure {
                         guard requestEpoch == apiStatus?.epoch else { throw CancellationError() }
                         let rejectedGrant = entry.grant
@@ -853,7 +979,12 @@ extension HydrationStore {
                     if error.isCancellation, !entry.write.isErasure,
                        !dataRouteAvailable || heldBy(.data) != nil || entry.grant != env.confirmedConsent() { continue }
                     guard let response, let code = response.status else { throw error }
-                    if code == 404, entry.write.isErasure {
+                    if case .deleteTag(let id, let revision) = entry.write, response.code == .hydrationTagDeleted {
+                        try confirmTagErasure(entry, id: id, revision: revision)
+                        continue
+                    }
+                    if entry.write.isErasure, code == 404 || code == 403 {
+                        if let seconds = response.retryAfter, seconds > 0 { throw error }
                         // The server returns 204 even for an unknown ID. Keep the erasure owed and try the others.
                         deferredErasures.insert(entry.id)
                         rejected = error
@@ -880,7 +1011,12 @@ extension HydrationStore {
                         continue
                     }
                     if code == 409, let conflict = response.code, try recordConflict(conflict, for: entry) { continue }
-                    guard Self.isDefinitive(response, write: entry.write) else { throw error }
+                    guard Self.isDefinitive(response) else { throw error }
+                    if case .deleteTag = entry.write {
+                        deferredErasures.insert(entry.id)
+                        rejected = error
+                        continue
+                    }
                     try remove(entry)
                     rejected = error
                 }
@@ -902,8 +1038,8 @@ extension HydrationStore {
             }
             return true
         } catch {
-            guard owns(owner) else { return false }
-            if error.isCancellation {
+            guard self.owner == owner else { return false }
+            if error.isCancellation || Task.isCancelled {
                 status = .idle
             } else {
                 if let seconds = (error as? APIError)?.retryAfter, seconds > 0 {
@@ -920,12 +1056,19 @@ extension HydrationStore {
     }
 
     private func nextWriteIndex(canSendData: Bool, canReadFeed: Bool, deferredErasures: Set<UUID>) -> Int? {
-        let dataAllowed = canSendData && dataRouteAvailable && heldBy(.data) == nil
+        refreshDeletionLookupFlag()
+        let dataAllowed = enabled && canSendData && dataRouteAvailable && heldBy(.data) == nil
         let erasuresAllowed = heldBy(.erasure) == nil
         let unresolvedIDs = Set(state.queue.compactMap { $0.unresolved == true ? $0.write.logID : nil })
+        let deletingTags = Set(state.queue.compactMap { entry -> UUID? in
+            guard case .deleteTag(let id, _) = entry.write, entry.decisionToken != nil else { return nil }
+            return id
+        })
         return state.queue.firstIndex { entry in
-            if deferredErasures.contains(entry.id) { return false }
-            if entry.conflict != nil { return canReadFeed && dataRouteAvailable }
+            if deferredErasures.contains(entry.id) || deletionsWaitingForRollout.contains(entry.id) { return false }
+            if entry.conflictedDeletion != nil, entry.decisionToken != nil { return entry.rebased && erasuresAllowed }
+            if !entry.write.isErasure, let id = entry.write.tagID, deletingTags.contains(id) { return false }
+            if entry.conflict != nil { return enabled && canReadFeed && dataRouteAvailable }
             if entry.write.isErasure { return erasuresAllowed }
             return dataAllowed && entry.write.logID.map { !unresolvedIDs.contains($0) } != false
         }
@@ -948,7 +1091,7 @@ extension HydrationStore {
     private func send(_ entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
         let write: UploadWrite = entry.write.isErasure ? .erasure : .data
         let allowed: @MainActor @Sendable () -> Bool = {
-            (write == .erasure || self.dataRouteAvailable) && self.heldBy(write) == nil
+            (write == .erasure || (self.enabled && self.dataRouteAvailable)) && self.heldBy(write) == nil
                 && (write == .erasure || entry.grant == self.env.confirmedConsent())
                 && self.state.queue.contains { $0.id == entry.id }
         }
@@ -991,13 +1134,9 @@ extension HydrationStore {
                     return nil
                 }
             }.first
-            let sendingRevision = skippedRevision.map { max(1, $0) } ?? revision
+            let sendingRevision = entry.rebased ? revision : (skippedRevision.map { max(1, $0) } ?? revision)
             try await request(as: owner, allowed: allowed) { try await api.deleteHydrationTag(id: id, revision: sendingRevision) }
-            if state.tags[id]?.deletedAt == nil {
-                state.tags[id] = nil
-                state.confirmedTagDeletes[id] = sendingRevision
-            }
-            try confirmErasure(entry)
+            try confirmTagErasure(entry, id: id, revision: sendingRevision)
         case .deleteLog(let id):
             try await request(as: owner, allowed: allowed) { try await api.deleteHydrationLog(id: id) }
             if state.logs[id]?.deletedAt == nil {
@@ -1036,6 +1175,14 @@ extension HydrationStore {
         try remove(entry)
     }
 
+    private func confirmTagErasure(_ entry: Entry, id: UUID, revision: Int) throws {
+        if state.tags[id]?.deletedAt == nil {
+            state.tags[id] = nil
+            state.confirmedTagDeletes[id] = revision
+        }
+        try confirmErasure(entry)
+    }
+
     private func confirmErasure(_ entry: Entry) throws {
         if let index = state.queue.firstIndex(where: { $0.id == entry.id }) {
             // An erasure that overtook a held edit takes that earlier edit too. A later restore is independent.
@@ -1052,14 +1199,15 @@ extension HydrationStore {
     }
 
     private func remove(_ entry: Entry) throws {
+        refusedDeletes.remove(entry.id)
         state.queue.removeAll { $0.id == entry.id }
         try persist()
     }
 
-    private static func isDefinitive(_ error: APIError, write: HydrationWrite) -> Bool {
+    private static func isDefinitive(_ error: APIError) -> Bool {
         guard let status = error.status, (400..<500).contains(status), ![401, 408, 429].contains(status) else { return false }
         if status == 403 && (error.code == .appAttestRequired || error.code == .inviteRequired) { return false }
-        if status == 404 && error.code == nil && !write.isErasure { return false }
+        if status == 404 && error.code == nil { return false }
         return true
     }
 
@@ -1073,6 +1221,11 @@ extension HydrationStore {
              (.revisionConflict, .patchLog), (.revisionConflict, .putTag),
              (.revisionConflict, .restoreTag), (.revisionConflict, .deleteTag):
             guard let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return false }
+            if case .deleteTag = entry.write, env.knownHydrationFlag == false || entry.decisionToken != nil {
+                refusedDeletes.remove(entry.id)
+                state.queue[index].decisionToken = UUID()
+                state.queue[index].rebased = false
+            }
             state.queue[index].conflict = code
             try persist()
         default:
@@ -1081,9 +1234,59 @@ extension HydrationStore {
         return true
     }
 
+    /// Reconcile just the sticker the user confirmed, without opening the feed or other hydration reads.
+    private func refreshDeletionRevision(entry: Entry, tagID: UUID, as owner: Owner, api: any HydrationAPI) async throws {
+        let allowed: @MainActor @Sendable () -> Bool = {
+            self.heldBy(.erasure) == nil && self.state.queue.contains { $0.id == entry.id && $0.conflictedDeletion == tagID && $0.rebased }
+        }
+        let flagGeneration = deletionLookupFlagGeneration
+        let tag: HydrationTag
+        do {
+            tag = try await request(as: owner, allowed: allowed) {
+                try await APIClient.$hydrationDeletionLookup.withValue(tagID) { try await api.hydrationTag(id: tagID) }
+            }
+        } catch let error as APIError where error.status == 404 || error.code == .hydrationTagDeleted {
+            guard owns(owner), allowed(), case .deleteTag(_, let revision) = entry.write else { throw CancellationError() }
+            if error.code == .hydrationTagDeleted {
+                try confirmTagErasure(entry, id: tagID, revision: state.tags[tagID]?.revision ?? revision)
+                return
+            }
+            // A disabled route and an absent sticker both answer 404, even while the phone still has the old flag, so
+            // the 404 never confirms the erasure.
+            refreshDeletionLookupFlag()
+            guard deletionLookupFlag == true else {
+                deletionsWaitingForRollout.insert(entry.id)
+                return
+            }
+            // After reopening, only a lookup made under the new flag counts.
+            guard flagGeneration == deletionLookupFlagGeneration,
+                  let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+            // The confirmed DELETE settles it: 204 for a sticker that is gone, `409 revision_conflict` (the decision
+            // is asked again) for one that still exists behind a rollback.
+            state.queue[index].conflict = nil
+            try persist()
+            return
+        }
+        guard allowed(), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+        guard tag.tagId == tagID else { throw APIError.transport(URLError(.cannotParseResponse)) }
+        refusedDeletes.remove(entry.id)
+        state.upsert(tag)
+        if state.tags[tagID]?.deletedAt != nil {
+            try confirmErasure(entry)
+        } else {
+            state.queue[index].write = .deleteTag(tagID, revision: state.tags[tagID]?.revision ?? tag.revision)
+            state.queue[index].conflict = nil
+            try persist()
+        }
+    }
+
     private func resolve(_ conflict: APIErrorCode, entry: Entry, as owner: Owner, api: any HydrationAPI) async throws {
         let available = try await pullChanges(as: owner, api: api)
         guard available, owns(owner), let index = state.queue.firstIndex(where: { $0.id == entry.id }) else { return }
+        if state.queue[index].conflictedDeletion != nil, !enabled || state.queue[index].decisionToken != nil {
+            holdDeletionConflictsAfterRollback()
+            return
+        }
         if conflict == .revisionConflict, case .patchLog(let id, let patch) = entry.write, !entry.rebased,
            let log = state.logs[id], log.deletedAt == nil, !state.confirmedLogDeletes.contains(id) {
             state.queue[index].write = .patchLog(id, HydrationLogPatch(revision: log.revision, volumeMl: patch.volumeMl,

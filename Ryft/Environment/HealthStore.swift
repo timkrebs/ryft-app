@@ -225,6 +225,7 @@ protocol HealthStore: AnyObject {
     func accessStatus() async -> HealthAccess
     /// The newest weigh-in in kilograms, when the account shares weigh-ins. Reading never requests authorization.
     func latestBodyMassKg() async -> Double?
+    func allowsBodyMassUpload(for account: String) -> Bool
     /// `.immediate` delivery for the observed types; idempotent, called on every launch.
     func enableBackgroundDelivery() async
     /// Registers the observers once (during launch). `onChange` gets the delivery's
@@ -573,6 +574,8 @@ final class MockHealthStore: HealthStore, @unchecked Sendable {
     var isAvailable = true
     var access: HealthAccess = .asked
     var bodyMassKg: Double?
+    var bodyMassSharingAccount: String?
+    func allowsBodyMassUpload(for account: String) -> Bool { account == bodyMassSharingAccount }
     func latestBodyMassKg() async -> Double? { isAvailable ? bodyMassKg : nil }
     var pageSize = 20_000
     let streams: [HealthStream]

@@ -198,6 +198,7 @@ struct TodayView: View {
                 .sheet(item: $setupSheet) { CoachSetupFlow(model: $0).presentedRoot() }
                 // Another account, Demo data or a withdrawal, the gate off or a `404` verdict: the sheet closes. Nothing
                 // local is dropped by it (the brief stays as it was).
+                .onChange(of: env.coachBriefEnabled) { _, on in if !on { setupSheet = nil } }
                 .onChange(of: athleteStatus.owner) { _, _ in statusSheet = nil }
                 .onChange(of: athleteStatus.canSetStatus) { _, can in if !can { statusSheet = nil } }
                 .onChange(of: scenePhase) { _, phase in
@@ -276,7 +277,7 @@ struct TodayView: View {
                     .id(CoachMarkTarget.gauges)
                 attentionCards(day)
                 if day.showsTiles {
-                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief),
                                reduceTransparency: reduceTransparency,
                                open: { model.open($0) }, explain: { guideOpening = $0 })
                     .padding(.top, hasAttentionCard(day) ? TodayLayout.cardGap : TodayLayout.heroToTiles)
@@ -312,7 +313,7 @@ struct TodayView: View {
                     .id(CoachMarkTarget.gauges)
                 attentionCards(day)
                 if day.showsTiles {
-                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief, showsTarget: env.coachBriefEnabled),
+                    TodayTiles(content: TodayTilesContent(day, brief: coachBrief.brief),
                                reduceTransparency: reduceTransparency, structureV2: structureV2,
                                open: { model.open($0) }, explain: { guideOpening = $0 })
                     .padding(.top, TodayRyftLayout.blockGap)
@@ -676,7 +677,8 @@ struct TodayView: View {
     /// "Set up" opens the setup sheet over Today; "Review consent" the consent screen.
     private func openSetup(_ entry: CoachSetupEntry) {
         switch entry {
-        case .consent: screens.onboarding.show(.consent)
+        case .consent:
+            Task { await screens.coachConsentEntry.open { whyOpening = CoachWhyOpening(section: .fuel) } }
         case .setup: setupSheet = CoachSetupModel.opening(screens: screens, state: appState, locale: locale)
         }
     }

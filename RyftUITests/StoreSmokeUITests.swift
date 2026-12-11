@@ -21,8 +21,10 @@ final class StoreSmokeUITests: XCTestCase {
     /// Visits every tab and checks it became the selected one.
     private func walkTabs(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBar.waitForExistence(timeout: 15), "signed in, tabs visible")
+        // Nutrition is out of the beta (RFT-220): its tab shows only where the server turns the diary, the pilot or
+        // hydration on for the account.
         let tabs = app.tab("Profile").exists ? ["Today", "Sleep", "Strain", "Insights", "Profile"]
-            : ["Today", "Sleep", "Strain", "Nutrition", "Insights"]
+            : ["Today", "Sleep", "Strain"] + (app.tab("Nutrition").exists ? ["Nutrition"] : []) + ["Insights"]
         for name in tabs {
             let tab = app.tab(name)
             XCTAssertTrue(tab.waitForExistence(timeout: 5), name)
