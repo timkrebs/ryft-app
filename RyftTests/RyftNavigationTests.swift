@@ -92,7 +92,7 @@ struct RyftNavigationTests {
     /// ends above it, as an SE.
     @Test(arguments: [(CGFloat(402), CGFloat(874), true), (375, 667, false)], [5, 4])
     func dockedBarHeight(screen: (width: CGFloat, height: CGFloat, indicator: Bool), count: Int) async throws {
-        let items = Self.items(count: count, german: false)
+        let items = Self.items(count: count)
         let bar = RyftTabBar(items: items, selection: AppTab.today.rawValue, select: { _ in })
         // A tab's content, ending where the bar leaves it room (`ryftTab()`).
         let content = VStack {
@@ -143,16 +143,19 @@ struct RyftNavigationTests {
     }
 
     /// Icons only in Ryft light: in each column the only ink is the 20 pt icon (`paper` on the selected block, `ink` on
-    /// the others), no label. Each tab keeps its name for VoiceOver and its selected trait. German and English names, five
-    /// tabs and four, at the default size and AX3. (The Large Content Viewer's name is checked on a device: a hosted window
-    /// installs no large-content interaction to ask.)
+    /// the others), no label. Each tab keeps its name for VoiceOver and its selected trait. The production items, rendered
+    /// in German and in English, each spoken name checked against the names the owner reads (`spokenNames`), so a German
+    /// translation missing from the catalog fails here. Five tabs and four, at the default size and AX3. (The Large
+    /// Content Viewer's name is checked on a device: a hosted window installs no large-content interaction to ask.)
     @Test(arguments: [true, false], [5, 4])
     func iconsOnlyWithTheirNames(german: Bool, count: Int) async throws {
-        let items = Self.items(count: count, german: german)
+        let items = Self.items(count: count)
+        let names = german ? Self.spokenNames.german : Self.spokenNames.english
         let width: CGFloat = 375
         for size in [DynamicTypeSize.large, .accessibility3] {
             let bar = RyftTabBar(items: items, selection: AppTab.today.rawValue, select: { _ in })
             let page = Theme.Ryft.paper.ignoresSafeArea().ryftTabBar(bar).ryftDesignPreview()
+                .environment(\.locale, Locale(identifier: german ? "de" : "en"))
             try await HostedWindow.run(width: width, height: 667, bottomInset: 0, typeSize: size,
                                        category: size == .large ? .large : .accessibilityExtraLarge, page) { window in
                 try await window.wait("Docked tabs") { window.nodes().contains { $0.identifier == items.last?.identifier } }
@@ -161,8 +164,10 @@ struct RyftNavigationTests {
                 let pixels = try WindowPixels(window)
                 for (index, item) in items.enumerated() {
                     let node = try #require(nodes.first { $0.identifier == item.identifier })
-                    let tab = node.frame, name = String(localized: item.title)
-                    #expect(node.label == name && node.isSelected == (index == 0), "\(item.identifier): \(node.label)")
+                    let tab = node.frame
+                    let name = try #require(AppTab(rawValue: item.tab).flatMap { names[$0] }, "no expected name for \(item.tab)")
+                    #expect(node.label == name, "\(item.identifier): \"\(node.label)\", expected \"\(name)\"")
+                    #expect(node.isSelected == (index == 0), "\(item.identifier) selected")
                     let colour = NocturneTokenTests.resolve(index == 0 ? Theme.Ryft.paper : Theme.Ryft.ink)
                     // 1 pt in from the column's edges (a fractional edge shows the neighbour's ground) and below the line.
                     let column = CGRect(x: tab.minX + 1, y: tab.minY + 1.5, width: tab.width - 2, height: tab.height - 1.5)
@@ -173,6 +178,71 @@ struct RyftNavigationTests {
                 }
             }
         }
+    }
+
+    /// The keyboard covers the docked bar and changes nothing about it: the room a tab leaves for it and where its items
+    /// are stay the same before, during and after the keyboard (review of #229: the host's one full-bleed reader took the
+    /// keyboard's overlap for the home-indicator inset, and the bar hung that far below the screen). The keyboard is the
+    /// simulator's own software keyboard, brought up by a focused field in the key window; the content's end lifting above
+    /// the keyboard proves its safe area reached the tab. The classic bar (flag off) stays as on main: its tabs don't move,
+    /// and its room closes while the keyboard covers it. A simulator with its hardware keyboard connected shows no
+    /// software keyboard: then the test records a known issue and checks only the keyboard-down layout.
+    @Test(arguments: [true, false])
+    func theKeyboardLeavesTheDockedBarAlone(designRyft: Bool) async throws {
+        let screen = CGSize(width: 402, height: 874)
+        let items = RyftTabBar.appTabs(structureV2: true, nutrition: true)
+        let bar = RyftTabBar(items: items, selection: AppTab.today.rawValue, select: { _ in })
+        let focus = KeyboardProbePage.Focus()
+        let page = designRyft
+            ? AnyView(KeyboardProbePage(focus: focus).ryftTabBar(bar).ryftDesignPreview())
+            : AnyView(KeyboardProbePage(focus: focus).ryftTabBar(bar))
+        try await HostedWindow.run(width: screen.width, height: screen.height, bottomInset: 0, page) { window in
+            @MainActor func measure() throws -> (room: String, tabs: [CGRect], end: CGRect) {
+                let nodes = window.nodes()
+                let room = try #require(nodes.first { $0.identifier == "probe.room" }?.value)
+                let tabs = try items.map { item in try #require(nodes.first { $0.identifier == item.identifier }).frame }
+                let end = try #require(nodes.first { $0.identifier == "probe.end" }).frame
+                return (room, tabs, end)
+            }
+            try await window.wait("Docked tabs") { window.nodes().contains { $0.identifier == items.last?.identifier } }
+            try await window.settle()
+            let before = try measure()
+            // Ryft light: 64 pt down to the screen's edge. Either bar: the content ends at its line.
+            #expect(!designRyft || before.tabs.allSatisfy { abs($0.maxY - screen.height) < 0.5 && abs($0.height - 64) < 0.5 },
+                    "\(before)")
+            #expect(before.tabs.allSatisfy { abs($0.minY - before.end.maxY) < 0.5 }, "content ends at the line: \(before)")
+
+            // A real docked keyboard: the field first responder in a key window.
+            window.window.makeKey()
+            focus.focused = true
+            var keyboardUp = false
+            await withKnownIssue("No software keyboard (the simulator's hardware keyboard is connected)", isIntermittent: true) {
+                try await window.wait("the keyboard up") { Self.keyboardTop(window).map { $0 < before.end.maxY - 100 } == true }
+                keyboardUp = true
+            }
+            guard keyboardUp else { return }
+            try await window.settle()
+            let during = try measure()
+            let keyboardTop = try #require(Self.keyboardTop(window))
+            #expect(during.end.maxY <= keyboardTop + 0.5, "the keyboard's safe area reached the tab: \(during.end), \(keyboardTop)")
+            #expect(designRyft ? during.room == before.room : during.room != before.room,
+                    "the room with the keyboard up: \(during.room), before \(before.room)")
+            #expect(during.tabs == before.tabs, "the tabs with the keyboard up: \(during.tabs), before \(before.tabs)")
+
+            focus.focused = false
+            try await window.wait("the keyboard gone") { Self.keyboardTop(window) == nil }
+            try await window.settle()
+            let after = try measure()
+            #expect(after.room == before.room && after.tabs == before.tabs, "after the keyboard: \(after), before \(before)")
+            #expect(after.end == before.end, "the content's end is back: \(after.end), before \(before.end)")
+        }
+    }
+
+    /// The docked keyboard's top in the window, nil while none is up (the layout guide is then the bottom safe area).
+    private static func keyboardTop(_ window: HostedWindow) -> CGFloat? {
+        guard let view = window.host.view else { return nil }
+        let guide = view.keyboardLayoutGuide.layoutFrame
+        return guide.height > view.safeAreaInsets.bottom + 1 ? view.convert(guide, to: nil).minY : nil
     }
 
     /// Owner, 2026-12-11: with the Ryft light system the header shows the pixel R alone; "ryft" is gone. VoiceOver still
@@ -202,15 +272,43 @@ struct RyftNavigationTests {
         }
     }
 
-    /// The app's tabs, or their German names as the owner reads them; four drops Nutrition, as the beta does.
-    private static func items(count: Int, german: Bool) -> [RyftTabBar.Item] {
-        let names: [AppTab: LocalizedStringResource] = [.today: "Heute", .sleep: "Schlaf", .strain: "Fitness",
-                                                        .nutrition: "Ernährung", .insights: "Erkenntnisse"]
-        return RyftTabBar.appTabs(structureV2: true, nutrition: true)
-            .filter { count == 5 || $0.tab != AppTab.nutrition.rawValue }
-            .map { item in
-                guard german, let tab = AppTab(rawValue: item.tab), let title = names[tab] else { return item }
-                return RyftTabBar.Item(tab: item.tab, title: title, identifier: item.identifier)
-            }
+    /// The app's tabs as production builds them; four drops Nutrition, as the beta does.
+    private static func items(count: Int) -> [RyftTabBar.Item] {
+        RyftTabBar.appTabs(structureV2: true, nutrition: true).filter { count == 5 || $0.tab != AppTab.nutrition.rawValue }
+    }
+
+    /// What VoiceOver should say for each tab, written out here independently of the catalog.
+    private static let spokenNames: (english: [AppTab: String], german: [AppTab: String]) = (
+        english: [.today: "Today", .sleep: "Sleep", .strain: "Fitness", .nutrition: "Nutrition", .insights: "Insights",
+                  .profile: "Profile"],
+        german: [.today: "Heute", .sleep: "Schlaf", .strain: "Fitness", .nutrition: "Ernährung", .insights: "Erkenntnisse",
+                 .profile: "Profil"]
+    )
+}
+
+/// A tab's content over the docked bar: a field at the top, the room the host leaves for the bar as an element's value
+/// (`probe.room`), and an element at the content's end (`probe.end`), which the keyboard's safe area lifts.
+private struct KeyboardProbePage: View {
+    @MainActor @Observable final class Focus {
+        var focused = false
+    }
+
+    let focus: Focus
+    @Environment(\.ryftTabBarRoom) private var room
+    @State private var text = ""
+    @FocusState private var fieldFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField(text: $text) { Text(verbatim: "Field") }
+                .focused($fieldFocused)
+                .onChange(of: focus.focused) { _, focused in fieldFocused = focused }
+            Text(verbatim: "Room").accessibilityIdentifier("probe.room").accessibilityValue(Text(verbatim: "\(Int(room.rounded()))"))
+            Spacer(minLength: 0)
+            Text(verbatim: "End").accessibilityIdentifier("probe.end")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ryftTab()
+        .background { Theme.Ryft.paper.ignoresSafeArea() }
     }
 }

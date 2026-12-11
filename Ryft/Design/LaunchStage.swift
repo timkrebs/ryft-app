@@ -29,9 +29,6 @@ struct LaunchStage: View {
         var taglineOpacity: Double
         /// The mark is drawn as the last frame at each moment's side: its stroke and dots follow the size.
         var palette: LaunchFrame.Palette
-        /// Whether the header has a wordmark for "RYFT" to fly into. The Ryft light header is the pixel R alone
-        /// (`RyftLockup`): then the wordmark stays in the launch layout and fades with the tagline, and only the mark moves.
-        var landsWordmark = true
     }
 
     /// Where the lock-up is drawn at one moment of the move, in the stage's (the screen's) space.
@@ -115,14 +112,6 @@ struct LaunchStage: View {
                           wordmarkSize: CGFloat(LaunchFrame.wordmarkMoveSize(move.time, from: Double(wordmarkSize))))
     }
 
-    /// The launch layout's wordmark: the frame's own opacity without a move; in a move that lands it in the header, 0 (the
-    /// wordmark in flight is drawn instead); in a move into a header without a wordmark, it stays put and fades with the
-    /// tagline, so nothing is left over once the mark has landed.
-    static func layoutWordmarkOpacity(frame: LaunchFrame, move: Move?) -> Double {
-        guard let move else { return frame.wordmarkOpacity }
-        return move.landsWordmark ? 0 : frame.wordmarkOpacity * move.taglineOpacity
-    }
-
     var body: some View {
         GeometryReader { proxy in
             // Where the stage is in the window, the space the header's frames come in: one space for target and drawing.
@@ -140,7 +129,7 @@ struct LaunchStage: View {
                     Color.clear.frame(height: max(layoutRect.maxY + Self.wordmarkGap, 0))
                     Wordmark(size: Self.wordmarkSize, tracking: frame.wordmarkTracking)
                         .foregroundStyle(ink)
-                        .opacity(Self.layoutWordmarkOpacity(frame: frame, move: move))
+                        .opacity(layout == nil ? frame.wordmarkOpacity : 0)
                     Spacer(minLength: Self.taglineMinGap)
                     Text("Engineered for peak.", comment: "RYFT's tagline: under the wordmark on the launch screen and in the brand lock-up.")
                         .font(.ryft(.label))
@@ -153,7 +142,7 @@ struct LaunchStage: View {
                     Color.clear.frame(height: Self.taglineBottomInset(safeAreaBottom: safeAreaBottom))
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                if let layout, move?.landsWordmark == true {
+                if let layout {
                     // In flight: at its own size each frame (so it lands as the header's 15 pt text), 0.32 em throughout.
                     Wordmark(size: layout.wordmarkSize)
                         .foregroundStyle(ink)
@@ -200,22 +189,6 @@ extension LaunchFrame.Palette {
         }
         return LaunchFrame.Palette(strain: rgb(Theme.metricStrain), sleep: rgb(Theme.metricSleep),
                                    recovery: rgb(Theme.recovery), ink: rgb(Theme.textPrimary))
-    }
-
-    /// Ryft light's ink (`Theme.Ryft.ink`), which the matched move lands in: Today under the launch is paper, where the
-    /// launch's own light ink would vanish.
-    static func ryftInk(in environment: EnvironmentValues) -> LaunchFrame.RGB {
-        let resolved = Theme.Ryft.ink.resolve(in: environment)
-        return LaunchFrame.RGB(r: Double(resolved.red), g: Double(resolved.green), b: Double(resolved.blue))
-    }
-
-    /// This palette in flight over a Ryft light screen: the ink turns from the launch's to `landing` as the launch's
-    /// background fades (`fade` 1 → 0), so the mark stays visible on paper and lands in the header's colour. The landing
-    /// frame draws every part in ink (t = 1).
-    func landing(in landing: LaunchFrame.RGB, fade: Double) -> LaunchFrame.Palette {
-        var palette = self
-        palette.ink = ink.mixed(with: landing, by: 1 - min(max(fade, 0), 1))
-        return palette
     }
 }
 

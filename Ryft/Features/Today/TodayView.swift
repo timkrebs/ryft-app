@@ -1614,8 +1614,7 @@ private struct TodayHandOffPreview: View {
                         Theme.background.opacity(fade)
                         LaunchStage(frame: LaunchFrame(t: 1, palette: palette), safeAreaBottom: bottom,
                                     move: LaunchStage.Move(mark: mark, wordmark: targets.wordmark, time: time,
-                                                           taglineOpacity: fade, palette: palette,
-                                                           landsWordmark: targets.wordmark != nil))
+                                                           taglineOpacity: fade, palette: palette))
                     }
                 }
                 .allowsHitTesting(false)

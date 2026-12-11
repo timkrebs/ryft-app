@@ -245,15 +245,24 @@ private struct RyftTabBarHost: ViewModifier {
     /// The home-indicator inset, read by the full-bleed view that measures `hostBottom`. A second background reader here
     /// kept every flag-off UI test from hitting Today's content (CI on #229).
     @State private var bottomInset: CGFloat = 0
+    @Environment(\.designRyft) private var designRyft
 
     func body(content: Content) -> some View {
         content
             .environment(\.ryftTabBarRoom, RyftTabBar.room(hostBottom: hostBottom, barTop: barTop))
             .background {
+                // One reader for both. Ryft light: the outer `ignoresSafeArea(.keyboard)` takes the keyboard out of the
+                // safe area the reader is laid out in, so what it measures is the container's alone: its bottom and the
+                // home-indicator inset stay put while a keyboard is up, also one from a sheet over the tabs. A plain
+                // `ignoresSafeArea()` followed the keyboard (iPhone 17 Pro: bottom 840 → 546, inset 34 → 328), and the bar
+                // hung that far below the screen while editing (`RyftNavigationTests.theKeyboardLeavesTheDockedBarAlone`).
+                // The classic bar (flag off) keeps that plain reader, as on main: it reads no inset, and its room still
+                // closes while a keyboard covers it.
                 Color.clear
-                    .ignoresSafeArea()
+                    .ignoresSafeArea(designRyft ? .container : .all)
                     .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .global).maxY }, action: { hostBottom = $0 })
                     .onGeometryChange(for: CGFloat.self, of: { $0.safeAreaInsets.bottom }, action: { bottomInset = $0 })
+                    .ignoresSafeArea(designRyft ? .keyboard : [])
                     .accessibilityHidden(true)
             }
             .overlay(alignment: .bottom) {

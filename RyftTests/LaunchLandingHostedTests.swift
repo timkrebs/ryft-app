@@ -71,52 +71,6 @@ import UIKit
         }
     }
 
-    /// Ryft light (owner, 2026-12-11): the header is the pixel R alone. The mark lands in its 26 pt box, no wordmark
-    /// follows it into the header's row, and none shows once it is done (the launch screen's own fades:
-    /// `LaunchMoveTests.aMarkOnlyHeaderFadesTheWordmarkInPlace`).
-    @Test("With the Ryft light header the mark lands alone")
-    func theMarkLandsAlone() async throws {
-        let size = (width: CGFloat(402), height: CGFloat(874))
-        let clock = TestClock(now: created)
-        let model = LaunchSequenceModel(decision: .play(.full), clock: clock, signposts: false)
-        let landing = created.addingTimeInterval(LaunchFrame.duration + LaunchSequence.Timing.moveHandOff - 0.001)
-        // Light, as `RyftDesignScope` makes the app: the launch's ink resolves dark (the hosted window itself is dark).
-        let page = root(model, landing: landing).ryftDesignPreview().environment(\.colorScheme, .light)
-        try await HostedWindow.run(width: size.width, height: size.height, bottomInset: 0, page) { w in
-            try await w.wait("the launch playing with Today's header registered") {
-                model.phase == .playing && model.targets[.mark] != nil && model.sequence.startedAt == created
-            }
-            #expect(model.targets[.wordmark] == nil, "the Ryft header has no wordmark to land in")
-            clock.advance(by: .seconds(LaunchFrame.duration + 0.3))
-            try await w.wait("handing off with the move") { model.phase == .handingOff && model.hidesHandOffTargets }
-            try await w.settle()
-            let glyph = try #require(w.nodes().first { $0.label == "RYFT" && $0.traits.contains(.header) }, "the R").frame
-            #expect(abs(glyph.width - 16) < 0.5 && abs(glyph.height - 20) < 0.5, "the header's R \(glyph)")
-            // The R's 26 pt wrapper, the hand-off target: the R centred in it.
-            let side = RyftLockup.wrapper
-            let lockUp = CGRect(x: glyph.midX - side / 2, y: glyph.midY - side / 2, width: side, height: side)
-            let row = CGRect(x: lockUp.minX - 8, y: lockUp.minY - 12, width: 200, height: lockUp.height + 24)
-            let inFlight = try ink(w, in: row, name: "ryft-in-flight")
-
-            clock.advance(by: .seconds(1))
-            try await w.wait("done") { model.phase == .done && !model.hidesHandOffTargets }
-            try await w.settle()
-            let landed = try ink(w, in: row, name: "ryft-landed")
-
-            let markAtLanding = try #require(inFlight.mark, "the overlay drew no mark in the header's row \(row)")
-            #expect(inFlight.wordmark == nil, "a wordmark in flight beside the mark: \(String(describing: inFlight.wordmark))")
-            let markInHeader = try #require(landed.mark, "the header's R in \(row)")
-            #expect(landed.wordmark == nil, "a wordmark beside the header's R: \(String(describing: landed.wordmark))")
-            // The launch's mark lands in the R's box (its own shape, the header's box): no jump at the swap.
-            let box = lockUp.insetBy(dx: -1, dy: -1)
-            #expect(box.contains(markAtLanding), "the mark lands at \(markAtLanding), the R's box is \(lockUp)")
-            #expect(abs(markInHeader.midX - lockUp.midX) < 1 && abs(markInHeader.midY - lockUp.midY) < 1,
-                    "the header's R \(markInHeader) centred in its box \(lockUp)")
-            #expect(model.targets[.mark].map { abs($0.midX - lockUp.midX) < 0.5 && abs($0.width - side) < 0.5 } == true,
-                    "the hand-off target is the wrapper: \(String(describing: model.targets[.mark]))")
-        }
-    }
-
     /// Two ink boxes agree to half a point on every edge.
     private func close(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.minX - b.minX) <= 0.5 && abs(a.maxX - b.maxX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 && abs(a.maxY - b.maxY) <= 0.5

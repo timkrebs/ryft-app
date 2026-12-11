@@ -32,9 +32,9 @@ Seven of the eight checklist points passed. The owner raised two findings.
   - **Owner decision:** the German board labels the fifth tab "INSIGHTS" (frame `i1` too); the app says
     "Erkenntnisse", which shrinks to about 84 % with five tabs. With the beta's four tabs it fits at full size.
 - **The header logo.** The pixel R alone, in its 26 pt box; the wordmark is gone on every Ryft light screen.
-  - The launch screen keeps its wordmark. During the hand-off it fades with the tagline.
-  - The mark flies alone into the R's box. Its ink turns to Ryft ink as the dark launch background fades, so it no
-    longer vanishes over paper. It still lands as the orbit mark and swaps to the R in the same box.
+  - With the flag on the launch sequence is skipped (ADR 0031; `LaunchPolicy` returns `skip(designRyft)`, verified on a
+    simulator cold launch 2026-12-11), so the app opens on the paper Today at once; the hand-off code added for the
+    R-only header was removed as unreachable.
 
 ## Round 3: declined, owner decision
 - **A visible ⓘ on every tile** (Codex cited RFT-194). The frame pass moved to t1's three equal tiles, which have no ⓘ. The explanation is still reachable from the ⓘ under the orbit and from each tile's VoiceOver action.

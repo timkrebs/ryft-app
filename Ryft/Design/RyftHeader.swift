@@ -73,7 +73,8 @@ struct WordmarkLockup: View {
 
     var body: some View {
         if usesRyftSurface {
-            RyftLockup(handOff: handOff).accessibilityAddTraits(.isHeader)
+            // No hand-off target: with the flag on the launch sequence is skipped (ADR 0031), so the R stays put.
+            RyftLockup().accessibilityAddTraits(.isHeader)
         } else {
             existingBody
         }
