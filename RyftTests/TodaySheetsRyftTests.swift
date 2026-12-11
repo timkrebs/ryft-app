@@ -189,7 +189,7 @@ struct TodaySheetsRyftTests {
             if quickLog {
                 QuickLogSheet(actions: [.activity], workoutInProgress: false) { _ in }
             } else {
-                AddSleepSheet(model: AddSleepModel(env: .test(), day: MockData.todayScore.date))
+                AddSleepSheet(model: AddSleepModel(env: .test(flags: [.activitiesManual: true]), day: MockData.todayScore.date))
             }
         }
         try await HostedWindow.run(width: 375, height: 667, presenter) { w in

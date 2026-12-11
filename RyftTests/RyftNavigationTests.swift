@@ -64,7 +64,7 @@ struct RyftNavigationTests {
     @Test(arguments: [DynamicTypeSize.large, .accessibility3])
     func dockedColumns(size: DynamicTypeSize) async throws {
         let width: CGFloat = 375
-        let items = RyftTabBar.appTabs(structureV2: true)
+        let items = RyftTabBar.appTabs(structureV2: true, nutrition: true)
         let bar = RyftTabBar(items: items, selection: AppTab.sleep.rawValue, select: { _ in })
         let page = Theme.Ryft.paper.ignoresSafeArea().ryftTabBar(bar).ryftDesignPreview()
         try await HostedWindow.run(width: width, height: 667, bottomInset: 0, typeSize: size,
@@ -206,7 +206,7 @@ struct RyftNavigationTests {
     private static func items(count: Int, german: Bool) -> [RyftTabBar.Item] {
         let names: [AppTab: LocalizedStringResource] = [.today: "Heute", .sleep: "Schlaf", .strain: "Fitness",
                                                         .nutrition: "Ernährung", .insights: "Erkenntnisse"]
-        return RyftTabBar.appTabs(structureV2: true)
+        return RyftTabBar.appTabs(structureV2: true, nutrition: true)
             .filter { count == 5 || $0.tab != AppTab.nutrition.rawValue }
             .map { item in
                 guard german, let tab = AppTab(rawValue: item.tab), let title = names[tab] else { return item }

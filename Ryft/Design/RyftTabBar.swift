@@ -361,7 +361,7 @@ private struct RyftDockedTabsPreview: View {
     @State private var selection = AppTab.today
 
     var body: some View {
-        let items = RyftTabBar.appTabs(structureV2: true).filter { !dropsNutrition || $0.tab != AppTab.nutrition.rawValue }
+        let items = RyftTabBar.appTabs(structureV2: true, nutrition: true).filter { !dropsNutrition || $0.tab != AppTab.nutrition.rawValue }
         Theme.Ryft.paper
             .ignoresSafeArea()
             .ryftTabBar(RyftTabBar(items: items, selection: selection.rawValue,
