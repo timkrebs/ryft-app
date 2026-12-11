@@ -1,6 +1,6 @@
 ## 2026-12-11 · The Ryft light app icon: the pixel R
 
-PR `design: the pixel R app icon` (`design/ryft-light-app-icon`). **Not behind `app.design_ryft`:** the icon changes
+PR `design: the Ryft light app icon` (`design/ryft-light-app-icon`). **Not behind `app.design_ryft`:** the icon changes
 for every user once merged, so the owner merges it when the beta build goes out (owner, 2026-12-10: "Bitte denke auch
 daran das app logo zu ändern auf das neue weiße logo").
 
@@ -14,7 +14,7 @@ daran das app logo zu ändern auf das neue weiße logo").
 - `RyftTests/AppIconTests.swift` reads the committed PNGs and checks the 4 × 5 grid cell by cell (10 R cells at the
   logo's positions, the rest and everything outside the tile colour), size, no alpha and sRGB. With `main`'s old Light
   PNG put back, the Light case fails (checked locally).
-- Simulator only so far: the PNGs and the test. The home screen in light, dark and tinted needs the owner's iPhone.
+- Device check passed (owner, iPhone, `cdf53235`, 2026-12-11: "Das icon passt"): home screen in light, dark and tinted.
 
 ### Decided
 - **Built from the grid:** Figma has no app-icon frame (all ten pages and their top-level children checked via Codex,
@@ -24,4 +24,4 @@ daran das app logo zu ändern auf das neue weiße logo").
 - Nothing in code. The widget extension's empty icon set is unchanged.
 
 ### Blocked on the owner
-- The device check: home screen in light, dark and tinted.
+- The merge: with the beta build (the icon is not behind `app.design_ryft`).
