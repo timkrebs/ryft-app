@@ -82,6 +82,16 @@ class CheckDerivedDataTests(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertIn("/tmp/DD", errors[0])
 
+    def test_recipe_prefixes_paths_and_command_substitutions_are_calls(self):
+        text = (
+            "\t@xcodebuild -scheme Ryft build\n"
+            "\t-xcodebuild -scheme Ryft build\n"
+            "/usr/bin/xcodebuild -scheme Ryft build\n"
+            'value="$(xcodebuild -project "$work/Ryft.xcodeproj" -scheme Ryft -showBuildSettings)"\n'
+        )
+        errors = check.check("scripts/x.sh", text)
+        self.assertEqual([e.split(":")[1] for e in errors], ["1", "2", "3", "4"], errors)
+
     def test_export_archive_comments_and_quoted_text_are_not_calls(self):
         text = (
             "# `xcodebuild archive` in a comment\n"
@@ -91,17 +101,23 @@ class CheckDerivedDataTests(unittest.TestCase):
             "    -exportOptionsPlist scripts/ExportOptions.plist\n"
             "xcodebuild -version\n"
             'set -- $xcodebuild test-without-building -xctestrun "$plan"\n'
+            'for xcode in "$(command -v xcodebuild)"; do :; done\n'
         )
         self.assertEqual(check.calls(text)[0][0], 4)
         self.assertEqual(check.check("scripts/x.sh", text), [])
 
     def test_the_real_calls_are_found(self):
         # Guards against a check that passes because it sees nothing: the auth-entry script's two calls, and the
-        # Makefile's build, test, archive, export and shot targets.
-        with open(os.path.join(check.ROOT, AUTH), encoding="utf-8") as f:
-            self.assertEqual(len(check.calls(f.read())), 2)
-        with open(os.path.join(check.ROOT, "Makefile"), encoding="utf-8") as f:
-            self.assertGreaterEqual(len(check.calls(f.read())), 9)
+        # Makefile's build, test, archive, export and shot targets, and CI's builds.
+        def found(path):
+            with open(os.path.join(check.ROOT, path), encoding="utf-8") as f:
+                return len(check.calls(f.read()))
+
+        self.assertEqual(found(AUTH), 2)
+        self.assertGreaterEqual(found("Makefile"), 9)
+        self.assertGreaterEqual(found(".github/workflows/ios.yml"), 4)
+        self.assertIn(".github/workflows/_testflight.yml", check.default_files())
+        self.assertIn("scripts/contract/run.sh", check.default_files())
 
     def test_the_repository_passes(self):
         self.assertEqual(check.main([]), 0)

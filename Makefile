@@ -75,7 +75,7 @@ strings: build
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
 lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings
-	# Every xcodebuild in the Makefile and scripts/*.sh builds into its own -derivedDataPath, never the global
+	# Every xcodebuild in the Makefile, scripts/ and the workflows builds into its own -derivedDataPath, never the global
 	# DerivedData (each make lint once left 3.9 GB there, 2026-12-11).
 	python3 scripts/check-derived-data.py
 	python3 scripts/test_check_derived_data.py

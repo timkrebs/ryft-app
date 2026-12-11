@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every xcodebuild that can build or resolve packages says where its DerivedData goes (make lint).
 
-  python3 scripts/check-derived-data.py            # the Makefile and scripts/*.sh
+  python3 scripts/check-derived-data.py            # the Makefile, scripts/**/*.sh, .github/workflows/*.yml
   python3 scripts/check-derived-data.py <file>...  # only these
   python3 scripts/test_check_derived_data.py       # its cases (make lint)
 
@@ -10,8 +10,8 @@ resolves the Swift packages into it (sentry-cocoa's binary alone is 3.4 GB). A p
 on every run, as scripts/check-release-auth-entry.sh does, leaves a new folder of about 3.9 GB behind each time: on
 2026-12-11 sixteen of them filled this Mac's disk.
 
-Rules, for every xcodebuild call written as a command (comment lines and quoted text don't count; `$xcodebuild`
-in scripts/ci-test.sh is a variable and isn't checked here):
+Rules, for every xcodebuild call written as a command (comment lines and quoted text don't count, but "$(xcodebuild
+…)" does; `$xcodebuild` in scripts/ci-test.sh is a variable and isn't checked here):
 - it passes -derivedDataPath, unless it builds nothing (-exportArchive, -version, -help, -showsdks);
 - in the Makefile the path is $(DERIVED) or under build/;
 - in scripts/check-release-auth-entry.sh the path is under "$work/", which the script's trap removes;
@@ -25,8 +25,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUTH_ENTRY = "scripts/check-release-auth-entry.sh"
 EXEMPT = ("-exportArchive", "-version", "-help", "-showsdks")
-COMMAND = re.compile(r"(?:^|[\s;&|(`])xcodebuild(?=\s)")
-QUOTED = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'")
+# xcodebuild as a command: at the start, after a separator, a Makefile recipe prefix (@, -) or a path (/usr/bin/).
+COMMAND = re.compile(r"(?:^|[\s;&|(`@/-])xcodebuild(?=\s)")
+# Quoted text, which isn't a call: single-quoted strings, and double-quoted ones without a command substitution
+# ("$(xcodebuild …)" is a call).
+QUOTED = re.compile(r"\"(?:[^\"\\$]|\\.|\$(?!\())*\"|'[^']*'")
 
 
 def logical_lines(text):
@@ -86,10 +89,13 @@ def check(path, text):
 
 
 def default_files():
+    """The Makefile, every shell script under scripts/ and every workflow (the TestFlight one runs on this Mac)."""
     files = ["Makefile"]
-    scripts = os.path.join(ROOT, "scripts")
-    files += sorted(f"scripts/{name}" for name in os.listdir(scripts) if name.endswith(".sh"))
-    return files
+    for folder, suffix in (("scripts", ".sh"), (".github/workflows", ".yml")):
+        for top, _, names in os.walk(os.path.join(ROOT, folder)):
+            rel = os.path.relpath(top, ROOT)
+            files += [os.path.join(rel, name) for name in names if name.endswith(suffix)]
+    return sorted(files)
 
 
 def main(argv):
