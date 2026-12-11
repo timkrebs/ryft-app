@@ -28,6 +28,7 @@ fi
 # The developer's Config/ as it is now; compared at the end.
 config_sum() { find Config -type f -name '*.xcconfig*' -exec cksum {} + | sort; }
 before=$(config_sum)
+started=$(date +%s)
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/ryft-auth-entry.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -37,14 +38,32 @@ fixture="$work/Config/Release.xcconfig"
 # Debug as committed (a candidate's own local value wouldn't change what an archive must say).
 printf '#include "Production.xcconfig"\n' > "$work/Config/Debug.xcconfig"
 
-# One resolved build setting of the copy's app target, for a build or (with a third argument) an archive.
+# xcodebuild writes nothing outside $work. Without -derivedDataPath every run (a new project path each time) left a new
+# ~/Library/Developer/Xcode/DerivedData/Ryft-<hash>/ of 3.9 GB behind, the resolved packages included (2026-12-11).
+# The packages: the checkout's own, when a build has already resolved them (build/SourcePackages as on CI, or
+# build/DerivedData/SourcePackages from `make build`), so nothing is copied (SwiftPM only rewrites its
+# workspace-state.json there); otherwise resolved into $work. Either way at the versions in Package.resolved
+# (-disableAutomaticPackageResolution). Measured on 2026-12-11: 24 s and 4.6 MB with the packages reused, 35 s and
+# 3.9 GB (removed with $work) without; before, the same 3.9 GB stayed in the global DerivedData on every run.
+packages="$work/SourcePackages"
+for dir in build/SourcePackages build/DerivedData/SourcePackages; do
+    if [ -d "$dir/checkouts" ]; then packages="$PWD/$dir"; break; fi
+done
+
+# One resolved build setting of the copy's app target, for a build or (with a third argument) an archive. -scheme, not
+# -target: xcodebuild takes -derivedDataPath only with a scheme. The awk reads only the app target's section.
 setting() {
     if [ -n "${3:-}" ]; then
-        xcodebuild -project "$work/Ryft.xcodeproj" -scheme Ryft -configuration "$1" -destination 'generic/platform=iOS' \
-            archive -showBuildSettings 2>/dev/null
+        xcodebuild -project "$work/Ryft.xcodeproj" -derivedDataPath "$work/DerivedData" \
+            -clonedSourcePackagesDirPath "$packages" -disableAutomaticPackageResolution \
+            -scheme Ryft -configuration "$1" -destination 'generic/platform=iOS' archive -showBuildSettings 2>/dev/null
     else
-        xcodebuild -project "$work/Ryft.xcodeproj" -target Ryft -configuration "$1" -showBuildSettings 2>/dev/null
-    fi | awk -v key="$2" '$1 == key && $2 == "=" { sub(/^[^=]*= ?/, ""); print; exit }'
+        xcodebuild -project "$work/Ryft.xcodeproj" -derivedDataPath "$work/DerivedData" \
+            -clonedSourcePackagesDirPath "$packages" -disableAutomaticPackageResolution \
+            -scheme Ryft -configuration "$1" -showBuildSettings 2>/dev/null
+    fi | awk -v key="$2" '
+        /^Build settings for / { app = ($NF == "Ryft:") }
+        app && $1 == key && $2 == "=" { sub(/^[^=]*= ?/, ""); print; exit }'
 }
 
 failures=0
@@ -117,3 +136,6 @@ if [ "$failures" -gt 0 ]; then
     echo "$failures check(s) failed: Release must resolve to social (docs/AUTH_ROLLOUT.md)." >&2
     exit 1
 fi
+case "$packages" in "$work"/*) from="resolved into the temporary directory" ;; *) from="reused from ${packages#"$PWD/"}" ;; esac
+echo "auth entry: passed in $(($(date +%s) - started)) s; $(du -sk "$work" | cut -f1) KiB written to the temporary" \
+    "directory (removed now); packages $from"

@@ -15,7 +15,8 @@ build: config
 	xcodebuild -scheme Ryft -destination 'generic/platform=iOS Simulator' -derivedDataPath $(DERIVED) build
 
 test: config
-	xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
+	xcodebuild -scheme Ryft -testPlan Unit -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+		-derivedDataPath $(DERIVED) test
 
 # Both SVG marks compile the geometry the app draws.
 MARK_SOURCES := Ryft/Design/RyftMark.swift Ryft/Design/Ryft/RyftPixelR.swift
@@ -74,6 +75,10 @@ strings: build
 # or Shared/, no misplaced amber or coral in Train, My Day, Activities and the Journal card, and Volt only in its marks
 # (scripts/check-accent-use.py, with its own self-test).
 lint: check-sentry-dsyms check-entitlements check-auth-entry check-mark-svg check-ci-warnings
+	# Every xcodebuild in the Makefile and scripts/*.sh builds into its own -derivedDataPath, never the global
+	# DerivedData (each make lint once left 3.9 GB there, 2026-12-11).
+	python3 scripts/check-derived-data.py
+	python3 scripts/test_check_derived_data.py
 	# Catch missing contract model dependencies without the platform checkout.
 	sh scripts/contract/run.sh --typecheck
 	python3 scripts/lint-strings.py
@@ -188,7 +193,7 @@ VERSION := $(shell tr -d '[:space:]' < VERSION)
 archive: config lint
 	@for f in Light Regular Medium Bold; do test -f Ryft/Resources/Fonts/Satoshi-$$f.otf || \
 		{ echo "Satoshi-$$f.otf missing: run make fonts (otherwise the build falls back to SF Pro Rounded)"; exit 1; }; done
-	xcodebuild -scheme Ryft -configuration Release -destination 'generic/platform=iOS' \
+	xcodebuild -scheme Ryft -configuration Release -destination 'generic/platform=iOS' -derivedDataPath $(DERIVED) \
 		-archivePath $(ARCHIVE) CURRENT_PROJECT_VERSION=$(BUILD_NUMBER) MARKETING_VERSION=$(VERSION) \
 		-allowProvisioningUpdates archive
 	sh scripts/check-release-auth-entry.sh --archive $(ARCHIVE)
