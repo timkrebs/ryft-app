@@ -97,7 +97,58 @@ struct JournalCardBody: View {
         .accessibilityIdentifier("journal.card")
     }
 
-    private var words: some View {
+    @Environment(\.usesRyftScope) private var designRyft
+
+    @ViewBuilder private var words: some View {
+        if designRyft {
+            ryftWords
+        } else {
+            existingWords
+        }
+    }
+
+    @ViewBuilder private var actionWord: some View {
+        if designRyft {
+            ryftActionWord
+        } else {
+            existingActionWord
+        }
+    }
+
+    /// Ryft light: "Yesterday" in Utility Caps `muted`, the answers in Body `ink`; the invitation's line in Body Small `muted`.
+    private var ryftWords: some View {
+        VStack(alignment: .leading, spacing: JournalLayout.cardLineGap) {
+            if let summary {
+                Text("Yesterday")
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                Text(verbatim: summary)
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text("How was yesterday?")
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("A few taps, and RYFT shows how your habits change the morning after.")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Ryft light: a text link, `forest` and underlined (tokens.md: `forest` is the text link's colour).
+    private var ryftActionWord: some View {
+        (summary == nil ? Text("Answer") : Text("Edit"))
+            .ryftType(.body)
+            .foregroundStyle(Theme.Ryft.forest)
+            .underline(true, pattern: .solid, color: Theme.Ryft.forest)
+            .fixedSize()
+    }
+
+    private var existingWords: some View {
         VStack(alignment: .leading, spacing: JournalLayout.cardLineGap) {
             if let summary {
                 Text("Yesterday")
@@ -121,7 +172,7 @@ struct JournalCardBody: View {
     }
 
     /// "Answer" or "Edit" as a link looks (`ryftLink`'s ink and underline): a word of the card's button, not a button of its own.
-    private var actionWord: some View {
+    private var existingActionWord: some View {
         (summary == nil ? Text("Answer") : Text("Edit"))
             .font(.ryft(.callout))
             .foregroundStyle(InlineLink.ink)

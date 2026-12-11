@@ -60,6 +60,8 @@ struct EffortScale: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
+    @Environment(\.usesRyftScope) private var designRyft
     @ScaledMetric(relativeTo: .body) private var scaledDiameter: CGFloat = EffortScaleSpec.diameter
     @ScaledMetric(relativeTo: .body) private var scaledNumber: CGFloat = EffortScaleSpec.numberSize
     /// The grid's width, measured: the circles fit their columns.
@@ -116,12 +118,12 @@ struct EffortScale: View {
     private var numberSize: CGFloat { min(scaledNumber, diameter * EffortScaleSpec.numberShare) }
 
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 0), count: EffortScaleSpec.columns(for: typeSize))
+        Array(repeating: GridItem(.flexible(), spacing: isRyftTodaySheet ? Theme.Ryft.space(2) : 0), count: EffortScaleSpec.columns(for: typeSize))
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: EffortScaleSpec.wordGap) {
-            LazyVGrid(columns: columns, spacing: EffortScaleSpec.rowSpacing) {
+            LazyVGrid(columns: columns, spacing: isRyftTodaySheet ? Theme.Ryft.space(2) : EffortScaleSpec.rowSpacing) {
                 ForEach(Array(Self.range), id: \.self) { n in
                     circle(n)
                 }
@@ -129,10 +131,7 @@ struct EffortScale: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             // Only once a value is picked: no empty line under the grid before.
             if let rating {
-                Text(verbatim: "\(rating.number) · \(rating.word)")
-                    .font(.ryft(.callout))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textPrimary)
+                styledCaption(Text(verbatim: "\(rating.number) · \(rating.word)"))
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
                     .accessibilityHidden(true)
@@ -161,7 +160,55 @@ struct EffortScale: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func circle(_ n: Int) -> some View {
+    /// "7 · Hard": `callout` `textPrimary`; with the Ryft light system Body 15 `ink`.
+    @ViewBuilder private func styledCaption(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            text.font(.ryft(.callout)).monospacedDigit().foregroundStyle(Theme.textPrimary)
+        }
+    }
+
+    @ViewBuilder private func circle(_ n: Int) -> some View {
+        if isRyftTodaySheet {
+            Button { value = value == n ? nil : n } label: {
+                RyftChip(label: Text(verbatim: "\(n)"), selected: value == n, fillsWidth: true)
+            }
+            .buttonStyle(RyftButtonPressStyle())
+            .accessibilityIdentifier("\(identifier).\(n)")
+        } else if designRyft {
+            ryftCell(n)
+        } else {
+            existingCircle(n)
+        }
+    }
+
+    /// The Ryft light system (ADR 0031): a square cell with the chip's look (`RyftChip`, 96:800 / 96:802): `panel` with a
+    /// 1 pt `line` and an `ink` number, picked `ink` with a `paper` number. The pick is the fill, the number's weight and
+    /// VoiceOver's value, never a hue. Same size and tap box as the circle.
+    private func ryftCell(_ n: Int) -> some View {
+        let selected = value == n
+        return Button {
+            value = selected ? nil : n
+        } label: {
+            Text(verbatim: "\(n)")
+                .ryftType(selected ? .button : .bodySmall)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(selected ? Theme.Ryft.paper : Theme.Ryft.ink)
+                .frame(width: diameter, height: diameter)
+                .background(selected ? Theme.Ryft.ink : Theme.Ryft.panel)
+                .overlay {
+                    if !selected { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(identifier).\(n)")
+    }
+
+    private func existingCircle(_ n: Int) -> some View {
         let selected = value == n
         return Button {
             value = selected ? nil : n
@@ -208,4 +255,21 @@ struct EffortScale: View {
         var body: some View { DarkPreview { EffortScale(value: $picked) } }
     }
     return Host().environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Effort scale · Ryft light", traits: .sizeThatFitsLayout) {
+    struct Host: View {
+        @State var picked: Int? = 7
+        @State var none: Int?
+        var body: some View {
+            VStack(spacing: Theme.Ryft.space(6)) {
+                EffortScale(value: $picked)
+                EffortScale(value: $none)
+            }
+            .padding(Theme.Ryft.screenPadding)
+            .frame(width: 390)
+            .ryftDesignPreview()
+        }
+    }
+    return Host()
 }

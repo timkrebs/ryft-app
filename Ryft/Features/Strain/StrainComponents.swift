@@ -75,7 +75,27 @@ struct StrainPill: View {
         self.strain = strain
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: Card Title, `ink` (the dash `muted`).
+    private var ryftBody: some View {
+        Text(Fmt.strain(strain))
+            .ryftType(.cardTitle)
+            .foregroundStyle(strain == nil ? Theme.Ryft.muted : Theme.Ryft.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityLabel(Text("Strain \(Fmt.strain(strain))"))
+    }
+
+    private var existingBody: some View {
         Text(Fmt.strain(strain))
             .font(.ryftNumber(size: size, weight: .light))
             .foregroundStyle(Self.ink(strain))

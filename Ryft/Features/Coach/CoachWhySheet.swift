@@ -13,7 +13,16 @@ struct CoachWhySheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    // t4 is in the Ryft light system (PR 4a) wherever it opens (Today, Sleep, Fitness, Nutrition).
+    private var ryftBody: some View { existingBody.ryftTodaySheet().environment(\.ryftScope, true) }
+
+    @ViewBuilder private var existingBody: some View {
         let words = CoachWhyWords(locale: locale)
         NavigationStack {
             SheetFrame(Text(verbatim: words.title), closeLabel: Text(verbatim: words.close)) {
@@ -130,14 +139,38 @@ private struct CoachWhyBody: View {
     let guide: @MainActor () -> CoachScoreGuideDisplay
 
     @Environment(ScreenModels.self) private var screens
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    private var ryftBody: some View {
+        let why = presentation.why
+        return VStack(alignment: .leading, spacing: Theme.Ryft.screenPadding) {
+            VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                if let status = why.statusLine { CoachWhyLine(text: status) }
+                if let stale = why.staleLine { CoachWhyLine(text: stale, secondary: true) }
+                Text(verbatim: presentation.stanceWord)
+                    .ryftType(.heading).foregroundStyle(Theme.Ryft.ink)
+                    .accessibilityAddTraits(.isHeader)
+                if why.staleLine == nil {
+                    Text(verbatim: presentation.line)
+                        .ryftType(.body).foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) { sections(why) }
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let why = presentation.why
         VStack(alignment: .leading, spacing: Theme.Metrics.sectionSpacing) {
             if why.statusLine != nil || why.staleLine != nil {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let status = why.statusLine { CoachWhyLine(text: status, ink: Theme.textPrimary) }
-                    if let stale = why.staleLine { CoachWhyLine(text: stale, ink: Theme.textSecondary) }
+                    if let status = why.statusLine { CoachWhyLine(text: status) }
+                    if let stale = why.staleLine { CoachWhyLine(text: stale, secondary: true) }
                 }
             }
             ForEach(why.sections, id: \.title) { section in
@@ -159,7 +192,7 @@ private struct CoachWhyBody: View {
                 CoachWhyGroup(title: words.levers, trailing: nil, identifier: "coach.why.section.levers") {
                     VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
                         ForEach(Array(why.levers.enumerated()), id: \.offset) { _, lever in
-                            CoachWhyLine(text: lever, ink: Theme.textPrimary)
+                            CoachWhyLine(text: lever)
                         }
                     }
                 }
@@ -177,20 +210,61 @@ private struct CoachWhyBody: View {
         }
     }
 
+    @ViewBuilder private func sections(_ why: CoachWhyContent) -> some View {
+        ForEach(why.sections, id: \.title) { section in
+            CoachWhySectionView(section: section, presentation: presentation, words: words)
+                .whyAnchor(CoachWhySection(section.id))
+        }
+        if let yesterday = why.yesterday, !(yesterday.target + yesterday.happened + yesterday.changed).isEmpty {
+            // "Yesterday", or the day before the brief's own day when that isn't yesterday (a stale brief's).
+            CoachWhyGroup(title: yesterday.title, trailing: nil, identifier: "coach.why.section.yesterday") {
+                block(words.target, yesterday.target)
+                block(words.happened, yesterday.happened)
+                block(words.changed, yesterday.changed)
+            }
+            .whyAnchor(.yesterday)
+        }
+        if !why.levers.isEmpty {
+            CoachWhyGroup(title: words.levers, trailing: nil, identifier: "coach.why.section.levers") {
+                ForEach(Array(why.levers.enumerated()), id: \.offset) { _, lever in
+                    CoachWhyLine(text: lever)
+                }
+            }
+        }
+        NavigationLink {
+            CoachScoreGuideLink(today: screens.today, recovery: screens.recoveryCheckin,
+                                briefDay: presentation.brief.day, guide: guide)
+        } label: {
+            Text(verbatim: words.link)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .ryftLink()
+        .accessibilityIdentifier("coach.why.link")
+    }
+
     @ViewBuilder
     private func block(_ label: String, _ lines: [String]) -> some View {
         if !lines.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: label)
-                    .font(.ryft(.label))
-                    .foregroundStyle(Theme.textSecondary)
+                blockLabel(Text(verbatim: label))
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                    CoachWhyLine(text: line, ink: Theme.textPrimary)
+                    CoachWhyLine(text: line)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// "Target", "What happened": `label` `textSecondary`; with the Ryft light system a section label's Utility Caps 11 in
+    /// `muted` (the brief card's section labels, 97:535).
+    @ViewBuilder private func blockLabel(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.utilityCaps).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.label)).foregroundStyle(Theme.textSecondary)
         }
     }
 }
@@ -245,7 +319,22 @@ private struct CoachWhySectionView: View {
     let presentation: CoachBriefPresentation
     let words: CoachWhyWords
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft { ryftBody } else { existingBody }
+    }
+
+    @ViewBuilder private var ryftBody: some View {
+        let trailing = CoachWhyTrailing(kind: section.confidence.kind, word: words.confidenceWord(section.confidence.kind))
+        CoachWhyGroup(title: section.title, trailing: trailing, identifier: CoachWhySection(section.id).identifier) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
+                block
+            }
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let trailing = CoachWhyTrailing(kind: section.confidence.kind, word: words.confidenceWord(section.confidence.kind))
         CoachWhyGroup(title: section.title, trailing: trailing, identifier: CoachWhySection(section.id).identifier) {
             VStack(alignment: .leading, spacing: 0) {
@@ -266,7 +355,7 @@ private struct CoachWhySectionView: View {
         if !section.lines.isEmpty {
             views.append(AnyView(VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
-                    CoachWhyLine(text: line, ink: Theme.textPrimary)
+                    CoachWhyLine(text: line)
                 }
             }))
         }
@@ -291,7 +380,7 @@ private struct CoachWhySectionView: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: words.spokenRange(lo, hi)))
         } else if let reason = train.captions.first {
-            CoachWhyLine(text: reason, ink: Theme.textPrimary)
+            CoachWhyLine(text: reason)
         }
     }
 }
@@ -310,18 +399,73 @@ private struct CoachWhyGroup<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
     @ScaledMetric(relativeTo: .caption) private var markGap: CGFloat = 4
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            header
+            headerRow
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: trailing.map { "\(title), \($0.word)" } ?? title))
                 .accessibilityAddTraits(.isHeader)
-            Card { content() }
+            if designRyft {
+                GroupedCard {
+                    ForEach(subviews: content()) { row in
+                        row
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Theme.Ryft.space(4))
+                            .padding(.vertical, 14)
+                            .groupedRowHairline()
+                    }
+                }
+            } else {
+                Card { content() }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder private var headerRow: some View {
+        if designRyft {
+            ryftHeader
+        } else {
+            header
+        }
+    }
+
+    /// The Ryft light system: the title a section label's Utility Caps 11 in `muted` (97:535), the pillar's word Utility 11
+    /// `muted` after the brief's square status mark (`RyftStatusMark`, 97:8964–8966: measured filled, estimated outlined in
+    /// `ink`, missing outlined in `muted`); the word says the state, the mark never alone. Stacked from AX1, as the base.
+    @ViewBuilder private var ryftHeader: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Ryft.space(1)))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(3)))
+        layout {
+            Text(verbatim: title)
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            if let trailing {
+                HStack(spacing: Theme.Ryft.space(2)) {
+                    RyftStatusMark(state: Self.ryftState(trailing.kind))
+                    Text(verbatim: trailing.word)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    static func ryftState(_ kind: ConfidenceKind) -> RyftStatusMark.State {
+        switch kind {
+        case .measured: .measured
+        case .estimated: .pending
+        case .missing: .missing
+        }
     }
 
     @ViewBuilder private var header: some View {
@@ -350,15 +494,35 @@ private struct CoachWhyGroup<Content: View>: View {
     }
 }
 
-/// A sentence of the sheet: callout, wrapping, never cut.
+/// A sentence of the sheet: callout, wrapping, never cut. `secondary`: `textSecondary` (the stale line), else `textPrimary`.
 private struct CoachWhyLine: View {
     let text: String
-    let ink: Color
+    var secondary = false
+
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (tokens.md → Retired tokens): Body 15 in `ink`, the stale line in `muted` (7.10:1 on paper).
+    private var ryftBody: some View {
+        Text(verbatim: text)
+            .ryftType(.body)
+            .foregroundStyle(secondary ? Theme.Ryft.muted : Theme.Ryft.ink)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var existingBody: some View {
         Text(verbatim: text)
             .font(.ryft(.callout))
-            .foregroundStyle(ink)
+            .foregroundStyle(secondary ? Theme.textSecondary : Theme.textPrimary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -373,6 +537,8 @@ private struct CoachWhySheetPreview: View {
     var section: CoachWhySection?
     var typeSize: DynamicTypeSize = .large
     var locale = MockCoach.locale
+    /// The Ryft light system on (ADR 0031).
+    var ryft = false
     @State private var model: CoachBriefModel?
 
     var body: some View {
@@ -382,11 +548,14 @@ private struct CoachWhySheetPreview: View {
                     CoachWhySheet(model: model, opening: CoachWhyOpening(section: section)) { .unavailable }
                         .environment(\.locale, locale)
                         .environment(\.dynamicTypeSize, typeSize)
+                        .environment(\.designRyft, ryft)
                         .presentedRoot()
                 }
             }
             .task { model = await CoachBriefModel.preview(scenario) }
             .previewEnvironment()
+            .environment(\.designRyft, ryft)
+            .preferredColorScheme(RyftDesign.colorScheme(ryft))
     }
 }
 
@@ -400,3 +569,9 @@ private struct CoachWhySheetPreview: View {
 #Preview("Why sheet · paused") { CoachWhySheetPreview(scenario: .paused) }
 #Preview("Why sheet · stale") { CoachWhySheetPreview(scenario: .stale) }
 #Preview("Why sheet · not set up") { CoachWhySheetPreview(scenario: .notSetUp) }
+#Preview("Why sheet · Ryft light · Jonas") { CoachWhySheetPreview(scenario: .jonas, ryft: true) }
+#Preview("Why sheet · Ryft light · Mara · AX3") {
+    CoachWhySheetPreview(scenario: .mara, typeSize: .accessibility3, ryft: true)
+}
+#Preview("Why sheet · Ryft light · calibrating") { CoachWhySheetPreview(scenario: .calibrating, ryft: true) }
+#Preview("Why sheet · Ryft light · stale") { CoachWhySheetPreview(scenario: .stale, ryft: true) }

@@ -15,6 +15,7 @@ struct BriefStatusContent: Equatable, Sendable {
 
 struct BriefCardContent: Equatable, Sendable {
     let day: String
+    let isStale: Bool
     /// "Today's brief", or stale "From yesterday · Sun 17 Jan".
     let kicker: String
     /// "Why", beside the kicker while the card opens the Why sheet.
@@ -66,7 +67,91 @@ struct BriefCard<Note: View>: View {
         self.note = note()
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light (ADR 0031): Brief 97:523 on Today t1 (97:484)
+
+    /// Brief 97:523: 4 pt between the card's children (`gap-[4px]`).
+    nonisolated static var ryftGap: CGFloat { 4 }
+    /// Abstand 6 (97:532) between the description and the first section.
+    nonisolated static var ryftLeadSpacer: CGFloat { 6 }
+    /// A section's padding above and below its content, under its 1 pt top rule (97:533 `py-[12px]`).
+    nonisolated static var ryftSectionPadding: CGFloat { 12 }
+    /// Abstand 4 (97:628) before the status group (97:629).
+    nonisolated static var ryftStatusSpacer: CGFloat { 4 }
+    /// From the card to the status row under it (Abstand 4, 97:639, between 97:523 and 97:640).
+    nonisolated static var ryftStatusRowGap: CGFloat { 4 }
+
+    /// The card (`RyftCard`: `paper`, 1 pt `line`, 16 inside) with the header, Train, Fuel (and the guardrail), Recover and
+    /// the status group; the status row ("Feeling off? Set a status") sits 4 under the card, outside its border (97:640).
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: Self.ryftStatusRowGap) {
+            Card {
+                VStack(alignment: .leading, spacing: Self.ryftGap) {
+                    header
+                    Color.clear.frame(height: Self.ryftLeadSpacer).accessibilityHidden(true)
+                    ryftSection { BriefRow(content.train, action: onCheckIn) }
+                    ryftSection {
+                        BriefRow(content.fuel, action: onSetup)
+                            .accessibilityIdentifier("coach.fuel")
+                    }
+                    if let guardrail = content.guardrail {
+                        GuardrailPanel(guardrail)
+                            .accessibilityIdentifier("coach.guardrail")
+                    }
+                    ryftSection { BriefRow(content.recover) }
+                    Color.clear.frame(height: Self.ryftStatusSpacer).accessibilityHidden(true)
+                    PillarConfidenceLine(content.confidence)
+                    if Note.self != EmptyView.self {
+                        note.padding(.top, Self.ryftGap)
+                    }
+                }
+            }
+            if let onStatus {
+                BriefStatusControl(content.status, action: onStatus)
+                    .accessibilityIdentifier("coach.status")
+            }
+        }
+        .onGeometryChange(for: Bool.self) { geometry in
+            guard let bounds = geometry.bounds(of: .scrollView) else { return geometry.size.width > 0 && geometry.size.height > 0 }
+            let frame = geometry.frame(in: .scrollView)
+            let intersection = frame.intersection(CGRect(origin: .zero, size: bounds.size))
+            return intersection.width > 0 && intersection.height > 0
+        } action: { visible in
+            isVisible = visible
+            guard visible else { return }
+            if !hasTrackedScreenView {
+                hasTrackedScreenView = true
+                env.analytics.track(.screenViewed(.coachBrief))
+            }
+            onViewed?(content.day)
+        }
+        .onDisappear {
+            isVisible = false
+            hasTrackedScreenView = false
+        }
+        .onChange(of: content.day) { _, day in
+            if isVisible { onViewed?(day) }
+        }
+    }
+
+    /// A section (97:533 / 97:607 / 97:624): a 1 pt `line` rule on top, 12 above and below the content.
+    private func ryftSection(@ViewBuilder _ content: () -> some View) -> some View {
+        content()
+            .padding(.vertical, Self.ryftSectionPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .top) { BriefRule() }
+    }
+
+    private var existingBody: some View {
         Card {
             VStack(alignment: .leading, spacing: 0) {
                 header
@@ -155,8 +240,63 @@ private struct BriefCardHeader: View {
     let showsWhy: Bool
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Haltung 97:524 and the description 97:531, 4 apart: the stance in Card Title `ink` (97:525) leading, "Why" in Utility
+    /// Caps `muted` with a 12 pt chevron 4 after it (97:526–528) trailing, vertically centred; the line in Body Small `muted`.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: BriefCard<EmptyView>.ryftGap) {
+            if content.isStale {
+                Text(verbatim: content.kicker)
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(alignment: .center, spacing: Theme.Ryft.space(3)) {
+                Text(verbatim: content.stance)
+                    .ryftType(.cardTitle)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if showsWhy { ryftWhy.fixedSize(horizontal: true, vertical: false) }
+            }
+            if !content.line.isEmpty {
+                Text(verbatim: content.line)
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, minHeight: showsWhy ? Theme.Metrics.minHitTarget : nil, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    /// The chevron: 12 × 12 (97:528), 4 after the word (97:526 `gap-[4px]`).
+    private static let ryftChevron: CGFloat = 12
+
+    private var ryftWhy: some View {
+        HStack(spacing: Theme.Ryft.grid) {
+            Text(verbatim: content.why)
+                .ryftType(.utilityCaps)
+            Image(systemName: "chevron.right")
+                .resizable()
+                .scaledToFit()
+                .frame(width: Self.ryftChevron, height: Self.ryftChevron)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Theme.Ryft.muted)
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: BriefCard<EmptyView>.headerGap) {
             HStack(alignment: .firstTextBaseline, spacing: Theme.Metrics.itemSpacing) {
                 Text(verbatim: content.kicker)
@@ -195,7 +335,22 @@ private struct BriefCardHeader: View {
 
 /// The card's hairline: `separator`, 1 pt.
 struct BriefRule: View {
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            // The section's 1 pt `line` top border (97:533 `border-t`).
+            Rectangle()
+                .fill(Theme.Ryft.line)
+                .frame(height: Theme.Ryft.lineWidth)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Rectangle()
             .fill(Theme.separator)
             .frame(height: Theme.Metrics.hairline)
@@ -217,7 +372,35 @@ struct BriefStatusControl: View {
         self.action = action
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// One underlined sentence in the centred 44 pt status row (97:640).
+    private var ryftBody: some View {
+        Button(action: action) {
+            Text(verbatim: "\(content.prompt) \(content.action)")
+                .underline()
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: Theme.Metrics.minHitTarget, alignment: .center)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             (Text(verbatim: content.prompt).foregroundStyle(Theme.textSecondary)
                 + Text(verbatim: " ")
@@ -273,6 +456,23 @@ private func cardPreview(_ scenario: MockCoach.Scenario, note: MockCoach.NoteSta
     .environment(\.locale, locale)
     .environment(\.dynamicTypeSize, typeSize)
 }
+
+@MainActor
+private func ryftCardPreview(_ scenario: MockCoach.Scenario, typeSize: DynamicTypeSize = .large) -> some View {
+    ScrollView {
+        CoachBriefCardPreview(scenario: scenario).padding(20)
+    }
+    .frame(width: 393)
+    .environment(\.locale, MockCoach.locale)
+    .environment(\.dynamicTypeSize, typeSize)
+    .previewEnvironment(.preview(flags: [.designRyft: true]))
+    .ryftDesignPreview()
+}
+
+#Preview("BriefCard · Ryft light · Build (Mara)") { ryftCardPreview(.mara) }
+#Preview("BriefCard · Ryft light · Stale") { ryftCardPreview(.stale) }
+#Preview("BriefCard · Ryft light · Hold, calibrating") { ryftCardPreview(.calibrating) }
+#Preview("BriefCard · Ryft light · Build (Mara) · AX3") { ryftCardPreview(.mara, typeSize: .accessibility3) }
 
 #Preview("BriefCard · Build (Mara)") { cardPreview(.mara) }
 #Preview("BriefCard · Ease (Jonas)") { cardPreview(.jonas) }

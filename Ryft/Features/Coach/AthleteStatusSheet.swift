@@ -10,6 +10,7 @@ struct AthleteStatusSheet: View {
     @Bindable var model: AthleteStatusSheetModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.designRyft) private var designRyft
     @State private var clockChanges = 0
 
     /// The rows, in the spec's order.
@@ -19,6 +20,15 @@ struct AthleteStatusSheet: View {
     private var locale: Locale { model.locale }
 
     var body: some View {
+        // t5 is in the Ryft light system (PR 4a): its shared chrome takes the light look wherever it is presented.
+        if designRyft { ryftBody.environment(\.ryftScope, true) } else { existingBody }
+    }
+
+    private var ryftBody: some View {
+        existingBody.ryftTodaySheet(description: Text(verbatim: statusDescription), descriptionGap: 14)
+    }
+
+    private var existingBody: some View {
         SheetFrame(Text(verbatim: title), closeLabel: Text(verbatim: closeTitle)) {
             PillButton(Text(verbatim: saveTitle), size: .compact, systemImage: PillButton.Icon.confirm, busy: model.saving) {
                 await save()
@@ -85,7 +95,31 @@ struct AthleteStatusSheet: View {
     }
 
     /// "Now" then "Travelling · until Sat 14 Dec".
-    private func nowBlock(_ line: String) -> some View {
+    @ViewBuilder private func nowBlock(_ line: String) -> some View {
+        if designRyft {
+            ryftNowBlock(line)
+        } else {
+            existingNowBlock(line)
+        }
+    }
+
+    /// The Ryft light system (type.md → Which style): the label Utility Caps 11 `muted`, the status Body 15 `ink`.
+    private func ryftNowBlock(_ line: String) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Ryft.space(1)) {
+            Text(verbatim: String(localized: "status.now.label", defaultValue: "Now", bundle: bundle, locale: locale,
+                                  comment: "Status sheet: the label above the status that is set today."))
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+            Text(verbatim: line)
+                .ryftType(.body)
+                .foregroundStyle(Theme.Ryft.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("status.now")
+    }
+
+    private func existingNowBlock(_ line: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: String(localized: "status.now.label", defaultValue: "Now", bundle: bundle, locale: locale,
                                   comment: "Status sheet: the label above the status that is set today."))
@@ -100,7 +134,34 @@ struct AthleteStatusSheet: View {
         .accessibilityIdentifier("status.now")
     }
 
-    private var statusCard: some View {
+    private func statusIcon(_ option: StatusInput) -> String {
+        switch option {
+        case .normal: "checkmark.circle"
+        case .sick: "heart"
+        case .injured: "bolt"
+        case .travelling: "flag"
+        case .onBreak: "bed.double"
+        }
+    }
+
+    @ViewBuilder private var statusCard: some View {
+        if designRyft { ryftStatusCard } else { existingStatusCard }
+    }
+
+    private var ryftStatusCard: some View {
+        GroupedCard {
+            ForEach(Self.options, id: \.self) { option in
+                GroupedRow.select(Text(verbatim: AthleteStatusWords.name(option, locale: locale)),
+                                  detail: option == .normal ? model.normalDetail.map { Text(verbatim: $0) } : nil,
+                                  icon: statusIcon(option), isSelected: model.selection == option,
+                                  identifier: "status.option.\(option.rawValue)") {
+                    model.select(option)
+                }
+            }
+        }
+    }
+
+    private var existingStatusCard: some View {
         GroupedCard {
             ForEach(Self.options, id: \.self) { option in
                 GroupedRow.select(Text(verbatim: AthleteStatusWords.name(option, locale: locale)),
@@ -140,7 +201,24 @@ struct AthleteStatusSheet: View {
         }
     }
 
-    private var footnote: some View {
+    @ViewBuilder private var footnote: some View {
+        if designRyft {
+            ryftFootnote
+        } else {
+            existingFootnote
+        }
+    }
+
+    /// The first sentence of the original footer introduces the options. The wellness note follows them.
+    private var ryftFootnote: some View {
+        Text(verbatim: String(localized: "RYFT is a wellness tool, not a medical device. Talk to a doctor about health concerns.",
+                              bundle: bundle, locale: locale))
+        .ryftType(.bodySmall)
+        .foregroundStyle(Theme.Ryft.muted)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var existingFootnote: some View {
         VStack(alignment: .leading, spacing: Theme.Metrics.itemSpacing) {
             Text(verbatim: String(localized: "status.footer",
                                   defaultValue: "A status pauses today's training range and keeps these days out of your trend averages. RYFT doesn't assess your health.",
@@ -152,6 +230,12 @@ struct AthleteStatusSheet: View {
         .font(.ryft(.caption))
         .foregroundStyle(Theme.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var statusDescription: String {
+        String(localized: "status.footer",
+               defaultValue: "A status pauses today's training range and keeps these days out of your trend averages. RYFT doesn't assess your health.",
+               bundle: bundle, locale: locale)
     }
 
     // MARK: the notice (design-spec §2.4)
@@ -196,12 +280,19 @@ struct AthleteStatusSheet: View {
     // MARK: words
 
     private var title: String {
-        String(localized: "status.sheet.title", defaultValue: "Status", bundle: bundle, locale: locale,
+        if designRyft { return ryftTitle }
+        return String(localized: "status.sheet.title", defaultValue: "Status", bundle: bundle, locale: locale,
                comment: "Status sheet: the title (the user tells RYFT how today is: sick, injured, travelling, on a break).")
     }
 
+    private var ryftTitle: String {
+        String(localized: "coach.status.action", defaultValue: "Set a status", bundle: bundle, locale: locale)
+    }
+
+    private var applyTitle: String { String(localized: "Apply", bundle: bundle, locale: locale) }
+
     private var closeTitle: String { String(localized: "Close", bundle: bundle, locale: locale) }
-    private var saveTitle: String { String(localized: "Save", bundle: bundle, locale: locale) }
+    private var saveTitle: String { designRyft ? applyTitle : String(localized: "Save", bundle: bundle, locale: locale) }
 
     private var consentNotice: String {
         String(localized: "status.consent.notice", defaultValue: "Saving a status needs your consent to a privacy policy that names it.",
@@ -242,6 +333,15 @@ private enum StatusSheetPreview {
         return AthleteStatusSheet(model: edit(model.previewing()))
             .environment(\.locale, locale)
             .preferredColorScheme(.dark)
+    }
+
+    /// The sheet with the Ryft light system on (ADR 0031).
+    static func ryftView(_ state: StatusState?, locale: Locale = Locale(identifier: "en_GB"),
+                         _ edit: (AthleteStatusSheetModel) -> AthleteStatusSheetModel = { $0 }) -> some View {
+        let model = AthleteStatusSheetModel(store: .preview(state, env: nil), locale: locale)
+        return AthleteStatusSheet(model: edit(model.previewing()))
+            .environment(\.locale, locale)
+            .ryftDesignPreview()
     }
 
     static func unavailable() -> some View {
@@ -285,5 +385,18 @@ private enum StatusSheetPreview {
 }
 #Preview("Status sheet · unknown status") {
     StatusSheetPreview.view(StatusSheetPreview.state(AthleteStatus(rawValue: "parental_leave")))
+}
+#Preview("Status sheet · Ryft light · no status") { StatusSheetPreview.ryftView(.empty) }
+#Preview("Status sheet · Ryft light · travelling, until a date") {
+    StatusSheetPreview.ryftView(StatusSheetPreview.state(.travelling, until: 4))
+}
+#Preview("Status sheet · Ryft light · until a date · German · AX3") {
+    StatusSheetPreview.ryftView(StatusSheetPreview.state(.travelling, until: 4), locale: Locale(identifier: "de_DE"))
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+#Preview("Status sheet · Ryft light · failed with Details") {
+    StatusSheetPreview.ryftView(.empty) {
+        $0.previewing(notice: .failed(.serverError, details: "HTTP 503 · Request ID 01JF8Z3K"), select: .onBreak)
+    }
 }
 #endif

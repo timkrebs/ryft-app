@@ -13,23 +13,19 @@ struct RyftStaticMark: View {
     }
 }
 
+/// The header's brand mark with the Ryft light system: the pixel R alone (Ryft R 105:517, 16 × 20, `ink`), no wordmark
+/// (owner, 2026-12-11). It keeps brand header 96:929's 26 pt wrapper, so the R sits where it sat in the lock-up (96:679).
+/// It is static: with the flag on the launch sequence is skipped (ADR 0031), so nothing lands in it. VoiceOver reads
+/// "RYFT".
 struct RyftLockup: View {
-    var handOff = false
-
-    // Brand header 96:929: 16 × 20 R inside a 26 pt wrapper, 10 pt to the wordmark.
-    private static let wrapper: CGFloat = 26, gap: CGFloat = 10
+    private static let wrapper: CGFloat = 26
 
     var body: some View {
-        HStack(spacing: Self.gap) {
-            RyftPixelR().fill(Theme.Ryft.ink)
-                .frame(width: Theme.Ryft.space(4), height: Theme.Ryft.space(5))
-                .frame(width: Self.wrapper, height: Self.wrapper)
-                .handOffTarget(.mark, if: handOff)
-            RyftWordmark()
-                .handOffTarget(.wordmark, if: handOff)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "RYFT"))
+        RyftPixelR().fill(Theme.Ryft.ink)
+            .frame(width: Theme.Ryft.space(4), height: Theme.Ryft.space(5))
+            .frame(width: Self.wrapper, height: Self.wrapper)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "RYFT"))
     }
 }
 

@@ -15,6 +15,7 @@ struct OrbitGaugeValues: Hashable, Sendable {
     var recoveryEstimated: Bool = false
     /// Inner orbit, clockwise from the top, 0–1.
     var sleep: Double?
+    var sleepEstimated: Bool = false
     /// Outer orbit, clockwise from the top, on the platform's 0–21 scale.
     var strain: Double?
     /// Today's recommended strain range on the 0–21 scale: drawn as a rail inside the outer orbit, with the arc shifting

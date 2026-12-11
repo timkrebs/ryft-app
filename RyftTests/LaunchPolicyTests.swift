@@ -31,6 +31,8 @@ struct LaunchPolicyTests {
         Row("2 a background launch", C(launchedInBackground: true), .skip(.backgroundLaunch)),
         Row("2 a background launch with the Ryft look", C(launchedInBackground: true, designRyft: true), .skip(.backgroundLaunch)),
         Row("Ryft skips even a forced play", C(override: .play, designRyft: true), .skip(.designRyft)),
+        Row("Ryft skips the reduced sequence with Reduce Motion", C(reduceMotion: true, designRyft: true), .skip(.designRyft)),
+        Row("Ryft skips the reduced sequence with VoiceOver", C(voiceOver: true, designRyft: true), .skip(.designRyft)),
         Row("3 any launch argument", C(hasLaunchArguments: true), .skip(.harness)),
         Row("3 play overrides the arguments", C(hasLaunchArguments: true, override: .play), .play(.full)),
         Row("4 a workout is open", C(workoutActive: true), .skip(.workoutActive)),

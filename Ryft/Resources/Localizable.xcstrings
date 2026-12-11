@@ -5793,6 +5793,16 @@
         }
       }
     },
+    "Apply" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übernehmen"
+          }
+        }
+      }
+    },
     "Apply quantity" : {
       "localizations" : {
         "de" : {
@@ -18932,6 +18942,22 @@
         }
       }
     },
+    "Nutrition · Journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährung · Journal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition · Journal"
+          }
+        }
+      }
+    },
     "Nutrition coaching" : {
       "localizations" : {
         "de" : {
@@ -23625,6 +23651,22 @@
         }
       }
     },
+    "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anzeige zählt die Nächte, die zu deinen Basiswerten beitragen. Der äußere Ring zeigt den Fortschritt beim Aufbau deiner Basiswerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress."
+          }
+        }
+      }
+    },
     "The formula comes from a published preprint that has not yet been peer reviewed: Lee, Esmaeilpour et al., arXiv 2611.08568, November 2026. It turns figures from earlier studies into years. RYFT uses its published parameters unchanged." : {
       "localizations" : {
         "en" : {
@@ -24093,6 +24135,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das Abonnement verlängert sich automatisch um jeweils einen Zeitraum, bis du es kündigst. Dein Apple-Account wird bei der Bestätigung belastet und danach zu Beginn jedes Zeitraums. Um die nächste Abbuchung zu vermeiden, kündige mindestens 24 Stunden vor Ende des Zeitraums in den Einstellungen deines App-Store-Kontos."
+          }
+        }
+      }
+    },
+    "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kacheln zeigen Erholung und Schlaf in Prozent und Belastung auf einer Skala von 0 bis 21. Tippe auf eine Kachel, um mehr zu erfahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details."
           }
         }
       }
@@ -31959,6 +32017,16 @@
         }
       }
     },
+    "When you don’t wear a watch overnight, RYFT uses this check-in to estimate sleep and recovery." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Uhr in der Nacht schätzt RYFT aus deinem Check-in Schlaf und Erholung."
+          }
+        }
+      }
+    },
     "When yesterday's Strain was above 14 and today's Recovery is below 50, Readiness loses up to 10 points: the loss grows as that Strain goes from 14 to 21. Readiness always stays between 1 and 100." : {
       "comment" : "Score guide: The strain adjustment to Readiness and its bounds, in the opening comparison card and the Readiness section.",
       "localizations" : {
@@ -33407,6 +33475,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dein Kauf ist abgeschlossen. RYFT schaltet Plus gerade frei."
+          }
+        }
+      }
+    },
+    "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Tagesform liegt auf einer Skala von 0 bis 100. Von außen nach innen zeigen die Ringe Belastung, Erholung und Schlaf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep."
           }
         }
       }
@@ -38855,6 +38939,22 @@
         }
       }
     },
+    "Open food journal" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ernährungstagebuch öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open food journal"
+          }
+        }
+      }
+    },
     "Open Health" : {
       "comment" : "A button that opens the Health app.",
       "isCommentAutoGenerated" : true,
@@ -38933,6 +39033,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Öffne den Link auf diesem iPhone. Er ist eine Stunde gültig."
+          }
+        }
+      }
+    },
+    "Opens Fitness" : {
+      "comment" : "VoiceOver hint on Today’s Strain tile when it opens the Fitness tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet „Fitness“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens Fitness"
           }
         }
       }

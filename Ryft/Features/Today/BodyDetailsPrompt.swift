@@ -4,7 +4,34 @@ struct BodyDetailsPromptCard: View {
     let add: () -> Void
     let dismiss: () -> Void
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: the card (`RyftCard`), its header, the text in Body `muted`, the Ryft button and "Not now".
+    private var ryftBody: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                CardHeader(title: "Two details for your numbers")
+                Text("Sex and weight make your cardio fitness and energy estimates fit you. Both optional.")
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                PillButton(Text("Add"), action: add)
+                    .accessibilityIdentifier("today.bodyDetails.add")
+                LaterButton(title: "Not now", action: dismiss)
+                    .accessibilityIdentifier("today.bodyDetails.later")
+            }
+        }
+    }
+
+    private var existingBody: some View {
         Card {
             VStack(alignment: .leading, spacing: OnboardingSpec.actionGap) {
                 CardHeader(title: "Two details for your numbers")
@@ -56,6 +83,13 @@ struct BodyDetailsSheet: View {
 #Preview("Today · Body details card") {
     DarkPreview { BodyDetailsPromptCard(add: {}, dismiss: {}) }
         .previewEnvironment()
+}
+
+#Preview("Today · Body details card · Ryft") {
+    BodyDetailsPromptCard(add: {}, dismiss: {})
+        .padding(Theme.Ryft.screenPadding)
+        .previewEnvironment()
+        .ryftDesignPreview()
 }
 
 #Preview("Today · Body details sheet") {

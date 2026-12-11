@@ -77,6 +77,7 @@ struct OrbitGauge: View {
     @State private var lowPower: Bool
     /// Previews and tests: draw the entrance frozen at this many seconds; nothing animates.
     private let frozenAt: Double?
+    @Environment(\.usesRyftScope) private var designRyft
 
     /// `entrance: .assemble` plays the launch entrance once for this view instance, from its first frame, into the
     /// real mode (design.md section 10). `frozenAt` is for previews and tests only.
@@ -111,6 +112,28 @@ struct OrbitGauge: View {
     private var shownCaption: Caption? { showsCaption && size.dial >= Size.large.dial ? caption : nil }
 
     var body: some View {
+        if designRyft {
+            VStack(spacing: Theme.Ryft.space(2)) {
+                RyftOrbitGauge(mode: mode, side: min(size.frame, RyftOrbitGauge.side), reduceMotion: reducesEntrance,
+                               animatesEntrance: staged && frozenAt == nil)
+                if let shownCaption {
+                    Text(verbatim: shownCaption.title).ryftType(.utilityCaps).foregroundStyle(Theme.Ryft.muted)
+                    if let band = bandLabel(shownCaption) {
+                        Text(verbatim: band).ryftType(.utilityCaps).foregroundStyle(Theme.Ryft.muted)
+                    }
+                    DeltaLabel(spec: .readiness, delta: shownCaption.delta, reference: Self.deltaReference)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(spokenLabel))
+            .accessibilityValue(Text(spokenValue))
+            .accessibilityIdentifier(identifier)
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         Group {
             if staged {
                 TimelineView(.animation(paused: frozenAt != nil || entranceDone)) { context in
@@ -202,7 +225,7 @@ struct OrbitGauge: View {
     private func shownDrawing(elapsed: Double) -> some View {
         if staged {
             OrbitEntranceStage(elapsed: elapsed, reduced: reducesEntrance, overTracks: overTracks, done: entranceDone,
-                               mode: displayedMode, size: size, palette: .assets,
+                               mode: displayedMode, size: size, palette: palette,
                                settled: drawing(marksOpacity: marksFade(elapsed)), centre: centre)
         } else {
             drawing()
@@ -249,7 +272,7 @@ struct OrbitGauge: View {
 
     /// `marksOpacity`: the marks and the number, not the tracks (`marksFade`); 1 in the static drawing.
     private func drawing(marksOpacity: Double = 1) -> some View {
-        OrbitGaugeDrawing(mode: displayedMode, size: size, palette: .assets, marks: { marks in
+        OrbitGaugeDrawing(mode: displayedMode, size: size, palette: palette, marks: { marks in
             // Pending: the dimmed marks breathe. One phase (no motion) otherwise.
             marks.phaseAnimator(mode.isPending && breathes && !reduceMotion ? [1.0, 0.75] : [1.0]) { marks, opacity in
                 marks.compositingGroup().opacity(opacity)
@@ -258,8 +281,11 @@ struct OrbitGauge: View {
         }, centre: { centre.opacity(marksOpacity) })
     }
 
+    private var palette: OrbitGaugePalette { .assets }
+    private var centre: some View { existingCentre }
+
     @ViewBuilder
-    private var centre: some View {
+    private var existingCentre: some View {
         if size.dial >= Self.minDialForNumber {
             switch mode {
             case .scored(let values, _):
@@ -402,11 +428,12 @@ struct OrbitGauge: View {
         case .scored(let v, _):
             spoken = Self.spokenValue(v, showsBand: caption?.showsBand ?? true, delta: caption?.delta,
                                       recoveryConfidence: recoveryConfidence,
-                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false)
+                                      speaksReadinessScale: caption?.speaksReadinessScale ?? false,
+                                      qualifiesSleepEstimate: designRyft)
         case .calibrating(let calibration):
             spoken = Self.spokenValue(calibration)
         case .pending(let previous):
-            spoken = Self.spokenPending(previous)
+            spoken = Self.spokenPending(previous, qualifiesSleepEstimate: designRyft)
         }
         return accessibilityNote.map { "\(spoken). \($0)" } ?? spoken
     }
@@ -430,16 +457,18 @@ struct OrbitGauge: View {
 
     /// "Not scored yet. Last scored: 71. Recovery 71 percent, ..." or just "Not scored yet" without a previous day.
     /// The day itself and "Scoring your night…" arrive as the gauge's `accessibilityNote`.
-    static func spokenPending(_ previous: OrbitGaugeValues?) -> String {
+    static func spokenPending(_ previous: OrbitGaugeValues?, qualifiesSleepEstimate: Bool = false) -> String {
         let notScored = String(localized: "Not scored yet")
         guard let previous, !previous.isEmpty else { return notScored }
-        let last = String(localized: "Last scored: \(spokenValue(previous, showsBand: false))")
+        let scores = spokenValue(previous, showsBand: false, qualifiesSleepEstimate: qualifiesSleepEstimate)
+        let last = String(localized: "Last scored: \(scores)")
         return "\(notScored). \(last)"
     }
 
     /// The readiness part ("71, High, Up 4 vs 7 d"), then the three scores.
     static func spokenValue(_ v: OrbitGaugeValues, showsBand: Bool = true, delta: MetricDelta? = nil,
-                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false) -> String {
+                            recoveryConfidence: RecoveryConfidence? = nil, speaksReadinessScale: Bool = false,
+                            qualifiesSleepEstimate: Bool = false) -> String {
         if v.isEmpty { return String(localized: "No data") }
         let noData = { (title: String) in String(localized: "\(title), not scored") }
         var scores: [String] = []
@@ -450,8 +479,12 @@ struct OrbitGauge: View {
             return String(localized: "Recovery \(Self.percent(fraction))\u{00A0}percent")
         }
         scores.append(recovery ?? noData(String(localized: "Recovery")))
-        scores.append(v.sleepFraction.map { String(localized: "Sleep \(Self.percent($0))\u{00A0}percent") }
-                      ?? noData(String(localized: "Sleep")))
+        let sleep = v.sleepFraction.map { fraction in
+            let value = String(localized: "Sleep \(Self.percent(fraction))\u{00A0}percent")
+            guard qualifiesSleepEstimate && v.sleepEstimated else { return value }
+            return "\(value), \(String(localized: "Estimated from time in bed"))"
+        }
+        scores.append(sleep ?? noData(String(localized: "Sleep")))
         scores.append(v.strain.map { spokenStrain($0, band: v.strainBand) } ?? noData(String(localized: "Strain")))
         let readiness: String
         if let r = v.readiness {
@@ -517,6 +550,18 @@ private extension View {
             .minimumScaleFactor(0.5)
             .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+extension OrbitGaugePalette {
+    /// The Ryft light recolour, by rule only (ADR 0031 §3; t1's orbit 97:490–97:504 is not read yet): every track one flat
+    /// `line` (decorative: the tracks are also told apart by their place), the lit readiness ticks and the readiness
+    /// marker `ink` (markers are ink, no Volt), the arcs and dots in their topic primaries, and past the strain band `ink`
+    /// (a band is said in words and by tone, never by hue). No glow or gradient: a dot's halo is its primary flat at 16 %.
+    /// A primary never carries a value alone: the tiles under the gauge say each score in `ink`, and VoiceOver reads them.
+    static let ryft = OrbitGaugePalette(
+        ink: Theme.Ryft.ink, signal: Theme.Ryft.ink, recovery: Theme.Ryft.recoveryPrimary, sleep: Theme.Ryft.sleepPrimary,
+        strain: Theme.Ryft.strainPrimary, alert: Theme.Ryft.ink, calibration: Theme.Ryft.recoveryPrimary,
+        flatTrack: Theme.Ryft.line)
 }
 
 // MARK: previews (synthetic values only)
@@ -687,6 +732,19 @@ struct OrbitGaugePreviewBoard: View {
         OrbitGauge(mode: .scored(.previewBoard), size: .previewBoard, caption: .previewBoard, showsCaption: false)
             .border(Theme.separator)
     }
+}
+
+#Preview("OrbitGauge · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 16) {
+        OrbitGauge(mode: .scored(.previewBoard), size: .previewBoard)
+        HStack(spacing: 12) {
+            OrbitGauge(mode: .calibrating(OrbitGaugeCalibration(nights: 3)), size: .large, animatesFill: false)
+            OrbitGauge(mode: .pending(previous: .previewBoard), size: .large, breathes: false)
+        }
+    }
+    .padding(20)
+    .frame(width: 393)
+    .ryftDesignPreview()
 }
 
 #Preview("OrbitGauge · AX3", traits: .sizeThatFitsLayout) {

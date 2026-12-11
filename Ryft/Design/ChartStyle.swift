@@ -121,6 +121,39 @@ enum ChartStyle {
             }
         }
     }
+
+    // MARK: the Ryft light system (ADR 0031)
+
+    /// Today, selected, min / max: square, 8 pt (the 4 pt grid).
+    static let ryftMarker = CGSize(width: 8, height: 8)
+    /// Axis labels and chart readouts: Utility 11 (IBM Plex Mono), units as typed.
+    static var ryftAxisFont: Font { .ryftType(.utility) }
+
+    /// `xAxis` in the light system: the labels in Utility `muted` (7.10:1 on paper).
+    static func ryftXAxis(_ ticks: [Date], format: Date.FormatStyle, centered: Bool = false) -> some AxisContent {
+        AxisMarks(values: ticks) { _ in
+            AxisValueLabel(format: format, centered: centered)
+                .font(ryftAxisFont)
+                .foregroundStyle(Theme.Ryft.muted)
+        }
+    }
+
+    /// `yAxis` in the light system: 1 pt `line` gridlines, the labels in Utility `muted`, the unit on the top tick.
+    static func ryftYAxis(_ ticks: [Double], unit: String = "",
+                          label: @escaping (Double) -> String) -> some AxisContent {
+        let top = ticks.max()
+        return AxisMarks(position: .trailing, values: ticks) { value in
+            AxisGridLine(stroke: StrokeStyle(lineWidth: Theme.Ryft.lineWidth))
+                .foregroundStyle(Theme.Ryft.line)
+            AxisValueLabel {
+                if let v = value.as(Double.self) {
+                    Text(v == top && !unit.isEmpty ? "\(label(v)) \(unit)" : label(v))
+                        .font(ryftAxisFont)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+        }
+    }
 }
 
 /// A day window on the x axis: every day for 7 d (weekday initials), weekly for
@@ -264,8 +297,44 @@ struct ChartHeader: View {
     var valueOverride: String? = nil
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: the name in Utility Caps `muted`, the window in Utility `muted` (a unit, never upper-cased), the
+    /// value and the change under them (`MetricValueText`, `DeltaLabel`).
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(spec.title)
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                Spacer(minLength: Theme.Ryft.space(2))
+                if let window {
+                    Text(window)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Ryft.grid))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)))
+            layout {
+                MetricValueText(spec: spec, value: value, override: valueOverride)
+                DeltaLabel(spec: spec, delta: delta, reference: deltaReference)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
                 Text(spec.title).ryftLabelStyle()
@@ -296,7 +365,38 @@ struct MetricValueText: View {
     var override: String? = nil
     var font: Font = .ryft(.metric)
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: the number in Card Title `ink` (as a row's value, `ActivityListRow`), the unit after it in Utility
+    /// `muted` as typed; no data is the placeholder in `muted`.
+    @ViewBuilder private var ryftBody: some View {
+        if let override {
+            Text(override).ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+        } else if let value {
+            if spec.custom != nil || spec.unit.isEmpty || spec.unit == "%" {
+                Text(spec.text(value)).ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.grid) {
+                    Text(spec.number(value)).ryftType(.cardTitle).foregroundStyle(Theme.Ryft.ink)
+                    Text(spec.unit).ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        } else {
+            Text(Fmt.placeholder).ryftType(.cardTitle).foregroundStyle(Theme.Ryft.muted)
+                .accessibilityLabel(Text("No data"))
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if let override {
             Text(override).font(font).monospacedDigit().foregroundStyle(Theme.textPrimary)
         } else if let value {
@@ -322,7 +422,39 @@ struct ScrubReadout: View {
     let date: String
     var delta: String? = nil
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The light system: `paper` with a 1 pt `line` edge, square; the value in Body Small `ink`, the date and change in
+    /// Utility `muted`.
+    private var ryftBody: some View {
+        VStack(spacing: 0) {
+            Text(value)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.ink)
+            Text(date)
+                .ryftType(.utility)
+                .foregroundStyle(Theme.Ryft.muted)
+            if let delta {
+                Text(delta)
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+            }
+        }
+        .padding(.horizontal, Theme.Ryft.space(2))
+        .padding(.vertical, Theme.Ryft.grid)
+        .background(Theme.Ryft.paper)
+        .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+    }
+
+    private var existingBody: some View {
         VStack(spacing: 1) {
             Text(value)
                 .font(.ryft(.callout))

@@ -25,7 +25,38 @@ struct MacroMark: View {
 
     init(_ kind: MacroKind) { self.kind = kind }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Brief macro marks, square and `ink` (Figma's own sizes): protein 7 × 7 solid (97:613), carbohydrate 8 × 8 with a
+    /// 1.6 pt outline (97:8962), fat 8 × 8 solid (97:8963). The label beside it names the macro.
+    nonisolated static let ryftProteinSide: CGFloat = 7, ryftSide: CGFloat = 8, ryftOutline: CGFloat = 1.6
+
+    @ViewBuilder private var ryftBody: some View {
+        switch kind {
+        case .protein:
+            Rectangle().fill(Theme.Ryft.ink)
+                .frame(width: Self.ryftProteinSide, height: Self.ryftProteinSide)
+                .accessibilityHidden(true)
+        case .carbohydrate:
+            Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Self.ryftOutline)
+                .frame(width: Self.ryftSide, height: Self.ryftSide)
+                .accessibilityHidden(true)
+        case .fat:
+            Rectangle().fill(Theme.Ryft.ink)
+                .frame(width: Self.ryftSide, height: Self.ryftSide)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let size = min(Self.maxSize, scaledSize)
         Group {
             switch kind {
@@ -62,8 +93,44 @@ struct MacroCells: View {
     let macros: [MacroContent]
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Makros 97:611, a three-line table: per row (97:612 / 616 / 620) the mark, 4 pt, the name in Utility Caps `muted`
+    /// taking the room, and the value with its unit in Body Small `ink` trailing ("112 g", as typed); 6 pt between rows.
+    /// At every size one row per macro; a long name wraps, the value never does.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: Self.ryftRowGap) {
+            ForEach(Array(macros.enumerated()), id: \.offset) { _, macro in
+                HStack(alignment: .center, spacing: Theme.Ryft.grid) {
+                    MacroMark(macro.kind)
+                    Text(verbatim: macro.name)
+                        .ryftType(.utilityCaps)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: "\(macro.value)\u{00A0}\(macro.unit)")
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .fixedSize()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+
+    /// 97:616 at y 26 after a 20 pt row: 6.
+    nonisolated static let ryftRowGap: CGFloat = 6
+
+    private var existingBody: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 stacked
@@ -130,6 +197,10 @@ private struct MacroMarkPreviewBoard: View {
 }
 
 #Preview("MacroMark", traits: .sizeThatFitsLayout) { DarkPreview { MacroMarkPreviewBoard() } }
+
+#Preview("MacroMark · Ryft light", traits: .sizeThatFitsLayout) {
+    MacroMarkPreviewBoard().padding(20).frame(width: 393).ryftDesignPreview()
+}
 
 #Preview("MacroMark · AX3", traits: .sizeThatFitsLayout) {
     DarkPreview { MacroMarkPreviewBoard() }.environment(\.dynamicTypeSize, .accessibility3)

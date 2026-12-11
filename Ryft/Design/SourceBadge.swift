@@ -24,8 +24,31 @@ struct SourceBadge: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: Utility `muted` in a square 1 pt `line` edge (decorative: the name is the badge).
+    private var ryftBody: some View {
+        Text(verbatim: title)
+            .ryftType(.utility)
+            .foregroundStyle(Theme.Ryft.muted)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .truncationMode(typeSize.isAccessibilitySize ? .tail : .middle)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, SourceBadgeSpec.horizontalPadding)
+            .padding(.vertical, SourceBadgeSpec.verticalPadding)
+            .frame(minHeight: SourceBadgeSpec.minHeight)
+            .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+    }
+
+    private var existingBody: some View {
         Text(verbatim: title)
             .font(.ryft(.axis))
             .foregroundStyle(Theme.textTertiary)

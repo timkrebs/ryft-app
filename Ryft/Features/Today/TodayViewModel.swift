@@ -508,10 +508,14 @@ struct TodayContent {
     /// line (`showsReadinessBand` false) or without a number; "Baselines" beside the baselines counter.
     var readinessLabel: String {
         if case .calibrating = hero { return String(localized: "Baselines") }
-        guard showsReadinessBand, let readiness else { return String(localized: "Readiness") }
-        let band = MetricSpec.scoreBand(readiness).label
+        guard let band = readinessBandLabel else { return String(localized: "Readiness") }
         return String(localized: "Readiness · \(band)",
                       comment: "Under Today's gauge: \"Readiness\", then the band word (High, Moderate, Low).")
+    }
+
+    var readinessBandLabel: String? {
+        guard showsReadinessBand, let readiness else { return nil }
+        return MetricSpec.scoreBand(readiness).label
     }
 
     /// The 7 days the tiles' series cover, oldest first, ending on the tiles' day (the same day for all three, ui.md §1):

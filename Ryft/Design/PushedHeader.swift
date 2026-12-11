@@ -40,6 +40,12 @@ struct PushedHeader<Trailing: View>: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
+
+    /// The row: 40, or the Ryft header's 44 (`Theme.Ryft.headerMinHeight`).
+    private var rowHeight: CGFloat { designRyft ? Theme.Ryft.headerMinHeight : ScreenHeaderSpec.height }
+    /// A circle laid out as its 40 pt circle (its box reaching 2 past it); the Ryft 44 pt square as it is.
+    private var edgeOverhang: CGFloat { designRyft ? 0 : ScreenHeaderSpec.buttonOverhang }
 
     /// `subtitleParts`: the subtitle as parts, one per line from AX1 (`PartsLine`). Below AX1 `subtitle` is drawn when there
     /// is one, else the parts joined (`MyDayText.join`); VoiceOver hears `spokenSubtitle`, else `subtitle`, else the parts
@@ -60,7 +66,7 @@ struct PushedHeader<Trailing: View>: View {
             stacked
         } else {
             // Each circle laid out as its 40 pt circle, the edges on the insets; the title never stacks below AX1.
-            SheetHeaderLayout(minHeight: ScreenHeaderSpec.height, minGap: ScreenHeaderSpec.minGap, minTitleWidth: 0) {
+            SheetHeaderLayout(minHeight: rowHeight, minGap: ScreenHeaderSpec.minGap, minTitleWidth: 0) {
                 backButton
                     .headerEdgeButton()
                 middle(.center)
@@ -78,12 +84,12 @@ struct PushedHeader<Trailing: View>: View {
         VStack(alignment: .leading, spacing: SubpageSpec.stackedGap) {
             HStack(spacing: 0) {
                 backButton
-                    .padding(-ScreenHeaderSpec.buttonOverhang)
+                    .padding(-edgeOverhang)
                 Spacer(minLength: ScreenHeaderSpec.minGap)
                 trailing
-                    .padding(-ScreenHeaderSpec.buttonOverhang)
+                    .padding(-edgeOverhang)
             }
-            .frame(minHeight: ScreenHeaderSpec.height)
+            .frame(minHeight: rowHeight)
             middle(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -102,15 +108,9 @@ struct PushedHeader<Trailing: View>: View {
         VStack(alignment: alignment, spacing: PushedHeaderSpec.subtitleGap) {
             titleLine(alignment)
             if let subtitleParts, subtitle == nil || typeSize.isAccessibilitySize {
-                PartsLine(subtitleParts)
-                    .font(.ryft(.caption))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textTertiary)
+                styledSubtitle(PartsLine(subtitleParts))
             } else if let subtitle {
-                subtitle
-                    .font(.ryft(.caption))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.textTertiary)
+                styledSubtitle(subtitle)
             }
         }
         .multilineTextAlignment(alignment == .leading ? .leading : .center)
@@ -126,7 +126,9 @@ struct PushedHeader<Trailing: View>: View {
     /// The title; while it isn't known, the outline capsule in its place: on the title's one line (the header keeps its
     /// height), centred like the title below AX1 and from the leading inset under Back from AX1.
     @ViewBuilder private func titleLine(_ alignment: HorizontalAlignment) -> some View {
-        if let titlePlaceholder {
+        if designRyft {
+            ryftTitleLine(alignment)
+        } else if let titlePlaceholder {
             title
                 .font(.ryft(.callout))
                 .foregroundStyle(.clear)
@@ -139,6 +141,35 @@ struct PushedHeader<Trailing: View>: View {
             title
                 .font(.ryft(.callout))
                 .foregroundStyle(Theme.textPrimary)
+        }
+    }
+
+    /// The Ryft light system (ADR 0031): a pushed page's title in Heading 24 `ink` (type.md → Which style); the placeholder
+    /// a square outline (radius 0).
+    @ViewBuilder private func ryftTitleLine(_ alignment: HorizontalAlignment) -> some View {
+        if let titlePlaceholder {
+            title
+                .ryftType(.headingSmall)
+                .foregroundStyle(.clear)
+                .lineLimit(1)
+                .overlay(alignment: alignment == .leading ? .leading : .center) {
+                    PlaceholderOutline(Rectangle())
+                        .frame(width: titlePlaceholder.width, height: titlePlaceholder.height)
+                }
+        } else {
+            title
+                .ryftType(.headingSmall)
+                .foregroundStyle(Theme.Ryft.ink)
+        }
+    }
+
+    /// The subtitle: `caption` `textTertiary` with tabular digits; with the Ryft light system Utility 11 in `muted` (a meta
+    /// line of dates and units, never upper-cased).
+    @ViewBuilder private func styledSubtitle(_ text: some View) -> some View {
+        if designRyft {
+            text.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.caption)).monospacedDigit().foregroundStyle(Theme.textTertiary)
         }
     }
 }
@@ -197,5 +228,14 @@ private struct PushedHeaderPreviewList: View {
 
 #Preview("PushedHeader · AX3", traits: .sizeThatFitsLayout) {
     DarkPreview { PushedHeaderPreviewList() }
+        .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("PushedHeader · Ryft light", traits: .sizeThatFitsLayout) {
+    PushedHeaderPreviewList().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
+}
+
+#Preview("PushedHeader · Ryft light · AX3", traits: .sizeThatFitsLayout) {
+    PushedHeaderPreviewList().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
         .environment(\.dynamicTypeSize, .accessibility3)
 }

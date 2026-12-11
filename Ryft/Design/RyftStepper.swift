@@ -119,6 +119,7 @@ struct RyftStepper: View {
     private let value: RyftStepperValue
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ label: Text, value: RyftStepperValue) {
         self.label = label
@@ -134,10 +135,7 @@ struct RyftStepper: View {
     var body: some View {
         HStack(spacing: RyftStepperSpec.spacing) {
             StepperCircle(direction: -1, value: value)
-            Text(verbatim: value.text)
-                .font(.ryftNumber(size: RyftStepperSpec.valueSize))
-                .monospacedDigit()
-                .foregroundStyle(Theme.textPrimary)
+            styledValue
                 .lineLimit(1)
                 .fixedSize()
                 .contentTransition(reduceMotion ? .identity : .numericText())
@@ -146,6 +144,22 @@ struct RyftStepper: View {
             StepperCircle(direction: 1, value: value)
         }
         .stepperAccessibility(label, value)
+    }
+
+    /// A 22 pt number in `textPrimary`; with the Ryft light system Heading 24 `ink` (a number in a row stays fixed: the
+    /// Ryft styles scale with the text, so it is capped at the default size).
+    @ViewBuilder private var styledValue: some View {
+        if designRyft {
+            Text(verbatim: value.text)
+                .ryftType(.headingSmall)
+                .foregroundStyle(Theme.Ryft.ink)
+                .dynamicTypeSize(...DynamicTypeSize.large)
+        } else {
+            Text(verbatim: value.text)
+                .font(.ryftNumber(size: RyftStepperSpec.valueSize))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+        }
     }
 }
 
@@ -159,6 +173,7 @@ struct RyftStepperRow: View {
     private let value: RyftStepperValue
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ title: Text, detail: Text? = nil, quiet: Bool = false, value: RyftStepperValue) {
         self.title = title
@@ -178,14 +193,10 @@ struct RyftStepperRow: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: GroupedListSpec.rowSpacing))
         layout {
             VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
-                title
-                    .font(.ryft(.callout))
-                    .foregroundStyle(quiet ? Theme.textSecondary : Theme.textPrimary)
+                styledTitle
                     .fixedSize(horizontal: false, vertical: true)
                 if let detail {
-                    detail
-                        .font(.ryft(.caption))
-                        .foregroundStyle(Theme.textTertiary)
+                    styledDetail(detail)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -197,6 +208,25 @@ struct RyftStepperRow: View {
         .frame(maxWidth: .infinity, minHeight: RyftStepperSpec.rowMinHeight, alignment: .leading)
         .groupedRowHairline()
         .stepperAccessibility(title, value)
+    }
+
+    /// `callout` in `textPrimary` (`textSecondary` quiet); with the Ryft light system a row title's Card Title 18 in `ink`
+    /// (`muted` quiet), as `GroupedRow`'s.
+    @ViewBuilder private var styledTitle: some View {
+        if designRyft {
+            title.ryftType(.cardTitle).foregroundStyle(quiet ? Theme.Ryft.muted : Theme.Ryft.ink)
+        } else {
+            title.font(.ryft(.callout)).foregroundStyle(quiet ? Theme.textSecondary : Theme.textPrimary)
+        }
+    }
+
+    /// `caption` `textTertiary`; with the Ryft light system Utility 11 `muted`, as `GroupedRow`'s detail.
+    @ViewBuilder private func styledDetail(_ text: Text) -> some View {
+        if designRyft {
+            text.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            text.font(.ryft(.caption)).foregroundStyle(Theme.textTertiary)
+        }
     }
 }
 
@@ -271,4 +301,8 @@ private struct RyftStepperPreviewBoard: View {
 #Preview("RyftStepper · AX3", traits: .sizeThatFitsLayout) {
     DarkPreview { RyftStepperPreviewBoard() }
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("RyftStepper · Ryft light", traits: .sizeThatFitsLayout) {
+    RyftStepperPreviewBoard().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
 }

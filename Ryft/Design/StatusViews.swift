@@ -16,10 +16,15 @@ struct ScreenScaffold<Content: View>: View {
     var showsHeader = true
     var refresh: (() async -> Void)?
     var lightArea: LightArea?
+    /// A tab whose PR has moved it to the Ryft light system (Today, PR 4a) gets the paper page with the flag on; the
+    /// others keep their Nocturne ground until their own PR (PR 3: only the status-bar inset is paper).
+    var ryftPage = false
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        if designRyft {
+        if designRyft, ryftPage {
+            ryftBody
+        } else if designRyft {
             existingBody.overlay(alignment: .top) {
                 // Only the status-bar inset is opaque, even as content scrolls underneath it.
                 Color.clear.frame(height: 0)
@@ -30,6 +35,29 @@ struct ScreenScaffold<Content: View>: View {
         } else {
             existingBody
         }
+    }
+
+    /// The Ryft light page (ADR 0031): the same scroll, header and refresh on `paper` (a Ryft surface), the 20 pt screen
+    /// inset; no light behind the content (`app.glass` is off with the flag on).
+    private var ryftBody: some View {
+        ScrollView {
+            VStack(spacing: Theme.Metrics.sectionSpacing) {
+                if showsHeader {
+                    RyftHeader()
+                        .padding(.top, 6)
+                }
+                content()
+            }
+            .padding(.horizontal, Theme.Ryft.screenPadding)
+            .padding(.bottom, 32)
+        }
+        .scrollIndicators(.hidden)
+        .environment(\.ryftSurface, true)
+        .background(Theme.Ryft.paper.ignoresSafeArea())
+        .refreshable {
+            if let refresh { await refresh() } else { await screens.pullToRefresh() }
+        }
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private var existingBody: some View {
@@ -158,7 +186,138 @@ struct InlineMessage: View {
         return typeSize.isAccessibilitySize ? InlineMessageSpec.bottomPadding : InlineMessageSpec.bottomPaddingUnderButtons
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light (ADR 0031)
+
+    /// A top-level card: `paper`, a 1 pt `line`, radius 0, 16 inside (Brief 97:523's padding). The glyph is `ink` whatever
+    /// the severity (a severity is said in words, never by hue, ADR 0031 §3); the sentence Body Small `ink`, the caption
+    /// Utility `muted`; the text buttons Button 14 `ink`, underlined, each ≥ 44 × 44.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: InlineMessageSpec.buttonsGap) {
+            ryftSentence
+            if hasButtons { ryftButtons }
+            if showDetails, let details {
+                Text(details)
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, InlineMessageSpec.bottomPadding - InlineMessageSpec.bottomPaddingUnderButtons)
+            }
+        }
+        .padding(.horizontal, Theme.Ryft.space(4))
+        .padding(.top, Theme.Ryft.space(4))
+        .padding(.bottom, hasButtons && !showDetails && !typeSize.isAccessibilitySize ? 0 : Theme.Ryft.space(4))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Ryft.paper)
+        .overlay { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+        .onAppear { announce() }
+        .onChange(of: message) { announce() }
+    }
+
+    @ViewBuilder private var ryftSentence: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: InlineMessageSpec.glyphGapAbove))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: InlineMessageSpec.glyphGap))
+        let row = layout {
+            Image(systemName: systemImage)
+                .font(.system(size: iconSize, weight: .regular))
+                .foregroundStyle(Theme.Ryft.ink)
+                .frame(width: iconColumn, alignment: typeSize.isAccessibilitySize ? .leading : .center)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: InlineMessageSpec.captionGap) {
+                Text(message)
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let caption {
+                    Text(caption)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if readsAsOne {
+            row.accessibilityElement(children: .combine)
+        } else {
+            row
+        }
+    }
+
+    @ViewBuilder private var ryftButtons: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) { ryftButtonViews(stacked: true) }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: InlineMessageSpec.buttonSpacing) { ryftButtonViews(stacked: false) }
+                VStack(alignment: .leading, spacing: 0) { ryftButtonViews(stacked: true) }
+            }
+        }
+    }
+
+    @ViewBuilder private func ryftButtonViews(stacked: Bool) -> some View {
+        if let retry {
+            Button {
+                Task {
+                    retrying = true
+                    await retry()
+                    retrying = false
+                }
+            } label: {
+                Group {
+                    if isBusy {
+                        Text(retryingTitle ?? "Trying again…").foregroundStyle(Theme.Ryft.muted)
+                    } else {
+                        (retryLabel ?? Text(retryTitle)).underline().foregroundStyle(Theme.Ryft.ink)
+                    }
+                }
+                .ryftType(.button)
+            }
+            .modifier(TextButtonFrame(stacked: stacked))
+            .disabled(isBusy)
+            .accessibilityIdentifier("\(identifier).retry")
+        }
+        if let action {
+            Button(action: action.perform) {
+                Text(verbatim: action.title).underline().ryftType(.button).foregroundStyle(Theme.Ryft.ink)
+            }
+            .modifier(TextButtonFrame(stacked: stacked))
+            .accessibilityHint(actionLinkHint ?? Text(verbatim: ""))
+            .accessibilityRemoveTraits(actionLinkHint == nil ? [] : .isButton)
+            .accessibilityAddTraits(actionLinkHint == nil ? [] : .isLink)
+            .accessibilityIdentifier(actionIdentifier ?? "\(identifier).action")
+        }
+        if let onDetails {
+            Button(action: onDetails) {
+                Text("Details").ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+            }
+            .modifier(TextButtonFrame(stacked: stacked))
+            .accessibilityIdentifier("\(identifier).details")
+        } else if details != nil {
+            Button { showDetails.toggle() } label: {
+                if detailsAsLink {
+                    Text(showDetails ? "Hide details" : "Details").underline().ryftType(.button).foregroundStyle(Theme.Ryft.ink)
+                } else {
+                    Text(showDetails ? "Hide details" : "Details").ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+            .modifier(TextButtonFrame(stacked: stacked))
+        }
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: InlineMessageSpec.buttonsGap) {
             sentence
             if hasButtons { buttons }
@@ -388,7 +547,109 @@ struct SyncStatusLineView: View {
     /// What's drawn: the line held on screen, until the newest one may replace it.
     private var current: SyncLine { shown ?? line }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light line: the same states, targets and announcements; the line in Utility 11 `muted` (a meta line with
+    /// a timestamp, type.md), its actions in `ink`.
+    private var ryftBody: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            ryftContent(now: context.date)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today.syncLine")
+        .onChange(of: line) { old, new in announce(old, new) }
+        .task(id: line) { await show(line) }
+    }
+
+    @ViewBuilder
+    private func ryftContent(now: Date) -> some View {
+        switch current {
+        case .actionNeeded:
+            if let action {
+                Button(action: action) {
+                    tapTarget(ryftLabel(now: now).foregroundStyle(Theme.Ryft.ink))
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Opens what's needed"))
+                .accessibilityIdentifier("today.actionNeeded")
+            } else {
+                ryftLabel(now: now).foregroundStyle(Theme.Ryft.ink)
+            }
+        case .stale:
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: alignment == .leading ? .leading : .center, spacing: 0))
+                : AnyLayout(HStackLayout(spacing: 6))
+            layout {
+                ryftTappable(now: now, hint: "Opens sync details")
+                    .accessibilityIdentifier("today.syncLine.line")
+                if let retry {
+                    if !typeSize.isAccessibilitySize {
+                        Text(verbatim: "·").ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+                            .accessibilityHidden(true)
+                    }
+                    Button {
+                        retried = true
+                        Task { await retry() }
+                    } label: {
+                        tapTarget(Text("Try again")
+                            .ryftType(.utility)
+                            .underline()
+                            .foregroundStyle(Theme.Ryft.ink))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("Tries to load your data again"))
+                    .accessibilityIdentifier("today.syncLine.retry")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: alignment == .leading ? .leading : .center)
+        case .waitingForUnlock:
+            ryftLabel(now: now).foregroundStyle(Theme.Ryft.muted)
+        case .issue:
+            ryftTappable(now: now, hint: "Shows what couldn't load")
+                .accessibilityIdentifier("today.syncLine.issue")
+        default:
+            ryftTappable(now: now, hint: "Opens sync details")
+                .accessibilityIdentifier("today.syncLine.line")
+        }
+    }
+
+    /// An issue or slow scoring in `ink`, the quiet states in `muted` (both ≥ 7:1 on paper; the words carry the state).
+    @ViewBuilder
+    private func ryftTappable(now: Date, hint: LocalizedStringKey) -> some View {
+        let color = current.isIssue || current == .scoringSlow ? Theme.Ryft.ink : Theme.Ryft.muted
+        if let action {
+            Button(action: action) {
+                tapTarget(ryftLabel(now: now).foregroundStyle(color))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text(hint))
+        } else {
+            ryftLabel(now: now).foregroundStyle(color)
+        }
+    }
+
+    private func ryftLabel(now: Date) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: current.systemImage)
+                .symbolEffect(.pulse, options: .repeating, isActive: current.isActive && !reduceMotion)
+                .accessibilityHidden(true)
+            Text(current.text(now: now))
+                .multilineTextAlignment(alignment == .leading ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .ryftType(.utility)
+        .frame(maxWidth: current.isStale ? nil : .infinity, alignment: alignment == .leading ? .leading : .center)
+    }
+
+    private var existingBody: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             content(now: context.date)
         }
@@ -735,8 +996,57 @@ private struct RequestIDRow: View {
     /// Something answered (a status came back): a missing ID means a proxy answered first.
     let answered: Bool
     @State private var copied = false
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: "Request ID" in Body `ink` (a grouped row's title), the ID in Utility `muted`, the copy glyph
+    /// `muted` (`ink` once copied) in its 44 pt box.
+    @ViewBuilder private var ryftBody: some View {
+        if let requestID {
+            VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
+                Text("Request ID")
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
+                    Text(verbatim: requestID)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button(action: copy) {
+                        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            .font(.system(size: GroupedListSpec.glyphSize, weight: .regular))
+                            .foregroundStyle(copied ? Theme.Ryft.ink : Theme.Ryft.muted)
+                            .frame(width: Theme.Metrics.minHitTarget, height: Theme.Metrics.minHitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(copied ? "Copied" : "Copy request ID"))
+                    .padding(.vertical, -RequestIDRowSpec.buttonOverhang)
+                    .padding(.trailing, -RequestIDRowSpec.buttonOverhang)
+                }
+            }
+            .padding(.horizontal, GroupedListSpec.rowInset)
+            .padding(.vertical, GroupedListSpec.textPadding)
+            .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
+            .groupedRowHairline()
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: Text("Copy request ID"), copy)
+            .accessibilityIdentifier("refreshDetails.requestID")
+        } else {
+            GroupedRow.value(Text("Request ID"), value: Text("Not available"),
+                             detail: answered ? Text("A proxy answered before RYFT did.") : nil)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if let requestID {
             VStack(alignment: .leading, spacing: GroupedListSpec.detailGap) {
                 Text("Request ID")
@@ -983,7 +1293,47 @@ struct SetupCard: View {
         return devices.trackers.compactMap(env.trackerCatalog.tracker).first { $0.integration == .vendorApp }?.appTitle
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The pixel R, the title in Heading 24 `ink`, the steps, the primary button (`PillButton`'s Ryft look).
+    private var ryftBody: some View {
+        Card {
+            VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                RyftStaticMark()
+                    .frame(width: Theme.Ryft.space(4), height: Theme.Ryft.space(5))
+                Text("Connect RYFT")
+                    .ryftType(.headingSmall)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+                    if !env.flags.isOn(.devicesSetup) {
+                        NumberedStep(number: 1, text: "Let Garmin Connect write to Apple Health (Garmin Connect → More → Settings → Apple Health).",
+                                     total: 3)
+                    } else if let app {
+                        NumberedStep(number: 1, verbatim: String(localized: "Let \(app) write to Apple Health. Profile → Devices & sync shows how."),
+                                     total: 3)
+                    } else {
+                        NumberedStep(number: 1, text: "Let your watch or ring app write to Apple Health.", total: 3)
+                    }
+                    NumberedStep(number: 2, text: "Allow RYFT to read Health data when asked.", total: 3)
+                    NumberedStep(number: 3, text: "Check your RYFT server URL in Profile.", total: 3)
+                }
+                PillButton(Text("Open Profile"), action: action)
+                    .accessibilityIdentifier("today.setup.openProfile")
+                    .padding(.top, Theme.Ryft.grid)
+            }
+        }
+    }
+
+    private var existingBody: some View {
         Card {
             VStack(alignment: .leading, spacing: 14) {
                 RyftStaticMark()
@@ -1499,7 +1849,35 @@ struct NumberedStep: View {
         self.total = total
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The number in Utility 11 `ink` in a square with a 1 pt `ink` edge (a mark without words of its own, tokens rule 3),
+    /// the step in Body Small `muted`.
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text("\(number)")
+                .ryftType(.utility)
+                .foregroundStyle(Theme.Ryft.ink)
+                .frame(width: badge, height: badge)
+                .overlay { Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Theme.Ryft.lineWidth) }
+            text
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(total.map { Text("Step \(number) of \($0)") + Text(verbatim: ", ") + text } ?? text)
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(number)")
                 .font(.ryft(.caption))
@@ -1529,6 +1907,20 @@ struct NumberedStep: View {
             SetupCard {}
         }
     }
+}
+
+#Preview("Status · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 16) {
+        SyncStatusLineView(line: .upToDate(.now.addingTimeInterval(-120), demo: false), alignment: .leading)
+        SyncStatusLineView(line: .actionNeeded(.consent), action: {}, alignment: .leading)
+        InlineMessage(message: "Couldn't reach RYFT. Showing what was loaded earlier.",
+                      details: "HTTP 503 · Request ID 01a14ffa-eb7c-73e3-9cf9-262c70d5ed9c", retry: {})
+        SetupCard {}
+    }
+    .padding(20)
+    .frame(width: 393)
+    .previewEnvironment(.preview(flags: [.designRyft: true]))
+    .ryftDesignPreview()
 }
 
 #Preview("Setup card · AX3", traits: .sizeThatFitsLayout) {

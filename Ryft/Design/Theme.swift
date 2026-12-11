@@ -235,6 +235,13 @@ extension EnvironmentValues {
     @Entry var ryftSurface = false
 
     var usesRyftSurface: Bool { designRyft && ryftSurface }
+
+    /// This part of the app has moved to the Ryft light system (its tab PR is in): Today and what it presents (PR 4a).
+    /// Shared chrome restyled by a tab PR (sheet grounds, pushed pages, grouped cards, form rows) takes the light look only
+    /// here, so screens whose PR is still open keep their Nocturne ground with the flag on (PR 3's rule).
+    @Entry var ryftScope = false
+
+    var usesRyftScope: Bool { designRyft && ryftScope }
 }
 
 extension View {
@@ -249,6 +256,7 @@ extension View {
     func ryftDesignContent() -> some View {
         environment(\.designRyft, true)
             .environment(\.ryftSurface, true)
+            .environment(\.ryftScope, true)
             .tint(Theme.Ryft.ink)
             .background(Theme.Ryft.paper)
     }

@@ -440,7 +440,32 @@ struct SleepGoalMarker: View {
     let isGoal: Bool
     var lit = true
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: square (ADR 0031 §2), filled `ink` for your goal, a 1 pt `ink` edge for the others; `muted`
+    /// while unlit.
+    private var ryftBody: some View {
+        let ink = lit ? Theme.Ryft.ink : Theme.Ryft.muted
+        return Group {
+            if isGoal {
+                Rectangle().fill(ink)
+            } else {
+                Rectangle().strokeBorder(ink, lineWidth: Theme.Ryft.lineWidth)
+            }
+        }
+        .frame(width: Theme.Ryft.space(2), height: Theme.Ryft.space(2))
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let ink = lit ? Theme.textPrimary : Theme.textTertiary
         Group {
             if isGoal {

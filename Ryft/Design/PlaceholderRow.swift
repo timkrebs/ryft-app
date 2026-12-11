@@ -11,7 +11,30 @@ struct PlaceholderOutline<S: InsettableShape>: View {
         self.shape = shape
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+    @Environment(\.ryftCardDepth) private var depth
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: square whatever `shape` is; on the ground `paper` with a 1 pt `line`, nested in a card `panel`
+    /// without one (`RyftCardSurface`).
+    private var ryftBody: some View {
+        let surface = RyftCardSurface(depth: depth)
+        return Rectangle()
+            .fill(surface.fill)
+            .overlay {
+                if surface.hasLine { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private var existingBody: some View {
         ZStack {
             shape.fill(Theme.surface)
             shape.strokeBorder(Theme.separator, lineWidth: PlaceholderRowSpec.lineWidth)
@@ -65,4 +88,13 @@ extension View {
     func placeholderOutline(radius: CGFloat = PlaceholderRowSpec.radius) -> some View {
         background { PlaceholderOutline(RoundedRectangle(cornerRadius: radius, style: .continuous)) }
     }
+}
+
+#Preview("PlaceholderRow · Ryft", traits: .sizeThatFitsLayout) {
+    VStack(spacing: 12) {
+        PlaceholderRow(height: 56) { Text(verbatim: "–").ryftType(.body).foregroundStyle(Theme.Ryft.muted) }
+        RyftCard { PlaceholderRow(height: 44) }
+    }
+    .padding()
+    .ryftDesignPreview()
 }

@@ -26,9 +26,68 @@ struct GuardrailPanel: View {
 
     private let content: GuardrailPanelContent
 
+    @Environment(\.usesRyftScope) private var designRyft
+    @Environment(\.ryftCardDepth) private var ryftCardDepth
+
     init(_ content: GuardrailPanelContent) { self.content = content }
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system (ADR 0031, "Cards"): a nested surface, `panel` without a line inside a card (`paper` with a
+    /// 1 pt `line` on the ground, `RyftCardSurface`), square; the title Card Title 18 `ink`, the date Utility 11 `muted`,
+    /// the group labels Utility Caps 11 `muted`, the sentences Body 15 `ink` (the brief card's styles, 97:523).
+    private var ryftBody: some View {
+        let surface = RyftCardSurface(depth: ryftCardDepth)
+        return VStack(alignment: .leading, spacing: Self.groupGap) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: content.title)
+                    .ryftType(.cardTitle)
+                    .foregroundStyle(Theme.Ryft.ink)
+                if let since = content.since {
+                    Text(verbatim: since)
+                        .ryftType(.utility)
+                        .foregroundStyle(Theme.Ryft.muted)
+                }
+            }
+            if let title = content.changesTitle, !content.changes.isEmpty {
+                ryftGroup(title, lines: content.changes)
+            }
+            if let title = content.clearsTitle, let clears = content.clears {
+                ryftGroup(title, lines: [clears])
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Self.padding)
+        .background(surface.fill)
+        .overlay {
+            if surface.hasLine { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+    }
+
+    private func ryftGroup(_ title: String, lines: [String]) -> some View {
+        VStack(alignment: .leading, spacing: Self.lineGap) {
+            Text(verbatim: title)
+                .ryftType(.utilityCaps)
+                .foregroundStyle(Theme.Ryft.muted)
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line)
+                    .ryftType(.body)
+                    .foregroundStyle(Theme.Ryft.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: Self.groupGap) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: content.title)
@@ -92,6 +151,12 @@ private struct GuardrailPanelPreviewBoard: View {
 
 #Preview("GuardrailPanel · German", traits: .sizeThatFitsLayout) {
     DarkPreview { GuardrailPanelPreviewBoard() }.environment(\.locale, Locale(identifier: "de"))
+}
+
+#Preview("GuardrailPanel · Ryft light", traits: .sizeThatFitsLayout) {
+    GuardrailPanelPreviewBoard().padding(Theme.Ryft.screenPadding).frame(width: 390)
+        .ryftDesignPreview()
+        .environment(\.locale, MockCoach.locale)
 }
 
 #Preview("GuardrailPanel · AX3") {

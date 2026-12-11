@@ -9,6 +9,7 @@ struct RecoveryScoreGuide: View {
     let content: ScoreGuideContent
     let opening: ScoreGuideSection?
 
+    @Environment(\.designRyft) private var designRyft
     @AccessibilityFocusState private var focusedHeading: ScoreGuideSection?
     @State private var didScroll = false
     @State private var didFocus = false
@@ -51,6 +52,8 @@ struct RecoveryScoreGuide: View {
             }
             .accessibilityHidden(true)
         }
+        // The guide (t2/t3's explain) is in the Ryft light system (PR 4a) wherever it is pushed from.
+        .environment(\.ryftScope, designRyft)
     }
 
     /// The comparison card, the sections and the footer. Each group carries the gap above it, so a section anchored at the
@@ -107,7 +110,27 @@ struct RecoveryScoreGuide: View {
         .accessibilityIdentifier("guide.section.\(section.id.rawValue)")
     }
 
-    private func prose(_ text: Text, secondary: Bool = false) -> some View {
+    @ViewBuilder private func prose(_ text: Text, secondary: Bool = false) -> some View {
+        if designRyft {
+            ryftProse(text, secondary: secondary)
+        } else {
+            existingProse(text, secondary: secondary)
+        }
+    }
+
+    /// The Ryft light system (tokens.md → Retired tokens: `textPrimary` → `ink`, `textSecondary` → `muted`): Body 15, the
+    /// lead sentence `ink`, the scale and the inputs `muted` (7.10:1 on paper, 6.42:1 on panel). Same insets and rule.
+    private func ryftProse(_ text: Text, secondary: Bool) -> some View {
+        text.ryftType(.body)
+            .foregroundStyle(secondary ? Theme.Ryft.muted : Theme.Ryft.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, GroupedListSpec.rowInset)
+            .padding(.vertical, GroupedListSpec.textPadding)
+            .groupedRowHairline()
+    }
+
+    private func existingProse(_ text: Text, secondary: Bool) -> some View {
         text.font(.ryft(.body))
             .foregroundStyle(secondary ? Theme.textSecondary : Theme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
@@ -167,5 +190,27 @@ private struct PageDidAppear: UIViewControllerRepresentable {
         RecoveryScoreGuide(content: ScoreGuideContent(score: MockData.todayScore), opening: .readiness)
     }
     .preferredColorScheme(.dark)
+    .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("Score guide · Ryft light") {
+    NavigationStack {
+        RecoveryScoreGuide(content: ScoreGuideContent(score: MockData.todayScore), opening: nil)
+    }
+    .ryftDesignPreview()
+}
+
+#Preview("Score guide · Ryft light · from Strain's ⓘ") {
+    NavigationStack {
+        RecoveryScoreGuide(content: ScoreGuideContent(score: MockData.todayScore), opening: .strain)
+    }
+    .ryftDesignPreview()
+}
+
+#Preview("Score guide · Ryft light · from Recovery's ⓘ · AX3") {
+    NavigationStack {
+        RecoveryScoreGuide(content: ScoreGuideContent(score: MockData.todayScore), opening: .recovery)
+    }
+    .ryftDesignPreview()
     .environment(\.dynamicTypeSize, .accessibility3)
 }

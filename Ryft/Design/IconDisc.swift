@@ -44,7 +44,38 @@ struct IconDisc: View {
     /// The glyph's ink: `textPrimary`, or `background` on the filled disc (17.35:1 either way).
     static func glyphInk(_ style: Style) -> Color { style == .filled ? Theme.background : Theme.textPrimary }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: square, the glyph `ink` in a 1 pt `line` square (decorative: the row's words name it); the filled one
+    /// `ink` with a `paper` glyph.
+    private var ryftBody: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: Self.glyphSize, weight: .light))
+            .foregroundStyle(style == .filled ? Theme.Ryft.paper : Theme.Ryft.ink)
+            .frame(width: size.diameter, height: size.diameter)
+            .background {
+                if style == .filled { Rectangle().fill(Theme.Ryft.ink) }
+            }
+            .overlay {
+                if style == .outline {
+                    Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityLabel ?? Text(verbatim: ""))
+            .accessibilityAddTraits(.isImage)
+            .accessibilityHidden(accessibilityLabel == nil)
+    }
+
+    private var existingBody: some View {
         Image(systemName: systemImage)
             .font(.system(size: Self.glyphSize, weight: .light))
             .foregroundStyle(Self.glyphInk(style))

@@ -83,7 +83,73 @@ struct BriefRow: View {
         self.action = action
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light (ADR 0031)
+
+    /// Brief section 97:533 / 97:607 / 97:624 inside its 12 pt padding: the header row (97:534), 8 pt to the graphic (the
+    /// ruler with its scale 97:537, or the macro table 97:611), then the captions. The card draws the 1 pt top rule.
+    private var ryftBody: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            BriefValueHeader(label: content.label, value: content.value, unit: content.unit)
+            if let ruler = content.ruler {
+                Group {
+                    if content.pillar == .train {
+                        RyftTrainRuler(content: ruler)
+                    } else {
+                        BriefRuler(content: ruler, followingGap: hasFooter ? Self.captionGap : nil)
+                    }
+                }
+                .padding(.top, Self.ryftGraphicGap)
+            }
+            if !content.macros.isEmpty {
+                MacroCells(macros: content.macros)
+                    .padding(.top, Self.ryftGraphicGap)
+            }
+            ryftFooter
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: content.accessibilityLabel))
+        .modifier(OptionalAccessibilityAction(title: shownAction, action: action))
+    }
+
+    /// Kopf → Lineal / Makros: 8 (97:533 and 97:607, `gap-[8px]`).
+    nonisolated static let ryftGraphicGap: CGFloat = 8
+
+    @ViewBuilder private var ryftFooter: some View {
+        if content.tag != nil || content.delta != nil {
+            TagAndDelta(tag: content.tag, delta: content.delta)
+                .padding(.top, Self.captionGap)
+        }
+        if !content.captions.isEmpty {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(content.captions.enumerated()), id: \.offset) { _, caption in
+                    Text(verbatim: caption)
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.top, Self.captionGap)
+        }
+        if let title = shownAction, let action {
+            Button(action: action) { Text(verbatim: title) }
+                .buttonStyle(RyftCompactLinkStyle())
+                .padding(.top, Self.captionGap)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var existingBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             BriefValueHeader(label: content.label, value: content.value, unit: content.unit)
             graphic
@@ -148,16 +214,80 @@ private struct CompactLinkStyle: ButtonStyle {
     }
 }
 
+/// A Ryft text link at its own height: Body Small in `forest` (text links, tokens.md), underlined; the 44 pt target is the
+/// hit shape around it, so it adds no visible height.
+struct RyftCompactLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .underline()
+            .ryftType(.bodySmall)
+            .foregroundStyle(Theme.Ryft.forest)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(MinimumTargetShape())
+            .opacity(configuration.isPressed ? InlineLink.pressedOpacity : 1)
+    }
+}
+
 /// A label and a number with its unit (`NeutralTile`'s value line): one baseline below AX1, the label above from AX1.
 struct BriefValueHeader: View {
     let label: String
     let value: String
     let unit: String?
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = NeutralTile.valueSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Brief Kopf 97:534: the label Utility Caps `muted` (97:535) and the value Body `ink` (97:536) at opposite ends on one
+    /// baseline; the unit Utility `muted` as typed (a unit never takes caps, type.md). From AX1 the label above the value.
+    @ViewBuilder private var ryftBody: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 2) {
+                ryftLabel
+                ryftValue
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.space(2)) {
+                ryftLabel
+                Spacer(minLength: 0)
+                ryftValue
+            }
+        }
+    }
+
+    private var ryftLabel: some View {
+        Text(verbatim: label)
+            .ryftType(isRyftTodaySheet ? .body : .utilityCaps)
+            .foregroundStyle(isRyftTodaySheet ? Theme.Ryft.ink : Theme.Ryft.muted)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var ryftValue: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Ryft.grid) {
+            Text(verbatim: value)
+                .ryftType(.body)
+                .foregroundStyle(Theme.Ryft.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            if let unit {
+                Text(verbatim: unit)
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize()
+            }
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 2) {
                 labelText
@@ -220,7 +350,27 @@ private struct TagAndDelta: View {
         VStack(alignment: .leading, spacing: 6) { parts }
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     @ViewBuilder private var parts: some View {
+        if designRyft {
+            ryftParts
+        } else {
+            existingParts
+        }
+    }
+
+    @ViewBuilder private var ryftParts: some View {
+        if let tag { OutlineTag(tag) }
+        if let delta {
+            Text(verbatim: delta)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private var existingParts: some View {
         if let tag { OutlineTag(tag) }
         if let delta {
             Text(verbatim: delta)
@@ -293,6 +443,18 @@ private func rowBoard(_ group: BriefRowPreviewBoard.Group, typeSize: DynamicType
     .background(Theme.background)
     .environment(\.locale, locale)
     .environment(\.dynamicTypeSize, typeSize)
+}
+
+#Preview("BriefRow · Ryft light") {
+    ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+            BriefRowPreviewBoard(group: .train)
+            BriefRowPreviewBoard(group: .fuel)
+        }
+        .padding(20)
+    }
+    .environment(\.locale, MockCoach.locale)
+    .ryftDesignPreview()
 }
 
 #Preview("BriefRow · Train") { rowBoard(.train) }

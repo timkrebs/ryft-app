@@ -37,7 +37,30 @@ struct DotRow: View {
         .accessibilityLabel(accessibilityLabel)
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     @ViewBuilder private func dot(_ mark: Mark) -> some View {
+        if designRyft {
+            ryftDot(mark)
+        } else {
+            existingDot(mark)
+        }
+    }
+
+    /// Ryft light: squares, all `ink` (a primary is invisible on its tint, and Volt is gone). Full is filled, missed a
+    /// 1 pt `ink` outline (its edge is the only thing that shows it: tokens.md rule 3), no data a 2 pt `muted` square;
+    /// today is filled like full, its cue the trailing place and the summary that names it, as before.
+    @ViewBuilder private func ryftDot(_ mark: Mark) -> some View {
+        switch mark {
+        case .full, .today: Rectangle().fill(Theme.Ryft.ink)
+        case .missed: Rectangle().strokeBorder(Theme.Ryft.ink, lineWidth: Self.outlineWidth)
+        case .noData:
+            Rectangle().fill(Theme.Ryft.muted)
+                .frame(width: Self.noDataDot, height: Self.noDataDot)
+        }
+    }
+
+    @ViewBuilder private func existingDot(_ mark: Mark) -> some View {
         switch mark {
         case .full: Circle().fill(Theme.textPrimary)
         case .missed: Circle().strokeBorder(Theme.textPrimary.opacity(Self.outlineOpacity), lineWidth: Self.outlineWidth)
@@ -68,6 +91,20 @@ struct DotRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+#Preview("DotRow · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(alignment: .leading, spacing: 16) {
+        DotRow([.full, .missed, .full, .noData, .missed, .full, .today],
+               accessibilityLabel: Text(verbatim: "Slept enough on 4 of the last 7 nights; 1 night has no data"))
+        GlowTile(Theme.metricSleep, kind: .twoUp) {
+            DotRow([.full, .missed, .full, .full, .missed, .full, .today],
+                   accessibilityLabel: Text(verbatim: "Slept enough on 4 of the last 6 nights"))
+        }
+        .frame(width: 169)
+    }
+    .padding(20)
+    .ryftDesignPreview()
 }
 
 #Preview("DotRow · AX3", traits: .sizeThatFitsLayout) {

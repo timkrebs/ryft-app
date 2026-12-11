@@ -109,7 +109,58 @@ struct RulerScale: View {
         self.followingGap = followingGap
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    // MARK: Ryft light (ADR 0031)
+
+    /// The same geometry, recoloured by rule: the ticks outside the zone `muted`, the zone's longer, thicker ticks `ink`
+    /// (the zone is told by the tick's shape, not its hue), the needle `ink` (markers are ink, tokens.md → Retired), the
+    /// labels Utility 11 `muted` (Brief scale 97:603–606). The tick and needle sizes stay the ruler's own until the Train
+    /// ruler's frame (97:538) is read for every screen that draws one.
+    private var ryftBody: some View {
+        RulerStack(size: size, followingGap: followingGap) {
+            ryftGraphic
+            if !labels.isEmpty {
+                RulerLabels(labels: labels)
+                    .ryftType(.utility)
+                    .foregroundStyle(Theme.Ryft.muted)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(accessibilityValue)
+    }
+
+    private var ryftGraphic: some View {
+        let count = max(tickCount, 2)
+        let inZone = Self.zoneTickIndices(count: count, range: range, zone: zone)
+        let zoneSet = Set(inZone)
+        let outside = (0..<count).filter { !zoneSet.contains($0) }
+        let fraction = Self.needleFraction(value: value, range: range)
+        return ZStack {
+            RulerTicks(count: count, indices: outside, tick: size.outsideTick, midY: size.tickRowMidY, scale: displayScale)
+                .fill(Theme.Ryft.muted)
+            RulerTicks(count: count, indices: inZone, tick: size.zoneTick, midY: size.tickRowMidY, scale: displayScale)
+                .fill(Theme.Ryft.ink)
+            if let fraction {
+                RulerNeedle(fraction: fraction, head: size.needleHead, line: size.needleLine, top: size.tickRowTop)
+                    .fill(Theme.Ryft.ink)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: size.height)
+        .animation(Theme.Motion.respecting(forcedReduceMotion ?? systemReduceMotion, Theme.Motion.quick), value: fraction)
+    }
+
+    private var existingBody: some View {
         RulerStack(size: size, followingGap: followingGap) {
             graphic
             if !labels.isEmpty { labelRow }
@@ -394,6 +445,41 @@ private struct RulerNeedle: Shape {
     }
 }
 
+/// The Train section of t1's brief (97:538–606). Both sets of ticks share the same 61 positions.
+struct RyftTrainRuler: View {
+    let content: BriefRulerContent
+
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let count = 61
+        let target = RulerScale.zoneTickIndices(count: count, range: content.range, zone: content.zone)
+        let fraction = RulerScale.needleFraction(value: content.needle, range: content.range)
+        VStack(spacing: Theme.Ryft.grid) {
+            ZStack {
+                RulerTicks(count: count, indices: Array(0..<count), tick: CGSize(width: 1, height: 8), midY: 18, scale: displayScale)
+                    .fill(Theme.Ryft.line)
+                let ticks = RulerTicks(count: count, indices: target, tick: CGSize(width: 1.5, height: 16), midY: 18, scale: displayScale)
+                ticks.stroke(Theme.Ryft.ink, lineWidth: 2 * Theme.Ryft.lineWidth)
+                ticks.fill(Theme.Ryft.strainPrimary)
+                if let fraction {
+                    RulerNeedle(fraction: fraction, head: CGSize(width: 10, height: 7), line: CGSize(width: 1.5, height: 21), top: 7)
+                        .fill(Theme.Ryft.ink)
+                }
+            }
+            .padding(.horizontal, Theme.Ryft.lineWidth)
+            .frame(height: 30)
+            .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick), value: fraction)
+            RulerLabels(labels: [0, 7, 14, 21].map { Fmt.integer($0, locale: locale) })
+                .ryftType(.utility)
+                .foregroundStyle(Theme.Ryft.muted)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 #Preview("RulerScale", traits: .sizeThatFitsLayout) {
     DarkPreview {
         VStack(alignment: .leading, spacing: 24) {
@@ -451,6 +537,20 @@ private func rulersAtSize(_ size: DynamicTypeSize) -> some View {
         }
     }
     .environment(\.dynamicTypeSize, size)
+}
+
+#Preview("RulerScale · Ryft light", traits: .sizeThatFitsLayout) {
+    VStack(alignment: .leading, spacing: 24) {
+        RulerScale(range: 0...21, value: 12.4, zone: 10...14, zoneStyle: .strain,
+                   tickCount: RulerScale.Ticks.strain, labels: ["0", "7", "14", "21"],
+                   accessibilityLabel: Text("Strain scale"),
+                   accessibilityValue: Text("12.4, in target 10 to 14, on a scale from 0 to 21"))
+        RulerScale(range: 0...21, value: nil, zone: nil, tickCount: RulerScale.Ticks.strain, labels: ["0", "21"],
+                   accessibilityLabel: Text("Strain scale"), accessibilityValue: Text("No value yet"))
+    }
+    .padding(20)
+    .frame(width: 393)
+    .ryftDesignPreview()
 }
 
 #Preview("RulerScale · AX3", traits: .sizeThatFitsLayout) { rulersAtSize(.accessibility3) }

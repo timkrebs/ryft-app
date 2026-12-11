@@ -13,11 +13,20 @@ enum CoachMarkTarget: Int, CaseIterable, Hashable, Sendable {
         }
     }
 
-    var body: String {
+    func body(designRyft: Bool, gaugeMode: OrbitGaugeMode) -> String {
         switch self {
         case .gauges:
+            if designRyft {
+                if case .calibrating = gaugeMode {
+                    return String(localized: "The count shows how many nights have contributed to your baseline. The outer ring shows your baseline progress.")
+                }
+                return String(localized: "Your readiness score ranges from 0 to 100. From the outside in, the rings show strain, recovery and sleep.")
+            }
             return String(localized: "Recovery and last night's sleep, against your own baseline. The ticks mark the usual ranges; the line underneath compares with the 7\u{00A0}days before.")
         case .physiology:
+            if designRyft {
+                return String(localized: "The tiles show recovery and sleep as percentages and strain on a scale of 0 to 21. Tap a tile for details.")
+            }
             return String(localized: "Tap a tile for the details. The word under recovery is its level, so the colour is never the only cue.")
         case .trends:
             return String(localized: "The last 7\u{00A0}days. Tap for every metric over 7, 30 or 90\u{00A0}days.")
@@ -76,10 +85,10 @@ extension View {
 
     /// Draws `marks` over this view: a dimmed screen with the target cut out, and a card. The dim covers the whole screen;
     /// the card is laid out in the safe area (`CoachCardPlacement`), never under the status bar or the home indicator.
-    func coachMarks(_ marks: CoachMarks, enabled: Bool) -> some View {
+    func coachMarks(_ marks: CoachMarks, enabled: Bool, gaugeMode: OrbitGaugeMode = .scored(.empty)) -> some View {
         overlayPreferenceValue(CoachMarkAnchors.self) { anchors in
             if enabled, let step = marks.step, let anchor = anchors[step] {
-                CoachMarkOverlay(marks: marks, step: step, anchor: anchor)
+                CoachMarkOverlay(marks: marks, step: step, anchor: anchor, gaugeMode: gaugeMode)
                     .transition(.opacity)
             }
         }
@@ -90,6 +99,7 @@ private struct CoachMarkOverlay: View {
     let marks: CoachMarks
     let step: CoachMarkTarget
     let anchor: Anchor<CGRect>
+    let gaugeMode: OrbitGaugeMode
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// With the Ryft light system the card is paper (`Card`), so its words are ink and muted and the cut-out is square.
@@ -98,7 +108,11 @@ private struct CoachMarkOverlay: View {
     /// The cut-out: the target and 8 around it.
     static func hole(_ rect: CGRect) -> CGRect { rect.insetBy(dx: -8, dy: -8) }
 
-    var body: some View {
+    // PR 3's flag-on branches inside the body (ink and muted words, square cut-out) are the owner-approved look; Heute's
+    // separate light body was dropped at the merge (2026-12-10).
+    var body: some View { existingBody }
+
+    private var existingBody: some View {
         ZStack {
             // The screen dimmed, the target cut out (even-odd), moving between steps.
             GeometryReader { proxy in
@@ -162,10 +176,10 @@ private struct CoachMarkOverlay: View {
             } else {
                 Text(marks.position).ryftLabelStyle()
             }
-            Text(step.title)
+            Text(designRyft && step == .gauges && gaugeMode.calibratingValue != nil ? String(localized: "Baselines") : step.title)
                 .modifier(CoachTextStyle(role: .title, designRyft: designRyft))
                 .accessibilityAddTraits(.isHeader)
-            Text(step.body)
+            Text(step.body(designRyft: designRyft, gaugeMode: gaugeMode))
                 .modifier(CoachTextStyle(role: .body, designRyft: designRyft))
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -267,6 +281,35 @@ private struct CoachMarksPreview: View {
     }
 }
 
+/// The overlay in the Ryft light system over square stand-ins.
+private struct CoachMarksRyftPreview: View {
+    @State private var marks: CoachMarks
+
+    init(step: Int) {
+        let defaults = UserDefaults(suiteName: "preview.coachMarks.ryft") ?? .standard
+        defaults.removeObject(forKey: CoachMarks.doneKey)
+        let marks = CoachMarks(defaults: defaults)
+        for _ in 0..<step { marks.next() }
+        _marks = State(initialValue: marks)
+    }
+
+    var body: some View {
+        VStack(spacing: Theme.Ryft.space(6)) {
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 220).coachMarkTarget(.gauges)
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 124).coachMarkTarget(.physiology)
+            Rectangle().fill(Theme.Ryft.panel).frame(height: 120).coachMarkTarget(.trends)
+            Spacer(minLength: 0)
+        }
+        .padding(Theme.Ryft.screenPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .coachMarks(marks, enabled: true)
+        .ryftDesignPreview()
+    }
+}
+
+#Preview("Coach marks · Ryft · first step") { CoachMarksRyftPreview(step: 0) }
+#Preview("Coach marks · Ryft · last step") { CoachMarksRyftPreview(step: 2) }
+#Preview("Coach marks · Ryft · AX3") { CoachMarksRyftPreview(step: 0).dynamicTypeSize(.accessibility3) }
 #Preview("Coach marks · first step") { CoachMarksPreview(step: 0) }
 #Preview("Coach marks · last step") { CoachMarksPreview(step: 2) }
 #Preview("Coach marks · first step · AX3") {

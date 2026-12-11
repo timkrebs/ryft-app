@@ -149,8 +149,52 @@ struct ActivityStateMark: View {
     var showsNumber = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.usesRyftScope) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the word in Utility `muted`.
+    private var ryftBody: some View {
+        VStack(alignment: alignment, spacing: ActivityStateMarkSpec.wordGap) {
+            if showsNumber, let number = state.number {
+                switch number {
+                case .strain(let value): StrainPill(strain: value)
+                case .dash: StrainPill(strain: nil)
+                }
+            }
+            if let word = state.shownWord {
+                HStack(alignment: .firstTextBaseline, spacing: ActivityStateMarkSpec.glyphGap) {
+                    if case .uploading = state {
+                        Image(systemName: "arrow.up.circle")
+                            .font(.system(size: ActivityStateMarkSpec.glyphSize, weight: .regular))
+                            .accessibilityHidden(true)
+                    }
+                    Text(verbatim: word)
+                        .ryftType(.utility)
+                        .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(Theme.Ryft.muted)
+            }
+            if state.isFailed, let retry {
+                Button(action: retry) {
+                    Text("Retry", comment: "My Day: send a failed upload again.")
+                }
+                .ryftLink()
+            }
+        }
+        .transition(.opacity)
+        .id(state.kind)
+        .animation(Theme.Motion.respecting(reduceMotion, Theme.Motion.quick), value: state)
+    }
+
+    private var existingBody: some View {
         VStack(alignment: alignment, spacing: ActivityStateMarkSpec.wordGap) {
             if showsNumber, let number = state.number {
                 switch number {

@@ -46,6 +46,7 @@ struct FormField<Field: View, Trailing: View>: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.usesRyftScope) private var designRyft
     @ScaledMetric(relativeTo: .title2) private var largeValue: CGFloat = FormFieldSpec.largeValueSize
 
     init(_ label: Text, isFocused: Bool = false, valueSize: ValueSize = .regular, minHeight: CGFloat = FormFieldSpec.minHeight,
@@ -64,15 +65,10 @@ struct FormField<Field: View, Trailing: View>: View {
             : AnyLayout(HStackLayout(alignment: .center, spacing: FormFieldSpec.trailingSpacing))
         layout {
             VStack(alignment: .leading, spacing: FormFieldSpec.labelGap) {
-                label
-                    .font(.ryft(.label))
-                    .foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+                styledLabel
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityHidden(true)
-                field
-                    .font(valueFont)
-                    .foregroundStyle(Theme.textPrimary)
-                    .tint(Theme.textPrimary)
+                styledField
                     .accessibilityLabel(label)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -89,11 +85,45 @@ struct FormField<Field: View, Trailing: View>: View {
 
     @ViewBuilder private var focusBar: some View {
         if isFocused {
-            Capsule()
-                .fill(Theme.textPrimary)
-                .frame(width: FormFieldSpec.focusBar.width, height: FormFieldSpec.focusBar.height)
-                .padding(.leading, FormFieldSpec.focusInset)
-                .accessibilityHidden(true)
+            if designRyft {
+                // Square and flat (ADR 0031 §2): the bar in `ink`.
+                Rectangle()
+                    .fill(Theme.Ryft.ink)
+                    .frame(width: FormFieldSpec.focusBar.width, height: FormFieldSpec.focusBar.height)
+                    .padding(.leading, FormFieldSpec.focusInset)
+                    .accessibilityHidden(true)
+            } else {
+                Capsule()
+                    .fill(Theme.textPrimary)
+                    .frame(width: FormFieldSpec.focusBar.width, height: FormFieldSpec.focusBar.height)
+                    .padding(.leading, FormFieldSpec.focusInset)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// `label` in `textSecondary` (`textPrimary` focused); with the Ryft light system a field's Utility Caps 11 label in
+    /// `muted` (`ink` focused).
+    @ViewBuilder private var styledLabel: some View {
+        if designRyft {
+            label.ryftType(.utilityCaps).foregroundStyle(isFocused ? Theme.Ryft.ink : Theme.Ryft.muted)
+        } else {
+            label.font(.ryft(.label)).foregroundStyle(isFocused ? Theme.textPrimary : Theme.textSecondary)
+        }
+    }
+
+    /// The value in `textPrimary`, its caret too; with the Ryft light system Body 15 (or Heading 24 for `.large`) in `ink`.
+    @ViewBuilder private var styledField: some View {
+        if designRyft {
+            field
+                .ryftType(valueSize == .large ? .headingSmall : .body)
+                .foregroundStyle(Theme.Ryft.ink)
+                .tint(Theme.Ryft.ink)
+        } else {
+            field
+                .font(valueFont)
+                .foregroundStyle(Theme.textPrimary)
+                .tint(Theme.textPrimary)
         }
     }
 
@@ -205,7 +235,7 @@ struct ValueChip: View {
         }
         .labelsHidden()
         .datePickerStyle(.compact)
-        .tint(Theme.textPrimary)
+        .tint(designRyft ? Theme.Ryft.ink : Theme.textPrimary)
         .colorMultiply(.clear)
     }
 
@@ -261,6 +291,7 @@ struct ValueChipRow<Chips: View>: View {
     private let chips: Chips
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.usesRyftScope) private var designRyft
 
     init(_ label: Text, role: ValueChipRole = .field, @ViewBuilder chips: () -> Chips) {
         self.label = label
@@ -293,10 +324,19 @@ struct ValueChipRow<Chips: View>: View {
     }
 
     private var styledLabel: some View {
-        label
-            .font(.ryft(.callout))
-            .foregroundStyle(role.ink)
-            .fixedSize(horizontal: false, vertical: true)
+        Group {
+            if designRyft {
+                // A row's title as `GroupedRow`'s (Card Title 18, `ink`); a field's caption as `FormField`'s (Utility Caps
+                // 11, `muted`).
+                label.ryftType(role == .row ? .cardTitle : .utilityCaps)
+                    .foregroundStyle(role == .row ? Theme.Ryft.ink : Theme.Ryft.muted)
+            } else {
+                label
+                    .font(.ryft(.callout))
+                    .foregroundStyle(role.ink)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// The label above; the chips under it, side by side while they fit the whole width.
@@ -373,4 +413,8 @@ private struct FormFieldPreviewBoard: View {
 #Preview("FormField and ValueChip · AX3", traits: .sizeThatFitsLayout) {
     DarkPreview { FormFieldPreviewBoard() }
         .environment(\.dynamicTypeSize, .accessibility3)
+}
+
+#Preview("FormField and ValueChip · Ryft light", traits: .sizeThatFitsLayout) {
+    FormFieldPreviewBoard().padding(Theme.Ryft.screenPadding).frame(width: 390).ryftDesignPreview()
 }

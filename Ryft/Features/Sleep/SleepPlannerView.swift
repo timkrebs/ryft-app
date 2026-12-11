@@ -44,6 +44,7 @@ struct NeedDisclosure: View {
     let plan: SleepPlan
     let identifier: String
 
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isOpen = false
     /// The chevron grows as the grouped rows' does.
@@ -54,20 +55,25 @@ struct NeedDisclosure: View {
             withAnimation(Theme.Motion.respecting(reduceMotion)) { isOpen.toggle() }
         } label: {
             HStack(spacing: GroupedListSpec.rowSpacing) {
-                Text("Why this need")
-                    .font(.ryft(.callout))
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                let title = Text("Why this need")
+                Group {
+                    if usesRyftScope {
+                        title.ryftType(.body).foregroundStyle(Theme.Ryft.ink)
+                    } else {
+                        title.font(.ryft(.callout)).foregroundStyle(Theme.textPrimary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: GroupedListSpec.chevronSize * glyphScale, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
+                    .font(usesRyftScope ? .ryftType(.utility) : .system(size: GroupedListSpec.chevronSize * glyphScale, weight: .semibold))
+                    .foregroundStyle(usesRyftScope ? Theme.Ryft.muted : Theme.textPrimary.opacity(GroupedListSpec.accessoryOpacity))
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .accessibilityHidden(true)
             }
             .padding(.horizontal, GroupedListSpec.rowInset)
-            .padding(.vertical, GroupedListSpec.textPadding)
-            .frame(maxWidth: .infinity, minHeight: GroupedListSpec.rowMinHeight, alignment: .leading)
+            .padding(.vertical, usesRyftScope ? Theme.Ryft.space(2) : GroupedListSpec.textPadding)
+            .frame(maxWidth: .infinity, minHeight: usesRyftScope ? Theme.Metrics.minHitTarget : GroupedListSpec.rowMinHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -127,7 +133,28 @@ struct TonightView: View {
     /// Bedtime & wake: from the group's row, or from Set up (`.setUp`: leaving without a change sets it up).
     var openSchedule: (SleepScheduleView.Opening) -> Void = { _ in }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: the planned tile and the notice are light through their components; not set up and planning
+    /// get their words in `muted` and Utility Caps.
+    @ViewBuilder private var ryftBody: some View {
+        switch board.look {
+        case .planned: planned
+        case .notSetUp: ryftNotSetUp
+        case .planning: ryftPlanning
+        case .offline, .failed: notice
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         switch board.look {
         case .planned: planned
         case .notSetUp: notSetUp
@@ -229,9 +256,46 @@ struct TonightTile: View {
         }
     }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
+    @ViewBuilder private func goalRow(_ goal: TonightBoard.Goal) -> some View {
+        if designRyft {
+            ryftGoalRow(goal)
+        } else {
+            existingGoalRow(goal)
+        }
+    }
+
+    /// `existingGoalRow` in the light system: the bedtime in Utility `ink` (on the Sleep tint, 13.92:1).
+    @ViewBuilder private func ryftGoalRow(_ goal: TonightBoard.Goal) -> some View {
+        let title = HStack(alignment: .center, spacing: TonightLayout.markerGap) {
+            SleepGoalMarker(isGoal: goal.isGoal)
+            Text(goal.title)
+                .ryftGlowLabelStyle()
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        let time = Text(goal.time)
+            .ryftType(.utility)
+            .foregroundStyle(Theme.Ryft.ink)
+            .lineLimit(1)
+            .fixedSize()
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Theme.Ryft.grid) {
+                title
+                time.padding(.leading, Theme.Ryft.space(2) + TonightLayout.markerGap)
+            }
+        } else {
+            HStack(alignment: .center, spacing: Theme.Ryft.space(2)) {
+                title
+                Spacer(minLength: 0)
+                time
+            }
+        }
+    }
+
     /// The marker (filled for your goal, a ring for the others), "Peak · 100 %" and, at the end, the bedtime in full ink; at
     /// accessibility sizes the bedtime goes under the title.
-    @ViewBuilder private func goalRow(_ goal: TonightBoard.Goal) -> some View {
+    @ViewBuilder private func existingGoalRow(_ goal: TonightBoard.Goal) -> some View {
         let title = HStack(alignment: .center, spacing: TonightLayout.markerGap) {
             SleepGoalMarker(isGoal: goal.isGoal)
             Text(goal.title)
@@ -277,6 +341,47 @@ extension TonightView {
                     .padding(.top, TonightLayout.pillGap)
             }
         }
+    }
+
+    private var ryftNotSetUp: some View {
+        outline {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Tonight")
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Tell RYFT when you want to wake up. It tells you when to go to bed, with what today's strain and your sleep debt add.")
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, TonightLayout.outlineGap)
+                PillButton(Text("Set up Bedtime & wake"), systemImage: "bed.double") { openSchedule(.setUp) }
+                    .accessibilityIdentifier("tonight.setUp")
+                    .padding(.top, TonightLayout.pillGap)
+            }
+        }
+    }
+
+    private var ryftPlanning: some View {
+        outline {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Tonight")
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                DotNumeral(nil, style: numeralStyle, glyphGap: DotNumeral.glyphGapDetail, placeholder: "00:00",
+                           accessibilityLabel: Text(TonightBoard.planningText))
+                    .padding(.top, TonightLayout.outlineGap)
+                Text(TonightBoard.planningText)
+                    .ryftType(.bodySmall)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, TonightLayout.outlineGap)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Tonight"))
+        .accessibilityValue(Text(TonightBoard.planningText))
+        .accessibilityIdentifier("tonight.planning")
     }
 
     /// The outline with the unlit numeral: the card keeps its place while tonight's plan comes.
@@ -704,6 +809,16 @@ enum TonightPreview {
 #Preview("Tonight · offline") { TonightPreview.page(.offline) }
 #Preview("Tonight · failed") { TonightPreview.page(.failed) }
 #Preview("Tonight · AX3") { TonightPreview.page(.planned, cached: true, size: .accessibility3) }
+#Preview("Tonight · Ryft") {
+    VStack(spacing: Theme.Ryft.space(4)) {
+        TonightView(board: TonightPreview.board(.planned, cached: true, alarm: false, locale: Locale(identifier: "en_US")))
+        TonightView(board: TonightPreview.board(.notSetUp, cached: false, alarm: false, locale: Locale(identifier: "en_US")))
+        TonightView(board: TonightPreview.board(.planning, cached: false, alarm: false, locale: Locale(identifier: "en_US")))
+    }
+    .padding(Theme.Ryft.screenPadding)
+    .previewEnvironment()
+    .ryftDesignPreview()
+}
 
 @MainActor
 private func schedulePreview(_ schedule: SleepSchedule?, alarmsAllowed: Bool = true, online: Bool = true,

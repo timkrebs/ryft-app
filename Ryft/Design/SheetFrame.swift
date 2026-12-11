@@ -37,6 +37,21 @@ private struct SheetDetents: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    /// Set only inside the four light sheets opened by Today.
+    @Entry var isRyftTodaySheet = false
+    @Entry var isRyftSheetCommit = false
+    @Entry fileprivate var todaySheetLayout: TodaySheetLayout?
+}
+
+private struct TodaySheetLayout {
+    var description: Text?
+    var descriptionGap: CGFloat
+    // 8 pt to the system grabber, its 5 pt height, then 6 pt to the header (t4–t7).
+    static let headerInset: CGFloat = 19
+    static let bodyGap: CGFloat = 10
+}
+
 /// A sheet's frame (PR 6 B §4.8, D6B-13): `SheetHeader` on top (the close circle, the centred title, the trailing slot), 26 under
 /// the sheet's edge and 20 from the sides; an optional pinned part under it, 10 below (Add exercise's search field); then the
 /// scrolling body. Neither the header nor the pinned part scrolls, so the commit and the search stay in reach. `background`
@@ -48,6 +63,8 @@ private struct SheetDetents: ViewModifier {
 /// `SheetHeader`'s), `bodyInsets(_:)` for a body that pads itself (`EdgeInsets()`), and `grabber(_:)`: visible by default,
 /// `.automatic` leaves it to the detents (shown only when there are two or more).
 struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
+    @Environment(\.usesRyftScope) private var designRyft
+    @Environment(\.todaySheetLayout) private var todayLayout
     private var header: SheetHeader<Trailing>
     private let pinned: Pinned
     private let content: Content
@@ -62,6 +79,48 @@ struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
     }
 
     var body: some View {
+        if designRyft, let todayLayout {
+            ryftBody(todayLayout)
+        } else {
+            existingBody
+        }
+    }
+
+    /// The title and commit stay in reach while the description and rows scroll between them.
+    private func ryftBody(_ layout: TodaySheetLayout) -> some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.top, TodaySheetLayout.headerInset)
+                .accessibilitySortPriority(SheetFrameSpec.headerPriority)
+            pinned
+            ScrollView {
+                VStack(alignment: .leading, spacing: layout.descriptionGap) {
+                    if let description = layout.description {
+                        description.ryftType(.bodySmall).foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    content
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, TodaySheetLayout.bodyGap)
+                .padding(.bottom, Theme.Ryft.screenPadding)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            header.trailing.environment(\.isRyftSheetCommit, true)
+        }
+        .padding(.horizontal, Theme.Ryft.screenPadding)
+        .environment(\.isRyftTodaySheet, true)
+        .environment(\.todaySheetLayout, nil)
+        .modifier(SheetGround())
+        .overlay {
+            Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth)
+                .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .presentationDragIndicator(.visible)
+    }
+
+    private var existingBody: some View {
         VStack(spacing: 0) {
             VStack(spacing: SheetFrameSpec.pinnedGap) {
                 header
@@ -81,8 +140,7 @@ struct SheetFrame<Trailing: View, Pinned: View, Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
             .underPinnedHeader(gap: min(PinnedBarSpec.topPadding, insets.top))
         }
-        .background(Theme.background.ignoresSafeArea())
-        .presentationBackground(Theme.background)
+        .modifier(SheetGround())
         .presentationDragIndicator(grabberVisibility)
     }
 
@@ -138,6 +196,44 @@ extension SheetFrame where Trailing == EmptyView, Pinned == EmptyView {
     }
 }
 
+extension View {
+    /// Opt a sheet into the shared layout of t4–t7. The frame consumes the setting at its root.
+    func ryftTodaySheet(description: Text? = nil, descriptionGap: CGFloat = 0) -> some View {
+        environment(\.todaySheetLayout, TodaySheetLayout(description: description, descriptionGap: descriptionGap))
+    }
+}
+
+/// A sheet's ground behind the page and the presentation's own: `background` with the system's corners, or with the Ryft light
+/// system on (ADR 0031 §2, tokens.md → Retired tokens: `background` → `paper`) `paper` and square corners. `SheetFrame` and
+/// `SubpageScaffold`'s sheet roots draw it; `presentation` false gives the page its ground only (a pushed page).
+struct SheetGround: ViewModifier {
+    var presentation = true
+    @Environment(\.usesRyftScope) private var designRyft
+
+    func body(content: Content) -> some View {
+        if designRyft {
+            // The sheet is paper with the flag on, so shared text, marks and links take their Ryft look (PR 3's surface).
+            let page = content.environment(\.ryftSurface, true).background(Theme.Ryft.paper.ignoresSafeArea())
+            if presentation {
+                page.presentationBackground(Theme.Ryft.paper).presentationCornerRadius(0)
+            } else {
+                page
+            }
+        } else {
+            existingBody(content)
+        }
+    }
+
+    @ViewBuilder private func existingBody(_ content: Content) -> some View {
+        let page = content.background(Theme.background.ignoresSafeArea())
+        if presentation {
+            page.presentationBackground(Theme.background)
+        } else {
+            page
+        }
+    }
+}
+
 // MARK: - previews (dark only; verbatim: the screens own the strings)
 
 #Preview("SheetFrame") {
@@ -173,4 +269,25 @@ extension SheetFrame where Trailing == EmptyView, Pinned == EmptyView {
             .presentedRoot()
         }
         .previewEnvironment()
+}
+
+#Preview("SheetFrame · Ryft light") {
+    Color.clear
+        .sheet(isPresented: .constant(true)) {
+            SheetFrame(Text(verbatim: "Add exercise")) {
+                PillButton(Text(verbatim: "Done"), size: .compact) {}
+            } pinned: {
+                SearchField(text: .constant(""), prompt: Text(verbatim: "Search exercises"))
+            } content: {
+                GroupedCard(Text(verbatim: "All exercises")) {
+                    GroupedRow.action(Text(verbatim: "Bench press"), detail: Text(verbatim: "Barbell · Chest"),
+                                      systemImage: "plus") {}
+                    GroupedRow.select(Text(verbatim: "Back squat"), isSelected: true) {}
+                }
+            }
+            .ryftDesignPreview()
+            .presentedRoot()
+        }
+        .previewEnvironment()
+        .ryftDesignPreview()
 }

@@ -67,12 +67,14 @@ struct SegmentedPicker<Value: Hashable>: View {
         self.title = title
     }
 
+    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.designRyft) private var designRyft
 
     var body: some View {
         if designRyft {
-            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Theme.Ryft.grid))
-                : AnyLayout(HStackLayout(spacing: Theme.Ryft.grid))
+            let gap = isRyftTodaySheet ? Theme.Ryft.space(2) : Theme.Ryft.grid
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: gap))
+                : AnyLayout(HStackLayout(spacing: gap))
             layout {
                 ForEach(options, id: \.self) { option in
                     let selected = option == selection

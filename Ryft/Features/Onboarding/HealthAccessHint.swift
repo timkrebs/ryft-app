@@ -21,7 +21,73 @@ struct HealthAccessHint: View {
 
     private var declined: Bool { offersConnection && env.settings.healthIntroDeclined }
 
+    @Environment(\.usesRyftScope) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The Ryft light system: the card (`RyftCard`), the title with its glyph in Card Title `ink`, the text in Body Small
+    /// `muted`, the steps, and the Ryft button (primary to connect, secondary to open Health).
+    @ViewBuilder private var ryftBody: some View {
+        if declined {
+            Card {
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                    Label("Apple Health isn't connected", systemImage: "heart.text.square")
+                        .ryftType(.cardTitle)
+                        .foregroundStyle(Theme.Ryft.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Connect it and tap Turn On All when iOS lists what RYFT can read; until then RYFT reads nothing from Apple Health.")
+                        .ryftType(.bodySmall)
+                        .foregroundStyle(Theme.Ryft.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    PillButton(Text("Connect Apple Health"), busy: isRequesting || showsBusy) {
+                        guard !isRequesting, declined else { return }
+                        isRequesting = true
+                        defer { isRequesting = false }
+                        env.analytics.track(.healthAccessRequested)
+                        await HealthBootstrap.requestAccess(in: env, using: env.health)
+                    }
+                    .accessibilityHint(Text("iOS asks next"))
+                    .accessibilityIdentifier("health.connect")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("health.declined")
+        } else {
+            Card {
+                VStack(alignment: .leading, spacing: Theme.Ryft.space(3)) {
+                    Label("No Health data yet", systemImage: "heart.text.square")
+                        .ryftType(.cardTitle)
+                        .foregroundStyle(Theme.Ryft.ink)
+                    if let app {
+                        Text(verbatim: String(localized: "RYFT needs \(app) writing to Apple Health, and Apple Health access. Profile → Devices & sync shows how to set up \(app)."))
+                            .ryftType(.bodySmall)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        let steps = env.trackerCatalog.healthAccess.value(in: locale)
+                        ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                            NumberedStep(number: index + 1, verbatim: step, total: steps.count)
+                        }
+                    } else {
+                        Text("RYFT needs Apple Health access, and your watch app writing to Apple Health (Garmin Connect → More → Settings → Apple Health). Check RYFT's access in Health → your profile → Apps → RYFT.")
+                            .ryftType(.bodySmall)
+                            .foregroundStyle(Theme.Ryft.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    PillButton(Text("Open Health"), style: .secondary) { HealthLinks.open(with: openURL) }
+                        .accessibilityIdentifier("health.openHealth")
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         if declined {
             declinedCard
         } else {
@@ -113,6 +179,12 @@ struct HealthWriteAccessHint: View {
 // Dark only (NOCTURNE_STYLE §1).
 #Preview("Health hint", traits: .sizeThatFitsLayout) {
     DarkPreview { HealthAccessHint() }
+}
+
+#Preview("Health hint · Ryft", traits: .sizeThatFitsLayout) {
+    HealthAccessHint()
+        .padding(Theme.Ryft.screenPadding)
+        .ryftDesignPreview()
 }
 
 #Preview("Health write access hint", traits: .sizeThatFitsLayout) {

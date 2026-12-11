@@ -8,6 +8,8 @@ struct RyftButtonLabel: View {
     let busy: Bool
     let enabled: Bool
 
+    @Environment(\.isRyftSheetCommit) private var isSheetCommit
+
     // Button 96:792–796. The trailing 40 pt box contains a 15 pt glyph.
     private static let leading: CGFloat = 22, trailing: CGFloat = 6, glyphSize: CGFloat = 15
     private static let boxSize = Theme.Ryft.space(10)
@@ -15,8 +17,9 @@ struct RyftButtonLabel: View {
     private var foreground: Color { enabled ? (primary ? Theme.Ryft.paper : Theme.Ryft.ink) : Theme.Ryft.muted }
 
     var body: some View {
+        let renderedSize: PillButton.Size = isSheetCommit ? .regular : size
         Group {
-            if primary && size == .regular {
+            if primary && renderedSize == .regular {
                 HStack(spacing: Theme.Ryft.space(2)) {
                     title.ryftType(.button)
                         .multilineTextAlignment(.leading)
@@ -25,7 +28,7 @@ struct RyftButtonLabel: View {
                         if busy {
                             ProgressView().controlSize(.small).tint(Theme.Ryft.ink)
                         } else {
-                            Image(systemName: glyph).resizable().scaledToFit()
+                            Image(systemName: isSheetCommit ? PillButton.Icon.forward : glyph).resizable().scaledToFit()
                                 .frame(width: Self.glyphSize, height: Self.glyphSize)
                         }
                     }
@@ -41,12 +44,12 @@ struct RyftButtonLabel: View {
                     .multilineTextAlignment(.center)
                     .opacity(busy ? 0 : 1)
                     .overlay { if busy { ProgressView().tint(foreground).accessibilityHidden(true) } }
-                    .padding(.horizontal, size == .compact ? Theme.Ryft.space(4) : 0)
+                    .padding(.horizontal, renderedSize == .compact ? Theme.Ryft.space(4) : 0)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
         .foregroundStyle(foreground)
-        .frame(minWidth: Theme.Ryft.space(11), maxWidth: size == .regular ? .infinity : nil, minHeight: Theme.Ryft.buttonMinHeight)
+        .frame(minWidth: Theme.Ryft.space(11), maxWidth: renderedSize == .regular ? .infinity : nil, minHeight: Theme.Ryft.buttonMinHeight)
         .background(primary && enabled ? Theme.Ryft.ink : Theme.Ryft.panel)
         .overlay {
             if !primary || !enabled { Rectangle().strokeBorder(Theme.Ryft.line, lineWidth: Theme.Ryft.lineWidth) }

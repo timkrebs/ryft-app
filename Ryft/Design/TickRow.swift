@@ -122,7 +122,19 @@ struct TickRow: View {
         }
     }
 
-    private var styledLabel: some View {
+    @Environment(\.usesRyftScope) private var designRyft
+
+    /// The Ryft light system (ADR 0031 §3): the label in Utility `muted`, the value in Utility `ink`, the ticks square, lit in
+    /// `ink` and unlit in `line` (decorative: the value says the minutes).
+    @ViewBuilder private var styledLabel: some View {
+        if designRyft {
+            label.ryftType(.utility).foregroundStyle(Theme.Ryft.muted)
+        } else {
+            existingStyledLabel
+        }
+    }
+
+    private var existingStyledLabel: some View {
         label.font(.ryft(.caption)).foregroundStyle(Self.labelInk(glowLabelOpacity: glowLabelOpacity))
     }
 
@@ -131,11 +143,38 @@ struct TickRow: View {
         glowLabelOpacity.map { Theme.textPrimary.opacity($0) } ?? Theme.textSecondary
     }
 
-    private var styledValue: some View {
+    @ViewBuilder private var styledValue: some View {
+        if designRyft {
+            value.ryftType(.utility).foregroundStyle(Theme.Ryft.ink)
+        } else {
+            existingStyledValue
+        }
+    }
+
+    private var existingStyledValue: some View {
         value.font(.ryft(.caption)).foregroundStyle(Theme.textPrimary)
     }
 
-    private var ticks: some View {
+    @ViewBuilder private var ticks: some View {
+        if designRyft {
+            ryftTicks
+        } else {
+            existingTicks
+        }
+    }
+
+    private var ryftTicks: some View {
+        let lit = Self.litCount(minutes: minutes, scaleMax: scaleMax)
+        return ZStack {
+            TickBars(indices: lit..<Self.tickCount, tick: Self.tick, gap: Self.tickGap, radius: 0)
+                .fill(Theme.Ryft.line)
+            TickBars(indices: 0..<lit, tick: Self.tick, gap: Self.tickGap, radius: 0)
+                .fill(Theme.Ryft.ink)
+        }
+        .frame(width: Self.ticksWidth, height: Self.tick.height)
+    }
+
+    private var existingTicks: some View {
         let lit = Self.litCount(minutes: minutes, scaleMax: scaleMax)
         return ZStack {
             TickBars(indices: lit..<Self.tickCount, tick: Self.tick, gap: Self.tickGap, radius: Self.tickRadius)
@@ -191,6 +230,17 @@ private struct TickBars: Shape {
         }
         .accessibilityElement(children: .contain)
     }
+}
+
+#Preview("TickRow · Ryft", traits: .sizeThatFitsLayout) {
+    VStack(alignment: .leading, spacing: TickRow.rowSpacing) {
+        TickRow(label: Text("Zone 2"), minutes: 31, scaleMax: 60, value: Text(verbatim: "31m"),
+                accessibilityLabel: Text("Zone 2, 31 minutes"))
+        TickRow(label: Text("Zone 1"), minutes: nil, scaleMax: 60, value: Text(verbatim: "–"),
+                accessibilityLabel: Text("Zone 1, no data"))
+    }
+    .padding()
+    .ryftDesignPreview()
 }
 
 #Preview("TickRow · no data", traits: .sizeThatFitsLayout) {

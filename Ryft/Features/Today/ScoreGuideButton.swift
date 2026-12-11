@@ -21,7 +21,32 @@ struct ScoreGuideButton: View {
             .foregroundStyle(Theme.textTertiary)
     }
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the same glyph and 44 × 44 target, in `muted` (7.10:1 on paper; 5.17 or more on every tint).
+    private var ryftBody: some View {
+        Button(action: action) {
+            Image(systemName: "info.circle")
+                .font(.ryftType(.bodySmall))
+                .foregroundStyle(Theme.Ryft.muted)
+                .frame(minWidth: Self.targetSize, minHeight: Self.targetSize, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .accessibilityLabel(Text(verbatim: section.about))
+        .accessibilityIdentifier("today.guide.\(section.rawValue)")
+    }
+
+    private var existingBody: some View {
         Button(action: action) {
             Self.glyph
                 // At least 44: from AX3 the glyph itself is about as wide.
@@ -79,7 +104,32 @@ struct TodayTileGuideTitle: View {
 
     static let spacing: CGFloat = 4
 
+    @Environment(\.designRyft) private var designRyft
+
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the label in Utility Caps, in the tile's text colour (`RyftScoreTile`: `ink`, `forest` on Recovery);
+    /// the hidden glyph as wide as the guide button's.
+    private var ryftBody: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
+            Text(verbatim: title)
+                .ryftType(.utilityCaps)
+                .lineLimit(singleLine ? 1 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "info.circle")
+                .font(.ryftType(.bodySmall))
+                .hidden()
+                .anchorPreference(key: TodayTileGuideAnchor.self, value: .bounds) { isPartner ? nil : $0 }
+        }
+    }
+
+    private var existingBody: some View {
         HStack(alignment: .firstTextBaseline, spacing: Self.spacing) {
             Text(verbatim: title)
                 .ryftGlowLabelStyle()
@@ -126,12 +176,46 @@ extension View {
 /// The label and the delta are hidden from VoiceOver (the gauge says both); the ⓘ is its own element.
 struct TodayOrbitLabelRow: View {
     let label: String
+    var band: String?
     let delta: MetricDelta?
     let explain: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// The gauge names Readiness. This row adds its band (or the calibration count's caption), delta and guide.
+    private var ryftBody: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
+        return layout {
+            if let band {
+                Text(verbatim: band)
+                    .ryftType(.utilityCaps)
+                    .foregroundStyle(Theme.Ryft.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
+            if let delta {
+                DeltaLabel(spec: .readiness, delta: delta, reference: String(localized: "vs 7\u{00A0}d"))
+                    .accessibilityHidden(true)
+            }
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, TodayLayout.gaugeToLabel)
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
@@ -161,8 +245,31 @@ struct TodayPendingTitleLine: View {
     let explain: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.designRyft) private var designRyft
 
     var body: some View {
+        if designRyft {
+            ryftBody
+        } else {
+            existingBody
+        }
+    }
+
+    /// Ryft light: the title in Body Small `ink`, the ⓘ after it.
+    @ViewBuilder private var ryftBody: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Ryft.space(2)))
+        layout {
+            Text(verbatim: title)
+                .ryftType(.bodySmall)
+                .foregroundStyle(Theme.Ryft.ink)
+                .accessibilityHidden(true)
+            ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
+        }
+    }
+
+    @ViewBuilder private var existingBody: some View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .center, spacing: TodayLayout.pendingLineGap))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TodayLayout.labelGap))
@@ -174,6 +281,15 @@ struct TodayPendingTitleLine: View {
             ScoreGuideInlineButton(section: .readiness, stacked: typeSize.isAccessibilitySize, action: explain)
         }
     }
+}
+
+#Preview("Today pending title and orbit label · Ryft light") {
+    VStack(spacing: 40) {
+        TodayPendingTitleLine(title: "Scoring your night…") {}
+        TodayOrbitLabelRow(label: "Readiness · High", band: "High", delta: .vsSevenDayMean(MockData.trend(.readiness, range: .week).points)) {}
+    }
+    .padding(20)
+    .ryftDesignPreview()
 }
 
 #Preview("Today pending title · default and AX1") {
