@@ -12,7 +12,9 @@ daran das app logo zu ändern auf das neue weiße logo").
 - `make icon` (`scripts/render-icon.swift` + `scripts/icon-spec.swift`) now draws the R from `RyftPixelR.cells`, so the
   icon and the in-app mark share one grid; it no longer needs the Satoshi fonts. It checks every pixel before writing.
 - `RyftTests/AppIconTests.swift` reads the committed PNGs and checks the 4 × 5 grid cell by cell (10 R cells at the
-  logo's positions, the rest and everything outside the tile colour), size, no alpha and sRGB.
+  logo's positions, the rest and everything outside the tile colour), size, no alpha and sRGB. With `main`'s old Light
+  PNG put back, the Light case fails (checked locally).
+- Simulator only so far: the PNGs and the test. The home screen in light, dark and tinted needs the owner's iPhone.
 
 ### Decided
 - **Built from the grid:** Figma has no app-icon frame (all ten pages and their top-level children checked via Codex,

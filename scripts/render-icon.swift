@@ -11,8 +11,9 @@
 //
 // Writes AppIcon-Light (ink R on paper), AppIcon-Dark (paper R on ink) and AppIcon-Tinted (white R on black). Each cell
 // is a whole-pixel square filled without anti-aliasing, so every pixel is either the tile colour or the R colour. No
-// corner radius, shadow, gradient or text: iOS masks the corners. Exits 1 if a written PNG is not 1024 px, has an alpha
-// channel, or holds a pixel that is neither of its two colours where the grid says it should be.
+// corner radius, shadow, gradient or text: iOS masks the corners. Exits 1 if a rendered image has a pixel that is not
+// the colour the grid gives it (checked before writing), or if a written PNG, read back, is not 1024 px or has an alpha
+// channel. RyftTests/AppIconTests.swift checks the committed files pixel by pixel.
 import CoreGraphics
 import Foundation
 import ImageIO

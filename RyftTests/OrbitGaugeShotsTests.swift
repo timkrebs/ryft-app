@@ -130,8 +130,8 @@ import UIKit
                     OrbitGauge(mode: .pending(previous: .previewScored), size: .medium)
                 }
             }
-            // The 44 pt check: the app icon's tile (mark on Background, as scripts/icon-spec.swift) beside the
-            // gauge at 44 pt and at 88 pt, and the icon at both.
+            // The 44 pt check: the orbit-mark icon tile of 2026-10 (mark on Background; the shipping icon is the pixel R
+            // since ADR 0031 §5's amendment) beside the gauge at 44 pt and at 88 pt, and the tile at both.
             write("icon-44", scheme: scheme, dir: dir) {
                 let tile = { (side: CGFloat) in
                     RoundedRectangle(cornerRadius: side * 0.2237, style: .continuous)
@@ -140,7 +140,7 @@ import UIKit
                             .fill(Theme.background))
                         .frame(width: side, height: side)
                         .overlay(ZStack {
-                            // The icon's gauge colours (scripts/icon-spec.swift reads the same colour sets).
+                            // The orbit mark's gauge colours.
                             ForEach(RyftMarkGeometry.Part.allCases, id: \.self) { part in
                                 RyftMarkShape(part: part).fill(iconColour(part))
                             }
