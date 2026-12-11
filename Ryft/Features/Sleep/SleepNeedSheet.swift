@@ -80,6 +80,8 @@ struct SleepNeedSheet: View {
     var night: String?
     let editor: BodySettingsEditor
 
+    @Environment(\.locale) private var locale
+    @Environment(\.usesRyftScope) private var usesRyftScope
     @State private var editsBaseline = false
 
     init(need: SleepNeed?, total: String, needMinutes: Int? = nil, night: String? = nil, editor: BodySettingsEditor) {
@@ -93,8 +95,51 @@ struct SleepNeedSheet: View {
     private var content: SleepNeedSheetContent { SleepNeedSheetContent(need: need, needMinutes: needMinutes) }
 
     var body: some View {
+        if usesRyftScope {
+            NavigationStack {
+                SheetFrame(Text("Sleep need")) {
+                    VStack(alignment: .leading, spacing: Theme.Ryft.space(4)) {
+                        if let night { Text(verbatim: night).ryftType(.utility) }
+                        if let minutes = need?.total ?? needMinutes {
+                            Text(verbatim: Fmt.sleepDuration(minutes)).ryftType(.heroSmall)
+                                .accessibilityLabel(Text(verbatim: content.spokenNumeral))
+                        }
+                        if let breakdown = content.breakdown {
+                            GroupedCard {
+                                ForEach(breakdown.terms) { term in
+                                    let sign = term.kind == .base ? "" : (term.kind == .nap ? "−" : "+")
+                                    let amount = Fmt.spokenDuration(minutes: term.minutes, locale: locale)
+                                    let spoken: Text = switch term.kind {
+                                    case .base: Text(verbatim: amount)
+                                    case .strain, .debt: Text("plus \(amount)")
+                                    case .nap: Text("minus \(amount)")
+                                    }
+                                    GroupedRow.value(Text(verbatim: term.title), value: Text(verbatim: sign + Fmt.sleepDuration(term.minutes)))
+                                        .spokenValue(spoken)
+                                }
+                            }
+                        } else if needMinutes == nil {
+                            Text("No data").ryftType(.bodySmall)
+                        } else {
+                            Text("This night was scored before RYFT broke the need down.").ryftType(.bodySmall)
+                        }
+                        baseline
+                    }
+                    .foregroundStyle(Theme.Ryft.ink)
+                }
+                .ryftTodaySheet()
+                .navigationDestination(isPresented: $editsBaseline) { BaselineSleepNeedForm(editor: editor) }
+            }
+            .environment(\.ryftLinedRows, true)
+            .presentationDetents([.large])
+        } else {
+            existingBody
+        }
+    }
+
+    private var existingBody: some View {
         let content = content
-        NavigationStack {
+        return NavigationStack {
             SubpageScaffold(Text("Sleep need"), navigation: .close(), isSheet: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let night {
@@ -154,8 +199,9 @@ struct SleepNeedSheet: View {
     /// arrived with the editor gone is under it.
     @ViewBuilder private var baseline: some View {
         let row = SleepNeedSheetContent.BaselineRow(editor: editor)
+        let value = usesRyftScope && editor.isLoaded && !editor.isWriting(.sleepBase) ? Fmt.sleepDuration(editor.sleepBase) : row.value
         GroupedCard {
-            GroupedRow.push(Text("Baseline sleep need"), value: Text(verbatim: row.value),
+            GroupedRow.push(Text("Baseline sleep need"), value: Text(verbatim: value),
                             detail: row.detail.map { Text(verbatim: $0) }, hint: Text("Opens the editor"),
                             identifier: "sleepNeed.changeBaseline") {
                 editsBaseline = true
@@ -211,4 +257,10 @@ struct SleepNeedCard: View {
     }
     .background(Theme.background)
     .previewEnvironment(MockSleepNeedStates.state())
+}
+
+#Preview("Sleep need · Ryft light") {
+    let state = MockSleepNeedStates.state()
+    SleepNeedSheet(need: MockSleepNeedStates.need, total: Fmt.duration(minutes: MockSleepNeedStates.need.total),
+                   editor: BodySettingsEditor(state: state)).ryftDesignPreview().previewEnvironment(state)
 }

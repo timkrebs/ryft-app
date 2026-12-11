@@ -21,11 +21,11 @@ extension CoachBriefPresentation {
     /// kicker on a stale brief. Pure: the gate (flag, `app.structure_v2`, the tab's day) is `CoachBriefModel.row`'s, and so
     /// is `consentCanHelp`: the no-plan Nutrition row offers the consent screen only
     /// when agreeing can help.
-    func coachRow(_ slice: CoachRowContent.Slice, consentCanHelp: Bool = false) -> CoachRowContent {
+    func coachRow(_ slice: CoachRowContent.Slice, consentCanHelp: Bool = false, sleepDurationInUnits: Bool = false) -> CoachRowContent {
         switch slice {
         case .fitness: fitnessCoachRow
         case .nutrition: nutritionCoachRow(consentCanHelp: consentCanHelp)
-        case .sleep: sleepCoachRow
+        case .sleep: sleepCoachRow(durationInUnits: sleepDurationInUnits)
         }
     }
 
@@ -133,7 +133,7 @@ extension CoachBriefPresentation {
 
     /// Tonight's window with a compact ruler, the noun, then the need and the wake time ("Need 8:15 · wake 06:30": the noun
     /// above already says sleep, as VoiceOver's "Need"). Without a window: "–", the pending ruler and when it appears.
-    private var sleepCoachRow: CoachRowContent {
+    private func sleepCoachRow(durationInUnits: Bool) -> CoachRowContent {
         guard let window = sleepWindow else {
             let captions = noWindowLines
             return CoachRowContent(slice: .sleep, kicker: rowKicker, value: Fmt.placeholder, unit: nil,
@@ -146,7 +146,8 @@ extension CoachBriefPresentation {
                             defaultValue: "Sleep window \(window.from) to \(window.to). Need \(window.spokenNeed), wake at \(window.wake)",
                             bundle: bundle, locale: locale, comment: "VoiceOver, coach Sleep row: the window, the sleep need, the wake time.")
         // The kicker's no-break space before the "·": wrapped at AX3, "· wake" never starts a line.
-        let caption = String(localized: "coach.row.sleep.caption", defaultValue: "Need \(window.need)\u{00A0}· wake \(window.wake)",
+        let need = durationInUnits ? brief.recover.map { Fmt.sleepDuration($0.needMin) } ?? window.need : window.need
+        let caption = String(localized: "coach.row.sleep.caption", defaultValue: "Need \(need)\u{00A0}· wake \(window.wake)",
                              bundle: bundle, locale: locale,
                              comment: "Coach Sleep row caption, under the noun Sleep window: the sleep need (hours:minutes) and the wake time.")
         return CoachRowContent(slice: .sleep, kicker: rowKicker, value: "\(window.from)–\(window.to)", unit: nil,

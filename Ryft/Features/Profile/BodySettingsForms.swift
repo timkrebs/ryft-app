@@ -296,6 +296,7 @@ struct MaxHeartRateForm: View {
 /// went is said where the user is (`BodySettingsEditor.errorMissed`). Save is off while nothing changed, while the account
 /// isn't here, and while anything is in flight.
 private struct BodySettingPage: View {
+    @Environment(\.ryftLinedRows) private var sleepPage
     let setting: BodySetting
     let editor: BodySettingsEditor
     let showsClose: Bool
@@ -335,8 +336,8 @@ private struct BodySettingPage: View {
                     // From AX1 one part per line ("Default" / "add your birth year for an estimate"), no "·" left at a
                     // line's end.
                     PartsLine(content.sourceParts ?? [], joined: source, spoken: content.spokenSource ?? source)
-                        .font(.ryft(.label))
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(sleepPage ? .ryftType(.utility) : .ryft(.label))
+                        .foregroundStyle(sleepPage ? Theme.Ryft.muted : Theme.textSecondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.top, BodySettingsLayout.numeralToSource)
@@ -352,8 +353,8 @@ private struct BodySettingPage: View {
                 VStack(alignment: .leading, spacing: BodySettingsLayout.blockSpacing) {
                     notices(content)
                     setting.explanation
-                        .font(.ryft(.callout))
-                        .foregroundStyle(Theme.textSecondary)
+                        .font(sleepPage ? .ryftType(.bodySmall) : .ryft(.callout))
+                        .foregroundStyle(sleepPage ? Theme.Ryft.muted : Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let estimate = content.estimate {
                         GroupedCard {
@@ -594,4 +595,10 @@ struct BodySettingsFailure: Equatable {
     let state = MockSleepNeedStates.state()
     MaxHeartRateForm(editor: BodySettingsEditor(state: state), showsClose: true)
         .previewEnvironment(state)
+}
+
+#Preview("Baseline need · Ryft light") {
+    let state = MockSleepNeedStates.state()
+    BaselineSleepNeedForm(editor: BodySettingsEditor(state: state))
+        .environment(\.ryftLinedRows, true).ryftDesignPreview().previewEnvironment(state)
 }

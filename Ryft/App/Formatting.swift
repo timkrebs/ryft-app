@@ -64,6 +64,13 @@ enum DayFormat {
 }
 
 enum Fmt {
+    static func sleepDuration(_ total: Int) -> String {
+        let (hours, minutes) = total.quotientAndRemainder(dividingBy: 60)
+        if hours == 0 { return String(localized: "\(minutes) min") }
+        if minutes == 0 { return String(localized: "\(hours) h") }
+        return String(localized: "\(hours) h \(minutes) min")
+    }
+
     static let placeholder = "–"
 
     /// 468 → "7h 48m", 10 → "10m", nil → "–".

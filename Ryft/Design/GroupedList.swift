@@ -31,6 +31,9 @@ enum GroupedListSpec {
 extension EnvironmentValues {
     /// Set by `GroupedCard` for its content: a row draws the hairline above itself.
     @Entry var isInGroupedCard = false
+    /// Sleep pages use the same full-width rules and body-size rows as the light sheets.
+    @Entry var ryftLinedRows = false
+    var usesRyftLinedRows: Bool { isRyftTodaySheet || (usesRyftScope && ryftLinedRows) }
 }
 
 extension View {
@@ -46,10 +49,10 @@ private struct GroupedRowHairline: ViewModifier {
     @Environment(\.isInGroupedCard) private var isInGroupedCard
     @Environment(\.usesRyftScope) private var designRyft
 
-    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
+    @Environment(\.usesRyftLinedRows) private var linedRows
 
     func body(content: Content) -> some View {
-        if isRyftTodaySheet, isInGroupedCard {
+        if linedRows, isInGroupedCard {
             content.overlay(alignment: .top) {
                 Rectangle().fill(Theme.Ryft.line).frame(height: Theme.Ryft.lineWidth)
                     .accessibilityHidden(true).allowsHitTesting(false)
@@ -560,7 +563,7 @@ struct GroupedRowLabel: View {
     private let titleColor: Color
     private let trailing: AnyView?
 
-    @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
+    @Environment(\.usesRyftLinedRows) private var linedRows
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesRyftScope) private var designRyft
     /// The accessories grow with the title (`.callout`), as `Card`'s glyphs do: 12 pt at the default size.
@@ -602,7 +605,7 @@ struct GroupedRowLabel: View {
             accessoryView
         }
         .padding(.horizontal, GroupedListSpec.rowInset)
-        .frame(maxWidth: .infinity, minHeight: isRyftTodaySheet ? Theme.Ryft.buttonMinHeight : GroupedListSpec.rowMinHeight, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: linedRows ? Theme.Ryft.buttonMinHeight : GroupedListSpec.rowMinHeight, alignment: .leading)
         .contentShape(Rectangle())
     }
 
@@ -622,7 +625,7 @@ struct GroupedRowLabel: View {
         case .none:
             EmptyView()
         case .chevron:
-            if isRyftTodaySheet {
+            if linedRows {
                 Image(systemName: "chevron.right").resizable().scaledToFit()
                     .frame(width: 14, height: 14).foregroundStyle(Theme.Ryft.muted).accessibilityHidden(true)
             } else {
@@ -635,7 +638,7 @@ struct GroupedRowLabel: View {
         case .checkmark(let on):
             RyftCheckmark(isChecked: on)
                 // The whole row is the button. Align the visible mark with the 16 pt row inset.
-                .frame(width: isRyftTodaySheet ? Theme.Ryft.space(5) : nil)
+                .frame(width: linedRows ? Theme.Ryft.space(5) : nil)
         case .glyph(let name):
             decoration(name, size: GroupedListSpec.glyphSize, weight: .regular, color: Theme.Ryft.muted)
         case .destructiveGlyph(let name):
@@ -695,6 +698,7 @@ private struct GroupedRowText: View {
 
     /// The row's `detailParts(_:)`.
     @Environment(\.groupedRowDetailParts) private var detailParts
+    @Environment(\.usesRyftLinedRows) private var linedRows
     @Environment(\.isRyftTodaySheet) private var isRyftTodaySheet
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.usesRyftScope) private var designRyft
@@ -709,7 +713,7 @@ private struct GroupedRowText: View {
     var body: some View {
         HStack(alignment: .center, spacing: GroupedListSpec.rowSpacing) {
             if let icon {
-                if isRyftTodaySheet {
+                if linedRows {
                     Image(systemName: icon).resizable().scaledToFit()
                         .frame(width: CircleButton.ryftIconSize, height: CircleButton.ryftIconSize)
                         .foregroundStyle(Theme.Ryft.ink)
@@ -743,7 +747,7 @@ private struct GroupedRowText: View {
     /// Card Title 18 in `ink` for every kind (type.md → Which style; a destructive row says so in words).
     @ViewBuilder private var styledTitle: some View {
         if designRyft {
-            title.ryftType(isRyftTodaySheet ? .body : .cardTitle).foregroundStyle(Theme.Ryft.ink)
+            title.ryftType(linedRows ? .body : .cardTitle).foregroundStyle(Theme.Ryft.ink)
         } else {
             title.font(.ryft(.callout)).foregroundStyle(titleColor)
         }

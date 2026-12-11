@@ -37,6 +37,13 @@ struct PushedHeader<Trailing: View>: View {
     private let trailing: Trailing
     /// The outline drawn where the title goes while it isn't known (`init(loading:placeholder:)`).
     private var titlePlaceholder: CGSize?
+    private var titleStyle: RyftType = .headingSmall
+
+    func ryftTitleStyle(_ style: RyftType) -> Self {
+        var header = self
+        header.titleStyle = style
+        return header
+    }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -149,7 +156,7 @@ struct PushedHeader<Trailing: View>: View {
     @ViewBuilder private func ryftTitleLine(_ alignment: HorizontalAlignment) -> some View {
         if let titlePlaceholder {
             title
-                .ryftType(.headingSmall)
+                .ryftType(titleStyle)
                 .foregroundStyle(.clear)
                 .lineLimit(1)
                 .overlay(alignment: alignment == .leading ? .leading : .center) {
@@ -158,7 +165,7 @@ struct PushedHeader<Trailing: View>: View {
                 }
         } else {
             title
-                .ryftType(.headingSmall)
+                .ryftType(titleStyle)
                 .foregroundStyle(Theme.Ryft.ink)
         }
     }
